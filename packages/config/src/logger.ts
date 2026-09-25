@@ -16,6 +16,8 @@ export function createLogger(options: {
         'req.headers.cookie',
         'req.headers.authorization',
         'res.headers["set-cookie"]',
+        'password',
+        'token',
         '*.password',
         '*.token',
       ],
