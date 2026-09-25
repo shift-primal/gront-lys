@@ -72,5 +72,5 @@ jobs:
           WORKER: ${{ secrets.COOLIFY_WEBHOOK_WORKER }}
         run: |
           for hook in "$WEB" "$WORKER"; do
-            curl --fail-with-body -sS -H "Authorization: Bearer $COOLIFY_TOKEN" "$hook"
+            curl --fail-with-body -sS -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "$hook"
           done
