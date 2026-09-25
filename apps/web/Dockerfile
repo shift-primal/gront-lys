@@ -7,13 +7,16 @@ RUN pnpm fetch
 COPY . .
 # Vite bakes this into the browser bundle at build time.
 ARG VITE_SENTRY_DSN
-ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
+ARG GIT_SHA
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN VITE_SENTRY_RELEASE=$GIT_SHA
 RUN pnpm install --offline --frozen-lockfile --filter web... \
  && pnpm i18n:compile \
  && pnpm --filter web build
 
 FROM node:24-slim
-ENV NODE_ENV=production PORT=3000
+ARG GIT_SHA
+# The Sentry SDK reads SENTRY_RELEASE on its own.
+ENV NODE_ENV=production PORT=3000 SENTRY_RELEASE=$GIT_SHA
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.output ./.output
 USER node

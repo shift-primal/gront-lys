@@ -9,7 +9,9 @@ RUN pnpm install --offline --frozen-lockfile --filter worker... \
  && pnpm --filter worker build
 
 FROM node:24-slim
-ENV NODE_ENV=production
+ARG GIT_SHA
+# The Sentry SDK reads SENTRY_RELEASE on its own.
+ENV NODE_ENV=production SENTRY_RELEASE=$GIT_SHA
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/worker/dist ./dist
 USER node

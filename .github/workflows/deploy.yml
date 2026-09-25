@@ -38,6 +38,7 @@ jobs:
           push: true
           build-args: |
             VITE_SENTRY_DSN=${{ secrets.VITE_SENTRY_DSN }}
+            GIT_SHA=${{ github.event.workflow_run.head_sha }}
           tags: |
             ghcr.io/${{ github.repository }}/${{ matrix.app }}:${{ github.event.workflow_run.head_sha }}
             ghcr.io/${{ github.repository }}/${{ matrix.app }}:latest
