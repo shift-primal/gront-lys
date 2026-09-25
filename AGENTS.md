@@ -24,7 +24,8 @@ pnpm dev                         # web on :3000 plus the worker (compiles i18n f
 pnpm build                       # production build of web and worker
 pnpm typecheck                   # strict typecheck of every package
 pnpm db:generate && pnpm db:migrate   # new migration from the Drizzle schema, then apply
-# Lint, format, and test scripts arrive with /develop tooling and /test (see Tooling)
+pnpm lint                        # Biome check (lint:fix and format write fixes)
+pnpm test                        # Vitest once (test:watch to keep it running)
 ```
 
 ## Specs
@@ -77,7 +78,7 @@ Project skills live in `.claude/skills/` (locked in `skills-lock.json`).
 - [vitest](.claude/skills/vitest/): `antfu/skills`, Vitest config, mocking, coverage
 - [shadcn](~/.agents/skills/shadcn/): user level skill, shadcn/ui components (Base UI flavor)
 
-Declined: Sentry, SES, and Playwright ops skills; community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami, and Paraglide skills; Neon's `neon` and `neon-auth` skills. No skill exists for Graphile Worker; use its docs.
+Declined: Sentry, SES, and Playwright ops skills; community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami, and Paraglide skills; Neon's `neon` and `neon-auth` skills; Lefthook skills. No skill exists for Graphile Worker; use its docs.
 MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth (recommended)
 
 ## Context files

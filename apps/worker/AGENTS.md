@@ -31,6 +31,7 @@ pnpm --filter worker build
 
 ## Gotchas
 
+- `src/index.ts` opts out of Biome's import sorting (the `biome-ignore-all` line) so `instrument.ts` stays first. Keep that line.
 - Keep shutdown graceful: close pools and flush Sentry before exiting, or Coolify restarts lose in flight work.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
