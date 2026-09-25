@@ -1,6 +1,6 @@
 export {
   createDirectPool,
   createPooledDb,
-  verifyConnection,
   type Db,
+  verifyConnection,
 } from './client.ts'

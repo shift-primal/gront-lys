@@ -13,9 +13,10 @@ spec [0001](../specs/0001-stack-architecture/index.md) · code in `apps/`, `pack
 - [ ] Verify it: `/check verify stack & architecture`
 - [ ] Test it: `/test stack & architecture`
 
-### 2. Coding standards & tooling
+### 2. Coding standards & tooling · in-progress
 Capture conventions and tooling from the real scaffolded project, then install lint, format, type strictness, pre commit hooks, and CI.
 **Done when:** root `AGENTS.md` reflects the real stack, and lint, format, and pre commit run clean.
+code in `biome.json`, `lefthook.yml`, `vitest.config.ts`, `.github/workflows/`
 - [ ] Capture conventions and tooling choices: `/audit`
 
 ### 3. Data model & tenancy · needs a decision · GA

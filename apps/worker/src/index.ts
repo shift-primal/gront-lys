@@ -1,3 +1,4 @@
+// biome-ignore-all assist/source/organizeImports: instrument.ts must load first so Sentry sees startup errors.
 import { env } from './instrument.ts'
 import * as Sentry from '@sentry/node'
 import { createLogger } from '@gront-lys/config/logger'

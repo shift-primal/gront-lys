@@ -8,7 +8,10 @@ export const serverEnvSchema = z
     APP_URL: z.url(),
     DATABASE_URL: postgresUrl,
     DATABASE_URL_UNPOOLED: postgresUrl,
-    SENTRY_DSN: z.url().optional().or(z.literal('').transform(() => undefined)),
+    SENTRY_DSN: z
+      .url()
+      .optional()
+      .or(z.literal('').transform(() => undefined)),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
       .default('info'),
@@ -25,7 +28,8 @@ export const serverEnvSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['DATABASE_URL'],
-        message: 'must be the pooled endpoint, not the same as DATABASE_URL_UNPOOLED',
+        message:
+          'must be the pooled endpoint, not the same as DATABASE_URL_UNPOOLED',
       })
     }
   })

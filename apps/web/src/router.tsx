@@ -1,7 +1,7 @@
+import { sentryDataCollection } from '@gront-lys/config/sentry'
 import * as Sentry from '@sentry/tanstackstart-react'
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { routeTree } from './routeTree.gen'
-import { sentryDataCollection } from '@gront-lys/config/sentry'
 
 export function getRouter() {
   const router = createTanStackRouter({

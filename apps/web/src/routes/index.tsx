@@ -1,5 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { m } from '@gront-lys/i18n/messages'
+import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/')({ component: Home })
 

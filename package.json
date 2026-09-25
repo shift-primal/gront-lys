@@ -15,6 +15,16 @@
     "typecheck": "pnpm i18n:compile && pnpm -r typecheck",
     "db:generate": "pnpm --filter @gront-lys/db db:generate",
     "db:migrate": "pnpm --filter @gront-lys/db db:migrate",
-    "db:ping": "pnpm --filter @gront-lys/db db:ping"
+    "db:ping": "pnpm --filter @gront-lys/db db:ping",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.14",
+    "lefthook": "2.1.14",
+    "vitest": "5.0.1"
   }
 }

@@ -1,8 +1,8 @@
-import * as Sentry from '@sentry/tanstackstart-react'
-import { definePlugin } from 'nitro'
 import { parseEnv, serverEnvSchema } from '@gront-lys/config/env'
 import { createLogger } from '@gront-lys/config/logger'
 import { sentryDataCollection } from '@gront-lys/config/sentry'
+import * as Sentry from '@sentry/tanstackstart-react'
+import { definePlugin } from 'nitro'
 
 // Nitro loads the app lazily; this plugin runs at boot, so bad env stops the process before the first request.
 export default definePlugin(() => {
