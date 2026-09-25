@@ -1,0 +1,129 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EnvError, parseEnv, serverEnvSchema } from '../src/env.ts'
+
+const pooled =
+  'postgresql://app:s3cret-pw@ep-x-pooler.eu-central-1.aws.neon.tech/db?sslmode=verify-full'
+const direct =
+  'postgresql://app:s3cret-pw@ep-x.eu-central-1.aws.neon.tech/db?sslmode=verify-full'
+
+const production = {
+  APP_ENV: 'production',
+  APP_URL: 'https://grontlys.example.no',
+  DATABASE_URL: pooled,
+  DATABASE_URL_UNPOOLED: direct,
+  SENTRY_DSN: 'https://key@o1.ingest.de.sentry.io/1',
+}
+
+function parse(source: Record<string, string | undefined>) {
+  return parseEnv(serverEnvSchema, source)
+}
+
+function errorOf(source: Record<string, string | undefined>): EnvError {
+  try {
+    parse(source)
+  } catch (error) {
+    if (error instanceof EnvError) return error
+    throw error
+  }
+  throw new Error('expected parseEnv to throw')
+}
+
+describe('parseEnv with serverEnvSchema', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('accepts a complete production env and defaults LOG_LEVEL to info', () => {
+    const env = parse(production)
+
+    expect(env).toMatchObject({
+      APP_ENV: 'production',
+      DATABASE_URL: pooled,
+      LOG_LEVEL: 'info',
+    })
+  })
+
+  it('reads process.env when no source is given', () => {
+    for (const [key, value] of Object.entries(production)) {
+      vi.stubEnv(key, value)
+    }
+    vi.stubEnv('LOG_LEVEL', 'debug')
+
+    expect(parseEnv(serverEnvSchema).LOG_LEVEL).toBe('debug')
+  })
+
+  it.each(['production', 'preview'])(
+    'requires SENTRY_DSN when APP_ENV is %s',
+    (appEnv) => {
+      const error = errorOf({
+        ...production,
+        APP_ENV: appEnv,
+        SENTRY_DSN: undefined,
+      })
+
+      expect(error.message).toContain('SENTRY_DSN: required outside local')
+    },
+  )
+
+  it('treats an empty SENTRY_DSN as missing outside local', () => {
+    const error = errorOf({ ...production, SENTRY_DSN: '' })
+
+    expect(error.message).toContain('SENTRY_DSN')
+  })
+
+  it('lets local run without Sentry, turning an empty DSN into undefined', () => {
+    const env = parse({ ...production, APP_ENV: 'local', SENTRY_DSN: '' })
+
+    expect(env.SENTRY_DSN).toBeUndefined()
+  })
+
+  it('rejects the same URL for the pooled and direct connection', () => {
+    const error = errorOf({ ...production, DATABASE_URL: direct })
+
+    expect(error.message).toContain('DATABASE_URL: must be the pooled endpoint')
+  })
+
+  it('rejects a database URL that is not postgres', () => {
+    const error = errorOf({
+      ...production,
+      DATABASE_URL: 'mysql://app:pw@db.example.com/app',
+    })
+
+    expect(error.message).toContain('DATABASE_URL')
+  })
+
+  it('rejects an unknown APP_ENV and an unknown LOG_LEVEL', () => {
+    const error = errorOf({
+      ...production,
+      APP_ENV: 'staging',
+      LOG_LEVEL: 'loud',
+    })
+
+    expect(error.message).toContain('APP_ENV')
+    expect(error.message).toContain('LOG_LEVEL')
+  })
+
+  it('lists every bad variable in one error instead of stopping at the first', () => {
+    const error = errorOf({})
+
+    for (const key of [
+      'APP_ENV',
+      'APP_URL',
+      'DATABASE_URL',
+      'DATABASE_URL_UNPOOLED',
+    ]) {
+      expect(error.message).toContain(`  ${key}:`)
+    }
+    expect(error.name).toBe('EnvError')
+  })
+
+  it('never puts a secret value into the error message', () => {
+    const error = errorOf({
+      ...production,
+      DATABASE_URL: direct,
+      SENTRY_DSN: undefined,
+    })
+
+    expect(error.message).not.toContain('s3cret-pw')
+  })
+})

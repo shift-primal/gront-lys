@@ -4,14 +4,14 @@ The ground every slice stands on. Back to [the scope index](index.md).
 
 ## Foundation
 
-### 1. Stack & architecture · in-progress
+### 1. Stack & architecture · done
 Decide the whole stack once (framework, language, database, hosting in Norway or the EU, how background jobs and PDFs will run) and scaffold a runnable project. Install only what Slice 1 needs; each later feature adds its own libraries.
 **Done when:** the stack is recorded in a spec, data residency fits GDPR, and the empty scaffold boots locally and passes build.
 spec [0001](../specs/0001-stack-architecture/index.md) · code in `apps/`, `packages/`
 - [x] Decide the stack (spec): `/architect stack & architecture`
 - [x] Scaffold from the decision: `/develop stack & architecture`
 - [x] Verify it: `/check verify stack & architecture`
-- [ ] Test it: `/test stack & architecture`
+- [x] Test it: `/test stack & architecture`
 
 ### 2. Coding standards & tooling · done
 Capture conventions and tooling from the real scaffolded project, then install lint, format, type strictness, pre commit hooks, and CI.

@@ -22,7 +22,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 | # | Feature | Phase | Status |
 |---|---------|-------|--------|
-| 1 | [Stack & architecture](foundations.md) | Foundation | in-progress |
+| 1 | [Stack & architecture](foundations.md) | Foundation | done |
 | 2 | [Coding standards & tooling](foundations.md) | Foundation | done |
 | 3 | [Data model & tenancy](foundations.md) | Foundation | planned |
 | 4 | [One case model](foundations.md) | Foundation | planned |

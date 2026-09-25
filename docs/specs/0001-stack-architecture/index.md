@@ -1,7 +1,7 @@
 # 0001. Stack and architecture for Faglig leder
 
 **Date**: 2026-09-25
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

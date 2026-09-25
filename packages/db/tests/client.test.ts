@@ -1,0 +1,98 @@
+import type pg from 'pg'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  createDirectPool,
+  createPooledDb,
+  verifyConnection,
+} from '../src/client.ts'
+
+const sleep = vi.hoisted(() => vi.fn(async (_ms: number) => {}))
+vi.mock('node:timers/promises', () => ({ setTimeout: sleep }))
+
+function fakePool(outcomes: ('ok' | Error)[]) {
+  const query = vi.fn(async () => {
+    const next = outcomes.shift()
+    if (next instanceof Error) throw next
+    return { rows: [] }
+  })
+  return { pool: { query } as unknown as pg.Pool, query }
+}
+
+const url = 'postgresql://app:pw@ep-x-pooler.eu-central-1.aws.neon.tech/db'
+
+describe('verifyConnection', () => {
+  beforeEach(() => {
+    sleep.mockClear()
+  })
+
+  it('resolves on the first answer without waiting or reporting a retry', async () => {
+    const { pool, query } = fakePool(['ok'])
+    const onRetry = vi.fn()
+
+    await verifyConnection(pool, { onRetry })
+
+    expect(query).toHaveBeenCalledWith('select 1')
+    expect(onRetry).not.toHaveBeenCalled()
+    expect(sleep).not.toHaveBeenCalled()
+  })
+
+  it('retries a waking database with doubling waits and reports each retry', async () => {
+    const cold = new Error('connection timeout')
+    const { pool, query } = fakePool([cold, cold, 'ok'])
+    const onRetry = vi.fn()
+
+    await verifyConnection(pool, { onRetry })
+
+    expect(query).toHaveBeenCalledTimes(3)
+    expect(onRetry.mock.calls).toEqual([
+      [1, cold],
+      [2, cold],
+    ])
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([500, 1000])
+  })
+
+  it('gives up after three retries and throws the last error', async () => {
+    const last = new Error('still down')
+    const { pool, query } = fakePool([
+      new Error('down'),
+      new Error('down'),
+      new Error('down'),
+      last,
+    ])
+
+    await expect(verifyConnection(pool)).rejects.toBe(last)
+    expect(query).toHaveBeenCalledTimes(4)
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([500, 1000, 2000])
+  })
+
+  it('fails straight away when retries is zero', async () => {
+    const down = new Error('down')
+    const { pool, query } = fakePool([down])
+
+    await expect(verifyConnection(pool, { retries: 0 })).rejects.toBe(down)
+    expect(query).toHaveBeenCalledOnce()
+    expect(sleep).not.toHaveBeenCalled()
+  })
+})
+
+describe('pool factories', () => {
+  const pools: pg.Pool[] = []
+
+  afterEach(async () => {
+    await Promise.all(pools.splice(0).map((pool) => pool.end()))
+  })
+
+  it('caps the pooled client at 10 connections per process', () => {
+    const { pool } = createPooledDb(url)
+    pools.push(pool)
+
+    expect(pool.options).toMatchObject({ connectionString: url, max: 10 })
+  })
+
+  it('sizes the direct pool as asked', () => {
+    const pool = createDirectPool(url, { max: 1 })
+    pools.push(pool)
+
+    expect(pool.options.max).toBe(1)
+  })
+})
