@@ -24,7 +24,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 |---|---------|-------|--------|
 | 1 | [Stack & architecture](foundations.md) | Foundation | done |
 | 2 | [Coding standards & tooling](foundations.md) | Foundation | done |
-| 3 | [Data model & tenancy](foundations.md) | Foundation | planned |
+| 3 | [Data model & tenancy](foundations.md) | Foundation | in-progress |
 | 4 | [One case model](foundations.md) | Foundation | planned |
 | 5 | [Permission model](foundations.md) | Foundation | planned |
 | 6 | [Design system & UI foundation](foundations.md) | Foundation | planned |
@@ -108,6 +108,7 @@ Kept so the plan stays honest. Enroll one with `/scope <feature>` when it is tim
 - **Time limited read access for inspectors** (F-091) · needs a decision · GA
 - **Support session for the system admin**: you enter a school to help, and it shows in its audit log · needs a decision · GA
 - **Billing and plans**: subscriptions once schools sign up on their own · needs a decision · GA
+- **Purge closed schools** (from spec 0002): a worker job that deletes a closed school's data once #13 and #33 set retention; clears `last_school_id` first
 
 **Left out on purpose:** role shortcut cards (F-009), the module customiser (F-013), and the separate work list page (F-015). The inbox does their job.
 
