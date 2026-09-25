@@ -1,0 +1,40 @@
+# apps/web
+
+## Overview
+
+The TanStack Start app: routes, server functions, public pages, and the plain server routes (`/api/health` now; `/api/auth/*`, `/api/events` SSE, and webhooks later). Built to a Nitro node server in `.output/` and shipped as the `web` Docker image.
+
+## Stack
+
+TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (beta), Paraglide plugin, `@sentry/tanstackstart-react`. Versions are pinned exactly; read release notes before bumping.
+
+## Key files
+
+| File | Owns |
+|---|---|
+| `src/nitro/startup.ts` | Boot: validates env, inits Sentry, logs "web ready". Bad env stops the process here |
+| `src/server.ts` | Server entry wrapped with Sentry |
+| `src/routes/` | File routes; `routeTree.gen.ts` is generated, never edit it |
+| `vite.config.ts` | Plugins, loads the root `.env` for local runs |
+| `Dockerfile` | Built from the repo root: `docker build -f apps/web/Dockerfile .` |
+
+## Commands
+
+```bash
+pnpm dev:web                         # from root: compiles i18n, then vite dev on :3000
+pnpm --filter web typecheck          # generates routes, then tsc
+pnpm --filter web build
+```
+
+## Conventions
+
+- Import app code with the `#/` alias (`#/routes/...`), shared code via `@gront-lys/*`.
+- Reads and writes go through server functions only; no public REST or GraphQL API.
+- Features live in folders by domain under `src/features/<domain>/`; route files stay thin and import from there.
+
+## Gotchas
+
+- Env is read from `process.env` at runtime. Only `VITE_` prefixed vars reach the browser, and they are baked in at build time (see `VITE_SENTRY_DSN` in CI).
+- Route files need a default export or `Route` export as TanStack demands; this is an allowed exception to named exports only.
+
+_Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

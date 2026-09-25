@@ -1,0 +1,91 @@
+# Grønt Lys (Faglig leder)
+
+Compliance cockpit for the faglig leder at Norwegian driving schools, sold as SaaS. Bokmål UI, WCAG 2.1 AA, GDPR by design.
+
+## Stack
+
+Decided in [spec 0001](docs/specs/0001-stack-architecture/index.md); it wins over any skill's advice.
+
+- **Language / Runtime**: TypeScript (strict), Node 24 LTS
+- **Framework**: TanStack Start (React 19, server functions, Nitro node output), plus a separate worker process
+- **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino. Later: Better Auth, Graphile Worker, TanStack Query/Form, shadcn/ui on Base UI, Tailwind v4
+- **Package manager**: pnpm 12 workspaces (no task runner; root scripts use `--filter`)
+- **Hosting**: two Docker images (web, worker) on Coolify on one Hetzner VPS; GitHub Actions pushes to GHCR
+
+## Build approach
+
+**Tracer Bullet**: one thin, real thread through every layer first, then thicken it one strand at a time.
+
+## Commands
+
+```bash
+pnpm install                     # install
+pnpm dev                         # web on :3000 plus the worker (compiles i18n first)
+pnpm build                       # production build of web and worker
+pnpm typecheck                   # strict typecheck of every package
+pnpm db:generate && pnpm db:migrate   # new migration from the Drizzle schema, then apply
+# Lint, format, and test scripts arrive with /develop tooling and /test (see Tooling)
+```
+
+## Specs
+
+Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`.
+
+## Rules
+
+- Functional core: business rules live in `packages/core` as pure functions over immutable data (`readonly`, no in place mutation, no classes where a function works). No framework, db, or I/O imports there.
+- Side effects (db, email, jobs, time, randomness) stay at the edges: server functions and worker tasks. Pass `now` and ids in, don't read them inside core.
+- Errors: expected failures in core return a typed result (`{ ok: true, value } | { ok: false, error }`); only the unexpected throws. Server functions map results to user facing responses at the edge. Boot errors (bad env) throw and stop the process.
+- Every server function validates input with a Zod schema and runs the permission check (spec #5) before touching data. Env is validated at boot via `@gront-lys/config/env`.
+- Folder by feature: group by domain (cases, people, planning, quality, evidence), not by layer.
+- Named exports only. Default exports only where a tool demands one (route files, `*.config.ts`, `server.ts`, Nitro plugins).
+- Prefer `undefined` over `null` in app code; `null` stays at the database boundary.
+- Every UI string is a Paraglide message in `packages/i18n/messages/nb.json`; no hardcoded text in components.
+- All UI meets WCAG 2.1 AA: full keyboard use, visible focus, labelled controls, works at 390px wide.
+- Never log or send personal data: logs go through the redacting pino logger, Sentry sends stack traces only.
+- Conventional commits: `feat(inbox): ...`, `fix(db): ...`.
+
+## Tooling
+
+Chosen by /audit; `/develop tooling` installs exactly this.
+
+- **Lint + format**: Biome, one root `biome.json`. Match the scaffold style: single quotes, no semicolons, 2 space indent.
+- **Pre-commit** (Lefthook): Biome on staged files, then `pnpm typecheck`.
+- **Tests**: Vitest for unit and integration (integration hits a Neon test branch), Playwright for a few end to end flows. Mirrored layout: `<pkg>/tests/` mirrors `<pkg>/src/`, e.g. `packages/core/tests/cases/deadline.test.ts` for `src/cases/deadline.ts`.
+- **CI**: a `check` workflow on every push and PR (Biome, typecheck, tests); `deploy.yml` runs only after `check` passes on `main`.
+
+## Git
+
+- integration: on
+- branch prefix: feat/
+- commit: per-milestone
+
+## Agent skills
+
+Project skills live in `.claude/skills/` (locked in `skills-lock.json`).
+- [tanstack-start](.claude/skills/tanstack-start/): `tanstack-skills/tanstack-skills`, server functions and SSR (describes the old Vinxi setup; check against current docs)
+- [tanstack-router](.claude/skills/tanstack-router/): `tanstack-skills/tanstack-skills`, file routes, loaders, search params
+- [tanstack-query](.claude/skills/tanstack-query/): `tanstack-skills/tanstack-skills`, query keys, invalidation, router integration
+- [tanstack-form](.claude/skills/tanstack-form/): `tanstack-skills/tanstack-skills`, forms with Zod schemas
+- [better-auth-best-practices](.claude/skills/better-auth-best-practices/): `better-auth/skills`, server and client setup, adapters, sessions
+- [better-auth-security-best-practices](.claude/skills/better-auth-security-best-practices/): `better-auth/skills`, rate limits, cookies, CSRF, audit logging
+- [email-and-password-best-practices](.claude/skills/email-and-password-best-practices/): `better-auth/skills`, sign up, verification, password reset
+- [organization-best-practices](.claude/skills/organization-best-practices/): `better-auth/skills`, orgs, members, roles (use only if spec #3 picks the plugin)
+- [two-factor-authentication-best-practices](.claude/skills/two-factor-authentication-best-practices/): `better-auth/skills`, TOTP, backup codes, step up
+- [neon-postgres](.claude/skills/neon-postgres/): `neondatabase/agent-skills`, connections, pooled vs direct, migrations
+- [neon-postgres-branches](.claude/skills/neon-postgres-branches/): `neondatabase/agent-skills`, dev, test, and preview branches
+- [vitest](.claude/skills/vitest/): `antfu/skills`, Vitest config, mocking, coverage
+- [shadcn](~/.agents/skills/shadcn/): user level skill, shadcn/ui components (Base UI flavor)
+
+Declined: Sentry, SES, and Playwright ops skills; community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami, and Paraglide skills; Neon's `neon` and `neon-auth` skills. No skill exists for Graphile Worker; use its docs.
+MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth (recommended)
+
+## Context files
+
+- [apps/web/AGENTS.md](apps/web/AGENTS.md) (TanStack Start app: routes, server functions, boot and env)
+- [apps/worker/AGENTS.md](apps/worker/AGENTS.md) (background runner: jobs, cron, PDFs later)
+- [packages/db/AGENTS.md](packages/db/AGENTS.md) (Drizzle schema, migrations, pooled vs direct clients)
+- [packages/config/AGENTS.md](packages/config/AGENTS.md) (env schema, redacting logger, Sentry privacy, base tsconfig)
+- [packages/i18n/AGENTS.md](packages/i18n/AGENTS.md) (Paraglide messages, bokmål)
+
+_Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

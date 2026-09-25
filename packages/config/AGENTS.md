@@ -1,0 +1,21 @@
+# packages/config (`@gront-lys/config`)
+
+## Overview
+
+Shared setup every process uses: the env schema, the logger, the Sentry privacy settings, and the base `tsconfig`.
+
+## Key files
+
+| File | Owns |
+|---|---|
+| `src/env.ts` | `serverEnvSchema` (Zod) and `parseEnv`, which throws `EnvError` listing every bad var |
+| `src/logger.ts` | `createLogger`: pino JSON to stdout, redacts bodies, cookies, auth headers, passwords, tokens |
+| `src/sentry.ts` | `sentryDataCollection`: stack traces only, no personal data |
+| `tsconfig.base.json` | Strict base (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `.ts` import extensions) |
+
+## Conventions
+
+- A new env var goes into `serverEnvSchema` and `.env.example` in the same change.
+- Loosening the logger redaction or the Sentry data settings needs a stated reason; both protect personal data.
+
+_Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
