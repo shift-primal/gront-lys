@@ -30,7 +30,7 @@ pnpm test                        # Vitest once (test:watch to keep it running)
 
 ## Specs
 
-Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`.
+Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`. Ops runbooks (rebuilding the server, Coolify setup) live in `docs/runbooks/`.
 
 ## Rules
 

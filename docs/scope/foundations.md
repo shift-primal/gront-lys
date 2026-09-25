@@ -10,7 +10,7 @@ Decide the whole stack once (framework, language, database, hosting in Norway or
 spec [0001](../specs/0001-stack-architecture/index.md) · code in `apps/`, `packages/`
 - [x] Decide the stack (spec): `/architect stack & architecture`
 - [x] Scaffold from the decision: `/develop stack & architecture`
-- [ ] Verify it: `/check verify stack & architecture`
+- [x] Verify it: `/check verify stack & architecture`
 - [ ] Test it: `/test stack & architecture`
 
 ### 2. Coding standards & tooling · done

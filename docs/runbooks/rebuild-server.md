@@ -1,0 +1,69 @@
+# Runbook: rebuild the production server
+
+How to get Grønt Lys running again on a fresh Hetzner VPS. Data is safe while the server is gone (Postgres lives in Neon, images in GHCR), so this is only about the runtime. Decided in [spec 0001](../specs/0001-stack-architecture/index.md).
+
+## 1. Server
+
+1. Hetzner Cloud, Nuremberg or Falkenstein, about 4 vCPU and 8 GB RAM, Ubuntu LTS. Turn on Hetzner's automatic backups.
+2. Cloud Firewall: allow only 22, 80 and 443.
+3. SSH: keys only, root password login off. Install `unattended-upgrades`.
+4. Install Coolify (see coolify.io docs). Reboot when the login banner says `System restart required`.
+
+## 2. Coolify settings
+
+- **Settings → API access: Enabled.** Allowed API IPs stays empty (GitHub runners use changing addresses; the token is the protection).
+- **Keys & Tokens → API tokens:** create `github-actions-deploy` with the **deploy** permission only.
+
+## 3. Registry login (on the server, as root)
+
+The repo is private, so its GHCR images are too. Create a **classic** GitHub token with only `read:packages`, then:
+
+```bash
+docker login ghcr.io -u shift-primal     # paste the token as password
+docker pull ghcr.io/shift-primal/gront-lys/web:latest   # proves it works
+```
+
+## 4. Two apps in project `grontlys`, environment `production`
+
+Both: **New Resource → Docker Image**, tag `latest`.
+
+| Setting | `gront-lys-web` | `gront-lys-worker` |
+|---|---|---|
+| Image | `ghcr.io/shift-primal/gront-lys/web` | `ghcr.io/shift-primal/gront-lys/worker` |
+| Domain | `https://grontlys.haugestol.com` (no port suffix, no sslip domain) | none |
+| Ports exposes | `3000` | empty |
+| Port mappings | empty | empty |
+| Health check | path `/api/health`, port `3000` | off |
+| Memory limit | `1g` | `2g` |
+
+Environment variables, the same in both, Production only (delete any Preview copies). Build time off, runtime on, literal on for the URLs and DSN:
+
+```
+APP_ENV=production
+APP_URL=https://grontlys.haugestol.com
+DATABASE_URL=<Neon production, pooled (-pooler host)>?sslmode=verify-full
+DATABASE_URL_UNPOOLED=<Neon production, direct>?sslmode=verify-full
+SENTRY_DSN=<Sentry EU DSN, ingest.de.sentry.io>
+LOG_LEVEL=info
+```
+
+A missing or wrong value stops the app at boot with `Invalid environment:` in its log.
+
+## 5. GitHub Actions secrets
+
+```bash
+gh secret set COOLIFY_TOKEN            # the deploy token from step 2
+gh secret set COOLIFY_WEBHOOK_WEB      # web app → Webhooks → deploy URL
+gh secret set COOLIFY_WEBHOOK_WORKER   # worker app → Webhooks → deploy URL
+gh secret set DATABASE_URL_UNPOOLED    # same as in Coolify
+gh secret set VITE_SENTRY_DSN          # same as SENTRY_DSN
+```
+
+The webhook is called with `POST`; the Coolify address in it must be reachable from the internet.
+
+## 6. Deploy and check
+
+Rerun the latest `Deploy` workflow (or push to `main`). It builds both images, runs migrations, then calls both webhooks. Then:
+
+- `curl https://grontlys.haugestol.com/api/health` returns `{"status":"ok"}`.
+- Web log shows `web ready`; worker log shows `worker ready`.
