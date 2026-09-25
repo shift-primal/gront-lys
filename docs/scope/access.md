@@ -1,0 +1,49 @@
+# Epic: Account and access
+
+Signing in, getting people into a school, and keeping accounts safe. Back to [the scope index](index.md).
+
+## Slice 1: Core loop
+
+### 7. Sign in and sessions · needs a decision · GA
+Real sign in for the walking skeleton (F-075): email and password, secure sessions, sign out, forgot password, and a list of active sessions you can end (F-078). The same approach covers setting a password from an invitation later.
+**Done when:** a faglig leder can sign in, stay signed in safely, reset a forgotten password, see and end their sessions; failed attempts are rate limited and every sign in is recorded.
+- [ ] Design it (spec): `/architect sign in and sessions`
+
+## Slice 2: People in the school
+
+### 9. Transactional email · needs a decision
+Reliable outgoing email for invitations, password resets, and later notifications, with sender setup that lands in the inbox, not spam.
+**Done when:** the app can send a templated bokmål email, bounces and failures are visible, and no email body carries student or health data.
+- [ ] Design it (spec): `/architect transactional email`
+
+### 10. School provisioning · needs a decision · GA
+A small system admin area where you create a school and invite its first faglig leder. Keeps the system admin role fully apart from school roles.
+**Done when:** you can create a school with its legal details and invite the first faglig leder, who sets a password and lands in an empty school; no school user can reach the admin area.
+- [ ] Design it (spec): `/architect school provisioning`
+
+### 11. Teacher and office accounts
+The faglig leder adds, deactivates, and reactivates teachers and office staff (F-068, F-073), resends invitations, and resets a person's password or two factor.
+**Done when:** an invited teacher or office person can sign in and sees only what their role allows; a deactivated person can no longer sign in; people show by name, never by email or role code.
+- [ ] Build it: `/develop teacher and office accounts`
+
+### 12. Two factor, step up, and account settings · needs a decision · GA
+Two factor with an authenticator app and recovery codes (F-077), step up confirmation before sensitive actions (F-079), and changing your own password and email (F-076).
+**Done when:** a user can turn on two factor and recover access with a code; sensitive actions (role changes, resets, deletions) ask for a fresh confirmation; changing email confirms the new address first.
+- [ ] Design it (spec): `/architect two factor, step up, and account settings`
+
+### 13. Audit log · needs a decision · GA
+A school wide, append only log of who did what and when (F-067), kept five years, searchable and filterable. Events start recording from Slice 1; this feature adds the viewer and the retention rules.
+**Done when:** sign ins, role changes, case changes, reports, and exports are all logged with actor and role; the faglig leder can search and filter the log; entries cannot be changed; the log shows the next deletion date.
+- [ ] Design it (spec): `/architect audit log`
+
+### 14. One login across schools
+A person with memberships in several schools switches between them from the account menu (F-080). The data model spec already decides the separation; this is the switcher and the rules around it.
+**Done when:** a person in two schools can switch without signing in again; the header always shows which school you are in; notifications and the inbox are per school.
+- [ ] Build it: `/develop one login across schools`
+
+## Next
+
+### 44. Personal data access and deletion · needs a decision · GA
+Show everything held about a person and delete or anonymise them (F-069), keeping school owned records as "Slettet bruker".
+**Done when:** the faglig leder can preview what a deletion will change, confirm with step up, and the person is removed while case history stays intact and anonymised.
+- [ ] Design it (spec): `/architect personal data access and deletion`

@@ -1,0 +1,20 @@
+{
+  "name": "gront-lys",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "i18n:compile": "pnpm --filter @gront-lys/i18n compile",
+    "dev": "pnpm i18n:compile && pnpm --parallel --filter web --filter worker dev",
+    "dev:web": "pnpm i18n:compile && pnpm --filter web dev",
+    "dev:worker": "pnpm --filter worker dev",
+    "build": "pnpm i18n:compile && pnpm --filter web --filter worker build",
+    "typecheck": "pnpm i18n:compile && pnpm -r typecheck",
+    "db:generate": "pnpm --filter @gront-lys/db db:generate",
+    "db:migrate": "pnpm --filter @gront-lys/db db:migrate",
+    "db:ping": "pnpm --filter @gront-lys/db db:ping"
+  }
+}

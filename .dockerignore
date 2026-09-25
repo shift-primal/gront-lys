@@ -1,0 +1,13 @@
+**/node_modules
+**/.output
+**/.nitro
+**/.tanstack
+**/dist
+**/src/paraglide
+.env
+.env.*
+.git
+.github
+.claude
+docs
+test_creds.txt

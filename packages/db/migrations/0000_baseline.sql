@@ -1,0 +1,1 @@
+-- Empty baseline so the migration pipeline runs before feature #3 adds tables.

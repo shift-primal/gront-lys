@@ -1,0 +1,17 @@
+node_modules
+.DS_Store
+dist
+.output
+.nitro
+.tanstack
+*.local
+*.tsbuildinfo
+
+# Secrets: only .env.example is committed
+.env
+.env.*
+!.env.example
+test_creds.txt
+
+# Generated
+packages/i18n/src/paraglide

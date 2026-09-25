@@ -1,0 +1,42 @@
+# Epic: People and readiness
+
+The school, its teachers, their authorisations, and one clear answer to "is the school lawfully set up?". Back to [the scope index](index.md).
+
+## Slice 3: Readiness
+
+### 15. School information and teaching offer
+The school profile (F-070) in sections with one save each, and the classes the school offers (F-071) with each class's TEA confirmation date and removal reason.
+**Done when:** the faglig leder can edit legal details, contacts, and addresses section by section, add or remove an offered class, and record when it was seen on TEA.
+- [ ] Build it: `/develop school information and teaching offer`
+
+### 16. Teacher list and teacher card
+A searchable, filterable teacher list (F-030) and a teacher card split into sections (F-031): profile, status, health certificate date, employment dates, competences (F-035), and teaching toggles for TGK, TIM, and first aid (F-034). A teacher can edit their own contact details.
+**Done when:** the faglig leder can find a teacher and edit each section on its own; a teacher sees and edits only their own card; the card has no inline form walls.
+- [ ] Build it: `/develop teacher list and teacher card`
+
+### 17. Class authorisations and deputy areas · needs a decision
+Record and confirm each teacher's class authorisations (F-032): what was shown, date checked, valid until, confirmed by. Assign deputy lead areas, at most one per area (F-033). The lifecycle is waiting for confirmation → active → historical.
+**Done when:** a faglig leder can confirm an authorisation in a small focused dialog; it turns historical when its date passes; assigning a deputy area asks for step up and refuses a second holder for the same area.
+- [ ] Design it (spec): `/architect class authorisations and deputy areas`
+
+### 18. Compliance readiness board · needs a decision · GA
+One computation of whether the school is lawfully set up (F-088), replacing the school check (F-007) and the coverage table: offered classes, faglig leder and deputy cover, confirmed authorisations, TEA confirmation, recertifications, health certificates, first aid, routines, and unreported changes. A grid of classes and people in green, yellow, or red, where every red cell links to the exact fix. A summary sits on top of the inbox.
+**Done when:** the board and the inbox summary always agree; each red cell names the rule it breaks and opens the field that fixes it; fixing it turns the cell green without a reload of the whole board.
+- [ ] Design it (spec): `/architect compliance readiness board`
+
+## Next
+
+### 38. Change notice to Statens vegvesen · needs a decision
+Collect reportable changes (teachers, offered classes, leader roles) as they happen and produce the letter to the road authority (F-072), then mark them as sent.
+**Done when:** every reportable change lands on the next letter on its own; the letter downloads as a PDF; marking it sent clears those changes from readiness.
+- [ ] Design it (spec): `/architect change notice to Statens vegvesen`
+
+### 40. Approvals matrix
+A read and confirm view of every teacher's approvals across classes (F-038), sharing the same data as the teacher card, so nothing is edited in two places.
+**Done when:** the matrix shows every teacher against every class, and a change made here shows on the teacher card at once (same record).
+- [ ] Build it: `/develop approvals matrix`
+
+### 47. Guided school setup
+A guided path for a new school (F-089): school information → classes offered → teachers → authorisations → deputy leads → routines → first annual plan → first report, with a progress card until it's done.
+**Done when:** a new faglig leder can go from an empty school to a green readiness board by following the steps; each step shows what is left and links to the right page.
+- [ ] Build it: `/develop guided school setup`
