@@ -41,13 +41,14 @@ Environment variables, the same in both, Production only (delete any Preview cop
 ```
 APP_ENV=production
 APP_URL=https://grontlys.haugestol.com
-DATABASE_URL=<Neon production, pooled (-pooler host)>?sslmode=verify-full
-DATABASE_URL_UNPOOLED=<Neon production, direct>?sslmode=verify-full
+DATABASE_URL=<Neon production, pooled (-pooler host), role gront_lys_app>?sslmode=verify-full
+DATABASE_URL_PLATFORM=<Neon production, pooled (-pooler host), role gront_lys_platform>?sslmode=verify-full
+DATABASE_URL_UNPOOLED=<Neon production, direct, role gront_lys_owner>?sslmode=verify-full
 SENTRY_DSN=<Sentry EU DSN, ingest.de.sentry.io>
 LOG_LEVEL=info
 ```
 
-A missing or wrong value stops the app at boot with `Invalid environment:` in its log.
+A missing or wrong value stops the app at boot with `Invalid environment:` in its log. The two app role passwords come from [the database roles runbook](database-roles.md).
 
 ## 5. GitHub Actions secrets
 

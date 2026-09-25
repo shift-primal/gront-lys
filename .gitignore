@@ -11,6 +11,7 @@ dist
 .env
 .env.*
 !.env.example
+!.env.test.example
 test_creds.txt
 
 # Generated

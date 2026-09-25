@@ -5,11 +5,14 @@ const pooled =
   'postgresql://app:s3cret-pw@ep-x-pooler.eu-central-1.aws.neon.tech/db?sslmode=verify-full'
 const direct =
   'postgresql://app:s3cret-pw@ep-x.eu-central-1.aws.neon.tech/db?sslmode=verify-full'
+const platform =
+  'postgresql://platform:s3cret-pw@ep-x-pooler.eu-central-1.aws.neon.tech/db?sslmode=verify-full'
 
 const production = {
   APP_ENV: 'production',
   APP_URL: 'https://grontlys.example.no',
   DATABASE_URL: pooled,
+  DATABASE_URL_PLATFORM: platform,
   DATABASE_URL_UNPOOLED: direct,
   SENTRY_DSN: 'https://key@o1.ingest.de.sentry.io/1',
 }
@@ -83,6 +86,17 @@ describe('parseEnv with serverEnvSchema', () => {
     expect(error.message).toContain('DATABASE_URL: must be the pooled endpoint')
   })
 
+  it.each([
+    ['DATABASE_URL', pooled],
+    ['DATABASE_URL_UNPOOLED', direct],
+  ])('rejects a platform URL equal to %s', (_, url) => {
+    const error = errorOf({ ...production, DATABASE_URL_PLATFORM: url })
+
+    expect(error.message).toContain(
+      'DATABASE_URL_PLATFORM: must be the gront_lys_platform role',
+    )
+  })
+
   it('rejects a database URL that is not postgres', () => {
     const error = errorOf({
       ...production,
@@ -110,6 +124,7 @@ describe('parseEnv with serverEnvSchema', () => {
       'APP_ENV',
       'APP_URL',
       'DATABASE_URL',
+      'DATABASE_URL_PLATFORM',
       'DATABASE_URL_UNPOOLED',
     ]) {
       expect(error.message).toContain(`  ${key}:`)

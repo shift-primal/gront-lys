@@ -8,6 +8,27 @@
       "when": 1790324056066,
       "tag": "0000_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790339579532,
+      "tag": "0001_roles_and_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790339579861,
+      "tag": "0002_school_member_user",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1790339602668,
+      "tag": "0003_rls_grants_seed",
+      "breakpoints": true
     }
   ]
 }

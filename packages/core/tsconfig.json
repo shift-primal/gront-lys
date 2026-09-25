@@ -1,0 +1,4 @@
+{
+  "extends": "@gront-lys/config/tsconfig.base.json",
+  "include": ["src", "tests"]
+}

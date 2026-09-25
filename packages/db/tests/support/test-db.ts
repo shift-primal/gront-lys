@@ -1,0 +1,123 @@
+import { randomUUID } from 'node:crypto'
+import pg from 'pg'
+import { loadTestEnv } from '../../../../vitest.integration.ts'
+import { createDirectPool, createPooledDb } from '../../src/client.ts'
+import { createPlatformDb } from '../../src/platform.ts'
+
+export const testEnv = loadTestEnv()
+
+export type TestDbs = ReturnType<typeof connectTestDbs>
+
+// Call only inside a describe.skipIf(!testEnv) block.
+export function connectTestDbs() {
+  if (!testEnv) throw new Error('TEST_DATABASE_URL* is not set')
+  const app = createPooledDb(testEnv.TEST_DATABASE_URL)
+  const platform = createPlatformDb(testEnv.TEST_DATABASE_URL_PLATFORM)
+  const owner = createDirectPool(testEnv.TEST_DATABASE_URL_UNPOOLED, { max: 3 })
+  return {
+    app,
+    platform,
+    owner,
+    end: () => Promise.all([app.pool.end(), platform.pool.end(), owner.end()]),
+  }
+}
+
+// Builds rows on the owner connection (RLS bypassed) and removes them again afterwards.
+export function createFixture(owner: pg.Pool) {
+  const schools: string[] = []
+  const users: string[] = []
+  const run = randomUUID().slice(0, 8)
+  let n = 0
+
+  async function one<T>(text: string, values: unknown[]): Promise<T> {
+    const { rows } = await owner.query(text, values)
+    return rows[0] as T
+  }
+
+  return {
+    async school(
+      status: 'active' | 'suspended' | 'closed' = 'active',
+    ): Promise<{ id: string; slug: string }> {
+      const slug = `test-${run}-${++n}`
+      const row = await one<{ id: string; slug: string }>(
+        `insert into school (slug, display_name, org_number, status, closed_at)
+         values ($1, $2, '910000004', $3, case when $3 = 'closed' then now() end)
+         returning id, slug`,
+        [slug, `Testskole ${run} ${n}`, status],
+      )
+      schools.push(row.id)
+      return row
+    },
+
+    async user(): Promise<string> {
+      const row = await one<{ id: string }>(
+        `insert into "user" (name, email) values ('Test', $1) returning id`,
+        [`test-${run}-${++n}@example.no`],
+      )
+      users.push(row.id)
+      return row.id
+    },
+
+    async member(input: {
+      schoolId: string
+      userId?: string
+      role?: string
+      status?: string
+      anonymised?: boolean
+    }): Promise<string> {
+      const status = input.status ?? (input.userId ? 'active' : 'no_login')
+      const row = await one<{ id: string }>(
+        `insert into member (school_id, user_id, given_name, family_name, role, status, anonymised_at)
+         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+        [
+          input.schoolId,
+          input.anonymised ? null : (input.userId ?? null),
+          input.anonymised ? null : 'Test',
+          input.anonymised ? null : 'Testesen',
+          input.role ?? 'teacher',
+          input.anonymised ? 'deactivated' : status,
+          input.anonymised ? new Date() : null,
+        ],
+      )
+      return row.id
+    },
+
+    async cleanup(): Promise<void> {
+      if (users.length > 0) {
+        await owner.query(
+          'update "user" set last_school_id = null where id = any ($1)',
+          [users],
+        )
+      }
+      if (schools.length > 0) {
+        await owner.query('delete from member where school_id = any ($1)', [
+          schools,
+        ])
+      }
+      if (users.length > 0) {
+        await owner.query('delete from member where user_id = any ($1)', [
+          users,
+        ])
+        await owner.query('delete from "user" where id = any ($1)', [users])
+      }
+      if (schools.length > 0) {
+        await owner.query('delete from school where id = any ($1)', [schools])
+      }
+    },
+  }
+}
+
+export type Fixture = ReturnType<typeof createFixture>
+
+// The SQLSTATE of a failed query, looking through Drizzle's wrapper.
+export async function sqlState(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise
+  } catch (error) {
+    for (let e: unknown = error; e; e = (e as { cause?: unknown }).cause) {
+      if (e instanceof pg.DatabaseError) return e.code ?? 'unknown'
+    }
+    throw error
+  }
+  throw new Error('expected the query to fail')
+}

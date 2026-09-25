@@ -15,6 +15,8 @@
     "typecheck": "pnpm i18n:compile && pnpm -r typecheck",
     "db:generate": "pnpm --filter @gront-lys/db db:generate",
     "db:migrate": "pnpm --filter @gront-lys/db db:migrate",
+    "db:migrate:test": "pnpm --filter @gront-lys/db db:migrate:test",
+    "db:seed": "pnpm --filter @gront-lys/db db:seed",
     "db:ping": "pnpm --filter @gront-lys/db db:ping",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

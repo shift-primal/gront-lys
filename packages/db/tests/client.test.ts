@@ -1,6 +1,8 @@
+import { EnvError } from '@gront-lys/config/env'
 import type pg from 'pg'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  assertRlsBound,
   createDirectPool,
   createPooledDb,
   verifyConnection,
@@ -94,5 +96,43 @@ describe('pool factories', () => {
     pools.push(pool)
 
     expect(pool.options.max).toBe(1)
+  })
+})
+
+describe('assertRlsBound', () => {
+  function rolePool(row: Record<string, unknown> | undefined) {
+    const query = vi.fn(async () => ({ rows: row ? [row] : [] }))
+    return { query } as unknown as pg.Pool
+  }
+
+  const safe = {
+    role: 'gront_lys_app',
+    bypass: false,
+    superuser: false,
+    ownsSchool: false,
+  }
+
+  it('passes a role that stays under RLS', async () => {
+    await expect(assertRlsBound(rolePool(safe), 'app')).resolves.toBeUndefined()
+  })
+
+  it.each([
+    ['bypass', 'can bypass RLS'],
+    ['superuser', 'is a superuser'],
+    ['ownsSchool', 'owns the tables'],
+  ])('refuses a role where %s is set', async (field, reason) => {
+    const pool = rolePool({ ...safe, role: 'gront_lys_owner', [field]: true })
+
+    const error = await assertRlsBound(pool, 'platform').catch((e) => e)
+
+    expect(error).toBeInstanceOf(EnvError)
+    expect(error.message).toContain('platform database connection')
+    expect(error.message).toContain(reason)
+  })
+
+  it('refuses when the role cannot be read', async () => {
+    await expect(assertRlsBound(rolePool(undefined), 'app')).rejects.toThrow(
+      EnvError,
+    )
   })
 })

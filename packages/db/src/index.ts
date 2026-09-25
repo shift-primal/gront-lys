@@ -1,6 +1,19 @@
 export {
+  assertRlsBound,
   createDirectPool,
   createPooledDb,
   type Db,
   verifyConnection,
 } from './client.ts'
+export { type ConstraintError, mapConstraintError } from './errors.ts'
+export { createPlatformDb, listSchoolIds } from './platform.ts'
+export {
+  listMySchools,
+  type MySchool,
+  rememberLastSchool,
+  type SchoolScope,
+  type Tx,
+  withAccount,
+  withSchool,
+  withSchoolJob,
+} from './tenancy.ts'
