@@ -41,9 +41,9 @@ Environment variables, the same in both, Production only (delete any Preview cop
 ```
 APP_ENV=production
 APP_URL=https://grontlys.haugestol.com
-DATABASE_URL=<Neon production, pooled (-pooler host), role gront_lys_app>?sslmode=verify-full
-DATABASE_URL_PLATFORM=<Neon production, pooled (-pooler host), role gront_lys_platform>?sslmode=verify-full
-DATABASE_URL_UNPOOLED=<Neon production, direct, role gront_lys_owner>?sslmode=verify-full
+DATABASE_URL=<Neon branch `prod`, pooled (-pooler host), role gront_lys_app>?sslmode=verify-full
+DATABASE_URL_PLATFORM=<Neon branch `prod`, pooled (-pooler host), role gront_lys_platform>?sslmode=verify-full
+DATABASE_URL_UNPOOLED=<Neon branch `prod`, direct, role gront_lys_owner>?sslmode=verify-full
 SENTRY_DSN=<Sentry EU DSN, ingest.de.sentry.io>
 LOG_LEVEL=info
 ```
@@ -52,12 +52,10 @@ A missing or wrong value stops the app at boot with `Invalid environment:` in it
 
 ## 5. GitHub Actions secrets
 
+Store the values in Bitwarden first: the deploy token from step 2 in `gront-lys.ci` → `coolify.token`, each app's Webhooks → deploy URL in `coolify.webhook.web` and `coolify.webhook.worker`. Then push all secrets from Bitwarden (the map is `scripts/github-secrets/.env.schema`):
+
 ```bash
-gh secret set COOLIFY_TOKEN            # the deploy token from step 2
-gh secret set COOLIFY_WEBHOOK_WEB      # web app → Webhooks → deploy URL
-gh secret set COOLIFY_WEBHOOK_WORKER   # worker app → Webhooks → deploy URL
-gh secret set DATABASE_URL_UNPOOLED    # same as in Coolify
-gh secret set VITE_SENTRY_DSN          # same as SENTRY_DSN
+pnpm secrets:github
 ```
 
 The webhook is called with `POST`; the Coolify address in it must be reachable from the internet.

@@ -18,11 +18,13 @@
     "db:migrate:test": "varlock run -- pnpm --filter @gront-lys/db db:migrate:test",
     "db:seed": "varlock run -- pnpm --filter @gront-lys/db db:seed",
     "db:ping": "varlock run -- pnpm --filter @gront-lys/db db:ping",
+    "db:rotate": "bash scripts/rotate-db-passwords.sh",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "test": "varlock run -- vitest run",
-    "test:watch": "varlock run -- vitest"
+    "test:watch": "varlock run -- vitest",
+    "secrets:github": "varlock run --skip-cache --path scripts/github-secrets -- node scripts/github-secrets/push.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

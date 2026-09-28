@@ -10,7 +10,17 @@ Grønt Lys talks to Postgres as three roles. Migrations create the two app roles
 
 Web and worker refuse to boot if `DATABASE_URL` or `DATABASE_URL_PLATFORM` points at a role that can bypass row level security or owns the tables. That is the check telling you a step below was missed.
 
-Roles live per Neon branch. A branch created from another copies its roles and passwords at that moment; later changes do not flow across. So you set passwords once on each long lived branch (`production`, `dev`) and create `test` after production has them.
+Roles live per Neon branch. A branch created from another copies its roles and passwords at that moment; later changes do not flow across. So you set passwords once on each long lived branch (`prod`, `dev`) and create `test` after `prod` has them.
+
+## Rotating passwords
+
+Reset `gront_lys_owner` in the Neon console (branch, Roles & Databases, Reset password), then:
+
+```bash
+pnpm db:rotate test   # or dev, prod
+```
+
+It asks for the new owner password, generates new app and platform passwords, saves all three strings in Bitwarden and sets the passwords on the branch. Needs the official `bw` CLI, `jq` and `psql`. Steps 1 to 4 below are the same thing by hand.
 
 ## 1. Make a password per role and branch
 
@@ -41,7 +51,7 @@ ALTER ROLE gront_lys_app LOGIN PASSWORD '<app password>';
 ALTER ROLE gront_lys_platform LOGIN PASSWORD '<platform password>';
 ```
 
-Do this on `production` first (before the first deploy that carries spec 0002, see step 6), then on `dev`.
+Do this on `prod` first (before the first deploy that carries spec 0002, see step 6), then on `dev`.
 
 Never create these roles in the Neon console: console roles get `BYPASSRLS`, and boot will refuse them.
 
@@ -69,7 +79,7 @@ If `db:ping` fails to authenticate on the pooled host while the same role works 
 
 ## 5. The `test` branch for integration tests
 
-1. Neon console, Branches, **Create branch**: name `test`, parent `production`, **Schema only** (so no production data ever lands in it). Create it after step 2 ran on production, so it copies the passwords.
+1. Neon console, Branches, **Create branch**: name `test`, parent `prod`, **Schema only** (so no production data ever lands in it). Create it after step 2 ran on `prod`, so it copies the passwords.
 2. Build its three connection strings as in step 3 and store them in the Bitwarden item `gront-lys.neon.test`, same fields as step 4 (`app`, `platform`, `owner`).
 3. Migrate it and run the tests:
 
@@ -81,17 +91,17 @@ pnpm test         # the integration project now runs instead of skipping
 4. GitHub secrets, so the `check` workflow migrates and tests the same branch:
 
 ```bash
-gh secret set TEST_DATABASE_URL
-gh secret set TEST_DATABASE_URL_PLATFORM
-gh secret set TEST_DATABASE_URL_UNPOOLED
+pnpm secrets:github   # pushes every GitHub secret from Bitwarden, the test ones included
 ```
+
+Run it again after any rotation, once Bitwarden holds the new strings.
 
 ## 6. Production (Coolify)
 
 Do this before you merge the first change that carries spec 0002, because the new images refuse to boot on the owner role:
 
-1. Step 2 on `production`.
+1. Step 2 on `prod`.
 2. In both Coolify apps (`gront-lys-web`, `gront-lys-worker`): set `DATABASE_URL` to the app string, add `DATABASE_URL_PLATFORM`. Leave `DATABASE_URL_UNPOOLED` on the owner.
 3. Merge. The deploy workflow migrates with the owner (the GitHub `DATABASE_URL_UNPOOLED` secret stays as it is), then redeploys.
 
-A new branch (a preview, say) created from `production` inherits the roles and passwords, so only its hostnames change.
+A new branch (a preview, say) created from `prod` inherits the roles and passwords, so only its hostnames change.

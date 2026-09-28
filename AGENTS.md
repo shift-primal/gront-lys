@@ -26,6 +26,8 @@ pnpm typecheck                   # strict typecheck of every package
 pnpm db:generate && pnpm db:migrate   # new migration from the Drizzle schema, then apply
 pnpm lint                        # Biome check (lint:fix and format write fixes)
 pnpm test                        # Vitest once (test:watch to keep it running)
+pnpm db:rotate test|dev|prod       # new DB role passwords, saved in Bitwarden
+pnpm secrets:github              # push GitHub Actions secrets from Bitwarden
 ```
 
 ## Specs
