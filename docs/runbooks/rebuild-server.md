@@ -48,6 +48,13 @@ SENTRY_DSN=<Sentry EU DSN, ingest.de.sentry.io>
 LOG_LEVEL=info
 ```
 
+Keep these in the Bitwarden item `gront-lys.neon.prod` (`APP_ENV`, `APP_URL`, `LOG_LEVEL`, `db.app`, `db.platform`, `db.owner`, `sentry.dsn`) and push them with the Coolify CLI instead of typing them in. One time: install `coolify`, make an API token (Keys & Tokens, permissions read, read:sensitive, write, deploy), store it in the Bitwarden item `gront-lys.coolify.cli` → `token`, then:
+
+```bash
+coolify context add -d gront-lys https://admin.haugestol.com "$(bw get item gront-lys.coolify.cli | jq -r '.fields[] | select(.name=="token") | .value')"
+pnpm secrets:coolify   # syncs both apps from Bitwarden and redeploys them
+```
+
 A missing or wrong value stops the app at boot with `Invalid environment:` in its log. The two app role passwords come from [the database roles runbook](database-roles.md).
 
 ## 5. GitHub Actions secrets

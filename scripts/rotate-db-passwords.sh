@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rotate the gront_lys_app and gront_lys_platform passwords on one Neon branch
-# and save all three connection strings in Bitwarden. See docs/runbooks/database-roles.md.
+# and save all three connection strings in Bitwarden, then push the copies:
+# GitHub for test and prod, Coolify for prod. See docs/runbooks/database-roles.md.
 #
 #   pnpm db:rotate test|dev|prod
 set -euo pipefail
@@ -108,11 +109,16 @@ for url in "$app_url" "$platform_url"; do
   done
 done
 
+here="$(dirname "$0")"
+if [ "$branch" = prod ]; then
+  echo
+  bash "$here/coolify-env.sh"
+fi
+if [ "$branch" != dev ]; then
+  echo
+  echo "Pushing GitHub's copies (asks for the master password again)"
+  (cd "$here/.." && pnpm secrets:github)
+fi
+
 echo
-echo "Done. Next:"
-echo "  pnpm exec varlock load --clear-cache   # so local runs pick up the new strings"
-case "$branch" in
-test) echo "  pnpm secrets:github                    # GitHub's copy of the test strings" ;;
-prod) echo "  Coolify (web and worker): update DATABASE_URL, DATABASE_URL_PLATFORM, DATABASE_URL_UNPOOLED, redeploy"
-      echo "  pnpm secrets:github                    # GitHub's copy of the prod owner" ;;
-esac
+echo "Done. Next: pnpm exec varlock load --clear-cache, so local runs pick up the new strings"

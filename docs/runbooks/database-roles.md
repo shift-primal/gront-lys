@@ -20,7 +20,7 @@ Reset `gront_lys_owner` in the Neon console (branch, Roles & Databases, Reset pa
 pnpm db:rotate test   # or dev, prod
 ```
 
-It asks for the new owner password, generates new app and platform passwords, saves all three strings in Bitwarden and sets the passwords on the branch. Needs the official `bw` CLI, `jq` and `psql`. Steps 1 to 4 below are the same thing by hand.
+It asks for the new owner password, generates new app and platform passwords, saves all three strings in Bitwarden and sets the passwords on the branch. For `test` and `prod` it then pushes GitHub's copies (`pnpm secrets:github`), and for `prod` it also syncs Coolify and redeploys (`pnpm secrets:coolify`). Needs the official `bw` CLI, `jq` and `psql`. Steps 1 to 4 below are the same thing by hand.
 
 ## 1. Make a password per role and branch
 
