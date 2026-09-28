@@ -251,7 +251,7 @@ Server side functions, not HTTP endpoints. The web routes that render the result
 - `DATABASE_URL` (changed): the pooled connection string now uses the `gront_lys_app` role, not the owner.
 - `DATABASE_URL_PLATFORM` (new, web and worker): the pooled connection string for `gront_lys_platform`. It must differ from the other two URLs (env schema check).
 - `DATABASE_URL_UNPOOLED` (unchanged): the owner, direct.
-- `TEST_DATABASE_URL`, `TEST_DATABASE_URL_PLATFORM`, `TEST_DATABASE_URL_UNPOOLED` (new, local `.env.test` and GitHub Actions secrets): the same three roles on the Neon `test` branch. Separate names so tests can never hit the dev or production branch by accident.
+- `TEST_DATABASE_URL`, `TEST_DATABASE_URL_PLATFORM`, `TEST_DATABASE_URL_UNPOOLED` (new, locally the Bitwarden item `gront-lys.neon.test` through `.env.schema` (see spec 0001), and GitHub Actions secrets): the same three roles on the Neon `test` branch. Separate names so tests can never hit the dev or production branch by accident.
 - Prerequisite: role passwords are set once per Neon project with `ALTER ROLE ... LOGIN PASSWORD` (runbook `docs/runbooks/database-roles.md`). Branches inherit them. Coolify env for web and worker and the GitHub `deploy` secrets are updated at the same time.
 
 ### Critical test scenarios

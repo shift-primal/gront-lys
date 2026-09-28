@@ -11,9 +11,9 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:ping": "node --env-file-if-exists=../../.env --import tsx src/scripts/ping.ts",
+    "db:ping": "node --import tsx src/scripts/ping.ts",
     "db:migrate:test": "DB_TARGET=test drizzle-kit migrate",
-    "db:seed": "node --env-file-if-exists=../../.env --import tsx src/scripts/seed.ts"
+    "db:seed": "node --import tsx src/scripts/seed.ts"
   },
   "dependencies": {
     "@gront-lys/config": "workspace:*",

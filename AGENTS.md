@@ -38,6 +38,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives i
 - Side effects (db, email, jobs, time, randomness) stay at the edges: server functions and worker tasks. Pass `now` and ids in, don't read them inside core.
 - Errors: expected failures in core return a typed result (`{ ok: true, value } | { ok: false, error }`); only the unexpected throws. Server functions map results to user facing responses at the edge. Boot errors (bad env) throw and stop the process.
 - Every server function validates input with a Zod schema and runs the permission check (spec #5) before touching data. Env is validated at boot via `@gront-lys/config/env`.
+- Local env comes from Bitwarden through varlock: `.env.schema` is the only env file, and root scripts wrap `varlock run --` (first run asks for the master password). CI and Coolify set env directly, so workflows call package scripts, not the wrapped root ones.
 - Folder by feature: group by domain (cases, people, planning, quality, evidence), not by layer.
 - Named exports only. Default exports only where a tool demands one (route files, `*.config.ts`, `server.ts`, Nitro plugins).
 - Prefer `undefined` over `null` in app code; `null` stays at the database boundary.

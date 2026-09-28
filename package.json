@@ -8,25 +8,27 @@
   },
   "scripts": {
     "i18n:compile": "pnpm --filter @gront-lys/i18n compile",
-    "dev": "pnpm i18n:compile && pnpm --parallel --filter web --filter worker dev",
-    "dev:web": "pnpm i18n:compile && pnpm --filter web dev",
-    "dev:worker": "pnpm --filter worker dev",
+    "dev": "pnpm i18n:compile && varlock run -- pnpm --parallel --filter web --filter worker dev",
+    "dev:web": "pnpm i18n:compile && varlock run -- pnpm --filter web dev",
+    "dev:worker": "varlock run -- pnpm --filter worker dev",
     "build": "pnpm i18n:compile && pnpm --filter web --filter worker build",
     "typecheck": "pnpm i18n:compile && pnpm -r typecheck",
-    "db:generate": "pnpm --filter @gront-lys/db db:generate",
-    "db:migrate": "pnpm --filter @gront-lys/db db:migrate",
-    "db:migrate:test": "pnpm --filter @gront-lys/db db:migrate:test",
-    "db:seed": "pnpm --filter @gront-lys/db db:seed",
-    "db:ping": "pnpm --filter @gront-lys/db db:ping",
+    "db:generate": "varlock run -- pnpm --filter @gront-lys/db db:generate",
+    "db:migrate": "varlock run -- pnpm --filter @gront-lys/db db:migrate",
+    "db:migrate:test": "varlock run -- pnpm --filter @gront-lys/db db:migrate:test",
+    "db:seed": "varlock run -- pnpm --filter @gront-lys/db db:seed",
+    "db:ping": "varlock run -- pnpm --filter @gront-lys/db db:ping",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "varlock run -- vitest run",
+    "test:watch": "varlock run -- vitest"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",
+    "@varlock/bitwarden-plugin": "^2.0.1",
     "lefthook": "2.1.14",
+    "varlock": "^1.21.0",
     "vitest": "5.0.1"
   }
 }

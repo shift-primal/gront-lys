@@ -56,9 +56,9 @@ postgresql://gront_lys_platform:<platform password>@ep-xxx-pooler.eu-central-1.a
 
 The app and platform roles always use the `-pooler` host.
 
-## 4. Local `.env` (dev branch)
+## 4. Local secrets (dev branch)
 
-Set `DATABASE_URL` to the app string, add `DATABASE_URL_PLATFORM`, keep `DATABASE_URL_UNPOOLED` on the owner (see `.env.example`). Then check all three:
+In Bitwarden, the item `gront-lys.neon.dev` holds three custom fields: `app` (the app string, becomes `DATABASE_URL`), `platform` (`DATABASE_URL_PLATFORM`) and `owner` (the owner's direct string, `DATABASE_URL_UNPOOLED`). `.env.schema` reads them through varlock. Then check all three:
 
 ```bash
 pnpm db:ping      # app, platform and direct answer, and the two app roles stay under RLS
@@ -70,7 +70,7 @@ If `db:ping` fails to authenticate on the pooled host while the same role works 
 ## 5. The `test` branch for integration tests
 
 1. Neon console, Branches, **Create branch**: name `test`, parent `production`, **Schema only** (so no production data ever lands in it). Create it after step 2 ran on production, so it copies the passwords.
-2. Build its three connection strings as in step 3 and put them in `.env.test` (copy `.env.test.example`).
+2. Build its three connection strings as in step 3 and store them in the Bitwarden item `gront-lys.neon.test`, same fields as step 4 (`app`, `platform`, `owner`).
 3. Migrate it and run the tests:
 
 ```bash

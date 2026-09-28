@@ -70,7 +70,7 @@ export const member = schoolTable(
       ),
       check(
         'member_named_unless_anonymised',
-        sql`anonymised_at is not null or (given_name is not null and family_name is not null)`,
+        sql`(anonymised_at is null and given_name is not null and family_name is not null) or (anonymised_at is not null and given_name is null and family_name is null)`,
       ),
       check(
         'member_anonymised_is_deactivated',

@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs'
-
 export const testEnvNames = [
   'TEST_DATABASE_URL',
   'TEST_DATABASE_URL_PLATFORM',
@@ -9,8 +7,6 @@ export const testEnvNames = [
 export function loadTestEnv():
   | Record<(typeof testEnvNames)[number], string>
   | undefined {
-  const file = new URL('./.env.test', import.meta.url)
-  if (existsSync(file)) process.loadEnvFile(file)
   const entries = testEnvNames.map((name) => [name, process.env[name]] as const)
   if (entries.some(([, value]) => !value)) return undefined
   return Object.fromEntries(entries) as Record<
@@ -21,7 +17,7 @@ export function loadTestEnv():
 
 export default function setup() {
   if (loadTestEnv()) return
-  const message = `Integration tests need ${testEnvNames.join(', ')} (see .env.test.example).`
+  const message = `Integration tests need ${testEnvNames.join(', ')} (run \`pnpm test\`, which loads them from Bitwarden via .env.schema).`
   if (process.env.CI) throw new Error(message)
   console.warn(`\n⚠ Skipping integration tests. ${message}\n`)
 }

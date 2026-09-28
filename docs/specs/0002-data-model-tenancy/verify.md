@@ -1,14 +1,14 @@
 # Verify: data model & tenancy · spec 0002 · updated 2026-09-25
 _Steps derived from spec 0002 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
-Before you start: follow [the database roles runbook](../../runbooks/database-roles.md) (passwords on `production` and `dev`, the schema only `test` branch, `.env` and `.env.test`). Until then the integration tests skip and web and worker refuse to boot.
+Before you start: follow [the database roles runbook](../../runbooks/database-roles.md) (passwords on `production` and `dev`, the schema only `test` branch, the Bitwarden items `gront-lys.neon.dev` and `gront-lys.neon.test`). Until then the integration tests skip and web and worker refuse to boot.
 
 ## Commands
 - [ ] `pnpm db:ping` → app, platform and direct connections answer, and neither app role can bypass RLS → AC-9
 - [ ] `pnpm db:migrate:test` then `pnpm test` → the integration project runs (not "Skipping integration tests") and all 18 files pass → AC-1 to AC-14
 - [ ] `pnpm dev:worker` with `DATABASE_URL` pointed at the owner role → exits with `EnvError: app database connection uses role gront_lys_owner, which can bypass RLS and owns the tables` → AC-9
 - [ ] `pnpm dev:web` with the same owner URL → logs `database roles check failed, refusing to boot` and exits 1 → AC-9
-- [ ] `pnpm dev` with the correct `.env` → logs `web ready` and `worker ready` → AC-9
+- [ ] `pnpm dev` with the dev secrets in Bitwarden → logs `web ready` and `worker ready` → AC-9
 - [ ] `pnpm db:seed` on dev, then `APP_ENV=production pnpm db:seed` → the first seeds 3 schools, 2 accounts, 5 members (a second run says "already seeded"); the second refuses → AC-1, AC-5, AC-7
 - [ ] Push the branch → the `check` workflow migrates the `test` branch and runs the integration tests green → AC-10
 

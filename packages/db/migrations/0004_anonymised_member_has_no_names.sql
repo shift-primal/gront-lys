@@ -1,0 +1,2 @@
+ALTER TABLE "member" DROP CONSTRAINT "member_named_unless_anonymised";--> statement-breakpoint
+ALTER TABLE "member" ADD CONSTRAINT "member_named_unless_anonymised" CHECK ((anonymised_at is null and given_name is not null and family_name is not null) or (anonymised_at is not null and given_name is null and family_name is null));

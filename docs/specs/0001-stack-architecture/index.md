@@ -51,7 +51,7 @@ Scope boundaries: the data model and tenancy (spec for scope feature #3), the pe
 | Hosting | Coolify (self hosted on the same VPS) on one Hetzner VPS in Nuremberg or Falkenstein, about 4 vCPU and 8 GB RAM | A few milliseconds from Neon Frankfurt; one bill; Coolify handles TLS, env vars and deploys | scaffold |
 | Code and CI | GitHub, GitHub Actions; images pushed to GHCR (GitHub's container registry) | Production runs the exact image CI tested; builds do not load the live server | scaffold |
 | Environments | Local (your own Neon branch), a preview per pull request (its own Neon branch from a fake data base branch), production | Every change meets a real database before production, without real personal data outside production | scaffold (local, prod); previews after #2 |
-| Secrets | Coolify env vars (production, previews), GitHub Actions secrets (CI), git ignored `.env` locally; validated by a Zod schema at startup | No extra service; a missing variable stops the process at boot, not at first use | scaffold |
+| Secrets | Coolify env vars (production, previews), GitHub Actions secrets (CI), Varlock + Bitwarden (`bwp`) locally: a committed `.env.schema` names every variable and fetches the secret ones from your Bitwarden vault when a command starts; validated by a Zod schema at startup | No secret sits in a plain file on your disk, and the schema documents every variable in one place; a missing variable still stops the process at boot, not at first use | scaffold; Varlock during #3 |
 | Backups | Neon point in time restore plus a nightly `pg_dump`, encrypted with `age`, stored in a separate Hetzner bucket with a 35 day Object Lock | A copy you control even if Neon itself fails; the server holds only the public key | before real school data |
 
 ## Runtime shape
@@ -137,8 +137,15 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 
 **Domains** (names to be picked, see Follow-up): the landing, privacy and terms pages and the app are served by the same `apps/web` (public routes are server rendered for SEO; everything else sits behind sign in). Umami gets its own subdomain.
 
-**Configuration required** (the Zod env schema in `packages/config` grows as each feature lands; the scaffold needs only the first block):
-- Scaffold: `APP_ENV` (`local` | `preview` | `production`), `APP_URL`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `SENTRY_DSN` (optional locally), `VITE_SENTRY_DSN`
+**Local secrets** (Varlock + Bitwarden):
+- One time setup per machine: install the `bw` CLI and run `bw login`.
+- The committed `.env.schema` lists every variable. Secret values are `bwp("<item>", field=<field>)` lookups in your Bitwarden vault (items `gront-lys.neon.dev` and `gront-lys.neon.test`, fields `app`, `platform`, `owner`). No `.env` or `.env.example` files.
+- Every root script that needs env runs through `varlock run -- <cmd>` (`dev`, `dev:web`, `dev:worker`, `test`, `test:watch`, and every `db:` script). Package scripts read plain `process.env`. The first run asks for your master password, so it needs a real terminal (a Git hook or an editor test runner cannot answer it); Varlock then caches the session until you run `bw lock` or `bw logout`.
+- CI and Coolify do not use Varlock. They set the same variable names directly from GitHub Actions secrets and Coolify env vars, and the `check` and `deploy` workflows call `vitest` and the `@gront-lys/db` package scripts directly, skipping the Varlock wrapped root scripts.
+- A new variable goes into the Zod env schema in `packages/config` and into `.env.schema` in the same change. Mark a secret `@sensitive` and point it at a `bwp()` field (add the field to the Bitwarden item). Then set it in Coolify env vars and GitHub Actions secrets wherever that environment needs it.
+
+**Configuration required** (the Zod env schema in `packages/config` and the committed `.env.schema` grow together as each feature lands; the scaffold needs only the first block):
+- Scaffold: `APP_ENV` (`local` | `preview` | `production`), `APP_URL`, `LOG_LEVEL`, `DATABASE_URL`, `DATABASE_URL_PLATFORM` (added by spec 0002), `DATABASE_URL_UNPOOLED`, `SENTRY_DSN` (optional locally), `VITE_SENTRY_DSN`
 - Slice 1: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
 - #9: `EMAIL_TRANSPORT`, `EMAIL_FROM`, `AWS_SES_REGION`, `AWS_SES_ACCESS_KEY_ID`, `AWS_SES_SECRET_ACCESS_KEY`
 - #33: `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_EVIDENCE`
@@ -187,6 +194,7 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 - [ ] On the first deploy, confirm that `/api/events` streams through Coolify's proxy without buffering and stays open past several keepalives.
 - [ ] Record in root `AGENTS.md` (owned by `/audit` and `/sync`): the 11 project skills above (in `.claude/skills/`) plus the user level `shadcn` skill; the MCP servers you chose (Sentry, Playwright, GitHub, Better Auth) once connected; and the ones offered but not taken (the official ops skills for Sentry, SES and Playwright, the community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami and Paraglide skills, and Neon's `neon` and `neon-auth` skills), so they are not offered again.
 - [ ] No agent skill or MCP server exists for Graphile Worker; rely on its official docs.
+- [x] Move the remaining local `.env` readers to Varlock: `pnpm dev` (the worker's `--env-file-if-exists`), the web `start` script (`--env-file-if-exists`), `db:migrate`, `db:ping`, `db:seed`, `apps/web/vite.config.ts` and `packages/db/drizzle.config.ts` (the `.env` and `.env.test` loading). Update the README and `docs/runbooks/database-roles.md` to match.
 
 ## Rationale
 
