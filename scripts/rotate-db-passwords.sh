@@ -22,17 +22,15 @@ prod)
   ;;
 esac
 
-for tool in bw jq psql openssl; do
+for tool in bw bw-session jq psql openssl; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 
 export PGSSLROOTCERT=system
 query='sslmode=verify-full&channel_binding=require'
 
-if [ -z "${BW_SESSION:-}" ]; then
-  BW_SESSION="$(bw unlock --raw)"
-  export BW_SESSION
-fi
+BW_SESSION="$(bw-session)"
+export BW_SESSION
 bw sync >/dev/null
 
 id="$(bw list items --search "$item" | jq -r --arg n "$item" '[.[] | select(.name == $n)] | if length == 1 then .[0].id else empty end')"

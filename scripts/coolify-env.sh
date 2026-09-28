@@ -19,14 +19,12 @@ map=(
   SENTRY_DSN:sentry.dsn
 )
 
-for tool in bw jq coolify; do
+for tool in bw bw-session jq coolify; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 
-if [ -z "${BW_SESSION:-}" ]; then
-  BW_SESSION="$(bw unlock --raw)"
-  export BW_SESSION
-fi
+BW_SESSION="$(bw-session)"
+export BW_SESSION
 bw sync >/dev/null
 
 id="$(bw list items --search "$item" | jq -r --arg n "$item" '[.[] | select(.name == $n)] | if length == 1 then .[0].id else empty end')"
