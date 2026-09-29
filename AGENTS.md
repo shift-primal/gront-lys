@@ -29,6 +29,7 @@ pnpm test                        # Vitest once (test:watch to keep it running)
 pnpm db:rotate test|dev|prod       # new DB role passwords, saved in Bitwarden
 pnpm secrets:github              # push GitHub Actions secrets from Bitwarden
 pnpm secrets:coolify             # sync prod env into both Coolify apps, redeploy
+pnpm legal:refresh               # rebuild the Lovdata law text in docs/legal/
 ```
 
 ## Specs

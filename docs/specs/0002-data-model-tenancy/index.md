@@ -2,7 +2,7 @@
 
 **Date**: 2026-09-25
 **Amended**: 2026-09-29, from the [legal review](../../reviews/2026-09-29-feat-data-model-tenancy-faglig-leder.md) (build tasks 10 to 13, AC-15 to AC-18)
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

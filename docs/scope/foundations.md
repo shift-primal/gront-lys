@@ -19,7 +19,7 @@ Capture conventions and tooling from the real scaffolded project, then install l
 code in `biome.json`, `lefthook.yml`, `vitest.config.ts`, `.github/workflows/`
 - [x] Capture conventions and tooling choices: `/audit`
 
-### 3. Data model & tenancy · in-progress · GA
+### 3. Data model & tenancy · done · GA
 Core entities (school, person, membership, teacher profile, class, class offered) and how each school's data, roles, and audit trail stay separate while one person keeps one login across schools (F-080). The costliest thing to redo, so it comes first.
 **Done when:** one person can hold memberships in two schools with different roles, no query can read across schools, and later slices (cases, plans, reports) fit without a breaking migration.
 spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core/src/tenancy/`, `packages/db/src/`, `packages/db/migrations/`
