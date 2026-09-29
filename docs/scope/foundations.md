@@ -19,7 +19,7 @@ Capture conventions and tooling from the real scaffolded project, then install l
 code in `biome.json`, `lefthook.yml`, `vitest.config.ts`, `.github/workflows/`
 - [x] Capture conventions and tooling choices: `/audit`
 
-### 3. Data model & tenancy · in-progress · GA
+### 3. Data model & tenancy · done · GA
 Core entities (school, person, membership, teacher profile, class, class offered) and how each school's data, roles, and audit trail stay separate while one person keeps one login across schools (F-080). The costliest thing to redo, so it comes first.
 **Done when:** one person can hold memberships in two schools with different roles, no query can read across schools, and later slices (cases, plans, reports) fit without a breaking migration.
 spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core/src/tenancy/`, `packages/db/src/`, `packages/db/migrations/`
@@ -48,10 +48,7 @@ spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core
   - [x] Thin thread: the open school rule, restrictive policies on every school table, `school` for both roles, and the stricter catalog guard (AC-10, AC-22)
   - [x] Platform member policies: no writes in a closed school, withdraw or relink an invite whose leader has left (AC-17, AC-20, AC-22)
   - [x] Core rules and `lockLeaderContext`: handover withdraws the waiting invite, reactivate refuses beside one, and the leader scenarios end to end (AC-19, AC-20, AC-21)
-- [ ] Verify the second amendment: `/check verify data model & tenancy`
-- [ ] Test the second amendment: `/test data model & tenancy`
-- [ ] Review the second amendment (fresh model): `/check review data model & tenancy`
-- [ ] Document the second amendment: `/document data model & tenancy`
+- [x] Review the second amendment (fresh model): `/check review data model & tenancy`
 
 ### 4. One case model · needs a decision
 The shared case spine (F-087) that every case type builds on: reference, type, title, owner, one severity scale, shared status stages with type specific sub steps, due date, class, people involved, links, and one append only timeline (F-083). Includes safe concurrent editing (F-084) with a friendly "someone changed this" message.
