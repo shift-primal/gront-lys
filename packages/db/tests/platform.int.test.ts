@@ -1,6 +1,7 @@
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { listSchoolIds } from '../src/platform.ts'
-import { member, school } from '../src/schema/index.ts'
+import { member, platformUser, school } from '../src/schema/index.ts'
 import {
   connectTestDbs,
   createFixture,
@@ -14,6 +15,7 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
   let dbs: TestDbs
   let fx: Fixture
   const created: string[] = []
+  const createdUsers: string[] = []
 
   beforeAll(() => {
     dbs = connectTestDbs()
@@ -26,6 +28,11 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
         created,
       ])
       await dbs.owner.query('delete from school where id = any ($1)', [created])
+    }
+    if (createdUsers.length > 0) {
+      await dbs.owner.query('delete from "user" where id = any ($1)', [
+        createdUsers,
+      ])
     }
     await fx?.cleanup()
     await dbs?.end()
@@ -49,6 +56,69 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       'anonymised_at',
       'created_at',
     ])
+  })
+
+  it('can never read account names or images, only emails through platform_user', async () => {
+    const q = (text: string) => sqlState(dbs.platform.pool.query(text))
+    expect(await q('select * from "user"')).toBe('42501')
+    expect(await q('select name from "user"')).toBe('42501')
+    expect(await q('select image from "user"')).toBe('42501')
+    expect(await q('select email from "user"')).toBe('42501')
+
+    const { rows } = await dbs.owner.query(
+      `select column_name from information_schema.columns where table_name = 'platform_user' order by ordinal_position`,
+    )
+    expect(rows.map((r) => r.column_name)).toEqual([
+      'id',
+      'email',
+      'email_verified',
+      'created_at',
+    ])
+
+    const account = await fx.user()
+    const [seen] = await dbs.platform.db
+      .select()
+      .from(platformUser)
+      .where(eq(platformUser.id, account))
+    expect(seen).toEqual({
+      id: account,
+      email: expect.stringMatching(/@example\.no$/),
+      emailVerified: false,
+      createdAt: expect.any(Date),
+    })
+    expect(Object.keys(seen ?? {})).not.toContain('name')
+  })
+
+  it('creates an account, writing its name without reading it back, and never changes one', async () => {
+    const email = `plattform-${Date.now()}@example.no`
+    // Only name and email may be inserted, and Drizzle's insert names every column (with
+    // `default`), so the platform writes an account with SQL that lists just those two.
+    const { rows } = await dbs.platform.pool.query<{ id: string }>(
+      `insert into "user" (name, email) values ('Første Leder', $1) returning id`,
+      [email],
+    )
+    const id = rows[0]?.id
+    if (!id) throw new Error('no account returned')
+    createdUsers.push(id)
+
+    expect(
+      await sqlState(
+        dbs.platform.pool.query(
+          `update "user" set email = 'annen@example.no' where id = $1`,
+          [id],
+        ),
+      ),
+    ).toBe('42501')
+    expect(
+      await sqlState(
+        dbs.platform.pool.query('delete from "user" where id = $1', [id]),
+      ),
+    ).toBe('42501')
+    const stored = await dbs.owner.query(
+      'select name, email from "user" where id = $1',
+      [id],
+    )
+    expect(stored.rows).toEqual([{ name: 'Første Leder', email }])
   })
 
   it('creates a school and its first faglig leder, writing names without reading them back', async () => {
@@ -133,9 +203,10 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
       platform_member: ['SELECT'],
+      platform_user: ['SELECT'],
       school: ['INSERT', 'SELECT', 'UPDATE'],
       system_admin: ['SELECT'],
-      user: ['INSERT', 'SELECT', 'UPDATE'],
+      user: ['INSERT', 'SELECT'],
     })
   })
 

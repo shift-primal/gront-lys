@@ -3,6 +3,7 @@ import {
   boolean,
   foreignKey,
   pgTable,
+  pgView,
   text,
   timestamp,
   uniqueIndex,
@@ -37,6 +38,18 @@ export const user = pgTable(
       foreignColumns: [school.id],
     }).onDelete('restrict'),
   ],
+)
+
+// The platform role reads accounts only through this view: emails, never names or images.
+export const platformUser = pgView('platform_user').as((qb) =>
+  qb
+    .select({
+      id: user.id,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      createdAt: user.createdAt,
+    })
+    .from(user),
 )
 
 export const systemAdmin = pgTable(
