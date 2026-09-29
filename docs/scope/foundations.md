@@ -41,7 +41,7 @@ spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core
   - [x] Tenancy helpers, seed, and integration tests: read only closed schools, `listMySchools` access, accept as handover (AC-5, AC-6, AC-8, AC-15, AC-18)
 - [x] Verify the amendment: `/check verify data model & tenancy`
 - [x] Test the amendment: `/test data model & tenancy`
-- [ ] Review the amendment (fresh model): `/check review data model & tenancy`
+- [x] Review the amendment (fresh model): `/check review data model & tenancy`
 - [ ] Document the amendment: `/document data model & tenancy`
 
 ### 4. One case model · needs a decision
