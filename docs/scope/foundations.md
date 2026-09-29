@@ -32,7 +32,7 @@ spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core
 - [x] Verify it: `/check verify data model & tenancy`
 - [x] Test it: `/test data model & tenancy`
 - [x] Review it (fresh model): `/check review data model & tenancy`
-- [ ] Document it: `/document data model & tenancy`
+- [x] Document it: `/document data model & tenancy`
 
 ### 4. One case model · needs a decision
 The shared case spine (F-087) that every case type builds on: reference, type, title, owner, one severity scale, shared status stages with type specific sub steps, due date, class, people involved, links, and one append only timeline (F-083). Includes safe concurrent editing (F-084) with a friendly "someone changed this" message.
