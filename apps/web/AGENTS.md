@@ -12,7 +12,7 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 
 | File | Owns |
 |---|---|
-| `src/nitro/startup.ts` | Boot: validates env, inits Sentry, logs "web ready". Bad env stops the process here |
+| `src/nitro/startup.ts` | Boot: validates env, inits Sentry, checks both db roles stay under RLS (requests wait for it), logs "web ready". Bad env or a wrong role stops the process here |
 | `src/server.ts` | Server entry wrapped with Sentry |
 | `src/routes/` | File routes; `routeTree.gen.ts` is generated, never edit it |
 | `vite.config.ts` | Plugins; local env comes from varlock through the root `pnpm dev` |

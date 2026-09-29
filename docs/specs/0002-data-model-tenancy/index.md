@@ -1,7 +1,7 @@
 # 0002. Data model and tenancy: shared tables, Postgres RLS, one login across schools
 
 **Date**: 2026-09-25
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

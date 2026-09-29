@@ -57,6 +57,7 @@ Chosen by /audit; `/develop tooling` installs exactly this.
 - **Lint + format**: Biome, one root `biome.json`. Match the scaffold style: single quotes, no semicolons, 2 space indent.
 - **Pre-commit** (Lefthook): Biome on staged files, then `pnpm typecheck`.
 - **Tests**: Vitest for unit and integration (integration hits a Neon test branch), Playwright for a few end to end flows. Mirrored layout: `<pkg>/tests/` mirrors `<pkg>/src/`, e.g. `packages/core/tests/cases/deadline.test.ts` for `src/cases/deadline.ts`.
+- **Integration tests**: named `*.int.test.ts`, run in their own Vitest project against the Neon `test` branch (`TEST_DATABASE_URL*`), one file at a time. Skipped with a warning locally when those vars are unset, failing in CI. Run `pnpm db:migrate:test` after adding a migration.
 - **CI**: a `check` workflow on every push and PR (Biome, typecheck, tests); `deploy.yml` runs only after `check` passes on `main`.
 
 ## Git
@@ -75,20 +76,22 @@ Project skills live in `.claude/skills/` (locked in `skills-lock.json`).
 - [better-auth-best-practices](.claude/skills/better-auth-best-practices/): `better-auth/skills`, server and client setup, adapters, sessions
 - [better-auth-security-best-practices](.claude/skills/better-auth-security-best-practices/): `better-auth/skills`, rate limits, cookies, CSRF, audit logging
 - [email-and-password-best-practices](.claude/skills/email-and-password-best-practices/): `better-auth/skills`, sign up, verification, password reset
-- [organization-best-practices](.claude/skills/organization-best-practices/): `better-auth/skills`, orgs, members, roles (use only if spec #3 picks the plugin)
+- [organization-best-practices](.claude/skills/organization-best-practices/): `better-auth/skills`, orgs, members, roles (spec 0002 declined the plugin, so it does not apply for now)
 - [two-factor-authentication-best-practices](.claude/skills/two-factor-authentication-best-practices/): `better-auth/skills`, TOTP, backup codes, step up
 - [neon-postgres](.claude/skills/neon-postgres/): `neondatabase/agent-skills`, connections, pooled vs direct, migrations
 - [neon-postgres-branches](.claude/skills/neon-postgres-branches/): `neondatabase/agent-skills`, dev, test, and preview branches
 - [vitest](.claude/skills/vitest/): `antfu/skills`, Vitest config, mocking, coverage
+- [varlock](.claude/skills/varlock/): `dmno-dev/varlock`, `.env.schema` decorators, the CLI, plugins, keeping secrets out of agent context
 - [shadcn](~/.agents/skills/shadcn/): user level skill, shadcn/ui components (Base UI flavor)
 
 Declined: Sentry, SES, and Playwright ops skills; community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami, and Paraglide skills; Neon's `neon` and `neon-auth` skills; Lefthook skills. No skill exists for Graphile Worker; use its docs.
-MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth (recommended)
+MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth, Varlock Docs (recommended)
 
 ## Context files
 
 - [apps/web/AGENTS.md](apps/web/AGENTS.md) (TanStack Start app: routes, server functions, boot and env)
 - [apps/worker/AGENTS.md](apps/worker/AGENTS.md) (background runner: jobs, cron, PDFs later)
+- [packages/core/AGENTS.md](packages/core/AGENTS.md) (pure business rules, tenancy so far, and the `Result` type)
 - [packages/db/AGENTS.md](packages/db/AGENTS.md) (Drizzle schema, migrations, pooled vs direct clients)
 - [packages/config/AGENTS.md](packages/config/AGENTS.md) (env schema, redacting logger, Sentry privacy, base tsconfig)
 - [packages/i18n/AGENTS.md](packages/i18n/AGENTS.md) (Paraglide messages, bokmål)

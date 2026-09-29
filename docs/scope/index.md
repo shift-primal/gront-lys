@@ -24,7 +24,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 |---|---------|-------|--------|
 | 1 | [Stack & architecture](foundations.md) | Foundation | done |
 | 2 | [Coding standards & tooling](foundations.md) | Foundation | done |
-| 3 | [Data model & tenancy](foundations.md) | Foundation | in-progress |
+| 3 | [Data model & tenancy](foundations.md) | Foundation | done |
 | 4 | [One case model](foundations.md) | Foundation | planned |
 | 5 | [Permission model](foundations.md) | Foundation | planned |
 | 6 | [Design system & UI foundation](foundations.md) | Foundation | planned |

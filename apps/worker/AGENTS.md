@@ -13,7 +13,7 @@ Node 24, bundled with esbuild (`build.mjs`) to `dist/`, run in dev with `tsx --w
 | File | Owns |
 |---|---|
 | `src/instrument.ts` | Parses env and inits Sentry; must stay the first import in `index.ts` |
-| `src/index.ts` | Boot, connection check, graceful shutdown on SIGTERM/SIGINT |
+| `src/index.ts` | Boot, connection and RLS role checks, graceful shutdown on SIGTERM/SIGINT |
 | `build.mjs` | esbuild bundle |
 
 ## Commands
@@ -28,6 +28,7 @@ pnpm --filter worker build
 - The worker uses the direct connection (`DATABASE_URL_UNPOOLED`) only for Graphile Worker; ordinary queries use the pooled client.
 - Tasks are idempotent and use Graphile's `jobKey` where a duplicate would be wrong. Heavy tasks run on named serial queues (`pdf`, `backup`).
 - Every cron task records its last successful run in the database and sends a Sentry Crons check in.
+- A school job carries its `schoolId` in the payload and runs through `withSchoolJob`. A cron that touches every school lists ids with `listSchoolIds` on the platform db, then queues one job per school.
 
 ## Gotchas
 

@@ -12,8 +12,14 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 
 | File | Owns |
 |---|---|
-| `src/client.ts` | `createPooledDb`, `createDirectPool`, `verifyConnection` (retries for scale to zero) |
+| `src/client.ts` | `createPooledDb`, `createDirectPool`, `verifyConnection` (retries for scale to zero), `assertRlsBound` (boot refuses a role that can bypass RLS) |
 | `src/schema/index.ts` | Schema entry, exported as `@gront-lys/db/schema` |
+| `src/schema/tenant.ts` | `schoolTable`, the recipe every school owned table is declared with |
+| `src/tenancy.ts` | `withSchool`, `withAccount`, `withSchoolJob`: the only code that sets the RLS context |
+| `src/platform.ts` | `createPlatformDb` (the `gront_lys_platform` role) and `listSchoolIds` for cron fan out |
+| `src/catalog.ts` | Catalog guard (`tablesWithoutRls`, `catalogProblems`), run against the real database by `tests/catalog.int.test.ts` |
+| `src/errors.ts` | `mapConstraintError`: unique, foreign key and check violations to a typed `ConstraintError` |
+| `src/scripts/seed.ts` | Dev seed; refuses production and any branch holding schools it did not create |
 | `migrations/` | Generated SQL; commit every file, never edit an applied one |
 | `drizzle.config.ts` | Uses `DATABASE_URL_UNPOOLED` (or `TEST_DATABASE_URL_UNPOOLED` with `DB_TARGET=test`), injected by varlock through the root scripts |
 
@@ -23,13 +29,17 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 pnpm db:generate    # SQL migration from the schema
 pnpm db:migrate     # apply on the direct connection (CI runs this before deploy)
 pnpm db:ping        # both Neon endpoints answer
+pnpm db:migrate:test # apply on the Neon `test` branch, which integration tests hit
+pnpm db:seed        # dev data on an empty dev branch
 ```
 
 ## Gotchas
 
 - Pooled client (`DATABASE_URL`, Neon PgBouncer in transaction mode): never give a query a `name` or call `.prepare('name')`. Named statements break across connections.
-- Direct connection (`DATABASE_URL_UNPOOLED`) is only for Graphile Worker, the web LISTEN connection, migrations, and backups.
+- Direct connection (`DATABASE_URL_UNPOOLED`) is only for Graphile Worker, the web LISTEN connection, migrations, the seed, and backups.
 - Writes others should see call `pg_notify('school_events', ...)` inside the same transaction, with ids and a kind only, never names or text.
-- Tenancy enforcement is decided in spec #3; until then, don't invent one.
+- Tenancy is shared tables plus Postgres RLS ([spec 0002](../../docs/specs/0002-data-model-tenancy/index.md)). RLS reads `app.user_id` and `app.school_id`, set transaction locally by the `src/tenancy.ts` helpers only; never use a session `SET`.
+- Three roles: `DATABASE_URL` is `gront_lys_app` (school work, under RLS), `DATABASE_URL_PLATFORM` is `gront_lys_platform` (admin area and school lists, never names), `DATABASE_URL_UNPOOLED` is the owner. Passwords and rotation: `docs/runbooks/database-roles.md`.
+- A new school owned table uses `schoolTable`, then a `drizzle-kit generate --custom` migration adds `FORCE ROW LEVEL SECURITY`, the grants and the `app_touch_row` trigger. The catalog guard fails CI when any piece is missing; a table without `school_id` that skips RLS must be listed in `tablesWithoutRls`.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
