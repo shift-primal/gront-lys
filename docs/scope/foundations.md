@@ -39,7 +39,7 @@ spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core
   - [x] Core rules: retention, last faglig leder, handover, closed school access, landing fallback (AC-5, AC-6, AC-7, AC-8, AC-15, AC-16, AC-18)
   - [x] Member schema and platform write limits: `deactivated_at`, `invited_by_member_id`, the leader indexes, closed is final, the platform policies (AC-6, AC-7, AC-17, AC-18)
   - [x] Tenancy helpers, seed, and integration tests: read only closed schools, `listMySchools` access, accept as handover (AC-5, AC-6, AC-8, AC-15, AC-18)
-- [ ] Verify the amendment: `/check verify data model & tenancy`
+- [x] Verify the amendment: `/check verify data model & tenancy`
 - [ ] Test the amendment: `/test data model & tenancy`
 - [ ] Review the amendment (fresh model): `/check review data model & tenancy`
 - [ ] Document the amendment: `/document data model & tenancy`
