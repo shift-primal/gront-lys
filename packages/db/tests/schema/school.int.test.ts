@@ -44,6 +44,54 @@ describe.skipIf(!testEnv)('school constraints', () => {
     },
   )
 
+  describe('a closed school keeps its status (AC-18)', () => {
+    const failure = (promise: Promise<unknown>) =>
+      promise.then(
+        () => undefined,
+        (error: unknown) => mapConstraintError(error),
+      )
+    const closedIsFinal = {
+      kind: 'check_failed',
+      constraint: 'school_closed_is_final',
+    }
+
+    it.each([
+      ["status = 'active', closed_at = null"],
+      ["status = 'suspended', closed_at = null"],
+      ["closed_at = now() - interval '1 day'"],
+    ])('refuses %s on the platform role and on the owner', async (set) => {
+      const s = await fx.school('closed')
+      const update = `update school set ${set} where id = $1`
+
+      expect(await failure(dbs.platform.pool.query(update, [s.id]))).toEqual(
+        closedIsFinal,
+      )
+      expect(await failure(dbs.owner.query(update, [s.id]))).toEqual(
+        closedIsFinal,
+      )
+    })
+
+    it('still lets other columns change, and an open school close', async () => {
+      const closed = await fx.school('closed')
+      const open = await fx.school()
+
+      await dbs.platform.pool.query(
+        `update school set display_name = 'Nedlagt skole' where id = $1`,
+        [closed.id],
+      )
+      await dbs.platform.pool.query(
+        `update school set status = 'closed', closed_at = now() where id = $1`,
+        [open.id],
+      )
+
+      const { rows } = await dbs.owner.query(
+        'select status from school where id = any ($1)',
+        [[closed.id, open.id]],
+      )
+      expect(rows).toEqual([{ status: 'closed' }, { status: 'closed' }])
+    })
+  })
+
   it('refuses to change a slug on the platform role (AC-12)', async () => {
     const s = await fx.school()
     expect(

@@ -2,6 +2,7 @@ import { err, ok, type Result } from '@gront-lys/core/result'
 import {
   isValidSlug,
   type MemberRole,
+  type SchoolAccess,
   type SchoolAccessError,
   type SchoolStatus,
   schoolAccess,
@@ -16,6 +17,7 @@ export type SchoolScope = {
   readonly schoolId: string
   readonly memberId: string
   readonly role: MemberRole
+  readonly access: SchoolAccess
 }
 
 // Transaction local (`true`), as Neon's PgBouncer in transaction mode requires.
@@ -68,8 +70,9 @@ export async function withSchool<T>(
 
     const access = schoolAccess(
       row && { status: row.schoolStatus },
-      row?.memberStatus
+      row?.memberStatus && row.role
         ? {
+            role: row.role,
             status: row.memberStatus,
             anonymisedAt: row.anonymisedAt ?? undefined,
           }
@@ -79,11 +82,16 @@ export async function withSchool<T>(
     if (!row?.memberId || !row.role) return err('not_found')
 
     await setContext(tx, { userId: input.userId, schoolId: row.schoolId })
+    // A closed school: from here on Postgres refuses every write (25006), on every table.
+    if (access.value.access === 'read_only') {
+      await tx.execute(sql`set transaction read only`)
+    }
     return ok(
       await fn(tx, {
         schoolId: row.schoolId,
         memberId: row.memberId,
         role: row.role,
+        access: access.value.access,
       }),
     )
   })
@@ -112,13 +120,15 @@ export type MySchool = {
   readonly displayName: string
   readonly role: MemberRole
   readonly schoolStatus: SchoolStatus
+  readonly access: SchoolAccess | 'paused'
 }
 
-export function listMySchools(
+// The schools the account can open, with how: in full, paused, or read only (a closed school).
+export async function listMySchools(
   db: Db,
   input: { userId: string },
 ): Promise<MySchool[]> {
-  return withAccount(db, input, (tx) =>
+  const rows = await withAccount(db, input, (tx) =>
     tx
       .select({
         schoolId: school.id,
@@ -126,12 +136,26 @@ export function listMySchools(
         displayName: school.displayName,
         role: member.role,
         schoolStatus: school.status,
+        memberStatus: member.status,
+        anonymisedAt: member.anonymisedAt,
       })
       .from(member)
       .innerJoin(school, eq(school.id, member.schoolId))
-      .where(and(eq(member.userId, input.userId), eq(member.status, 'active')))
+      .where(eq(member.userId, input.userId))
       .orderBy(school.displayName),
   )
+  return rows.flatMap(({ memberStatus, anonymisedAt, ...row }): MySchool[] => {
+    const access = schoolAccess(
+      { status: row.schoolStatus },
+      {
+        role: row.role,
+        status: memberStatus,
+        anonymisedAt: anonymisedAt ?? undefined,
+      },
+    )
+    if (access.ok) return [{ ...row, access: access.value.access }]
+    return access.error === 'paused' ? [{ ...row, access: 'paused' }] : []
+  })
 }
 
 export async function rememberLastSchool(

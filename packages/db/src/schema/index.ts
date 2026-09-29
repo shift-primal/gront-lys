@@ -1,4 +1,4 @@
-export { systemAdmin, user } from './account.ts'
+export { platformUser, systemAdmin, user } from './account.ts'
 export { member, platformMember } from './member.ts'
 export { licenceClass } from './reference.ts'
 export { appRole, platformRole } from './roles.ts'

@@ -19,7 +19,7 @@ Capture conventions and tooling from the real scaffolded project, then install l
 code in `biome.json`, `lefthook.yml`, `vitest.config.ts`, `.github/workflows/`
 - [x] Capture conventions and tooling choices: `/audit`
 
-### 3. Data model & tenancy · done · GA
+### 3. Data model & tenancy · in-progress · GA
 Core entities (school, person, membership, teacher profile, class, class offered) and how each school's data, roles, and audit trail stay separate while one person keeps one login across schools (F-080). The costliest thing to redo, so it comes first.
 **Done when:** one person can hold memberships in two schools with different roles, no query can read across schools, and later slices (cases, plans, reports) fit without a breaking migration.
 spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core/src/tenancy/`, `packages/db/src/`, `packages/db/migrations/`
@@ -33,6 +33,16 @@ spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core
 - [x] Test it: `/test data model & tenancy`
 - [x] Review it (fresh model): `/check review data model & tenancy`
 - [x] Document it: `/document data model & tenancy`
+- [x] Amend it from the legal review (spec): `/architect data model & tenancy: amend spec 0002 from the legal review`
+- [x] Build the amendment: `/develop data model & tenancy`
+  - [x] Thin thread: the platform reads `user` only through `platform_user`, never names (AC-9)
+  - [x] Core rules: retention, last faglig leder, handover, closed school access, landing fallback (AC-5, AC-6, AC-7, AC-8, AC-15, AC-16, AC-18)
+  - [x] Member schema and platform write limits: `deactivated_at`, `invited_by_member_id`, the leader indexes, closed is final, the platform policies (AC-6, AC-7, AC-17, AC-18)
+  - [x] Tenancy helpers, seed, and integration tests: read only closed schools, `listMySchools` access, accept as handover (AC-5, AC-6, AC-8, AC-15, AC-18)
+- [x] Verify the amendment: `/check verify data model & tenancy`
+- [x] Test the amendment: `/test data model & tenancy`
+- [x] Review the amendment (fresh model): `/check review data model & tenancy`
+- [x] Document the amendment: `/document data model & tenancy`
 
 ### 4. One case model · needs a decision
 The shared case spine (F-087) that every case type builds on: reference, type, title, owner, one severity scale, shared status stages with type specific sub steps, due date, class, people involved, links, and one append only timeline (F-083). Includes safe concurrent editing (F-084) with a friendly "someone changed this" message.

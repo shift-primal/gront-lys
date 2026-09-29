@@ -36,6 +36,27 @@
       "when": 1790583340378,
       "tag": "0004_anonymised_member_has_no_names",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790680964592,
+      "tag": "0005_platform_user_view",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790681383894,
+      "tag": "0006_member_leader_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790685257407,
+      "tag": "0007_platform_invite_grant",
+      "breakpoints": true
     }
   ]
 }

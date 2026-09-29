@@ -1,20 +1,42 @@
 import { describe, expect, it } from 'vitest'
 import {
   canHaveTeacherProfile,
+  type HandoverMember,
+  handover,
+  type LeaderContext,
+  type MemberAction,
   type MemberState,
   memberTransition,
 } from '../../src/tenancy/member.ts'
 
 const now = new Date('2026-09-25T10:00:00Z')
 const user = '0199a1b2-0000-7000-8000-000000000001'
+const leaderId = '0199a1b2-0000-7000-8000-00000000000a'
+const earlierLeaderId = '0199a1b2-0000-7000-8000-00000000000b'
+
+const noLeader: LeaderContext = {
+  now,
+  activeFagligLeders: 0,
+  activeLeaderId: undefined,
+}
+const withLeader: LeaderContext = {
+  now,
+  activeFagligLeders: 1,
+  activeLeaderId: leaderId,
+}
 
 function state(
   status: MemberState['status'],
   extra: Partial<MemberState> = {},
 ): MemberState {
   return {
+    id: '0199a1b2-0000-7000-8000-000000000100',
+    role: 'teacher',
     status,
     userId: status === 'no_login' ? undefined : user,
+    invitedByMemberId: undefined,
+    deactivatedAt:
+      status === 'deactivated' ? new Date('2026-03-14T10:00:00Z') : undefined,
     anonymisedAt: undefined,
     ...extra,
   }
@@ -23,71 +45,301 @@ function state(
 const invalid = { ok: false, error: 'invalid_transition' }
 
 describe('memberTransition', () => {
-  it('invites a no_login member and links the account', () => {
-    expect(
-      memberTransition(
-        state('no_login'),
-        { kind: 'invite', userId: user },
-        now,
-      ),
-    ).toEqual({ ok: true, value: { status: 'invited', userId: user } })
-  })
-
-  it('activates an invited member on accept', () => {
-    expect(memberTransition(state('invited'), { kind: 'accept' }, now)).toEqual(
-      { ok: true, value: { status: 'active' } },
-    )
-  })
-
-  it('unlinks the login when an invite is revoked', () => {
-    expect(memberTransition(state('invited'), { kind: 'revoke' }, now)).toEqual(
-      { ok: true, value: { status: 'no_login', userId: undefined } },
-    )
-  })
-
-  it('deactivates and reactivates an active member', () => {
-    expect(
-      memberTransition(state('active'), { kind: 'deactivate' }, now),
-    ).toEqual({ ok: true, value: { status: 'deactivated' } })
-    expect(
-      memberTransition(state('deactivated'), { kind: 'reactivate' }, now),
-    ).toEqual({ ok: true, value: { status: 'active' } })
-  })
-
-  it('refuses to reactivate a member with no linked account', () => {
-    expect(
-      memberTransition(
-        state('deactivated', { userId: undefined }),
-        { kind: 'reactivate' },
-        now,
-      ),
-    ).toEqual(invalid)
-  })
-
-  it('anonymises from any state with the time passed in', () => {
-    for (const status of [
-      'no_login',
-      'invited',
-      'active',
-      'deactivated',
-    ] as const) {
+  describe('invite, accept and revoke', () => {
+    it('invites a no_login member, linking the account and the inviting member', () => {
       expect(
-        memberTransition(state(status), { kind: 'anonymise' }, now),
+        memberTransition(
+          state('no_login'),
+          { kind: 'invite', userId: user, invitedByMemberId: leaderId },
+          withLeader,
+        ),
       ).toEqual({
+        ok: true,
+        value: { status: 'invited', userId: user, invitedByMemberId: leaderId },
+      })
+    })
+
+    it('records no inviting member when the platform invites', () => {
+      const result = memberTransition(
+        state('no_login', { role: 'faglig_leder' }),
+        { kind: 'invite', userId: user, invitedByMemberId: undefined },
+        noLeader,
+      )
+      expect(result).toEqual({
+        ok: true,
+        value: {
+          status: 'invited',
+          userId: user,
+          invitedByMemberId: undefined,
+        },
+      })
+      expect(result.ok && 'invitedByMemberId' in result.value).toBe(true)
+    })
+
+    it('activates an invited member on accept and clears the inviter', () => {
+      expect(
+        memberTransition(
+          state('invited', { invitedByMemberId: leaderId }),
+          { kind: 'accept' },
+          withLeader,
+        ),
+      ).toEqual({
+        ok: true,
+        value: { status: 'active', invitedByMemberId: undefined },
+      })
+    })
+
+    it('activates a faglig leder invite when the school has no active leader', () => {
+      expect(
+        memberTransition(
+          state('invited', { role: 'faglig_leder' }),
+          { kind: 'accept' },
+          noLeader,
+        ),
+      ).toEqual({
+        ok: true,
+        value: { status: 'active', invitedByMemberId: undefined },
+      })
+    })
+
+    it('unlinks the login and the inviter when an invite is revoked', () => {
+      expect(
+        memberTransition(
+          state('invited', { invitedByMemberId: leaderId }),
+          { kind: 'revoke' },
+          withLeader,
+        ),
+      ).toEqual({
+        ok: true,
+        value: {
+          status: 'no_login',
+          userId: undefined,
+          invitedByMemberId: undefined,
+        },
+      })
+    })
+  })
+
+  describe('a faglig leder invite beside an active leader (AC-6)', () => {
+    const successor = (invitedByMemberId: string | undefined) =>
+      state('invited', { role: 'faglig_leder', invitedByMemberId })
+
+    it('returns handover_required when the active leader made the invite', () => {
+      expect(
+        memberTransition(successor(leaderId), { kind: 'accept' }, withLeader),
+      ).toEqual({ ok: false, error: 'handover_required' })
+    })
+
+    it('refuses an invite the platform made, so it never displaces a leader', () => {
+      expect(
+        memberTransition(successor(undefined), { kind: 'accept' }, withLeader),
+      ).toEqual(invalid)
+    })
+
+    it('refuses an invite an earlier leader made', () => {
+      expect(
+        memberTransition(
+          successor(earlierLeaderId),
+          { kind: 'accept' },
+          withLeader,
+        ),
+      ).toEqual(invalid)
+    })
+
+    it('leaves a teacher invite alone, whoever made it', () => {
+      expect(
+        memberTransition(
+          state('invited', { invitedByMemberId: earlierLeaderId }),
+          { kind: 'accept' },
+          withLeader,
+        ),
+      ).toEqual({
+        ok: true,
+        value: { status: 'active', invitedByMemberId: undefined },
+      })
+    })
+  })
+
+  describe('deactivate and reactivate', () => {
+    it('deactivates an active member and starts the retention clock with the time passed in', () => {
+      const result = memberTransition(
+        state('active'),
+        { kind: 'deactivate' },
+        withLeader,
+      )
+
+      expect(result).toEqual({
+        ok: true,
+        value: { status: 'deactivated', deactivatedAt: now },
+      })
+      expect(result.ok && 'deactivatedAt' in result.value).toBe(true)
+      if (result.ok && 'deactivatedAt' in result.value) {
+        expect(result.value.deactivatedAt).toBe(now)
+      }
+    })
+
+    it('deactivates a no_login member and leaves the login column alone', () => {
+      const result = memberTransition(
+        state('no_login'),
+        { kind: 'deactivate' },
+        withLeader,
+      )
+
+      expect(result).toEqual({
+        ok: true,
+        value: { status: 'deactivated', deactivatedAt: now },
+      })
+      expect(result.ok && 'userId' in result.value).toBe(false)
+    })
+
+    it('reactivates a member with a login and clears deactivated_at', () => {
+      expect(
+        memberTransition(
+          state('deactivated'),
+          { kind: 'reactivate' },
+          withLeader,
+        ),
+      ).toEqual({
+        ok: true,
+        value: { status: 'active', deactivatedAt: undefined },
+      })
+    })
+
+    it('refuses to reactivate a member with no linked account', () => {
+      expect(
+        memberTransition(
+          state('deactivated', { userId: undefined }),
+          { kind: 'reactivate' },
+          noLeader,
+        ),
+      ).toEqual(invalid)
+    })
+
+    it('returns faglig_leder_taken when reactivating a faglig leder beside an active one (AC-6)', () => {
+      const former = state('deactivated', { role: 'faglig_leder' })
+
+      expect(
+        memberTransition(former, { kind: 'reactivate' }, withLeader),
+      ).toEqual({ ok: false, error: 'faglig_leder_taken' })
+      expect(
+        memberTransition(former, { kind: 'reactivate' }, noLeader),
+      ).toEqual({
+        ok: true,
+        value: { status: 'active', deactivatedAt: undefined },
+      })
+    })
+  })
+
+  describe('the last faglig leder (AC-15)', () => {
+    const leader = state('active', { id: leaderId, role: 'faglig_leder' })
+
+    it('refuses to deactivate the only active faglig leder', () => {
+      expect(
+        memberTransition(leader, { kind: 'deactivate' }, withLeader),
+      ).toEqual({ ok: false, error: 'last_faglig_leder' })
+      expect(
+        memberTransition(
+          leader,
+          { kind: 'deactivate', noSuccessor: false },
+          withLeader,
+        ),
+      ).toEqual({ ok: false, error: 'last_faglig_leder' })
+    })
+
+    it('deactivates the leader when the action states there is no successor yet', () => {
+      expect(
+        memberTransition(
+          leader,
+          { kind: 'deactivate', noSuccessor: true },
+          withLeader,
+        ),
+      ).toEqual({
+        ok: true,
+        value: { status: 'deactivated', deactivatedAt: now },
+      })
+    })
+
+    it('does not affect a teacher, or a faglig leder who never logged in', () => {
+      expect(
+        memberTransition(state('active'), { kind: 'deactivate' }, withLeader)
+          .ok,
+      ).toBe(true)
+      expect(
+        memberTransition(
+          state('no_login', { role: 'faglig_leder' }),
+          { kind: 'deactivate' },
+          withLeader,
+        ).ok,
+      ).toBe(true)
+    })
+  })
+
+  describe('anonymise (AC-16)', () => {
+    const left = state('deactivated', {
+      deactivatedAt: new Date('2026-03-14T10:00:00Z'),
+    })
+    const at = (iso: string): LeaderContext => ({
+      ...noLeader,
+      now: new Date(iso),
+    })
+
+    it.each(['no_login', 'invited', 'active'] as const)(
+      'refuses a member that is %s',
+      (status) => {
+        expect(
+          memberTransition(
+            state(status),
+            { kind: 'anonymise' },
+            at('2040-01-01T12:00:00Z'),
+          ),
+        ).toEqual(invalid)
+      },
+    )
+
+    it('refuses while 31 December of the fifth year has not passed in Oslo', () => {
+      expect(
+        memberTransition(
+          left,
+          { kind: 'anonymise' },
+          at('2031-12-31T22:59:00Z'),
+        ),
+      ).toEqual({ ok: false, error: 'retention_not_reached' })
+    })
+
+    it('clears the names and login once it has, with the time passed in', () => {
+      const ctx = at('2031-12-31T23:00:00Z')
+      const result = memberTransition(left, { kind: 'anonymise' }, ctx)
+
+      expect(result).toEqual({
         ok: true,
         value: {
           status: 'deactivated',
           userId: undefined,
           givenName: undefined,
           familyName: undefined,
-          anonymisedAt: now,
+          anonymisedAt: ctx.now,
         },
       })
-    }
+      if (!result.ok || !('anonymisedAt' in result.value)) {
+        throw new Error('expected an anonymised change')
+      }
+      expect(result.value.anonymisedAt).toBe(ctx.now)
+    })
+
+    it('refuses a deactivated member with no deactivated_at, rather than guess the date', () => {
+      expect(
+        memberTransition(
+          state('deactivated', { deactivatedAt: undefined }),
+          { kind: 'anonymise' },
+          at('2040-01-01T12:00:00Z'),
+        ),
+      ).toEqual(invalid)
+    })
   })
 
   it('treats anonymised as terminal', () => {
     const gone = state('deactivated', { userId: undefined, anonymisedAt: now })
+    const later = { ...noLeader, now: new Date('2040-01-01T12:00:00Z') }
     for (const kind of [
       'accept',
       'revoke',
@@ -95,67 +347,126 @@ describe('memberTransition', () => {
       'reactivate',
       'anonymise',
     ] as const) {
-      expect(memberTransition(gone, { kind }, now)).toEqual(invalid)
+      expect(memberTransition(gone, { kind }, later)).toEqual(invalid)
     }
     expect(
-      memberTransition(gone, { kind: 'invite', userId: user }, now),
+      memberTransition(
+        gone,
+        { kind: 'invite', userId: user, invitedByMemberId: undefined },
+        later,
+      ),
     ).toEqual(invalid)
   })
 
-  it.each([
-    ['invite', 'active'],
-    ['invite', 'invited'],
-    ['accept', 'active'],
-    ['accept', 'no_login'],
-    ['revoke', 'active'],
-    ['deactivate', 'invited'],
-    ['deactivate', 'deactivated'],
-    ['reactivate', 'active'],
-  ] as const)('rejects %s from %s', (kind, status) => {
-    const action = kind === 'invite' ? { kind, userId: user } : { kind }
-    expect(memberTransition(state(status), action, now)).toEqual(invalid)
-  })
-
   it('allows exactly the transitions the spec lists, and nothing else', () => {
-    const kinds = [
-      'invite',
-      'accept',
-      'revoke',
-      'deactivate',
-      'reactivate',
-      'anonymise',
-    ] as const
+    const later = { ...noLeader, now: new Date('2040-01-01T12:00:00Z') }
+    const actions: readonly MemberAction[] = [
+      { kind: 'invite', userId: user, invitedByMemberId: undefined },
+      { kind: 'accept' },
+      { kind: 'revoke' },
+      { kind: 'deactivate' },
+      { kind: 'reactivate' },
+      { kind: 'anonymise' },
+    ]
     const statuses = ['no_login', 'invited', 'active', 'deactivated'] as const
 
-    const allowed = kinds.flatMap((kind) =>
+    const allowed = actions.flatMap((action) =>
       statuses
-        .filter((status) => {
-          const action = kind === 'invite' ? { kind, userId: user } : { kind }
-          return memberTransition(state(status), action, now).ok
-        })
-        .map((status) => `${kind} from ${status}`),
+        .filter((status) => memberTransition(state(status), action, later).ok)
+        .map((status) => `${action.kind} from ${status}`),
     )
 
     expect(allowed).toEqual([
       'invite from no_login',
       'accept from invited',
       'revoke from invited',
+      'deactivate from no_login',
       'deactivate from active',
       'reactivate from deactivated',
-      'anonymise from no_login',
-      'anonymise from invited',
-      'anonymise from active',
       'anonymise from deactivated',
     ])
   })
+})
 
-  it('returns the very Date passed in as anonymisedAt, never reading the clock', () => {
-    const result = memberTransition(state('active'), { kind: 'anonymise' }, now)
+describe('handover (AC-6)', () => {
+  const outgoing: HandoverMember = {
+    id: leaderId,
+    role: 'faglig_leder',
+    status: 'active',
+    invitedByMemberId: undefined,
+  }
+  const member = (extra: Partial<HandoverMember>): HandoverMember => ({
+    id: '0199a1b2-0000-7000-8000-000000000200',
+    role: 'teacher',
+    status: 'active',
+    invitedByMemberId: undefined,
+    ...extra,
+  })
+  const steppedDown = { status: 'active', role: 'teacher' }
 
-    if (!result.ok || !('anonymisedAt' in result.value)) {
-      throw new Error('expected an anonymised change')
-    }
-    expect(result.value.anonymisedAt).toBe(now)
+  it('makes the invited successor the active faglig leder and the old leader a teacher', () => {
+    expect(
+      handover(
+        outgoing,
+        member({
+          role: 'faglig_leder',
+          status: 'invited',
+          invitedByMemberId: leaderId,
+        }),
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        outgoing: steppedDown,
+        incoming: { status: 'active', invitedByMemberId: undefined },
+      },
+    })
+  })
+
+  it.each(['teacher', 'deputy_lead'] as const)(
+    'promotes an active %s to faglig leder',
+    (role) => {
+      expect(handover(outgoing, member({ role }))).toEqual({
+        ok: true,
+        value: {
+          outgoing: steppedDown,
+          incoming: { status: 'active', role: 'faglig_leder' },
+        },
+      })
+    },
+  )
+
+  it.each([
+    ['an office member', member({ role: 'office' })],
+    [
+      'a successor invited by someone else',
+      member({
+        role: 'faglig_leder',
+        status: 'invited',
+        invitedByMemberId: earlierLeaderId,
+      }),
+    ],
+    [
+      'a successor the platform invited',
+      member({ role: 'faglig_leder', status: 'invited' }),
+    ],
+    ['an invited teacher', member({ status: 'invited' })],
+    ['a deactivated teacher', member({ status: 'deactivated' })],
+    ['a no_login teacher', member({ status: 'no_login' })],
+    ['the outgoing leader itself', outgoing],
+  ])('refuses %s as incoming', (_, incoming) => {
+    expect(handover(outgoing, incoming)).toEqual(invalid)
+  })
+
+  it('refuses when the outgoing member is not the active faglig leder', () => {
+    const incoming = member({})
+    expect(handover(member({ id: leaderId }), incoming)).toEqual(invalid)
+    expect(
+      handover(
+        { ...outgoing, status: 'deactivated' },
+        member({ role: 'deputy_lead' }),
+      ),
+    ).toEqual(invalid)
   })
 })
 

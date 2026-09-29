@@ -1,27 +1,25 @@
 import {
+  handover,
+  type LeaderContext,
   type MemberAction,
   type MemberChange,
+  type MemberState,
   memberTransition,
 } from '@gront-lys/core/tenancy'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mapConstraintError } from '../../src/errors.ts'
+import { memberColumns } from '../../src/member.ts'
 import { member } from '../../src/schema/index.ts'
-import { withSchool } from '../../src/tenancy.ts'
+import { type Tx, withSchool } from '../../src/tenancy.ts'
 import {
   connectTestDbs,
   createFixture,
   type Fixture,
+  sqlState,
   type TestDbs,
   testEnv,
 } from '../support/test-db.ts'
-
-// MemberChange uses `undefined` for "set to null"; Drizzle's `.set()` would skip it instead.
-function toColumns(change: MemberChange): Partial<typeof member.$inferInsert> {
-  return Object.fromEntries(
-    Object.entries(change).map(([key, value]) => [key, value ?? null]),
-  )
-}
 
 async function constraintOf(promise: Promise<unknown>) {
   try {
@@ -127,8 +125,8 @@ describe.skipIf(!testEnv)('member constraints', () => {
     const account = await fx.user()
     await fx.member({ schoolId: s.id })
     await fx.member({ schoolId: s.id, userId: account })
-    const insert = `insert into member (school_id, user_id, given_name, family_name, role, status, anonymised_at)
-      values ($1, $2, $3, $4, 'teacher', $5, $6)`
+    const insert = `insert into member (school_id, user_id, given_name, family_name, role, status, anonymised_at, deactivated_at)
+      values ($1, $2, $3, $4, 'teacher', $5, $6, case when $5 = 'deactivated' then now() end)`
 
     expect(
       await constraintOf(
@@ -169,8 +167,75 @@ describe.skipIf(!testEnv)('member constraints', () => {
   })
 
   describe('the rest of the member rules (AC-7)', () => {
-    const insert = `insert into member (school_id, user_id, given_name, family_name, role, status, anonymised_at)
-      values ($1, $2, $3, $4, 'teacher', $5, $6)`
+    const insert = `insert into member (school_id, user_id, given_name, family_name, role, status, anonymised_at, deactivated_at)
+      values ($1, $2, $3, $4, 'teacher', $5, $6, case when $5 = 'deactivated' then now() end)`
+
+    it('keeps a deactivated member who never had a login, named and not anonymised', async () => {
+      const s = await fx.school()
+
+      const { rows } = await dbs.owner.query<{ id: string }>(
+        `${insert} returning id`,
+        [s.id, null, 'Tidligere', 'Lærer', 'deactivated', null],
+      )
+
+      expect(rows).toEqual([{ id: expect.any(String) }])
+    })
+
+    it('sets deactivated_at exactly when the member is deactivated', async () => {
+      const s = await fx.school()
+      const raw = `insert into member (school_id, user_id, given_name, family_name, role, status, deactivated_at)
+        values ($1, $2, 'A', 'B', 'teacher', $3, $4)`
+
+      expect(
+        await constraintOf(
+          dbs.owner.query(raw, [s.id, null, 'deactivated', null]),
+        ),
+      ).toEqual({
+        kind: 'check_failed',
+        constraint: 'member_deactivated_at_matches_status',
+      })
+      expect(
+        await constraintOf(
+          dbs.owner.query(raw, [s.id, await fx.user(), 'active', new Date()]),
+        ),
+      ).toEqual({
+        kind: 'check_failed',
+        constraint: 'member_deactivated_at_matches_status',
+      })
+    })
+
+    it('rejects an invited member without a login', async () => {
+      const s = await fx.school()
+
+      expect(
+        await constraintOf(
+          dbs.owner.query(insert, [s.id, null, 'A', 'B', 'invited', null]),
+        ),
+      ).toEqual({
+        kind: 'check_failed',
+        constraint: 'member_login_matches_status',
+      })
+    })
+
+    it('rejects an inviting member from another school through the composite key', async () => {
+      const a = await fx.school()
+      const b = await fx.school()
+      const inviterInB = await fx.member({ schoolId: b.id })
+
+      expect(
+        await constraintOf(
+          fx.member({
+            schoolId: a.id,
+            userId: await fx.user(),
+            status: 'invited',
+            invitedByMemberId: inviterInB,
+          }),
+        ),
+      ).toEqual({
+        kind: 'invalid_reference',
+        constraint: 'member_invited_by_fk',
+      })
+    })
 
     it('rejects a member without names that is not anonymised', async () => {
       const s = await fx.school()
@@ -247,102 +312,397 @@ describe.skipIf(!testEnv)('member constraints', () => {
       expect(current).toEqual(expect.any(String))
     })
 
-    it('counts an invited faglig leder, so a second one is rejected', async () => {
+    it('accepts an invited successor beside the active leader, but only one', async () => {
       const s = await fx.school()
-      await fx.member({
+      const lead = await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+      })
+      const successor = await fx.member({
         schoolId: s.id,
         userId: await fx.user(),
         role: 'faglig_leder',
         status: 'invited',
+        invitedByMemberId: lead,
       })
-      const account = await fx.user()
 
+      expect(successor).toEqual(expect.any(String))
       expect(
         await constraintOf(
-          fx.member({ schoolId: s.id, userId: account, role: 'faglig_leder' }),
+          fx.member({
+            schoolId: s.id,
+            userId: await fx.user(),
+            role: 'faglig_leder',
+            status: 'invited',
+          }),
+        ),
+      ).toEqual({
+        kind: 'conflict',
+        constraint: 'member_one_faglig_leder_invite',
+      })
+      expect(
+        await constraintOf(
+          fx.member({
+            schoolId: s.id,
+            userId: await fx.user(),
+            role: 'faglig_leder',
+          }),
         ),
       ).toEqual({ kind: 'conflict', constraint: 'member_one_faglig_leder' })
     })
   })
 
-  describe('core transitions written as the app role (state transitions, AC-7)', () => {
+  describe('core transitions written as the app role (state transitions, AC-6, AC-7, AC-15)', () => {
     const now = new Date('2026-09-25T10:00:00.123Z')
     let s: { id: string; slug: string }
     let lead: string
+    let leadMember: string
 
     beforeAll(async () => {
       s = await fx.school()
       lead = await fx.user()
-      await fx.member({ schoolId: s.id, userId: lead, role: 'faglig_leder' })
+      leadMember = await fx.member({
+        schoolId: s.id,
+        userId: lead,
+        role: 'faglig_leder',
+      })
     })
 
-    it.each([
-      ['invite', 'no_login'],
-      ['accept', 'invited'],
-      ['revoke', 'invited'],
-      ['deactivate', 'active'],
-      ['reactivate', 'deactivated'],
-      ['anonymise', 'no_login'],
-      ['anonymise', 'invited'],
-      ['anonymise', 'active'],
-    ] as const)(
-      'stores %s from %s within every constraint',
-      async (kind, from) => {
-        const userId = from === 'no_login' ? undefined : await fx.user()
-        const id = await fx.member({ schoolId: s.id, userId, status: from })
-        const action: MemberAction =
-          kind === 'invite' ? { kind, userId: await fx.user() } : { kind }
-        const change = memberTransition(
-          { status: from, userId, anonymisedAt: undefined },
-          action,
-          now,
+    // What the edge does before any member change: lock the school row, then read the
+    // leader facts in the same transaction.
+    async function leaderContext(
+      tx: Tx,
+      schoolId: string,
+      at: Date,
+    ): Promise<LeaderContext> {
+      await tx.execute(
+        sql`select id from school where id = ${schoolId} for no key update`,
+      )
+      const leaders = await tx
+        .select({ id: member.id })
+        .from(member)
+        .where(
+          and(
+            eq(member.schoolId, schoolId),
+            eq(member.role, 'faglig_leder'),
+            eq(member.status, 'active'),
+          ),
         )
-        if (!change.ok) throw new Error(`core refused ${kind} from ${from}`)
+      return {
+        now: at,
+        activeFagligLeders: leaders.length,
+        activeLeaderId: leaders[0]?.id,
+      }
+    }
+
+    async function readMember(tx: Tx, id: string): Promise<MemberState> {
+      const [row] = await tx.select().from(member).where(eq(member.id, id))
+      if (!row) throw new Error(`no member ${id}`)
+      return {
+        id: row.id,
+        role: row.role,
+        status: row.status,
+        userId: row.userId ?? undefined,
+        invitedByMemberId: row.invitedByMemberId ?? undefined,
+        deactivatedAt: row.deactivatedAt ?? undefined,
+        anonymisedAt: row.anonymisedAt ?? undefined,
+      }
+    }
+
+    function write(tx: Tx, id: string, change: MemberChange) {
+      return tx
+        .update(member)
+        .set(memberColumns(change))
+        .where(eq(member.id, id))
+        .returning({ status: member.status, role: member.role })
+    }
+
+    // Runs one action the way an edge would, running a handover when core asks for one.
+    function transition(id: string, action: MemberAction, at = now) {
+      return withSchool(
+        dbs.app.db,
+        { userId: lead, slug: s.slug },
+        async (tx) => {
+          const ctx = await leaderContext(tx, s.id, at)
+          const current = await readMember(tx, id)
+          const change = memberTransition(current, action, ctx)
+          if (change.ok)
+            return { ok: true, rows: await write(tx, id, change.value) }
+          if (change.error !== 'handover_required' || !ctx.activeLeaderId) {
+            return { ok: false, error: change.error }
+          }
+          const outgoing = await readMember(tx, ctx.activeLeaderId)
+          const both = handover(outgoing, current)
+          if (!both.ok) return { ok: false, error: both.error }
+          await write(tx, outgoing.id, both.value.outgoing)
+          return { ok: true, rows: await write(tx, id, both.value.incoming) }
+        },
+      )
+    }
+
+    async function stored(id: string) {
+      const { rows } = await dbs.owner.query(
+        `select role, status, user_id, invited_by_member_id, deactivated_at, anonymised_at,
+           given_name, family_name
+         from member where id = $1`,
+        [id],
+      )
+      return rows[0]
+    }
+
+    it('invites a no_login member with the inviting member recorded, then accepts', async () => {
+      const id = await fx.member({ schoolId: s.id })
+      const account = await fx.user()
+
+      await transition(id, {
+        kind: 'invite',
+        userId: account,
+        invitedByMemberId: leadMember,
+      })
+      expect(await stored(id)).toMatchObject({
+        status: 'invited',
+        user_id: account,
+        invited_by_member_id: leadMember,
+      })
+
+      await transition(id, { kind: 'accept' })
+      expect(await stored(id)).toMatchObject({
+        status: 'active',
+        user_id: account,
+        invited_by_member_id: null,
+      })
+    })
+
+    it('revokes an invite, unlinking the login and the inviter', async () => {
+      const id = await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        status: 'invited',
+        invitedByMemberId: leadMember,
+      })
+
+      await transition(id, { kind: 'revoke' })
+
+      expect(await stored(id)).toMatchObject({
+        status: 'no_login',
+        user_id: null,
+        invited_by_member_id: null,
+      })
+    })
+
+    it('deactivates an active or no_login member with deactivated_at from now, and reactivates', async () => {
+      const active = await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+      })
+      const noLogin = await fx.member({ schoolId: s.id })
+
+      await transition(active, { kind: 'deactivate' })
+      await transition(noLogin, { kind: 'deactivate' })
+      expect(await stored(active)).toMatchObject({
+        status: 'deactivated',
+        deactivated_at: now,
+      })
+      expect(await stored(noLogin)).toMatchObject({
+        status: 'deactivated',
+        user_id: null,
+        deactivated_at: now,
+      })
+
+      await transition(active, { kind: 'reactivate' })
+      expect(await stored(active)).toMatchObject({
+        status: 'active',
+        deactivated_at: null,
+      })
+    })
+
+    it('refuses to deactivate the last faglig leder unless there is no successor (AC-15)', async () => {
+      const school = await fx.school()
+      const account = await fx.user()
+      const only = await fx.member({
+        schoolId: school.id,
+        userId: account,
+        role: 'faglig_leder',
+      })
+      const run = (action: MemberAction) =>
+        withSchool(
+          dbs.app.db,
+          { userId: account, slug: school.slug },
+          async (tx) => {
+            const change = memberTransition(
+              await readMember(tx, only),
+              action,
+              await leaderContext(tx, school.id, now),
+            )
+            if (change.ok) await write(tx, only, change.value)
+            return change.ok ? 'written' : change.error
+          },
+        )
+
+      expect(await run({ kind: 'deactivate' })).toEqual({
+        ok: true,
+        value: 'last_faglig_leder',
+      })
+      expect(await run({ kind: 'deactivate', noSuccessor: true })).toEqual({
+        ok: true,
+        value: 'written',
+      })
+      expect(await stored(only)).toMatchObject({
+        role: 'faglig_leder',
+        status: 'deactivated',
+      })
+    })
+
+    it('anonymises a leaver once the retention date has passed, clearing names and login (AC-16)', async () => {
+      const id = await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        status: 'deactivated',
+        deactivatedAt: new Date('2022-05-01T10:00:00Z'),
+      })
+
+      expect(await transition(id, { kind: 'anonymise' })).toEqual({
+        ok: true,
+        value: { ok: false, error: 'retention_not_reached' },
+      })
+      const later = new Date('2028-01-01T12:00:00.123Z')
+      await transition(id, { kind: 'anonymise' }, later)
+
+      expect(await stored(id)).toMatchObject({
+        status: 'deactivated',
+        user_id: null,
+        given_name: null,
+        family_name: null,
+        anonymised_at: later,
+        deactivated_at: new Date('2022-05-01T10:00:00Z'),
+      })
+    })
+
+    describe('handing over the faglig leder role (AC-6)', () => {
+      it('runs the accept of the invited successor as a handover', async () => {
+        const school = await fx.school()
+        const oldAccount = await fx.user()
+        const newAccount = await fx.user()
+        const oldLead = await fx.member({
+          schoolId: school.id,
+          userId: oldAccount,
+          role: 'faglig_leder',
+        })
+        const successor = await fx.member({
+          schoolId: school.id,
+          userId: newAccount,
+          role: 'faglig_leder',
+          status: 'invited',
+          invitedByMemberId: oldLead,
+        })
 
         const result = await withSchool(
           dbs.app.db,
-          { userId: lead, slug: s.slug },
-          (tx) =>
-            tx
-              .update(member)
-              .set(toColumns(change.value))
-              .where(eq(member.id, id))
-              .returning({ status: member.status }),
+          { userId: oldAccount, slug: school.slug },
+          async (tx) => {
+            const ctx = await leaderContext(tx, school.id, now)
+            const current = await readMember(tx, successor)
+            const accept = memberTransition(current, { kind: 'accept' }, ctx)
+            if (accept.ok || accept.error !== 'handover_required') return accept
+            const both = handover(await readMember(tx, oldLead), current)
+            if (!both.ok) return both
+            await write(tx, oldLead, both.value.outgoing)
+            await write(tx, successor, both.value.incoming)
+            return both
+          },
+        )
+
+        expect(result.ok && result.value.ok).toBe(true)
+        expect(await stored(oldLead)).toMatchObject({
+          role: 'teacher',
+          status: 'active',
+        })
+        expect(await stored(successor)).toMatchObject({
+          role: 'faglig_leder',
+          status: 'active',
+          invited_by_member_id: null,
+        })
+      })
+
+      it('promotes an active teacher, the outgoing leader written first', async () => {
+        const school = await fx.school()
+        const account = await fx.user()
+        const oldLead = await fx.member({
+          schoolId: school.id,
+          userId: account,
+          role: 'faglig_leder',
+        })
+        const teacher = await fx.member({
+          schoolId: school.id,
+          userId: await fx.user(),
+        })
+
+        await withSchool(
+          dbs.app.db,
+          { userId: account, slug: school.slug },
+          async (tx) => {
+            await leaderContext(tx, school.id, now)
+            const both = handover(
+              await readMember(tx, oldLead),
+              await readMember(tx, teacher),
+            )
+            if (!both.ok) throw new Error(both.error)
+            await write(tx, oldLead, both.value.outgoing)
+            await write(tx, teacher, both.value.incoming)
+          },
+        )
+
+        expect(await stored(oldLead)).toMatchObject({ role: 'teacher' })
+        expect(await stored(teacher)).toMatchObject({ role: 'faglig_leder' })
+      })
+
+      it('refuses an invite the platform made while a leader is active, and leaves both rows', async () => {
+        const school = await fx.school()
+        const account = await fx.user()
+        const oldLead = await fx.member({
+          schoolId: school.id,
+          userId: account,
+          role: 'faglig_leder',
+        })
+        const stale = await fx.member({
+          schoolId: school.id,
+          userId: await fx.user(),
+          role: 'faglig_leder',
+          status: 'invited',
+        })
+
+        const result = await withSchool(
+          dbs.app.db,
+          { userId: account, slug: school.slug },
+          async (tx) =>
+            memberTransition(
+              await readMember(tx, stale),
+              { kind: 'accept' },
+              await leaderContext(tx, school.id, now),
+            ),
         )
 
         expect(result).toEqual({
           ok: true,
-          value: [{ status: change.value.status }],
+          value: { ok: false, error: 'invalid_transition' },
         })
-      },
-    )
+        expect(await stored(oldLead)).toMatchObject({
+          role: 'faglig_leder',
+          status: 'active',
+        })
+        expect(await stored(stale)).toMatchObject({ status: 'invited' })
+      })
+    })
 
-    it('leaves an anonymised member with no names, no login and the time passed in', async () => {
-      const id = await fx.member({ schoolId: s.id, userId: await fx.user() })
-      const change = memberTransition(
-        { status: 'active', userId: 'linked', anonymisedAt: undefined },
-        { kind: 'anonymise' },
-        now,
-      )
-      if (!change.ok) throw new Error('core refused anonymise')
-
-      await withSchool(dbs.app.db, { userId: lead, slug: s.slug }, (tx) =>
-        tx.update(member).set(toColumns(change.value)).where(eq(member.id, id)),
-      )
-
-      const { rows } = await dbs.owner.query(
-        'select status, user_id, given_name, family_name, anonymised_at from member where id = $1',
-        [id],
-      )
-      expect(rows).toEqual([
-        {
-          status: 'deactivated',
-          user_id: null,
-          given_name: null,
-          family_name: null,
-          anonymised_at: now,
-        },
-      ])
+    it('keeps school_has_active_faglig_leder away from the app role', async () => {
+      expect(
+        await sqlState(
+          dbs.app.pool.query('select school_has_active_faglig_leder($1)', [
+            s.id,
+          ]),
+        ),
+      ).toBe('42501')
     })
   })
 })

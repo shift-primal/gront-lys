@@ -2,8 +2,9 @@ import { parseEnv, serverEnvSchema } from '@gront-lys/config/env'
 import { createLogger } from '@gront-lys/config/logger'
 import { createDirectPool } from '../client.ts'
 
-// Dev data on the owner connection: two active schools and one suspended, one account that is
-// teacher in Nord and faglig leder in Sør, a member without login and a deactivated member.
+// Dev data on the owner connection: two active schools, one suspended and one closed. Ola is
+// teacher in Nord and faglig leder in Sør, where Nils is invited as his successor. Kari left
+// Nord and is still the faglig leder of the closed Øst, which she can read. Per has no login.
 const env = parseEnv(serverEnvSchema)
 const log = createLogger({ service: 'db', level: env.LOG_LEVEL })
 
@@ -22,7 +23,12 @@ async function id(text: string, values: unknown[]): Promise<string> {
   return row.id
 }
 
-const seedSlugs = ['trafikkskole-nord', 'trafikkskole-sor', 'trafikkskole-vest']
+const seedSlugs = [
+  'trafikkskole-nord',
+  'trafikkskole-sor',
+  'trafikkskole-vest',
+  'trafikkskole-ost',
+]
 
 try {
   // APP_ENV says nothing about where DATABASE_URL_UNPOOLED points, so only seed an empty branch.
@@ -42,7 +48,8 @@ try {
     await client.query('begin')
     const school = (slug: string, name: string, org: string, status: string) =>
       id(
-        `insert into school (slug, display_name, org_number, status) values ($1, $2, $3, $4) returning id`,
+        `insert into school (slug, display_name, org_number, status, closed_at)
+         values ($1, $2, $3, $4, case when $4 = 'closed' then now() end) returning id`,
         [slug, name, org, status],
       )
     const nord = await school(
@@ -63,6 +70,12 @@ try {
       '910000012',
       'suspended',
     )
+    const ost = await school(
+      'trafikkskole-ost',
+      'Trafikkskole Øst',
+      '910000039',
+      'closed',
+    )
 
     const account = (name: string, email: string) =>
       id(
@@ -71,6 +84,7 @@ try {
       )
     const ola = await account('Ola Nordmann', 'ola@example.no')
     const kari = await account('Kari Nordmann', 'kari@example.no')
+    const nils = await account('Nils Berg', 'nils@example.no')
 
     const member = (
       schoolId: string,
@@ -79,18 +93,31 @@ try {
       family: string,
       role: string,
       status: string,
+      invitedBy: string | null = null,
     ) =>
-      client.query(
-        `insert into member (school_id, user_id, given_name, family_name, role, status) values ($1, $2, $3, $4, $5, $6)`,
-        [schoolId, userId, given, family, role, status],
+      id(
+        `insert into member (school_id, user_id, given_name, family_name, role, status,
+           invited_by_member_id, deactivated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, case when $6 = 'deactivated' then now() end)
+         returning id`,
+        [schoolId, userId, given, family, role, status, invitedBy],
       )
     await member(nord, ola, 'Ola', 'Nordmann', 'teacher', 'active')
-    await member(sor, ola, 'Ola', 'Nordmann', 'faglig_leder', 'active')
+    const olaLeads = await member(
+      sor,
+      ola,
+      'Ola',
+      'Nordmann',
+      'faglig_leder',
+      'active',
+    )
+    await member(sor, nils, 'Nils', 'Berg', 'faglig_leder', 'invited', olaLeads)
     await member(vest, ola, 'Ola', 'Nordmann', 'teacher', 'active')
     await member(nord, null, 'Per', 'Hansen', 'teacher', 'no_login')
     await member(nord, kari, 'Kari', 'Nordmann', 'office', 'deactivated')
+    await member(ost, kari, 'Kari', 'Nordmann', 'faglig_leder', 'active')
     await client.query('commit')
-    log.info('seeded 3 schools, 2 accounts, 5 members')
+    log.info('seeded 4 schools, 3 accounts, 7 members')
   }
 } catch (error) {
   await client.query('rollback')

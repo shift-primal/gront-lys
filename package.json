@@ -25,7 +25,8 @@
     "test": "varlock run -- vitest run",
     "test:watch": "varlock run -- vitest",
     "secrets:github": "varlock run --skip-cache --path scripts/github-secrets -- node scripts/github-secrets/push.ts",
-    "secrets:coolify": "bash scripts/coolify-env.sh"
+    "secrets:coolify": "bash scripts/coolify-env.sh",
+    "legal:refresh": "python3 scripts/legal-library.py"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

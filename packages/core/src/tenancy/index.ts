@@ -1,12 +1,21 @@
-export { type SchoolAccessError, schoolAccess } from './access.ts'
+export {
+  type SchoolAccess,
+  type SchoolAccessError,
+  schoolAccess,
+} from './access.ts'
 export { type LandingTarget, landingTarget } from './landing.ts'
 export {
   canHaveTeacherProfile,
+  type HandoverMember,
+  handover,
+  type LeaderContext,
   type MemberAction,
   type MemberChange,
   type MemberState,
+  type MemberTransitionError,
   memberTransition,
 } from './member.ts'
+export { isPastRetention, retainedUntil } from './retention.ts'
 export {
   isValidOrgNumber,
   isValidSlug,

@@ -16,6 +16,9 @@ import { appRole, platformRole } from './roles.ts'
 import { oneOf, schoolIsCurrent } from './sql.ts'
 import { schoolTable } from './tenant.ts'
 
+// The platform may only hold a first faglig leder invite, in a school with no active leader.
+const platformMayWrite = sql`role = 'faglig_leder' and status in ('no_login', 'invited') and invited_by_member_id is null and not school_has_active_faglig_leder(school_id)`
+
 // One row per person per school, owned by the school. Never hard deleted.
 export const member = schoolTable(
   'member',
@@ -25,6 +28,9 @@ export const member = schoolTable(
     familyName: text('family_name'),
     role: text('role', { enum: memberRoles }).notNull(),
     status: text('status', { enum: memberStatuses }).notNull(),
+    invitedByMemberId: uuid('invited_by_member_id'),
+    // When the person left; starts the retention clock for their names (retainedUntil).
+    deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
     anonymisedAt: timestamp('anonymised_at', { withTimezone: true }),
   },
   {
@@ -54,19 +60,33 @@ export const member = schoolTable(
         columns: [t.userId],
         foreignColumns: [user.id],
       }).onDelete('restrict'),
+      foreignKey({
+        name: 'member_invited_by_fk',
+        columns: [t.schoolId, t.invitedByMemberId],
+        foreignColumns: [t.schoolId, t.id],
+      }).onDelete('restrict'),
       uniqueIndex('member_one_per_account')
         .on(t.schoolId, t.userId)
         .where(sql`user_id is not null`),
-      // trafikkopplæringsforskriften § 5-3: one faglig leder per school.
+      // trafikkopplæringsforskriften § 5-3 (1): one faglig leder per school, and at most one
+      // successor waiting.
       uniqueIndex('member_one_faglig_leder')
         .on(t.schoolId)
-        .where(sql`role = 'faglig_leder' and status in ('invited', 'active')`),
+        .where(sql`role = 'faglig_leder' and status = 'active'`),
+      uniqueIndex('member_one_faglig_leder_invite')
+        .on(t.schoolId)
+        .where(sql`role = 'faglig_leder' and status = 'invited'`),
       index('member_user_id_idx').on(t.userId),
       check('member_role_valid', oneOf('role', memberRoles)),
       check('member_status_valid', oneOf('status', memberStatuses)),
+      // A leaver who never signed in is deactivated without a login, not no_login.
       check(
         'member_login_matches_status',
-        sql`(user_id is null) = (status = 'no_login' or anonymised_at is not null)`,
+        sql`(status in ('invited', 'active') and user_id is not null) or (status = 'no_login' and user_id is null) or (status = 'deactivated' and (anonymised_at is null or user_id is null))`,
+      ),
+      check(
+        'member_deactivated_at_matches_status',
+        sql`(status = 'deactivated') = (deactivated_at is not null)`,
       ),
       check(
         'member_named_unless_anonymised',
@@ -76,11 +96,21 @@ export const member = schoolTable(
         'member_anonymised_is_deactivated',
         sql`anonymised_at is null or status = 'deactivated'`,
       ),
-      pgPolicy('member_platform_all', {
-        for: 'all',
+      pgPolicy('member_platform_select', {
+        for: 'select',
         to: platformRole,
         using: sql`true`,
-        withCheck: sql`true`,
+      }),
+      pgPolicy('member_platform_insert', {
+        for: 'insert',
+        to: platformRole,
+        withCheck: platformMayWrite,
+      }),
+      pgPolicy('member_platform_update', {
+        for: 'update',
+        to: platformRole,
+        using: platformMayWrite,
+        withCheck: platformMayWrite,
       }),
     ],
   },

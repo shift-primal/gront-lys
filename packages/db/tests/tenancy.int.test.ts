@@ -9,6 +9,7 @@ import { member, school, user } from '../src/schema/index.ts'
 import {
   listMySchools,
   rememberLastSchool,
+  type Tx,
   withAccount,
   withSchool,
   withSchoolJob,
@@ -72,11 +73,21 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
 
     expect(inA).toEqual({
       ok: true,
-      value: { schoolId: a.id, memberId: memberA, role: 'teacher' },
+      value: {
+        schoolId: a.id,
+        memberId: memberA,
+        role: 'teacher',
+        access: 'full',
+      },
     })
     expect(inB).toEqual({
       ok: true,
-      value: { schoolId: b.id, memberId: memberB, role: 'faglig_leder' },
+      value: {
+        schoolId: b.id,
+        memberId: memberB,
+        role: 'faglig_leder',
+        access: 'full',
+      },
     })
   })
 
@@ -314,7 +325,7 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
         },
       ],
       [
-        'a closed school',
+        'a closed school, for a teacher',
         async () => {
           const s = await fx.school('closed')
           await fx.member({ schoolId: s.id, userId: account })
@@ -367,12 +378,24 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
     })
   })
 
-  it('lists only active memberships, ordered by display name, with the role and school status (AC-1, AC-8)', async () => {
+  it('lists the schools the account can open, ordered by display name, with role, status and access (AC-1, AC-8)', async () => {
     const solo = await fx.user()
     const north = await fx.school()
     const south = await fx.school('suspended')
     const invitedTo = await fx.school()
     const leftFrom = await fx.school()
+    const closedLed = await fx.school('closed')
+    const closedTaught = await fx.school('closed')
+    await dbs.owner.query('update school set display_name = $2 where id = $1', [
+      closedLed.id,
+      `Charlie ${closedLed.slug}`,
+    ])
+    await fx.member({
+      schoolId: closedLed.id,
+      userId: solo,
+      role: 'faglig_leder',
+    })
+    await fx.member({ schoolId: closedTaught.id, userId: solo })
     await dbs.owner.query('update school set display_name = $2 where id = $1', [
       north.id,
       `Bravo ${north.slug}`,
@@ -399,6 +422,7 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
         displayName: `Alfa ${south.slug}`,
         role: 'faglig_leder',
         schoolStatus: 'suspended',
+        access: 'paused',
       },
       {
         schoolId: north.id,
@@ -406,8 +430,197 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
         displayName: `Bravo ${north.slug}`,
         role: 'teacher',
         schoolStatus: 'active',
+        access: 'full',
+      },
+      {
+        schoolId: closedLed.id,
+        slug: closedLed.slug,
+        displayName: `Charlie ${closedLed.slug}`,
+        role: 'faglig_leder',
+        schoolStatus: 'closed',
+        access: 'read_only',
       },
     ])
+  })
+
+  describe('landing when no school is open in full (AC-8)', () => {
+    async function landing(userId: string) {
+      const schools = await listMySchools(dbs.app.db, { userId })
+      const [row] = await dbs.app.db
+        .select({ last: user.lastSchoolId })
+        .from(user)
+        .where(eq(user.id, userId))
+      return landingTarget({ lastSchoolId: row?.last ?? undefined, schools })
+    }
+
+    it('lands on the only suspended school, and shows the picker for two', async () => {
+      const solo = await fx.user()
+      const first = await fx.school('suspended')
+      await fx.member({ schoolId: first.id, userId: solo })
+
+      expect(await landing(solo)).toEqual({ kind: 'school', slug: first.slug })
+
+      const second = await fx.school('suspended')
+      await fx.member({ schoolId: second.id, userId: solo })
+      expect(await landing(solo)).toEqual({ kind: 'picker' })
+
+      await rememberLastSchool(dbs.app.db, {
+        userId: solo,
+        schoolId: second.id,
+      })
+      expect(await landing(solo)).toEqual({ kind: 'school', slug: second.slug })
+    })
+
+    it('lands a former faglig leder whose only school is closed on it, read only', async () => {
+      const solo = await fx.user()
+      const closed = await fx.school('closed')
+      await fx.member({
+        schoolId: closed.id,
+        userId: solo,
+        role: 'faglig_leder',
+      })
+
+      expect(await landing(solo)).toEqual({ kind: 'school', slug: closed.slug })
+    })
+
+    it('has no school for a teacher whose only school is closed', async () => {
+      const solo = await fx.user()
+      const closed = await fx.school('closed')
+      await fx.member({ schoolId: closed.id, userId: solo })
+
+      expect(await landing(solo)).toEqual({ kind: 'no_school' })
+    })
+  })
+
+  describe('a closed school, for its active faglig leder (AC-18)', () => {
+    let closed: { id: string; slug: string }
+    let leader: string
+    let teacherAccount: string
+    let colleague: string
+
+    beforeAll(async () => {
+      closed = await fx.school('closed')
+      leader = await fx.user()
+      teacherAccount = await fx.user()
+      await fx.member({
+        schoolId: closed.id,
+        userId: leader,
+        role: 'faglig_leder',
+      })
+      colleague = await fx.member({
+        schoolId: closed.id,
+        userId: teacherAccount,
+      })
+    })
+
+    const open = <T>(fn: (tx: Tx) => Promise<T>) =>
+      withSchool(dbs.app.db, { userId: leader, slug: closed.slug }, fn)
+
+    it('opens it read only and reads its rows', async () => {
+      const result = await withSchool(
+        dbs.app.db,
+        { userId: leader, slug: closed.slug },
+        async (tx, scope) => ({
+          access: scope.access,
+          members: (await tx.select({ id: member.id }).from(member)).length,
+          readOnly: (
+            await tx.execute<{ transaction_read_only: string }>(
+              sql`show transaction_read_only`,
+            )
+          ).rows[0]?.transaction_read_only,
+        }),
+      )
+
+      expect(result).toEqual({
+        ok: true,
+        value: { access: 'read_only', members: 2, readOnly: 'on' },
+      })
+    })
+
+    it('fails every write inside fn in the database with 25006', async () => {
+      expect(
+        await sqlState(
+          open((tx) =>
+            tx
+              .update(member)
+              .set({ givenName: 'Endret' })
+              .where(eq(member.id, colleague)),
+          ),
+        ),
+      ).toBe('25006')
+      expect(
+        await sqlState(
+          open((tx) =>
+            tx.insert(member).values({
+              schoolId: closed.id,
+              givenName: 'Ny',
+              familyName: 'Lærer',
+              role: 'teacher',
+              status: 'no_login',
+            }),
+          ),
+        ),
+      ).toBe('25006')
+      expect(
+        await sqlState(
+          open((tx) =>
+            tx
+              .update(school)
+              .set({ displayName: 'Endret' })
+              .where(eq(school.id, closed.id)),
+          ),
+        ),
+      ).toBe('25006')
+    })
+
+    it('cannot switch the transaction back to read write', async () => {
+      expect(
+        await sqlState(
+          open((tx) => tx.execute(sql`set transaction read write`)),
+        ),
+      ).toMatch(/^25/)
+      expect(
+        await sqlState(
+          open((tx) =>
+            tx.execute(
+              sql`select set_config('transaction_read_only', 'off', true)`,
+            ),
+          ),
+        ),
+      ).toMatch(/^25/)
+    })
+
+    it('stays not_found for a teacher of the same school', async () => {
+      expect(
+        await withSchool(
+          dbs.app.db,
+          { userId: teacherAccount, slug: closed.slug },
+          async () => 'ran',
+        ),
+      ).toEqual({ ok: false, error: 'not_found' })
+    })
+
+    it('leaves the next transaction on the same pool read write', async () => {
+      await open(async () => undefined)
+
+      const result = await withSchool(
+        dbs.app.db,
+        { userId: account, slug: a.slug },
+        async (tx, scope) => ({
+          access: scope.access,
+          readOnly: (
+            await tx.execute<{ transaction_read_only: string }>(
+              sql`show transaction_read_only`,
+            )
+          ).rows[0]?.transaction_read_only,
+        }),
+      )
+
+      expect(result).toEqual({
+        ok: true,
+        value: { access: 'full', readOnly: 'off' },
+      })
+    })
   })
 
   it('writes the last school only when it changes (AC-8)', async () => {
