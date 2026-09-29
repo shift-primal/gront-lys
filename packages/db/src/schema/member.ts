@@ -57,7 +57,7 @@ export const member = schoolTable(
       uniqueIndex('member_one_per_account')
         .on(t.schoolId, t.userId)
         .where(sql`user_id is not null`),
-      // trafikkopplæringsforskriften § 6-6: one faglig leder per school.
+      // trafikkopplæringsforskriften § 5-3: one faglig leder per school.
       uniqueIndex('member_one_faglig_leder')
         .on(t.schoolId)
         .where(sql`role = 'faglig_leder' and status in ('invited', 'active')`),

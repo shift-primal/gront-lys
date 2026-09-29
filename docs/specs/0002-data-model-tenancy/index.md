@@ -70,7 +70,7 @@ Conventions for every table below: ids are `uuid` with default `uuidv7()` (built
 | | `sort_order` | integer | no | unique |
 | | `deputy_area` | text | yes | `mc` (A1, A2, A), `am146` (AM146), `tractor` (T), otherwise null |
 
-Seed: AM146, AM147, A1, A2, A, B, B78 (code 78, automatic), B96, BE, C1, C1E, C, CE, D1, D1E, D, DE, S, T. These are the classes of førerkortforskriften, as Statens vegvesen uses them in TEA.
+Seed: AM146, AM147, A1, A2, A, B, B78 (code 78, automatic), B96, BE, C1, C1E, C, CE, D1, D1E, D, DE, S, T. These are the classes of førerkortforskriften § 3-1, with AM split by code 146 and 147 (§ 3-16) and B with code 96 (§ 3-5) or limited to automatic (§ 4-3) as separate units, since schools teach and offer them apart.
 
 **School tables** (RLS, standard columns `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()`, `version integer not null default 1`, and the touch trigger)
 
@@ -225,11 +225,11 @@ Server side functions, not HTTP endpoints. The web routes that render the result
 
 - No query on the app role returns or changes a row whose `school_id` differs from `app_school_id()`. The only exception is when no school is set: then the account's own `member` rows and the schools where it is `active` are readable, read only.
 - A school owned row references members and records of its own school only (composite foreign keys).
-- At most one `faglig_leder` in status `invited` or `active` per school (trafikkopplæringsforskriften § 6-6).
+- At most one `faglig_leder` in status `invited` or `active` per school (trafikkopplæringsforskriften § 5-3, first paragraph).
 - At most one member per account per school. `user_id` is null exactly when `no_login` or anonymised.
 - `slug` never changes after insert (neither app nor platform has UPDATE on it).
 - `version` and `updated_at` change on every update (trigger).
-- Nothing school owned is deleted by the app role. Members are never hard deleted, because the school must keep its records (§ 6-6, fourth paragraph; GDPR article 17(3)(b)). Only the purge job (owner) removes a closed school's rows.
+- Nothing school owned is deleted by the app role. Members are never hard deleted, because the school's written documentation of guidance and control names them (trafikkopplæringsforskriften § 6-6, second paragraph; GDPR article 17(3)(b)). Only the purge job (owner) removes a closed school's rows.
 - The GUCs (`app.user_id`, `app.school_id`) are only ever set transaction local, and only by the tenancy helpers.
 - Personal facts about a person (names, mobile, health, authorisations) exist only per school. The account holds only login data and `last_school_id`.
 - An office member never gets a `teacher_profile`, enforced in core by `canHaveTeacherProfile(role)` (#16 builds the write path).
@@ -237,7 +237,7 @@ Server side functions, not HTTP endpoints. The web routes that render the result
 
 ### Security model
 
-- **Legal scope**: trafikkopplæringsforskriften § 6-6 (one faglig leder per school, records the school must keep), Statens vegvesen's approvals of the school and its teachers (TEA holds the approved class offer), and GDPR as applied in Norway through personopplysningsloven. The mapping from each rule to a table or constraint is in [rationale.md](rationale.md#legal-basis).
+- **Legal scope**: trafikkopplæringsforskriften § 5-2 (the school's approval), § 5-3 (a faglig leder per school, change notices), § 5-5 and § 5-6 (records kept five years) and § 6-6 (the faglig leder's duties, written documentation of guidance and control, the faglig medansvarlig), Statens vegvesen's approvals of the school and its teachers (TEA holds the approved class offer), and GDPR as Norwegian law through personopplysningsloven § 1. The mapping from each rule to a table or constraint is in [rationale.md](rationale.md#legal-basis).
 - **Compliance scope: GDPR.** Each school is the data controller for its members; Grønt Lys is the processor. Per school records mean no school's facts reach another. Health certificate dates live in `teacher_health` so #5 can hide them whole (office never) and #44 knows where health data sits.
 - **Tenancy boundary** is enforced by Postgres: forced RLS on every school table, roles without `BYPASSRLS`, and composite foreign keys (foreign key checks skip RLS, so the composite key is what stops a link across schools).
 - **Roles inside a school** (faglig leder, deputy lead, teacher, office), deputy areas, case visibility and sensitive items are not enforced here. The permission model (#5) builds on `scope.role` and `scope.memberId`, and may add more policies.
@@ -317,5 +317,7 @@ Tracer Bullet: the first three tasks are the thin thread (one school table, real
 - [ ] #44: anonymisation and "delete the login when no member that is not anonymised remains".
 - [ ] Purge job for closed schools once #13 and #33 set retention periods. It first sets `user.last_school_id` to null where it points at the school, then deletes the school tables in dependency order, then the school row.
 - [ ] `/sync`: replace the "Tenancy enforcement is decided in spec #3" gotcha in `packages/db/AGENTS.md` with the rules here (helpers only, `schoolTable`, composite keys, never a session `SET`), and add a `packages/core` context file to root `AGENTS.md`.
-- [ ] Check the paragraph references in rationale.md's *Legal basis* (trafikkopplæringsforskriften § 6-6 and its parts, the faglig medansvarlig rule, førerkortforskriften's class list) against the current text on Lovdata before `/document`. They come from the domain research, not a fresh reading of the law.
+- [x] Check the paragraph references in rationale.md's *Legal basis* (trafikkopplæringsforskriften § 6-6 and its parts, the faglig medansvarlig rule, førerkortforskriften's class list) against the current text on Lovdata before `/document`. Done 2026-09-29: "one faglig leder" moved to § 5-3, "keep records" to § 6-6 second paragraph, § 5-5 and § 5-6, and the class list now names the codes.
+- [ ] #17: the faglig medansvarlig rule (§ 6-6, fifth paragraph) is per class and needs at least 3 years of teaching practice in that class. Decide whether `deputy_area` grouping (one deputy for A1, A2 and A) stays, and check the 3 years when assigning.
+- [ ] Confirm with Statens vegvesen what the system holding the approved class offer is called. Lovdata names the TSK register for approvals; "TEA" comes from the domain research.
 - [ ] Verify on Neon while building task 3: an SQL created role authenticates through the pooled endpoint, and the `test` branch keeps the role passwords. If pooled auth fails, stop and come back to `/architect`. Roles created in the Neon console get `BYPASSRLS` (checked: `gront_lys_owner` has it), so they are not a drop in fallback.
