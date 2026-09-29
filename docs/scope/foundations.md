@@ -29,9 +29,9 @@ spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core
   - [x] `schoolTable` recipe, constraint error mapping, and the tenancy helpers (`withSchool`, `withAccount`, `withSchoolJob`) (AC-1, AC-3, AC-5, AC-6, AC-8, AC-10, AC-11, AC-14)
   - [x] Platform role with the `platform_member` view, `system_admin`, seeded licence classes, and the boot guard (AC-9, AC-13)
   - [ ] Catalog guard, the remaining integration tests, and the dev seed script (AC-1, AC-4, AC-5, AC-6, AC-7, AC-9, AC-10, AC-12, AC-13)
-- [ ] Verify it: `/check verify data model & tenancy`
-- [ ] Test it: `/test data model & tenancy`
-- [ ] Review it (fresh model): `/check review data model & tenancy`
+- [x] Verify it: `/check verify data model & tenancy`
+- [x] Test it: `/test data model & tenancy`
+- [x] Review it (fresh model): `/check review data model & tenancy`
 - [ ] Document it: `/document data model & tenancy`
 
 ### 4. One case model · needs a decision
