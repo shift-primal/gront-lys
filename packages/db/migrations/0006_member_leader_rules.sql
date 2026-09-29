@@ -50,7 +50,7 @@ CREATE UNIQUE INDEX "member_one_faglig_leder_invite" ON "member" USING btree ("s
 CREATE UNIQUE INDEX "member_one_faglig_leder" ON "member" USING btree ("school_id") WHERE role = 'faglig_leder' and status = 'active';--> statement-breakpoint
 ALTER TABLE "member" ADD CONSTRAINT "member_deactivated_at_matches_status" CHECK ((status = 'deactivated') = (deactivated_at is not null));--> statement-breakpoint
 ALTER TABLE "member" ADD CONSTRAINT "member_login_matches_status" CHECK ((status in ('invited', 'active') and user_id is not null) or (status = 'no_login' and user_id is null) or (status = 'deactivated' and (anonymised_at is null or user_id is null)));--> statement-breakpoint
-DROP POLICY "member_platform_all" ON "member" CASCADE;--> statement-breakpoint
+DROP POLICY "member_platform_all" ON "member";--> statement-breakpoint
 CREATE POLICY "member_platform_select" ON "member" AS PERMISSIVE FOR SELECT TO "gront_lys_platform" USING (true);--> statement-breakpoint
 CREATE POLICY "member_platform_insert" ON "member" AS PERMISSIVE FOR INSERT TO "gront_lys_platform" WITH CHECK (role = 'faglig_leder' and status in ('no_login', 'invited') and invited_by_member_id is null and not school_has_active_faglig_leder(school_id));--> statement-breakpoint
 CREATE POLICY "member_platform_update" ON "member" AS PERMISSIVE FOR UPDATE TO "gront_lys_platform" USING (role = 'faglig_leder' and status in ('no_login', 'invited') and invited_by_member_id is null and not school_has_active_faglig_leder(school_id)) WITH CHECK (role = 'faglig_leder' and status in ('no_login', 'invited') and invited_by_member_id is null and not school_has_active_faglig_leder(school_id));

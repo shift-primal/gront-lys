@@ -75,6 +75,7 @@ export function memberTransition(
     case 'accept':
       if (member.status !== 'invited') return err('invalid_transition')
       // Only the successor the active leader invited may take over, and only as a handover.
+      // The caller fills activeFagligLeders and activeLeaderId from one locked read, so they agree.
       if (leader && ctx.activeFagligLeders > 0) {
         return member.invitedByMemberId !== undefined &&
           member.invitedByMemberId === ctx.activeLeaderId
