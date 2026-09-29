@@ -28,4 +28,14 @@ describe('isPastRetention', () => {
     expect(isPastRetention(left, new Date('2031-12-31T23:00:00Z'))).toBe(true)
     expect(isPastRetention(left, new Date('2040-06-01T12:00:00Z'))).toBe(true)
   })
+
+  it('starts the clock in the Oslo year, for a leave just after midnight on New Year', () => {
+    const newYear = new Date('2026-12-31T23:30:00Z')
+    expect(isPastRetention(newYear, new Date('2032-06-01T12:00:00Z'))).toBe(
+      false,
+    )
+    expect(isPastRetention(newYear, new Date('2032-12-31T23:00:00Z'))).toBe(
+      true,
+    )
+  })
 })

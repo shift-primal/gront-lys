@@ -373,6 +373,27 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       ])
     })
 
+    it('leaves a successor invite a leader made alone, even once that leader has left', async () => {
+      const s = await fx.school()
+      const left = await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+        status: 'deactivated',
+      })
+      const successor = await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+        status: 'invited',
+        invitedByMemberId: left,
+      })
+
+      const changed = await setStatus(successor, 'no_login', null)
+
+      expect(changed.rowCount).toBe(0)
+    })
+
     it('changes no teacher, even in a school with no leader', async () => {
       const s = await fx.school()
       const account = await fx.user()
