@@ -6,7 +6,7 @@ export {
   verifyConnection,
 } from './client.ts'
 export { type ConstraintError, mapConstraintError } from './errors.ts'
-export { memberColumns } from './member.ts'
+export { lockLeaderContext, memberColumns } from './member.ts'
 export { createPlatformDb, listSchoolIds } from './platform.ts'
 export {
   listMySchools,

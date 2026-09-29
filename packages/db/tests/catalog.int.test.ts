@@ -1,6 +1,11 @@
 import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { catalogProblems, readCatalog } from '../src/catalog.ts'
+import {
+  catalogProblems,
+  definerFunctionProblems,
+  readCatalog,
+  readDefinerFunctions,
+} from '../src/catalog.ts'
 import { connectTestDbs, type TestDbs, testEnv } from './support/test-db.ts'
 
 describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
@@ -43,6 +48,34 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     expect(catalogProblems(tables)).toEqual([])
   })
 
+  it('finds every SECURITY DEFINER function owned by a role that bypasses RLS, pinned and closed to PUBLIC', async () => {
+    const functions = await readDefinerFunctions(dbs.owner)
+
+    expect(functions.map((f) => f.name)).toEqual(
+      expect.arrayContaining([
+        'app_school_is_closed',
+        'school_has_active_faglig_leder',
+      ]),
+    )
+    expect(definerFunctionProblems(functions)).toEqual([])
+  })
+
+  it('catches a real SECURITY DEFINER function left open to PUBLIC without a search_path', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query(
+        'create function probe_definer() returns boolean language sql stable security definer as $$ select true $$',
+      )
+      return definerFunctionProblems(await readDefinerFunctions(client)).filter(
+        (p) => p.startsWith('probe_'),
+      )
+    })
+
+    expect(problems).toEqual([
+      'probe_definer(): SECURITY DEFINER without a pinned search_path',
+      'probe_definer(): SECURITY DEFINER and executable by PUBLIC',
+    ])
+  })
+
   it('catches a real table with school_id that skips every piece of the recipe', async () => {
     const problems = await inRolledBackTransaction(async (client) => {
       await client.query(
@@ -56,6 +89,9 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       'probe_bare: RLS is not enabled',
       'probe_bare: RLS is not forced',
       'probe_bare: no policy for gront_lys_app',
+      'probe_bare: no restrictive open school policy for INSERT',
+      'probe_bare: no restrictive open school policy for UPDATE',
+      'probe_bare: no restrictive open school policy for DELETE',
       'probe_bare: no unique (school_id, id) key',
       'probe_bare: no app_touch_row trigger',
       'probe_bare: gront_lys_app has no SELECT grant',
@@ -80,6 +116,15 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
         'create policy probe_full_app_all on probe_full for all to gront_lys_app using (school_id = app_school_id())',
       )
       await client.query(
+        'create policy probe_full_app_open_insert on probe_full as restrictive for insert to gront_lys_app with check (not app_school_is_closed())',
+      )
+      await client.query(
+        'create policy probe_full_app_open_update on probe_full as restrictive for update to gront_lys_app using (not app_school_is_closed()) with check (not app_school_is_closed())',
+      )
+      await client.query(
+        'create policy probe_full_app_open_delete on probe_full as restrictive for delete to gront_lys_app using (not app_school_is_closed())',
+      )
+      await client.query(
         'create trigger probe_full_touch before update on probe_full for each row execute function app_touch_row()',
       )
       await client.query('grant select on probe_full to gront_lys_app')
@@ -87,6 +132,32 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     })
 
     expect(problems).toEqual([])
+  })
+
+  it('catches a table whose only app policy is permissive, or whose restrictive one checks something else', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query(
+        'create table probe_half (id uuid primary key, school_id uuid not null)',
+      )
+      await client.query('alter table probe_half enable row level security')
+      await client.query(
+        'create policy probe_half_app_all on probe_half for all to gront_lys_app using (school_id = app_school_id())',
+      )
+      await client.query(
+        'create policy probe_half_open_insert on probe_half as restrictive for insert to gront_lys_app with check (not app_school_is_closed())',
+      )
+      await client.query(
+        'create policy probe_half_other_update on probe_half as restrictive for update to gront_lys_app using (school_id is not null) with check (school_id is not null)',
+      )
+      return problemsOf(client, 'probe_half').then((all) =>
+        all.filter((p) => p.includes('open school')),
+      )
+    })
+
+    expect(problems).toEqual([
+      'probe_half: no restrictive open school policy for UPDATE',
+      'probe_half: no restrictive open school policy for DELETE',
+    ])
   })
 
   it('catches loose RLS on a table without school_id, and any policy that lets the app role through with true', async () => {

@@ -16,8 +16,11 @@ import { appRole, platformRole } from './roles.ts'
 import { oneOf, schoolIsCurrent } from './sql.ts'
 import { schoolTable } from './tenant.ts'
 
-// The platform may only hold a first faglig leder invite, in a school with no active leader.
-const platformMayWrite = sql`role = 'faglig_leder' and status in ('no_login', 'invited') and invited_by_member_id is null and not school_has_active_faglig_leder(school_id)`
+// The platform may only hold a faglig leder invite, in an open school with no active leader.
+// `using` leaves out invited_by_member_id, so it can withdraw or relink an invite a leader made
+// before leaving; `with check` makes every row it writes a platform invite (AC-20).
+const platformMayTouch = sql`role = 'faglig_leder' and status in ('no_login', 'invited') and not school_has_active_faglig_leder(school_id) and not exists (select 1 from school s where s.id = member.school_id and s.status = 'closed')`
+const platformMayWrite = sql`${platformMayTouch} and invited_by_member_id is null`
 
 // One row per person per school, owned by the school. Never hard deleted.
 export const member = schoolTable(
@@ -109,7 +112,7 @@ export const member = schoolTable(
       pgPolicy('member_platform_update', {
         for: 'update',
         to: platformRole,
-        using: platformMayWrite,
+        using: platformMayTouch,
         withCheck: platformMayWrite,
       }),
     ],

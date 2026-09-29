@@ -6,10 +6,10 @@ import {
   type MemberState,
   memberTransition,
 } from '@gront-lys/core/tenancy'
-import { and, eq, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mapConstraintError } from '../../src/errors.ts'
-import { memberColumns } from '../../src/member.ts'
+import { lockLeaderContext, memberColumns } from '../../src/member.ts'
 import { member } from '../../src/schema/index.ts'
 import { type Tx, withSchool } from '../../src/tenancy.ts'
 import {
@@ -369,31 +369,33 @@ describe.skipIf(!testEnv)('member constraints', () => {
       })
     })
 
-    // What the edge does before any member change: lock the school row, then read the
-    // leader facts in the same transaction.
     async function leaderContext(
       tx: Tx,
       schoolId: string,
       at: Date,
     ): Promise<LeaderContext> {
-      await tx.execute(
-        sql`select id from school where id = ${schoolId} for no key update`,
-      )
-      const leaders = await tx
-        .select({ id: member.id })
-        .from(member)
-        .where(
-          and(
-            eq(member.schoolId, schoolId),
-            eq(member.role, 'faglig_leder'),
-            eq(member.status, 'active'),
-          ),
-        )
-      return {
-        now: at,
-        activeFagligLeders: leaders.length,
-        activeLeaderId: leaders[0]?.id,
-      }
+      const ctx = await lockLeaderContext(tx, { schoolId, now: at })
+      if (!ctx.ok) throw new Error(`school ${schoolId}: ${ctx.error}`)
+      return ctx.value
+    }
+
+    // A school with an active leader who has invited a successor.
+    async function leaderWithSuccessor() {
+      const school = await fx.school()
+      const leaderAccount = await fx.user()
+      const leader = await fx.member({
+        schoolId: school.id,
+        userId: leaderAccount,
+        role: 'faglig_leder',
+      })
+      const successor = await fx.member({
+        schoolId: school.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+        status: 'invited',
+        invitedByMemberId: leader,
+      })
+      return { school, leaderAccount, leader, successor }
     }
 
     async function readMember(tx: Tx, id: string): Promise<MemberState> {
@@ -433,8 +435,10 @@ describe.skipIf(!testEnv)('member constraints', () => {
             return { ok: false, error: change.error }
           }
           const outgoing = await readMember(tx, ctx.activeLeaderId)
-          const both = handover(outgoing, current)
+          const both = handover(outgoing, current, ctx.pendingLeaderInviteId)
           if (!both.ok) return { ok: false, error: both.error }
+          const { revoke } = both.value
+          if (revoke) await write(tx, revoke.id, revoke.change)
           await write(tx, outgoing.id, both.value.outgoing)
           return { ok: true, rows: await write(tx, id, both.value.incoming) }
         },
@@ -605,7 +609,11 @@ describe.skipIf(!testEnv)('member constraints', () => {
             const current = await readMember(tx, successor)
             const accept = memberTransition(current, { kind: 'accept' }, ctx)
             if (accept.ok || accept.error !== 'handover_required') return accept
-            const both = handover(await readMember(tx, oldLead), current)
+            const both = handover(
+              await readMember(tx, oldLead),
+              current,
+              ctx.pendingLeaderInviteId,
+            )
             if (!both.ok) return both
             await write(tx, oldLead, both.value.outgoing)
             await write(tx, successor, both.value.incoming)
@@ -642,10 +650,11 @@ describe.skipIf(!testEnv)('member constraints', () => {
           dbs.app.db,
           { userId: account, slug: school.slug },
           async (tx) => {
-            await leaderContext(tx, school.id, now)
+            const ctx = await leaderContext(tx, school.id, now)
             const both = handover(
               await readMember(tx, oldLead),
               await readMember(tx, teacher),
+              ctx.pendingLeaderInviteId,
             )
             if (!both.ok) throw new Error(both.error)
             await write(tx, oldLead, both.value.outgoing)
@@ -692,6 +701,296 @@ describe.skipIf(!testEnv)('member constraints', () => {
           status: 'active',
         })
         expect(await stored(stale)).toMatchObject({ status: 'invited' })
+      })
+    })
+
+    describe('a waiting leader invite never gets stuck (AC-19, AC-20, AC-21)', () => {
+      // Runs `fn` inside withSchool as `account`, with the leader context locked first.
+      function asMember<T>(
+        account: string,
+        slug: string,
+        schoolId: string,
+        fn: (tx: Tx, ctx: LeaderContext) => Promise<T>,
+      ) {
+        return withSchool(dbs.app.db, { userId: account, slug }, async (tx) =>
+          fn(tx, await leaderContext(tx, schoolId, now)),
+        )
+      }
+
+      it('withdraws the waiting invite when the leader hands over to an active teacher, so the new leader can invite (AC-19)', async () => {
+        const { school, leaderAccount, leader, successor } =
+          await leaderWithSuccessor()
+        const teacherAccount = await fx.user()
+        const teacher = await fx.member({
+          schoolId: school.id,
+          userId: teacherAccount,
+        })
+
+        await asMember(
+          leaderAccount,
+          school.slug,
+          school.id,
+          async (tx, ctx) => {
+            expect(ctx.pendingLeaderInviteId).toBe(successor)
+            const both = handover(
+              await readMember(tx, leader),
+              await readMember(tx, teacher),
+              ctx.pendingLeaderInviteId,
+            )
+            if (!both.ok || !both.value.revoke) throw new Error('no revoke')
+            await write(tx, both.value.revoke.id, both.value.revoke.change)
+            await write(tx, leader, both.value.outgoing)
+            await write(tx, teacher, both.value.incoming)
+          },
+        )
+
+        expect(await stored(successor)).toMatchObject({
+          status: 'no_login',
+          user_id: null,
+          invited_by_member_id: null,
+        })
+        expect(await stored(teacher)).toMatchObject({
+          role: 'faglig_leder',
+          status: 'active',
+        })
+
+        const next = await fx.member({
+          schoolId: school.id,
+          role: 'faglig_leder',
+        })
+        const invited = await asMember(
+          teacherAccount,
+          school.slug,
+          school.id,
+          async (tx, ctx) => {
+            const change = memberTransition(
+              await readMember(tx, next),
+              {
+                kind: 'invite',
+                userId: await fx.user(),
+                invitedByMemberId: teacher,
+              },
+              ctx,
+            )
+            if (!change.ok) return change.error
+            await write(tx, next, change.value)
+            return 'invited'
+          },
+        )
+        expect(invited).toEqual({ ok: true, value: 'invited' })
+      })
+
+      it('lets the successor accept once the leader who invited them has left (AC-20)', async () => {
+        const { school, leaderAccount, leader, successor } =
+          await leaderWithSuccessor()
+        const teacherAccount = await fx.user()
+        await fx.member({ schoolId: school.id, userId: teacherAccount })
+
+        await asMember(
+          leaderAccount,
+          school.slug,
+          school.id,
+          async (tx, ctx) => {
+            const change = memberTransition(
+              await readMember(tx, leader),
+              { kind: 'deactivate', noSuccessor: true },
+              ctx,
+            )
+            if (!change.ok) throw new Error(change.error)
+            await write(tx, leader, change.value)
+          },
+        )
+        // The accept flow is #10's; any active member's context stands in for it here.
+        const accepted = await asMember(
+          teacherAccount,
+          school.slug,
+          school.id,
+          async (tx, ctx) => {
+            const change = memberTransition(
+              await readMember(tx, successor),
+              { kind: 'accept' },
+              ctx,
+            )
+            if (!change.ok) return change.error
+            await write(tx, successor, change.value)
+            return 'accepted'
+          },
+        )
+
+        expect(accepted).toEqual({ ok: true, value: 'accepted' })
+        expect(await stored(successor)).toMatchObject({
+          role: 'faglig_leder',
+          status: 'active',
+          invited_by_member_id: null,
+        })
+      })
+
+      it('refuses to reactivate a former leader beside a waiting invite until it is withdrawn, and reactivates a teacher regardless (AC-21)', async () => {
+        const school = await fx.school()
+        const officeAccount = await fx.user()
+        await fx.member({
+          schoolId: school.id,
+          userId: officeAccount,
+          role: 'office',
+        })
+        const former = await fx.member({
+          schoolId: school.id,
+          userId: await fx.user(),
+          role: 'faglig_leder',
+          status: 'deactivated',
+        })
+        const formerTeacher = await fx.member({
+          schoolId: school.id,
+          userId: await fx.user(),
+          status: 'deactivated',
+        })
+        const platformInvite = await fx.member({
+          schoolId: school.id,
+          userId: await fx.user(),
+          role: 'faglig_leder',
+          status: 'invited',
+        })
+        const run = (id: string, action: MemberAction) =>
+          asMember(officeAccount, school.slug, school.id, async (tx, ctx) => {
+            const change = memberTransition(
+              await readMember(tx, id),
+              action,
+              ctx,
+            )
+            if (!change.ok) return change.error
+            await write(tx, id, change.value)
+            return 'written'
+          })
+
+        expect(await run(former, { kind: 'reactivate' })).toEqual({
+          ok: true,
+          value: 'faglig_leder_invite_pending',
+        })
+        expect(await run(formerTeacher, { kind: 'reactivate' })).toEqual({
+          ok: true,
+          value: 'written',
+        })
+        expect(await run(platformInvite, { kind: 'revoke' })).toEqual({
+          ok: true,
+          value: 'written',
+        })
+        expect(await run(former, { kind: 'reactivate' })).toEqual({
+          ok: true,
+          value: 'written',
+        })
+        expect(await stored(former)).toMatchObject({
+          role: 'faglig_leder',
+          status: 'active',
+        })
+      })
+
+      it('keeps faglig_leder_taken first, and lets the active leader withdraw a platform invite left beside them (AC-21)', async () => {
+        const school = await fx.school()
+        const leaderAccount = await fx.user()
+        await fx.member({
+          schoolId: school.id,
+          userId: leaderAccount,
+          role: 'faglig_leder',
+        })
+        const former = await fx.member({
+          schoolId: school.id,
+          userId: await fx.user(),
+          role: 'faglig_leder',
+          status: 'deactivated',
+        })
+        const platformInvite = await fx.member({
+          schoolId: school.id,
+          userId: await fx.user(),
+          role: 'faglig_leder',
+          status: 'invited',
+        })
+
+        const result = await asMember(
+          leaderAccount,
+          school.slug,
+          school.id,
+          async (tx, ctx) => {
+            const reactivate = memberTransition(
+              await readMember(tx, former),
+              { kind: 'reactivate' },
+              ctx,
+            )
+            const revoke = memberTransition(
+              await readMember(tx, platformInvite),
+              { kind: 'revoke' },
+              ctx,
+            )
+            if (revoke.ok) await write(tx, platformInvite, revoke.value)
+            return [reactivate.ok || reactivate.error, revoke.ok]
+          },
+        )
+
+        expect(result).toEqual({
+          ok: true,
+          value: ['faglig_leder_taken', true],
+        })
+        expect(await stored(platformInvite)).toMatchObject({
+          status: 'no_login',
+        })
+      })
+    })
+
+    describe('lockLeaderContext', () => {
+      it('reads the active leader and the waiting invite in one locked read', async () => {
+        const { school, leaderAccount, leader, successor } =
+          await leaderWithSuccessor()
+
+        const ctx = await withSchool(
+          dbs.app.db,
+          { userId: leaderAccount, slug: school.slug },
+          (tx) => lockLeaderContext(tx, { schoolId: school.id, now }),
+        )
+
+        expect(ctx).toEqual({
+          ok: true,
+          value: {
+            ok: true,
+            value: {
+              now,
+              activeFagligLeders: 1,
+              activeLeaderId: leader,
+              pendingLeaderInviteId: successor,
+            },
+          },
+        })
+      })
+
+      it('returns not_found for a closed school on both roles, and for a missing one (AC-21)', async () => {
+        const closed = await fx.school('closed')
+        const account = await fx.user()
+        await fx.member({
+          schoolId: closed.id,
+          userId: account,
+          role: 'faglig_leder',
+        })
+        const notFound = { ok: false, error: 'not_found' }
+
+        const onApp = await dbs.app.db.transaction(async (tx) => {
+          await tx.execute(
+            sql`select set_config('app.user_id', ${account}, true), set_config('app.school_id', ${closed.id}, true)`,
+          )
+          return lockLeaderContext(tx, { schoolId: closed.id, now })
+        })
+        const onPlatform = await dbs.platform.db.transaction((tx) =>
+          lockLeaderContext(tx, { schoolId: closed.id, now }),
+        )
+        const missing = await dbs.platform.db.transaction((tx) =>
+          lockLeaderContext(tx, {
+            schoolId: '00000000-0000-7000-8000-000000000000',
+            now,
+          }),
+        )
+
+        expect([onApp, onPlatform, missing]).toEqual([
+          notFound,
+          notFound,
+          notFound,
+        ])
       })
     })
 

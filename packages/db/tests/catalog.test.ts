@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { type CatalogTable, catalogProblems } from '../src/catalog.ts'
+import {
+  type CatalogFunction,
+  type CatalogTable,
+  catalogProblems,
+  definerFunctionProblems,
+} from '../src/catalog.ts'
 
 const complete: CatalogTable = {
   table: 'case',
@@ -9,6 +14,8 @@ const complete: CatalogTable = {
   hasPolicy: true,
   hasAppPolicy: true,
   appPolicyAlwaysTrue: false,
+  appOpenCommands: ['a', 'd', 'w'],
+  restrictivePolicies: [],
   hasSchoolScopeKey: true,
   hasTouchTrigger: true,
   appCanSelect: true,
@@ -21,6 +28,8 @@ const plain = {
   hasPolicy: false,
   hasAppPolicy: false,
   appPolicyAlwaysTrue: false,
+  appOpenCommands: [],
+  restrictivePolicies: [],
   hasSchoolScopeKey: false,
   hasTouchTrigger: false,
   appCanSelect: true,
@@ -51,7 +60,51 @@ describe('catalogProblems', () => {
       hasSchoolId: true,
       appCanSelect: false,
     }
-    expect(catalogProblems([bare])).toHaveLength(6)
+    expect(catalogProblems([bare])).toHaveLength(9)
+  })
+
+  it.each([
+    ['a', 'INSERT'],
+    ['w', 'UPDATE'],
+    ['d', 'DELETE'],
+  ])(
+    'flags a school table without the restrictive open school policy for %s (AC-10, AC-22)',
+    (cmd, label) => {
+      const table = {
+        ...complete,
+        appOpenCommands: complete.appOpenCommands.filter((c) => c !== cmd),
+      }
+      expect(catalogProblems([table])).toEqual([
+        `case: no restrictive open school policy for ${label}`,
+      ])
+    },
+  )
+
+  it('flags school without its two open school policies, named', () => {
+    const school = {
+      ...plain,
+      table: 'school',
+      rlsEnabled: true,
+      rlsForced: true,
+      hasPolicy: true,
+      hasAppPolicy: true,
+    }
+
+    expect(catalogProblems([school])).toEqual([
+      'school: no restrictive policy school_app_open_update',
+      'school: no restrictive policy school_platform_open_update',
+    ])
+    expect(
+      catalogProblems([
+        {
+          ...school,
+          restrictivePolicies: [
+            'school_app_open_update',
+            'school_platform_open_update',
+          ],
+        },
+      ]),
+    ).toEqual([])
   })
 
   it('allows the listed account and reference tables to skip RLS', () => {
@@ -133,6 +186,38 @@ describe('catalogProblems', () => {
     expect(problems).toEqual([
       'case: no app_touch_row trigger',
       'notes: has no RLS and is not on the list of tables allowed to skip it',
+    ])
+  })
+})
+
+describe('definerFunctionProblems (AC-10)', () => {
+  const safe: CatalogFunction = {
+    name: 'app_school_is_closed',
+    ownerBypassesRls: true,
+    hasSearchPath: true,
+    publicCanExecute: false,
+  }
+
+  it('passes a function owned by a role that bypasses RLS, with a pinned search_path and no PUBLIC grant', () => {
+    expect(definerFunctionProblems([safe])).toEqual([])
+  })
+
+  it('flags an owner that cannot bypass RLS, which would see no rows and fail open', () => {
+    expect(
+      definerFunctionProblems([{ ...safe, ownerBypassesRls: false }]),
+    ).toEqual([
+      'app_school_is_closed(): SECURITY DEFINER, but its owner cannot bypass RLS',
+    ])
+  })
+
+  it('flags a missing search_path and a PUBLIC EXECUTE grant', () => {
+    expect(
+      definerFunctionProblems([
+        { ...safe, hasSearchPath: false, publicCanExecute: true },
+      ]),
+    ).toEqual([
+      'app_school_is_closed(): SECURITY DEFINER without a pinned search_path',
+      'app_school_is_closed(): SECURITY DEFINER and executable by PUBLIC',
     ])
   })
 })
