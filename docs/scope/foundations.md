@@ -19,10 +19,20 @@ Capture conventions and tooling from the real scaffolded project, then install l
 code in `biome.json`, `lefthook.yml`, `vitest.config.ts`, `.github/workflows/`
 - [x] Capture conventions and tooling choices: `/audit`
 
-### 3. Data model & tenancy · needs a decision · GA
+### 3. Data model & tenancy · in-progress · GA
 Core entities (school, person, membership, teacher profile, class, class offered) and how each school's data, roles, and audit trail stay separate while one person keeps one login across schools (F-080). The costliest thing to redo, so it comes first.
 **Done when:** one person can hold memberships in two schools with different roles, no query can read across schools, and later slices (cases, plans, reports) fit without a breaking migration.
-- [ ] Design it (spec): `/architect data model & tenancy`
+spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core/src/tenancy/`, `packages/db/src/`, `packages/db/migrations/`
+- [x] Design it (spec): `/architect data model & tenancy`
+- [x] Build it: `/develop data model & tenancy`
+  - [x] Thin thread: core tenancy rules, school and member tables, app role with RLS, Neon test branch with the first leak test in CI (AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-9, AC-11, AC-12)
+  - [x] `schoolTable` recipe, constraint error mapping, and the tenancy helpers (`withSchool`, `withAccount`, `withSchoolJob`) (AC-1, AC-3, AC-5, AC-6, AC-8, AC-10, AC-11, AC-14)
+  - [x] Platform role with the `platform_member` view, `system_admin`, seeded licence classes, and the boot guard (AC-9, AC-13)
+  - [x] Catalog guard, the remaining integration tests, and the dev seed script (AC-1, AC-4, AC-5, AC-6, AC-7, AC-9, AC-10, AC-12, AC-13)
+- [x] Verify it: `/check verify data model & tenancy`
+- [x] Test it: `/test data model & tenancy`
+- [x] Review it (fresh model): `/check review data model & tenancy`
+- [x] Document it: `/document data model & tenancy`
 
 ### 4. One case model · needs a decision
 The shared case spine (F-087) that every case type builds on: reference, type, title, owner, one severity scale, shared status stages with type specific sub steps, due date, class, people involved, links, and one append only timeline (F-083). Includes safe concurrent editing (F-084) with a friendly "someone changed this" message.

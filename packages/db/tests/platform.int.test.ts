@@ -1,0 +1,185 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { listSchoolIds } from '../src/platform.ts'
+import { member, school } from '../src/schema/index.ts'
+import {
+  connectTestDbs,
+  createFixture,
+  type Fixture,
+  sqlState,
+  type TestDbs,
+  testEnv,
+} from './support/test-db.ts'
+
+describe.skipIf(!testEnv)('platform role (AC-9)', () => {
+  let dbs: TestDbs
+  let fx: Fixture
+  const created: string[] = []
+
+  beforeAll(() => {
+    dbs = connectTestDbs()
+    fx = createFixture(dbs.owner)
+  })
+
+  afterAll(async () => {
+    if (created.length > 0) {
+      await dbs.owner.query('delete from member where school_id = any ($1)', [
+        created,
+      ])
+      await dbs.owner.query('delete from school where id = any ($1)', [created])
+    }
+    await fx?.cleanup()
+    await dbs?.end()
+  })
+
+  it('can never read member names', async () => {
+    const q = (text: string) => sqlState(dbs.platform.pool.query(text))
+    expect(await q('select * from member')).toBe('42501')
+    expect(await q('select given_name from member')).toBe('42501')
+    expect(await q('select family_name from member')).toBe('42501')
+
+    const { rows } = await dbs.owner.query(
+      `select column_name from information_schema.columns where table_name = 'platform_member' order by ordinal_position`,
+    )
+    expect(rows.map((r) => r.column_name)).toEqual([
+      'id',
+      'school_id',
+      'user_id',
+      'role',
+      'status',
+      'anonymised_at',
+      'created_at',
+    ])
+  })
+
+  it('creates a school and its first faglig leder, writing names without reading them back', async () => {
+    const [created1] = await dbs.platform.db
+      .insert(school)
+      .values({
+        slug: `plattform-${Date.now()}`,
+        displayName: 'Plattformskole',
+        orgNumber: '910000004',
+      })
+      .returning({ id: school.id })
+    if (!created1) throw new Error('no school returned')
+    created.push(created1.id)
+
+    const [lead] = await dbs.platform.db
+      .insert(member)
+      .values({
+        schoolId: created1.id,
+        givenName: 'Første',
+        familyName: 'Leder',
+        role: 'faglig_leder',
+        status: 'no_login',
+      })
+      .returning({ id: member.id })
+
+    expect(lead?.id).toEqual(expect.any(String))
+    const { rows } = await dbs.platform.pool.query(
+      'select school_id, role, status from platform_member where id = $1',
+      [lead?.id],
+    )
+    expect(rows).toEqual([
+      { school_id: created1.id, role: 'faglig_leder', status: 'no_login' },
+    ])
+  })
+
+  it('lists school ids by status for cron fan out', async () => {
+    const suspended = await fx.school('suspended')
+    const active = await fx.school()
+
+    const ids = await listSchoolIds(dbs.platform.db, { status: 'suspended' })
+
+    expect(ids).toContain(suspended.id)
+    expect(ids).not.toContain(active.id)
+  })
+
+  it('lists only active schools for active, never closed or suspended ones', async () => {
+    const active = await fx.school()
+    const suspended = await fx.school('suspended')
+    const closed = await fx.school('closed')
+
+    const ids = await listSchoolIds(dbs.platform.db, { status: 'active' })
+
+    expect(ids).toContain(active.id)
+    expect(ids).not.toContain(suspended.id)
+    expect(ids).not.toContain(closed.id)
+  })
+
+  it('reaches only school, member, user, system_admin and licence_class, with exactly these privileges', async () => {
+    const { rows } = await dbs.owner.query<{
+      table: string
+      privileges: string[]
+    }>(
+      `select c.relname as "table",
+         array(
+           select p from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) as p
+           where has_table_privilege('gront_lys_platform', c.oid, p)
+              or (p in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+                  and has_any_column_privilege('gront_lys_platform', c.oid, p))
+           order by p
+         ) as privileges
+       from pg_class c
+       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v')
+       order by c.relname`,
+    )
+
+    const reachable = Object.fromEntries(
+      rows
+        .filter((r) => r.privileges.length > 0)
+        .map((r) => [r.table, r.privileges]),
+    )
+    expect(reachable).toEqual({
+      licence_class: ['SELECT'],
+      member: ['INSERT', 'SELECT', 'UPDATE'],
+      platform_member: ['SELECT'],
+      school: ['INSERT', 'SELECT', 'UPDATE'],
+      system_admin: ['SELECT'],
+      user: ['INSERT', 'SELECT', 'UPDATE'],
+    })
+  })
+
+  it('cannot rename a member, only change its status and login', async () => {
+    const s = await fx.school()
+    const id = await fx.member({ schoolId: s.id })
+
+    expect(
+      await sqlState(
+        dbs.platform.pool.query(
+          `update member set given_name = 'Nytt' where id = $1`,
+          [id],
+        ),
+      ),
+    ).toBe('42501')
+    const { rows } = await dbs.owner.query(
+      'select given_name from member where id = $1',
+      [id],
+    )
+    expect(rows).toEqual([{ given_name: 'Test' }])
+  })
+
+  it('reads system_admin and licence_class but cannot delete members or write admins', async () => {
+    const q = (text: string) => dbs.platform.pool.query(text)
+    await expect(q('select user_id from system_admin')).resolves.toBeDefined()
+    expect(await sqlState(q('delete from member'))).toBe('42501')
+    expect(
+      await sqlState(
+        q(
+          `insert into system_admin (user_id) values ('00000000-0000-7000-8000-000000000000')`,
+        ),
+      ),
+    ).toBe('42501')
+  })
+
+  it('keeps the app role away from system_admin', async () => {
+    expect(
+      await sqlState(dbs.app.pool.query('select * from system_admin')),
+    ).toBe('42501')
+  })
+
+  it('keeps the app role away from platform_member, which reads past RLS as its owner', async () => {
+    expect(
+      await sqlState(dbs.app.pool.query('select * from platform_member')),
+    ).toBe('42501')
+  })
+})

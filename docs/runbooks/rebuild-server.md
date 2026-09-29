@@ -41,22 +41,28 @@ Environment variables, the same in both, Production only (delete any Preview cop
 ```
 APP_ENV=production
 APP_URL=https://grontlys.haugestol.com
-DATABASE_URL=<Neon production, pooled (-pooler host)>?sslmode=verify-full
-DATABASE_URL_UNPOOLED=<Neon production, direct>?sslmode=verify-full
+DATABASE_URL=<Neon branch `prod`, pooled (-pooler host), role gront_lys_app>?sslmode=verify-full
+DATABASE_URL_PLATFORM=<Neon branch `prod`, pooled (-pooler host), role gront_lys_platform>?sslmode=verify-full
+DATABASE_URL_UNPOOLED=<Neon branch `prod`, direct, role gront_lys_owner>?sslmode=verify-full
 SENTRY_DSN=<Sentry EU DSN, ingest.de.sentry.io>
 LOG_LEVEL=info
 ```
 
-A missing or wrong value stops the app at boot with `Invalid environment:` in its log.
+Keep these in the Bitwarden item `gront-lys.neon.prod` (`APP_ENV`, `APP_URL`, `LOG_LEVEL`, `db.app`, `db.platform`, `db.owner`, `sentry.dsn`) and push them with the Coolify CLI instead of typing them in. One time: install `coolify`, make an API token (Keys & Tokens, permissions read, read:sensitive, write, deploy), store it in the Bitwarden item `gront-lys.coolify.cli` → `token`, then:
+
+```bash
+coolify context add -d gront-lys https://admin.haugestol.com "$(bw get item gront-lys.coolify.cli | jq -r '.fields[] | select(.name=="token") | .value')"
+pnpm secrets:coolify   # syncs both apps from Bitwarden and redeploys them
+```
+
+A missing or wrong value stops the app at boot with `Invalid environment:` in its log. The two app role passwords come from [the database roles runbook](database-roles.md).
 
 ## 5. GitHub Actions secrets
 
+Store the values in Bitwarden first: the deploy token from step 2 in `gront-lys.ci` → `coolify.token`, each app's Webhooks → deploy URL in `coolify.webhook.web` and `coolify.webhook.worker`. Then push all secrets from Bitwarden (the map is `scripts/github-secrets/.env.schema`):
+
 ```bash
-gh secret set COOLIFY_TOKEN            # the deploy token from step 2
-gh secret set COOLIFY_WEBHOOK_WEB      # web app → Webhooks → deploy URL
-gh secret set COOLIFY_WEBHOOK_WORKER   # worker app → Webhooks → deploy URL
-gh secret set DATABASE_URL_UNPOOLED    # same as in Coolify
-gh secret set VITE_SENTRY_DSN          # same as SENTRY_DSN
+pnpm secrets:github
 ```
 
 The webhook is called with `POST`; the Coolify address in it must be reachable from the internet.

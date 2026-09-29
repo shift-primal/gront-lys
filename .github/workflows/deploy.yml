@@ -58,7 +58,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @gront-lys/db...
-      - run: pnpm db:migrate
+      # Not the root script: that wraps drizzle-kit in varlock, which needs Bitwarden.
+      - run: pnpm --filter @gront-lys/db db:migrate
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
 

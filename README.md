@@ -4,11 +4,10 @@ Compliance cockpit for the faglig leder at Norwegian driving schools. Stack and 
 
 ## Run it locally
 
-You need Node 24+ and pnpm 12.
+You need Node 24+, pnpm 12, and the Bitwarden CLI (`bw`), logged in once with `bw login`. Secrets come from your Bitwarden vault through [varlock](https://varlock.dev): `.env.schema` lists every variable, and the first command asks for your master password.
 
 ```sh
 pnpm install
-cp .env.example .env   # fill in the Neon dev branch URLs
 pnpm db:ping           # both Neon endpoints answer
 pnpm db:migrate
 pnpm dev               # web on http://localhost:3000 plus the worker

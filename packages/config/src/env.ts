@@ -7,6 +7,7 @@ export const serverEnvSchema = z
     APP_ENV: z.enum(['local', 'preview', 'production']),
     APP_URL: z.url(),
     DATABASE_URL: postgresUrl,
+    DATABASE_URL_PLATFORM: postgresUrl,
     DATABASE_URL_UNPOOLED: postgresUrl,
     SENTRY_DSN: z
       .url()
@@ -30,6 +31,17 @@ export const serverEnvSchema = z
         path: ['DATABASE_URL'],
         message:
           'must be the pooled endpoint, not the same as DATABASE_URL_UNPOOLED',
+      })
+    }
+    if (
+      env.DATABASE_URL_PLATFORM === env.DATABASE_URL ||
+      env.DATABASE_URL_PLATFORM === env.DATABASE_URL_UNPOOLED
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATABASE_URL_PLATFORM'],
+        message:
+          'must be the gront_lys_platform role, not the same as DATABASE_URL or DATABASE_URL_UNPOOLED',
       })
     }
   })

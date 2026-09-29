@@ -7,10 +7,11 @@ dist
 *.local
 *.tsbuildinfo
 
-# Secrets: only .env.example is committed
+# Secrets: only .env.schema is committed
 .env
 .env.*
-!.env.example
+!.env.schema
+
 test_creds.txt
 
 # Generated
