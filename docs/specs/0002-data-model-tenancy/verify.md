@@ -64,3 +64,41 @@ Before you start: follow [the database roles runbook](../../runbooks/database-ro
 - AC-12: `schema/school.int.test.ts`, `tenancy.int.test.ts` (slug on app role), `core/tests/tenancy/validate.test.ts`
 - AC-13: `schema/reference.int.test.ts`, SQL editor step
 - AC-14: `tenancy.int.test.ts` (worker jobs)
+
+## Amendment 2026-09-29 (build tasks 10 to 13)
+_Added by /develop after the amendment build. Run the SQL steps in the Neon SQL editor on the `test` branch, each inside `begin; ... rollback;`, switching role with `set local role gront_lys_platform` or `gront_lys_app`._
+
+### Commands
+- [ ] `pnpm db:migrate:test` then `pnpm test` → 22 files and 287 tests pass, the integration project included → AC-5 to AC-9, AC-15 to AC-18
+- [ ] `pnpm db:generate` → "No schema changes, nothing to migrate" (the hand added function, trigger and backfill in `0006` cause no drift) → AC-6, AC-7, AC-17
+- [ ] `TZ=Pacific/Auckland pnpm exec vitest run packages/core/tests/tenancy/retention.test.ts` and again with `TZ=America/Los_Angeles` → the same dates pass in both, since the rule reads the Oslo calendar and never the runtime zone → AC-16
+- [ ] Push the branch → the `check` workflow applies `0005` and `0006` to the `test` branch and runs green → all
+- [ ] Before the deploy migrates production: `select count(*) from member where status = 'deactivated'` on production → 0 is expected (no provisioning yet); any other number is fine too, the backfill covers it, but note it → migration plan
+
+### SQL editor probes
+- [ ] As `gront_lys_platform`: `select name from "user"`, `select image from "user"` and `update "user" set email = 'x@example.no'` → each `42501`; `select email from platform_user limit 1` → returns an email, and the view has no `name` column → AC-9, AC-17
+- [ ] As `gront_lys_platform`: insert a `teacher` member, then an `invited` `faglig_leder` into a school that has an active leader → both `42501`; insert an `invited` `faglig_leder` into a fresh school with no leader → succeeds; `update member set status = 'active'` on it → `42501` → AC-17
+- [ ] As `gront_lys_app`: `select school_has_active_faglig_leder(gen_random_uuid())` → permission denied → AC-17
+- [ ] As the owner: `update school set status = 'active', closed_at = null where status = 'closed'` → `check_violation` naming `school_closed_is_final` → AC-18
+- [ ] As the owner: insert two `invited` `faglig_leder` members in one school → the second hits `member_one_faglig_leder_invite`; one `invited` beside one `active` → accepted → AC-6
+- [ ] As the owner: insert a `deactivated` member with no `deactivated_at` → `member_deactivated_at_matches_status`; a `deactivated` member with no `user_id` and no `anonymised_at` → accepted → AC-7
+
+### Value sourcing
+- [ ] Backfill: on dev, `select deactivated_at = updated_at, version from member where status = 'deactivated'` → true, and `version` unchanged from before the migration (the trigger was off) → `deactivated_at` backfill row
+- [ ] `invitedByMemberId`: an invite written with `scope.memberId` stores it, and accept or revoke clears it (`schema/member.int.test.ts`, "invites a no_login member …") → invite row
+- [ ] `activeFagligLeders` and `activeLeaderId`: read after `select … for no key update` on the school row; the accept of a successor the active leader invited returns `handover_required` and ends with the old leader as `teacher` and the successor as active `faglig_leder`; a platform made invite returns `invalid_transition` and changes nothing → member transitions row
+- [ ] `noSuccessor`: deactivating the only active faglig leder without it returns `last_faglig_leder`; with `noSuccessor: true` it is written → deactivate row
+- [ ] Retention end: a member who left on 14.03.2026 is kept until `2031-12-31`; anonymise is refused at 2031-12-31T22:59Z and allowed at 23:00Z (1 January in Oslo) → anonymise row
+- [ ] `access` in `listMySchools` and `withSchool`: on a freshly seeded branch, Kari (left Nord, active faglig leder of the closed Øst) lists Øst as `read_only` and lands on it; Ola lands on the picker or his last school; a teacher of a closed school gets `not_found` → `access` and landing rows
+- [ ] Read only transaction: inside `withSchool` for a closed school, `show transaction_read_only` is `on`, any insert or update fails with `25006`, and the next transaction on the same pool is read write again → AC-18
+
+### Acceptance-criteria coverage (amendment)
+- AC-5: `core/tests/tenancy/access.test.ts` (closed school per role), `tenancy.int.test.ts` (resolution, closed school for a teacher)
+- AC-6: `core/tests/tenancy/member.test.ts` (handover, handover_required, faglig_leder_taken), `schema/member.int.test.ts` (successor index, accept as handover, platform invite refused), SQL editor step
+- AC-7: `schema/member.int.test.ts` (deactivated without login, deactivated_at check, inviter composite key), SQL editor step
+- AC-8: `core/tests/tenancy/landing.test.ts` (fallback), `tenancy.int.test.ts` (landing when no school is open in full), value sourcing
+- AC-9: `platform.int.test.ts` (names and images refused, platform_user, privilege map), SQL editor step
+- AC-15: `core/tests/tenancy/member.test.ts` (the last faglig leder), `schema/member.int.test.ts` (refused, then noSuccessor)
+- AC-16: `core/tests/tenancy/retention.test.ts`, `core/tests/tenancy/member.test.ts` (anonymise), `schema/member.int.test.ts` (anonymise once past), the TZ command
+- AC-17: `platform.int.test.ts` (member writes: only a first faglig leder invite), `schema/member.int.test.ts` (app role cannot run the function), SQL editor steps
+- AC-18: `core/tests/tenancy/access.test.ts`, `tenancy.int.test.ts` (a closed school for its active faglig leder), `schema/school.int.test.ts` (a closed school keeps its status), `core/tests/tenancy/retention.test.ts` (`retainedUntil`)
