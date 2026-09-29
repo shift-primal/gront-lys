@@ -1,5 +1,7 @@
+import { type MemberChange, memberTransition } from '@gront-lys/core/tenancy'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { memberColumns } from '../src/member.ts'
 import { listSchoolIds } from '../src/platform.ts'
 import { member, platformUser, school } from '../src/schema/index.ts'
 import {
@@ -282,6 +284,48 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       const resent = await setStatus(id, 'invited', account)
 
       expect([back.rowCount, resent.rowCount]).toEqual([1, 1])
+    })
+
+    it("writes core's invite and revoke changes whole, invited_by_member_id included", async () => {
+      const s = await fx.school()
+      const account = await fx.user()
+      const { rows } = await insert({ schoolId: s.id })
+      const id = rows[0]?.id
+      if (!id) throw new Error('no member returned')
+      const ctx = {
+        now: new Date(),
+        activeFagligLeders: 0,
+        activeLeaderId: undefined,
+      }
+      const state = {
+        id,
+        role: 'faglig_leder',
+        userId: undefined,
+        invitedByMemberId: undefined,
+        deactivatedAt: undefined,
+        anonymisedAt: undefined,
+      } as const
+      const write = (change: MemberChange) =>
+        dbs.platform.db
+          .update(member)
+          .set(memberColumns(change))
+          .where(eq(member.id, id))
+          .returning({ id: member.id })
+
+      const invite = memberTransition(
+        { ...state, status: 'no_login' },
+        { kind: 'invite', userId: account, invitedByMemberId: undefined },
+        ctx,
+      )
+      const revoke = memberTransition(
+        { ...state, status: 'invited', userId: account },
+        { kind: 'revoke' },
+        ctx,
+      )
+      if (!invite.ok || !revoke.ok) throw new Error('core refused')
+
+      expect(await write(invite.value)).toEqual([{ id }])
+      expect(await write(revoke.value)).toEqual([{ id }])
     })
 
     it.each([

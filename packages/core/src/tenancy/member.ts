@@ -33,6 +33,7 @@ export type LeaderContext = {
 }
 
 // The columns to write. A key left out keeps its column; a key set to `undefined` sets it to null.
+// Write it through `memberColumns` in @gront-lys/db, since Drizzle skips undefined keys.
 export type MemberChange =
   | {
       readonly status: MemberStatus

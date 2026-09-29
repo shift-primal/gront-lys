@@ -9,6 +9,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mapConstraintError } from '../../src/errors.ts'
+import { memberColumns } from '../../src/member.ts'
 import { member } from '../../src/schema/index.ts'
 import { type Tx, withSchool } from '../../src/tenancy.ts'
 import {
@@ -19,13 +20,6 @@ import {
   type TestDbs,
   testEnv,
 } from '../support/test-db.ts'
-
-// MemberChange uses `undefined` for "set to null"; Drizzle's `.set()` would skip it instead.
-function toColumns(change: MemberChange): Partial<typeof member.$inferInsert> {
-  return Object.fromEntries(
-    Object.entries(change).map(([key, value]) => [key, value ?? null]),
-  )
-}
 
 async function constraintOf(promise: Promise<unknown>) {
   try {
@@ -419,7 +413,7 @@ describe.skipIf(!testEnv)('member constraints', () => {
     function write(tx: Tx, id: string, change: MemberChange) {
       return tx
         .update(member)
-        .set(toColumns(change))
+        .set(memberColumns(change))
         .where(eq(member.id, id))
         .returning({ status: member.status, role: member.role })
     }
