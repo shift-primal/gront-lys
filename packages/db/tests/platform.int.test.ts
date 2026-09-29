@@ -1,7 +1,11 @@
-import { type MemberChange, memberTransition } from '@gront-lys/core/tenancy'
+import {
+  type MemberAction,
+  type MemberState,
+  memberTransition,
+} from '@gront-lys/core/tenancy'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { memberColumns } from '../src/member.ts'
+import { lockLeaderContext, memberColumns } from '../src/member.ts'
 import { listSchoolIds } from '../src/platform.ts'
 import { member, platformUser, school } from '../src/schema/index.ts'
 import {
@@ -292,11 +296,6 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       const { rows } = await insert({ schoolId: s.id })
       const id = rows[0]?.id
       if (!id) throw new Error('no member returned')
-      const ctx = {
-        now: new Date(),
-        activeFagligLeders: 0,
-        activeLeaderId: undefined,
-      }
       const state = {
         id,
         role: 'faglig_leder',
@@ -305,27 +304,35 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
         deactivatedAt: undefined,
         anonymisedAt: undefined,
       } as const
-      const write = (change: MemberChange) =>
-        dbs.platform.db
-          .update(member)
-          .set(memberColumns(change))
-          .where(eq(member.id, id))
-          .returning({ id: member.id })
+      // Locks the school on the platform connection, then writes core's change for `current`.
+      const apply = (current: MemberState, action: MemberAction) =>
+        dbs.platform.db.transaction(async (tx) => {
+          const ctx = await lockLeaderContext(tx, {
+            schoolId: s.id,
+            now: new Date(),
+          })
+          if (!ctx.ok) throw new Error(ctx.error)
+          const change = memberTransition(current, action, ctx.value)
+          if (!change.ok) throw new Error(change.error)
+          return tx
+            .update(member)
+            .set(memberColumns(change.value))
+            .where(eq(member.id, id))
+            .returning({ id: member.id })
+        })
 
-      const invite = memberTransition(
-        { ...state, status: 'no_login' },
-        { kind: 'invite', userId: account, invitedByMemberId: undefined },
-        ctx,
-      )
-      const revoke = memberTransition(
-        { ...state, status: 'invited', userId: account },
-        { kind: 'revoke' },
-        ctx,
-      )
-      if (!invite.ok || !revoke.ok) throw new Error('core refused')
-
-      expect(await write(invite.value)).toEqual([{ id }])
-      expect(await write(revoke.value)).toEqual([{ id }])
+      expect(
+        await apply(
+          { ...state, status: 'no_login' },
+          { kind: 'invite', userId: account, invitedByMemberId: undefined },
+        ),
+      ).toEqual([{ id }])
+      expect(
+        await apply(
+          { ...state, status: 'invited', userId: account },
+          { kind: 'revoke' },
+        ),
+      ).toEqual([{ id }])
     })
 
     it.each([
@@ -417,25 +424,93 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       ])
     })
 
-    it('leaves a successor invite a leader made alone, even once that leader has left', async () => {
-      const s = await fx.school()
-      const left = await fx.member({
-        schoolId: s.id,
-        userId: await fx.user(),
-        role: 'faglig_leder',
-        status: 'deactivated',
+    describe('a successor invite whose leader has left (AC-20)', () => {
+      async function orphanedInvite() {
+        const s = await fx.school()
+        const left = await fx.member({
+          schoolId: s.id,
+          userId: await fx.user(),
+          role: 'faglig_leder',
+          status: 'deactivated',
+        })
+        const successor = await fx.member({
+          schoolId: s.id,
+          userId: await fx.user(),
+          role: 'faglig_leder',
+          status: 'invited',
+          invitedByMemberId: left,
+        })
+        return { left, successor }
+      }
+
+      it('withdraws it, clearing the login and the inviter', async () => {
+        const { successor } = await orphanedInvite()
+
+        const changed = await dbs.platform.pool.query(
+          `update member set status = 'no_login', user_id = null, invited_by_member_id = null where id = $1`,
+          [successor],
+        )
+
+        expect(changed.rowCount).toBe(1)
+        const { rows } = await dbs.owner.query(
+          'select status, user_id, invited_by_member_id from member where id = $1',
+          [successor],
+        )
+        expect(rows).toEqual([
+          { status: 'no_login', user_id: null, invited_by_member_id: null },
+        ])
       })
-      const successor = await fx.member({
+
+      it('relinks it to another account as a platform invite', async () => {
+        const { successor } = await orphanedInvite()
+        const other = await fx.user()
+
+        const changed = await dbs.platform.pool.query(
+          'update member set user_id = $2, invited_by_member_id = null where id = $1',
+          [successor, other],
+        )
+
+        expect(changed.rowCount).toBe(1)
+      })
+
+      it('refuses to keep or set any inviting member', async () => {
+        const { left, successor } = await orphanedInvite()
+        const q = (text: string, values: unknown[]) =>
+          sqlState(dbs.platform.pool.query(text, values))
+
+        expect(
+          await q(`update member set status = 'invited' where id = $1`, [
+            successor,
+          ]),
+        ).toBe('42501')
+        expect(
+          await q('update member set invited_by_member_id = $2 where id = $1', [
+            successor,
+            left,
+          ]),
+        ).toBe('42501')
+      })
+    })
+
+    it('refuses a new member or an invite change in a closed school with no leader (AC-22)', async () => {
+      const s = await fx.school('closed')
+      const invite = await fx.member({
         schoolId: s.id,
         userId: await fx.user(),
         role: 'faglig_leder',
         status: 'invited',
-        invitedByMemberId: left,
       })
 
-      const changed = await setStatus(successor, 'no_login', null)
-
-      expect(changed.rowCount).toBe(0)
+      expect(
+        await sqlState(
+          insert({
+            schoolId: s.id,
+            status: 'invited',
+            userId: await fx.user(),
+          }),
+        ),
+      ).toBe('42501')
+      expect((await setStatus(invite, 'no_login', null)).rowCount).toBe(0)
     })
 
     it('changes no teacher, even in a school with no leader', async () => {

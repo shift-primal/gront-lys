@@ -18,6 +18,7 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/tenancy.ts` | `withSchool`, `withAccount`, `withSchoolJob`: the only code that sets the RLS context |
 | `src/platform.ts` | `createPlatformDb` (the `gront_lys_platform` role) and `listSchoolIds` for cron fan out |
 | `src/catalog.ts` | Catalog guard (`tablesWithoutRls`, `catalogProblems`), run against the real database by `tests/catalog.int.test.ts` |
+| `src/member.ts` | `memberColumns`: a core `MemberChange` as Drizzle columns, `undefined` turned into `null` |
 | `src/errors.ts` | `mapConstraintError`: unique, foreign key and check violations to a typed `ConstraintError` |
 | `src/scripts/seed.ts` | Dev seed; refuses production and any branch holding schools it did not create |
 | `migrations/` | Generated SQL; commit every file, never edit an applied one |
@@ -39,6 +40,7 @@ pnpm db:seed        # dev data on an empty dev branch
 - Direct connection (`DATABASE_URL_UNPOOLED`) is only for Graphile Worker, the web LISTEN connection, migrations, the seed, and backups.
 - Writes others should see call `pg_notify('school_events', ...)` inside the same transaction, with ids and a kind only, never names or text.
 - Tenancy is shared tables plus Postgres RLS ([spec 0002](../../docs/specs/0002-data-model-tenancy/index.md)). RLS reads `app.user_id` and `app.school_id`, set transaction locally by the `src/tenancy.ts` helpers only; never use a session `SET`.
+- A closed school opens only for its active faglig leder, and `withSchool` then runs `set transaction read only`, so every write fails with `25006`. The app write policies do not check for closed schools, so no other path may set `app.school_id` for one.
 - Three roles: `DATABASE_URL` is `gront_lys_app` (school work, under RLS), `DATABASE_URL_PLATFORM` is `gront_lys_platform` (admin area and school lists, never names), `DATABASE_URL_UNPOOLED` is the owner. Passwords and rotation: `docs/runbooks/database-roles.md`.
 - A new school owned table uses `schoolTable`, then a `drizzle-kit generate --custom` migration adds `FORCE ROW LEVEL SECURITY`, the grants and the `app_touch_row` trigger. The catalog guard fails CI when any piece is missing; a table without `school_id` that skips RLS must be listed in `tablesWithoutRls`.
 

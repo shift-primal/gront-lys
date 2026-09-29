@@ -6,8 +6,12 @@ export type CatalogTable = {
   readonly rlsEnabled: boolean
   readonly rlsForced: boolean
   readonly hasPolicy: boolean
+  // Permissive only: a restrictive policy narrows access, it never grants it.
   readonly hasAppPolicy: boolean
   readonly appPolicyAlwaysTrue: boolean
+  // Commands (`a` insert, `w` update, `d` delete) with a restrictive open school policy.
+  readonly appOpenCommands: readonly string[]
+  readonly restrictivePolicies: readonly string[]
   readonly hasSchoolScopeKey: boolean
   readonly hasTouchTrigger: boolean
   readonly appCanSelect: boolean
@@ -29,12 +33,20 @@ export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
          c.relrowsecurity as "rlsEnabled",
          c.relforcerowsecurity as "rlsForced",
          exists (select 1 from pg_policy p where p.polrelid = c.oid) as "hasPolicy",
-         exists (select 1 from pg_policy p where p.polrelid = c.oid
+         exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polpermissive
            and 'gront_lys_app'::regrole = any (p.polroles)) as "hasAppPolicy",
          exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polpermissive
            and ('gront_lys_app'::regrole = any (p.polroles) or 0::oid = any (p.polroles))
            and 'true' in (pg_get_expr(p.polqual, p.polrelid), pg_get_expr(p.polwithcheck, p.polrelid))
          ) as "appPolicyAlwaysTrue",
+         array(select p.polcmd::text from pg_policy p where p.polrelid = c.oid
+           and not p.polpermissive
+           and ('gront_lys_app'::regrole = any (p.polroles) or 0::oid = any (p.polroles))
+           and (p.polcmd = 'a' or pg_get_expr(p.polqual, p.polrelid) like '%NOT app_school_is_closed()%')
+           and (p.polcmd = 'd' or pg_get_expr(p.polwithcheck, p.polrelid) like '%NOT app_school_is_closed()%')
+           order by 1) as "appOpenCommands",
+         array(select p.polname::text from pg_policy p where p.polrelid = c.oid
+           and not p.polpermissive order by 1) as "restrictivePolicies",
          exists (select 1 from pg_constraint k where k.conrelid = c.oid
            and k.contype in ('u', 'p')
            and (select array_agg(a.attname::text order by a.attname) from pg_attribute a
@@ -50,18 +62,37 @@ export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
     .then((r) => r.rows)
 }
 
+const openCommands = [
+  ['a', 'INSERT'],
+  ['w', 'UPDATE'],
+  ['d', 'DELETE'],
+] as const
+
+// `school` has no school_id, so its open school policies are required by name.
+const requiredRestrictivePolicies: Readonly<Record<string, readonly string[]>> =
+  { school: ['school_app_open_update', 'school_platform_open_update'] }
+
 // Every table with a school_id must carry the full tenancy recipe (see schoolTable). Any other
 // table is either on the list above or protected by its own forced RLS and policies.
 function tableProblems(t: CatalogTable): (string | false)[] {
   const alwaysTrue =
     t.appPolicyAlwaysTrue &&
     'a policy lets gront_lys_app through with a condition of true'
+  const missingByName = (requiredRestrictivePolicies[t.table] ?? [])
+    .filter((name) => !t.restrictivePolicies.includes(name))
+    .map((name) => `no restrictive policy ${name}`)
   if (t.hasSchoolId) {
     return [
       !t.rlsEnabled && 'RLS is not enabled',
       !t.rlsForced && 'RLS is not forced',
       !t.hasAppPolicy && 'no policy for gront_lys_app',
       alwaysTrue,
+      ...openCommands.map(
+        ([cmd, label]) =>
+          !t.appOpenCommands.includes(cmd) &&
+          `no restrictive open school policy for ${label}`,
+      ),
+      ...missingByName,
       !t.hasSchoolScopeKey && 'no unique (school_id, id) key',
       !t.hasTouchTrigger && 'no app_touch_row trigger',
       !t.appCanSelect && 'gront_lys_app has no SELECT grant',
@@ -76,6 +107,7 @@ function tableProblems(t: CatalogTable): (string | false)[] {
     !t.rlsForced && 'RLS is not forced',
     !t.hasPolicy && 'RLS is enabled but has no policy',
     alwaysTrue,
+    ...missingByName,
   ]
 }
 
@@ -84,5 +116,46 @@ export function catalogProblems(tables: readonly CatalogTable[]): string[] {
     tableProblems(t)
       .filter((p): p is string => typeof p === 'string')
       .map((p) => `${t.table}: ${p}`),
+  )
+}
+
+export type CatalogFunction = {
+  readonly name: string
+  readonly ownerBypassesRls: boolean
+  readonly hasSearchPath: boolean
+  readonly publicCanExecute: boolean
+}
+
+export function readDefinerFunctions(
+  db: Queryable,
+): Promise<CatalogFunction[]> {
+  return db
+    .query<CatalogFunction>(
+      `select p.proname as "name",
+         r.rolbypassrls or r.rolsuper as "ownerBypassesRls",
+         exists (select 1 from unnest(p.proconfig) cfg where cfg like 'search_path=%') as "hasSearchPath",
+         exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+           where a.grantee = 0 and a.privilege_type = 'EXECUTE') as "publicCanExecute"
+       from pg_proc p join pg_roles r on r.oid = p.proowner
+       where p.pronamespace = 'public'::regnamespace and p.prosecdef
+       order by p.proname`,
+    )
+    .then((r) => r.rows)
+}
+
+// A SECURITY DEFINER function sees rows only through its owner. An owner under RLS sees none
+// through forced RLS, so a policy asking "is there no active leader" or "is it closed" fails open.
+export function definerFunctionProblems(
+  functions: readonly CatalogFunction[],
+): string[] {
+  return functions.flatMap((f) =>
+    [
+      !f.ownerBypassesRls &&
+        'SECURITY DEFINER, but its owner cannot bypass RLS',
+      !f.hasSearchPath && 'SECURITY DEFINER without a pinned search_path',
+      f.publicCanExecute && 'SECURITY DEFINER and executable by PUBLIC',
+    ]
+      .filter((p): p is string => typeof p === 'string')
+      .map((p) => `${f.name}(): ${p}`),
   )
 }

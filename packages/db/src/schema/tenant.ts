@@ -12,7 +12,7 @@ import {
 import { id, standardColumns } from './columns.ts'
 import { appRole } from './roles.ts'
 import { school } from './school.ts'
-import { schoolIsCurrent } from './sql.ts'
+import { schoolIsCurrent, schoolIsOpen } from './sql.ts'
 
 const tenantColumns = () => ({
   id: id(),
@@ -21,6 +21,29 @@ const tenantColumns = () => ({
 })
 
 type TenantColumns = ReturnType<typeof tenantColumns>
+
+// The open school rule narrows every app policy, also a replaced one (spec 0002, AC-22).
+const openSchoolPolicies = (name: string): PgPolicy[] => [
+  pgPolicy(`${name}_app_open_insert`, {
+    as: 'restrictive',
+    for: 'insert',
+    to: appRole,
+    withCheck: schoolIsOpen,
+  }),
+  pgPolicy(`${name}_app_open_update`, {
+    as: 'restrictive',
+    for: 'update',
+    to: appRole,
+    using: schoolIsOpen,
+    withCheck: schoolIsOpen,
+  }),
+  pgPolicy(`${name}_app_open_delete`, {
+    as: 'restrictive',
+    for: 'delete',
+    to: appRole,
+    using: schoolIsOpen,
+  }),
+]
 
 // Every school owned table is declared with this. The touch trigger, FORCE RLS and the
 // grants are SQL in the migration; the catalog test fails CI when one is missing.
@@ -53,6 +76,7 @@ export function schoolTable<
         withCheck: schoolIsCurrent,
       }),
     ]),
+    ...openSchoolPolicies(name),
     ...(options.extras?.(t) ?? []),
   ])
 }

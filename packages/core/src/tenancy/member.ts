@@ -30,6 +30,8 @@ export type LeaderContext = {
   readonly now: Date
   readonly activeFagligLeders: number
   readonly activeLeaderId: string | undefined
+  // The school's invited faglig leder (member_one_faglig_leder_invite allows one).
+  readonly pendingLeaderInviteId: string | undefined
 }
 
 // The columns to write. A key left out keeps its column; a key set to `undefined` sets it to null.
@@ -54,8 +56,15 @@ export type MemberTransitionError =
   | 'invalid_transition'
   | 'handover_required'
   | 'faglig_leder_taken'
+  | 'faglig_leder_invite_pending'
   | 'last_faglig_leder'
   | 'retention_not_reached'
+
+const revoked = {
+  status: 'no_login',
+  userId: undefined,
+  invitedByMemberId: undefined,
+} as const
 
 export function memberTransition(
   member: MemberState,
@@ -86,11 +95,7 @@ export function memberTransition(
       return ok({ status: 'active', invitedByMemberId: undefined })
     case 'revoke':
       return member.status === 'invited'
-        ? ok({
-            status: 'no_login',
-            userId: undefined,
-            invitedByMemberId: undefined,
-          })
+        ? ok(revoked)
         : err('invalid_transition')
     case 'deactivate':
       if (member.status !== 'active' && member.status !== 'no_login') {
@@ -106,6 +111,10 @@ export function memberTransition(
         return err('invalid_transition')
       }
       if (leader && ctx.activeFagligLeders > 0) return err('faglig_leder_taken')
+      // Somebody chose the invitee on purpose, so the caller withdraws the invite first.
+      if (leader && ctx.pendingLeaderInviteId !== undefined) {
+        return err('faglig_leder_invite_pending')
+      }
       return ok({ status: 'active', deactivatedAt: undefined })
     case 'anonymise':
       if (member.status !== 'deactivated' || !member.deactivatedAt) {
@@ -129,13 +138,18 @@ export type HandoverMember = Pick<
   'id' | 'role' | 'status' | 'invitedByMemberId'
 >
 
-// The edge writes `outgoing` first, then `incoming`, in one transaction; the partial unique
-// index on the active faglig leder rejects any other order.
+// The edge writes `revoke` (when present), then `outgoing`, then `incoming`, in one transaction;
+// the partial unique indexes on the leader and the waiting invite reject any other order.
 export function handover(
   outgoing: HandoverMember,
   incoming: HandoverMember,
+  pendingLeaderInviteId: string | undefined,
 ): Result<
-  { readonly outgoing: MemberChange; readonly incoming: MemberChange },
+  {
+    readonly outgoing: MemberChange
+    readonly incoming: MemberChange
+    readonly revoke?: { readonly id: string; readonly change: MemberChange }
+  },
   'invalid_transition'
 > {
   if (
@@ -147,7 +161,8 @@ export function handover(
   }
   const steppedDown = { status: 'active', role: 'teacher' } as const
   if (incoming.status === 'invited' && incoming.role === 'faglig_leder') {
-    return incoming.invitedByMemberId === outgoing.id
+    return incoming.id === pendingLeaderInviteId &&
+      incoming.invitedByMemberId === outgoing.id
       ? ok({
           outgoing: steppedDown,
           incoming: { status: 'active', invitedByMemberId: undefined },
@@ -159,10 +174,19 @@ export function handover(
     incoming.status === 'active' &&
     (incoming.role === 'teacher' || incoming.role === 'deputy_lead')
   ) {
-    return ok({
+    // A waiting successor invite would block the new leader's own (AC-19).
+    const promoted = {
       outgoing: steppedDown,
       incoming: { status: 'active', role: 'faglig_leder' },
-    })
+    } as const
+    return ok(
+      pendingLeaderInviteId === undefined
+        ? promoted
+        : {
+            ...promoted,
+            revoke: { id: pendingLeaderInviteId, change: revoked },
+          },
+    )
   }
   return err('invalid_transition')
 }

@@ -13,16 +13,19 @@ const now = new Date('2026-09-25T10:00:00Z')
 const user = '0199a1b2-0000-7000-8000-000000000001'
 const leaderId = '0199a1b2-0000-7000-8000-00000000000a'
 const earlierLeaderId = '0199a1b2-0000-7000-8000-00000000000b'
+const inviteId = '0199a1b2-0000-7000-8000-00000000000c'
 
 const noLeader: LeaderContext = {
   now,
   activeFagligLeders: 0,
   activeLeaderId: undefined,
+  pendingLeaderInviteId: undefined,
 }
 const withLeader: LeaderContext = {
   now,
   activeFagligLeders: 1,
   activeLeaderId: leaderId,
+  pendingLeaderInviteId: undefined,
 }
 
 function state(
@@ -228,6 +231,63 @@ describe('memberTransition', () => {
         value: { status: 'active', deactivatedAt: undefined },
       })
     })
+
+    describe('beside a waiting faglig leder invite (AC-21)', () => {
+      const pending = { ...noLeader, pendingLeaderInviteId: inviteId }
+
+      it('returns faglig_leder_invite_pending for a former faglig leder', () => {
+        const former = state('deactivated', { role: 'faglig_leder' })
+
+        expect(
+          memberTransition(former, { kind: 'reactivate' }, pending),
+        ).toEqual({ ok: false, error: 'faglig_leder_invite_pending' })
+      })
+
+      it('lets faglig_leder_taken win while a leader is also active', () => {
+        const former = state('deactivated', { role: 'faglig_leder' })
+
+        expect(
+          memberTransition(
+            former,
+            { kind: 'reactivate' },
+            { ...withLeader, pendingLeaderInviteId: inviteId },
+          ),
+        ).toEqual({ ok: false, error: 'faglig_leder_taken' })
+      })
+
+      it.each(['teacher', 'deputy_lead', 'office'] as const)(
+        'ignores the invite when reactivating a %s',
+        (role) => {
+          expect(
+            memberTransition(
+              state('deactivated', { role }),
+              { kind: 'reactivate' },
+              pending,
+            ),
+          ).toEqual({
+            ok: true,
+            value: { status: 'active', deactivatedAt: undefined },
+          })
+        },
+      )
+
+      it('lets the waiting invite itself be revoked', () => {
+        const invite = state('invited', {
+          id: inviteId,
+          role: 'faglig_leder',
+          invitedByMemberId: earlierLeaderId,
+        })
+
+        expect(memberTransition(invite, { kind: 'revoke' }, pending)).toEqual({
+          ok: true,
+          value: {
+            status: 'no_login',
+            userId: undefined,
+            invitedByMemberId: undefined,
+          },
+        })
+      })
+    })
   })
 
   describe('the last faglig leder (AC-15)', () => {
@@ -388,7 +448,7 @@ describe('memberTransition', () => {
   })
 })
 
-describe('handover (AC-6)', () => {
+describe('handover (AC-6, AC-19)', () => {
   const outgoing: HandoverMember = {
     id: leaderId,
     role: 'faglig_leder',
@@ -404,15 +464,17 @@ describe('handover (AC-6)', () => {
   })
   const steppedDown = { status: 'active', role: 'teacher' }
 
-  it('makes the invited successor the active faglig leder and the old leader a teacher', () => {
+  it('makes the invited successor the active faglig leder and the old leader a teacher, revoking nothing', () => {
     expect(
       handover(
         outgoing,
         member({
+          id: inviteId,
           role: 'faglig_leder',
           status: 'invited',
           invitedByMemberId: leaderId,
         }),
+        inviteId,
       ),
     ).toEqual({
       ok: true,
@@ -426,7 +488,7 @@ describe('handover (AC-6)', () => {
   it.each(['teacher', 'deputy_lead'] as const)(
     'promotes an active %s to faglig leder',
     (role) => {
-      expect(handover(outgoing, member({ role }))).toEqual({
+      expect(handover(outgoing, member({ role }), undefined)).toEqual({
         ok: true,
         value: {
           outgoing: steppedDown,
@@ -435,6 +497,35 @@ describe('handover (AC-6)', () => {
       })
     },
   )
+
+  it('revokes the waiting successor invite when an active teacher takes over (AC-19)', () => {
+    expect(handover(outgoing, member({}), inviteId)).toEqual({
+      ok: true,
+      value: {
+        outgoing: steppedDown,
+        incoming: { status: 'active', role: 'faglig_leder' },
+        revoke: {
+          id: inviteId,
+          change: {
+            status: 'no_login',
+            userId: undefined,
+            invitedByMemberId: undefined,
+          },
+        },
+      },
+    })
+  })
+
+  it('refuses an invited successor that is not the waiting invite', () => {
+    const successor = member({
+      role: 'faglig_leder',
+      status: 'invited',
+      invitedByMemberId: leaderId,
+    })
+
+    expect(handover(outgoing, successor, inviteId)).toEqual(invalid)
+    expect(handover(outgoing, successor, undefined)).toEqual(invalid)
+  })
 
   it.each([
     ['an office member', member({ role: 'office' })],
@@ -455,16 +546,19 @@ describe('handover (AC-6)', () => {
     ['a no_login teacher', member({ status: 'no_login' })],
     ['the outgoing leader itself', outgoing],
   ])('refuses %s as incoming', (_, incoming) => {
-    expect(handover(outgoing, incoming)).toEqual(invalid)
+    expect(handover(outgoing, incoming, incoming.id)).toEqual(invalid)
   })
 
   it('refuses when the outgoing member is not the active faglig leder', () => {
     const incoming = member({})
-    expect(handover(member({ id: leaderId }), incoming)).toEqual(invalid)
+    expect(handover(member({ id: leaderId }), incoming, undefined)).toEqual(
+      invalid,
+    )
     expect(
       handover(
         { ...outgoing, status: 'deactivated' },
         member({ role: 'deputy_lead' }),
+        undefined,
       ),
     ).toEqual(invalid)
   })

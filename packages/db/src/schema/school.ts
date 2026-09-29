@@ -68,5 +68,20 @@ export const school = pgTable(
       using: sql`true`,
       withCheck: sql`true`,
     }),
+    // A closed school row is never updated again, only deleted by the purge (owner).
+    pgPolicy('school_app_open_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: appRole,
+      using: sql`status <> 'closed'`,
+      withCheck: sql`true`,
+    }),
+    pgPolicy('school_platform_open_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: platformRole,
+      using: sql`status <> 'closed'`,
+      withCheck: sql`true`,
+    }),
   ],
 )
