@@ -12,12 +12,12 @@ Before you start: follow [the database roles runbook](../../runbooks/database-ro
 - [x] `pnpm build`, then `node apps/web/.output/server/index.mjs` with the same owner URL → logs `database roles check failed, refusing to boot` and exits 1 (`pnpm dev:web` only logs it in a loop, because the dev server restarts its runner) → AC-9
 - [x] `pnpm dev` with the dev secrets in Bitwarden → logs `web ready` and `worker ready` → AC-9
 - [x] `pnpm db:seed` on dev, then `APP_ENV=production pnpm db:seed` → the first seeds 3 schools, 2 accounts, 5 members (a second run says "already seeded"); the second refuses → AC-1, AC-5, AC-7
-- [ ] `pnpm db:seed` with `DATABASE_URL_UNPOOLED` on a branch that holds schools the seed did not create → logs `db:seed refuses a database that already holds schools it did not create` and exits 1, writing nothing → AC-1, AC-5, AC-7
+- [x] `pnpm db:seed` with `DATABASE_URL_UNPOOLED` on a branch that holds schools the seed did not create → logs `db:seed refuses a database that already holds schools it did not create` and exits 1, writing nothing → AC-1, AC-5, AC-7
 - [x] Push the branch → the `check` workflow migrates the `test` branch and runs the integration tests green ([run 36423683656](https://github.com/shift-primal/gront-lys/actions/runs/36423683656) on `7b36369`: 18 files, 142 tests, the integration project included) → AC-10
 
 ## Ops scripts (no AC; from the 2026-09-29 review)
-- [ ] `pnpm db:rotate test` while `watch -n0.2 "ps -eo args | grep -E 'psql|jq'"` runs in a second terminal → no password or full connection string shows up in any argument list
-- [ ] `pnpm db:rotate prod` → explains the connection gap and asks first; any answer but `y` exits with "Nothing changed." and Bitwarden and the database stay as they were
+- [x] `pnpm db:rotate test` while `watch -n0.2 "ps -eo args | grep -E 'psql|jq'"` runs in a second terminal → no password or full connection string shows up in any argument list
+- [x] `pnpm db:rotate prod` → explains the connection gap and asks first; any answer but `y` exits with "Nothing changed." and Bitwarden and the database stay as they were
 
 ## Database (Neon SQL editor on `dev`, role `gront_lys_owner`)
 - [x] `select relname, relrowsecurity, relforcerowsecurity from pg_class where relname in ('school', 'member')` → both true, true → AC-2, AC-10
