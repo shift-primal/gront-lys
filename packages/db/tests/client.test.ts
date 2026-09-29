@@ -11,6 +11,9 @@ import {
 const sleep = vi.hoisted(() => vi.fn(async (_ms: number) => {}))
 vi.mock('node:timers/promises', () => ({ setTimeout: sleep }))
 
+const log = vi.hoisted(() => ({ warn: vi.fn() }))
+vi.mock('@gront-lys/config/logger', () => ({ createLogger: () => log }))
+
 function fakePool(outcomes: ('ok' | Error)[]) {
   const query = vi.fn(async () => {
     const next = outcomes.shift()
@@ -97,6 +100,27 @@ describe('pool factories', () => {
 
     expect(pool.options.max).toBe(1)
   })
+
+  it.each([
+    ['pooled', () => createPooledDb(url).pool],
+    ['direct', () => createDirectPool(url, { max: 1 })],
+  ])(
+    'survives an idle %s connection dropping, logging only its code and message',
+    (_kind, create) => {
+      const pool = create()
+      pools.push(pool)
+      const dropped = Object.assign(
+        new Error('Connection terminated unexpectedly'),
+        { code: 'ECONNRESET', connectionString: url },
+      )
+
+      expect(() => pool.emit('error', dropped)).not.toThrow()
+      expect(log.warn).toHaveBeenLastCalledWith(
+        { code: 'ECONNRESET', message: 'Connection terminated unexpectedly' },
+        'idle database connection dropped',
+      )
+    },
+  )
 })
 
 describe('assertRlsBound', () => {
@@ -141,9 +165,24 @@ describe('assertRlsBound', () => {
     const error = await assertRlsBound(pool, 'app').catch((e) => e)
 
     expect(error.message).toContain(
-      'uses role gront_lys_owner, which can bypass RLS and owns the tables',
+      'uses role gront_lys_owner, which is not gront_lys_app, can bypass RLS and owns the tables',
     )
     expect(error.message).toContain('docs/runbooks/database-roles.md')
+  })
+
+  it.each([
+    ['app', 'gront_lys_platform'],
+    ['platform', 'gront_lys_app'],
+  ] as const)('refuses the other role in the %s slot', async (label, role) => {
+    const error = await assertRlsBound(
+      rolePool({ ...safe, role }),
+      label,
+    ).catch((e) => e)
+
+    expect(error).toBeInstanceOf(EnvError)
+    expect(error.message).toBe(
+      `${label} database connection uses role ${role}, which is not gront_lys_${label}. Point it at gront_lys_${label} (docs/runbooks/database-roles.md).`,
+    )
   })
 
   it('refuses when the role cannot be read', async () => {

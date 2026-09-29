@@ -1,30 +1,51 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { EnvError } from '@gront-lys/config/env'
+import { createLogger } from '@gront-lys/config/logger'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
 import * as schema from './schema/index.ts'
 
 export type Db = ReturnType<typeof createPooledDb>['db']
 
+export type Queryable = Pick<pg.Pool, 'query'>
+
+const log = createLogger({ service: 'db' })
+
+// An idle client losing its socket (Neon scaling to zero, a pooler restart) emits `error`
+// on the pool, and an unhandled `error` event kills the process. The pool drops the client itself.
+function survivePoolErrors(pool: pg.Pool): pg.Pool {
+  pool.on('error', (error: Error & { code?: string }) => {
+    log.warn(
+      { code: error.code, message: error.message },
+      'idle database connection dropped',
+    )
+  })
+  return pool
+}
+
 // Neon's PgBouncer runs in transaction mode: never give a query a `name` or
 // call `.prepare('name')` on this client, named statements break across connections.
 export function createPooledDb(url: string) {
-  const pool = new pg.Pool({
-    connectionString: url,
-    max: 10,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
-  })
+  const pool = survivePoolErrors(
+    new pg.Pool({
+      connectionString: url,
+      max: 10,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+    }),
+  )
   return { db: drizzle({ client: pool, schema }), pool }
 }
 
 // Only for Graphile Worker, the single LISTEN connection, migrations and backups.
 export function createDirectPool(url: string, options: { max: number }) {
-  return new pg.Pool({
-    connectionString: url,
-    max: options.max,
-    connectionTimeoutMillis: 10_000,
-  })
+  return survivePoolErrors(
+    new pg.Pool({
+      connectionString: url,
+      max: options.max,
+      connectionTimeoutMillis: 10_000,
+    }),
+  )
 }
 
 // Dev and preview branches scale to zero, so the first connection may need a retry.
@@ -48,11 +69,13 @@ export async function verifyConnection(
   }
 }
 
-// The app and platform roles must stay under RLS: refuse to boot on a role that bypasses it or owns the tables.
+// The app and platform roles must stay under RLS: refuse to boot on a role that bypasses it,
+// owns the tables, or is the other one (the platform role reads every school and member).
 export async function assertRlsBound(
-  pool: pg.Pool,
-  label: string,
+  pool: Queryable,
+  label: 'app' | 'platform',
 ): Promise<void> {
+  const expected = `gront_lys_${label}`
   const { rows } = await pool.query<{
     role: string
     bypass: boolean
@@ -67,13 +90,18 @@ export async function assertRlsBound(
   const role = rows[0]
   if (!role) throw new EnvError(`${label} database role not found`)
   const problems = [
+    role.role !== expected && `is not ${expected}`,
     role.bypass && 'can bypass RLS',
     role.superuser && 'is a superuser',
     role.ownsSchool && 'owns the tables',
-  ].filter(Boolean)
+  ].filter((p): p is string => typeof p === 'string')
   if (problems.length > 0) {
+    const which =
+      problems.length === 1
+        ? problems[0]
+        : `${problems.slice(0, -1).join(', ')} and ${problems.at(-1)}`
     throw new EnvError(
-      `${label} database connection uses role ${role.role}, which ${problems.join(' and ')}. Point it at the ${label} role (docs/runbooks/database-roles.md).`,
+      `${label} database connection uses role ${role.role}, which ${which}. Point it at ${expected} (docs/runbooks/database-roles.md).`,
     )
   }
 }

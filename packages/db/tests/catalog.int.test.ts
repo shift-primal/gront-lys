@@ -29,7 +29,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
   }
 
   function problemsOf(client: pg.PoolClient, prefix: string) {
-    return readCatalog(client as unknown as pg.Pool).then((tables) =>
+    return readCatalog(client).then((tables) =>
       catalogProblems(tables).filter((p) => p.startsWith(prefix)),
     )
   }
@@ -87,6 +87,65 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     })
 
     expect(problems).toEqual([])
+  })
+
+  it('catches loose RLS on a table without school_id, and any policy that lets the app role through with true', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      for (const table of ['probe_loose', 'probe_public', 'probe_true']) {
+        await client.query(`create table ${table} (id uuid primary key)`)
+        await client.query(`alter table ${table} enable row level security`)
+      }
+      for (const table of ['probe_public', 'probe_true']) {
+        await client.query(`alter table ${table} force row level security`)
+      }
+      await client.query(
+        'create policy probe_public_insert on probe_public for insert with check (true)',
+      )
+      await client.query(
+        'create policy probe_true_app_read on probe_true for select to gront_lys_app using (true)',
+      )
+      return problemsOf(client, 'probe_')
+    })
+
+    expect(problems).toEqual([
+      'probe_loose: RLS is not forced',
+      'probe_loose: RLS is enabled but has no policy',
+      'probe_public: a policy lets gront_lys_app through with a condition of true',
+      'probe_true: a policy lets gront_lys_app through with a condition of true',
+    ])
+  })
+
+  // Pins what the app role reaches today. `user` is full because Better Auth runs on this role
+  // (spec 0002); narrowing it is a spec decision for #7, and this test makes that change visible.
+  it('gives the app role exactly these privileges, and nothing on any other table', async () => {
+    const { rows } = await dbs.owner.query<{
+      table: string
+      privileges: string[]
+    }>(
+      `select c.relname as "table",
+         array(
+           select p from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) as p
+           where has_table_privilege('gront_lys_app', c.oid, p)
+              or (p in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+                  and has_any_column_privilege('gront_lys_app', c.oid, p))
+           order by p
+         ) as privileges
+       from pg_class c
+       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v')
+       order by c.relname`,
+    )
+
+    const reachable = Object.fromEntries(
+      rows
+        .filter((r) => r.privileges.length > 0)
+        .map((r) => [r.table, r.privileges]),
+    )
+    expect(reachable).toEqual({
+      licence_class: ['SELECT'],
+      member: ['INSERT', 'SELECT', 'UPDATE'],
+      school: ['SELECT', 'UPDATE'],
+      user: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+    })
   })
 
   it('gives the app role no DELETE or TRUNCATE on any school table (spec invariant: members are never hard deleted)', async () => {

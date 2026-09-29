@@ -36,7 +36,15 @@ const platformUrl =
 const directUrl = 'postgresql://gront_lys_owner:pw@ep-x.neon.tech/db'
 
 function boot() {
-  startup({} as never)
+  const hook = vi.fn()
+  startup({ hooks: { hook } } as never)
+  return hook
+}
+
+function requestHook(hook: ReturnType<typeof vi.fn>): () => Promise<unknown> {
+  const [event, onRequest] = hook.mock.calls[0] ?? []
+  expect(event).toBe('request')
+  return onRequest
 }
 
 describe('web startup plugin (AC-9)', () => {
@@ -79,6 +87,39 @@ describe('web startup plugin (AC-9)', () => {
       [platformUrl, 'platform'],
     ])
     expect(exit).not.toHaveBeenCalled()
+  })
+
+  it('holds every request until the role check has passed', async () => {
+    let answer = () => {}
+    mocks.verifyConnection.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          answer = resolve
+        }),
+    )
+    let served = false
+
+    const request = requestHook(boot())().then(() => {
+      served = true
+    })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(served).toBe(false)
+
+    answer()
+    await request
+    expect(mocks.log.info).toHaveBeenCalledWith({ env: 'local' }, 'web ready')
+  })
+
+  it('lets no held request through before a failed check exits', async () => {
+    const order: string[] = []
+    exit.mockImplementation((() => {
+      order.push('exit')
+    }) as never)
+    mocks.assertRlsBound.mockRejectedValue(new EnvError('wrong role'))
+
+    await requestHook(boot())().then(() => order.push('request'))
+
+    expect(order).toEqual(['exit', 'request'])
   })
 
   it('closes both check pools once the check passes', async () => {

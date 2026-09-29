@@ -8,7 +8,7 @@ Grønt Lys talks to Postgres as three roles. Migrations create the two app roles
 | `gront_lys_platform` | `DATABASE_URL_PLATFORM` | pooled | the admin area and worker school lists; never reads names |
 | `gront_lys_owner` | `DATABASE_URL_UNPOOLED` | direct | migrations, Graphile Worker, the seed, dev tools |
 
-Web and worker refuse to boot if `DATABASE_URL` or `DATABASE_URL_PLATFORM` points at a role that can bypass row level security or owns the tables. That is the check telling you a step below was missed.
+Web and worker refuse to boot if `DATABASE_URL` or `DATABASE_URL_PLATFORM` points at a role that can bypass row level security or owns the tables, or if the two strings are swapped. That is the check telling you a step below was missed.
 
 Roles live per Neon branch. A branch created from another copies its roles and passwords at that moment; later changes do not flow across. So you set passwords once on each long lived branch (`prod`, `dev`) and create `test` after `prod` has them.
 
@@ -21,6 +21,8 @@ pnpm db:rotate test   # or dev, prod
 ```
 
 It asks for the new owner password, generates new app and platform passwords, saves all three strings in Bitwarden and sets the passwords on the branch. For `test` and `prod` it then pushes GitHub's copies (`pnpm secrets:github`), and for `prod` it also syncs Coolify and redeploys (`pnpm secrets:coolify`). Needs the official `bw` CLI, `jq` and `psql`. Steps 1 to 4 below are the same thing by hand.
+
+On `prod` there is a short gap. The new passwords take effect the moment they are set, but the running web and worker still hold the old strings until Coolify has redeployed them. Their open connections keep working; new ones fail, so some requests error for a few minutes. The script asks before it touches `prod`. Run it at a quiet time, and check both apps log `ready` after the redeploy.
 
 ## 1. Make a password per role and branch
 

@@ -24,11 +24,11 @@ Core entities (school, person, membership, teacher profile, class, class offered
 **Done when:** one person can hold memberships in two schools with different roles, no query can read across schools, and later slices (cases, plans, reports) fit without a breaking migration.
 spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core/src/tenancy/`, `packages/db/src/`, `packages/db/migrations/`
 - [x] Design it (spec): `/architect data model & tenancy`
-- [ ] Build it: `/develop data model & tenancy`
-  - [ ] Thin thread: core tenancy rules, school and member tables, app role with RLS, Neon test branch with the first leak test in CI (AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-9, AC-11, AC-12)
+- [x] Build it: `/develop data model & tenancy`
+  - [x] Thin thread: core tenancy rules, school and member tables, app role with RLS, Neon test branch with the first leak test in CI (AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-9, AC-11, AC-12)
   - [x] `schoolTable` recipe, constraint error mapping, and the tenancy helpers (`withSchool`, `withAccount`, `withSchoolJob`) (AC-1, AC-3, AC-5, AC-6, AC-8, AC-10, AC-11, AC-14)
   - [x] Platform role with the `platform_member` view, `system_admin`, seeded licence classes, and the boot guard (AC-9, AC-13)
-  - [ ] Catalog guard, the remaining integration tests, and the dev seed script (AC-1, AC-4, AC-5, AC-6, AC-7, AC-9, AC-10, AC-12, AC-13)
+  - [x] Catalog guard, the remaining integration tests, and the dev seed script (AC-1, AC-4, AC-5, AC-6, AC-7, AC-9, AC-10, AC-12, AC-13)
 - [x] Verify it: `/check verify data model & tenancy`
 - [x] Test it: `/test data model & tenancy`
 - [x] Review it (fresh model): `/check review data model & tenancy`

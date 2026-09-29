@@ -22,12 +22,22 @@ async function id(text: string, values: unknown[]): Promise<string> {
   return row.id
 }
 
+const seedSlugs = ['trafikkskole-nord', 'trafikkskole-sor', 'trafikkskole-vest']
+
 try {
-  const { rowCount } = await client.query(
-    `select 1 from school where slug = 'trafikkskole-nord'`,
+  // APP_ENV says nothing about where DATABASE_URL_UNPOOLED points, so only seed an empty branch.
+  const { rows } = await client.query<{ seeded: boolean; others: boolean }>(
+    `select exists (select 1 from school where slug = any ($1)) as seeded,
+       exists (select 1 from school where slug <> all ($1)) as others`,
+    [seedSlugs],
   )
-  if (rowCount) {
+  if (rows[0]?.seeded) {
     log.info('already seeded, nothing to do')
+  } else if (rows[0]?.others) {
+    log.error(
+      'db:seed refuses a database that already holds schools it did not create; point DATABASE_URL_UNPOOLED at a fresh dev branch',
+    )
+    process.exitCode = 1
   } else {
     await client.query('begin')
     const school = (slug: string, name: string, org: string, status: string) =>

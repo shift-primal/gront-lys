@@ -44,19 +44,34 @@ if [[ ! "$owner_saved" =~ ^postgres(ql)?://[^:]+:([^@]*)@([^/]+)/([^?]+) ]]; the
   echo "$item / $f_owner is not a postgres connection string" >&2
   exit 1
 fi
-owner_pw="${BASH_REMATCH[2]}" host="${BASH_REMATCH[3]}" db="${BASH_REMATCH[4]}"
+owner_pw_uri="${BASH_REMATCH[2]}" host="${BASH_REMATCH[3]}" db="${BASH_REMATCH[4]}"
 pooler_host="${host/./-pooler.}"
 
 read -rsp "New gront_lys_owner password from the Neon console (Enter keeps the saved one): " new_owner_pw
 echo
 if [ -n "$new_owner_pw" ]; then
-  owner_pw="$(jq -rn --arg p "$new_owner_pw" '$p | @uri')"
+  owner_pw_uri="$(P="$new_owner_pw" jq -rn '$ENV.P | @uri')"
 fi
-owner_url="postgresql://gront_lys_owner:$owner_pw@$host/$db?$query"
+owner_pw="$(printf '%b' "${owner_pw_uri//%/\\x}")"
+owner_url="postgresql://gront_lys_owner:$owner_pw_uri@$host/$db?$query"
 
-if ! psql "$owner_url" -Atqc 'select 1' >/dev/null; then
+# Passwords reach psql and jq through the environment, never argv, which every local user can read in ps.
+as_role() {
+  local role="$1" pw="$2" at="$3"
+  shift 3
+  PGPASSWORD="$pw" psql "postgresql://$role@$at/$db?$query" "$@"
+}
+
+if ! as_role gront_lys_owner "$owner_pw" "$host" -Atqc 'select 1' >/dev/null; then
   echo "Cannot log in as gront_lys_owner on $branch. Reset it in the Neon console and run again." >&2
   exit 1
+fi
+
+if [ "$branch" = prod ]; then
+  echo "The running web and worker keep their open connections but cannot open new ones"
+  echo "until Coolify has redeployed with the new strings (a few minutes). Pick a quiet moment."
+  read -rp "Rotate prod now? [y/N] " go
+  [ "$go" = y ] || { echo "Nothing changed." >&2; exit 1; }
 fi
 
 gen() { openssl rand -base64 48 | tr -d '/+=\n' | cut -c1-40; }
@@ -66,10 +81,9 @@ platform_url="postgresql://gront_lys_platform:$platform_pw@$pooler_host/$db?$que
 
 # Vault first: if the database step fails, running again fixes both.
 bw get item "$id" |
-  jq --arg fa "$f_app" --arg va "$app_url" \
-    --arg fp "$f_platform" --arg vp "$platform_url" \
-    --arg fo "$f_owner" --arg vo "$owner_url" '
-    reduce ([$fa, $va], [$fp, $vp], [$fo, $vo]) as [$name, $value] (.;
+  V_APP="$app_url" V_PLATFORM="$platform_url" V_OWNER="$owner_url" \
+    jq --arg fa "$f_app" --arg fp "$f_platform" --arg fo "$f_owner" '
+    reduce ([$fa, $ENV.V_APP], [$fp, $ENV.V_PLATFORM], [$fo, $ENV.V_OWNER]) as [$name, $value] (.;
       if any(.fields[]?; .name == $name)
       then .fields |= map(if .name == $name then .value = $value else . end)
       else .fields += [{name: $name, value: $value, type: 1}]
@@ -77,7 +91,7 @@ bw get item "$id" |
   bw encode | bw edit item "$id" >/dev/null
 echo "Saved $f_app, $f_platform and $f_owner in $item"
 
-APP_PW="$app_pw" PLATFORM_PW="$platform_pw" psql "$owner_url" -qv ON_ERROR_STOP=1 <<'SQL'
+APP_PW="$app_pw" PLATFORM_PW="$platform_pw" as_role gront_lys_owner "$owner_pw" "$host" -qv ON_ERROR_STOP=1 <<'SQL'
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gront_lys_app') THEN
@@ -96,9 +110,10 @@ SQL
 echo "Set new passwords on $branch"
 
 # The pooler can take a moment to accept a new password.
-for url in "$app_url" "$platform_url"; do
+for login in "gront_lys_app $app_pw" "gront_lys_platform $platform_pw"; do
+  read -r role pw <<<"$login"
   for attempt in 1 2 3 4 5; do
-    if who="$(psql "$url" -Atqc 'select current_user' 2>/dev/null)"; then
+    if who="$(as_role "$role" "$pw" "$pooler_host" -Atqc 'select current_user' 2>/dev/null)"; then
       echo "Logged in as $who"
       break
     fi

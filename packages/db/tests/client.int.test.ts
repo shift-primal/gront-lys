@@ -24,4 +24,13 @@ describe.skipIf(!testEnv)('assertRlsBound on the real roles (AC-9)', () => {
   it('refuses the owner connection', async () => {
     await expect(assertRlsBound(dbs.owner, 'app')).rejects.toThrow(EnvError)
   })
+
+  it('refuses the app and platform connections in each other’s slot', async () => {
+    await expect(assertRlsBound(dbs.platform.pool, 'app')).rejects.toThrow(
+      'uses role gront_lys_platform, which is not gront_lys_app',
+    )
+    await expect(assertRlsBound(dbs.app.pool, 'platform')).rejects.toThrow(
+      'uses role gront_lys_app, which is not gront_lys_platform',
+    )
+  })
 })

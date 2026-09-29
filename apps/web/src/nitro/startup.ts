@@ -14,7 +14,6 @@ import {
 import * as Sentry from '@sentry/tanstackstart-react'
 import { definePlugin } from 'nitro'
 
-// Nitro runs plugins synchronously, so a failed async check exits the process itself.
 async function checkDatabaseRoles(env: ServerEnv) {
   const pools = [
     ['app', createPooledDb(env.DATABASE_URL).pool],
@@ -31,7 +30,8 @@ async function checkDatabaseRoles(env: ServerEnv) {
 }
 
 // Nitro loads the app lazily; this plugin runs at boot, so bad env stops the process before the first request.
-export default definePlugin(() => {
+// Plugins run synchronously, so the role check runs in the background while every request waits for it.
+export default definePlugin((nitroApp) => {
   const env = parseEnv(serverEnvSchema)
 
   if (env.SENTRY_DSN) {
@@ -44,7 +44,7 @@ export default definePlugin(() => {
   }
 
   const log = createLogger({ service: 'web', level: env.LOG_LEVEL })
-  checkDatabaseRoles(env).then(
+  const ready = checkDatabaseRoles(env).then(
     () => log.info({ env: env.APP_ENV }, 'web ready'),
     async (err: unknown) => {
       log.fatal({ err }, 'database roles check failed, refusing to boot')
@@ -53,4 +53,5 @@ export default definePlugin(() => {
       process.exit(1)
     },
   )
+  nitroApp.hooks?.hook('request', () => ready)
 })

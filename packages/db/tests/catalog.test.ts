@@ -6,7 +6,9 @@ const complete: CatalogTable = {
   hasSchoolId: true,
   rlsEnabled: true,
   rlsForced: true,
+  hasPolicy: true,
   hasAppPolicy: true,
+  appPolicyAlwaysTrue: false,
   hasSchoolScopeKey: true,
   hasTouchTrigger: true,
   appCanSelect: true,
@@ -16,7 +18,9 @@ const plain = {
   hasSchoolId: false,
   rlsEnabled: false,
   rlsForced: false,
+  hasPolicy: false,
   hasAppPolicy: false,
+  appPolicyAlwaysTrue: false,
   hasSchoolScopeKey: false,
   hasTouchTrigger: false,
   appCanSelect: true,
@@ -73,11 +77,51 @@ describe('catalogProblems', () => {
     expect(problems).toContain('user: no policy for gront_lys_app')
   })
 
-  it('accepts a table without school_id that has its own RLS', () => {
+  it('accepts a table without school_id that has its own forced RLS and a policy', () => {
     expect(
-      catalogProblems([{ ...plain, table: 'notes', rlsEnabled: true }]),
+      catalogProblems([
+        {
+          ...plain,
+          table: 'account_event',
+          rlsEnabled: true,
+          rlsForced: true,
+          hasPolicy: true,
+        },
+      ]),
     ).toEqual([])
   })
+
+  it('flags a table without school_id whose RLS is not forced and has no policy', () => {
+    expect(
+      catalogProblems([{ ...plain, table: 'notes', rlsEnabled: true }]),
+    ).toEqual([
+      'notes: RLS is not forced',
+      'notes: RLS is enabled but has no policy',
+    ])
+  })
+
+  it.each([
+    ['a school table', complete],
+    [
+      'a table without school_id',
+      {
+        ...plain,
+        table: 'case',
+        rlsEnabled: true,
+        rlsForced: true,
+        hasPolicy: true,
+      },
+    ],
+  ])(
+    'flags a policy that lets the app role through with true on %s',
+    (_kind, table) => {
+      expect(
+        catalogProblems([{ ...table, appPolicyAlwaysTrue: true }]),
+      ).toEqual([
+        'case: a policy lets gront_lys_app through with a condition of true',
+      ])
+    },
+  )
 
   it('reports the problems of every table in one pass', () => {
     const problems = catalogProblems([
