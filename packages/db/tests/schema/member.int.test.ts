@@ -1,5 +1,13 @@
+import {
+  type MemberAction,
+  type MemberChange,
+  memberTransition,
+} from '@gront-lys/core/tenancy'
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mapConstraintError } from '../../src/errors.ts'
+import { member } from '../../src/schema/index.ts'
+import { withSchool } from '../../src/tenancy.ts'
 import {
   connectTestDbs,
   createFixture,
@@ -7,6 +15,13 @@ import {
   type TestDbs,
   testEnv,
 } from '../support/test-db.ts'
+
+// MemberChange uses `undefined` for "set to null"; Drizzle's `.set()` would skip it instead.
+function toColumns(change: MemberChange): Partial<typeof member.$inferInsert> {
+  return Object.fromEntries(
+    Object.entries(change).map(([key, value]) => [key, value ?? null]),
+  )
+}
 
 async function constraintOf(promise: Promise<unknown>) {
   try {
@@ -150,6 +165,184 @@ describe.skipIf(!testEnv)('member constraints', () => {
     ).toEqual({
       kind: 'check_failed',
       constraint: 'member_named_unless_anonymised',
+    })
+  })
+
+  describe('the rest of the member rules (AC-7)', () => {
+    const insert = `insert into member (school_id, user_id, given_name, family_name, role, status, anonymised_at)
+      values ($1, $2, $3, $4, 'teacher', $5, $6)`
+
+    it('rejects a member without names that is not anonymised', async () => {
+      const s = await fx.school()
+
+      expect(
+        await constraintOf(
+          dbs.owner.query(insert, [s.id, null, null, null, 'no_login', null]),
+        ),
+      ).toEqual({
+        kind: 'check_failed',
+        constraint: 'member_named_unless_anonymised',
+      })
+    })
+
+    it('rejects an anonymised member that keeps its login', async () => {
+      const s = await fx.school()
+      const account = await fx.user()
+
+      expect(
+        await constraintOf(
+          dbs.owner.query(insert, [
+            s.id,
+            account,
+            null,
+            null,
+            'deactivated',
+            new Date(),
+          ]),
+        ),
+      ).toEqual({
+        kind: 'check_failed',
+        constraint: 'member_login_matches_status',
+      })
+    })
+
+    it('rejects an anonymised member that is still active', async () => {
+      const s = await fx.school()
+
+      expect(
+        await constraintOf(
+          dbs.owner.query(insert, [
+            s.id,
+            null,
+            null,
+            null,
+            'active',
+            new Date(),
+          ]),
+        ),
+      ).toEqual({
+        kind: 'check_failed',
+        constraint: 'member_anonymised_is_deactivated',
+      })
+    })
+  })
+
+  describe('who counts as the faglig leder (AC-6)', () => {
+    it('ignores a no_login or deactivated faglig leder when a new one is added', async () => {
+      const s = await fx.school()
+      await fx.member({ schoolId: s.id, role: 'faglig_leder' })
+      await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+        status: 'deactivated',
+      })
+
+      const current = await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+      })
+
+      expect(current).toEqual(expect.any(String))
+    })
+
+    it('counts an invited faglig leder, so a second one is rejected', async () => {
+      const s = await fx.school()
+      await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+        status: 'invited',
+      })
+      const account = await fx.user()
+
+      expect(
+        await constraintOf(
+          fx.member({ schoolId: s.id, userId: account, role: 'faglig_leder' }),
+        ),
+      ).toEqual({ kind: 'conflict', constraint: 'member_one_faglig_leder' })
+    })
+  })
+
+  describe('core transitions written as the app role (state transitions, AC-7)', () => {
+    const now = new Date('2026-09-25T10:00:00.123Z')
+    let s: { id: string; slug: string }
+    let lead: string
+
+    beforeAll(async () => {
+      s = await fx.school()
+      lead = await fx.user()
+      await fx.member({ schoolId: s.id, userId: lead, role: 'faglig_leder' })
+    })
+
+    it.each([
+      ['invite', 'no_login'],
+      ['accept', 'invited'],
+      ['revoke', 'invited'],
+      ['deactivate', 'active'],
+      ['reactivate', 'deactivated'],
+      ['anonymise', 'no_login'],
+      ['anonymise', 'invited'],
+      ['anonymise', 'active'],
+    ] as const)(
+      'stores %s from %s within every constraint',
+      async (kind, from) => {
+        const userId = from === 'no_login' ? undefined : await fx.user()
+        const id = await fx.member({ schoolId: s.id, userId, status: from })
+        const action: MemberAction =
+          kind === 'invite' ? { kind, userId: await fx.user() } : { kind }
+        const change = memberTransition(
+          { status: from, userId, anonymisedAt: undefined },
+          action,
+          now,
+        )
+        if (!change.ok) throw new Error(`core refused ${kind} from ${from}`)
+
+        const result = await withSchool(
+          dbs.app.db,
+          { userId: lead, slug: s.slug },
+          (tx) =>
+            tx
+              .update(member)
+              .set(toColumns(change.value))
+              .where(eq(member.id, id))
+              .returning({ status: member.status }),
+        )
+
+        expect(result).toEqual({
+          ok: true,
+          value: [{ status: change.value.status }],
+        })
+      },
+    )
+
+    it('leaves an anonymised member with no names, no login and the time passed in', async () => {
+      const id = await fx.member({ schoolId: s.id, userId: await fx.user() })
+      const change = memberTransition(
+        { status: 'active', userId: 'linked', anonymisedAt: undefined },
+        { kind: 'anonymise' },
+        now,
+      )
+      if (!change.ok) throw new Error('core refused anonymise')
+
+      await withSchool(dbs.app.db, { userId: lead, slug: s.slug }, (tx) =>
+        tx.update(member).set(toColumns(change.value)).where(eq(member.id, id)),
+      )
+
+      const { rows } = await dbs.owner.query(
+        'select status, user_id, given_name, family_name, anonymised_at from member where id = $1',
+        [id],
+      )
+      expect(rows).toEqual([
+        {
+          status: 'deactivated',
+          user_id: null,
+          given_name: null,
+          family_name: null,
+          anonymised_at: now,
+        },
+      ])
     })
   })
 })

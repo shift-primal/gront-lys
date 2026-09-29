@@ -30,6 +30,34 @@ describe('landingTarget', () => {
     ).toEqual({ kind: 'school', slug: 'skole-a' })
   })
 
+  it('opens the only open school when no last school is remembered', () => {
+    expect(landingTarget({ lastSchoolId: undefined, schools: [a] })).toEqual({
+      kind: 'school',
+      slug: 'skole-a',
+    })
+  })
+
+  it('shows the picker when the last school is suspended and two others are open', () => {
+    expect(
+      landingTarget({ lastSchoolId: 'id-p', schools: [a, paused, b] }),
+    ).toEqual({ kind: 'picker' })
+  })
+
+  it('never lands on a closed school, even when it was the last one used', () => {
+    const closed = {
+      schoolId: 'id-c',
+      slug: 'skole-c',
+      schoolStatus: 'closed',
+    } as const
+
+    expect(landingTarget({ lastSchoolId: 'id-c', schools: [closed] })).toEqual({
+      kind: 'no_school',
+    })
+    expect(
+      landingTarget({ lastSchoolId: 'id-c', schools: [closed, a] }),
+    ).toEqual({ kind: 'school', slug: 'skole-a' })
+  })
+
   it('shows the picker with two or more open schools and no usable last school', () => {
     expect(landingTarget({ lastSchoolId: undefined, schools: [a, b] })).toEqual(
       { kind: 'picker' },

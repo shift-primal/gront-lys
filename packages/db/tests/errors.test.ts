@@ -35,6 +35,31 @@ describe('mapConstraintError', () => {
     })
   })
 
+  it('gives an empty constraint name when the driver reports none', () => {
+    expect(mapConstraintError(pgError('23505'))).toEqual({
+      kind: 'conflict',
+      constraint: '',
+    })
+  })
+
+  it('throws a wrapped database error again as the original wrapper', () => {
+    const wrapped = new DrizzleQueryError(
+      'select * from member',
+      [],
+      pgError('42501'),
+    )
+
+    expect(() => mapConstraintError(wrapped)).toThrow(wrapped)
+  })
+
+  it('throws a network error again, even though it also carries a string code', () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED'), {
+      code: 'ECONNREFUSED',
+    })
+
+    expect(() => mapConstraintError(refused)).toThrow(refused)
+  })
+
   it('throws any other database error again', () => {
     const denied = pgError('42501')
     expect(() => mapConstraintError(denied)).toThrow(denied)

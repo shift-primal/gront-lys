@@ -130,6 +130,22 @@ describe('assertRlsBound', () => {
     expect(error.message).toContain(reason)
   })
 
+  it('names every problem at once for a role that bypasses RLS and owns the tables', async () => {
+    const pool = rolePool({
+      ...safe,
+      role: 'gront_lys_owner',
+      bypass: true,
+      ownsSchool: true,
+    })
+
+    const error = await assertRlsBound(pool, 'app').catch((e) => e)
+
+    expect(error.message).toContain(
+      'uses role gront_lys_owner, which can bypass RLS and owns the tables',
+    )
+    expect(error.message).toContain('docs/runbooks/database-roles.md')
+  })
+
   it('refuses when the role cannot be read', async () => {
     await expect(assertRlsBound(rolePool(undefined), 'app')).rejects.toThrow(
       EnvError,

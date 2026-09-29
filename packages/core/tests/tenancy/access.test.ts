@@ -48,6 +48,16 @@ describe('schoolAccess', () => {
       { status: 'suspended' },
       { status: 'deactivated', anonymisedAt: undefined },
     ],
+    [
+      'an invited member of a suspended school',
+      { status: 'suspended' },
+      { status: 'invited', anonymisedAt: undefined },
+    ],
+    [
+      'an anonymised member of a suspended school',
+      { status: 'suspended' },
+      { status: 'deactivated', anonymisedAt: new Date() },
+    ],
   ] as const)('returns not_found for %s', (_, school, member) => {
     expect(schoolAccess(school, member)).toEqual({
       ok: false,

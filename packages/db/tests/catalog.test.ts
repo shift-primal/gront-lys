@@ -63,4 +63,32 @@ describe('catalogProblems', () => {
       'notes: has no RLS and is not on the list of tables allowed to skip it',
     ])
   })
+
+  it('still demands the full recipe when a listed table gains a school_id', () => {
+    const problems = catalogProblems([
+      { ...plain, table: 'user', hasSchoolId: true },
+    ])
+
+    expect(problems).toContain('user: RLS is not enabled')
+    expect(problems).toContain('user: no policy for gront_lys_app')
+  })
+
+  it('accepts a table without school_id that has its own RLS', () => {
+    expect(
+      catalogProblems([{ ...plain, table: 'notes', rlsEnabled: true }]),
+    ).toEqual([])
+  })
+
+  it('reports the problems of every table in one pass', () => {
+    const problems = catalogProblems([
+      { ...complete, table: 'case', hasTouchTrigger: false },
+      complete,
+      { ...plain, table: 'notes' },
+    ])
+
+    expect(problems).toEqual([
+      'case: no app_touch_row trigger',
+      'notes: has no RLS and is not on the list of tables allowed to skip it',
+    ])
+  })
 })

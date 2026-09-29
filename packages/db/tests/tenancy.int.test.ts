@@ -1,6 +1,10 @@
 import { landingTarget } from '@gront-lys/core/tenancy'
 import { eq, sql } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { Db } from '../src/client.ts'
+import * as schema from '../src/schema/index.ts'
 import { member, school, user } from '../src/schema/index.ts'
 import {
   listMySchools,
@@ -138,6 +142,52 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
     expect(state).toBe('42501')
   })
 
+  it('refuses to move a member from school A into school B (AC-2)', async () => {
+    const state = await sqlState(
+      withSchool(dbs.app.db, { userId: account, slug: a.slug }, (tx) =>
+        tx.update(member).set({ schoolId: b.id }).where(eq(member.id, otherA)),
+      ),
+    )
+
+    expect(state).toBe('42501')
+  })
+
+  it('never hard deletes a member or a school, not even inside its own school (spec invariant)', async () => {
+    const memberDelete = await sqlState(
+      withSchool(dbs.app.db, { userId: account, slug: a.slug }, (tx) =>
+        tx.delete(member).where(eq(member.id, otherA)),
+      ),
+    )
+    const schoolDelete = await sqlState(
+      withSchool(dbs.app.db, { userId: account, slug: a.slug }, (tx) =>
+        tx.delete(school).where(eq(school.id, a.id)),
+      ),
+    )
+
+    expect([memberDelete, schoolDelete]).toEqual(['42501', '42501'])
+  })
+
+  it('rolls back the writes of fn and rethrows when fn throws', async () => {
+    const failing = withSchool(
+      dbs.app.db,
+      { userId: account, slug: a.slug },
+      async (tx) => {
+        await tx
+          .update(member)
+          .set({ givenName: 'Rullet' })
+          .where(eq(member.id, otherA))
+        throw new Error('boom')
+      },
+    )
+
+    await expect(failing).rejects.toThrow('boom')
+    const { rows } = await dbs.owner.query(
+      'select given_name from member where id = $1',
+      [otherA],
+    )
+    expect(rows).toEqual([{ given_name: 'Test' }])
+  })
+
   it('returns nothing from any school table with no context set (AC-3)', async () => {
     const members = await dbs.app.db.select().from(member)
     const schools = await dbs.app.db.select().from(school)
@@ -170,6 +220,43 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
     expect(seen.schools.map((s) => s.id).sort()).toEqual(
       [active.id, suspended.id].sort(),
     )
+  })
+
+  it('changes nothing with just an account context, not even your own member row (AC-3)', async () => {
+    const changed = await withAccount(
+      dbs.app.db,
+      { userId: account },
+      async (tx) => ({
+        members: await tx
+          .update(member)
+          .set({ givenName: 'Endret' })
+          .where(eq(member.userId, account))
+          .returning({ id: member.id }),
+        schools: await tx
+          .update(school)
+          .set({ displayName: 'Endret' })
+          .where(eq(school.id, a.id))
+          .returning({ id: school.id }),
+      }),
+    )
+
+    expect(changed).toEqual({ members: [], schools: [] })
+  })
+
+  it('refuses an insert with just an account context (AC-3)', async () => {
+    const state = await sqlState(
+      withAccount(dbs.app.db, { userId: account }, (tx) =>
+        tx.insert(member).values({
+          schoolId: a.id,
+          givenName: 'Snik',
+          familyName: 'Snikesen',
+          role: 'teacher',
+          status: 'no_login',
+        }),
+      ),
+    )
+
+    expect(state).toBe('42501')
   })
 
   describe('school resolution (AC-5)', () => {
@@ -280,6 +367,70 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
     })
   })
 
+  it('lists only active memberships, ordered by display name, with the role and school status (AC-1, AC-8)', async () => {
+    const solo = await fx.user()
+    const north = await fx.school()
+    const south = await fx.school('suspended')
+    const invitedTo = await fx.school()
+    const leftFrom = await fx.school()
+    await dbs.owner.query('update school set display_name = $2 where id = $1', [
+      north.id,
+      `Bravo ${north.slug}`,
+    ])
+    await dbs.owner.query('update school set display_name = $2 where id = $1', [
+      south.id,
+      `Alfa ${south.slug}`,
+    ])
+    await fx.member({ schoolId: north.id, userId: solo, role: 'teacher' })
+    await fx.member({ schoolId: south.id, userId: solo, role: 'faglig_leder' })
+    await fx.member({ schoolId: invitedTo.id, userId: solo, status: 'invited' })
+    await fx.member({
+      schoolId: leftFrom.id,
+      userId: solo,
+      status: 'deactivated',
+    })
+
+    const schools = await listMySchools(dbs.app.db, { userId: solo })
+
+    expect(schools).toEqual([
+      {
+        schoolId: south.id,
+        slug: south.slug,
+        displayName: `Alfa ${south.slug}`,
+        role: 'faglig_leder',
+        schoolStatus: 'suspended',
+      },
+      {
+        schoolId: north.id,
+        slug: north.slug,
+        displayName: `Bravo ${north.slug}`,
+        role: 'teacher',
+        schoolStatus: 'active',
+      },
+    ])
+  })
+
+  it('writes the last school only when it changes (AC-8)', async () => {
+    const solo = await fx.user()
+    const x = await fx.school()
+    await fx.member({ schoolId: x.id, userId: solo })
+    const rowVersion = async () =>
+      (
+        await dbs.owner.query(
+          'select xmin::text as xmin, last_school_id from "user" where id = $1',
+          [solo],
+        )
+      ).rows[0]
+
+    await rememberLastSchool(dbs.app.db, { userId: solo, schoolId: x.id })
+    const first = await rowVersion()
+    await rememberLastSchool(dbs.app.db, { userId: solo, schoolId: x.id })
+    const second = await rowVersion()
+
+    expect(first.last_school_id).toBe(x.id)
+    expect(second).toEqual(first)
+  })
+
   it('bumps version and updated_at on every update, even when the code sets neither (AC-11)', async () => {
     const before = await dbs.owner.query(
       'select version, updated_at from member where id = $1',
@@ -321,6 +472,28 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
     expect(after.rows[0].version).toBe(before.rows[0].version + 1)
   })
 
+  it('overrides a version or updated_at the code tries to set itself (AC-11)', async () => {
+    const before = await dbs.owner.query(
+      'select version, updated_at from member where id = $1',
+      [otherA],
+    )
+    await withSchool(dbs.app.db, { userId: account, slug: a.slug }, (tx) =>
+      tx
+        .update(member)
+        .set({ version: 1, updatedAt: new Date('2000-01-01T00:00:00Z') })
+        .where(eq(member.id, otherA)),
+    )
+    const after = await dbs.owner.query(
+      'select version, updated_at from member where id = $1',
+      [otherA],
+    )
+
+    expect(after.rows[0].version).toBe(before.rows[0].version + 1)
+    expect(after.rows[0].updated_at.getTime()).toBeGreaterThan(
+      before.rows[0].updated_at.getTime(),
+    )
+  })
+
   it('refuses to change a slug on the app role (AC-12)', async () => {
     const state = await sqlState(
       withSchool(dbs.app.db, { userId: account, slug: a.slug }, (tx) =>
@@ -359,6 +532,84 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
           run,
         ),
       ).toEqual({ ok: false, error: 'not_found' })
+    })
+
+    it('still runs for a suspended school', async () => {
+      const suspended = await fx.school('suspended')
+
+      expect(
+        await withSchoolJob(
+          dbs.app.db,
+          { schoolId: suspended.id },
+          async () => 'ran',
+        ),
+      ).toEqual({ ok: true, value: 'ran' })
+    })
+  })
+
+  // One connection only, so what the helpers leave behind is visible to the next query.
+  // The owner is used because it can open a session without PgBouncer in between.
+  describe('context lifetime (spec invariant: transaction local only)', () => {
+    let single: pg.Pool
+    let singleDb: Db
+
+    beforeAll(() => {
+      if (!testEnv) throw new Error('TEST_DATABASE_URL* is not set')
+      single = new pg.Pool({
+        connectionString: testEnv.TEST_DATABASE_URL_UNPOOLED,
+        max: 1,
+        idleTimeoutMillis: 0,
+      })
+      singleDb = drizzle({ client: single, schema })
+    })
+
+    afterAll(async () => {
+      await single?.end()
+    })
+
+    async function session() {
+      const { rows } = await single.query(
+        'select pg_backend_pid() as pid, app_school_id() as school, app_user_id() as "user"',
+      )
+      return rows[0]
+    }
+
+    it('clears the school and user once withSchool ends', async () => {
+      const { pid } = await session()
+
+      const inside = await withSchool(
+        singleDb,
+        { userId: account, slug: a.slug },
+        async (tx) =>
+          (
+            await tx.execute<{ school: string }>(
+              sql`select app_school_id() as school`,
+            )
+          ).rows[0]?.school,
+      )
+
+      expect(inside).toEqual({ ok: true, value: a.id })
+      expect(await session()).toEqual({ pid, school: null, user: null })
+    })
+
+    it('clears the context when fn throws', async () => {
+      const { pid } = await session()
+
+      await expect(
+        withSchool(singleDb, { userId: account, slug: a.slug }, async () => {
+          throw new Error('boom')
+        }),
+      ).rejects.toThrow('boom')
+
+      expect(await session()).toEqual({ pid, school: null, user: null })
+    })
+
+    it('clears the school once a worker job ends', async () => {
+      const { pid } = await session()
+
+      await withSchoolJob(singleDb, { schoolId: a.id }, async () => undefined)
+
+      expect(await session()).toEqual({ pid, school: null, user: null })
     })
   })
 })

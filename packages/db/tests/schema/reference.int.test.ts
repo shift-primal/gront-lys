@@ -59,6 +59,11 @@ describe.skipIf(!testEnv)('licence classes (AC-13)', () => {
       expect(
         await sqlState(pool.query(`update licence_class set label = 'X'`)),
       ).toBe('42501')
+      expect(
+        await sqlState(
+          pool.query(`delete from licence_class where code = 'T'`),
+        ),
+      ).toBe('42501')
     },
   )
 })

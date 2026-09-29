@@ -115,6 +115,48 @@ describe('memberTransition', () => {
     const action = kind === 'invite' ? { kind, userId: user } : { kind }
     expect(memberTransition(state(status), action, now)).toEqual(invalid)
   })
+
+  it('allows exactly the transitions the spec lists, and nothing else', () => {
+    const kinds = [
+      'invite',
+      'accept',
+      'revoke',
+      'deactivate',
+      'reactivate',
+      'anonymise',
+    ] as const
+    const statuses = ['no_login', 'invited', 'active', 'deactivated'] as const
+
+    const allowed = kinds.flatMap((kind) =>
+      statuses
+        .filter((status) => {
+          const action = kind === 'invite' ? { kind, userId: user } : { kind }
+          return memberTransition(state(status), action, now).ok
+        })
+        .map((status) => `${kind} from ${status}`),
+    )
+
+    expect(allowed).toEqual([
+      'invite from no_login',
+      'accept from invited',
+      'revoke from invited',
+      'deactivate from active',
+      'reactivate from deactivated',
+      'anonymise from no_login',
+      'anonymise from invited',
+      'anonymise from active',
+      'anonymise from deactivated',
+    ])
+  })
+
+  it('returns the very Date passed in as anonymisedAt, never reading the clock', () => {
+    const result = memberTransition(state('active'), { kind: 'anonymise' }, now)
+
+    if (!result.ok || !('anonymisedAt' in result.value)) {
+      throw new Error('expected an anonymised change')
+    }
+    expect(result.value.anonymisedAt).toBe(now)
+  })
 })
 
 describe('canHaveTeacherProfile', () => {
