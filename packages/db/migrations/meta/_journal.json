@@ -43,6 +43,13 @@
       "when": 1790680964592,
       "tag": "0005_platform_user_view",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790681383894,
+      "tag": "0006_member_leader_rules",
+      "breakpoints": true
     }
   ]
 }

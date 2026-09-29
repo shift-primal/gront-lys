@@ -64,18 +64,25 @@ export function createFixture(owner: pg.Pool) {
       role?: string
       status?: string
       anonymised?: boolean
+      invitedByMemberId?: string
+      deactivatedAt?: Date
     }): Promise<string> {
-      const status = input.status ?? (input.userId ? 'active' : 'no_login')
+      const status = input.anonymised
+        ? 'deactivated'
+        : (input.status ?? (input.userId ? 'active' : 'no_login'))
       const row = await one<{ id: string }>(
-        `insert into member (school_id, user_id, given_name, family_name, role, status, anonymised_at)
-         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+        `insert into member (school_id, user_id, given_name, family_name, role, status,
+           invited_by_member_id, deactivated_at, anonymised_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
         [
           input.schoolId,
           input.anonymised ? null : (input.userId ?? null),
           input.anonymised ? null : 'Test',
           input.anonymised ? null : 'Testesen',
           input.role ?? 'teacher',
-          input.anonymised ? 'deactivated' : status,
+          status,
+          input.invitedByMemberId ?? null,
+          status === 'deactivated' ? (input.deactivatedAt ?? new Date()) : null,
           input.anonymised ? new Date() : null,
         ],
       )

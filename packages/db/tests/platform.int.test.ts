@@ -242,6 +242,152 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
     ).toBe('42501')
   })
 
+  describe('member writes: only a first faglig leder invite (AC-17)', () => {
+    const insert = (values: {
+      schoolId: string
+      role?: string
+      status?: string
+      userId?: string
+      invitedByMemberId?: string
+    }) =>
+      dbs.platform.pool.query<{ id: string }>(
+        `insert into member (school_id, user_id, given_name, family_name, role, status, invited_by_member_id)
+         values ($1, $2, 'Første', 'Leder', $3, $4, $5) returning id`,
+        [
+          values.schoolId,
+          values.userId ?? null,
+          values.role ?? 'faglig_leder',
+          values.status ?? 'no_login',
+          values.invitedByMemberId ?? null,
+        ],
+      )
+    const setStatus = (id: string, status: string, userId: string | null) =>
+      dbs.platform.pool.query(
+        'update member set status = $2, user_id = $3 where id = $1',
+        [id, status, userId],
+      )
+
+    it('invites a first faglig leder into a school with no leader, and withdraws it', async () => {
+      const s = await fx.school()
+      const account = await fx.user()
+
+      const { rows } = await insert({
+        schoolId: s.id,
+        status: 'invited',
+        userId: account,
+      })
+      const id = rows[0]?.id
+      if (!id) throw new Error('no member returned')
+      const back = await setStatus(id, 'no_login', null)
+      const resent = await setStatus(id, 'invited', account)
+
+      expect([back.rowCount, resent.rowCount]).toEqual([1, 1])
+    })
+
+    it.each([
+      ['a teacher', { role: 'teacher' }],
+      ['an office member', { role: 'office' }],
+      ['an active faglig leder', { status: 'active', withUser: true }],
+      ['a deactivated faglig leder', { status: 'deactivated' }],
+    ] as const)('refuses to insert %s', async (_, input) => {
+      const s = await fx.school()
+      const userId = 'withUser' in input ? await fx.user() : undefined
+
+      expect(await sqlState(insert({ schoolId: s.id, ...input, userId }))).toBe(
+        '42501',
+      )
+    })
+
+    it('refuses an insert that names an inviting member', async () => {
+      const s = await fx.school()
+      const inviter = await fx.member({ schoolId: s.id })
+
+      expect(
+        await sqlState(insert({ schoolId: s.id, invitedByMemberId: inviter })),
+      ).toBe('42501')
+    })
+
+    it('refuses any member for a school that has an active faglig leder', async () => {
+      const s = await fx.school()
+      await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+      })
+
+      expect(
+        await sqlState(
+          insert({
+            schoolId: s.id,
+            status: 'invited',
+            userId: await fx.user(),
+          }),
+        ),
+      ).toBe('42501')
+      expect(await sqlState(insert({ schoolId: s.id }))).toBe('42501')
+    })
+
+    it('never moves an invited leader to active or deactivated', async () => {
+      const s = await fx.school()
+      const account = await fx.user()
+      const id = await fx.member({
+        schoolId: s.id,
+        userId: account,
+        role: 'faglig_leder',
+        status: 'invited',
+      })
+
+      expect(await sqlState(setStatus(id, 'active', account))).toBe('42501')
+      expect(
+        await sqlState(
+          dbs.platform.pool.query(
+            `update member set status = 'deactivated' where id = $1`,
+            [id],
+          ),
+        ),
+      ).toBe('42501')
+    })
+
+    it('changes no member of a school that has an active faglig leder', async () => {
+      const s = await fx.school()
+      const lead = await fx.member({
+        schoolId: s.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+      })
+      const noLogin = await fx.member({ schoolId: s.id, role: 'faglig_leder' })
+
+      const changed = await dbs.platform.pool.query(
+        `update member set status = 'no_login', user_id = null where id = any ($1)`,
+        [[lead, noLogin]],
+      )
+
+      expect(changed.rowCount).toBe(0)
+      const { rows } = await dbs.owner.query(
+        'select id, status from member where id = any ($1) order by status',
+        [[lead, noLogin]],
+      )
+      expect(rows).toEqual([
+        { id: lead, status: 'active' },
+        { id: noLogin, status: 'no_login' },
+      ])
+    })
+
+    it('changes no teacher, even in a school with no leader', async () => {
+      const s = await fx.school()
+      const account = await fx.user()
+      const teacher = await fx.member({
+        schoolId: s.id,
+        userId: account,
+        status: 'invited',
+      })
+
+      const changed = await setStatus(teacher, 'no_login', null)
+
+      expect(changed.rowCount).toBe(0)
+    })
+  })
+
   it('keeps the app role away from system_admin', async () => {
     expect(
       await sqlState(dbs.app.pool.query('select * from system_admin')),
