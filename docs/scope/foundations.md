@@ -63,6 +63,7 @@ spec [0003](../specs/0003-case-model/index.md) · code in `packages/core/src/cas
   - [x] Guards and a second type: `validateCaseType`, a fixture type, the catalog guard rules (AC-1, AC-7, AC-12, AC-13)
 - [x] Verify it: `/check verify one case model`
 - [x] Test it: `/test one case model`
+- [x] Review it (fresh model): `/check review one case model`, [findings](../reviews/2026-09-30-feat-case-model.md)
 
 ### 5. Permission model · needs a decision · GA
 Who can see and do what: four roles, deputy lead scope per area (MC, AM146, Traktor), per case visibility (standard or extended team), per section edit rights (hospitering voices), sensitive items hidden from office staff, and facts shared one by one with an affected teacher. Rules as data or in code is the call to make.
