@@ -1,4 +1,17 @@
 import {
+  type AccessActor,
+  type AccessError,
+  type CaseAction,
+  type CaseView,
+  type ChangeableField,
+  can,
+  canChange,
+  caseTarget,
+  caseView,
+  type ShareEvent,
+  type ViewEvent,
+} from '@gront-lys/core/access'
+import {
   type CaseChange,
   type CaseEvent,
   type CasePatch,
@@ -10,7 +23,8 @@ import {
   type Redaction,
 } from '@gront-lys/core/cases'
 import { err, ok, type Result } from '@gront-lys/core/result'
-import { and, eq, sql } from 'drizzle-orm'
+import type { DeputyArea } from '@gront-lys/core/tenancy'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { mapConstraintError } from './errors.ts'
 import {
   caseCounter,
@@ -18,6 +32,7 @@ import {
   caseFile,
   casePerson,
   caseSection,
+  licenceClass,
 } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
 
@@ -28,11 +43,12 @@ const maxEvents = 200
 
 type CaseFileRow = typeof caseFile.$inferSelect
 
+// Only ever through caseView, so a stale form never learns what its reader may not (AC-14).
 export type StaleAnswer = {
   readonly stale: {
-    readonly current: CaseState
+    readonly current: CaseView
     // What happened after the newest event the form had seen.
-    readonly events: readonly CaseEvent[]
+    readonly events: readonly ViewEvent[]
   }
 }
 
@@ -49,6 +65,7 @@ function toCaseRow(row: CaseFileRow): CaseRow {
     classCode: row.classCode ?? undefined,
     dueOn: row.dueOn ?? undefined,
     closedAt: row.closedAt ?? undefined,
+    audience: row.audience,
     version: row.version,
   }
 }
@@ -106,6 +123,20 @@ export async function nextCaseNumber(
   return row.lastNumber
 }
 
+// The deputy area of a class, if it has one.
+export async function areaOf(
+  tx: Tx,
+  classCode: string | undefined,
+): Promise<DeputyArea | undefined> {
+  if (classCode === undefined) return undefined
+  const [row] = await tx
+    .select({ area: licenceClass.deputyArea })
+    .from(licenceClass)
+    .where(eq(licenceClass.code, classCode))
+  return row?.area ?? undefined
+}
+
+// A case the member cannot see is `not_found` here, through RLS (spec 0004).
 export async function loadCase(
   tx: Tx,
   input: { caseId: string; lock?: boolean },
@@ -113,6 +144,7 @@ export async function loadCase(
   const query = tx.select().from(caseFile).where(eq(caseFile.id, input.caseId))
   const [row] = await (input.lock ? query.for('update') : query)
   if (!row) return err('not_found')
+  const area = await areaOf(tx, row.classCode ?? undefined)
   const sections = await tx
     .select()
     .from(caseSection)
@@ -125,9 +157,75 @@ export async function loadCase(
     .orderBy(casePerson.createdAt, casePerson.id)
   return ok({
     case: toCaseRow(row),
+    area,
     sections: sections.map(toSection),
     people,
   })
+}
+
+export type AccessFacts = {
+  readonly shareEvents: readonly ShareEvent[]
+  readonly everPersonIds: readonly string[]
+}
+
+// What caseView needs beyond a page of events: every share in timeline order, and everyone
+// who has ever been on the case (so removing a reporter never unmasks them).
+export async function loadAccessFacts(
+  tx: Tx,
+  input: { caseId: string },
+): Promise<AccessFacts> {
+  const shares = await tx
+    .select({ kind: caseEvent.kind, body: caseEvent.body })
+    .from(caseEvent)
+    .where(
+      and(
+        eq(caseEvent.caseId, input.caseId),
+        inArray(caseEvent.kind, ['entry_shared', 'entry_unshared']),
+      ),
+    )
+    .orderBy(caseEvent.createdAt, caseEvent.id)
+  const people = await tx.execute<{ member_id: string }>(
+    sql`select member_id from case_person where case_id = ${input.caseId}
+        union
+        select (body ->> 'memberId')::uuid from case_event
+        where case_id = ${input.caseId} and kind = 'person_added'`,
+  )
+  return {
+    shareEvents: shares.flatMap(({ kind, body }): ShareEvent[] =>
+      (kind === 'entry_shared' || kind === 'entry_unshared') &&
+      typeof body?.entryEventId === 'string'
+        ? [{ kind, entryEventId: body.entryEventId }]
+        : [],
+    ),
+    everPersonIds: people.rows.map((r) => r.member_id),
+  }
+}
+
+async function viewOf(
+  tx: Tx,
+  actor: AccessActor,
+  state: CaseState,
+  events: readonly CaseEvent[],
+): Promise<CaseView> {
+  const facts = await loadAccessFacts(tx, { caseId: state.case.id })
+  return caseView(actor, { state, events, ...facts })
+}
+
+// The only way a server function reads a case: the spine, and only the sections, people and
+// events the actor may read (spec 0004, AC-14).
+export async function readCase(
+  tx: Tx,
+  input: {
+    caseId: string
+    actor: AccessActor
+    afterEventId?: string
+    limit?: number
+  },
+): Promise<Result<CaseView, 'not_found'>> {
+  const state = await loadCase(tx, { caseId: input.caseId })
+  if (!state.ok) return state
+  const events = await listCaseEvents(tx, input)
+  return ok(await viewOf(tx, input.actor, state.value, events))
 }
 
 // The timeline in (created_at, id) order, after an event id when paging.
@@ -295,13 +393,24 @@ export async function createCaseRecord<E>(
   input: {
     id: string
     type: CaseFileRow['type']
+    actor: AccessActor
     build: () => Result<CaseChange, E>
   },
-): Promise<Result<Created, E | 'id_conflict'>> {
+): Promise<Result<Created, E | 'id_conflict' | AccessError>> {
   const earlier = await replayedCreate(tx, input)
   if (earlier) return earlier
   const change = input.build()
   if (!change.ok) return change
+  const insert = change.value.insert
+  if (!insert) throw new Error('a create without its case')
+  // Before the number, so a refused create takes none.
+  const allowed = can(input.actor, {
+    kind: 'create',
+    type: input.type,
+    audience: insert.audience,
+    area: await areaOf(tx, insert.classCode),
+  })
+  if (!allowed.ok) return allowed
   try {
     // A savepoint, so a lost race undoes the number too and the transaction carries on.
     const number = await tx.transaction(async (sp) => {
@@ -354,6 +463,28 @@ function isStale(state: CaseState, change: CaseChange): boolean {
   return current?.version !== section.expectedVersion
 }
 
+// The action a server function declares for `updateCase`. A class move names the new class;
+// `updateCase` reads its area.
+export type CaseActionInput =
+  | Exclude<CaseAction, { key: 'changeClass' | 'changeFields' }>
+  | { readonly key: 'changeClass'; readonly toClassCode?: string }
+  | {
+      readonly key: 'changeFields'
+      readonly fields: readonly ChangeableField[]
+      readonly toClassCode?: string
+    }
+
+function withArea(
+  action: CaseActionInput,
+  toArea: DeputyArea | undefined,
+): CaseAction {
+  if (action.key === 'changeClass') return { key: action.key, toArea }
+  if (action.key === 'changeFields') {
+    return { key: action.key, fields: action.fields, toArea }
+  }
+  return action
+}
+
 export async function updateCase<E>(
   tx: Tx,
   input: {
@@ -361,12 +492,14 @@ export async function updateCase<E>(
     // The newest event the form loaded, for the "what changed" answer.
     seenEventId: string
     replay?: Replay
+    actor: AccessActor
+    action: CaseActionInput
     act: (state: CaseState) => Result<CaseChange, E>
   },
 ): Promise<
   Result<
     { case: CaseRow; section?: CaseSection; replayed: boolean },
-    E | 'not_found' | 'id_conflict' | StaleAnswer
+    E | 'not_found' | 'id_conflict' | AccessError | StaleAnswer
   >
 > {
   // A repeat answers with the first result before any other check, even on a closed case.
@@ -374,17 +507,34 @@ export async function updateCase<E>(
     const earlier = await replayedWrite(tx, input.caseId, input.replay)
     if (earlier) return earlier
   }
-  // The row lock makes writes to one case run one at a time.
+  // The row lock makes writes to one case run one at a time. A hidden case is not_found here.
   const state = await loadCase(tx, { caseId: input.caseId, lock: true })
   if (!state.ok) return state
+  const target = caseTarget(state.value)
+  const toClassCode =
+    'toClassCode' in input.action ? input.action.toClassCode : undefined
+  const toArea = await areaOf(tx, toClassCode)
+  const allowed = can(input.actor, {
+    kind: 'case',
+    target,
+    ...withArea(input.action, toArea),
+  })
+  if (!allowed.ok) return allowed
   const change = input.act(state.value)
   if (!change.ok) return change
+  // What the change really does must pass too, event by event.
+  const really = canChange(input.actor, target, change.value, toArea)
+  if (!really.ok) return really
 
   const stale = async (): Promise<{ ok: false; error: StaleAnswer }> => {
     const current = await loadCase(tx, { caseId: input.caseId })
     if (!current.ok) throw new Error('case vanished under its own lock')
     const events = await eventsSince(tx, input)
-    return { ok: false, error: { stale: { current: current.value, events } } }
+    const view = await viewOf(tx, input.actor, current.value, events)
+    return {
+      ok: false,
+      error: { stale: { current: view, events: view.events } },
+    }
   }
   if (isStale(state.value, change.value)) return stale()
 
@@ -415,16 +565,26 @@ function notifyCase(tx: Tx, caseId: string): Promise<unknown> {
 export async function redactEvent<E>(
   tx: Tx,
   input: {
+    caseId: string
     eventId: string
+    actor: AccessActor
     act: (event: CaseEvent) => Result<Redaction, E>
   },
-): Promise<Result<CaseEvent, E | 'not_found'>> {
+): Promise<Result<CaseEvent, E | 'not_found' | AccessError>> {
+  const state = await loadCase(tx, { caseId: input.caseId })
+  if (!state.ok) return state
   const [row] = await tx
     .select()
     .from(caseEvent)
     .where(eq(caseEvent.id, input.eventId))
     .for('update')
-  if (!row) return err('not_found')
+  if (!row || row.caseId !== input.caseId) return err('not_found')
+  const allowed = can(input.actor, {
+    kind: 'case',
+    target: caseTarget(state.value),
+    key: 'redact',
+  })
+  if (!allowed.ok) return allowed
   const redaction = input.act(toCaseEvent(row))
   if (!redaction.ok) return redaction
   const { at, byMemberId, reason, clearsBody } = redaction.value

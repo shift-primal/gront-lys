@@ -102,9 +102,25 @@ const openCommands = [
   ['d', 'DELETE'],
 ] as const
 
-// `school` has no school_id, so its open school policies are required by name.
-const requiredRestrictivePolicies: Readonly<Record<string, readonly string[]>> =
-  { school: ['school_app_open_update', 'school_platform_open_update'] }
+const visible = (table: string, commands: readonly string[]) =>
+  commands.map((c) => `${table}_app_visible_${c}`)
+
+// Required by name: `school` has no school_id, so its open school policies; and the case
+// tables' visibility policies (spec 0004), without which every case is open to the school.
+export const requiredRestrictivePolicies: Readonly<
+  Record<string, readonly string[]>
+> = {
+  school: ['school_app_open_update', 'school_platform_open_update'],
+  case_file: visible('case_file', ['select', 'update']),
+  case_event: visible('case_event', ['delete', 'insert', 'select', 'update']),
+  case_section: visible('case_section', [
+    'delete',
+    'insert',
+    'select',
+    'update',
+  ]),
+  case_person: visible('case_person', ['delete', 'select', 'update']),
+}
 
 const deletes = ['DELETE', 'TRUNCATE']
 

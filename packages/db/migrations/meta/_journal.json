@@ -92,6 +92,13 @@
       "when": 1790756585990,
       "tag": "0012_case_event_redaction",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1790768358214,
+      "tag": "0013_permission_model",
+      "breakpoints": true
     }
   ]
 }

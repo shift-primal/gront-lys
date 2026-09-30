@@ -19,6 +19,7 @@ import type { Result } from '@gront-lys/core/result'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  type CaseActionInput,
   createCaseRecord,
   listCaseEvents,
   loadCase,
@@ -27,7 +28,7 @@ import {
   updateCase,
 } from '../src/cases.ts'
 import { caseEvent, caseFile } from '../src/schema/index.ts'
-import { withSchool, withSchoolJob } from '../src/tenancy.ts'
+import { accessActor, withSchool, withSchoolJob } from '../src/tenancy.ts'
 import {
   connectTestDbs,
   createFixture,
@@ -91,12 +92,18 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     return rows[0].id
   }
 
-  // What a form does: it carries the newest event it loaded.
+  // What a form does: it carries the newest event it loaded. These tests mostly run as the
+  // faglig leder, who passes every declared action, and canChange still checks what the
+  // change really does; the permission tests declare their action.
   async function update<E>(
     userId: string,
     caseId: string,
     act: (state: CaseState, actor: CaseContext) => Result<CaseChange, E>,
-    extra: { seenEventId?: string; replay?: Replay } = {},
+    extra: {
+      seenEventId?: string
+      replay?: Replay
+      action?: CaseActionInput
+    } = {},
   ) {
     const seenEventId = extra.seenEventId ?? (await newestEventId(caseId))
     return inSchool(userId, a.slug, (tx, scope) =>
@@ -104,6 +111,8 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
         caseId,
         seenEventId,
         replay: extra.replay,
+        actor: accessActor(scope),
+        action: extra.action ?? { key: 'changeStep' },
         act: (state) => act(state, ctx(scope.memberId)),
       }),
     )
@@ -114,6 +123,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     return inSchool(userId, slug, (tx, scope) =>
       createCaseRecord(tx, {
         id,
+        actor: accessActor(scope),
         type: 'deviation',
         build: () =>
           createCase(
@@ -138,7 +148,8 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     const { caseId, number } = created.value.value
     expect(number).toBe(1)
 
-    const moved = await update(teacherUser, caseId, (state, c) =>
+    // The reporter reads the case but does not work it; its owner, the faglig leder, does.
+    const moved = await update(leaderUser, caseId, (state, c) =>
       changeStep(
         state,
         { to: 'handling', expectedVersion: state.case.version },
@@ -165,11 +176,12 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
           title: 'Glemte speilkontroll',
           step: 'reported',
           ownerMemberId: leader,
+          audience: 'standard',
         },
       },
       {
         kind: 'step_changed',
-        actor_member_id: teacher,
+        actor_member_id: leader,
         body: { from: 'reported', to: 'handling' },
       },
     ])
@@ -255,8 +267,8 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     const insert = (step: string, stage: string, closedAt: string | null) =>
       sqlState(
         dbs.owner.query(
-          `insert into case_file (school_id, type, number, title, stage, step, owner_member_id, closed_at)
-           values ($1, 'deviation', 999, 'x', $2, $3, $4, $5)`,
+          `insert into case_file (school_id, type, number, title, stage, step, owner_member_id, closed_at, audience)
+           values ($1, 'deviation', 999, 'x', $2, $3, $4, $5, 'standard')`,
           [a.id, stage, step, leader, closedAt],
         ),
       )
@@ -447,6 +459,8 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
         return updateCase(tx, {
           caseId,
           seenEventId: events.at(-1)?.id ?? '',
+          actor: accessActor(scope),
+          action: { key: 'addEntry', section: key },
           act: (s) =>
             addEntry(
               s,
@@ -530,6 +544,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       inSchool(leaderUser, a.slug, (tx, scope) =>
         createCaseRecord(tx, {
           id,
+          actor: accessActor(scope),
           type: 'deviation',
           build: () =>
             createCase(
@@ -588,6 +603,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     const reused = await inSchool(leaderUser, a.slug, (tx, scope) =>
       createCaseRecord(tx, {
         id,
+        actor: accessActor(scope),
         type: 'deviation',
         build: () =>
           createCase(
@@ -613,6 +629,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       inSchool(leaderUser, a.slug, (tx, scope) =>
         createCaseRecord(tx, {
           id,
+          actor: accessActor(scope),
           type: 'deviation',
           build: () =>
             createCase(
@@ -646,6 +663,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       const id = randomUUID()
       return createCaseRecord(tx, {
         id,
+        actor: accessActor(scope),
         type: 'deviation',
         build: () =>
           createCase(
@@ -698,6 +716,8 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       const r = await updateCase(tx, {
         caseId,
         seenEventId,
+        actor: accessActor(scope),
+        action: { key: 'changeStep' },
         act: (s) =>
           changeStep(
             s,
@@ -742,6 +762,8 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
         await updateCase(tx, {
           caseId,
           seenEventId,
+          actor: accessActor(scope),
+          action: { key: 'addNote' },
           act: (s) =>
             addNote(
               s,
@@ -777,7 +799,9 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     ) =>
       inSchool(userId, a.slug, (tx, scope) =>
         redactEvent(tx, {
+          caseId,
           eventId,
+          actor: accessActor(scope),
           act: (e) => redact(e, { reason }, ctx(scope.memberId)),
         }),
       )
@@ -811,9 +835,11 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     expect(await redactAs(leaderUser, closed?.id ?? '')).toMatchObject({
       value: { ok: false, error: 'not_redactable' },
     })
-    const system = await inSchool(leaderUser, a.slug, (tx) =>
+    const system = await inSchool(leaderUser, a.slug, (tx, scope) =>
       redactEvent(tx, {
+        caseId,
         eventId: closed?.id ?? '',
+        actor: accessActor(scope),
         act: (e) =>
           redact(
             e,
@@ -840,7 +866,9 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     ).rows
     const done = await inSchool(leaderUser, a.slug, (tx, scope) =>
       redactEvent(tx, {
+        caseId,
         eventId: event?.id ?? '',
+        actor: accessActor(scope),
         act: (e) =>
           redact(e, { reason: 'Elevnavn i begrunnelsen' }, ctx(scope.memberId)),
       }),
@@ -860,7 +888,10 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     const closed = await fx.school('closed')
     const user = await fx.user()
     await fx.member({ schoolId: closed.id, userId: user, role: 'faglig_leder' })
-    expect(await sqlState(report(user, closed.slug, 'Stengt'))).toBe('25006')
+    // `can` answers read_only before any write query runs (spec 0004, AC-5).
+    expect(await report(user, closed.slug, 'Stengt')).toMatchObject({
+      value: { ok: false, error: 'read_only' },
+    })
   })
 
   it("rejects a case owned by another school's member, even with a correct id (AC-12)", async () => {
@@ -875,6 +906,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
         const id = randomUUID()
         return createCaseRecord(tx, {
           id,
+          actor: accessActor(scope),
           type: 'deviation',
           build: () =>
             createCase(
@@ -912,8 +944,8 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
   it('refuses a raw insert of a type the registry does not list (AC-1)', async () => {
     const state = await sqlState(
       dbs.owner.query(
-        `insert into case_file (school_id, type, number, title, stage, step, owner_member_id)
-         values ($1, 'inspection', 1, 'x', 'new', 'planned', $2)`,
+        `insert into case_file (school_id, type, number, title, stage, step, owner_member_id, audience)
+         values ($1, 'inspection', 1, 'x', 'new', 'planned', $2, 'standard')`,
         [a.id, leader],
       ),
     )
@@ -945,7 +977,13 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
         },
       },
     })
-    if (lost.ok && !lost.value.ok && typeof lost.value.error === 'object') {
+    if (
+      lost.ok &&
+      !lost.value.ok &&
+      typeof lost.value.error === 'object' &&
+      lost.value.error !== null &&
+      'stale' in lost.value.error
+    ) {
       expect(lost.value.error.stale.events).toHaveLength(1)
     }
     expect(await kinds(caseId)).toEqual(['created', 'step_changed'])
@@ -956,6 +994,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     const created = await withSchoolJob(dbs.app.db, { schoolId: a.id }, (tx) =>
       createCaseRecord(tx, {
         id,
+        actor: { kind: 'system' },
         type: 'deviation',
         build: () =>
           createCase(

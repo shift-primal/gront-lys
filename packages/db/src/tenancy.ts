@@ -1,5 +1,7 @@
+import type { MemberActor } from '@gront-lys/core/access'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import {
+  type DeputyArea,
   isValidSlug,
   type MemberRole,
   type SchoolAccess,
@@ -7,9 +9,9 @@ import {
   type SchoolStatus,
   schoolAccess,
 } from '@gront-lys/core/tenancy'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Db } from './client.ts'
-import { member, school, user } from './schema/index.ts'
+import { deputyAreaAssignment, member, school, user } from './schema/index.ts'
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -18,16 +20,30 @@ export type SchoolScope = {
   readonly memberId: string
   readonly role: MemberRole
   readonly access: SchoolAccess
+  // The deputy areas the member currently holds; always empty for other roles (spec 0004).
+  readonly deputyAreas: readonly DeputyArea[]
+}
+
+// The actor every permission check sees for a signed in member.
+export function accessActor(scope: SchoolScope): MemberActor {
+  return {
+    kind: 'member',
+    memberId: scope.memberId,
+    role: scope.role,
+    access: scope.access,
+    deputyAreas: scope.deputyAreas,
+  }
 }
 
 // Transaction local (`true`), as Neon's PgBouncer in transaction mode requires.
-// Never use a session SET; only these helpers set the context.
+// Never use a session SET; only these helpers set the context. `app.actor = 'system'` lets a
+// worker job see every case of its school (app_case_visible); nothing else may set it.
 function setContext(
   tx: Tx,
-  context: { userId?: string; schoolId?: string },
+  context: { userId?: string; schoolId?: string; system?: true },
 ): Promise<unknown> {
   return tx.execute(
-    sql`select set_config('app.user_id', ${context.userId ?? ''}, true), set_config('app.school_id', ${context.schoolId ?? ''}, true)`,
+    sql`select set_config('app.user_id', ${context.userId ?? ''}, true), set_config('app.school_id', ${context.schoolId ?? ''}, true), set_config('app.actor', ${context.system ? 'system' : ''}, true)`,
   )
 }
 
@@ -86,12 +102,28 @@ export async function withSchool<T>(
     if (access.value.access === 'read_only') {
       await tx.execute(sql`set transaction read only`)
     }
+    const deputyAreas =
+      row.role === 'deputy_lead'
+        ? (
+            await tx
+              .select({ area: deputyAreaAssignment.area })
+              .from(deputyAreaAssignment)
+              .where(
+                and(
+                  eq(deputyAreaAssignment.memberId, row.memberId),
+                  isNull(deputyAreaAssignment.endedOn),
+                ),
+              )
+              .orderBy(deputyAreaAssignment.area)
+          ).map((a) => a.area)
+        : []
     return ok(
       await fn(tx, {
         schoolId: row.schoolId,
         memberId: row.memberId,
         role: row.role,
         access: access.value.access,
+        deputyAreas,
       }),
     )
   })
@@ -104,7 +136,7 @@ export function withSchoolJob<T>(
   fn: (tx: Tx) => Promise<T>,
 ): Promise<Result<T, 'not_found'>> {
   return db.transaction(async (tx) => {
-    await setContext(tx, { schoolId: input.schoolId })
+    await setContext(tx, { schoolId: input.schoolId, system: true })
     const [row] = await tx
       .select({ status: school.status })
       .from(school)

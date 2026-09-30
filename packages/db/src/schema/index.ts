@@ -6,6 +6,7 @@ export {
   casePerson,
   caseSection,
 } from './case.ts'
+export { deputyAreaAssignment } from './deputy.ts'
 export { member, platformMember } from './member.ts'
 export { licenceClass } from './reference.ts'
 export { appRole, platformRole } from './roles.ts'

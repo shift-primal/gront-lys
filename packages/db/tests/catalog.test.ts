@@ -4,6 +4,7 @@ import {
   type CatalogTable,
   catalogProblems,
   definerFunctionProblems,
+  requiredRestrictivePolicies,
 } from '../src/catalog.ts'
 
 const complete: CatalogTable = {
@@ -115,6 +116,23 @@ describe('catalogProblems', () => {
         },
       ]),
     ).toEqual([])
+  })
+
+  it('flags a case table that lost a visibility policy (spec 0004, AC-16)', () => {
+    const caseFile = {
+      ...complete,
+      table: 'case_file',
+      restrictivePolicies: [
+        'case_file_app_visible_select',
+        'case_file_app_visible_update',
+      ],
+    }
+    expect(catalogProblems([caseFile])).toEqual([])
+    expect(
+      catalogProblems([
+        { ...caseFile, restrictivePolicies: ['case_file_app_visible_update'] },
+      ]),
+    ).toEqual(['case_file: no restrictive policy case_file_app_visible_select'])
   })
 
   it('allows the listed account and reference tables to skip RLS', () => {
@@ -236,6 +254,7 @@ describe('catalog grant rules (spec 0003, AC-7, AC-13)', () => {
   const timeline: CatalogTable = {
     ...complete,
     table: 'case_event',
+    restrictivePolicies: requiredRestrictivePolicies.case_event ?? [],
     appPrivileges: ['INSERT', 'SELECT'],
     appUpdateColumns: [
       'body',
@@ -277,6 +296,7 @@ describe('catalog grant rules (spec 0003, AC-7, AC-13)', () => {
         {
           ...complete,
           table: 'case_person',
+          restrictivePolicies: requiredRestrictivePolicies.case_person ?? [],
           appPrivileges: ['DELETE', 'SELECT'],
         },
         { ...complete, table: 'member', appPrivileges: ['SELECT', 'TRUNCATE'] },

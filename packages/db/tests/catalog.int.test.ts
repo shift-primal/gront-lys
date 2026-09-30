@@ -243,6 +243,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       case_file: ['INSERT', 'SELECT', 'UPDATE'],
       case_person: ['DELETE', 'INSERT', 'SELECT'],
       case_section: ['INSERT', 'SELECT', 'UPDATE'],
+      deputy_area_assignment: ['INSERT', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
       school: ['SELECT', 'UPDATE'],
