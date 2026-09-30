@@ -1,42 +1,32 @@
 #!/usr/bin/env bash
-# Sync the production env from Bitwarden into both Coolify apps, then redeploy them.
-# Needs the coolify CLI with a default context (docs/runbooks/rebuild-server.md).
+# Sync the production env from Bitwarden Secrets Manager into both Coolify apps, then redeploy them.
+# Needs bws, and the coolify CLI with a default context (docs/runbooks/rebuild-server.md).
 #
 #   pnpm secrets:coolify
 set -euo pipefail
 
-item="gront-lys.neon.prod"
+project="gront-lys"
 apps=(gront-lys-web gront-lys-worker)
+# Each Coolify key KEY comes from the secret PROD_KEY.
+keys=(APP_ENV APP_URL LOG_LEVEL DATABASE_URL DATABASE_URL_PLATFORM DATABASE_URL_UNPOOLED SENTRY_DSN)
 
-# Coolify key <- Bitwarden field in $item
-map=(
-  APP_ENV:APP_ENV
-  APP_URL:APP_URL
-  LOG_LEVEL:LOG_LEVEL
-  DATABASE_URL:db.app
-  DATABASE_URL_PLATFORM:db.platform
-  DATABASE_URL_UNPOOLED:db.owner
-  SENTRY_DSN:sentry.dsn
-)
-
-for tool in bw bw-session jq coolify; do
+for tool in bws secret-tool jq coolify; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 
-BW_SESSION="$(bw-session)"
-export BW_SESSION
-bw sync >/dev/null
+BWS_ACCESS_TOKEN="$(secret-tool lookup service bws account gront-lys || true)"
+[ -n "$BWS_ACCESS_TOKEN" ] || { echo "No gront-lys token in the keyring; see docs/runbooks/secrets-manager.md" >&2; exit 1; }
+export BWS_ACCESS_TOKEN
 
-id="$(bw list items --search "$item" | jq -r --arg n "$item" '[.[] | select(.name == $n)] | if length == 1 then .[0].id else empty end')"
-[ -n "$id" ] || { echo "Need exactly one Bitwarden item named $item" >&2; exit 1; }
-fields="$(bw get item "$id" | jq '[.fields[]? | {(.name): .value}] | add // {}')"
+project_id="$(bws project list -o json | jq -r --arg n "$project" '[.[] | select(.name == $n)] | if length == 1 then .[0].id else empty end')"
+[ -n "$project_id" ] || { echo "Need exactly one Secrets Manager project named $project" >&2; exit 1; }
+secrets="$(bws secret list "$project_id" -o json)"
 
 env_file=""
-for pair in "${map[@]}"; do
-  key="${pair%%:*}" field="${pair#*:}"
-  value="$(jq -r --arg f "$field" '.[$f] // empty' <<<"$fields")"
+for key in "${keys[@]}"; do
+  value="$(jq -r --arg k "PROD_$key" '[.[] | select(.key == $k)] | if length == 1 then .[0].value else empty end' <<<"$secrets")"
   if [ -z "$value" ]; then
-    echo "$item has no value in field $field (for $key); nothing synced" >&2
+    echo "$project needs exactly one secret PROD_$key with a value; nothing synced" >&2
     exit 1
   fi
   # The CLI's parser reads one line per key and strips a leading quote.
