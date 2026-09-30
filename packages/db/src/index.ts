@@ -1,7 +1,11 @@
 export {
   createCaseRecord,
+  eventsSince,
+  listCaseEvents,
   loadCase,
   nextCaseNumber,
+  type Replay,
+  type StaleAnswer,
   updateCase,
 } from './cases.ts'
 export {

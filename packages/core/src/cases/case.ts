@@ -4,9 +4,12 @@ import type { CaseTypeDefinition, FieldRule } from './define.ts'
 import { type CaseTypeRegistry, caseTypeOf } from './registry.ts'
 import {
   type CaseEventBody,
+  type CaseEventKind,
   type CasePersonRole,
   type CaseStage,
   isFrozen,
+  noteTextSchema,
+  type SectionKind,
   type Severity,
 } from './values.ts'
 
@@ -77,6 +80,26 @@ export type NewCaseEvent = CaseEventBody & {
   readonly correctsEventId?: string
 }
 
+// A timeline event as read back. A redacted one has lost its text but keeps its place.
+export type CaseEvent = {
+  readonly id: string
+  readonly caseId: string
+  readonly createdAt: Date
+  readonly kind: CaseEventKind
+  readonly actor: Actor
+  readonly sectionKey: string | undefined
+  readonly reason: string | undefined
+  readonly body: Record<string, unknown> | undefined
+  readonly correctsEventId: string | undefined
+  readonly redaction:
+    | {
+        readonly at: Date
+        readonly byMemberId: string
+        readonly reason: string
+      }
+    | undefined
+}
+
 // The writes one action asks for. Core never writes; applyCaseChange in @gront-lys/db does.
 export type CaseChange = {
   readonly insert?: NewCase
@@ -103,6 +126,14 @@ export type CaseError =
   | 'invalid_transition'
   | 'reason_required'
   | 'case_frozen'
+  | 'invalid_content'
+  | 'unknown_section'
+  | 'wrong_section_kind'
+  | 'invalid_correction'
+  | 'role_not_allowed'
+  | 'member_not_found'
+  | 'person_not_found'
+  | 'reporter_fixed'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -432,4 +463,157 @@ export function isEmptyChange(change: CaseChange): boolean {
     !change.removePeople?.length &&
     change.events.length === 0
   )
+}
+
+export function addNote(
+  state: CaseState,
+  input: { readonly id: string; readonly text: string },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  if (isFrozen(state.case.stage)) return err('case_frozen')
+  const text = noteTextSchema.safeParse(input.text)
+  if (!text.success) return err('invalid_content')
+  return ok({
+    events: [
+      {
+        id: input.id,
+        kind: 'note_added',
+        actor: ctx.actor,
+        body: { text: text.data },
+      },
+    ],
+  })
+}
+
+function sectionOf(
+  state: CaseState,
+  key: string,
+  kind: SectionKind,
+  content: unknown,
+  ctx: CaseContext,
+): Result<Record<string, unknown>, CaseError> {
+  if (isFrozen(state.case.stage)) return err('case_frozen')
+  const sections = typeOf(state.case.type, ctx).sections
+  const section = Object.hasOwn(sections, key) ? sections[key] : undefined
+  if (!section) return err('unknown_section')
+  if (section.kind !== kind) return err('wrong_section_kind')
+  const parsed = section.schema.safeParse(content)
+  return parsed.success ? ok(parsed.data) : err('invalid_content')
+}
+
+// A document section: each save raises its version and snapshots the full content.
+export function saveSection(
+  state: CaseState,
+  input: {
+    readonly key: string
+    readonly content: unknown
+    // The section version the form loaded; none for a first save.
+    readonly expectedVersion?: number
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const content = sectionOf(state, input.key, 'document', input.content, ctx)
+  if (!content.ok) return content
+  return ok({
+    section: {
+      key: input.key,
+      content: content.value,
+      expectedVersion: input.expectedVersion,
+    },
+    events: [
+      {
+        kind: 'section_saved',
+        actor: ctx.actor,
+        sectionKey: input.key,
+        body: { content: content.value },
+      },
+    ],
+  })
+}
+
+// An entries section is never updated: a correction is a new entry pointing back.
+export function addEntry(
+  state: CaseState,
+  input: {
+    readonly id: string
+    readonly key: string
+    readonly content: unknown
+    readonly correctsEventId?: string
+    // The event `correctsEventId` names, read by the edge; absent when it found none.
+    readonly corrected?: Pick<
+      CaseEvent,
+      'caseId' | 'kind' | 'sectionKey' | 'redaction'
+    >
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const content = sectionOf(state, input.key, 'entries', input.content, ctx)
+  if (!content.ok) return content
+  const corrected = input.corrected
+  if (
+    input.correctsEventId !== undefined &&
+    (!corrected ||
+      corrected.caseId !== state.case.id ||
+      corrected.kind !== 'entry_added' ||
+      corrected.sectionKey !== input.key ||
+      corrected.redaction)
+  ) {
+    return err('invalid_correction')
+  }
+  return ok({
+    events: [
+      {
+        id: input.id,
+        kind: 'entry_added',
+        actor: ctx.actor,
+        sectionKey: input.key,
+        correctsEventId: input.correctsEventId,
+        body: { content: content.value },
+      },
+    ],
+  })
+}
+
+function hasPerson(state: CaseState, person: CasePerson): boolean {
+  return state.people.some(
+    (p) => p.memberId === person.memberId && p.role === person.role,
+  )
+}
+
+export function addPerson(
+  state: CaseState,
+  input: CasePerson & {
+    // The member's status, read by the edge; absent when it found no such member.
+    readonly member?: { readonly status: MemberStatus }
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  if (isFrozen(state.case.stage)) return err('case_frozen')
+  if (!typeOf(state.case.type, ctx).personRoles.includes(input.role)) {
+    return err('role_not_allowed')
+  }
+  const status = input.member?.status
+  if (status !== 'active' && status !== 'deactivated')
+    return err('member_not_found')
+  const person = { memberId: input.memberId, role: input.role }
+  if (hasPerson(state, person)) return ok({ events: [] })
+  return ok({
+    addPeople: [person],
+    events: [{ kind: 'person_added', actor: ctx.actor, body: person }],
+  })
+}
+
+export function removePerson(
+  state: CaseState,
+  input: CasePerson,
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  if (isFrozen(state.case.stage)) return err('case_frozen')
+  const person = { memberId: input.memberId, role: input.role }
+  if (!hasPerson(state, person)) return err('person_not_found')
+  if (person.role === 'reporter') return err('reporter_fixed')
+  return ok({
+    removePeople: [person],
+    events: [{ kind: 'person_removed', actor: ctx.actor, body: person }],
+  })
 }

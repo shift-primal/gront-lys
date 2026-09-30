@@ -8,6 +8,7 @@ export const testEnv = loadTestEnv()
 
 const caseTables = [
   'case_event',
+  'case_section',
   'case_person',
   'case_file',
   'case_counter',

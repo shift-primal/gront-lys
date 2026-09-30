@@ -78,6 +78,13 @@
       "when": 1790756004291,
       "tag": "0010_case_event_reason_required",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1790756222235,
+      "tag": "0011_case_section",
+      "breakpoints": true
     }
   ]
 }

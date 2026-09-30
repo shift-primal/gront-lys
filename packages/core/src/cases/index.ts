@@ -1,8 +1,12 @@
 export {
   type Actor,
+  addEntry,
+  addNote,
+  addPerson,
   type CaseChange,
   type CaseContext,
   type CaseError,
+  type CaseEvent,
   type CasePatch,
   type CasePerson,
   type CaseRow,
@@ -17,7 +21,9 @@ export {
   isEmptyChange,
   type NewCase,
   type NewCaseEvent,
+  removePerson,
   reopen,
+  saveSection,
 } from './case.ts'
 export {
   type CaseTypeDefinition,

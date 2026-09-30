@@ -1,14 +1,28 @@
 import { randomUUID } from 'node:crypto'
 import {
+  addEntry,
+  addNote,
+  addPerson,
+  type CaseChange,
   type CaseContext,
+  type CaseState,
   cancel,
   changeStep,
   createCase,
+  removePerson,
   reopen,
+  saveSection,
 } from '@gront-lys/core/cases'
+import type { Result } from '@gront-lys/core/result'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createCaseRecord, loadCase, updateCase } from '../src/cases.ts'
+import {
+  createCaseRecord,
+  listCaseEvents,
+  loadCase,
+  type Replay,
+  updateCase,
+} from '../src/cases.ts'
 import { caseEvent, caseFile } from '../src/schema/index.ts'
 import { withSchool } from '../src/tenancy.ts'
 import {
@@ -65,6 +79,33 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     return withSchool(dbs.app.db, { userId, slug }, fn)
   }
 
+  async function newestEventId(caseId: string): Promise<string> {
+    const { rows } = await dbs.owner.query<{ id: string }>(
+      'select id from case_event where case_id = $1 order by created_at desc, id desc limit 1',
+      [caseId],
+    )
+    if (!rows[0]) throw new Error('a case without events')
+    return rows[0].id
+  }
+
+  // What a form does: it carries the newest event it loaded.
+  async function update<E>(
+    userId: string,
+    caseId: string,
+    act: (state: CaseState, actor: CaseContext) => Result<CaseChange, E>,
+    extra: { seenEventId?: string; replay?: Replay } = {},
+  ) {
+    const seenEventId = extra.seenEventId ?? (await newestEventId(caseId))
+    return inSchool(userId, a.slug, (tx, scope) =>
+      updateCase(tx, {
+        caseId,
+        seenEventId,
+        replay: extra.replay,
+        act: (state) => act(state, ctx(scope.memberId)),
+      }),
+    )
+  }
+
   function report(userId: string, slug: string, title: string) {
     const id = randomUUID()
     return inSchool(userId, slug, (tx, scope) =>
@@ -94,16 +135,12 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     const { caseId, number } = created.value.value
     expect(number).toBe(1)
 
-    const moved = await inSchool(teacherUser, a.slug, (tx, scope) =>
-      updateCase(tx, {
-        caseId,
-        act: (state) =>
-          changeStep(
-            state,
-            { to: 'handling', expectedVersion: state.case.version },
-            ctx(scope.memberId),
-          ),
-      }),
+    const moved = await update(teacherUser, caseId, (state, c) =>
+      changeStep(
+        state,
+        { to: 'handling', expectedVersion: state.case.version },
+        c,
+      ),
     )
     expect(moved).toMatchObject({
       ok: true,
@@ -233,9 +270,8 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     const created = await report(leaderUser, a.slug, 'Syklus')
     if (!created.ok || !created.value.ok) throw new Error('create failed')
     const { caseId } = created.value.value
-    const act = (fn: Parameters<typeof updateCase>[1]['act']) =>
-      inSchool(leaderUser, a.slug, (tx) => updateCase(tx, { caseId, act: fn }))
-
+    const act = (fn: (s: CaseState) => Result<CaseChange, unknown>) =>
+      update(leaderUser, caseId, (s) => fn(s))
     const closed = await act((s) =>
       changeStep(
         s,
@@ -308,5 +344,403 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       )
       expect(state).toBe('23514')
     }
+  })
+
+  async function newCase(title: string): Promise<string> {
+    const created = await report(leaderUser, a.slug, title)
+    if (!created.ok || !created.value.ok) throw new Error('create failed')
+    return created.value.value.caseId
+  }
+
+  async function kinds(caseId: string): Promise<string[]> {
+    const { rows } = await dbs.owner.query<{ kind: string }>(
+      'select kind from case_event where case_id = $1 order by created_at, id',
+      [caseId],
+    )
+    return rows.map((r) => r.kind)
+  }
+
+  it('saves a document section with its own version, and stales only a save of that section (AC-9, AC-10)', async () => {
+    const caseId = await newCase('Seksjoner')
+    const save = (text: string, expectedVersion?: number) =>
+      update(leaderUser, caseId, (s, c) =>
+        saveSection(
+          s,
+          { key: 'description', content: { text }, expectedVersion },
+          c,
+        ),
+      )
+
+    expect(await save('Første')).toMatchObject({
+      value: { value: { section: { key: 'description', version: 1 } } },
+    })
+    const seen = await newestEventId(caseId)
+    expect(await save('Andre', 1)).toMatchObject({
+      value: { value: { section: { version: 2, content: { text: 'Andre' } } } },
+    })
+    await update(leaderUser, caseId, (s, c) =>
+      addNote(s, { id: randomUUID(), text: 'Notat' }, c),
+    )
+
+    const lost = await update(
+      leaderUser,
+      caseId,
+      (s, c) =>
+        saveSection(
+          s,
+          {
+            key: 'description',
+            content: { text: 'Tredje' },
+            expectedVersion: 1,
+          },
+          c,
+        ),
+      { seenEventId: seen },
+    )
+    expect(lost).toMatchObject({
+      value: {
+        ok: false,
+        error: {
+          stale: {
+            current: { sections: [{ version: 2 }] },
+            events: [{ kind: 'section_saved' }, { kind: 'note_added' }],
+          },
+        },
+      },
+    })
+    const spine = await update(leaderUser, caseId, (s, c) =>
+      changeStep(s, { to: 'handling', expectedVersion: 1 }, c),
+    )
+    expect(spine).toMatchObject({ value: { ok: true } })
+    expect(await kinds(caseId)).toEqual([
+      'created',
+      'section_saved',
+      'section_saved',
+      'note_added',
+      'step_changed',
+    ])
+  })
+
+  it('refuses unknown sections, the wrong kind, bad content, and a correction of something that is not an entry (AC-9)', async () => {
+    const caseId = await newCase('Fakta')
+    const entry = (content: unknown, key = 'facts', correctsEventId?: string) =>
+      inSchool(leaderUser, a.slug, async (tx, scope) => {
+        const events = await listCaseEvents(tx, { caseId })
+        const corrected = events.find((e) => e.id === correctsEventId)
+        return updateCase(tx, {
+          caseId,
+          seenEventId: events.at(-1)?.id ?? '',
+          act: (s) =>
+            addEntry(
+              s,
+              { id: randomUUID(), key, content, correctsEventId, corrected },
+              ctx(scope.memberId),
+            ),
+        })
+      })
+    const errorOf = async (p: ReturnType<typeof entry>) => {
+      const r = await p
+      return r.ok && !r.value.ok ? r.value.error : 'ok'
+    }
+
+    expect(await errorOf(entry({ text: 'Fakta 1' }))).toBe('ok')
+    const [, first] = (
+      await dbs.owner.query<{ id: string }>(
+        'select id from case_event where case_id = $1 order by created_at, id',
+        [caseId],
+      )
+    ).rows
+    const [created] = (
+      await dbs.owner.query<{ id: string }>(
+        "select id from case_event where case_id = $1 and kind = 'created'",
+        [caseId],
+      )
+    ).rows
+    expect(await errorOf(entry({ text: 'Rettet' }, 'facts', first?.id))).toBe(
+      'ok',
+    )
+    expect(await errorOf(entry({ text: 'x' }, 'facts', created?.id))).toBe(
+      'invalid_correction',
+    )
+    expect(await errorOf(entry({ text: 'x' }, 'nope'))).toBe('unknown_section')
+    expect(await errorOf(entry({ text: 'x' }, 'description'))).toBe(
+      'wrong_section_kind',
+    )
+    expect(await errorOf(entry({ text: '' }))).toBe('invalid_content')
+  })
+
+  it('adds and removes people with an event each, and keeps the reporter (AC-13, AC-19)', async () => {
+    const caseId = await newCase('Personer')
+    const person = (
+      fn: typeof addPerson | typeof removePerson,
+      memberId: string,
+      role: 'affected' | 'reporter',
+    ) =>
+      update(leaderUser, caseId, (s, c) =>
+        fn(s, { memberId, role, member: { status: 'active' } }, c),
+      )
+
+    expect(await person(addPerson, teacher, 'affected')).toMatchObject({
+      value: { ok: true },
+    })
+    expect(await person(addPerson, teacher, 'affected')).toMatchObject({
+      value: { ok: true },
+    })
+    expect(await person(removePerson, leader, 'reporter')).toMatchObject({
+      value: { ok: false, error: 'reporter_fixed' },
+    })
+    expect(await person(removePerson, teacher, 'affected')).toMatchObject({
+      value: { ok: true },
+    })
+    expect(await person(removePerson, teacher, 'affected')).toMatchObject({
+      value: { ok: false, error: 'person_not_found' },
+    })
+    expect(await kinds(caseId)).toEqual([
+      'created',
+      'person_added',
+      'person_removed',
+    ])
+    const { rows } = await dbs.owner.query(
+      'select member_id, role from case_person where case_id = $1',
+      [caseId],
+    )
+    expect(rows).toEqual([{ member_id: leader, role: 'reporter' }])
+  })
+
+  it('answers a repeated create or note with the first result, and a reused id with id_conflict (AC-11)', async () => {
+    const id = randomUUID()
+    const create = () =>
+      inSchool(leaderUser, a.slug, (tx, scope) =>
+        createCaseRecord(tx, {
+          id,
+          type: 'deviation',
+          build: () =>
+            createCase(
+              {
+                id,
+                type: 'deviation',
+                title: 'Dobbelt',
+                activeLeaderId: leader,
+              },
+              ctx(scope.memberId),
+            ),
+        }),
+      )
+    const first = await create()
+    const again = await create()
+    expect(again).toEqual({
+      ok: true,
+      value: {
+        ok: true,
+        value: {
+          caseId: id,
+          number: first.ok && first.value.ok ? first.value.value.number : -1,
+          replayed: true,
+        },
+      },
+    })
+
+    const noteId = randomUUID()
+    const note = (caseId: string) =>
+      update(
+        leaderUser,
+        caseId,
+        (s, c) => addNote(s, { id: noteId, text: 'Én gang' }, c),
+        { replay: { id: noteId, kind: 'note_added' } },
+      )
+    expect(await note(id)).toMatchObject({
+      value: { value: { replayed: false } },
+    })
+    await update(leaderUser, id, (s, c) =>
+      changeStep(s, { to: 'closed', expectedVersion: s.case.version }, c),
+    )
+    expect(await note(id)).toMatchObject({
+      value: { value: { replayed: true } },
+    })
+    const other = await newCase('Annen sak')
+    expect(await note(other)).toMatchObject({
+      value: { ok: false, error: 'id_conflict' },
+    })
+    expect(await kinds(id)).toEqual(['created', 'note_added', 'closed'])
+  })
+
+  it('gives id_conflict for an id already used in another school (AC-11)', async () => {
+    const created = await report(otherUser, b.slug, 'I skole B')
+    if (!created.ok || !created.value.ok) throw new Error('create failed')
+    const id = created.value.value.caseId
+    const reused = await inSchool(leaderUser, a.slug, (tx, scope) =>
+      createCaseRecord(tx, {
+        id,
+        type: 'deviation',
+        build: () =>
+          createCase(
+            {
+              id,
+              type: 'deviation',
+              title: 'Samme id',
+              activeLeaderId: leader,
+            },
+            ctx(scope.memberId),
+          ),
+      }),
+    )
+    expect(reused).toEqual({
+      ok: true,
+      value: { ok: false, error: 'id_conflict' },
+    })
+  })
+
+  it('runs two identical creates at once into one case and one number (AC-2, AC-11)', async () => {
+    const id = randomUUID()
+    const create = () =>
+      inSchool(leaderUser, a.slug, (tx, scope) =>
+        createCaseRecord(tx, {
+          id,
+          type: 'deviation',
+          build: () =>
+            createCase(
+              {
+                id,
+                type: 'deviation',
+                title: 'Samtidig',
+                activeLeaderId: leader,
+              },
+              ctx(scope.memberId),
+            ),
+        }),
+      )
+    const results = await Promise.all([create(), create()])
+    const numbers = results.map((r) =>
+      r.ok && r.value.ok ? r.value.value.number : -1,
+    )
+    expect(numbers[0]).toBe(numbers[1])
+    expect(
+      results.map((r) => r.ok && r.value.ok && r.value.value.replayed).sort(),
+    ).toEqual([false, true])
+    const next = await report(leaderUser, a.slug, 'Etter')
+    expect(next).toMatchObject({
+      value: { value: { number: (numbers[0] ?? 0) + 1 } },
+    })
+  })
+
+  it('takes no number for a refused create (AC-2)', async () => {
+    const before = await report(leaderUser, a.slug, 'Før')
+    const refused = await inSchool(leaderUser, a.slug, (tx, scope) => {
+      const id = randomUUID()
+      return createCaseRecord(tx, {
+        id,
+        type: 'deviation',
+        build: () =>
+          createCase(
+            {
+              id,
+              type: 'deviation',
+              title: 'Nei',
+              ownerMemberId: teacher,
+              owner: { status: 'deactivated' },
+            },
+            ctx(scope.memberId),
+          ),
+      })
+    })
+    expect(refused).toEqual({
+      ok: true,
+      value: { ok: false, error: 'owner_not_active' },
+    })
+    const after = await report(leaderUser, a.slug, 'Etter')
+    const n = (r: typeof before) =>
+      r.ok && r.value.ok ? r.value.value.number : -1
+    expect(n(after)).toBe(n(before) + 1)
+  })
+
+  it('lets one of two first saves win and gives the other stale (AC-10)', async () => {
+    const caseId = await newCase('Kappløp')
+    const seen = await newestEventId(caseId)
+    const save = (text: string) =>
+      update(
+        leaderUser,
+        caseId,
+        (s, c) => saveSection(s, { key: 'description', content: { text } }, c),
+        {
+          seenEventId: seen,
+        },
+      )
+    const results = await Promise.all([save('A'), save('B')])
+    expect(results.map((r) => r.ok && r.value.ok).sort()).toEqual([false, true])
+    expect(await kinds(caseId)).toEqual(['created', 'section_saved'])
+  })
+
+  it('makes a note wait for a close in progress and then refuses it with case_frozen (AC-10)', async () => {
+    const caseId = await newCase('Lås')
+    const seenEventId = await newestEventId(caseId)
+    let release: () => void = () => {}
+    const held = new Promise<void>((r) => {
+      release = r
+    })
+    const closing = inSchool(leaderUser, a.slug, async (tx, scope) => {
+      const r = await updateCase(tx, {
+        caseId,
+        seenEventId,
+        act: (s) =>
+          changeStep(
+            s,
+            { to: 'closed', expectedVersion: s.case.version },
+            ctx(scope.memberId),
+          ),
+      })
+      await held
+      return r
+    })
+    await new Promise((r) => setTimeout(r, 300))
+    const noting = update(
+      leaderUser,
+      caseId,
+      (s, c) => addNote(s, { id: randomUUID(), text: 'Sent' }, c),
+      {
+        seenEventId,
+      },
+    )
+    await new Promise((r) => setTimeout(r, 300))
+    release()
+    expect(await closing).toMatchObject({ value: { ok: true } })
+    expect(await noting).toMatchObject({
+      value: { ok: false, error: 'case_frozen' },
+    })
+  })
+
+  it('notifies with ids and a kind only, and nothing for a rolled back write (AC-14)', async () => {
+    const caseId = await newCase('Varsel')
+    const listener = await dbs.owner.connect()
+    const payloads: unknown[] = []
+    listener.on('notification', (n) =>
+      payloads.push(JSON.parse(n.payload ?? '')),
+    )
+    try {
+      await listener.query('listen school_events')
+      await update(leaderUser, caseId, (s, c) =>
+        addNote(s, { id: randomUUID(), text: 'Hei' }, c),
+      )
+      await inSchool(leaderUser, a.slug, async (tx, scope) => {
+        const seenEventId = await newestEventId(caseId)
+        await updateCase(tx, {
+          caseId,
+          seenEventId,
+          act: (s) =>
+            addNote(
+              s,
+              { id: randomUUID(), text: 'Rulles tilbake' },
+              ctx(scope.memberId),
+            ),
+        })
+        throw new Error('roll back')
+      }).catch(() => undefined)
+      await new Promise((r) => setTimeout(r, 500))
+    } finally {
+      await listener.query('unlisten school_events')
+      listener.release()
+    }
+    expect(payloads.filter((p) => (p as { id: string }).id === caseId)).toEqual(
+      [{ schoolId: a.id, kind: 'case', id: caseId }],
+    )
   })
 })

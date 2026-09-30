@@ -201,3 +201,25 @@ export const casePerson = schoolTable(
     ],
   },
 )
+
+// One row per document section that has been saved at least once. Its own `version` is the
+// conflict check for that section, so saving one section never makes another stale.
+export const caseSection = schoolTable(
+  'case_section',
+  {
+    caseId: uuid('case_id').notNull(),
+    sectionKey: text('section_key').notNull(),
+    content: jsonb('content').$type<Record<string, unknown>>().notNull(),
+  },
+  {
+    extras: (t) => [
+      unique('case_section_key_unique').on(t.schoolId, t.caseId, t.sectionKey),
+      foreignKey({
+        name: 'case_section_case_fk',
+        columns: [t.schoolId, t.caseId],
+        foreignColumns: [caseFile.schoolId, caseFile.id],
+      }).onDelete('restrict'),
+      check('case_section_content_object', jsonObject('content')),
+    ],
+  },
+)
