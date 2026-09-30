@@ -15,9 +15,9 @@ import { deviation } from '../../src/cases/types/deviation.ts'
 import { caseText } from '../../src/cases/values.ts'
 import type { DeputyArea, MemberRole } from '../../src/tenancy/values.ts'
 
-// Spec 0004, AC-17: every row of the domain research's role table
+// Spec 0004, AC-17: every row of the role table
 // (docs/domain-research/roles-and-data.md), expressed with fixture types and the school
-// action keys. Rows the domain research marks "not stated" follow this spec's defaults, named below.
+// action keys. Rows the table leaves open follow this spec's defaults, named below.
 
 const text = z.object({ text: caseText(2000) })
 const section = (
@@ -234,7 +234,7 @@ describe('the role table (AC-17)', () => {
     for (const a of [fl, deputy, teacher, office]) {
       expect(school(a, { kind: 'school', key: 'case.list' })).toBe(true)
     }
-    // "Eget lærerkort" for a teacher, "Fullt innsyn" for the faglig leder.
+    // Own card only for a teacher, full access for the faglig leder.
     expect(
       school(teacher, {
         kind: 'school',
@@ -353,16 +353,16 @@ describe('the role table (AC-17)', () => {
     }
     expect(reads(teacher, reported, 'report')).toBe(true)
     expect(reads(teacher, reported, 'handling')).toBe(false)
-    // Not stated, the spec's default: a deputy handles TEA deviations in their own area.
+    // Left open, the spec's default: a deputy handles TEA deviations in their own area.
     expect(allowed(deputy, { key: 'changeStep' }, reported)).toBe(true)
-    // Not stated, the spec's default: office staff do not report TEA deviations.
+    // Left open, the spec's default: office staff do not report TEA deviations.
     expect(creates(office, 'tea_deviation')).toBe(false)
   })
 
-  it('File an office report: office only, the leader is redirected', () => {
+  it('File an office report: office only', () => {
     expect(creates(office, 'office_report')).toBe(true)
     expect(creates(fl, 'office_report')).toBe(false)
-    // Not stated, the spec's default: deputies and teachers do not file office reports.
+    // Left open, the spec's default: deputies and teachers do not file office reports.
     expect(creates(deputy, 'office_report')).toBe(false)
     expect(creates(teacher, 'office_report')).toBe(false)
   })
@@ -416,7 +416,7 @@ describe('the role table (AC-17)', () => {
       'auditLog.read',
     ] as const) {
       expect(school(fl, { kind: 'school', key })).toBe(true)
-      // Not stated for the deputy, the spec's default: no.
+      // Left open for the deputy, the spec's default: no.
       expect(school(deputy, { kind: 'school', key })).toBe(false)
       expect(school(teacher, { kind: 'school', key })).toBe(false)
       expect(school(office, { kind: 'school', key })).toBe(false)
