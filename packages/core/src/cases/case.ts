@@ -9,6 +9,7 @@ import {
   type CaseStage,
   isFrozen,
   noteTextSchema,
+  redactableKinds,
   type SectionKind,
   type Severity,
 } from './values.ts'
@@ -616,4 +617,35 @@ export function removePerson(
     removePeople: [person],
     events: [{ kind: 'person_removed', actor: ctx.actor, body: person }],
   })
+}
+
+// The redaction columns for one event. `clearsBody` only for kinds whose body is free text;
+// any other kind keeps its body (a step or date change) and loses only its reason.
+export type Redaction = {
+  readonly at: Date
+  readonly byMemberId: string
+  readonly reason: string
+  readonly clearsBody: boolean
+}
+
+export type RedactError =
+  | 'actor_required'
+  | 'already_redacted'
+  | 'not_redactable'
+  | 'reason_required'
+
+export function redact(
+  event: Pick<CaseEvent, 'kind' | 'body' | 'reason' | 'redaction'>,
+  input: { readonly reason?: string },
+  ctx: CaseContext,
+): Result<Redaction, RedactError> {
+  if (ctx.actor.kind !== 'member') return err('actor_required')
+  if (event.redaction) return err('already_redacted')
+  const clearsBody =
+    (redactableKinds as readonly string[]).includes(event.kind) &&
+    event.body !== undefined
+  if (!clearsBody && event.reason === undefined) return err('not_redactable')
+  const reason = reasonOf(input.reason)
+  if (!reason) return err('reason_required')
+  return ok({ at: ctx.now, byMemberId: ctx.actor.memberId, reason, clearsBody })
 }

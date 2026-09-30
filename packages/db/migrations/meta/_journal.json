@@ -85,6 +85,13 @@
       "when": 1790756222235,
       "tag": "0011_case_section",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1790756585990,
+      "tag": "0012_case_event_redaction",
+      "breakpoints": true
     }
   ]
 }

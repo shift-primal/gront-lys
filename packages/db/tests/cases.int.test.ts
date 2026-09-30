@@ -9,6 +9,7 @@ import {
   cancel,
   changeStep,
   createCase,
+  redact,
   removePerson,
   reopen,
   saveSection,
@@ -21,6 +22,7 @@ import {
   listCaseEvents,
   loadCase,
   type Replay,
+  redactEvent,
   updateCase,
 } from '../src/cases.ts'
 import { caseEvent, caseFile } from '../src/schema/index.ts'
@@ -217,21 +219,35 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
 
     const asApp = (query: ReturnType<typeof sql>) =>
       sqlState(inSchool(leaderUser, a.slug, (tx) => tx.execute(query)))
+    // The trigger refuses what the column grants let through; kind and case_id have no grant.
     expect(
       await asApp(
         sql`update case_event set body = '{}' where id = ${event.id}`,
+      ),
+    ).toBe('23514')
+    expect(
+      await asApp(
+        sql`update case_event set kind = 'note_added' where id = ${event.id}`,
       ),
     ).toBe('42501')
     expect(
       await asApp(sql`delete from case_event where id = ${event.id}`),
     ).toBe('42501')
 
-    const owner = await sqlState(
-      dbs.owner.query("update case_event set body = '{}' where id = $1", [
-        event.id,
-      ]),
-    )
-    expect(owner).toBe('23514')
+    for (const set of [
+      "body = '{}'",
+      "kind = 'note_added'",
+      'case_id = uuidv7()',
+      // A redaction that also changes the kind is not exactly a redaction.
+      `redacted_at = now(), redacted_by_member_id = '${leader}', redaction_reason = 'x', reason = null, body = null, kind = 'note_added'`,
+    ]) {
+      const owner = await sqlState(
+        dbs.owner.query(`update case_event set ${set} where id = $1`, [
+          event.id,
+        ]),
+      )
+      expect(owner).toBe('23514')
+    }
   })
 
   it('rejects a (type, step, stage) the registry does not list and a closed_at out of step (AC-4)', async () => {
@@ -742,5 +758,100 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     expect(payloads.filter((p) => (p as { id: string }).id === caseId)).toEqual(
       [{ schoolId: a.id, kind: 'case', id: caseId }],
     )
+  })
+
+  it('redacts a note in place with who, when and why, once, also on a closed case (AC-8)', async () => {
+    const caseId = await newCase('Sladd')
+    const noteId = randomUUID()
+    await update(leaderUser, caseId, (s, c) =>
+      addNote(s, { id: noteId, text: 'Helseopplysning' }, c),
+    )
+    await update(leaderUser, caseId, (s, c) =>
+      changeStep(s, { to: 'closed', expectedVersion: s.case.version }, c),
+    )
+    const redactAs = (
+      userId: string,
+      eventId: string,
+      reason = 'Helsedata skrevet ved en feil',
+    ) =>
+      inSchool(userId, a.slug, (tx, scope) =>
+        redactEvent(tx, {
+          eventId,
+          act: (e) => redact(e, { reason }, ctx(scope.memberId)),
+        }),
+      )
+
+    const done = await redactAs(leaderUser, noteId)
+    expect(done).toMatchObject({
+      value: {
+        ok: true,
+        value: {
+          id: noteId,
+          kind: 'note_added',
+          body: undefined,
+          redaction: {
+            byMemberId: leader,
+            reason: 'Helsedata skrevet ved en feil',
+          },
+        },
+      },
+    })
+    expect(await redactAs(leaderUser, noteId)).toMatchObject({
+      value: { ok: false, error: 'already_redacted' },
+    })
+    expect(await kinds(caseId)).toEqual(['created', 'note_added', 'closed'])
+
+    const [closed] = (
+      await dbs.owner.query<{ id: string }>(
+        "select id from case_event where case_id = $1 and kind = 'closed'",
+        [caseId],
+      )
+    ).rows
+    expect(await redactAs(leaderUser, closed?.id ?? '')).toMatchObject({
+      value: { ok: false, error: 'not_redactable' },
+    })
+    const system = await inSchool(leaderUser, a.slug, (tx) =>
+      redactEvent(tx, {
+        eventId: closed?.id ?? '',
+        act: (e) =>
+          redact(
+            e,
+            { reason: 'x' },
+            { now: new Date(), actor: { kind: 'system' } },
+          ),
+      }),
+    )
+    expect(system).toMatchObject({
+      value: { ok: false, error: 'actor_required' },
+    })
+  })
+
+  it('clears only the reason of a cancelled event and keeps its step change (AC-8)', async () => {
+    const caseId = await newCase('Avlyst')
+    await update(leaderUser, caseId, (s, c) =>
+      cancel(s, { expectedVersion: s.case.version, reason: 'Navn på elev' }, c),
+    )
+    const [event] = (
+      await dbs.owner.query<{ id: string }>(
+        "select id from case_event where case_id = $1 and kind = 'cancelled'",
+        [caseId],
+      )
+    ).rows
+    const done = await inSchool(leaderUser, a.slug, (tx, scope) =>
+      redactEvent(tx, {
+        eventId: event?.id ?? '',
+        act: (e) =>
+          redact(e, { reason: 'Elevnavn i begrunnelsen' }, ctx(scope.memberId)),
+      }),
+    )
+    expect(done).toMatchObject({
+      value: {
+        value: {
+          reason: undefined,
+          body: { from: 'reported', to: 'cancelled' },
+          redaction: { reason: 'Elevnavn i begrunnelsen' },
+        },
+      },
+    })
   })
 })

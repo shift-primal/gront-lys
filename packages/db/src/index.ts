@@ -5,6 +5,7 @@ export {
   loadCase,
   nextCaseNumber,
   type Replay,
+  redactEvent,
   type StaleAnswer,
   updateCase,
 } from './cases.ts'

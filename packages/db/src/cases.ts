@@ -7,6 +7,7 @@ import {
   type CaseState,
   caseEventBodySchema,
   isEmptyChange,
+  type Redaction,
 } from '@gront-lys/core/cases'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import { and, eq, sql } from 'drizzle-orm'
@@ -267,10 +268,7 @@ async function applyCaseChange(
       .returning({ id: caseEvent.id })
     if (inserted.length < change.events.length) return err('id_taken')
   }
-  // Ids and a kind only, never a title, text or name.
-  await tx.execute(
-    sql`select pg_notify('school_events', json_build_object('schoolId', app_school_id(), 'kind', 'case', 'id', ${caseId}::uuid)::text)`,
-  )
+  await notifyCase(tx, caseId)
   return ok({ case: patched, section })
 }
 
@@ -404,4 +402,44 @@ export async function updateCase<E>(
     section: applied.value.section,
     replayed: false,
   })
+}
+
+// Ids and a kind only, never a title, text or name.
+function notifyCase(tx: Tx, caseId: string): Promise<unknown> {
+  return tx.execute(
+    sql`select pg_notify('school_events', json_build_object('schoolId', app_school_id(), 'kind', 'case', 'id', ${caseId}::uuid)::text)`,
+  )
+}
+
+// Removes an event's text and leaves a marker; also on a closed or cancelled case.
+export async function redactEvent<E>(
+  tx: Tx,
+  input: {
+    eventId: string
+    act: (event: CaseEvent) => Result<Redaction, E>
+  },
+): Promise<Result<CaseEvent, E | 'not_found'>> {
+  const [row] = await tx
+    .select()
+    .from(caseEvent)
+    .where(eq(caseEvent.id, input.eventId))
+    .for('update')
+  if (!row) return err('not_found')
+  const redaction = input.act(toCaseEvent(row))
+  if (!redaction.ok) return redaction
+  const { at, byMemberId, reason, clearsBody } = redaction.value
+  const [updated] = await tx
+    .update(caseEvent)
+    .set({
+      redactedAt: at,
+      redactedByMemberId: byMemberId,
+      redactionReason: reason,
+      reason: null,
+      ...(clearsBody ? { body: null } : {}),
+    })
+    .where(eq(caseEvent.id, input.eventId))
+    .returning()
+  if (!updated) throw new Error('redaction missed its locked event')
+  await notifyCase(tx, updated.caseId)
+  return ok(toCaseEvent(updated))
 }

@@ -6,6 +6,7 @@ import {
   caseTypeKeys,
   caseTypeSteps,
   reasonKinds,
+  redactableKinds,
   severities,
 } from '@gront-lys/core/cases'
 import { sql } from 'drizzle-orm'
@@ -165,6 +166,12 @@ export const caseEvent = schoolTable(
       check(
         'case_event_reason_required',
         sql`not (${oneOf('kind', reasonKinds)}) or reason is not null or redacted_at is not null`,
+      ),
+      // A redaction sets all three columns and clears the text: the reason always, the body
+      // for a kind whose body is free text.
+      check(
+        'case_event_redaction_complete',
+        sql`(redacted_at is null and redacted_by_member_id is null and redaction_reason is null) or (redacted_at is not null and redacted_by_member_id is not null and redaction_reason is not null and reason is null and (not (${oneOf('kind', redactableKinds)}) or body is null))`,
       ),
       check(
         'case_event_body_object',

@@ -213,7 +213,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     )
     expect(reachable).toEqual({
       case_counter: ['INSERT', 'SELECT', 'UPDATE'],
-      case_event: ['INSERT', 'SELECT'],
+      case_event: ['INSERT', 'SELECT', 'UPDATE'],
       case_file: ['INSERT', 'SELECT', 'UPDATE'],
       case_person: ['DELETE', 'INSERT', 'SELECT'],
       case_section: ['INSERT', 'SELECT', 'UPDATE'],
