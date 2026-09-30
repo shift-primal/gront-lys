@@ -8,7 +8,7 @@ Grønt Lys is sold to many Norwegian driving schools. Each school is a separate 
 
 The legal frame shapes the model directly (see *Legal basis* below). Trafikkopplæringsforskriften § 5-3 requires every driving school to have a faglig leder, and § 6-6 lists the faglig leder's duties, including written documentation of the guidance and control of every teacher. Statens vegvesen approves the school (§ 5-2) and its teachers, and its TEA system holds the school's approved class offer. Schools report changes to Statens vegvesen themselves (§ 5-3).
 
-A person can work at two schools and must keep one login (F-080). The old system linked an existing account rather than duplicating it, but showed a person on several rows, one per role, which the domain research flagged. Schools also need records for people who never sign in: teachers who left years ago (bulk import, #34) and people not yet invited.
+A person can work at two schools and must keep one login (F-080). Adding someone who already has an account links that account rather than duplicating it, and each person is one row, not one row per role. Schools also need records for people who never sign in: teachers who left years ago (bulk import, #34) and people not yet invited.
 
 The stack is fixed by spec 0001: one Neon Postgres database (18.6, Frankfurt), Drizzle with `pg` through Neon's PgBouncer in transaction mode, a web process and a worker, and Better Auth (from #7) with its tables in the same database. Spec 0001 left two questions to this spec: how tenancy is enforced (RLS or an application filter), and whether schools use Better Auth's organization plugin or tables of our own. A check during this design found that the only database role, `gront_lys_owner`, has `BYPASSRLS` (Neon grants it to roles created in the console), and both connection strings use it today.
 
@@ -38,8 +38,8 @@ Each rule in the model and the law or authority behind it. Checked against the c
 | Trafikkopplæringsforskriften § 5-5 (4) and § 5-6 (4), § 5-3 (4), § 5-11 (5); GDPR article 28 (3)(g) | The student register and training cards are kept five years "uavhengig av om trafikkskolen ... er avviklet", and must be available to the inspecting authority; the owner and the faglig leder must hand over what Statens vegvesen asks for. The processor's contract says what happens to the data when the service ends | A closed school opens read only for its active faglig leder, and the purge job waits until `retainedUntil(closed_at)` has passed |
 
 Notes from the Lovdata check:
-- Deviations and meeting minutes are the school's own routines (the old system has them), not a duty in trafikkopplæringsforskriften.
-- Lovdata names the register for school approvals the TSK register (§ 5-2, fourth paragraph). The name TEA, for the system that holds the approved class offer, comes from the domain research and is not in the regulation. Confirm it with Statens vegvesen before user facing text names it.
+- Deviations and meeting minutes are the school's own routines, not a duty in trafikkopplæringsforskriften.
+- Lovdata names the register for school approvals the TSK register (§ 5-2, fourth paragraph). The name TEA, for the system that holds the approved class offer, is what schools and Statens vegvesen's pages use, and is not in the regulation. Confirm it with Statens vegvesen before user facing text names it.
 - The regulation has two stale cross references today: § 6-6 letter j points to the faglig medansvarlig "etter fjerde ledd", which is now the fifth paragraph, and § 5-3 points to § 6-14 for approval of the faglig leder, which is repealed.
 
 ## Options considered
@@ -109,7 +109,7 @@ Keeping identity to the login alone follows from each school being its own contr
 |---|---|---|---|
 | Shared across schools | Login only | each school is its own controller | login plus name |
 | People without login | Allowed, login linked later | backfill of leavers, not yet invited | deactivated accounts with no password |
-| Roles per person per school | One membership, one role; teaching as a profile | fixes the domain research's duplicate rows; faglig leder and deputies teach too | a set of roles per membership |
+| Roles per person per school | One membership, one role; teaching as a profile | one row per person, not per role; faglig leder and deputies teach too | a set of roles per membership |
 | Faglig leder count | At most one `active` and at most one `invited` successor, partial unique indexes (amended 2026-09-29; it used to count both together) | the law says one; a race can't break it; a successor can be invited before the handover | app check only |
 | School context | URL path `/s/<slug>` | safe with two tabs; links keep their school | on the session |
 | URL key | Short slug, fixed after creation | readable; emailed links never break | slug with a redirect history |

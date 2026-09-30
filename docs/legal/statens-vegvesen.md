@@ -14,7 +14,7 @@ The regulations only name *Trafikkskole-, sensor- og kursarrangørregisteret (TS
 Statens vegvesen's own pages call the same system **"Trafikkskoleregisteret (TEA)"** and
 "Trafikkskoleregisteret TSK (TEA)": the login where schools register mandatory training, through ID-porten
 ([page](https://www.vegvesen.no/fag/trafikk/godkjenning-og-tilsyn-med-trafikkopplaring/trafikkskoleregisteret-tsk-tea/)).
-So "TEA" in the domain research and in the product means TSK-registeret. Cite TSK-registeret in legal text; say TEA in the UI, since that is what schools know.
+So "TEA" in the product means TSK-registeret. Cite TSK-registeret in legal text; say TEA in the UI, since that is what schools know.
 
 ## Veiledning til faglig leder
 

@@ -88,7 +88,7 @@ Grønt Lys keeps faglig leder documentation for 5 years by analogy with § 5-5 (
 
 - Training runs in four stages (trinn): tof § 7-1. Stage assessments (trinnvurdering): § 7-5, reported with a recommendation per § 7-6 (3).
 - Mandatory training needs physical attendance and every hour: § 7-4.
-- Reporting (innmelding) to TSK-registeret "senest fire dager etter at den er gjennomført": § 7-6 (1). The law says "dager", not calendar or working days; the domain research's "four calendar days" is how the old system read it.
+- Reporting (innmelding) to TSK-registeret "senest fire dager etter at den er gjennomført": § 7-6 (1). The law says "dager", not calendar or working days.
 - TEA is Statens vegvesen's name for TSK-registeret: statens-vegvesen.md.
 - The stages and courses per class (what a plan line points at, like "B · Trinn 3"): the outline in trafikkopplaeringsforskriften-kurs.md.
 
@@ -115,7 +115,7 @@ Grønt Lys keeps faglig leder documentation for 5 years by analogy with § 5-5 (
 
 ## Not in the law
 
-These come from the old system or the product, not from any regulation. Present them as choices, never as duties:
+These are product choices, not rules from any regulation. Present them as choices, never as duties:
 
 - **Hospitering.** The word appears in no regulation. The duty is guidance and control (tof § 6-6 (1) c). Observing a colleague can support it, but SVV 2009 says the faglig leder must do the guidance personally.
 - **Deviations (avvik) as cases**, severity scales, triage, meetings, follow ups, the leader deviation log. In the law, "avvik" only appears as a breach that Statens vegvesen orders corrected (tof § 5-12 (1)).
@@ -126,7 +126,7 @@ These come from the old system or the product, not from any regulation. Present 
 
 ## Known traps
 
-- The domain research's § references have been wrong before (fixed in spec 0002). Check every § here before you use it.
+- § references in the domain research have been wrong before (fixed in spec 0002). Check every § here before you use it.
 - tof § 5-3 (1) still says "godkjent i samsvar med § 6-14", but § 6-14 is repealed. The faglig leder approval rule is tlf § 5.
 - Older guidance and forum posts cite **§ 6-15** for the faglig leder's duties. Today that is **§ 6-6**, and the old "fjerde ledd" on the faglig medansvarlig is today's (5).
 - SVV 2009 lists the faglig medansvarlig classes as AM146, A1, A2 and A. Today's § 6-6 (5) adds T.

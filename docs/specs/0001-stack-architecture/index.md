@@ -131,7 +131,7 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 - Server: a Hetzner Cloud Firewall allows only ports 22, 80 and 443; SSH accepts keys only, with root password login off; `unattended-upgrades` applies security patches; Coolify is updated monthly.
 - Storage keys: separate Hetzner Object Storage credentials for the app (evidence bucket, read and write) and for backups; neither can remove Object Lock.
 - Backup key: the `age` private key lives in your password manager (the Bitwarden vault, not Secrets Manager) plus one offline copy (printed or on a USB stick). Only you hold it, and the quarterly restore test proves it still works.
-- No third party scripts, fonts or trackers load from anywhere else (matches the original's clean baseline).
+- No third party scripts, fonts or trackers load from anywhere else.
 - Sentry: `sendDefaultPii` off, request bodies and form fields scrubbed before sending, session replay off.
 - Logs never include request bodies or free text fields.
 

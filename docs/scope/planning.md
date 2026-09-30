@@ -34,7 +34,7 @@ Peer observation as a case type (F-044, F-045, F-046): a short planning form, th
 ## Next
 
 ### 39. Hospitering frequency rules and categories
-Minimum frequency rules per category or teacher, and purpose categories (F-041, F-042, F-043), moved to a settings page instead of sitting above the case list. Breaches show in the inbox.
+Minimum frequency rules per category or teacher, and purpose categories (F-041, F-042, F-043), kept on a settings page. Breaches show in the inbox.
 **Done when:** the faglig leder can set a minimum interval, and a teacher who passes it gets an inbox item; categories can be added or hidden.
 - [ ] Build it: `/develop hospitering frequency rules and categories`
 

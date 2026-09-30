@@ -448,5 +448,5 @@ For the first amendment:
 - [ ] #13 (audit log): log the platform's withdrawal or relinking of an invite a leader made, with the invite's former `invited_by_member_id`, and log a handover's withdrawn invite with the handover.
 - [ ] #11 (email): decide whether a person whose leader invite was withdrawn (by a handover, the platform or the active leader) is told.
 - [ ] #10 (provisioning): the platform takes `lockLeaderContext` on its connection before it invites, withdraws or relinks a leader invite.
-- [ ] Confirm with Statens vegvesen what the system holding the approved class offer is called. Lovdata names the TSK register for approvals; "TEA" comes from the domain research.
+- [ ] Confirm with Statens vegvesen what the system holding the approved class offer is called. Lovdata names the TSK register for approvals; "TEA" is what schools call it.
 - [ ] Verify on Neon while building task 3: an SQL created role authenticates through the pooled endpoint, and the `test` branch keeps the role passwords. If pooled auth fails, stop and come back to `/architect`. Roles created in the Neon console get `BYPASSRLS` (checked: `gront_lys_owner` has it), so they are not a drop in fallback.
