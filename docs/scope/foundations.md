@@ -65,7 +65,7 @@ spec [0003](../specs/0003-case-model/index.md) · code in `packages/core/src/cas
 - [x] Test it: `/test one case model`
 - [x] Review it (fresh model): `/check review one case model`, [findings](../reviews/2026-09-30-feat-case-model.md)
 
-### 5. Permission model · in-progress · GA
+### 5. Permission model · done · GA
 Who can see and do what: four roles, deputy lead scope per area (MC, AM146, Traktor), per case visibility (standard or extended team), per section edit rights (hospitering voices), sensitive items hidden from office staff, and facts shared one by one with an affected teacher. Rules as data or in code is the call to make.
 **Done when:** every read and write goes through one check, the role table in the domain research's `data-and-roles.md` is expressible, and a denied action never leaks the existence of a hidden case.
 spec [0004](../specs/0004-permission-model/index.md) · code in `packages/core/src/access/`, `packages/db/src/`, `packages/db/migrations/`, `apps/web/src/features/access/`
@@ -79,7 +79,7 @@ spec [0004](../specs/0004-permission-model/index.md) · code in `packages/core/s
 - [x] Verify it: `/check verify permission model`
 - [x] Test it: `/test permission model`
 - [x] Review it (fresh model): `/check review permission model`, [findings](../reviews/2026-09-30-feat-permission-model.md)
-- [ ] Document it: `/document permission model`
+- [x] Document it: `/document permission model`
 
 ### 6. Design system & UI foundation · needs a decision
 Visual language, layout, and base components for a calm, trustworthy tool: plain bokmål labels (no role codes or spec IDs in the UI), strings in one place, sections with one save each instead of giant pages, empty states that lead somewhere, and layouts that work on a phone.
