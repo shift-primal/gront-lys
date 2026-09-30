@@ -17,7 +17,7 @@ A search field in the header and Ctrl+K anywhere (F-086): find people, cases by 
 - [ ] Design it (spec): `/architect search and command palette`
 
 ### 27. Link related cases
-Replace typing numeric IDs with a search picker (F-082). Links show both ways, and every case gets a small "related" panel. Creating a case from another case links them on its own.
+Link cases with a search picker (F-082). Links show both ways, and every case gets a small "related" panel. Creating a case from another case links them on its own.
 **Done when:** a user can link a follow up to a meeting by searching its title; both cases show the link; no empty "Møte -" placeholders appear.
 - [ ] Build it: `/develop link related cases`
 
@@ -29,7 +29,7 @@ The background jobs that keep deadlines honest: overdue follow ups and plan line
 - [ ] Design it (spec): `/architect scheduled checks`
 
 ### 29. One inbox, full · needs a decision
-The inbox thickened to every source (F-085): compliance gaps, deadlines, new reports, and cases waiting on me, ranked, each with its reason and one main action. Snooze, hand to a deputy lead, and an "upcoming" section. Repeated alerts update one item instead of stacking. The readiness summary sits on top. Replaces the old dashboard, agenda, work list, and new items panel.
+The inbox thickened to every source (F-085): compliance gaps, deadlines, new reports, and cases waiting on me, ranked, each with its reason and one main action. Snooze, hand to a deputy lead, and an "upcoming" section. Repeated alerts update one item instead of stacking. The readiness summary sits on top. One place instead of a separate dashboard, agenda, work list and new items panel.
 **Done when:** every source feeds the inbox; counts match the items shown; nothing old tops the list without a reason; snoozed items return on time; a deputy lead's inbox shows only their area.
 - [ ] Design it (spec): `/architect one inbox, full`
 

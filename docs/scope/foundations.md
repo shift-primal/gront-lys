@@ -67,7 +67,7 @@ spec [0003](../specs/0003-case-model/index.md) · code in `packages/core/src/cas
 
 ### 5. Permission model · done · GA
 Who can see and do what: four roles, deputy lead scope per area (MC, AM146, Traktor), per case visibility (standard or extended team), per section edit rights (hospitering voices), sensitive items hidden from office staff, and facts shared one by one with an affected teacher. Rules as data or in code is the call to make.
-**Done when:** every read and write goes through one check, the role table in the domain research's `data-and-roles.md` is expressible, and a denied action never leaks the existence of a hidden case.
+**Done when:** every read and write goes through one check, the role table in `docs/domain-research/roles-and-data.md` is expressible, and a denied action never leaks the existence of a hidden case.
 spec [0004](../specs/0004-permission-model/index.md) · code in `packages/core/src/access/`, `packages/db/src/`, `packages/db/migrations/`, `apps/web/src/features/access/`
 - [x] Design it (spec): `/architect permission model`
 - [x] Build it: `/develop permission model`

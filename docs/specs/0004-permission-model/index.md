@@ -35,7 +35,7 @@ Who may see a case is decided by the database itself: one SQL function behind ro
 - **AC-14**: `readCase` returns a `CaseView` (plus `nextAfterEventId`; a page counts only events the actor may read): the case row with its audience and area, the readable sections, the readable people, the readable events with masked actors, and `allowed`. The `stale` answer of `updateCase` carries the same view of the current case and of the events since, never raw rows. No helper that server functions call returns a raw `CaseState` or raw events.
 - **AC-15**: `CaseView.allowed` lists every case action key that `can` allows the actor right now (no write in a `read_only` school), computed by the same function, so the UI offers exactly the actions that would succeed.
 - **AC-16**: `deputy_area_assignment` exists as designed: a `schoolTable` with forced RLS, the open school rules, and a composite FK to `member`. A second current holder of the same area in a school is rejected (`deputy_area_one_current`). The app role has no DELETE on it. The catalog guard passes, and it fails when a case table loses its `_app_visible` policies.
-- **AC-17**: A test in `packages/core/tests/access/` encodes every row of the domain research's role table (`docs/domain-research/roles-and-data.md`) with fixture case types (meeting, hospitering, TEA deviation, office report) and the school action keys, and each answer matches the table. Rows marked "not stated" follow this spec's defaults, and the test names each one.
+- **AC-17**: A test in `packages/core/tests/access/` encodes every row of the role table (`docs/domain-research/roles-and-data.md`) with fixture case types (meeting, hospitering, TEA deviation, office report) and the school action keys, and each answer matches the table. Rows the table leaves open follow this spec's defaults, and the test names each one.
 
 ## Decision
 
@@ -196,19 +196,19 @@ Order inside `updateCase` (extends 0003's): replay check, `read_only` for a clos
 
 | Key | Roles | Source |
 |---|---|---|
-| `case.list`, `case.read`, `case.create`, `case.update` | all four (RLS filters the rows; `can` in the case helpers decides the rest) | domain research:dashboard; the case server functions need a school key too |
-| `report.generate` | `faglig_leder`, `deputy_lead` | domain research:generate reports |
-| `authorisation.confirm` | `faglig_leder` | domain research:confirm class authorisations |
-| `deputyArea.assign` | `faglig_leder` | domain research:set deputy leads |
-| `member.invite` | `faglig_leder` | domain research:add teachers and office staff |
-| `member.resetAccess` | `faglig_leder` | domain research:reset passwords and two factor |
+| `case.list`, `case.read`, `case.create`, `case.update` | all four (RLS filters the rows; `can` in the case helpers decides the rest) | domain research: dashboard; the case server functions need a school key too |
+| `report.generate` | `faglig_leder`, `deputy_lead` | domain research: generate reports |
+| `authorisation.confirm` | `faglig_leder` | domain research: confirm class authorisations |
+| `deputyArea.assign` | `faglig_leder` | domain research: set deputy leads |
+| `member.invite` | `faglig_leder` | domain research: add teachers and office staff |
+| `member.resetAccess` | `faglig_leder` | domain research: reset passwords and two factor |
 | `member.changeRole`, `member.deactivate`, `member.reactivate`, `member.handover`, `member.withdrawInvite` | `faglig_leder` | 0002 left these to #5 |
-| `teacher.viewCard` | `faglig_leder`; self for `teacher`, `deputy_lead` | domain research:"Fullt innsyn" and "Eget lærerkort" |
+| `teacher.viewCard` | `faglig_leder`; self for `teacher`, `deputy_lead` | domain research: full access, own card only |
 | `teacher.viewHealth` | `faglig_leder`; self for any role | 0002: `teacher_health` kept apart to be granted or hidden whole |
 | `school.editInfo` | `faglig_leder` | tof § 6-6 (1) h, the contact towards Statens vegvesen |
-| `personalData.manage` | `faglig_leder` | domain research:personal data access and deletion |
-| `auditLog.read` | `faglig_leder` | domain research:support sessions shown in the audit log |
-| `feedback.read` | `faglig_leder` | domain research:student feedback, only them |
+| `personalData.manage` | `faglig_leder` | domain research: personal data access and deletion |
+| `auditLog.read` | `faglig_leder` | domain research: support sessions shown in the audit log |
+| `feedback.read` | `faglig_leder` | domain research: student feedback, only them |
 
 With no active faglig leder in a school, nobody inside it may run these; the platform invites a new leader (0002 AC-20).
 

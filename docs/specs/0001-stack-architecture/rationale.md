@@ -6,7 +6,7 @@ The decision record for [index.md](index.md). `/develop` builds from `index.md`;
 
 > ⚠️ Premise note: the chosen hosting puts the web app, the worker, the Coolify control panel, Umami and pull request previews on one server. For a product whose whole promise is trustworthy legal records, that server is a single point of failure. It does not risk the data (Postgres lives at Neon, files in locked object storage), but it does mean downtime until the server is rebuilt, and you are the only person who can rebuild it. With no uptime promise to schools and a solo builder, this is an acceptable trade today, provided the rebuild is written down and rehearsed (see Follow-up in `index.md`). Revisit it when the first paying schools depend on the app daily; the managed Azure setup (Option 2) is the ready alternative.
 
-Faglig leder is a new SaaS for Norwegian driving schools. It is a compliance cockpit built around one inbox, one case model and one compliance status (see `docs/domain-research/index.md` and `docs/scope/index.md`). Many schools share one installation. Four roles log in from the first release. The records are legal evidence for the inspection authority, so they must be append only, safe from silent overwrites, and exportable as archived PDFs that can later be shown to be unchanged.
+Faglig leder is a new SaaS for Norwegian driving schools: a compliance cockpit built around one inbox, one case model and one compliance status (see `docs/domain-research/index.md` and `docs/scope/index.md`). Many schools share one installation. Four roles log in from the first release. The records are legal evidence for the inspection authority, so they must be append only, safe from silent overwrites, and exportable as archived PDFs that can later be shown to be unchanged.
 
 The forces on the stack come straight from the scope. You are a solo builder with no deadline, so every extra service and every server you operate is time taken from features. You stated a preference for as few separate services as possible, and then, after seeing the cost of a managed cloud, that low running cost matters more. GDPR applies by design: students are pseudonymous, health data is guarded, you act as data processor for each school, and personal data must stay in Norway or the EU. The product must meet WCAG 2.1 AA, work at 390 px wide, keep every string in one place (bokmål now, more languages later), and send no tracking cookies. The first release needs live inbox updates, scheduled checks (deadlines, the four day TSK rule, leader deviations, digests), transactional email, two factor login with step up confirmation, bulk import, and archived PDFs.
 
@@ -101,7 +101,7 @@ Choices I made without asking, with the runner up:
 
 **Project sources** (verifiable, in this repo or your tools):
 - `docs/scope/index.md` and `docs/scope/foundations.md`: product decisions, build approach, feature #1 intent
-- `docs/domain-research/index.md`: observed tech of the original, non functional signals, open questions for `/architect`
+- `docs/domain-research/index.md`: the domain, the feature catalogue, open questions for `/architect`
 - Neon account region list and Neon docs, read through the connected Neon MCP server on 2026-09-25
 - The installed skills listed under Implementation skills in `index.md`
 - `docs/runbooks/secrets-manager.md`, `.env.schema` and the `db:rotate`, `secrets:github` and `secrets:coolify` scripts: the Secrets Manager layout as built

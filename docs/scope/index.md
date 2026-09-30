@@ -1,8 +1,8 @@
 # Scope: Faglig leder (new version)
 
-A compliance cockpit for the faglig leder at a Norwegian driving school, sold as a SaaS to many schools. It keeps the legal backbone of the domain (annual guidance and control plan, hospitering, confirmed class authorisations, deviations with the four day rule, fixed routine attestations, archived PDF evidence) but organises everything around one inbox, one case model, and one compliance status. Teachers, deputy leads, and office staff log in too and write their own part.
+A compliance cockpit for the faglig leder at a Norwegian driving school, sold as a SaaS to many schools. It covers what the law asks of the faglig leder (the annual guidance and control plan and its documentation, confirmed class authorisations, reporting mandatory training within four days) and the school's own quality routines (hospitering, deviations, fixed routine attestations, archived PDF evidence), and organises everything around one inbox, one case model, and one compliance status. Teachers, deputy leads, and office staff log in too and write their own part.
 
-**Brief:** [docs/domain-research/index.md](../domain-research/index.md). Feature IDs like F-085 point into the domain research.
+**Domain research:** [docs/domain-research/index.md](../domain-research/index.md). Feature IDs like F-085 point into it.
 **Build approach:** Tracer Bullet (one thin, real thread through every layer first, then thicken it one strand at a time).
 **Workflow:** Beta (after `/develop`: `/check verify`, then `/test`). Features tagged `· GA` also get a fresh model `/check review` and `/document`. `/architect` is the recommended first stop for a feature with a real decision, but skippable when you already know the build.
 
@@ -105,7 +105,7 @@ Kept so the plan stays honest. Enroll one with `/scope <feature>` when it is tim
 - **Sick leave periods** (F-036)
 - **Teacher history timeline** (F-037)
 - **Backup and restore** (F-066): server side encrypted backups vs local download · needs a decision
-- **Fagassistent** (F-074): source based assistant over regulations · needs a decision
+- **Source based assistant** (F-074): source based assistant over regulations · needs a decision
 - **Time limited read access for inspectors** (F-091) · needs a decision · GA
 - **Support session for the system admin**: you enter a school to help, and it shows in its audit log · needs a decision · GA
 - **Billing and plans**: subscriptions once schools sign up on their own · needs a decision · GA

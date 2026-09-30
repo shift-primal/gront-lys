@@ -4,9 +4,9 @@ Back to [the build spec](index.md).
 
 ## Context
 
-The old system has seven kinds of case (follow ups, general deviations, TEA deviations, office reports, meetings, hospitering, vehicle actions), each with its own status words, three severity scales between them, a legacy status still shown to users, and a dashboard tile ("0 high or critical") that is wrong because it cannot count across the scales (F-087, F-008). Every later slice of the new product (the inbox #8 and #29, search #26, links #27, reports #33, and each case type from #19 to #25 and #41) reads cases. Whatever shape they share has to be settled before the first one is built, or each type grows its own again.
+The domain has seven kinds of case (follow ups, general deviations, TEA deviations, office reports, meetings, hospitering, vehicle actions). If each had its own status words and severity scale, they would drift apart, and any count across them ("how many are high or critical?") would be wrong because it cannot compare the scales (F-087, F-008). Every later slice of the new product (the inbox #8 and #29, search #26, links #27, reports #33, and each case type from #19 to #25 and #41) reads cases. Whatever shape they share has to be settled before the first one is built, or each type grows its own again.
 
-The record must be trustworthy. The faglig leder's guidance and control "skal dokumenteres skriftlig" (tof § 6-6 (2)), and an inspector judges that documentation by whether it could have been changed after the fact. The old system keeps an append only history per case and asks for a reason when a deadline moves or a case reopens (F-083). It also carries hidden `expected_updated_at` and `submission_token` fields to stop silent overwrites and double submits, though its conflict message was never seen (F-084). The new version keeps both promises and must make them hold even if a later piece of code gets them wrong.
+The record must be trustworthy. The faglig leder's guidance and control "skal dokumenteres skriftlig" (tof § 6-6 (2)), and an inspector judges that documentation by whether it could have been changed after the fact. So the history of each case is append only, and a moved deadline or a reopened case needs a reason (F-083). Two people must not silently overwrite each other, and a double submit must not create two records (F-084). Grønt Lys keeps both promises and must make them hold even if a later piece of code gets them wrong.
 
 The same record holds personal data. Teachers are named in cases; students must stay pseudonymous; people type health details and names into free text despite the warnings on every field. GDPR asks for minimisation (art. 5 (1) (c)), privacy by design (art. 25), special care with health data (art. 9), and correction and erasure rights (art. 16, art. 17), limited where the school has a legal duty to keep the record (art. 17 (3) (b)). A strictly append only timeline collides with erasure when the thing to erase is a mistake.
 
@@ -31,7 +31,7 @@ The forces on the build: a solo builder, no deadline, schools with 5 to 30 peopl
 
 ### Option 2: One table per case type
 
-Each type gets its own table with its own columns and status column (the old system's shape, made cleaner), plus a shared timeline table keyed by type and id.
+Each type gets its own table with its own columns and status column (the shape each type would have on its own), plus a shared timeline table keyed by type and id.
 
 **Pros**:
 - Every field is a real column with real constraints and indexes.
@@ -39,7 +39,7 @@ Each type gets its own table with its own columns and status column (the old sys
 
 **Cons**:
 - Every cross type read (the inbox, search, "high or critical", reports) is a `UNION` over all tables, rewritten each time a type is added.
-- Shared rules (stages, severity, reasons, freeze, conflicts) are copied per table and drift, which is exactly the old system's failure.
+- Shared rules (stages, severity, reasons, freeze, conflicts) are copied per table and drift, which is exactly the problem F-087 exists to prevent.
 - A timeline keyed by `(type, id)` cannot have a real foreign key to its case.
 
 ### Option 3: Spine table plus a typed detail table per type
@@ -70,7 +70,7 @@ The timeline is the only stored truth; the case's current state is rebuilt from 
 
 ## Rationale
 
-Option 1 fits the forces best. The whole point of F-087 is that cross type reads are simple and rules are shared; option 2 recreates the old system's seven vocabularies by design, and option 4 trades that simplicity for projection machinery a solo builder would operate forever, with redaction fighting replay. Between 1 and 3, the deciding force is where type specific content actually sits: in sections written by different people (the observer's observation, the teacher's reflection, the leader's note, minutes), with different visibility, saved one section at a time. Option 3 gives those fields columns but no section boundary, so per section saving and hiding would need a second mechanism on top. Option 1 makes the section the unit, which is what #5 and #6 need. Its real cost, no constraints on JSON fields, is contained by one rule: anything the inbox, a list or a check filters on goes on the spine through `/architect`, never inside a section.
+Option 1 fits the forces best. The whole point of F-087 is that cross type reads are simple and rules are shared; option 2 brings back seven separate vocabularies by design, and option 4 trades that simplicity for projection machinery a solo builder would operate forever, with redaction fighting replay. Between 1 and 3, the deciding force is where type specific content actually sits: in sections written by different people (the observer's observation, the teacher's reflection, the leader's note, minutes), with different visibility, saved one section at a time. Option 3 gives those fields columns but no section boundary, so per section saving and hiding would need a second mechanism on top. Option 1 makes the section the unit, which is what #5 and #6 need. Its real cost, no constraints on JSON fields, is contained by one rule: anything the inbox, a list or a check filters on goes on the spine through `/architect`, never inside a section.
 
 The timeline is one table rather than history per section because an inspector reads a case as one story, and because the append only guarantee is easiest to prove on one table: one trigger, one grant set, one catalog rule. Making it bind the owner too (like `school_closed_is_final` in 0002) means a careless migration or a dev tool session cannot quietly rewrite evidence; the cost is that a deliberate fix needs a reviewed migration, which is the right friction. Redaction is the single exception because GDPR does not allow the alternative: correction entries alone would keep mistyped health data forever, and "delete the row" would break the record. Blanking the text and keeping a visible marker satisfies both the documentation duty (tof § 6-6 (2)) and art. 17 as limited by art. 17 (3) (b).
 
@@ -104,4 +104,4 @@ Some calls were left for the builder, each with its runner up:
 | Redaction of mistyped health data or names | GDPR art. 9, art. 17 (1) (d) (unlawful processing), limited by art. 17 (3) (b) | law |
 | Correction entries and section saves as rectification | GDPR art. 16 | law |
 | Cases kept until the school purge | follows spec 0002's five year floor (tof § 5-5 (4), § 5-6 (4)) until #44 decides more | product choice resting on 0002 |
-| Reasons for moved deadlines, reopen, cancel | the old system's rule (F-083), which makes the record explainable to an inspector | product choice |
+| Reasons for moved deadlines, reopen, cancel | makes the record explainable to an inspector (F-083) | product choice |

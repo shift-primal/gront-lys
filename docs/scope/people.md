@@ -20,7 +20,7 @@ Record and confirm each teacher's class authorisations (F-032): what was shown, 
 - [ ] Design it (spec): `/architect class authorisations and deputy areas`
 
 ### 18. Compliance readiness board · needs a decision · GA
-One computation of whether the school is lawfully set up (F-088), replacing the school check (F-007) and the coverage table: offered classes, faglig leder and deputy cover, confirmed authorisations, TEA confirmation, recertifications, health certificates, first aid, routines, and unreported changes. A grid of classes and people in green, yellow, or red, where every red cell links to the exact fix. A summary sits on top of the inbox.
+One computation of whether the school is lawfully set up (F-088), covering the school check (F-007) and class coverage (F-071): offered classes, faglig leder and deputy cover, confirmed authorisations, TEA confirmation, recertifications, health certificates, first aid, routines, and unreported changes. A grid of classes and people in green, yellow, or red, where every red cell links to the exact fix. A summary sits on top of the inbox.
 **Done when:** the board and the inbox summary always agree; each red cell names the rule it breaks and opens the field that fixes it; fixing it turns the cell green without a reload of the whole board.
 - [ ] Design it (spec): `/architect compliance readiness board`
 
