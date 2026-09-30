@@ -16,6 +16,7 @@ import {
   changeStep,
   createCase,
   redact,
+  removePerson,
   saveSection,
   shareEntry,
 } from '@gront-lys/core/cases'
@@ -757,5 +758,138 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
       sqlState(tx.execute(sql`delete from deputy_area_assignment`)),
     )
     expect(deleted).toEqual({ ok: true, value: '42501' })
+  })
+  // The same context `withSchool` sets, by hand, so a member it would refuse can be asked too.
+  async function visibleAs(
+    userId: string | undefined,
+    ids: readonly string[],
+    system = false,
+  ): Promise<string[]> {
+    return dbs.app.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select set_config('app.user_id', ${userId ?? ''}, true), set_config('app.school_id', ${a.id}, true), set_config('app.actor', ${system ? 'system' : ''}, true)`,
+      )
+      const { rows } = await tx.execute<{ id: string }>(
+        sql`select id from case_file where id = any(${sql.raw(`array[${ids.map((id) => `'${id}'::uuid`).join(', ')}]`)}) order by number`,
+      )
+      return rows.map((r) => r.id)
+    })
+  }
+
+  it('shows each role exactly the cases the audience table gives it (AC-3, AC-4, AC-6)', async () => {
+    const restrictedA = await newCase('leader', {
+      classCode: 'A',
+      audience: 'restricted',
+    })
+    const standardA = await newCase('leader', { classCode: 'A' })
+    const teamB = await newCase('leader', { classCode: 'B', audience: 'team' })
+    const ownedB = await newCase('leader', {
+      classCode: 'B',
+      ownerMemberId: member('outsider'),
+    })
+    const noClass = await newCase('leader')
+    await act(
+      'leader',
+      noClass,
+      { key: 'addPerson' },
+      add(member('affected'), 'affected'),
+    )
+    const all = [restrictedA, standardA, teamB, ownedB, noClass]
+    const gone = await fx.user()
+    await fx.member({
+      schoolId: a.id,
+      userId: gone,
+      role: 'faglig_leder',
+      status: 'deactivated',
+    })
+
+    expect(await visibleAs(user('leader'), all)).toEqual(all)
+    expect(await visibleAs(user('deputy'), all)).toEqual([standardA, teamB])
+    expect(await visibleAs(user('affected'), all)).toEqual([teamB, noClass])
+    expect(await visibleAs(user('outsider'), all)).toEqual([teamB, ownedB])
+    expect(await visibleAs(user('office'), all)).toEqual([])
+    expect(await visibleAs(gone, all)).toEqual([])
+    expect(await visibleAs(undefined, all)).toEqual([])
+    expect(await visibleAs(undefined, all, true)).toEqual(all)
+    expect(
+      await inA('deputy', async (_tx, scope) => scope.deputyAreas),
+    ).toEqual({
+      ok: true,
+      value: ['mc'],
+    })
+  })
+
+  it('refuses in the database a raw update by the deputy that would hide a case from them (AC-7, AC-9)', async () => {
+    const caseId = await newCase('reporter', { classCode: 'A' })
+    const raw = (set: ReturnType<typeof sql>) =>
+      inA('deputy', (tx) =>
+        sqlState(
+          tx.execute(sql`update case_file set ${set} where id = ${caseId}`),
+        ),
+      )
+    expect(await raw(sql`class_code = 'B'`)).toEqual({
+      ok: true,
+      value: '42501',
+    })
+    expect(await raw(sql`audience = 'restricted'`)).toEqual({
+      ok: true,
+      value: '42501',
+    })
+    const moved = await inA('deputy', (tx) =>
+      tx.execute(
+        sql`update case_file set class_code = 'A1' where id = ${caseId}`,
+      ),
+    )
+    expect(moved.ok && moved.value.rowCount).toBe(1)
+  })
+
+  it('keeps someone removed from the case masked (AC-13)', async () => {
+    const caseId = await newCase('reporter')
+    await act(
+      'leader',
+      caseId,
+      { key: 'addPerson' },
+      add(member('affected'), 'affected'),
+    )
+    await act(
+      'leader',
+      caseId,
+      { key: 'addPerson' },
+      add(member('outsider'), 'affected'),
+    )
+    await act('leader', caseId, { key: 'removePerson' }, (s, c) =>
+      removePerson(s, { memberId: member('outsider'), role: 'affected' }, c),
+    )
+    const facts = await inA('leader', (tx) => loadAccessFacts(tx, { caseId }))
+    expect(facts.ok && [...facts.value.everPersonIds].sort()).toEqual(
+      [member('reporter'), member('affected'), member('outsider')].sort(),
+    )
+    const affected = await view('affected', caseId)
+    expect(affected.events.map((e) => e.kind)).toEqual([
+      'created',
+      'person_added',
+    ])
+    expect(affected.events[0]?.actor).toEqual({ kind: 'masked' })
+  })
+
+  it('writes nothing for a change to the same audience (AC-9)', async () => {
+    const caseId = await newCase('reporter')
+    const same = await act(
+      'leader',
+      caseId,
+      { key: 'changeAudience', toAudience: 'standard' },
+      (s, c) =>
+        changeAudience(
+          s,
+          { expectedVersion: s.case.version, audience: 'standard' },
+          c,
+        ),
+    )
+    expect(answer(same)).toBe('ok')
+    const { rows } = await dbs.owner.query(
+      'select version, (select count(*)::int from case_event where case_id = $1) as events from case_file where id = $1',
+      [caseId],
+    )
+    expect(rows).toEqual([{ version: 1, events: 1 }])
   })
 })

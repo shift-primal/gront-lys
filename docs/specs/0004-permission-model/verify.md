@@ -15,7 +15,7 @@ _Steps derived from spec 0004 acceptance criteria and its Value sourcing table. 
 - [x] `deputy_area_assignment` has forced RLS, the touch trigger, `deputy_area_one_current` (partial unique on `ended_on is null`) and the current member index; the app role has SELECT, INSERT and `UPDATE (ended_on)`, no DELETE; the platform role has nothing → AC-16
 - [x] The catalog guard is clean; dropping `case_person_app_visible_select` makes it report `no restrictive policy case_person_app_visible_select`, and granting the function to PUBLIC makes the definer rule report it (inside a rolled back transaction) → AC-16
 
-## Visibility (queries as `gront_lys_app` with the context set by hand)
+## Visibility (queries as `gront_lys_app` with the context set by hand; locked in by `shows each role exactly the cases the audience table gives it`)
 Five cases in one school: `restricted` class A, `standard` class A, `team` class B, `standard` class B owned by a teacher, `standard` with no class and a teacher on it as `affected`; an MC deputy with a current assignment.
 - [x] Faglig leder sees all five → AC-3
 - [x] MC deputy sees `standard` A and `team` B; not `restricted` A, not `standard` B, not the case with no class → AC-3, AC-6
@@ -29,7 +29,7 @@ Five cases in one school: `restricted` class A, `standard` class A, `team` class
 - [x] A hidden case and a random uuid both give `not_found` from `readCase`, `updateCase` and `redactEvent`; raw select, count, list and update on the app role see and change zero rows; the owner still sees the title unchanged → AC-5
 - [x] A school job sees a `restricted` case of its school and not another school's → AC-4
 - [x] The affected teacher reads the spine, the shared fact and themselves, with the reporter masked; the reporter reads the description, no facts or notes; the MC deputy gets `not_found` on class B → AC-10, AC-12, AC-13
-- [x] A reporter removed from the case, or anyone once added, stays in `everPersonIds` and stays masked (one off check, not yet a permanent test) → AC-13
+- [x] A reporter removed from the case, or anyone once added, stays in `everPersonIds` and stays masked → AC-13
 - [x] MC deputy: cancels a `standard` class A case, moves A → A1, gets `forbidden` for A → B; on a `restricted` case only once on it, and then `forbidden` on cancel; after `ended_on` is set, `scope.deputyAreas` is `[]` and the case is `not_found` → AC-6, AC-7
 - [x] A teacher who owns a case moves the step and the due date, gets `forbidden` on severity and cancel; declaring `due` while changing severity gives `forbidden` (`canChange`); adding a fact with `share: true` gives `forbidden` → AC-7, AC-12
 - [x] Office creates a deviation; a teacher creates `restricted`, gets `forbidden` for `team`, and that refusal takes no number; the faglig leder's `team` create records `audience: 'team'` on the `created` event → AC-8
@@ -84,5 +84,5 @@ Five cases in one school: `restricted` class A, `standard` class A, `team` class
 - AC-17: `packages/core/tests/access/role-table.test.ts` (every row of the role table)
 
 ## Found while verifying
-- Masking of someone removed from the case is right, but only checked once by hand. `/test` should make it a permanent integration test.
+- Masking of someone removed from the case was only checked by hand; `/test` locked it in (`keeps someone removed from the case masked`).
 - The case with no class correctly has no area; the deputy sees it only as owner or person.

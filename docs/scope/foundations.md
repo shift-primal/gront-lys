@@ -77,7 +77,7 @@ spec [0004](../specs/0004-permission-model/index.md) · code in `packages/core/s
   - [x] Reading and sharing: `caseView`, masking, `shareEntry`, `allowed` (AC-10, AC-11, AC-12, AC-13, AC-14, AC-15)
   - [x] School matrix, `schoolHandler` and the guards, the role table test (AC-1, AC-2, AC-5, AC-16, AC-17)
 - [x] Verify it: `/check verify permission model`
-- [ ] Test it: `/test permission model`
+- [x] Test it: `/test permission model`
 - [ ] Review it (fresh model): `/check review permission model`
 - [ ] Document it: `/document permission model`
 
