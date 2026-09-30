@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
-const repo = 'shift-primal/gront-lys'
+const repo = 'shift-primal/gront-lys-app'
 
 const names = readFileSync(new URL('.env.schema', import.meta.url), 'utf8')
   .split('\n')
