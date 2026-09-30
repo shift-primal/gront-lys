@@ -48,18 +48,18 @@ SENTRY_DSN=<Sentry EU DSN, ingest.de.sentry.io>
 LOG_LEVEL=info
 ```
 
-Keep these in the Bitwarden item `gront-lys.neon.prod` (`APP_ENV`, `APP_URL`, `LOG_LEVEL`, `db.app`, `db.platform`, `db.owner`, `sentry.dsn`) and push them with the Coolify CLI instead of typing them in. One time: install `coolify`, make an API token (Keys & Tokens, permissions read, read:sensitive, write, deploy), store it in the Bitwarden item `gront-lys.coolify.cli` → `token`, then:
+Keep these in the Secrets Manager project `gront-lys`, each key prefixed `PROD_` ([the Secrets Manager runbook](secrets-manager.md)), and push them with the Coolify CLI instead of typing them in. One time: install `coolify`, make an API token (Keys & Tokens, permissions read, read:sensitive, write, deploy), store it in `gront-lys` as `COOLIFY_CLI_TOKEN`, then:
 
 ```bash
-coolify context add -d gront-lys https://admin.haugestol.com "$(bw get item gront-lys.coolify.cli | jq -r '.fields[] | select(.name=="token") | .value')"
-pnpm secrets:coolify   # syncs both apps from Bitwarden and redeploys them
+coolify context add -d gront-lys https://admin.haugestol.com "$(BWS_ACCESS_TOKEN="$(secret-tool lookup service bws account gront-lys)" bws secret list -o json | jq -r '.[] | select(.key=="COOLIFY_CLI_TOKEN") | .value')"
+pnpm secrets:coolify   # syncs both apps from Secrets Manager and redeploys them
 ```
 
 A missing or wrong value stops the app at boot with `Invalid environment:` in its log. The two app role passwords come from [the database roles runbook](database-roles.md).
 
 ## 5. GitHub Actions secrets
 
-Store the values in Bitwarden first: the deploy token from step 2 in `gront-lys.ci` → `coolify.token`, each app's Webhooks → deploy URL in `coolify.webhook.web` and `coolify.webhook.worker`. Then push all secrets from Bitwarden (the map is `scripts/github-secrets/.env.schema`):
+Store the values in the Secrets Manager project `gront-lys` first: the deploy token from step 2 as `COOLIFY_TOKEN`, each app's Webhooks → deploy URL as `COOLIFY_WEBHOOK_WEB` and `COOLIFY_WEBHOOK_WORKER`. Then push all secrets from Secrets Manager (the map is `scripts/github-secrets/.env.schema`):
 
 ```bash
 pnpm secrets:github

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rotate the gront_lys_app and gront_lys_platform passwords on one Neon branch
-# and save all three connection strings in Bitwarden, then push the copies:
+# and save all three connection strings in Bitwarden Secrets Manager, then push the copies:
 # GitHub for test and prod, Coolify for prod. See docs/runbooks/database-roles.md.
 #
 #   pnpm db:rotate test|dev|prod
@@ -8,40 +8,37 @@ set -euo pipefail
 
 branch="${1:-}"
 case "$branch" in
-test | dev)
-  item="gront-lys.neon.$branch"
-  f_app=app f_platform=platform f_owner=owner
-  ;;
-prod)
-  item="gront-lys.neon.prod"
-  f_app=db.app f_platform=db.platform f_owner=db.owner
-  ;;
+test | dev | prod) ;;
 *)
   echo "usage: pnpm db:rotate test|dev|prod" >&2
   exit 1
   ;;
 esac
 
-for tool in bw bw-session jq psql openssl; do
+project="gront-lys"
+prefix="${branch^^}_"
+
+for tool in bws secret-tool jq psql openssl; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 
 export PGSSLROOTCERT=system
 query='sslmode=verify-full&channel_binding=require'
 
-BW_SESSION="$(bw-session)"
-export BW_SESSION
-bw sync >/dev/null
+BWS_ACCESS_TOKEN="$(secret-tool lookup service bws account gront-lys || true)"
+[ -n "$BWS_ACCESS_TOKEN" ] || { echo "No gront-lys token in the keyring; see docs/runbooks/secrets-manager.md" >&2; exit 1; }
+export BWS_ACCESS_TOKEN
 
-id="$(bw list items --search "$item" | jq -r --arg n "$item" '[.[] | select(.name == $n)] | if length == 1 then .[0].id else empty end')"
-[ -n "$id" ] || { echo "Need exactly one Bitwarden item named $item" >&2; exit 1; }
+project_id="$(bws project list -o json | jq -r --arg n "$project" '[.[] | select(.name == $n)] | if length == 1 then .[0].id else empty end')"
+[ -n "$project_id" ] || { echo "Need exactly one Secrets Manager project named $project" >&2; exit 1; }
+secrets="$(bws secret list "$project_id" -o json)"
 
-field() { bw get item "$id" | jq -r --arg f "$1" '.fields[]? | select(.name == $f) | .value'; }
+secret() { jq -r --arg k "$prefix$1" --arg f "$2" '[.[] | select(.key == $k)] | if length == 1 then .[0][$f] else empty end' <<<"$secrets"; }
 
 # The saved owner string gives the host and database; only passwords change.
-owner_saved="$(field "$f_owner")"
+owner_saved="$(secret DATABASE_URL_UNPOOLED value)"
 if [[ ! "$owner_saved" =~ ^postgres(ql)?://[^:]+:([^@]*)@([^/]+)/([^?]+) ]]; then
-  echo "$item / $f_owner is not a postgres connection string" >&2
+  echo "$project / ${prefix}DATABASE_URL_UNPOOLED is not a postgres connection string" >&2
   exit 1
 fi
 owner_pw_uri="${BASH_REMATCH[2]}" host="${BASH_REMATCH[3]}" db="${BASH_REMATCH[4]}"
@@ -79,17 +76,21 @@ app_pw="$(gen)" platform_pw="$(gen)"
 app_url="postgresql://gront_lys_app:$app_pw@$pooler_host/$db?$query"
 platform_url="postgresql://gront_lys_platform:$platform_pw@$pooler_host/$db?$query"
 
-# Vault first: if the database step fails, running again fixes both.
-bw get item "$id" |
-  V_APP="$app_url" V_PLATFORM="$platform_url" V_OWNER="$owner_url" \
-    jq --arg fa "$f_app" --arg fp "$f_platform" --arg fo "$f_owner" '
-    reduce ([$fa, $ENV.V_APP], [$fp, $ENV.V_PLATFORM], [$fo, $ENV.V_OWNER]) as [$name, $value] (.;
-      if any(.fields[]?; .name == $name)
-      then .fields |= map(if .name == $name then .value = $value else . end)
-      else .fields += [{name: $name, value: $value, type: 1}]
-      end)' |
-  bw encode | bw edit item "$id" >/dev/null
-echo "Saved $f_app, $f_platform and $f_owner in $item"
+# Secrets Manager first: if the database step fails, running again fixes both.
+# bws only takes a value as an argument, so each string shows in ps for the length of one call.
+save() {
+  local key="$1" value="$2" id
+  id="$(secret "$key" id)"
+  if [ -n "$id" ]; then
+    bws secret edit "$id" --value "$value" >/dev/null
+  else
+    bws secret create "$prefix$key" "$value" "$project_id" >/dev/null
+  fi
+}
+save DATABASE_URL "$app_url"
+save DATABASE_URL_PLATFORM "$platform_url"
+save DATABASE_URL_UNPOOLED "$owner_url"
+echo "Saved ${prefix}DATABASE_URL, ${prefix}DATABASE_URL_PLATFORM and ${prefix}DATABASE_URL_UNPOOLED in $project"
 
 APP_PW="$app_pw" PLATFORM_PW="$platform_pw" as_role gront_lys_owner "$owner_pw" "$host" -qv ON_ERROR_STOP=1 <<'SQL'
 DO $$
@@ -129,9 +130,9 @@ if [ "$branch" = prod ]; then
 fi
 if [ "$branch" != dev ]; then
   echo
-  echo "Pushing GitHub's copies (asks for the master password again)"
+  echo "Pushing GitHub's copies"
   (cd "$here/.." && pnpm secrets:github)
 fi
 
 echo
-echo "Done. Next: pnpm exec varlock load --clear-cache, so local runs pick up the new strings"
+echo "Done"

@@ -4,7 +4,7 @@ Compliance cockpit for the faglig leder at Norwegian driving schools. Stack and 
 
 ## Run it locally
 
-You need Node 24+, pnpm 12, and the Bitwarden CLI (`bw`), logged in once with `bw login`. Secrets come from your Bitwarden vault through [varlock](https://varlock.dev): `.env.schema` lists every variable, and the first command asks for your master password.
+You need Node 24+, pnpm 12, and the Bitwarden Secrets Manager CLI (`bws`) with a machine account token, set up once as in [the Secrets Manager runbook](docs/runbooks/secrets-manager.md). Secrets come from Secrets Manager through [varlock](https://varlock.dev): `.env.schema` lists every variable.
 
 ```sh
 pnpm install
