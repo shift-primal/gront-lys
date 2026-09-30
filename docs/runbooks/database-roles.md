@@ -20,7 +20,7 @@ Reset `gront_lys_owner` in the Neon console (branch, Roles & Databases, Reset pa
 pnpm db:rotate test   # or dev, prod
 ```
 
-It asks for the new owner password, generates new app and platform passwords, saves all three strings in Bitwarden and sets the passwords on the branch. For `test` and `prod` it then pushes GitHub's copies (`pnpm secrets:github`), and for `prod` it also syncs Coolify and redeploys (`pnpm secrets:coolify`). Needs the official `bw` CLI, `jq` and `psql`. Steps 1 to 4 below are the same thing by hand.
+It asks for the new owner password, generates new app and platform passwords, saves all three strings in Secrets Manager (keys prefixed with the branch, such as `TEST_DATABASE_URL`) and sets the passwords on the branch. For `test` and `prod` it then pushes GitHub's copies (`pnpm secrets:github`), and for `prod` it also syncs Coolify and redeploys (`pnpm secrets:coolify`). Needs `bws` with the token in your keyring ([the Secrets Manager runbook](secrets-manager.md)), `jq` and `psql`. Steps 1 to 4 below are the same thing by hand.
 
 On `prod` there is a short gap. The new passwords take effect the moment they are set, but the running web and worker still hold the old strings until Coolify has redeployed them. Their open connections keep working; new ones fail, so some requests error for a few minutes. The script asks before it touches `prod`. Run it at a quiet time, and check both apps log `ready` after the redeploy.
 
@@ -70,7 +70,7 @@ The app and platform roles always use the `-pooler` host.
 
 ## 4. Local secrets (dev branch)
 
-In Bitwarden, the item `gront-lys.neon.dev` holds three custom fields: `app` (the app string, becomes `DATABASE_URL`), `platform` (`DATABASE_URL_PLATFORM`) and `owner` (the owner's direct string, `DATABASE_URL_UNPOOLED`). `.env.schema` reads them through varlock. Then check all three:
+In Secrets Manager, the project `gront-lys` holds three dev secrets: `DEV_DATABASE_URL` (the app string), `DEV_DATABASE_URL_PLATFORM` and `DEV_DATABASE_URL_UNPOOLED` (the owner's direct string). `.env.schema` reads them through varlock. Then check all three:
 
 ```bash
 pnpm db:ping      # app, platform and direct answer, and the two app roles stay under RLS
@@ -82,7 +82,7 @@ If `db:ping` fails to authenticate on the pooled host while the same role works 
 ## 5. The `test` branch for integration tests
 
 1. Neon console, Branches, **Create branch**: name `test`, parent `prod`, **Schema only** (so no production data ever lands in it). Create it after step 2 ran on `prod`, so it copies the passwords.
-2. Build its three connection strings as in step 3 and store them in the Bitwarden item `gront-lys.neon.test`, same fields as step 4 (`app`, `platform`, `owner`).
+2. Build its three connection strings as in step 3 and store them in `gront-lys` as `TEST_DATABASE_URL`, `TEST_DATABASE_URL_PLATFORM` and `TEST_DATABASE_URL_UNPOOLED`.
 3. Migrate it and run the tests:
 
 ```bash
@@ -93,10 +93,10 @@ pnpm test         # the integration project now runs instead of skipping
 4. GitHub secrets, so the `check` workflow migrates and tests the same branch:
 
 ```bash
-pnpm secrets:github   # pushes every GitHub secret from Bitwarden, the test ones included
+pnpm secrets:github   # pushes every GitHub secret from Secrets Manager, the test ones included
 ```
 
-Run it again after any rotation, once Bitwarden holds the new strings.
+Run it again after any rotation, once Secrets Manager holds the new strings.
 
 ## 6. Production (Coolify)
 

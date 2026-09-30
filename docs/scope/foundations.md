@@ -73,3 +73,10 @@ Who can see and do what: four roles, deputy lead scope per area (MC, AM146, Trak
 Visual language, layout, and base components for a calm, trustworthy tool: plain bokmål labels (no role codes or spec IDs in the UI), strings in one place, sections with one save each instead of giant pages, empty states that lead somewhere, and layouts that work on a phone.
 **Done when:** `design.md` covers type, colour, spacing, and components; base components meet WCAG 2.1 AA with full keyboard use (Escape and click outside close menus); every page works at 390px wide without clipping.
 - [ ] Design it (spec): `/architect design system & UI foundation`
+
+### 49. Secrets from Bitwarden Secrets Manager · done
+Move every secret out of the password manager and into Bitwarden Secrets Manager, read locally by Varlock through a machine account token in the login keyring, and pushed from there to GitHub Actions and Coolify. No master password prompt blocks hooks or scripts.
+**Done when:** `.env.schema` fetches every secret from Secrets Manager, `pnpm db:rotate`, `pnpm secrets:github` and `pnpm secrets:coolify` read and write it, and the specs and runbooks no longer point at the old vault flow.
+spec [0001](../specs/0001-stack-architecture/index.md) · runbook [secrets manager](../runbooks/secrets-manager.md) · code in `.env.schema`, `scripts/`
+- [x] Build it: `/develop secrets from Bitwarden Secrets Manager` (PR #4)
+- [x] Review it (fresh model): `/check review #4`, approved with nits, see [the review](../reviews/2026-09-30-feat-secrets-manager.md)

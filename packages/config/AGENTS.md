@@ -15,7 +15,7 @@ Shared setup every process uses: the env schema, the logger, the Sentry privacy 
 
 ## Conventions
 
-- A new env var goes into `serverEnvSchema` and the root `.env.schema` in the same change (secrets marked `@sensitive`, read from Bitwarden with `bwp()`); see spec 0001, Local secrets.
+- A new env var goes into `serverEnvSchema` and the root `.env.schema` in the same change (secrets marked `@sensitive`, read from Bitwarden Secrets Manager with `bitwarden()`); see spec 0001, Secrets, and `docs/runbooks/secrets-manager.md`.
 - Loosening the logger redaction or the Sentry data settings needs a stated reason; both protect personal data.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
