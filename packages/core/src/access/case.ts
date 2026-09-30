@@ -1,0 +1,54 @@
+import type { CasePerson, CaseState } from '../cases/case.ts'
+import type { CaseAudience } from '../cases/define.ts'
+import type { Audience } from '../cases/values.ts'
+import type { DeputyArea } from '../tenancy/values.ts'
+import type { AccessActor } from './actor.ts'
+
+// What the rules need to know about a case the member can already see.
+export type CaseTarget = {
+  readonly type: string
+  readonly ownerMemberId: string
+  readonly audience: Audience
+  readonly area: DeputyArea | undefined
+  readonly people: readonly CasePerson[]
+}
+
+export function caseTarget(state: CaseState): CaseTarget {
+  return {
+    type: state.case.type,
+    ownerMemberId: state.case.ownerMemberId,
+    audience: state.case.audience,
+    area: state.area,
+    people: state.people,
+  }
+}
+
+// The faglig leder leads every case. A deputy leads the cases in an area they hold, unless
+// the case is restricted (tof § 6-6 (5): the faglig leder keeps the main responsibility).
+export function isCaseLeader(actor: AccessActor, target: CaseTarget): boolean {
+  if (actor.kind !== 'member') return false
+  if (actor.role === 'faglig_leder') return true
+  return (
+    actor.role === 'deputy_lead' &&
+    target.audience !== 'restricted' &&
+    target.area !== undefined &&
+    actor.deputyAreas.includes(target.area)
+  )
+}
+
+// Whether the actor is in any of the audiences a type declares. The system is in all of them.
+export function inAudience(
+  actor: AccessActor,
+  target: CaseTarget,
+  audiences: readonly CaseAudience[],
+): boolean {
+  if (actor.kind !== 'member') return true
+  return audiences.some((a) => {
+    if (a === 'everyone') return true
+    if (a === 'leader') return isCaseLeader(actor, target)
+    if (a === 'owner') return target.ownerMemberId === actor.memberId
+    return target.people.some(
+      (p) => p.memberId === actor.memberId && p.role === a,
+    )
+  })
+}

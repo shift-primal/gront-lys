@@ -1,8 +1,9 @@
 import { err, ok, type Result } from '../result.ts'
-import type { MemberStatus } from '../tenancy/values.ts'
+import type { DeputyArea, MemberStatus } from '../tenancy/values.ts'
 import type { CaseTypeDefinition, FieldRule } from './define.ts'
 import { type CaseTypeRegistry, caseTypeOf } from './registry.ts'
 import {
+  type Audience,
   type CaseEventBody,
   type CaseEventKind,
   type CasePersonRole,
@@ -37,6 +38,7 @@ export type CaseRow = {
   readonly classCode: string | undefined
   readonly dueOn: string | undefined
   readonly closedAt: Date | undefined
+  readonly audience: Audience
   readonly version: number
 }
 
@@ -53,6 +55,8 @@ export type CaseSection = {
 
 export type CaseState = {
   readonly case: CaseRow
+  // The deputy area of the case's class, if any (spec 0004).
+  readonly area: DeputyArea | undefined
   readonly sections: readonly CaseSection[]
   readonly people: readonly CasePerson[]
 }
@@ -69,7 +73,8 @@ export type CasePatch = {
     | 'ownerMemberId'
     | 'classCode'
     | 'dueOn'
-    | 'closedAt']?: CaseRow[K]
+    | 'closedAt'
+    | 'audience']?: CaseRow[K]
 }
 
 export type NewCaseEvent = CaseEventBody & {
@@ -135,6 +140,8 @@ export type CaseError =
   | 'member_not_found'
   | 'person_not_found'
   | 'reporter_fixed'
+  | 'not_shareable'
+  | 'invalid_share'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -168,6 +175,8 @@ export type CreateCaseInput = {
   readonly dueOn?: string
   // The school's active faglig leder, read by the edge.
   readonly activeLeaderId?: string
+  // Defaults to the type's `defaultAudience`; who may pick another is `can`'s call.
+  readonly audience?: Audience
 }
 
 export function createCase(
@@ -190,6 +199,7 @@ export function createCase(
   }
 
   const step = def.initialStep
+  const audience = input.audience ?? def.defaultAudience
   return ok({
     insert: {
       id: input.id,
@@ -201,6 +211,7 @@ export function createCase(
       ownerMemberId,
       classCode: input.classCode,
       dueOn: input.dueOn,
+      audience,
     },
     addPeople: input.reporterMemberId
       ? [{ memberId: input.reporterMemberId, role: 'reporter' }]
@@ -216,6 +227,7 @@ export function createCase(
           classCode: input.classCode,
           dueOn: input.dueOn,
           ownerMemberId,
+          audience,
         },
       },
     ],
@@ -545,11 +557,16 @@ export function addEntry(
       CaseEvent,
       'caseId' | 'kind' | 'sectionKey' | 'redaction'
     >
+    // Share the new entry with the affected people at once (spec 0004).
+    readonly share?: boolean
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
   const content = sectionOf(state, input.key, 'entries', input.content, ctx)
   if (!content.ok) return content
+  if (input.share && !sharesTo(state, input.key, ctx)) {
+    return err('not_shareable')
+  }
   const corrected = input.corrected
   if (
     input.correctsEventId !== undefined &&
@@ -570,6 +587,87 @@ export function addEntry(
         sectionKey: input.key,
         correctsEventId: input.correctsEventId,
         body: { content: content.value },
+      },
+      ...(input.share
+        ? [
+            {
+              kind: 'entry_shared',
+              actor: ctx.actor,
+              sectionKey: input.key,
+              body: { entryEventId: input.id },
+            } as const,
+          ]
+        : []),
+    ],
+  })
+}
+
+function sharesTo(state: CaseState, key: string, ctx: CaseContext): boolean {
+  const sections = typeOf(state.case.type, ctx).sections
+  const section = Object.hasOwn(sections, key) ? sections[key] : undefined
+  return section?.kind === 'entries' && section.shareTo !== undefined
+}
+
+// Who reads a case is not what it says, so this also works on a closed or cancelled case.
+export function changeAudience(
+  state: CaseState,
+  input: { readonly expectedVersion: number; readonly audience: Audience },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const from = state.case.audience
+  if (input.audience === from) return ok({ events: [] })
+  return ok({
+    patch: {
+      expectedVersion: input.expectedVersion,
+      values: { audience: input.audience },
+    },
+    events: [
+      {
+        kind: 'audience_changed',
+        actor: ctx.actor,
+        body: { from, to: input.audience },
+      },
+    ],
+  })
+}
+
+// Shares one entry with the section's `shareTo` people, or withdraws it; the latest event
+// wins. Also on a closed or cancelled case.
+export function shareEntry(
+  state: CaseState,
+  input: {
+    readonly key: string
+    // The entry, read by the edge by its id; absent when it found none.
+    readonly entry:
+      | Pick<CaseEvent, 'id' | 'caseId' | 'kind' | 'sectionKey' | 'redaction'>
+      | undefined
+    readonly shared: boolean
+    // The entry's share state now, folded from the timeline by the edge.
+    readonly isShared: boolean
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const sections = typeOf(state.case.type, ctx).sections
+  if (!Object.hasOwn(sections, input.key)) return err('unknown_section')
+  if (!sharesTo(state, input.key, ctx)) return err('not_shareable')
+  const entry = input.entry
+  if (
+    !entry ||
+    entry.caseId !== state.case.id ||
+    entry.kind !== 'entry_added' ||
+    entry.sectionKey !== input.key ||
+    entry.redaction
+  ) {
+    return err('invalid_share')
+  }
+  if (input.shared === input.isShared) return ok({ events: [] })
+  return ok({
+    events: [
+      {
+        kind: input.shared ? 'entry_shared' : 'entry_unshared',
+        actor: ctx.actor,
+        sectionKey: input.key,
+        body: { entryEventId: entry.id },
       },
     ],
   })

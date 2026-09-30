@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest'
+import type { AccessActor, MemberActor } from '../../src/access/actor.ts'
+import { caseView, sharedEntryIds } from '../../src/access/view.ts'
+import type { CaseEvent, CaseState } from '../../src/cases/case.ts'
+import type { MemberRole } from '../../src/tenancy/values.ts'
+
+const leaderId = '0199a1b2-0000-7000-8000-00000000000a'
+const reporterId = '0199a1b2-0000-7000-8000-00000000000b'
+const affectedId = '0199a1b2-0000-7000-8000-00000000000c'
+const deputyId = '0199a1b2-0000-7000-8000-00000000000d'
+const caseId = '0199a1b2-0000-7000-8000-000000000100'
+
+function member(role: MemberRole, memberId: string): MemberActor {
+  return {
+    kind: 'member',
+    memberId,
+    role,
+    access: 'full',
+    deputyAreas: role === 'deputy_lead' ? ['mc'] : [],
+  }
+}
+
+const leader = member('faglig_leder', leaderId)
+const reporter = member('teacher', reporterId)
+const affected = member('teacher', affectedId)
+
+const state: CaseState = {
+  case: {
+    id: caseId,
+    type: 'deviation',
+    number: 1,
+    title: 'Glemte speilkontroll',
+    stage: 'in_progress',
+    step: 'handling',
+    severity: 'high',
+    ownerMemberId: leaderId,
+    classCode: 'B',
+    dueOn: undefined,
+    closedAt: undefined,
+    audience: 'standard',
+    version: 4,
+  },
+  area: undefined,
+  sections: [
+    { key: 'description', content: { text: 'Hva skjedde' }, version: 1 },
+  ],
+  people: [
+    { memberId: reporterId, role: 'reporter' },
+    { memberId: affectedId, role: 'affected' },
+  ],
+}
+
+let n = 0
+function event(
+  kind: CaseEvent['kind'],
+  actorId: string,
+  extra: Partial<CaseEvent> = {},
+): CaseEvent {
+  n += 1
+  return {
+    id: `0199a1b2-0000-7000-8000-${String(n).padStart(12, '0')}`,
+    caseId,
+    createdAt: new Date(`2026-09-30T10:00:${String(n).padStart(2, '0')}Z`),
+    kind,
+    actor: { kind: 'member', memberId: actorId },
+    sectionKey: undefined,
+    reason: undefined,
+    body: undefined,
+    correctsEventId: undefined,
+    redaction: undefined,
+    ...extra,
+  }
+}
+
+const created = event('created', reporterId, {
+  body: {
+    title: 'Glemte speilkontroll',
+    step: 'reported',
+    ownerMemberId: leaderId,
+  },
+})
+const addedReporter = event('person_added', reporterId, {
+  body: { memberId: reporterId, role: 'reporter' },
+})
+const addedAffected = event('person_added', leaderId, {
+  body: { memberId: affectedId, role: 'affected' },
+})
+const description = event('section_saved', reporterId, {
+  sectionKey: 'description',
+  body: { content: { text: 'Hva skjedde' } },
+})
+const factOne = event('entry_added', leaderId, {
+  sectionKey: 'facts',
+  body: { content: { text: 'Skjedde kl. 10' } },
+})
+const factTwo = event('entry_added', leaderId, {
+  sectionKey: 'facts',
+  body: { content: { text: 'Eleven var redd' } },
+})
+const shared = event('entry_shared', leaderId, {
+  sectionKey: 'facts',
+  body: { entryEventId: factOne.id },
+})
+const note = event('note_added', leaderId, { body: { text: 'Snakk med Ola' } })
+const moved = event('step_changed', leaderId, {
+  body: { from: 'reported', to: 'handling' },
+})
+
+const events = [
+  created,
+  addedReporter,
+  addedAffected,
+  description,
+  factOne,
+  factTwo,
+  shared,
+  note,
+  moved,
+]
+const shareEvents = [
+  { kind: 'entry_shared', entryEventId: factOne.id },
+] as const
+
+function view(actor: AccessActor) {
+  return caseView(actor, {
+    state,
+    events,
+    shareEvents,
+    everPersonIds: [reporterId, affectedId],
+  })
+}
+
+describe('caseView (AC-10 to AC-15)', () => {
+  it('shows the faglig leder everything, unmasked', () => {
+    const v = view(leader)
+    expect(v.events).toHaveLength(events.length)
+    expect(v.people).toEqual(state.people)
+    expect(v.sections).toEqual(state.sections)
+    expect(v.events.every((e) => e.actor.kind === 'member')).toBe(true)
+  })
+
+  it('shows the affected teacher the spine, the shared fact and themselves, with the reporter masked', () => {
+    const v = view(affected)
+    expect(v.events.map((e) => e.id)).toEqual([
+      created.id,
+      addedAffected.id,
+      factOne.id,
+      moved.id,
+    ])
+    expect(v.events[0]?.actor).toEqual({ kind: 'masked' })
+    // The owner is never masked.
+    expect(v.events[1]?.actor).toEqual({ kind: 'member', memberId: leaderId })
+    expect(v.people).toEqual([{ memberId: affectedId, role: 'affected' }])
+    expect(v.sections).toEqual([])
+  })
+
+  it('shows the reporter the description but not the facts, notes or other people', () => {
+    const v = view(reporter)
+    expect(v.events.map((e) => e.id)).toEqual([
+      created.id,
+      addedReporter.id,
+      description.id,
+      moved.id,
+    ])
+    expect(v.sections.map((s) => s.key)).toEqual(['description'])
+    expect(v.people).toEqual([{ memberId: reporterId, role: 'reporter' }])
+    // Their own events are theirs to see.
+    expect(v.events[0]?.actor).toEqual({ kind: 'member', memberId: reporterId })
+  })
+
+  it('shows every share event only to those who read the whole section', () => {
+    expect(view(leader).events.some((e) => e.kind === 'entry_shared')).toBe(
+      true,
+    )
+    expect(view(affected).events.some((e) => e.kind === 'entry_shared')).toBe(
+      false,
+    )
+  })
+
+  it('lists what can allows, and nothing that would be refused', () => {
+    expect(view(leader).allowed.case).toContain('redact')
+    expect(view(leader).allowed.sections.facts).toEqual([
+      'addEntry',
+      'shareEntry',
+    ])
+    const own = view(reporter).allowed
+    expect(own.case).toEqual([])
+    expect(own.sections).toEqual({
+      description: ['saveSection'],
+      facts: [],
+    })
+  })
+
+  it('lists no write in a closed school', () => {
+    const closed: MemberActor = { ...leader, access: 'read_only' }
+    expect(view(closed).allowed).toEqual({
+      case: [],
+      sections: { description: [], facts: [] },
+    })
+  })
+
+  it('offers a deputy leader the audience change to team only', () => {
+    const inArea = { ...state, area: 'mc' as const }
+    const v = caseView(member('deputy_lead', deputyId), {
+      state: inArea,
+      events: [],
+      shareEvents: [],
+      everPersonIds: [],
+    })
+    expect(v.allowed.case).toContain('changeAudience')
+    expect(v.allowed.case).toContain('changeClass')
+    expect(v.allowed.case).not.toContain('redact')
+  })
+})
+
+describe('sharedEntryIds', () => {
+  it('lets the latest share event win', () => {
+    const id = factOne.id
+    expect(
+      sharedEntryIds([
+        { kind: 'entry_shared', entryEventId: id },
+        { kind: 'entry_unshared', entryEventId: id },
+        { kind: 'entry_shared', entryEventId: id },
+      ]).has(id),
+    ).toBe(true)
+    expect(
+      sharedEntryIds([
+        { kind: 'entry_shared', entryEventId: id },
+        { kind: 'entry_unshared', entryEventId: id },
+      ]).has(id),
+    ).toBe(false)
+  })
+})
