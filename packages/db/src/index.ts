@@ -1,10 +1,15 @@
 export {
+  type AccessFacts,
+  areaOf,
+  type CaseActionInput,
   createCaseRecord,
   eventsSince,
   listCaseEvents,
+  loadAccessFacts,
   loadCase,
   nextCaseNumber,
   type Replay,
+  readCase,
   redactEvent,
   type StaleAnswer,
   updateCase,
@@ -20,6 +25,7 @@ export { type ConstraintError, mapConstraintError } from './errors.ts'
 export { lockLeaderContext, memberColumns } from './member.ts'
 export { createPlatformDb, listSchoolIds } from './platform.ts'
 export {
+  accessActor,
   listMySchools,
   type MySchool,
   rememberLastSchool,

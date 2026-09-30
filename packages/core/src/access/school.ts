@@ -1,0 +1,51 @@
+import type { MemberRole } from '../tenancy/values.ts'
+
+type SchoolRule = {
+  readonly roles: readonly MemberRole[]
+  // Roles also allowed when the target member is the actor.
+  readonly self?: readonly MemberRole[]
+  // Refused with `read_only` in a closed school.
+  readonly write?: true
+}
+
+const everyRole = ['faglig_leder', 'deputy_lead', 'teacher', 'office'] as const
+const leaderOnly = ['faglig_leder'] as const
+
+// Every action outside a case (spec 0004, Security model). Keys whose code does not exist yet
+// are declared now and called by the feature that builds them.
+export const schoolActions = {
+  // RLS filters the rows, so everyone may ask.
+  'case.list': { roles: everyRole },
+  'case.create': { roles: everyRole, write: true },
+  'case.read': { roles: everyRole },
+  'case.update': { roles: everyRole, write: true },
+  'report.generate': { roles: ['faglig_leder', 'deputy_lead'] },
+  'authorisation.confirm': { roles: leaderOnly, write: true },
+  'deputyArea.assign': { roles: leaderOnly, write: true },
+  'member.invite': { roles: leaderOnly, write: true },
+  'member.resetAccess': { roles: leaderOnly, write: true },
+  'member.changeRole': { roles: leaderOnly, write: true },
+  'member.deactivate': { roles: leaderOnly, write: true },
+  'member.reactivate': { roles: leaderOnly, write: true },
+  'member.handover': { roles: leaderOnly, write: true },
+  'member.withdrawInvite': { roles: leaderOnly, write: true },
+  'teacher.viewCard': {
+    roles: leaderOnly,
+    self: ['teacher', 'deputy_lead'],
+  },
+  'teacher.viewHealth': { roles: leaderOnly, self: everyRole },
+  'school.editInfo': { roles: leaderOnly, write: true },
+  'personalData.manage': { roles: leaderOnly, write: true },
+  'auditLog.read': { roles: leaderOnly },
+  'feedback.read': { roles: leaderOnly },
+} as const satisfies Readonly<Record<string, SchoolRule>>
+
+export type SchoolActionKey = keyof typeof schoolActions
+
+export const schoolActionKeys = Object.keys(
+  schoolActions,
+) as readonly SchoolActionKey[]
+
+export function schoolRule(key: SchoolActionKey): SchoolRule {
+  return schoolActions[key]
+}

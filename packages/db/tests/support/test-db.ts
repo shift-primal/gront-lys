@@ -6,12 +6,14 @@ import { createPlatformDb } from '../../src/platform.ts'
 
 export const testEnv = loadTestEnv()
 
+// Deleted in this order before members: every foreign key is RESTRICT.
 const caseTables = [
   'case_event',
   'case_section',
   'case_person',
   'case_file',
   'case_counter',
+  'deputy_area_assignment',
 ] as const
 
 export type TestDbs = ReturnType<typeof connectTestDbs>

@@ -42,15 +42,21 @@ const inspection = defineCaseType({
   fields: { severity: 'absent', class: 'required', due: 'optional' },
   personRoles: ['reporter', 'observed', 'observer'],
   defaultOwner: 'faglig_leder',
+  creators: ['faglig_leder', 'deputy_lead'],
+  defaultAudience: 'restricted',
+  notesReaders: ['leader'],
+  peopleReaders: ['everyone'],
   sections: {
     plan: {
       kind: 'document',
       schema: z.object({ text: caseText(2000) }),
+      readers: ['everyone'],
       writers: ['owner'],
     },
     findings: {
       kind: 'entries',
       schema: z.object({ text: caseText(2000) }),
+      readers: ['leader', 'owner', 'observer'],
       writers: ['owner', 'observer'],
     },
   },
@@ -77,11 +83,13 @@ function apply(state: CaseState | undefined, change: CaseChange): CaseState {
       closedAt: undefined,
       version: 1,
     },
+    area: undefined,
     sections: [],
     people: [],
   }
   const section = change.section
   return {
+    area: base.area,
     case: change.patch
       ? { ...base.case, ...change.patch.values, version: base.case.version + 1 }
       : base.case,
@@ -292,6 +300,38 @@ describe('validateCaseType (AC-1)', () => {
     ).toEqual(["section x'); drop is not snake_case"])
   })
 
+  it('refuses a broken permission declaration (spec 0004, AC-10)', () => {
+    const sections = inspection.sections as CaseTypeDefinition['sections']
+    expect(
+      problems({
+        defaultAudience: 'public' as CaseTypeDefinition['defaultAudience'],
+      }),
+    ).toEqual(['default audience public is unknown'])
+    expect(problems({ creators: [] })).toEqual(['no role may create it'])
+    expect(
+      problems({
+        sections: {
+          ...sections,
+          findings: { ...inspection.sections.findings, readers: ['leader'] },
+        },
+      }),
+    ).toEqual([
+      'section findings has writer owner outside its readers',
+      'section findings has writer observer outside its readers',
+    ])
+    expect(
+      problems({
+        sections: {
+          ...sections,
+          plan: { ...inspection.sections.plan, shareTo: 'affected' },
+        },
+      }),
+    ).toEqual([
+      'section plan shares, but only entries sections can',
+      'section plan shares to affected, not a person role',
+    ])
+  })
+
   it('stops the process when a registered type is broken', () => {
     expect(() =>
       registerCaseTypes([deviation, { ...deviation, key: 'copy' }]),
@@ -337,8 +377,10 @@ describe('a fixture type’s field rules on change (AC-1)', () => {
       classCode: 'B',
       dueOn: undefined,
       closedAt: undefined,
+      audience: 'restricted',
       version: 1,
     },
+    area: undefined,
     sections: [],
     people: [],
   }

@@ -26,7 +26,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 2 | [Coding standards & tooling](foundations.md) | Foundation | done |
 | 3 | [Data model & tenancy](foundations.md) | Foundation | done |
 | 4 | [One case model](foundations.md) | Foundation | done |
-| 5 | [Permission model](foundations.md) | Foundation | planned |
+| 5 | [Permission model](foundations.md) | Foundation | done |
 | 6 | [Design system & UI foundation](foundations.md) | Foundation | planned |
 | 7 | [Sign in and sessions](access.md) | Slice 1 | planned |
 | 8 | [Core loop: first case through the inbox](inbox.md) | Slice 1 | planned |
@@ -74,7 +74,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 ## Epics
 
-- [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets. 5 done, 2 planned.
+- [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets. 6 done, 1 planned.
 - [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 8 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 9 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup. 7 planned.
@@ -113,6 +113,7 @@ Kept so the plan stays honest. Enroll one with `/scope <feature>` when it is tim
 - **Close out the second amendment of #3** (spec 0002, AC-19 to AC-22): `/check verify`, `/test` and `/document data model & tenancy`, left for later under tracer bullet (built, reviewed, and every AC already has an integration test); also fix `packages/db/AGENTS.md:43` (still says app policies ignore closed schools) and add `lockLeaderContext` to its key files. Known limits from the review's nits, fix when they bite: the catalog guard only checks the open school policies are present (by `NOT app_school_is_closed()` text and `school` policy names), not that they are correct; and `app_school_is_closed()` runs once per row, so wrap it as `(select app_school_is_closed())` if a bulk update ever shows it in a plan. See [the review](../reviews/2026-09-29-feat-data-model-tenancy-amendment-2.md)
 - **Harden `db:rotate` from the PR #4 review** (#49): known limits, fix when they bite. If two secrets share a key, the save creates a third instead of updating one (`scripts/rotate-db-passwords.sh:79`); new connection strings and the Coolify token pass through argv, and the "never argv" comment there says otherwise (`:82`); the hint to clear the varlock cache after a rotation is gone (`:138`). See [the review](../reviews/2026-09-30-feat-secrets-manager.md)
 - **Case model review nits** (#4, spec 0003): known limits, fix when they bite. The redaction trigger hard codes the redactable kinds, so add a test that it matches `redactableKinds` before a new free text kind lands (`packages/db/migrations/0012_case_event_redaction.sql:17`); the stale answer caps at 200 events and returns nothing for an unknown or foreign `seenEventId` (`packages/db/src/cases.ts:134`); core does not check the title, class code, or due date, so a bad one throws in the database instead of returning a result, so the edge schema must cover it when #8 lands (`packages/core/src/cases/case.ts:173`); create ignores the result of `applyCaseChange` (`packages/db/src/cases.ts:309`). See [the review](../reviews/2026-09-30-feat-case-model.md)
+- **Permission model review limits** (#5, spec 0004): known limits, fix when they bite. `case_person` has no INSERT visibility policy, so an app role insert of a person makes a case visible to them and `can` is the only gate (`packages/db/src/schema/case.ts`); the child table policies run `app_case_visible` once per row, so measure when #26 or #29 list many cases. See [the review](../reviews/2026-09-30-feat-permission-model.md)
 - **Owner role** (from spec 0002): an owner or daglig leder way in (tof § 5-3 (9), § 5-11 (5)); revisit before the first school closes, since it is the only way in to a closed school with no faglig leder
 
 **Left out on purpose:** role shortcut cards (F-009), the module customiser (F-013), and the separate work list page (F-015). The inbox does their job.

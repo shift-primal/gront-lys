@@ -15,6 +15,7 @@ export {
   type ChangeFieldsInput,
   type CreateCaseInput,
   cancel,
+  changeAudience,
   changeFields,
   changeStep,
   createCase,
@@ -27,13 +28,14 @@ export {
   removePerson,
   reopen,
   saveSection,
+  shareEntry,
 } from './case.ts'
 export {
+  type CaseAudience,
   type CaseTypeDefinition,
   defineCaseType,
   type FieldRule,
   type SectionDefinition,
-  type SectionWriter,
   type StepDefinition,
 } from './define.ts'
 export { daysLeft, isOverdue } from './due.ts'
@@ -52,11 +54,14 @@ export {
 export { deviation } from './types/deviation.ts'
 export {
   type ActorKind,
+  type Audience,
   actorKinds,
   type CaseEventBody,
   type CaseEventKind,
   type CasePersonRole,
   type CaseStage,
+  caseAudienceSchema,
+  caseAudiences,
   caseEventBodySchema,
   caseEventKindSchema,
   caseEventKinds,

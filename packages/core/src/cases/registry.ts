@@ -1,6 +1,6 @@
 import type { CaseTypeDefinition } from './define.ts'
 import { deviation } from './types/deviation.ts'
-import type { CaseStage } from './values.ts'
+import { type CaseStage, caseAudiences } from './values.ts'
 
 export type CaseTypeRegistry = Readonly<Record<string, CaseTypeDefinition>>
 
@@ -70,6 +70,25 @@ export function validateCaseType(
     !def.personRoles.includes('reporter') &&
       'reporter is missing from personRoles',
     ...moveProblems,
+    !(caseAudiences as readonly string[]).includes(def.defaultAudience) &&
+      `default audience ${def.defaultAudience} is unknown`,
+    def.creators.length === 0 && 'no role may create it',
+    ...Object.entries(def.sections).flatMap(([key, section]): string[] => {
+      const covered = (w: string) =>
+        section.readers.includes('everyone') ||
+        (section.readers as readonly string[]).includes(w)
+      return [
+        ...section.writers
+          .filter((w) => !covered(w))
+          .map((w) => `section ${key} has writer ${w} outside its readers`),
+        ...(section.shareTo && section.kind !== 'entries'
+          ? [`section ${key} shares, but only entries sections can`]
+          : []),
+        ...(section.shareTo && !def.personRoles.includes(section.shareTo)
+          ? [`section ${key} shares to ${section.shareTo}, not a person role`]
+          : []),
+      ]
+    }),
     ...def.reasonRequired
       .filter(({ from, to }) => !def.steps[from]?.next.includes(to))
       .map(

@@ -20,6 +20,9 @@ export const caseEventKinds = [
   'section_saved',
   'person_added',
   'person_removed',
+  'audience_changed',
+  'entry_shared',
+  'entry_unshared',
 ] as const
 // Kinds whose body is free text, so a redaction clears the body too.
 export const redactableKinds = [
@@ -40,11 +43,15 @@ export const casePersonRoles = [
   'observed',
 ] as const
 export const sectionKinds = ['document', 'entries'] as const
+// Who sees a case beyond its leaders and people (spec 0004): nobody else, the deputy for its
+// area, or also every teacher and deputy.
+export const caseAudiences = ['restricted', 'standard', 'team'] as const
 
 export const caseStageSchema = z.enum(caseStages)
 export const severitySchema = z.enum(severities)
 export const caseEventKindSchema = z.enum(caseEventKinds)
 export const casePersonRoleSchema = z.enum(casePersonRoles)
+export const caseAudienceSchema = z.enum(caseAudiences)
 
 export type CaseStage = z.infer<typeof caseStageSchema>
 export type Severity = z.infer<typeof severitySchema>
@@ -53,6 +60,7 @@ export type RedactableKind = (typeof redactableKinds)[number]
 export type ActorKind = (typeof actorKinds)[number]
 export type CasePersonRole = z.infer<typeof casePersonRoleSchema>
 export type SectionKind = (typeof sectionKinds)[number]
+export type Audience = z.infer<typeof caseAudienceSchema>
 
 // `jsonb` and `text` refuse U+0000 (22P05), so every free text schema refuses it first.
 export function caseText(max: number) {
@@ -91,6 +99,8 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
       classCode: z.string().optional(),
       dueOn: day.optional(),
       ownerMemberId: id,
+      // Absent on events written before spec 0004, which read as `standard`.
+      audience: caseAudienceSchema.optional(),
     }),
   }),
   z.object({
@@ -117,6 +127,14 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.enum(['entry_added', 'section_saved']), body: content }),
   z.object({ kind: z.enum(['person_added', 'person_removed']), body: person }),
+  z.object({
+    kind: z.literal('audience_changed'),
+    body: z.strictObject({ from: caseAudienceSchema, to: caseAudienceSchema }),
+  }),
+  z.object({
+    kind: z.enum(['entry_shared', 'entry_unshared']),
+    body: z.strictObject({ entryEventId: id }),
+  }),
 ])
 
 export type CaseEventBody = z.infer<typeof caseEventBodySchema>

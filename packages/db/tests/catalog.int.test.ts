@@ -201,6 +201,36 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     ])
   })
 
+  it('catches a case table losing a visibility policy, and app_case_visible opened to PUBLIC (spec 0004, AC-16)', async () => {
+    const { tables, functions } = await inRolledBackTransaction(
+      async (client) => {
+        await client.query(
+          'drop policy case_person_app_visible_select on case_person',
+        )
+        await client.query(
+          'drop policy case_file_app_visible_update on case_file',
+        )
+        await client.query(
+          'grant execute on function app_case_visible(uuid, uuid, text, text) to public',
+        )
+        return {
+          tables: await problemsOf(client, 'case_'),
+          functions: definerFunctionProblems(
+            await readDefinerFunctions(client),
+          ),
+        }
+      },
+    )
+
+    expect(tables).toEqual([
+      'case_file: no restrictive policy case_file_app_visible_update',
+      'case_person: no restrictive policy case_person_app_visible_select',
+    ])
+    expect(functions).toEqual([
+      'app_case_visible(): SECURITY DEFINER and executable by PUBLIC',
+    ])
+  })
+
   it('catches a school table outside tablesAppMayDelete that grants DELETE to the app role (AC-7, AC-13)', async () => {
     const problems = await inRolledBackTransaction(async (client) => {
       await client.query('grant delete on member to gront_lys_app')
@@ -243,6 +273,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       case_file: ['INSERT', 'SELECT', 'UPDATE'],
       case_person: ['DELETE', 'INSERT', 'SELECT'],
       case_section: ['INSERT', 'SELECT', 'UPDATE'],
+      deputy_area_assignment: ['INSERT', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
       school: ['SELECT', 'UPDATE'],

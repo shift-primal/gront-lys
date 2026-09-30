@@ -15,6 +15,7 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/nitro/startup.ts` | Boot: validates env, inits Sentry, checks both db roles stay under RLS (requests wait for it), logs "web ready". Bad env or a wrong role stops the process here |
 | `src/server.ts` | Server entry wrapped with Sentry |
 | `src/routes/` | File routes; `routeTree.gen.ts` is generated, never edit it |
+| `src/features/access/school-fn.ts` | `schoolInput` and `schoolHandler`: every server function's validator and handler (opens the school, runs `can`, logs refusals by ids), and `configureSchoolFns` for boot |
 | `vite.config.ts` | Plugins; local env comes from varlock through the root `pnpm dev` |
 | `Dockerfile` | Built from the repo root: `docker build -f apps/web/Dockerfile .` |
 
@@ -30,6 +31,7 @@ pnpm --filter web build
 
 - Import app code with the `#/` alias (`#/routes/...`), shared code via `@gront-lys/*`.
 - Reads and writes go through server functions only; no public REST or GraphQL API.
+- Every server function is a top level `createServerFn(...)` with `.validator(schoolInput(…))` and `.handler(schoolHandler('<action>', …))` (spec 0004). The Start compiler forbids wrapping `createServerFn` in a factory, and `tests/features/access/server-fn-guard.test.ts` fails CI on a chain without both.
 - Features live in folders by domain under `src/features/<domain>/`; route files stay thin and import from there.
 
 ## Gotchas

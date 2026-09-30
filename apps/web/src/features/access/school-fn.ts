@@ -1,0 +1,154 @@
+import {
+  type AccessError,
+  can,
+  type MemberActor,
+  type SchoolActionKey,
+} from '@gront-lys/core/access'
+import { slugSchema } from '@gront-lys/core/tenancy'
+import {
+  accessActor,
+  type Db,
+  type SchoolScope,
+  type Tx,
+  withSchool,
+} from '@gront-lys/db'
+import type { z } from 'zod'
+
+// Every school server function is built as (spec 0004, AC-1):
+//
+//   export const fn = createServerFn({ method: 'POST' })
+//     .validator(schoolInput(z.object({ … })))
+//     .handler(schoolHandler('case.update', async ({ tx, actor, data }) => …))
+//
+// The Start compiler needs `createServerFn` assigned at module top level, so the wrapper is the
+// validator and the handler rather than a factory. A test fails CI when a chain lacks either.
+
+export type SchoolRefusal = {
+  readonly ok: false
+  readonly error: 'not_found' | 'paused' | AccessError
+}
+
+export type SchoolDeps = {
+  readonly db: Db
+  // The signed in account; #7 wires the Better Auth session. None answers `not_found`.
+  readonly resolveUserId: () => Promise<string | undefined>
+  readonly logger: {
+    warn: (fields: Record<string, unknown>, message: string) => void
+  }
+}
+
+export type SchoolHandlerContext<D> = {
+  readonly tx: Tx
+  readonly actor: MemberActor
+  readonly scope: SchoolScope
+  readonly data: D
+}
+
+type SchoolData = { readonly slug: string }
+
+// The school comes from the `$schoolSlug` route param, carried in every school function's input.
+export function schoolInput<Shape extends z.ZodRawShape>(
+  schema: z.ZodObject<Shape>,
+) {
+  return schema.extend({ slug: slugSchema })
+}
+
+const refusals: readonly string[] = [
+  'not_found',
+  'paused',
+  'forbidden',
+  'read_only',
+]
+
+function refusalOf(result: unknown): string | undefined {
+  if (typeof result !== 'object' || result === null) return undefined
+  const r = result as { ok?: unknown; error?: unknown }
+  return r.ok === false &&
+    typeof r.error === 'string' &&
+    refusals.includes(r.error)
+    ? r.error
+    : undefined
+}
+
+// Opens the school, runs `can` for the declared school action, then the handler, all in one
+// transaction. Every refusal logs one line with ids only, never a name or text.
+export async function runSchoolAction<D extends SchoolData, T>(
+  deps: SchoolDeps,
+  input: {
+    readonly action: SchoolActionKey
+    readonly data: D
+    // The member or case the call is about, for the log and self rules.
+    readonly targetId?: string
+    readonly handler: (ctx: SchoolHandlerContext<D>) => Promise<T>
+  },
+): Promise<T | SchoolRefusal> {
+  const denied = (
+    answer: string,
+    scope?: Pick<SchoolScope, 'schoolId' | 'memberId'>,
+  ) =>
+    deps.logger.warn(
+      {
+        event: 'permission_denied',
+        action: input.action,
+        schoolId: scope?.schoolId,
+        memberId: scope?.memberId,
+        targetId: input.targetId,
+        answer,
+      },
+      'permission_denied',
+    )
+
+  const userId = await deps.resolveUserId()
+  if (!userId) {
+    denied('not_found')
+    return { ok: false, error: 'not_found' }
+  }
+  const opened = await withSchool(
+    deps.db,
+    { userId, slug: input.data.slug },
+    async (tx, scope): Promise<T | SchoolRefusal> => {
+      const actor = accessActor(scope)
+      const allowed = can(actor, {
+        kind: 'school',
+        key: input.action,
+        targetMemberId: input.targetId,
+      })
+      if (!allowed.ok) {
+        denied(allowed.error, scope)
+        return allowed
+      }
+      const result = await input.handler({ tx, actor, scope, data: input.data })
+      const refusal = refusalOf(result)
+      if (refusal) denied(refusal, scope)
+      return result
+    },
+  )
+  if (!opened.ok) {
+    denied(opened.error)
+    return opened
+  }
+  return opened.value
+}
+
+let configured: SchoolDeps | undefined
+
+// Called once at boot, when the web app has its database and session.
+export function configureSchoolFns(deps: SchoolDeps): void {
+  configured = deps
+}
+
+export function schoolHandler<D extends SchoolData, T>(
+  action: SchoolActionKey,
+  handler: (ctx: SchoolHandlerContext<D>) => Promise<T>,
+  options: { readonly target?: (data: D) => string | undefined } = {},
+) {
+  return ({ data }: { data: D }): Promise<T | SchoolRefusal> => {
+    if (!configured) throw new Error('configureSchoolFns was never called')
+    return runSchoolAction(configured, {
+      action,
+      data,
+      targetId: options.target?.(data),
+      handler,
+    })
+  }
+}

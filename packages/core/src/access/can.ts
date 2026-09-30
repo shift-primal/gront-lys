@@ -1,0 +1,259 @@
+import type { CaseChange } from '../cases/case.ts'
+import { type CaseTypeRegistry, caseTypeOf } from '../cases/registry.ts'
+import type { Audience, CaseEventKind } from '../cases/values.ts'
+import { err, ok, type Result } from '../result.ts'
+import type { DeputyArea } from '../tenancy/values.ts'
+import type { AccessActor, MemberActor } from './actor.ts'
+import { type CaseTarget, inAudience, isCaseLeader } from './case.ts'
+import { type SchoolActionKey, schoolRule } from './school.ts'
+
+export const caseActionKeys = [
+  'changeStep',
+  'cancel',
+  'reopen',
+  'changeTitle',
+  'changeDue',
+  'changeSeverity',
+  'changeOwner',
+  'changeClass',
+  'changeAudience',
+  'addNote',
+  'addPerson',
+  'removePerson',
+  'redact',
+] as const
+export const sectionActionKeys = [
+  'saveSection',
+  'addEntry',
+  'shareEntry',
+] as const
+
+export type CaseActionKey = (typeof caseActionKeys)[number]
+export type SectionActionKey = (typeof sectionActionKeys)[number]
+
+// The spine fields `changeFields` may touch, each with the action that guards it.
+export const fieldActions = {
+  title: 'changeTitle',
+  due: 'changeDue',
+  severity: 'changeSeverity',
+  owner: 'changeOwner',
+  class: 'changeClass',
+} as const satisfies Record<string, CaseActionKey>
+
+export type ChangeableField = keyof typeof fieldActions
+
+export type CaseAction =
+  | {
+      readonly key: Exclude<CaseActionKey, 'changeClass' | 'changeAudience'>
+    }
+  // `toArea` is the area of the new class; none when it is cleared or has no area.
+  | { readonly key: 'changeClass'; readonly toArea?: DeputyArea }
+  | { readonly key: 'changeAudience'; readonly toAudience: Audience }
+  | {
+      readonly key: 'changeFields'
+      readonly fields: readonly ChangeableField[]
+      readonly toArea?: DeputyArea
+    }
+  | { readonly key: SectionActionKey; readonly section: string }
+
+export type AccessAction =
+  | {
+      readonly kind: 'school'
+      readonly key: SchoolActionKey
+      readonly targetMemberId?: string
+    }
+  | {
+      readonly kind: 'create'
+      readonly type: string
+      readonly audience: Audience
+      // The area of the new case's class, if any.
+      readonly area: DeputyArea | undefined
+      // False when the input names an owner other than the default (the active faglig leder,
+      // else the reporter). Only a leader may, since owner changes are a leader's too.
+      readonly ownerIsDefault: boolean
+    }
+  | ({ readonly kind: 'case'; readonly target: CaseTarget } & CaseAction)
+
+export type AccessError = 'forbidden' | 'read_only'
+
+const allowed: Result<void, AccessError> = ok()
+const forbidden = err('forbidden')
+
+// The only permission decision (spec 0004). Whether a case is visible at all is the
+// database's call (`app_case_visible`); this runs on cases the actor can already see.
+export function can(
+  actor: AccessActor,
+  action: AccessAction,
+  types?: CaseTypeRegistry,
+): Result<void, AccessError> {
+  if (action.kind === 'school') return canSchool(actor, action)
+  // Every create and every case action writes.
+  if (actor.kind === 'member' && actor.access === 'read_only') {
+    return err('read_only')
+  }
+  if (action.kind === 'create') return canCreate(actor, action, types)
+  return canCase(actor, action, types) ? allowed : forbidden
+}
+
+function canSchool(
+  actor: AccessActor,
+  action: Extract<AccessAction, { kind: 'school' }>,
+): Result<void, AccessError> {
+  // Worker jobs never go through school actions; they call the case helpers directly.
+  if (actor.kind !== 'member') return forbidden
+  const rule = schoolRule(action.key)
+  if (rule.write && actor.access === 'read_only') return err('read_only')
+  const self =
+    action.targetMemberId === actor.memberId &&
+    (rule.self ?? []).includes(actor.role)
+  return rule.roles.includes(actor.role) || self ? allowed : forbidden
+}
+
+function leadsArea(actor: MemberActor, area: DeputyArea | undefined): boolean {
+  return (
+    actor.role === 'faglig_leder' ||
+    (actor.role === 'deputy_lead' &&
+      area !== undefined &&
+      actor.deputyAreas.includes(area))
+  )
+}
+
+// Any creator may narrow to `restricted` or keep the default; widening needs a leader for the
+// case's class.
+function canCreate(
+  actor: AccessActor,
+  action: Extract<AccessAction, { kind: 'create' }>,
+  types: CaseTypeRegistry | undefined,
+): Result<void, AccessError> {
+  if (actor.kind !== 'member') return allowed
+  const def = caseTypeOf(action.type, types)
+  if (!def.creators.includes(actor.role)) return forbidden
+  if (!action.ownerIsDefault && !leadsArea(actor, action.area)) return forbidden
+  if (
+    action.audience === 'restricted' ||
+    action.audience === def.defaultAudience
+  )
+    return allowed
+  return leadsArea(actor, action.area) ? allowed : forbidden
+}
+
+function canCase(
+  actor: AccessActor,
+  action: Extract<AccessAction, { kind: 'case' }>,
+  types: CaseTypeRegistry | undefined,
+): boolean {
+  if (actor.kind !== 'member') return action.key !== 'redact'
+  const target = action.target
+  const leader = isCaseLeader(actor, target)
+  const owner = target.ownerMemberId === actor.memberId
+  const def = caseTypeOf(target.type, types)
+
+  switch (action.key) {
+    case 'changeStep':
+    case 'changeTitle':
+    case 'changeDue':
+    case 'addPerson':
+    case 'removePerson':
+      return leader || owner
+    case 'cancel':
+    case 'reopen':
+    case 'changeSeverity':
+    case 'changeOwner':
+      return leader
+    // A deputy never moves a case out of their own areas, or clears its class.
+    case 'changeClass':
+      return (
+        actor.role === 'faglig_leder' ||
+        (leader &&
+          action.toArea !== undefined &&
+          actor.deputyAreas.includes(action.toArea))
+      )
+    // A deputy may open their own work up to the team, never hide it from themselves.
+    case 'changeAudience':
+      return (
+        actor.role === 'faglig_leder' ||
+        (leader &&
+          (action.toAudience === target.audience ||
+            (target.audience === 'standard' && action.toAudience === 'team')))
+      )
+    case 'changeFields':
+      return (
+        (action.fields.length > 0 || leader || owner) &&
+        action.fields.every((field) => {
+          const key = fieldActions[field]
+          return canCase(
+            actor,
+            key === 'changeClass'
+              ? { kind: 'case', target, key, toArea: action.toArea }
+              : { kind: 'case', target, key },
+            types,
+          )
+        })
+      )
+    case 'addNote':
+      return inAudience(actor, target, def.notesReaders)
+    case 'redact':
+      return actor.role === 'faglig_leder'
+    case 'saveSection':
+    case 'addEntry': {
+      const sections = def.sections
+      // An unknown section is core's `unknown_section`, which reveals nothing.
+      if (!Object.hasOwn(sections, action.section)) return true
+      const section = sections[action.section]
+      return section ? inAudience(actor, target, section.writers) : true
+    }
+    case 'shareEntry':
+      return leader
+  }
+}
+
+// The action each event of a change stands for. `created` is the create check's.
+const eventActions: Partial<
+  Record<CaseEventKind, CaseActionKey | SectionActionKey>
+> = {
+  step_changed: 'changeStep',
+  closed: 'changeStep',
+  cancelled: 'cancel',
+  reopened: 'reopen',
+  title_changed: 'changeTitle',
+  severity_changed: 'changeSeverity',
+  owner_changed: 'changeOwner',
+  class_changed: 'changeClass',
+  due_set: 'changeDue',
+  due_changed: 'changeDue',
+  audience_changed: 'changeAudience',
+  note_added: 'addNote',
+  entry_added: 'addEntry',
+  section_saved: 'saveSection',
+  entry_shared: 'shareEntry',
+  entry_unshared: 'shareEntry',
+  person_added: 'addPerson',
+  person_removed: 'removePerson',
+}
+
+// Checks what a change really does, event by event, so a declared action can never carry
+// more than it says (an entry shared at once also needs the share right). `toArea` is the area
+// of a new class, read by the edge.
+export function canChange(
+  actor: AccessActor,
+  target: CaseTarget,
+  change: CaseChange,
+  toArea?: DeputyArea,
+  types?: CaseTypeRegistry,
+): Result<void, AccessError> {
+  for (const event of change.events) {
+    const key = eventActions[event.kind]
+    if (!key) continue
+    const action: CaseAction =
+      key === 'saveSection' || key === 'addEntry' || key === 'shareEntry'
+        ? { key, section: event.sectionKey ?? '' }
+        : key === 'changeClass'
+          ? { key, toArea }
+          : key === 'changeAudience'
+            ? { key, toAudience: (event.body as { to: Audience }).to }
+            : { key }
+    const check = can(actor, { kind: 'case', target, ...action }, types)
+    if (!check.ok) return check
+  }
+  return allowed
+}

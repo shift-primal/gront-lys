@@ -38,9 +38,11 @@ function state(extra: Partial<CaseRow> = {}): CaseState {
       classCode: undefined,
       dueOn: undefined,
       closedAt: undefined,
+      audience: 'standard',
       version: 3,
       ...extra,
     },
+    area: undefined,
     sections: [],
     people: [{ memberId: teacher, role: 'reporter' }],
   }
@@ -308,6 +310,7 @@ describe('createCase, owner and reporter (AC-3, AC-16, AC-18)', () => {
           classCode: undefined,
           dueOn: undefined,
           ownerMemberId: leader,
+          audience: 'standard',
         },
       },
     ])

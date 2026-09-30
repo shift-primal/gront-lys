@@ -65,10 +65,21 @@ spec [0003](../specs/0003-case-model/index.md) · code in `packages/core/src/cas
 - [x] Test it: `/test one case model`
 - [x] Review it (fresh model): `/check review one case model`, [findings](../reviews/2026-09-30-feat-case-model.md)
 
-### 5. Permission model · needs a decision · GA
+### 5. Permission model · done · GA
 Who can see and do what: four roles, deputy lead scope per area (MC, AM146, Traktor), per case visibility (standard or extended team), per section edit rights (hospitering voices), sensitive items hidden from office staff, and facts shared one by one with an affected teacher. Rules as data or in code is the call to make.
 **Done when:** every read and write goes through one check, the role table in the domain research's `data-and-roles.md` is expressible, and a denied action never leaks the existence of a hidden case.
-- [ ] Design it (spec): `/architect permission model`
+spec [0004](../specs/0004-permission-model/index.md) · code in `packages/core/src/access/`, `packages/db/src/`, `packages/db/migrations/`, `apps/web/src/features/access/`
+- [x] Design it (spec): `/architect permission model`
+- [x] Build it: `/develop permission model`
+  - [x] Thin thread: a hidden case stays hidden, `audience`, `app_case_visible` and the `_app_visible` policies, `app.actor`, `readCase` and `can` for `changeStep` (AC-3, AC-4, AC-5, AC-14)
+  - [x] Deputy areas: `deputy_area_assignment`, the deputy branch, `scope.deputyAreas` (AC-3, AC-6, AC-16)
+  - [x] Declarations and action rights: `creators`, audiences, readers and writers, `changeAudience`, `can` for every case action (AC-7, AC-8, AC-9, AC-10, AC-11)
+  - [x] Reading and sharing: `caseView`, masking, `shareEntry`, `allowed` (AC-10, AC-11, AC-12, AC-13, AC-14, AC-15)
+  - [x] School matrix, `schoolHandler` and the guards, the role table test (AC-1, AC-2, AC-5, AC-16, AC-17)
+- [x] Verify it: `/check verify permission model`
+- [x] Test it: `/test permission model`
+- [x] Review it (fresh model): `/check review permission model`, [findings](../reviews/2026-09-30-feat-permission-model.md)
+- [x] Document it: `/document permission model`
 
 ### 6. Design system & UI foundation · needs a decision
 Visual language, layout, and base components for a calm, trustworthy tool: plain bokmål labels (no role codes or spec IDs in the UI), strings in one place, sections with one save each instead of giant pages, empty states that lead somewhere, and layouts that work on a phone.

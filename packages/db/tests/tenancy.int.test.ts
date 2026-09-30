@@ -78,6 +78,7 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
         memberId: memberA,
         role: 'teacher',
         access: 'full',
+        deputyAreas: [],
       },
     })
     expect(inB).toEqual({
@@ -87,6 +88,7 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
         memberId: memberB,
         role: 'faglig_leder',
         access: 'full',
+        deputyAreas: [],
       },
     })
   })

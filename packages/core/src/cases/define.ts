@@ -1,5 +1,11 @@
 import type { z } from 'zod'
-import type { CasePersonRole, CaseStage, SectionKind } from './values.ts'
+import type { MemberRole } from '../tenancy/values.ts'
+import type {
+  Audience,
+  CasePersonRole,
+  CaseStage,
+  SectionKind,
+} from './values.ts'
 
 export type FieldRule = 'required' | 'optional' | 'absent'
 
@@ -8,13 +14,18 @@ export type StepDefinition<Step extends string> = {
   readonly next: readonly Step[]
 }
 
-// Who may write a section. A slot for #5; nothing enforces it yet.
-export type SectionWriter = 'owner' | CasePersonRole
+// Who, among those who see a case, reads or writes a part of it (spec 0004): a leader of the
+// case, its owner, a person on it in a role, or everyone who sees it.
+export type CaseAudience = 'leader' | 'owner' | 'everyone' | CasePersonRole
 
 export type SectionDefinition = {
   readonly kind: SectionKind
   readonly schema: z.ZodType<Record<string, unknown>>
-  readonly writers: readonly SectionWriter[]
+  readonly readers: readonly CaseAudience[]
+  // Always covered by `readers`, so nobody writes what they cannot read.
+  readonly writers: readonly CaseAudience[]
+  // Entries sections only: a leader may share single entries with the `affected` people.
+  readonly shareTo?: 'affected'
 }
 
 export type CaseTypeDefinition<
@@ -39,6 +50,12 @@ export type CaseTypeDefinition<
   }
   readonly personRoles: readonly CasePersonRole[]
   readonly defaultOwner: 'faglig_leder'
+  // Roles that may create a case of this type.
+  readonly creators: readonly MemberRole[]
+  readonly defaultAudience: Audience
+  readonly notesReaders: readonly CaseAudience[]
+  // Who sees every person on the case; anyone else sees only their own place on it.
+  readonly peopleReaders: readonly CaseAudience[]
   readonly sections: Readonly<Record<Section, SectionDefinition>>
 }
 

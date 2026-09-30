@@ -1,5 +1,6 @@
 import {
   actorKinds,
+  caseAudiences,
   caseEventKinds,
   casePersonRoles,
   caseStages,
@@ -17,6 +18,7 @@ import {
   index,
   integer,
   jsonb,
+  pgPolicy,
   text,
   timestamp,
   unique,
@@ -24,8 +26,53 @@ import {
 } from 'drizzle-orm/pg-core'
 import { member } from './member.ts'
 import { licenceClass } from './reference.ts'
+import { appRole } from './roles.ts'
 import { oneOf, tupleIn } from './sql.ts'
 import { schoolTable } from './tenant.ts'
+
+// Spec 0004: a case row is visible only when app_case_visible says so (a SECURITY DEFINER
+// function in migration 0013), and every child row only when its case is.
+const caseIsVisible = sql`app_case_visible(id, owner_member_id, audience, class_code)`
+
+const caseVisibilityPolicies = [
+  pgPolicy('case_file_app_visible_select', {
+    as: 'restrictive',
+    for: 'select',
+    to: appRole,
+    using: caseIsVisible,
+  }),
+  pgPolicy('case_file_app_visible_update', {
+    as: 'restrictive',
+    for: 'update',
+    to: appRole,
+    using: caseIsVisible,
+    withCheck: caseIsVisible,
+  }),
+]
+
+// The subquery runs under case_file's own policies, so a child is exactly as visible as its
+// case. No INSERT policy on case_person: a restricted case is invisible until its reporter
+// row exists, and `can` approved the create.
+function childVisibilityPolicies(
+  table: string,
+  commands: readonly ('select' | 'update' | 'delete' | 'insert')[],
+) {
+  const visible = sql.raw(
+    `exists (select 1 from case_file c where c.school_id = ${table}.school_id and c.id = ${table}.case_id)`,
+  )
+  return commands.map((command) =>
+    pgPolicy(`${table}_app_visible_${command}`, {
+      as: 'restrictive',
+      for: command,
+      to: appRole,
+      ...(command === 'insert'
+        ? { withCheck: visible }
+        : command === 'update'
+          ? { using: visible, withCheck: visible }
+          : { using: visible }),
+    }),
+  )
+}
 
 const jsonObject = (column: string) =>
   sql.raw(
@@ -46,9 +93,11 @@ export const caseFile = schoolTable(
     classCode: text('class_code'),
     dueOn: date('due_on', { mode: 'string' }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    audience: text('audience', { enum: caseAudiences }).notNull(),
   },
   {
     extras: (t) => [
+      ...caseVisibilityPolicies,
       unique('case_file_number_unique').on(t.schoolId, t.type, t.number),
       foreignKey({
         name: 'case_file_owner_fk',
@@ -67,6 +116,7 @@ export const caseFile = schoolTable(
       check('case_file_type_valid', oneOf('type', caseTypeKeys)),
       check('case_file_stage_valid', oneOf('stage', caseStages)),
       check('case_file_severity_valid', oneOf('severity', severities)),
+      check('case_file_audience_valid', oneOf('audience', caseAudiences)),
       check(
         'case_file_type_step',
         tupleIn(['type', 'step', 'stage'], caseTypeSteps),
@@ -122,6 +172,12 @@ export const caseEvent = schoolTable(
   },
   {
     extras: (t) => [
+      ...childVisibilityPolicies('case_event', [
+        'select',
+        'insert',
+        'update',
+        'delete',
+      ]),
       foreignKey({
         name: 'case_event_case_fk',
         columns: [t.schoolId, t.caseId],
@@ -192,6 +248,7 @@ export const casePerson = schoolTable(
   },
   {
     extras: (t) => [
+      ...childVisibilityPolicies('case_person', ['select', 'update', 'delete']),
       unique('case_person_unique').on(t.schoolId, t.caseId, t.memberId, t.role),
       foreignKey({
         name: 'case_person_case_fk',
@@ -220,6 +277,12 @@ export const caseSection = schoolTable(
   },
   {
     extras: (t) => [
+      ...childVisibilityPolicies('case_section', [
+        'select',
+        'insert',
+        'update',
+        'delete',
+      ]),
       unique('case_section_key_unique').on(t.schoolId, t.caseId, t.sectionKey),
       foreignKey({
         name: 'case_section_case_fk',
