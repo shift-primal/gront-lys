@@ -25,7 +25,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 1 | [Stack & architecture](foundations.md) | Foundation | done |
 | 2 | [Coding standards & tooling](foundations.md) | Foundation | done |
 | 3 | [Data model & tenancy](foundations.md) | Foundation | done |
-| 4 | [One case model](foundations.md) | Foundation | in-progress |
+| 4 | [One case model](foundations.md) | Foundation | done |
 | 5 | [Permission model](foundations.md) | Foundation | planned |
 | 6 | [Design system & UI foundation](foundations.md) | Foundation | planned |
 | 7 | [Sign in and sessions](access.md) | Slice 1 | planned |
@@ -73,7 +73,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 ## Epics
 
-- [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system. 3 done, 1 in progress, 2 planned.
+- [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system. 4 done, 2 planned.
 - [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 8 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 9 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup. 7 planned.

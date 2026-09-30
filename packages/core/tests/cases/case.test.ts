@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addEntry,
+  addNote,
+  addPerson,
   type CaseContext,
+  type CaseEvent,
   type CaseRow,
   type CaseState,
   cancel,
   changeFields,
   changeStep,
   createCase,
+  isEmptyChange,
+  redact,
+  removePerson,
   reopen,
+  saveSection,
 } from '../../src/cases/case.ts'
 
 const now = new Date('2026-09-30T10:00:00Z')
@@ -246,5 +254,515 @@ describe('changeFields (AC-3, AC-5, AC-18)', () => {
         ctx,
       ),
     ).toMatchObject({ value: { events: [{ kind: 'owner_changed' }] } })
+  })
+})
+
+const cancelled = state({
+  stage: 'cancelled',
+  step: 'cancelled',
+  closedAt: now,
+})
+const noteId = '0199a1b2-0000-7000-8000-000000000200'
+const system: CaseContext = { now, actor: { kind: 'system' } }
+
+describe('createCase, owner and reporter (AC-3, AC-16, AC-18)', () => {
+  const base = { id: caseId, type: 'deviation', title: 'Ny sak' }
+
+  it('lets an active given owner win over the leader, and keeps the id the caller made', () => {
+    const change = createCase(
+      {
+        ...base,
+        ownerMemberId: teacher,
+        owner: { status: 'active' },
+        activeLeaderId: leader,
+      },
+      ctx,
+    )
+    expect(change).toMatchObject({
+      ok: true,
+      value: { insert: { id: caseId, ownerMemberId: teacher } },
+    })
+  })
+
+  it('refuses a given owner the edge found no member for', () => {
+    expect(createCase({ ...base, ownerMemberId: teacher }, ctx)).toEqual({
+      ok: false,
+      error: 'owner_not_active',
+    })
+  })
+
+  it('writes no reporter row for a system create, and the created event names the owner', () => {
+    const change = createCase(
+      { ...base, severity: 'high', activeLeaderId: leader },
+      system,
+    )
+    expect(change.ok && change.value.addPeople).toEqual([])
+    expect(change.ok && change.value.events).toEqual([
+      {
+        kind: 'created',
+        actor: { kind: 'system' },
+        body: {
+          title: 'Ny sak',
+          step: 'reported',
+          severity: 'high',
+          classCode: undefined,
+          dueOn: undefined,
+          ownerMemberId: leader,
+        },
+      },
+    ])
+  })
+})
+
+describe('changeStep, cancel and reopen details (AC-4, AC-5, AC-6)', () => {
+  it('writes step_changed and leaves closed_at alone on a move that does not close', () => {
+    const change = changeStep(
+      state(),
+      { to: 'handling', expectedVersion: 3 },
+      ctx,
+    )
+    expect(change.ok && change.value.patch).toEqual({
+      expectedVersion: 3,
+      values: { step: 'handling', stage: 'in_progress' },
+    })
+    expect(change.ok && change.value.events[0]?.kind).toBe('step_changed')
+  })
+
+  it('cancels into the type’s cancelled step with closed_at and the trimmed reason', () => {
+    expect(
+      cancel(state(), { expectedVersion: 3, reason: '  Duplikat ' }, ctx),
+    ).toEqual({
+      ok: true,
+      value: {
+        patch: {
+          expectedVersion: 3,
+          values: { step: 'cancelled', stage: 'cancelled', closedAt: now },
+        },
+        events: [
+          {
+            kind: 'cancelled',
+            actor: ctx.actor,
+            reason: 'Duplikat',
+            body: { from: 'reported', to: 'cancelled' },
+          },
+        ],
+      },
+    })
+  })
+
+  it('freezes a cancelled case just like a closed one', () => {
+    expect(
+      changeStep(cancelled, { to: 'handling', expectedVersion: 3 }, ctx),
+    ).toEqual({ ok: false, error: 'case_frozen' })
+    expect(
+      cancel(cancelled, { expectedVersion: 3, reason: 'Igjen' }, ctx),
+    ).toEqual({ ok: false, error: 'case_frozen' })
+  })
+})
+
+describe('changeFields details (AC-5, AC-18)', () => {
+  it('clears a field set to null, and the patch sets that column to null', () => {
+    const change = changeFields(
+      state({ severity: 'high', classCode: 'B' }),
+      { expectedVersion: 3, severity: null, classCode: null },
+      ctx,
+    )
+    expect(change.ok && change.value.patch?.values).toEqual({
+      severity: undefined,
+      classCode: undefined,
+    })
+    expect(change.ok && change.value.patch?.values).toHaveProperty('severity')
+    expect(change.ok && change.value.events.map((e) => e.body)).toEqual([
+      { from: 'high', to: undefined },
+      { from: 'B', to: undefined },
+    ])
+  })
+
+  it('writes due_set with no reason for a first due date', () => {
+    const change = changeFields(
+      state(),
+      { expectedVersion: 3, dueOn: '2026-10-05', reason: 'Ikke brukt' },
+      ctx,
+    )
+    expect(change.ok && change.value.events).toEqual([
+      { kind: 'due_set', actor: ctx.actor, body: { to: '2026-10-05' } },
+    ])
+  })
+
+  it('counts a blank reason as missing when a set due date moves', () => {
+    expect(
+      changeFields(
+        state({ dueOn: '2026-10-05' }),
+        { expectedVersion: 3, dueOn: '2026-10-09', reason: '   ' },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'reason_required' })
+  })
+
+  it('keeps the current owner without needing a status for them', () => {
+    expect(
+      changeFields(state(), { expectedVersion: 3, ownerMemberId: leader }, ctx),
+    ).toEqual({ ok: true, value: { events: [] } })
+  })
+})
+
+describe('addNote (AC-9, AC-11)', () => {
+  it('carries the form’s id and the trimmed text', () => {
+    expect(
+      addNote(state(), { id: noteId, text: '  Ringte eleven ' }, ctx),
+    ).toEqual({
+      ok: true,
+      value: {
+        events: [
+          {
+            id: noteId,
+            kind: 'note_added',
+            actor: ctx.actor,
+            body: { text: 'Ringte eleven' },
+          },
+        ],
+      },
+    })
+  })
+
+  it.each([
+    ['blank', '   '],
+    ['a NUL character', 'før\u0000etter'],
+    ['over 4000 characters', 'x'.repeat(4001)],
+  ])('refuses a note that is %s', (_label, text) => {
+    expect(addNote(state(), { id: noteId, text }, ctx)).toEqual({
+      ok: false,
+      error: 'invalid_content',
+    })
+  })
+
+  it('refuses a note on a closed case', () => {
+    expect(addNote(closed, { id: noteId, text: 'Sent' }, ctx)).toEqual({
+      ok: false,
+      error: 'case_frozen',
+    })
+  })
+})
+
+describe('saveSection (AC-9, AC-10)', () => {
+  it('snapshots the parsed content, with no expected version on a first save', () => {
+    const change = saveSection(
+      state(),
+      { key: 'description', content: { text: ' Hva skjedde ', extra: 1 } },
+      ctx,
+    )
+    expect(change).toEqual({
+      ok: true,
+      value: {
+        section: {
+          key: 'description',
+          content: { text: 'Hva skjedde' },
+          expectedVersion: undefined,
+        },
+        events: [
+          {
+            kind: 'section_saved',
+            actor: ctx.actor,
+            sectionKey: 'description',
+            body: { content: { text: 'Hva skjedde' } },
+          },
+        ],
+      },
+    })
+  })
+
+  it('passes the version the form loaded on to the write', () => {
+    const change = saveSection(
+      state(),
+      { key: 'description', content: { text: 'Andre' }, expectedVersion: 4 },
+      ctx,
+    )
+    expect(change.ok && change.value.section?.expectedVersion).toBe(4)
+  })
+
+  it.each([
+    ['nope', 'unknown_section'],
+    ['constructor', 'unknown_section'],
+    ['toString', 'unknown_section'],
+    ['facts', 'wrong_section_kind'],
+  ])('refuses section %s with %s', (key, error) => {
+    expect(saveSection(state(), { key, content: { text: 'x' } }, ctx)).toEqual({
+      ok: false,
+      error,
+    })
+  })
+
+  it.each([
+    ['empty text', { text: '' }],
+    ['no text', {}],
+    ['a plain string', 'tekst'],
+  ])('refuses content with %s', (_label, content) => {
+    expect(saveSection(state(), { key: 'description', content }, ctx)).toEqual({
+      ok: false,
+      error: 'invalid_content',
+    })
+  })
+
+  it('refuses a save on a closed case', () => {
+    expect(
+      saveSection(closed, { key: 'description', content: { text: 'x' } }, ctx),
+    ).toEqual({ ok: false, error: 'case_frozen' })
+  })
+})
+
+describe('addEntry corrections (AC-9)', () => {
+  const entryId = '0199a1b2-0000-7000-8000-000000000300'
+  const earlier = '0199a1b2-0000-7000-8000-000000000301'
+  const good: Pick<CaseEvent, 'caseId' | 'kind' | 'sectionKey' | 'redaction'> =
+    {
+      caseId,
+      kind: 'entry_added',
+      sectionKey: 'facts',
+      redaction: undefined,
+    }
+  const correct = (corrected: typeof good | undefined) =>
+    addEntry(
+      state(),
+      {
+        id: entryId,
+        key: 'facts',
+        content: { text: 'Rettet' },
+        correctsEventId: earlier,
+        corrected,
+      },
+      ctx,
+    )
+
+  it('adds a new entry, never an update, and points a correction back', () => {
+    expect(
+      addEntry(
+        state(),
+        { id: entryId, key: 'facts', content: { text: 'Fakta' } },
+        ctx,
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        events: [
+          { id: entryId, kind: 'entry_added', correctsEventId: undefined },
+        ],
+      },
+    })
+    const corrected = correct(good)
+    expect(corrected).toMatchObject({
+      ok: true,
+      value: { events: [{ kind: 'entry_added', correctsEventId: earlier }] },
+    })
+    expect(corrected.ok && corrected.value.section).toBeUndefined()
+  })
+
+  it.each([
+    ['an event the edge did not find', undefined],
+    ['an event on another case', { ...good, caseId: entryId }],
+    ['an event that is not an entry', { ...good, kind: 'note_added' as const }],
+    ['an entry in another section', { ...good, sectionKey: 'other' }],
+    [
+      'a redacted entry',
+      { ...good, redaction: { at: now, byMemberId: leader, reason: 'x' } },
+    ],
+  ])('refuses a correction of %s', (_label, corrected) => {
+    expect(correct(corrected)).toEqual({
+      ok: false,
+      error: 'invalid_correction',
+    })
+  })
+
+  it('refuses an entry on a closed case', () => {
+    expect(
+      addEntry(
+        closed,
+        { id: entryId, key: 'facts', content: { text: 'x' } },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'case_frozen' })
+  })
+})
+
+describe('addPerson and removePerson (AC-13, AC-19)', () => {
+  it('adds an active or deactivated member in an allowed role, with an event', () => {
+    for (const status of ['active', 'deactivated'] as const) {
+      expect(
+        addPerson(
+          state(),
+          { memberId: leader, role: 'affected', member: { status } },
+          ctx,
+        ),
+      ).toEqual({
+        ok: true,
+        value: {
+          addPeople: [{ memberId: leader, role: 'affected' }],
+          events: [
+            {
+              kind: 'person_added',
+              actor: ctx.actor,
+              body: { memberId: leader, role: 'affected' },
+            },
+          ],
+        },
+      })
+    }
+  })
+
+  it('refuses a role the type does not allow before looking at the member', () => {
+    expect(
+      addPerson(state(), { memberId: leader, role: 'observer' }, ctx),
+    ).toEqual({ ok: false, error: 'role_not_allowed' })
+  })
+
+  it.each([
+    ['not found', undefined],
+    ['only invited', { status: 'invited' as const }],
+    ['without a login', { status: 'no_login' as const }],
+  ])('refuses a member who is %s', (_label, member) => {
+    expect(
+      addPerson(state(), { memberId: leader, role: 'affected', member }, ctx),
+    ).toEqual({ ok: false, error: 'member_not_found' })
+  })
+
+  it('gives an empty change for a person already on the case in that role', () => {
+    const again = addPerson(
+      state(),
+      { memberId: teacher, role: 'reporter', member: { status: 'active' } },
+      ctx,
+    )
+    expect(again.ok && isEmptyChange(again.value)).toBe(true)
+  })
+
+  it('removes a person with an event, but never the reporter', () => {
+    const withAffected: CaseState = {
+      ...state(),
+      people: [...state().people, { memberId: leader, role: 'affected' }],
+    }
+    expect(
+      removePerson(withAffected, { memberId: leader, role: 'affected' }, ctx),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        removePeople: [{ memberId: leader, role: 'affected' }],
+        events: [{ kind: 'person_removed' }],
+      },
+    })
+    expect(
+      removePerson(withAffected, { memberId: teacher, role: 'reporter' }, ctx),
+    ).toEqual({ ok: false, error: 'reporter_fixed' })
+  })
+
+  it('refuses to remove someone who is not on the case in that role', () => {
+    expect(
+      removePerson(state(), { memberId: teacher, role: 'affected' }, ctx),
+    ).toEqual({ ok: false, error: 'person_not_found' })
+  })
+
+  it('refuses both on a closed case', () => {
+    expect(
+      addPerson(
+        closed,
+        { memberId: leader, role: 'affected', member: { status: 'active' } },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'case_frozen' })
+    expect(
+      removePerson(closed, { memberId: teacher, role: 'reporter' }, ctx),
+    ).toEqual({ ok: false, error: 'case_frozen' })
+  })
+})
+
+describe('redact (AC-8)', () => {
+  const note = {
+    kind: 'note_added',
+    body: { text: 'Navn på eleven' },
+    reason: undefined,
+    redaction: undefined,
+  } as const
+
+  it('clears the body of a free text event and records who, when and why', () => {
+    expect(redact(note, { reason: ' Feil elev ' }, ctx)).toEqual({
+      ok: true,
+      value: {
+        at: now,
+        byMemberId: leader,
+        reason: 'Feil elev',
+        clearsBody: true,
+      },
+    })
+  })
+
+  it('keeps the body of a step change and takes only its reason', () => {
+    const event = {
+      kind: 'cancelled',
+      body: { from: 'reported', to: 'cancelled' },
+      reason: 'Eleven het Ola',
+      redaction: undefined,
+    } as const
+    expect(redact(event, { reason: 'Navn' }, ctx)).toMatchObject({
+      ok: true,
+      value: { clearsBody: false },
+    })
+  })
+
+  it('refuses an event with no free text: no redactable body and no reason', () => {
+    const step = {
+      kind: 'step_changed',
+      body: { from: 'reported', to: 'handling' },
+      reason: undefined,
+      redaction: undefined,
+    } as const
+    expect(redact(step, { reason: 'x' }, ctx)).toEqual({
+      ok: false,
+      error: 'not_redactable',
+    })
+  })
+
+  it('refuses a second redaction', () => {
+    const done = {
+      ...note,
+      body: undefined,
+      redaction: { at: now, byMemberId: leader, reason: 'x' },
+    }
+    expect(redact(done, { reason: 'Igjen' }, ctx)).toEqual({
+      ok: false,
+      error: 'already_redacted',
+    })
+  })
+
+  it('needs a member actor, before anything else', () => {
+    expect(redact(note, { reason: 'x' }, system)).toEqual({
+      ok: false,
+      error: 'actor_required',
+    })
+  })
+
+  it('needs a reason that is not blank', () => {
+    expect(redact(note, { reason: '  ' }, ctx)).toEqual({
+      ok: false,
+      error: 'reason_required',
+    })
+    expect(redact(note, {}, ctx)).toEqual({
+      ok: false,
+      error: 'reason_required',
+    })
+  })
+})
+
+describe('isEmptyChange', () => {
+  it('is true only when a change writes nothing at all', () => {
+    expect(isEmptyChange({ events: [] })).toBe(true)
+    expect(isEmptyChange({ addPeople: [], removePeople: [], events: [] })).toBe(
+      true,
+    )
+    expect(
+      isEmptyChange({ patch: { expectedVersion: 1, values: {} }, events: [] }),
+    ).toBe(false)
+    expect(
+      isEmptyChange({
+        addPeople: [{ memberId: leader, role: 'affected' }],
+        events: [],
+      }),
+    ).toBe(false)
   })
 })

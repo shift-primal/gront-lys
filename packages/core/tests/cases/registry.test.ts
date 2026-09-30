@@ -5,6 +5,7 @@ import {
   type CaseChange,
   type CaseContext,
   type CaseState,
+  changeFields,
   changeStep,
   createCase,
   saveSection,
@@ -15,6 +16,8 @@ import {
 } from '../../src/cases/define.ts'
 import {
   caseReference,
+  caseTypeKeys,
+  caseTypeOf,
   caseTypeSteps,
   registerCaseTypes,
   validateCaseType,
@@ -271,9 +274,99 @@ describe('validateCaseType (AC-1)', () => {
     ).toEqual(['reasonRequired names planned to done, which is not a move'])
   })
 
+  it('refuses keys that are not snake_case, since they end up in SQL and message keys', () => {
+    const steps = inspection.steps as CaseTypeDefinition['steps']
+    const sections = inspection.sections as CaseTypeDefinition['sections']
+    expect(problems({ key: 'Inspection' })).toEqual([
+      'key Inspection is not snake_case',
+    ])
+    expect(
+      problems({
+        steps: { ...steps, 'in-review': { stage: 'in_progress', next: [] } },
+      }),
+    ).toEqual(['step in-review is not snake_case'])
+    expect(
+      problems({
+        sections: { ...sections, "x'); drop": inspection.sections.plan },
+      }),
+    ).toEqual(["section x'); drop is not snake_case"])
+  })
+
   it('stops the process when a registered type is broken', () => {
     expect(() =>
       registerCaseTypes([deviation, { ...deviation, key: 'copy' }]),
     ).toThrow('copy: prefix AVV is used by another type')
+  })
+})
+
+describe('the registered types (AC-1, AC-15)', () => {
+  it('references a deviation as AVV and its number', () => {
+    expect(caseReference('deviation', 1)).toBe('AVV-1')
+    expect(caseReference('deviation', 42)).toBe('AVV-42')
+  })
+
+  it('lists every deviation step with its stage for the generated CHECK', () => {
+    expect(caseTypeKeys).toEqual(['deviation'])
+    expect(caseTypeSteps).toEqual([
+      ['deviation', 'reported', 'new'],
+      ['deviation', 'handling', 'in_progress'],
+      ['deviation', 'closed', 'closed'],
+      ['deviation', 'cancelled', 'cancelled'],
+    ])
+  })
+
+  it('treats an unknown type as a bug and throws', () => {
+    expect(() => caseTypeOf('inspection')).toThrow(
+      'Unknown case type inspection',
+    )
+    expect(() => caseReference('inspection', 1)).toThrow()
+  })
+})
+
+describe('a fixture type’s field rules on change (AC-1)', () => {
+  const inspectionCase: CaseState = {
+    case: {
+      id: caseId,
+      type: 'inspection',
+      number: 1,
+      title: 'Kontroll',
+      stage: 'new',
+      step: 'planned',
+      severity: undefined,
+      ownerMemberId: leader,
+      classCode: 'B',
+      dueOn: undefined,
+      closedAt: undefined,
+      version: 1,
+    },
+    sections: [],
+    people: [],
+  }
+
+  it('refuses a severity the type leaves out and clearing a class it requires', () => {
+    expect(
+      changeFields(
+        inspectionCase,
+        { expectedVersion: 1, severity: 'low' },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'field_not_allowed' })
+    expect(
+      changeFields(
+        inspectionCase,
+        { expectedVersion: 1, classCode: null },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'field_required' })
+    expect(
+      changeFields(
+        inspectionCase,
+        { expectedVersion: 1, classCode: 'BE' },
+        ctx,
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: { events: [{ kind: 'class_changed' }] },
+    })
   })
 })

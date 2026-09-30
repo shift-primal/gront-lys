@@ -7,6 +7,7 @@ import {
   type CaseContext,
   type CaseState,
   cancel,
+  changeFields,
   changeStep,
   createCase,
   redact,
@@ -26,7 +27,7 @@ import {
   updateCase,
 } from '../src/cases.ts'
 import { caseEvent, caseFile } from '../src/schema/index.ts'
-import { withSchool } from '../src/tenancy.ts'
+import { withSchool, withSchoolJob } from '../src/tenancy.ts'
 import {
   connectTestDbs,
   createFixture,
@@ -917,5 +918,169 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       ),
     )
     expect(state).toBe('23514')
+  })
+
+  it('gives a spine change made on an old case version stale, with what changed since, and writes nothing (AC-10)', async () => {
+    const caseId = await newCase('Gammel versjon')
+    const seen = await newestEventId(caseId)
+    await update(leaderUser, caseId, (s, c) =>
+      changeStep(s, { to: 'handling', expectedVersion: 1 }, c),
+    )
+
+    const lost = await update(
+      leaderUser,
+      caseId,
+      (s, c) => changeStep(s, { to: 'closed', expectedVersion: 1 }, c),
+      { seenEventId: seen },
+    )
+
+    expect(lost).toMatchObject({
+      value: {
+        ok: false,
+        error: {
+          stale: {
+            current: { case: { step: 'handling', version: 2 } },
+            events: [{ kind: 'step_changed' }],
+          },
+        },
+      },
+    })
+    if (lost.ok && !lost.value.ok && typeof lost.value.error === 'object') {
+      expect(lost.value.error.stale.events).toHaveLength(1)
+    }
+    expect(await kinds(caseId)).toEqual(['created', 'step_changed'])
+  })
+
+  it('creates from a job with a system actor: no reporter row and no actor member (AC-16)', async () => {
+    const id = randomUUID()
+    const created = await withSchoolJob(dbs.app.db, { schoolId: a.id }, (tx) =>
+      createCaseRecord(tx, {
+        id,
+        type: 'deviation',
+        build: () =>
+          createCase(
+            {
+              id,
+              type: 'deviation',
+              title: 'Fra jobb',
+              activeLeaderId: leader,
+            },
+            { now: new Date(), actor: { kind: 'system' } },
+          ),
+      }),
+    )
+    expect(created).toMatchObject({
+      ok: true,
+      value: { ok: true, value: { caseId: id, replayed: false } },
+    })
+
+    const people = await dbs.owner.query(
+      'select 1 from case_person where case_id = $1',
+      [id],
+    )
+    const events = await dbs.owner.query(
+      'select actor_kind, actor_member_id from case_event where case_id = $1',
+      [id],
+    )
+    const owner = await dbs.owner.query(
+      'select owner_member_id from case_file where id = $1',
+      [id],
+    )
+    expect(people.rows).toEqual([])
+    expect(events.rows).toEqual([
+      { actor_kind: 'system', actor_member_id: null },
+    ])
+    expect(owner.rows).toEqual([{ owner_member_id: leader }])
+  })
+
+  it('stamps closed_at with the now passed in, not the database clock', async () => {
+    const caseId = await newCase('Klokke')
+    const now = new Date(Date.now() - 3_600_000 + 123)
+
+    await update(leaderUser, caseId, (s) =>
+      changeStep(
+        s,
+        { to: 'closed', expectedVersion: s.case.version },
+        { now, actor: { kind: 'member', memberId: leader } },
+      ),
+    )
+
+    const { rows } = await dbs.owner.query<{ closed_at: Date }>(
+      'select closed_at from case_file where id = $1',
+      [caseId],
+    )
+    expect(rows[0]?.closed_at.toISOString()).toBe(now.toISOString())
+  })
+
+  it('orders the timeline by (created_at, id), with a later created_at for each event of one write, and pages after an event id', async () => {
+    const caseId = await newCase('Tidslinje')
+    await update(leaderUser, caseId, (s, c) =>
+      changeFields(
+        s,
+        {
+          expectedVersion: s.case.version,
+          title: 'Ny tittel',
+          severity: 'high',
+          dueOn: '2026-12-01',
+        },
+        c,
+      ),
+    )
+
+    const all = await inSchool(leaderUser, a.slug, (tx) =>
+      listCaseEvents(tx, { caseId }),
+    )
+    if (!all.ok) throw new Error('school refused')
+    const events = all.value
+    expect(events.map((e) => e.kind)).toEqual([
+      'created',
+      'title_changed',
+      'severity_changed',
+      'due_set',
+    ])
+    // JS dates keep milliseconds only, so compare the microsecond stamps in SQL.
+    const stamps = await dbs.owner.query<{ kind: string; sharing: string }>(
+      `select kind, count(*) over (partition by created_at) as sharing
+         from case_event where case_id = $1 order by created_at`,
+      [caseId],
+    )
+    expect(stamps.rows).toEqual(
+      events.map((e) => ({ kind: e.kind, sharing: '1' })),
+    )
+
+    const page = (afterEventId: string | undefined, limit: number) =>
+      inSchool(leaderUser, a.slug, async (tx) =>
+        (await listCaseEvents(tx, { caseId, afterEventId, limit })).map(
+          (e) => e.kind,
+        ),
+      )
+    expect(await page(events[0]?.id, 2)).toEqual({
+      ok: true,
+      value: ['title_changed', 'severity_changed'],
+    })
+    expect(await page(events[2]?.id, 2)).toEqual({
+      ok: true,
+      value: ['due_set'],
+    })
+    expect(await page(undefined, 0)).toEqual({ ok: true, value: ['created'] })
+  })
+
+  it('throws on an event body that fails its schema, and the transaction writes nothing', async () => {
+    const caseId = await newCase('Feil form')
+    const bad = {
+      ok: true,
+      value: {
+        events: [
+          {
+            kind: 'note_added',
+            actor: { kind: 'member', memberId: leader },
+            body: { text: 42 },
+          },
+        ],
+      },
+    } as unknown as Result<CaseChange, never>
+
+    await expect(update(leaderUser, caseId, () => bad)).rejects.toThrow()
+    expect(await kinds(caseId)).toEqual(['created'])
   })
 })
