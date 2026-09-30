@@ -1,0 +1,136 @@
+import type { CaseTypeDefinition } from './define.ts'
+import { deviation } from './types/deviation.ts'
+import type { CaseStage } from './values.ts'
+
+export type CaseTypeRegistry = Readonly<Record<string, CaseTypeDefinition>>
+
+export type CaseTypeCheck =
+  | { readonly ok: true; readonly value: CaseTypeDefinition }
+  | { readonly ok: false; readonly error: readonly string[] }
+
+// Keys end up in generated SQL and in Paraglide message keys.
+const keyPattern = /^[a-z][a-z0-9_]*$/
+const prefixPattern = /^[A-ZÆØÅ]{2,4}$/
+const stageRank: Record<CaseStage, number> = {
+  new: 0,
+  in_progress: 1,
+  closed: 2,
+  cancelled: 2,
+}
+
+export function validateCaseType(
+  def: CaseTypeDefinition,
+  others: readonly CaseTypeDefinition[] = Object.values(caseTypes),
+): CaseTypeCheck {
+  const steps = Object.entries(def.steps)
+  const stageOf = (key: string): CaseStage | undefined => def.steps[key]?.stage
+  const inStage = (stage: CaseStage) =>
+    steps.filter(([, s]) => s.stage === stage)
+  const rivals = others.filter((o) => o !== def && o.key !== def.key)
+
+  const moveProblems = steps.flatMap(([from, step]) =>
+    step.next.flatMap((to): string[] => {
+      const target = stageOf(to)
+      if (!target) return [`${from} moves to unknown step ${to}`]
+      if (step.stage === 'closed' || step.stage === 'cancelled') {
+        return [`${from} is ${step.stage}, only reopen leaves it`]
+      }
+      if (target === 'cancelled')
+        return [
+          `${from} moves into cancelled step ${to}, only cancel goes there`,
+        ]
+      if (stageRank[target] < stageRank[step.stage]) {
+        return [`${from} moves back to an earlier stage (${to})`]
+      }
+      return []
+    }),
+  )
+
+  const problems = [
+    !keyPattern.test(def.key) && `key ${def.key} is not snake_case`,
+    ...steps
+      .filter(([key]) => !keyPattern.test(key))
+      .map(([key]) => `step ${key} is not snake_case`),
+    ...Object.keys(def.sections)
+      .filter((key) => !keyPattern.test(key))
+      .map((key) => `section ${key} is not snake_case`),
+    others.some((o) => o !== def && o.key === def.key) &&
+      `key ${def.key} is used by another type`,
+    !prefixPattern.test(def.prefix) &&
+      `prefix ${def.prefix} is not 2 to 4 capital letters`,
+    rivals.some((o) => o.prefix === def.prefix) &&
+      `prefix ${def.prefix} is used by another type`,
+    stageOf(def.initialStep) !== 'new' &&
+      `initial step ${def.initialStep} is not a step in new`,
+    stageOf(def.reopenStep) !== 'in_progress' &&
+      `reopen step ${def.reopenStep} is not a step in in_progress`,
+    inStage('cancelled').length !== 1 &&
+      'there must be exactly one step in cancelled',
+    inStage('closed').length === 0 && 'there is no step in closed',
+    !def.personRoles.includes('reporter') &&
+      'reporter is missing from personRoles',
+    ...moveProblems,
+    ...def.reasonRequired
+      .filter(({ from, to }) => !def.steps[from]?.next.includes(to))
+      .map(
+        ({ from, to }) =>
+          `reasonRequired names ${from} to ${to}, which is not a move`,
+      ),
+  ].filter((p): p is string => typeof p === 'string')
+
+  return problems.length === 0
+    ? { ok: true, value: def }
+    : { ok: false, error: problems }
+}
+
+// A broken declaration is a bug, so it stops the process at boot.
+export function registerCaseTypes(
+  defs: readonly CaseTypeDefinition[],
+): CaseTypeRegistry {
+  const problems = defs.flatMap((def) => {
+    const check = validateCaseType(def, defs)
+    return check.ok ? [] : check.error.map((p) => `${def.key}: ${p}`)
+  })
+  if (problems.length > 0) {
+    throw new Error(`Invalid case types:\n${problems.join('\n')}`)
+  }
+  return Object.fromEntries(defs.map((def) => [def.key, def]))
+}
+
+// Add a new type here, then run `pnpm db:generate` for the CHECKs it changes.
+const registered = [deviation] as const
+
+export type CaseTypeKey = (typeof registered)[number]['key']
+
+export const caseTypes: CaseTypeRegistry = registerCaseTypes(registered)
+
+export const caseTypeKeys = registered.map((t) => t.key) as [
+  CaseTypeKey,
+  ...CaseTypeKey[],
+]
+
+// The (type, step, stage) triples the case_file_type_step CHECK is generated from.
+export const caseTypeSteps: readonly (readonly [string, string, CaseStage])[] =
+  registered.flatMap((t) =>
+    Object.entries(t.steps).map(
+      ([step, s]) => [t.key, step, (s as { stage: CaseStage }).stage] as const,
+    ),
+  )
+
+export function caseTypeOf(
+  key: string,
+  types: CaseTypeRegistry = caseTypes,
+): CaseTypeDefinition {
+  const def = types[key]
+  // The type CHECK keeps unknown types out of the database, so this is a bug.
+  if (!def) throw new Error(`Unknown case type ${key}`)
+  return def
+}
+
+export function caseReference(
+  type: string,
+  number: number,
+  types: CaseTypeRegistry = caseTypes,
+): string {
+  return `${caseTypeOf(type, types).prefix}-${number}`
+}

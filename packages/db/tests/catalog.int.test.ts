@@ -186,6 +186,32 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     ])
   })
 
+  it('catches the timeline losing its trigger or gaining a DELETE or a wider UPDATE (AC-7)', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query('drop trigger case_event_append_only on case_event')
+      await client.query('grant delete on case_event to gront_lys_platform')
+      await client.query('grant update (kind) on case_event to gront_lys_app')
+      return problemsOf(client, 'case_event')
+    })
+
+    expect(problems).toEqual([
+      'case_event: no case_event_append_only trigger',
+      'case_event: gront_lys_app may UPDATE more than the redaction columns',
+      'case_event: gront_lys_platform may DELETE',
+    ])
+  })
+
+  it('catches a school table outside tablesAppMayDelete that grants DELETE to the app role (AC-7, AC-13)', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query('grant delete on member to gront_lys_app')
+      return problemsOf(client, 'member')
+    })
+
+    expect(problems).toEqual([
+      'member: gront_lys_app may DELETE, and the table is not in tablesAppMayDelete',
+    ])
+  })
+
   // Pins what the app role reaches today. `user` is full because Better Auth runs on this role
   // (spec 0002); narrowing it is a spec decision for #7, and this test makes that change visible.
   it('gives the app role exactly these privileges, and nothing on any other table', async () => {
@@ -212,6 +238,11 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
         .map((r) => [r.table, r.privileges]),
     )
     expect(reachable).toEqual({
+      case_counter: ['INSERT', 'SELECT', 'UPDATE'],
+      case_event: ['INSERT', 'SELECT', 'UPDATE'],
+      case_file: ['INSERT', 'SELECT', 'UPDATE'],
+      case_person: ['DELETE', 'INSERT', 'SELECT'],
+      case_section: ['INSERT', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
       school: ['SELECT', 'UPDATE'],
@@ -219,7 +250,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     })
   })
 
-  it('gives the app role no DELETE or TRUNCATE on any school table (spec invariant: members are never hard deleted)', async () => {
+  it('gives the app role DELETE or TRUNCATE on no school table but case_person (members are never hard deleted)', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       canDelete: boolean
@@ -237,6 +268,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     expect(rows.map((r) => r.table)).toEqual(
       expect.arrayContaining(['member', 'school']),
     )
-    expect(rows.filter((r) => r.canDelete)).toEqual([])
+    expect(rows.filter((r) => r.canDelete).map((r) => r.table)).toEqual([
+      'case_person',
+    ])
   })
 })

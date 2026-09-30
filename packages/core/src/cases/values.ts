@@ -1,0 +1,122 @@
+import { z } from 'zod'
+
+// These arrays also generate the database CHECK constraints, so both sides stay in step.
+export const caseStages = ['new', 'in_progress', 'closed', 'cancelled'] as const
+export const severities = ['low', 'medium', 'high', 'critical'] as const
+export const caseEventKinds = [
+  'created',
+  'step_changed',
+  'closed',
+  'cancelled',
+  'reopened',
+  'title_changed',
+  'severity_changed',
+  'owner_changed',
+  'class_changed',
+  'due_set',
+  'due_changed',
+  'note_added',
+  'entry_added',
+  'section_saved',
+  'person_added',
+  'person_removed',
+] as const
+// Kinds whose body is free text, so a redaction clears the body too.
+export const redactableKinds = [
+  'created',
+  'title_changed',
+  'note_added',
+  'entry_added',
+  'section_saved',
+] as const
+// Kinds the database refuses without a reason, unless the reason was redacted.
+export const reasonKinds = ['due_changed', 'reopened', 'cancelled'] as const
+export const actorKinds = ['member', 'system'] as const
+export const casePersonRoles = [
+  'reporter',
+  'affected',
+  'participant',
+  'observer',
+  'observed',
+] as const
+export const sectionKinds = ['document', 'entries'] as const
+
+export const caseStageSchema = z.enum(caseStages)
+export const severitySchema = z.enum(severities)
+export const caseEventKindSchema = z.enum(caseEventKinds)
+export const casePersonRoleSchema = z.enum(casePersonRoles)
+
+export type CaseStage = z.infer<typeof caseStageSchema>
+export type Severity = z.infer<typeof severitySchema>
+export type CaseEventKind = z.infer<typeof caseEventKindSchema>
+export type RedactableKind = (typeof redactableKinds)[number]
+export type ActorKind = (typeof actorKinds)[number]
+export type CasePersonRole = z.infer<typeof casePersonRoleSchema>
+export type SectionKind = (typeof sectionKinds)[number]
+
+// `jsonb` and `text` refuse U+0000 (22P05), so every free text schema refuses it first.
+export function caseText(max: number) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((s) => !s.includes('\u0000'), { message: 'no NUL characters' })
+}
+
+export const caseTitleSchema = caseText(200)
+export const caseReasonSchema = caseText(1000)
+export const noteTextSchema = caseText(4000)
+
+export function isFrozen(stage: CaseStage): boolean {
+  return stage === 'closed' || stage === 'cancelled'
+}
+
+const day = z.iso.date()
+const id = z.uuid()
+const change = <T extends z.ZodType>(value: T) =>
+  z.strictObject({ from: value.optional(), to: value.optional() })
+const content = z.strictObject({ content: z.record(z.string(), z.unknown()) })
+const person = z.strictObject({ memberId: id, role: casePersonRoleSchema })
+const stepMove = z.strictObject({ from: z.string(), to: z.string() })
+
+// The shape of `case_event.body` per kind; applyCaseChange parses every body before insert.
+export const caseEventBodySchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('created'),
+    body: z.strictObject({
+      title: z.string(),
+      step: z.string(),
+      severity: severitySchema.optional(),
+      classCode: z.string().optional(),
+      dueOn: day.optional(),
+      ownerMemberId: id,
+    }),
+  }),
+  z.object({
+    kind: z.enum(['step_changed', 'closed', 'cancelled', 'reopened']),
+    body: stepMove,
+  }),
+  z.object({
+    kind: z.literal('title_changed'),
+    body: z.strictObject({ from: z.string(), to: z.string() }),
+  }),
+  z.object({
+    kind: z.literal('severity_changed'),
+    body: change(severitySchema),
+  }),
+  z.object({ kind: z.literal('class_changed'), body: change(z.string()) }),
+  z.object({ kind: z.enum(['due_set', 'due_changed']), body: change(day) }),
+  z.object({
+    kind: z.literal('owner_changed'),
+    body: z.strictObject({ from: id, to: id }),
+  }),
+  z.object({
+    kind: z.literal('note_added'),
+    body: z.strictObject({ text: z.string() }),
+  }),
+  z.object({ kind: z.enum(['entry_added', 'section_saved']), body: content }),
+  z.object({ kind: z.enum(['person_added', 'person_removed']), body: person }),
+])
+
+export type CaseEventBody = z.infer<typeof caseEventBodySchema>

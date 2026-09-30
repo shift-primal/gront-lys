@@ -64,6 +64,34 @@
       "when": 1790688157268,
       "tag": "0008_open_school_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1790755695157,
+      "tag": "0009_case_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1790756004291,
+      "tag": "0010_case_event_reason_required",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1790756222235,
+      "tag": "0011_case_section",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1790756585990,
+      "tag": "0012_case_event_redaction",
+      "breakpoints": true
     }
   ]
 }

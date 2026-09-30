@@ -1,4 +1,15 @@
 export {
+  createCaseRecord,
+  eventsSince,
+  listCaseEvents,
+  loadCase,
+  nextCaseNumber,
+  type Replay,
+  redactEvent,
+  type StaleAnswer,
+  updateCase,
+} from './cases.ts'
+export {
   assertRlsBound,
   createDirectPool,
   createPooledDb,

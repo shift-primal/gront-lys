@@ -1,0 +1,1 @@
+ALTER TABLE "case_event" ADD CONSTRAINT "case_event_reason_required" CHECK (not (kind in ('due_changed', 'reopened', 'cancelled')) or reason is not null or redacted_at is not null);

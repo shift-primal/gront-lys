@@ -50,10 +50,20 @@ spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core
   - [x] Core rules and `lockLeaderContext`: handover withdraws the waiting invite, reactivate refuses beside one, and the leader scenarios end to end (AC-19, AC-20, AC-21)
 - [x] Review the second amendment (fresh model): `/check review data model & tenancy`
 
-### 4. One case model · needs a decision
+### 4. One case model · done
 The shared case spine (F-087) that every case type builds on: reference, type, title, owner, one severity scale, shared status stages with type specific sub steps, due date, class, people involved, links, and one append only timeline (F-083). Includes safe concurrent editing (F-084) with a friendly "someone changed this" message.
 **Done when:** a new case type can be added by declaring its sub steps and sections only; timeline entries can never be edited or removed; reason required changes (deadline, reopen) demand a reason; two people saving the same case never silently overwrite each other.
-- [ ] Design it (spec): `/architect one case model`
+spec [0003](../specs/0003-case-model/index.md) · code in `packages/core/src/cases/`, `packages/db/src/`, `packages/db/migrations/`
+- [x] Design it (spec): `/architect one case model`
+- [x] Build it: `/develop one case model`
+  - [x] Thin thread: create a deviation and move it, four tables with the append only trigger, the counter, notify, and the first tenancy test (AC-2, AC-3, AC-4, AC-7, AC-12, AC-14, AC-15, AC-16)
+  - [x] Spine rules: field changes, reasons, freeze, cancel and reopen, owner rules, due dates (AC-3, AC-4, AC-5, AC-6, AC-17, AC-18)
+  - [x] Sections, entries, notes and people (AC-9, AC-13, AC-19)
+  - [x] Conflicts, double submits and redaction (AC-7, AC-8, AC-10, AC-11)
+  - [x] Guards and a second type: `validateCaseType`, a fixture type, the catalog guard rules (AC-1, AC-7, AC-12, AC-13)
+- [x] Verify it: `/check verify one case model`
+- [x] Test it: `/test one case model`
+- [x] Review it (fresh model): `/check review one case model`, [findings](../reviews/2026-09-30-feat-case-model.md)
 
 ### 5. Permission model · needs a decision · GA
 Who can see and do what: four roles, deputy lead scope per area (MC, AM146, Traktor), per case visibility (standard or extended team), per section edit rights (hospitering voices), sensitive items hidden from office staff, and facts shared one by one with an affected teacher. Rules as data or in code is the call to make.

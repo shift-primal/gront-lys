@@ -17,8 +17,10 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/schema/tenant.ts` | `schoolTable`, the recipe every school owned table is declared with |
 | `src/tenancy.ts` | `withSchool`, `withAccount`, `withSchoolJob`: the only code that sets the RLS context |
 | `src/platform.ts` | `createPlatformDb` (the `gront_lys_platform` role) and `listSchoolIds` for cron fan out |
-| `src/catalog.ts` | Catalog guard (`tablesWithoutRls`, `catalogProblems`), run against the real database by `tests/catalog.int.test.ts` |
+| `src/catalog.ts` | Catalog guard (`tablesWithoutRls`, `tablesAppMayDelete`, `catalogProblems`, plus the `case_event` grants and trigger), run against the real database by `tests/catalog.int.test.ts` |
 | `src/member.ts` | `memberColumns`: a core `MemberChange` as Drizzle columns, `undefined` turned into `null` |
+| `src/schema/case.ts` | The case tables: `case_file`, `case_counter`, `case_event` (the append only timeline), `case_person`, `case_section` |
+| `src/cases.ts` | Case persistence: `createCaseRecord`, `updateCase`, `redactEvent`, `loadCase`, `listCaseEvents`, `nextCaseNumber` (gapless per school and type) |
 | `src/errors.ts` | `mapConstraintError`: unique, foreign key and check violations to a typed `ConstraintError` |
 | `src/scripts/seed.ts` | Dev seed; refuses production and any branch holding schools it did not create |
 | `migrations/` | Generated SQL; commit every file, never edit an applied one |
@@ -43,5 +45,7 @@ pnpm db:seed        # dev data on an empty dev branch
 - A closed school opens only for its active faglig leder, and `withSchool` then runs `set transaction read only`, so every write fails with `25006`. The app write policies do not check for closed schools, so no other path may set `app.school_id` for one.
 - Three roles: `DATABASE_URL` is `gront_lys_app` (school work, under RLS), `DATABASE_URL_PLATFORM` is `gront_lys_platform` (admin area and school lists, never names), `DATABASE_URL_UNPOOLED` is the owner. Passwords and rotation: `docs/runbooks/database-roles.md`.
 - A new school owned table uses `schoolTable`, then a `drizzle-kit generate --custom` migration adds `FORCE ROW LEVEL SECURITY`, the grants and the `app_touch_row` trigger. The catalog guard fails CI when any piece is missing; a table without `school_id` that skips RLS must be listed in `tablesWithoutRls`.
+- `case_event` is append only: a trigger refuses every UPDATE that is not exactly a redaction, on every role, the owner included. No school table grants DELETE to the app role unless it is listed in `tablesAppMayDelete`.
+- `withSchool` commits whatever its callback returns, errors included, so the case helpers run every check before their first write. Keep that order in any new write helper.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

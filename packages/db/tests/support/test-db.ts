@@ -6,6 +6,14 @@ import { createPlatformDb } from '../../src/platform.ts'
 
 export const testEnv = loadTestEnv()
 
+const caseTables = [
+  'case_event',
+  'case_section',
+  'case_person',
+  'case_file',
+  'case_counter',
+] as const
+
 export type TestDbs = ReturnType<typeof connectTestDbs>
 
 // Call only inside a describe.skipIf(!testEnv) block.
@@ -97,6 +105,12 @@ export function createFixture(owner: pg.Pool) {
         )
       }
       if (schools.length > 0) {
+        // Case tables go first: every foreign key is RESTRICT (spec 0003's purge order).
+        for (const table of caseTables) {
+          await owner.query(`delete from ${table} where school_id = any ($1)`, [
+            schools,
+          ])
+        }
         await owner.query('delete from member where school_id = any ($1)', [
           schools,
         ])
