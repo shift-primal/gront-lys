@@ -186,6 +186,32 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     ])
   })
 
+  it('catches the timeline losing its trigger or gaining a DELETE or a wider UPDATE (AC-7)', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query('drop trigger case_event_append_only on case_event')
+      await client.query('grant delete on case_event to gront_lys_platform')
+      await client.query('grant update (kind) on case_event to gront_lys_app')
+      return problemsOf(client, 'case_event')
+    })
+
+    expect(problems).toEqual([
+      'case_event: no case_event_append_only trigger',
+      'case_event: gront_lys_app may UPDATE more than the redaction columns',
+      'case_event: gront_lys_platform may DELETE',
+    ])
+  })
+
+  it('catches a school table outside tablesAppMayDelete that grants DELETE to the app role (AC-7, AC-13)', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query('grant delete on member to gront_lys_app')
+      return problemsOf(client, 'member')
+    })
+
+    expect(problems).toEqual([
+      'member: gront_lys_app may DELETE, and the table is not in tablesAppMayDelete',
+    ])
+  })
+
   // Pins what the app role reaches today. `user` is full because Better Auth runs on this role
   // (spec 0002); narrowing it is a spec decision for #7, and this test makes that change visible.
   it('gives the app role exactly these privileges, and nothing on any other table', async () => {

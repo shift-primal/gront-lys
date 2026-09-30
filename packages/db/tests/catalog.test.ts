@@ -19,6 +19,11 @@ const complete: CatalogTable = {
   hasSchoolScopeKey: true,
   hasTouchTrigger: true,
   appCanSelect: true,
+  appPrivileges: ['SELECT'],
+  appUpdateColumns: [],
+  platformPrivileges: [],
+  platformUpdateColumns: [],
+  hasAppendOnlyTrigger: false,
 }
 
 const plain = {
@@ -33,6 +38,11 @@ const plain = {
   hasSchoolScopeKey: false,
   hasTouchTrigger: false,
   appCanSelect: true,
+  appPrivileges: ['SELECT'],
+  appUpdateColumns: [],
+  platformPrivileges: [],
+  platformUpdateColumns: [],
+  hasAppendOnlyTrigger: false,
 }
 
 describe('catalogProblems', () => {
@@ -218,6 +228,61 @@ describe('definerFunctionProblems (AC-10)', () => {
     ).toEqual([
       'app_school_is_closed(): SECURITY DEFINER without a pinned search_path',
       'app_school_is_closed(): SECURITY DEFINER and executable by PUBLIC',
+    ])
+  })
+})
+
+describe('catalog grant rules (spec 0003, AC-7, AC-13)', () => {
+  const timeline: CatalogTable = {
+    ...complete,
+    table: 'case_event',
+    appPrivileges: ['INSERT', 'SELECT'],
+    appUpdateColumns: [
+      'body',
+      'reason',
+      'redacted_at',
+      'redacted_by_member_id',
+      'redaction_reason',
+    ],
+    hasAppendOnlyTrigger: true,
+  }
+
+  it('passes the timeline with its trigger and the redaction columns only', () => {
+    expect(catalogProblems([timeline])).toEqual([])
+  })
+
+  it('catches a timeline without its trigger, or with a DELETE or wider UPDATE for either role', () => {
+    expect(
+      catalogProblems([
+        {
+          ...timeline,
+          hasAppendOnlyTrigger: false,
+          appPrivileges: ['DELETE', 'INSERT', 'SELECT'],
+          appUpdateColumns: [...timeline.appUpdateColumns, 'kind'],
+          platformPrivileges: ['UPDATE'],
+        },
+      ]),
+    ).toEqual([
+      'case_event: gront_lys_app may DELETE, and the table is not in tablesAppMayDelete',
+      'case_event: no case_event_append_only trigger',
+      'case_event: gront_lys_app may DELETE',
+      'case_event: gront_lys_app may UPDATE more than the redaction columns',
+      'case_event: gront_lys_platform may UPDATE more than the redaction columns',
+    ])
+  })
+
+  it('lets the app role delete only from tablesAppMayDelete', () => {
+    expect(
+      catalogProblems([
+        {
+          ...complete,
+          table: 'case_person',
+          appPrivileges: ['DELETE', 'SELECT'],
+        },
+        { ...complete, table: 'member', appPrivileges: ['SELECT', 'TRUNCATE'] },
+      ]),
+    ).toEqual([
+      'member: gront_lys_app may DELETE, and the table is not in tablesAppMayDelete',
     ])
   })
 })

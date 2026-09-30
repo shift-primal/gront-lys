@@ -15,6 +15,12 @@ export type CatalogTable = {
   readonly hasSchoolScopeKey: boolean
   readonly hasTouchTrigger: boolean
   readonly appCanSelect: boolean
+  // Table level grants (`SELECT`, `DELETE`, …) and the columns with their own UPDATE grant.
+  readonly appPrivileges: readonly string[]
+  readonly appUpdateColumns: readonly string[]
+  readonly platformPrivileges: readonly string[]
+  readonly platformUpdateColumns: readonly string[]
+  readonly hasAppendOnlyTrigger: boolean
 }
 
 // Account scoped or reference tables that may skip RLS. #7 adds session, account and verification.
@@ -23,6 +29,21 @@ export const tablesWithoutRls: readonly string[] = [
   'system_admin',
   'licence_class',
 ]
+
+// School tables the app role may delete from. Everything else is kept for the record.
+export const tablesAppMayDelete: readonly string[] = ['case_person']
+
+// The timeline takes one kind of UPDATE, a redaction, and the trigger narrows it further.
+const caseEventUpdateColumns: Readonly<Record<string, readonly string[]>> = {
+  gront_lys_app: [
+    'body',
+    'reason',
+    'redacted_at',
+    'redacted_by_member_id',
+    'redaction_reason',
+  ],
+  gront_lys_platform: [],
+}
 
 export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
   return db
@@ -54,7 +75,20 @@ export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
          ) as "hasSchoolScopeKey",
          exists (select 1 from pg_trigger t where t.tgrelid = c.oid and not t.tgisinternal
            and t.tgfoid = 'app_touch_row'::regproc) as "hasTouchTrigger",
-         has_table_privilege('gront_lys_app', c.oid, 'SELECT') as "appCanSelect"
+         has_table_privilege('gront_lys_app', c.oid, 'SELECT') as "appCanSelect",
+         array(select distinct a.privilege_type::text from aclexplode(c.relacl) a
+           where a.grantee = 'gront_lys_app'::regrole order by 1) as "appPrivileges",
+         array(select distinct att.attname::text from pg_attribute att, aclexplode(att.attacl) a
+           where att.attrelid = c.oid and a.grantee = 'gront_lys_app'::regrole
+             and a.privilege_type = 'UPDATE' order by 1) as "appUpdateColumns",
+         array(select distinct a.privilege_type::text from aclexplode(c.relacl) a
+           where a.grantee = 'gront_lys_platform'::regrole order by 1) as "platformPrivileges",
+         array(select distinct att.attname::text from pg_attribute att, aclexplode(att.attacl) a
+           where att.attrelid = c.oid and a.grantee = 'gront_lys_platform'::regrole
+             and a.privilege_type = 'UPDATE' order by 1) as "platformUpdateColumns",
+         exists (select 1 from pg_trigger t where t.tgrelid = c.oid and not t.tgisinternal
+           and t.tgenabled <> 'D' and t.tgname = 'case_event_append_only'
+           and t.tgfoid = 'case_event_append_only'::regproc) as "hasAppendOnlyTrigger"
        from pg_class c
        where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
        order by c.relname`,
@@ -71,6 +105,38 @@ const openCommands = [
 // `school` has no school_id, so its open school policies are required by name.
 const requiredRestrictivePolicies: Readonly<Record<string, readonly string[]>> =
   { school: ['school_app_open_update', 'school_platform_open_update'] }
+
+const deletes = ['DELETE', 'TRUNCATE']
+
+function grantProblems(t: CatalogTable): (string | false)[] {
+  const schoolTable = t.hasSchoolId || t.table === 'school'
+  const appDeletes = t.appPrivileges.some((p) => deletes.includes(p))
+  const roles = [
+    ['gront_lys_app', t.appPrivileges, t.appUpdateColumns],
+    ['gront_lys_platform', t.platformPrivileges, t.platformUpdateColumns],
+  ] as const
+  return [
+    schoolTable &&
+      appDeletes &&
+      !tablesAppMayDelete.includes(t.table) &&
+      'gront_lys_app may DELETE, and the table is not in tablesAppMayDelete',
+    ...(t.table === 'case_event'
+      ? [
+          !t.hasAppendOnlyTrigger && 'no case_event_append_only trigger',
+          ...roles.flatMap(([role, privileges, columns]) => {
+            const allowed = caseEventUpdateColumns[role] ?? []
+            return [
+              privileges.some((p) => deletes.includes(p)) &&
+                `${role} may DELETE`,
+              (privileges.includes('UPDATE') ||
+                columns.some((c) => !allowed.includes(c))) &&
+                `${role} may UPDATE more than the redaction columns`,
+            ]
+          }),
+        ]
+      : []),
+  ]
+}
 
 // Every table with a school_id must carry the full tenancy recipe (see schoolTable). Any other
 // table is either on the list above or protected by its own forced RLS and policies.
@@ -113,7 +179,7 @@ function tableProblems(t: CatalogTable): (string | false)[] {
 
 export function catalogProblems(tables: readonly CatalogTable[]): string[] {
   return tables.flatMap((t) =>
-    tableProblems(t)
+    [...tableProblems(t), ...grantProblems(t)]
       .filter((p): p is string => typeof p === 'string')
       .map((p) => `${t.table}: ${p}`),
   )

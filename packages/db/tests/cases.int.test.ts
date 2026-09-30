@@ -854,4 +854,68 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       },
     })
   })
+
+  it('refuses every case write in a closed school, even for its faglig leder (AC-12)', async () => {
+    const closed = await fx.school('closed')
+    const user = await fx.user()
+    await fx.member({ schoolId: closed.id, userId: user, role: 'faglig_leder' })
+    expect(await sqlState(report(user, closed.slug, 'Stengt'))).toBe('25006')
+  })
+
+  it("rejects a case owned by another school's member, even with a correct id (AC-12)", async () => {
+    const [bMember] = (
+      await dbs.owner.query<{ id: string }>(
+        'select id from member where school_id = $1 limit 1',
+        [b.id],
+      )
+    ).rows
+    const state = await sqlState(
+      inSchool(leaderUser, a.slug, (tx, scope) => {
+        const id = randomUUID()
+        return createCaseRecord(tx, {
+          id,
+          type: 'deviation',
+          build: () =>
+            createCase(
+              {
+                id,
+                type: 'deviation',
+                title: 'Feil skole',
+                ownerMemberId: bMember?.id,
+                owner: { status: 'active' },
+              },
+              ctx(scope.memberId),
+            ),
+        })
+      }),
+    )
+    expect(state).toBe('23503')
+  })
+
+  it('gives the platform role no grant on any case table (AC-12)', async () => {
+    for (const table of [
+      'case_file',
+      'case_counter',
+      'case_event',
+      'case_section',
+      'case_person',
+    ]) {
+      expect(
+        await sqlState(
+          dbs.platform.pool.query(`select 1 from ${table} limit 1`),
+        ),
+      ).toBe('42501')
+    }
+  })
+
+  it('refuses a raw insert of a type the registry does not list (AC-1)', async () => {
+    const state = await sqlState(
+      dbs.owner.query(
+        `insert into case_file (school_id, type, number, title, stage, step, owner_member_id)
+         values ($1, 'inspection', 1, 'x', 'new', 'planned', $2)`,
+        [a.id, leader],
+      ),
+    )
+    expect(state).toBe('23514')
+  })
 })
