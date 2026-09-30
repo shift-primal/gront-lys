@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { type CaseContext, changeStep, createCase } from '@gront-lys/core/cases'
+import {
+  type CaseContext,
+  cancel,
+  changeStep,
+  createCase,
+  reopen,
+} from '@gront-lys/core/cases'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createCaseRecord, loadCase, updateCase } from '../src/cases.ts'
@@ -221,5 +227,86 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       )
     expect(await insert('system', leader)).toBe('23514')
     expect(await insert('member', null)).toBe('23514')
+  })
+
+  it('closes, reopens with a reason and cancels, with closed_at in step each time (AC-5, AC-6)', async () => {
+    const created = await report(leaderUser, a.slug, 'Syklus')
+    if (!created.ok || !created.value.ok) throw new Error('create failed')
+    const { caseId } = created.value.value
+    const act = (fn: Parameters<typeof updateCase>[1]['act']) =>
+      inSchool(leaderUser, a.slug, (tx) => updateCase(tx, { caseId, act: fn }))
+
+    const closed = await act((s) =>
+      changeStep(
+        s,
+        { to: 'closed', expectedVersion: s.case.version },
+        ctx(leader),
+      ),
+    )
+    expect(closed).toMatchObject({
+      value: {
+        value: { case: { stage: 'closed', closedAt: expect.any(Date) } },
+      },
+    })
+    const frozen = await act((s) =>
+      cancel(s, { expectedVersion: s.case.version, reason: 'x' }, ctx(leader)),
+    )
+    expect(frozen).toEqual({
+      ok: true,
+      value: { ok: false, error: 'case_frozen' },
+    })
+
+    const reopened = await act((s) =>
+      reopen(
+        s,
+        { expectedVersion: s.case.version, reason: 'Ny info' },
+        ctx(leader),
+      ),
+    )
+    expect(reopened).toMatchObject({
+      value: { value: { case: { step: 'handling', closedAt: undefined } } },
+    })
+    const cancelled = await act((s) =>
+      cancel(
+        s,
+        { expectedVersion: s.case.version, reason: 'Duplikat' },
+        ctx(leader),
+      ),
+    )
+    expect(cancelled).toMatchObject({
+      value: {
+        value: { case: { stage: 'cancelled', closedAt: expect.any(Date) } },
+      },
+    })
+
+    const { rows } = await dbs.owner.query(
+      'select kind, reason from case_event where case_id = $1 order by created_at, id',
+      [caseId],
+    )
+    expect(rows).toEqual([
+      { kind: 'created', reason: null },
+      { kind: 'closed', reason: null },
+      { kind: 'reopened', reason: 'Ny info' },
+      { kind: 'cancelled', reason: 'Duplikat' },
+    ])
+  })
+
+  it('rejects a cancelled, reopened or due_changed event without a reason (AC-5)', async () => {
+    const [row] = (
+      await dbs.owner.query<{ id: string }>(
+        'select id from case_file where school_id = $1 limit 1',
+        [a.id],
+      )
+    ).rows
+    for (const kind of ['cancelled', 'reopened', 'due_changed']) {
+      const state = await sqlState(
+        dbs.owner.query(
+          `insert into case_event (school_id, case_id, kind, actor_kind, actor_member_id, body)
+           values ($1, $2, $3, 'member', $4, '{"from":"a","to":"b"}')`,
+          [a.id, row?.id, kind, leader],
+        ),
+      )
+      expect(state).toBe('23514')
+    }
   })
 })

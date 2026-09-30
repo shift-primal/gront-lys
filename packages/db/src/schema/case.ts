@@ -5,6 +5,7 @@ import {
   caseStages,
   caseTypeKeys,
   caseTypeSteps,
+  reasonKinds,
   severities,
 } from '@gront-lys/core/cases'
 import { sql } from 'drizzle-orm'
@@ -159,6 +160,11 @@ export const caseEvent = schoolTable(
       check(
         'case_event_redaction_reason_length',
         sql`redaction_reason is null or char_length(btrim(redaction_reason)) between 1 and 1000`,
+      ),
+      // A redacted reason leaves the event without one, which is the point of redacting it.
+      check(
+        'case_event_reason_required',
+        sql`not (${oneOf('kind', reasonKinds)}) or reason is not null or redacted_at is not null`,
       ),
       check(
         'case_event_body_object',

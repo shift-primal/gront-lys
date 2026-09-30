@@ -8,12 +8,16 @@ export {
   type CaseRow,
   type CaseSection,
   type CaseState,
+  type ChangeFieldsInput,
   type CreateCaseInput,
+  cancel,
+  changeFields,
   changeStep,
   createCase,
   isEmptyChange,
   type NewCase,
   type NewCaseEvent,
+  reopen,
 } from './case.ts'
 export {
   type CaseTypeDefinition,
@@ -23,6 +27,7 @@ export {
   type SectionWriter,
   type StepDefinition,
 } from './define.ts'
+export { daysLeft, isOverdue } from './due.ts'
 export {
   type CaseTypeCheck,
   type CaseTypeKey,

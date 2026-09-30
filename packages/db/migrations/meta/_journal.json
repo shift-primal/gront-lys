@@ -71,6 +71,13 @@
       "when": 1790755695157,
       "tag": "0009_case_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1790756004291,
+      "tag": "0010_case_event_reason_required",
+      "breakpoints": true
     }
   ]
 }
