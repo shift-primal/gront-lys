@@ -1,7 +1,7 @@
 # 0004. Permission model: case visibility in RLS, every action and read through one core check
 
 **Date**: 2026-09-30
-**Status**: Proposed
+**Status**: Accepted (amended in the build, see [Build amendments](#build-amendments))
 
 ## Summary
 
@@ -19,7 +19,7 @@ Who may see a case is decided by the database itself: one SQL function behind ro
 - As the builder of every server function, I want one wrapper that validates, opens the school and checks the action, so that forgetting the check is a CI failure, not a data leak.
 
 **Acceptance criteria**:
-- **AC-1**: `can(actor, action)` in `@gront-lys/core/access` is the only permission decision. Every school server function is built with `schoolFn({ action, input, handler })`, which validates the input with Zod, opens the school with `withSchool`, builds the `AccessActor`, and runs `can` for its declared school action before the handler. The case helpers in `@gront-lys/db` (`createCaseRecord`, `updateCase`, `redactEvent`, `readCase`) take the `AccessActor` and the case action and run `can` themselves, after loading the case and before their first write or before returning data. A Vitest guard fails CI when any file under `apps/web/src/` (routes included) imports `createServerFn`, other than `features/access/school-fn.ts` and an allow list for account and public functions (empty today).
+- **AC-1**: `can(actor, action)` in `@gront-lys/core/access` is the only permission decision. Every school server function is a top level `createServerFn(...)` built with `.validator(schoolInput(schema))` and `.handler(schoolHandler(action, handler))`: the input is validated with Zod (plus `slug`), and the handler opens the school with `withSchool`, builds the `AccessActor`, and runs `can` for its declared school action before the handler. The case helpers in `@gront-lys/db` (`createCaseRecord`, `updateCase`, `redactEvent`, `readCase`) take the `AccessActor` and the case action and run `can` themselves, after loading the case and before their first write or before returning data; `updateCase` also runs `canChange` on what the change really does. A Vitest guard fails CI when any `createServerFn` chain under `apps/web/src/` (routes included) lacks `schoolInput` or `schoolHandler`, other than an allow list for account and public functions (empty today).
 - **AC-2**: `schoolActions` in core maps each school action key to the roles allowed (the table under Security model). `can` answers `forbidden` for every other role. `teacher.viewCard` and `teacher.viewHealth` are also allowed when the target member is the actor. A table test checks every key against every role.
 - **AC-3**: On the app role inside a school, a member sees a `case_file` row exactly when one of these holds: they are the `faglig_leder`; they are the case's owner; they are on the case in any role (`case_person`); the audience is `team` and their role is `teacher` or `deputy_lead`; or the audience is `standard` or `team`, their role is `deputy_lead`, and they hold a current `deputy_area_assignment` for the area of the case's class. `case_event`, `case_section` and `case_person` rows follow their case. An office member sees only cases they own or are on, whatever the audience. A member who is not `active` sees nothing.
 - **AC-4**: With `app.school_id` set but neither an active member for `app.user_id` nor `app.actor = 'system'`, every case table returns zero rows. `withSchoolJob` sets `app.actor = 'system'` and sees every case of its school, and no case of another school.
@@ -43,7 +43,7 @@ Who may see a case is decided by the database itself: one SQL function behind ro
 
 Rules live in code, hand rolled, with no authorization library. The database answers "may this member know this case exists"; core answers "what may they do with it and which parts may they read". Each rule lives in exactly one place.
 
-**Implementation skills**: `neon-postgres` (`neondatabase/agent-skills`, `.claude/skills/neon-postgres/`) · `tanstack-start` (`tanstack-skills/tanstack-skills`, `.claude/skills/tanstack-start/`, describes the old Vinxi setup, so check `schoolFn` against current docs) · `vitest` (`antfu/skills`, `.claude/skills/vitest/`)
+**Implementation skills**: `neon-postgres` (`neondatabase/agent-skills`, `.claude/skills/neon-postgres/`) · `tanstack-start` (`tanstack-skills/tanstack-skills`, `.claude/skills/tanstack-start/`, describes the old Vinxi setup, checked in the build: see Build amendments) · `vitest` (`antfu/skills`, `.claude/skills/vitest/`)
 
 ## Rationale
 
@@ -148,17 +148,19 @@ Pure functions and db helpers, plus one web wrapper. No HTTP endpoints.
 | `createCaseRecord(tx, { actor, input })` (existing, extended) | write | actor plus the 0003 input with `audience?` | as 0003 | `can({ kind: 'create' })` first | as 0003, plus `forbidden`, `read_only` |
 | `updateCase(tx, { caseId, seenEventId, replay?, actor, action, act })` (existing, extended) | write | as 0003 plus `actor` and the case `action` | as 0003; `stale` carries `{ current: CaseView, events: CaseView['events'] }` | `can` on the locked state before `act` | as 0003, plus `forbidden`, `read_only` |
 | `redactEvent(tx, { caseId, eventId, actor, reason })` (existing, extended) | write | as 0003 plus `actor` | as 0003 | `can({ key: 'redact' })` | as 0003, plus `forbidden`, `read_only` |
-| `schoolFn({ action, input, handler, method? })` (`apps/web/src/features/access/school-fn.ts`) | server function factory | `action: SchoolActionKey`, a Zod object schema (the wrapper adds `slug`), `handler({ tx, actor, scope, data })` | the handler's result, or `{ ok: false, error: 'not_found' \| 'paused' \| 'forbidden' \| 'read_only' }` | signed in account, then `withSchool`, then `can` | `not_found`, `paused`, `forbidden`, `read_only` |
+| `schoolInput(schema)`, `schoolHandler(action, handler, { target? })` (`apps/web/src/features/access/school-fn.ts`) | server function validator and handler | `action: SchoolActionKey`, a Zod object schema (the wrapper adds `slug`), `handler({ tx, actor, scope, data })` | the handler's result, or `{ ok: false, error: 'not_found' \| 'paused' \| 'forbidden' \| 'read_only' }` | signed in account, then `withSchool`, then `can` | `not_found`, `paused`, `forbidden`, `read_only` |
+| `runSchoolAction(deps, { action, data, targetId?, handler })`, `configureSchoolFns(deps)` (same file) | the wrapper's body, and its boot wiring | `deps = { db, resolveUserId, logger }` | as above | as above | as above |
+| `canChange(actor, target, change, toArea?)` (`packages/core/src/access/can.ts`) | pure | a `CaseChange` | `Result<void, 'forbidden' \| 'read_only'>`, `can` run for the action behind each event | n/a | `forbidden`, `read_only` |
 
-Order inside `updateCase` (extends 0003's): replay check, `loadCase` with lock (a hidden case is `not_found` here, through RLS), `loadAccessFacts`, `can` (a refusal returns before `act`), `act`, version compare (a `stale` answer runs the current state and `eventsSince` through `caseView`), apply. `createCaseRecord` runs `can` before taking a number, so a refused create takes no number.
+Order inside `updateCase` (extends 0003's): replay check, `loadCase` with lock (a hidden case is `not_found` here, through RLS), `can` on the declared action (a refusal returns before `act`), `act`, `canChange` on the change's events, version compare (a `stale` answer runs the current state and `eventsSince` through `caseView`), apply. `createCaseRecord` runs `can` before taking a number, so a refused create takes no number.
 
 ### Value sourcing
 
 | Action | Value produced / displayed | Source |
 |---|---|---|
-| `schoolFn` | `userId` | the Better Auth session, wired by #7; until then `schoolFn` takes an injected `resolveUserId`, and tests pass it |
-| `schoolFn` | `slug` | the input field `slug`, which the wrapper adds to every school function's schema (the `$schoolSlug` route param from #7) |
-| `schoolFn` | action key | declared once per server function in its `schoolFn` call |
+| `schoolHandler` | `userId` | the Better Auth session, wired by #7 through `configureSchoolFns`; until then `resolveUserId` is injected, and tests pass it |
+| `schoolHandler` | `slug` | the input field `slug`, which `schoolInput` adds to every school function's schema (the `$schoolSlug` route param from #7) |
+| `schoolHandler` | action key | declared once per server function in its `schoolHandler` call |
 | every check | `actor.memberId`, `actor.role`, `actor.access` | `withSchool` scope (0002) |
 | every check | `actor.deputyAreas` | `withSchool`: `deputy_area_assignment.area` where `member_id = scope.memberId` and `ended_on is null`, read after the school context is set, only when the role is `deputy_lead` |
 | case checks | case area | `licence_class.deputy_area` of `case_file.class_code`, joined by `loadCase` |
@@ -193,7 +195,7 @@ Order inside `updateCase` (extends 0003's): replay check, `loadCase` with lock (
 
 | Key | Roles | Source |
 |---|---|---|
-| `case.list` | all four (RLS filters the rows) | domain research:dashboard |
+| `case.list`, `case.read`, `case.create`, `case.update` | all four (RLS filters the rows; `can` in the case helpers decides the rest) | domain research:dashboard; the case server functions need a school key too |
 | `report.generate` | `faglig_leder`, `deputy_lead` | domain research:generate reports |
 | `authorisation.confirm` | `faglig_leder` | domain research:confirm class authorisations |
 | `deputyArea.assign` | `faglig_leder` | domain research:set deputy leads |
@@ -256,7 +258,7 @@ None. No new environment variables or credentials.
 - Sharing: share, unshare, share again leaves the entry shared; sharing a redacted entry or a `description` event returns `invalid_share`; `addEntry` with `share: true` writes two events; an unshared entry and the share events never reach the affected teacher, verifies **AC-12**.
 - Stale does not leak: the affected teacher's stale answer holds no unshared entry, note or hidden person, verifies **AC-14**.
 - Closed school: every write returns `read_only` and `allowed` holds no write; reads still work, verifies **AC-5**, **AC-15**.
-- One check: a file under `apps/web/src/` (a route included) that imports `createServerFn` fails the guard test; `schoolFn` with a school action the role lacks returns `forbidden` and logs one `permission_denied` line with ids only, verifies **AC-1**, **AC-2**, **AC-5**.
+- One check: a `createServerFn` chain under `apps/web/src/` (a route included) without `schoolInput` and `schoolHandler` fails the guard test; `schoolHandler` with a school action the role lacks returns `forbidden` and logs one `permission_denied` line with ids only, verifies **AC-1**, **AC-2**, **AC-5**.
 - Area table: a second current `mc` holder fails with `deputy_area_one_current`; a DELETE fails with `42501`; the catalog guard fails when a `_app_visible` policy is dropped, verifies **AC-16**.
 - Role table: every row passes, verifies **AC-17**.
 
@@ -268,7 +270,7 @@ Tracer Bullet: task 1 is one thin, real thread from the database policy through 
 2. **Deputy areas.** Migration for `deputy_area_assignment` (grants, open school rules, catalog entry) and the deputy branch of `app_case_visible`. `withSchool` loads `deputyAreas`; `loadCase` joins the area; `isCaseLeader` for deputies. Integration tests for area, `restricted`, ended assignment and the unique current holder. Satisfies **AC-3**, **AC-6**, **AC-16**.
 3. **Declarations and action rights.** `defineCaseType` gains `creators`, `defaultAudience`, `readers`, `writers` as `CaseAudience`, `notesReaders`, `peopleReaders`, `shareTo`; `validateCaseType` gains the new refusals; `deviation` declares them. `can` covers every case action and create, including `read_only` and the system actor. `createCaseRecord`, `updateCase` and `redactEvent` run it; `createCase` takes `audience`; `changeAudience` with `audience_changed` (generated CHECK migration); the freeze exceptions. Satisfies **AC-7**, **AC-8**, **AC-9**, **AC-10**, **AC-11**.
 4. **Reading and sharing.** `caseView` filters sections, notes, people and person events, masks actors, folds shares and computes `allowed`; `loadAccessFacts`; `shareEntry` and `addEntry` with `share`, with `entry_shared` and `entry_unshared` (generated CHECK migration); the `stale` answer goes through `caseView`. Satisfies **AC-10**, **AC-11**, **AC-12**, **AC-13**, **AC-14**, **AC-15**.
-5. **School matrix, the wrapper and the guards.** `schoolActions` with its table test; `schoolFn` with the injected `resolveUserId` and the `permission_denied` log; the Vitest guard against raw `createServerFn`; the catalog guard rule for the `_app_visible` policies; the role table test with fixture types. Satisfies **AC-1**, **AC-2**, **AC-5**, **AC-16**, **AC-17**.
+5. **School matrix, the wrapper and the guards.** `schoolActions` with its table test; `schoolInput` and `schoolHandler` with the injected `resolveUserId` and the `permission_denied` log; the Vitest guard on every `createServerFn` chain; the catalog guard rule for the `_app_visible` policies; the role table test with fixture types. Satisfies **AC-1**, **AC-2**, **AC-5**, **AC-16**, **AC-17**.
 
 ## Consequences
 
@@ -296,8 +298,8 @@ Tracer Bullet: task 1 is one thin, real thread from the database policy through 
 
 ## Follow-up
 
-- [ ] #7 sign in: pass the Better Auth session's user id to `schoolFn`'s `resolveUserId`.
-- [ ] #8 core loop: the first `schoolFn` server functions, Paraglide labels for audiences and the masked actor ("en kollega"), actions shown from `allowed`, and the #19 form's warning that the title is seen by everyone on the case.
+- [ ] #7 sign in: call `configureSchoolFns` at boot with the app db, the logger, and a `resolveUserId` that reads the Better Auth session.
+- [ ] #8 core loop: the first `schoolHandler` server functions (Start requires a serializable return, so map section `content`, typed `Record<string, unknown>`, to a JSON value type at the edge), Paraglide labels for audiences and the masked actor ("en kollega"), actions shown from `allowed`, and the #19 form's warning that the title is seen by everyone on the case.
 - [ ] #13 audit log: persist `permission_denied`, reads of `restricted` cases, audience changes and shares as security events.
 - [ ] #17: the assign dialog with step up, refusing a holder who is not an active `deputy_lead`, ending an assignment with `ended_on`, and what happens to assignments when a deputy's role changes.
 - [ ] #30 and #32: fan out must check each recipient by reading the case in that recipient's own context (`withSchool` as them); never send a case notification or SSE event to a member who cannot see the case.
@@ -306,3 +308,13 @@ Tracer Bullet: task 1 is one thin, real thread from the database policy through 
 - [ ] Owner role (Deferred): a way to run a case about the faglig leder without the leader seeing it.
 - [ ] #44: how an access request handles a masked reporter.
 - [ ] 0003's Follow-up item for #5 closes when this ships.
+
+## Build amendments
+
+Found while building (2026-09-30), each kept to the spec's intent:
+
+- **The wrapper is a validator and a handler, not a factory.** The Start compiler (1.171) only accepts `createServerFn` assigned to a variable at module top level, so `schoolFn({ … })` calling it inside cannot work. Each server function stays a top level `createServerFn(...)` built with `.validator(schoolInput(…))` and `.handler(schoolHandler(…))`, and the CI guard checks every chain for both instead of banning the import. `inputValidator` is deprecated in this version; `validator` is used.
+- **`canChange` backs the declared action.** `updateCase` runs `can` on the declared action before `act`, as specified, and then `can` again for the action behind each event of the change. An owner may add a fact but not share it at once (`addEntry` with `share`), and a declared action can never carry more than it says.
+- **Case school keys.** `case.read`, `case.create` and `case.update` join `case.list`, since every case server function needs a school action; all four roles pass, and `can` in the case helpers decides.
+- **`deputyAreas` is loaded by `withSchool`** for deputies only, as planned; `loadAccessFacts` runs in `readCase` and in the `stale` answer, not on every write.
+

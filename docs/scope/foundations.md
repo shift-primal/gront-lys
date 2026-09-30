@@ -70,12 +70,12 @@ Who can see and do what: four roles, deputy lead scope per area (MC, AM146, Trak
 **Done when:** every read and write goes through one check, the role table in the domain research's `data-and-roles.md` is expressible, and a denied action never leaks the existence of a hidden case.
 spec [0004](../specs/0004-permission-model/index.md) · code in `packages/core/src/access/`, `packages/db/src/`, `packages/db/migrations/`, `apps/web/src/features/access/`
 - [x] Design it (spec): `/architect permission model`
-- [ ] Build it: `/develop permission model`
-  - [ ] Thin thread: a hidden case stays hidden, `audience`, `app_case_visible` and the `_app_visible` policies, `app.actor`, `readCase` and `can` for `changeStep` (AC-3, AC-4, AC-5, AC-14)
-  - [ ] Deputy areas: `deputy_area_assignment`, the deputy branch, `scope.deputyAreas` (AC-3, AC-6, AC-16)
-  - [ ] Declarations and action rights: `creators`, audiences, readers and writers, `changeAudience`, `can` for every case action (AC-7, AC-8, AC-9, AC-10, AC-11)
-  - [ ] Reading and sharing: `caseView`, masking, `shareEntry`, `allowed` (AC-10, AC-11, AC-12, AC-13, AC-14, AC-15)
-  - [ ] School matrix, `schoolFn` and the guards, the role table test (AC-1, AC-2, AC-5, AC-16, AC-17)
+- [x] Build it: `/develop permission model`
+  - [x] Thin thread: a hidden case stays hidden, `audience`, `app_case_visible` and the `_app_visible` policies, `app.actor`, `readCase` and `can` for `changeStep` (AC-3, AC-4, AC-5, AC-14)
+  - [x] Deputy areas: `deputy_area_assignment`, the deputy branch, `scope.deputyAreas` (AC-3, AC-6, AC-16)
+  - [x] Declarations and action rights: `creators`, audiences, readers and writers, `changeAudience`, `can` for every case action (AC-7, AC-8, AC-9, AC-10, AC-11)
+  - [x] Reading and sharing: `caseView`, masking, `shareEntry`, `allowed` (AC-10, AC-11, AC-12, AC-13, AC-14, AC-15)
+  - [x] School matrix, `schoolHandler` and the guards, the role table test (AC-1, AC-2, AC-5, AC-16, AC-17)
 - [ ] Verify it: `/check verify permission model`
 - [ ] Test it: `/test permission model`
 - [ ] Review it (fresh model): `/check review permission model`

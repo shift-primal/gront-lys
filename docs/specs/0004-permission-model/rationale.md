@@ -111,7 +111,7 @@ The visibility function reads its tables as the owner (`SECURITY DEFINER`) for t
 | Redaction | Faglig leder only | 0003's default; redaction removes evidence | leaders |
 | Denied answer | `not_found` if hidden, `forbidden` if visible | never confirms a hidden case exists | `forbidden` always |
 | Deputy moving the class | Only between classes in their own areas | a deputy cannot lose sight of a case by their own action | any class |
-| Ensuring every function checks | `schoolFn` wrapper plus a CI guard on raw `createServerFn` | a forgotten check fails CI, not production | review only |
+| Ensuring every function checks | `schoolInput` and `schoolHandler` on every `createServerFn` chain, plus a CI guard (a factory was the plan; the Start compiler forbids it) | a forgotten check fails CI, not production | review only |
 | School actions | Full matrix now, wired as code lands | #7 to #17 each call a key that already exists | each feature adds its own |
 | Denial logging | pino `warn` by ids now, #13 persists | no personal data in logs; audit table comes later | wait for #13 |
 | `deputy_area_assignment` | Migrated now in #5, no UI, history rows | the deputy rule needs it; #17 builds the dialog; #38 reads history | wait for #17 |
