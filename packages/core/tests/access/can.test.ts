@@ -4,6 +4,7 @@ import {
   type AccessAction,
   type CaseAction,
   can,
+  canChange,
   caseActionKeys,
 } from '../../src/access/can.ts'
 import type { CaseTarget } from '../../src/access/case.ts'
@@ -316,5 +317,43 @@ describe('creating a case (AC-8)', () => {
       ok: false,
       error: 'read_only',
     })
+  })
+})
+
+describe('canChange: what a change really does (AC-7, AC-12)', () => {
+  const owned = target({ ownerMemberId: teacherId })
+  const entry = {
+    kind: 'entry_added',
+    actor: { kind: 'member', memberId: teacherId },
+    sectionKey: 'facts',
+    body: { content: { text: 'x' } },
+  } as const
+  const share = {
+    kind: 'entry_shared',
+    actor: { kind: 'member', memberId: teacherId },
+    sectionKey: 'facts',
+    body: { entryEventId: leaderId },
+  } as const
+
+  it('lets an owner add a fact, but not share it at once', () => {
+    expect(canChange(teacher, owned, { events: [entry] }).ok).toBe(true)
+    expect(canChange(teacher, owned, { events: [entry, share] })).toEqual({
+      ok: false,
+      error: 'forbidden',
+    })
+  })
+
+  it('checks a class move against the new area', () => {
+    const moved = {
+      events: [
+        {
+          kind: 'class_changed',
+          actor: { kind: 'member', memberId: deputyId },
+          body: { from: 'A', to: 'B' },
+        },
+      ],
+    } as const
+    expect(canChange(deputy, target(), moved, 'mc').ok).toBe(true)
+    expect(canChange(deputy, target(), moved, undefined).ok).toBe(false)
   })
 })

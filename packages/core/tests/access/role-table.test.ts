@@ -1,0 +1,421 @@
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import type { AccessActor, MemberActor } from '../../src/access/actor.ts'
+import { type CaseAction, can } from '../../src/access/can.ts'
+import type { CaseTarget } from '../../src/access/case.ts'
+import { caseView } from '../../src/access/view.ts'
+import type { CasePerson, CaseState } from '../../src/cases/case.ts'
+import {
+  type CaseAudience,
+  type CaseTypeDefinition,
+  defineCaseType,
+} from '../../src/cases/define.ts'
+import { registerCaseTypes } from '../../src/cases/registry.ts'
+import { deviation } from '../../src/cases/types/deviation.ts'
+import { caseText } from '../../src/cases/values.ts'
+import type { DeputyArea, MemberRole } from '../../src/tenancy/values.ts'
+
+// Spec 0004, AC-17: every row of the domain research's role table
+// (docs/domain-research/roles-and-data.md), expressed with fixture types and the school
+// action keys. Rows the domain research marks "not stated" follow this spec's defaults, named below.
+
+const text = z.object({ text: caseText(2000) })
+const section = (
+  kind: 'document' | 'entries',
+  readers: readonly CaseAudience[],
+  writers: readonly CaseAudience[],
+) => ({ kind, schema: text, readers, writers })
+
+const baseSteps = {
+  planned: { stage: 'new', next: ['running'] },
+  running: { stage: 'in_progress', next: ['done'] },
+  done: { stage: 'closed', next: [] },
+  cancelled: { stage: 'cancelled', next: [] },
+} as const
+
+function fixture(
+  def: Pick<
+    CaseTypeDefinition,
+    | 'key'
+    | 'prefix'
+    | 'personRoles'
+    | 'creators'
+    | 'defaultAudience'
+    | 'notesReaders'
+    | 'peopleReaders'
+    | 'sections'
+  >,
+): CaseTypeDefinition {
+  return defineCaseType({
+    ...def,
+    steps: baseSteps,
+    initialStep: 'planned',
+    reopenStep: 'running',
+    reasonRequired: [],
+    fields: { severity: 'optional', class: 'optional', due: 'optional' },
+    defaultOwner: 'faglig_leder',
+  })
+}
+
+const meeting = fixture({
+  key: 'meeting',
+  prefix: 'MØT',
+  personRoles: ['reporter', 'participant'],
+  creators: ['faglig_leder', 'deputy_lead'],
+  defaultAudience: 'standard',
+  notesReaders: ['leader', 'owner'],
+  peopleReaders: ['everyone'],
+  sections: {
+    minutes: section('document', ['everyone'], ['leader', 'owner']),
+    administrative: section('document', ['everyone'], ['leader', 'owner']),
+    leader_note: section('document', ['leader', 'owner'], ['leader', 'owner']),
+  },
+})
+
+const officeMeeting = fixture({
+  key: 'office_meeting',
+  prefix: 'KMØ',
+  personRoles: ['reporter', 'participant'],
+  creators: ['faglig_leder', 'deputy_lead', 'office'],
+  defaultAudience: 'standard',
+  notesReaders: ['leader', 'owner'],
+  peopleReaders: ['everyone'],
+  sections: {
+    minutes: section('document', ['everyone'], ['leader', 'owner']),
+  },
+})
+
+const hospitering = fixture({
+  key: 'hospitering',
+  prefix: 'HOS',
+  personRoles: ['reporter', 'observer', 'observed'],
+  creators: ['faglig_leder', 'deputy_lead', 'teacher'],
+  defaultAudience: 'standard',
+  notesReaders: ['leader'],
+  peopleReaders: ['everyone'],
+  sections: {
+    observation: section('document', ['everyone'], ['observer']),
+    reflection: section('document', ['everyone'], ['observed']),
+    fact_corrections: section('entries', ['everyone'], ['observed']),
+    leader_comment: section('document', ['everyone'], ['leader']),
+  },
+})
+
+const tea = fixture({
+  key: 'tea_deviation',
+  prefix: 'TEA',
+  personRoles: ['reporter', 'affected'],
+  creators: ['faglig_leder', 'deputy_lead', 'teacher'],
+  defaultAudience: 'standard',
+  notesReaders: ['leader'],
+  peopleReaders: ['leader'],
+  sections: {
+    report: section('document', ['leader', 'reporter'], ['leader', 'reporter']),
+    handling: section('document', ['leader'], ['leader']),
+  },
+})
+
+const officeReport = fixture({
+  key: 'office_report',
+  prefix: 'KON',
+  personRoles: ['reporter', 'affected'],
+  creators: ['office'],
+  defaultAudience: 'standard',
+  notesReaders: ['leader'],
+  peopleReaders: ['leader'],
+  sections: {
+    description: section('document', ['leader', 'reporter'], ['reporter']),
+  },
+})
+
+const types = registerCaseTypes([
+  deviation,
+  meeting,
+  officeMeeting,
+  hospitering,
+  tea,
+  officeReport,
+])
+
+const ids = {
+  faglig_leder: '0199a1b2-0000-7000-8000-00000000000a',
+  deputy_lead: '0199a1b2-0000-7000-8000-00000000000d',
+  teacher: '0199a1b2-0000-7000-8000-00000000000b',
+  office: '0199a1b2-0000-7000-8000-00000000000c',
+} as const
+
+function actor(
+  role: MemberRole,
+  areas: readonly DeputyArea[] = [],
+): MemberActor {
+  return {
+    kind: 'member',
+    memberId: ids[role],
+    role,
+    access: 'full',
+    deputyAreas: role === 'deputy_lead' ? (areas.length ? areas : ['mc']) : [],
+  }
+}
+
+const fl = actor('faglig_leder')
+const deputy = actor('deputy_lead')
+const teacher = actor('teacher')
+const office = actor('office')
+
+function target(type: string, extra: Partial<CaseTarget> = {}): CaseTarget {
+  return {
+    type,
+    ownerMemberId: ids.faglig_leder,
+    audience: 'standard',
+    area: 'mc',
+    people: [],
+    ...extra,
+  }
+}
+
+function allowed(a: AccessActor, action: CaseAction, t: CaseTarget): boolean {
+  return can(a, { kind: 'case', target: t, ...action } as never, types).ok
+}
+
+function creates(a: AccessActor, type: string, area?: DeputyArea): boolean {
+  return can(a, { kind: 'create', type, audience: 'standard', area }, types).ok
+}
+
+function school(
+  a: AccessActor,
+  key: Parameters<typeof can>[1] & { kind: 'school' },
+): boolean {
+  return can(a, key, types).ok
+}
+
+function reads(a: AccessActor, t: CaseTarget, key: string): boolean {
+  const state: CaseState = {
+    case: {
+      id: '0199a1b2-0000-7000-8000-000000000100',
+      type: t.type,
+      number: 1,
+      title: 'x',
+      stage: 'in_progress',
+      step: 'running',
+      severity: undefined,
+      ownerMemberId: t.ownerMemberId,
+      classCode: undefined,
+      dueOn: undefined,
+      closedAt: undefined,
+      audience: t.audience,
+      version: 1,
+    },
+    area: t.area,
+    sections: [{ key, content: { text: 'x' }, version: 1 }],
+    people: t.people,
+  }
+  const v = caseView(
+    a,
+    { state, events: [], shareEvents: [], everPersonIds: [] },
+    types,
+  )
+  return v.sections.some((s) => s.key === key)
+}
+
+function person(role: MemberRole, as: CasePerson['role']): CasePerson {
+  return { memberId: ids[role], role: as }
+}
+
+describe('the role table (AC-17)', () => {
+  it('accepts every fixture declaration', () => {
+    expect(Object.keys(types)).toHaveLength(6)
+  })
+
+  it('See the dashboard: everyone, the rows filtered by what they may see', () => {
+    for (const a of [fl, deputy, teacher, office]) {
+      expect(school(a, { kind: 'school', key: 'case.list' })).toBe(true)
+    }
+    // "Eget lærerkort" for a teacher, "Fullt innsyn" for the faglig leder.
+    expect(
+      school(teacher, {
+        kind: 'school',
+        key: 'teacher.viewCard',
+        targetMemberId: ids.teacher,
+      }),
+    ).toBe(true)
+    expect(
+      school(teacher, {
+        kind: 'school',
+        key: 'teacher.viewCard',
+        targetMemberId: ids.office,
+      }),
+    ).toBe(false)
+    expect(
+      school(fl, {
+        kind: 'school',
+        key: 'teacher.viewCard',
+        targetMemberId: ids.teacher,
+      }),
+    ).toBe(true)
+  })
+
+  it('Create every meeting type: leader and deputy yes, teacher no, office only non sensitive', () => {
+    expect(creates(fl, 'meeting')).toBe(true)
+    expect(creates(deputy, 'meeting')).toBe(true)
+    expect(creates(teacher, 'meeting')).toBe(false)
+    expect(creates(office, 'meeting')).toBe(false)
+    expect(creates(office, 'office_meeting')).toBe(true)
+  })
+
+  it('Mark a meeting as administrative, and read its private leader note: leader and deputy only', () => {
+    const own = target('meeting', {
+      ownerMemberId: ids.deputy_lead,
+      area: undefined,
+    })
+    const save = { key: 'saveSection', section: 'administrative' } as const
+    expect(allowed(fl, save, own)).toBe(true)
+    expect(allowed(deputy, save, own)).toBe(true)
+    const withTeacher = target('meeting', {
+      people: [
+        person('teacher', 'participant'),
+        person('office', 'participant'),
+      ],
+    })
+    expect(allowed(teacher, save, withTeacher)).toBe(false)
+    expect(allowed(office, save, withTeacher)).toBe(false)
+    expect(reads(fl, withTeacher, 'leader_note')).toBe(true)
+    expect(reads(deputy, own, 'leader_note')).toBe(true)
+    expect(reads(teacher, withTeacher, 'leader_note')).toBe(false)
+    expect(reads(office, withTeacher, 'leader_note')).toBe(false)
+  })
+
+  it('Change hospitering status: leader, deputy in own area, teacher only as initiator', () => {
+    const step = { key: 'changeStep' } as const
+    const inArea = target('hospitering')
+    expect(allowed(fl, step, inArea)).toBe(true)
+    expect(allowed(deputy, step, inArea)).toBe(true)
+    expect(
+      allowed(deputy, step, target('hospitering', { area: 'tractor' })),
+    ).toBe(false)
+    const initiated = target('hospitering', { ownerMemberId: ids.teacher })
+    expect(allowed(teacher, step, initiated)).toBe(true)
+    expect(allowed(teacher, step, inArea)).toBe(false)
+    expect(allowed(office, step, inArea)).toBe(false)
+  })
+
+  it('Write the observation as observer; the reflection and fact corrections as the observed teacher', () => {
+    const t = target('hospitering', {
+      people: [
+        person('faglig_leder', 'observer'),
+        person('teacher', 'observed'),
+      ],
+    })
+    const observation = { key: 'saveSection', section: 'observation' } as const
+    expect(allowed(fl, observation, t)).toBe(true)
+    expect(allowed(teacher, observation, t)).toBe(false)
+    expect(allowed(deputy, observation, t)).toBe(false)
+    const reflection = { key: 'saveSection', section: 'reflection' } as const
+    expect(allowed(teacher, reflection, t)).toBe(true)
+    expect(allowed(fl, reflection, t)).toBe(false)
+    expect(
+      allowed(teacher, { key: 'addEntry', section: 'fact_corrections' }, t),
+    ).toBe(true)
+    expect(allowed(office, reflection, t)).toBe(false)
+  })
+
+  it('Write the leader comment on a hospitering: leader, deputy in own area', () => {
+    const comment = { key: 'saveSection', section: 'leader_comment' } as const
+    expect(allowed(fl, comment, target('hospitering'))).toBe(true)
+    expect(allowed(deputy, comment, target('hospitering'))).toBe(true)
+    expect(
+      allowed(deputy, comment, target('hospitering', { area: undefined })),
+    ).toBe(false)
+    expect(
+      allowed(
+        teacher,
+        comment,
+        target('hospitering', { ownerMemberId: ids.teacher }),
+      ),
+    ).toBe(false)
+  })
+
+  it('Handle TEA deviations: the leader handles, a teacher reports and sees the receipt only', () => {
+    const reported = target('tea_deviation', {
+      people: [person('teacher', 'reporter')],
+    })
+    expect(creates(teacher, 'tea_deviation')).toBe(true)
+    for (const action of [
+      { key: 'changeStep' },
+      { key: 'cancel' },
+      { key: 'saveSection', section: 'handling' },
+    ] as const) {
+      expect(allowed(fl, action, reported)).toBe(true)
+      expect(allowed(teacher, action, reported)).toBe(false)
+    }
+    expect(reads(teacher, reported, 'report')).toBe(true)
+    expect(reads(teacher, reported, 'handling')).toBe(false)
+    // Not stated, the spec's default: a deputy handles TEA deviations in their own area.
+    expect(allowed(deputy, { key: 'changeStep' }, reported)).toBe(true)
+    // Not stated, the spec's default: office staff do not report TEA deviations.
+    expect(creates(office, 'tea_deviation')).toBe(false)
+  })
+
+  it('File an office report: office only, the leader is redirected', () => {
+    expect(creates(office, 'office_report')).toBe(true)
+    expect(creates(fl, 'office_report')).toBe(false)
+    // Not stated, the spec's default: deputies and teachers do not file office reports.
+    expect(creates(deputy, 'office_report')).toBe(false)
+    expect(creates(teacher, 'office_report')).toBe(false)
+  })
+
+  it('Receive delegated office reports: a deputy in their area when not sensitive; read leader notes: leader, delegated deputy, never office', () => {
+    const report = target('office_report', {
+      people: [person('office', 'reporter')],
+    })
+    expect(allowed(deputy, { key: 'changeStep' }, report)).toBe(true)
+    // Sensitive is `restricted`: the deputy neither leads nor, off the case, sees it (RLS).
+    expect(
+      allowed(
+        deputy,
+        { key: 'changeStep' },
+        { ...report, audience: 'restricted' },
+      ),
+    ).toBe(false)
+    expect(allowed(teacher, { key: 'changeStep' }, report)).toBe(false)
+    expect(allowed(fl, { key: 'addNote' }, report)).toBe(true)
+    expect(allowed(deputy, { key: 'addNote' }, report)).toBe(true)
+    expect(allowed(office, { key: 'addNote' }, report)).toBe(false)
+  })
+
+  it('Read student feedback: the faglig leder only', () => {
+    expect(school(fl, { kind: 'school', key: 'feedback.read' })).toBe(true)
+    for (const a of [deputy, teacher, office]) {
+      expect(school(a, { kind: 'school', key: 'feedback.read' })).toBe(false)
+    }
+  })
+
+  it('Generate reports: the faglig leder and the deputy', () => {
+    expect(school(fl, { kind: 'school', key: 'report.generate' })).toBe(true)
+    expect(school(deputy, { kind: 'school', key: 'report.generate' })).toBe(
+      true,
+    )
+    expect(school(teacher, { kind: 'school', key: 'report.generate' })).toBe(
+      false,
+    )
+    expect(school(office, { kind: 'school', key: 'report.generate' })).toBe(
+      false,
+    )
+  })
+
+  it('Confirm authorisations, set deputies, add staff, reset access, personal data, audit log: the faglig leder', () => {
+    for (const key of [
+      'authorisation.confirm',
+      'deputyArea.assign',
+      'member.invite',
+      'member.resetAccess',
+      'personalData.manage',
+      'auditLog.read',
+    ] as const) {
+      expect(school(fl, { kind: 'school', key })).toBe(true)
+      // Not stated for the deputy, the spec's default: no.
+      expect(school(deputy, { kind: 'school', key })).toBe(false)
+      expect(school(teacher, { kind: 'school', key })).toBe(false)
+      expect(school(office, { kind: 'school', key })).toBe(false)
+    }
+  })
+})
