@@ -178,7 +178,11 @@ function allowed(a: AccessActor, action: CaseAction, t: CaseTarget): boolean {
 }
 
 function creates(a: AccessActor, type: string, area?: DeputyArea): boolean {
-  return can(a, { kind: 'create', type, audience: 'standard', area }, types).ok
+  return can(
+    a,
+    { kind: 'create', type, audience: 'standard', area, ownerIsDefault: true },
+    types,
+  ).ok
 }
 
 function school(

@@ -54,18 +54,13 @@ export type CaseViewInput = {
   readonly everPersonIds: readonly string[]
 }
 
-// Latest wins, per entry.
+// Latest wins, per entry: a Map keeps the last kind given for each key.
 export function sharedEntryIds(
   shareEvents: readonly ShareEvent[],
 ): ReadonlySet<string> {
-  return shareEvents.reduce(
-    (shared, e) => {
-      const next = new Set(shared)
-      if (e.kind === 'entry_shared') next.add(e.entryEventId)
-      else next.delete(e.entryEventId)
-      return next
-    },
-    new Set<string>() as ReadonlySet<string>,
+  const latest = new Map(shareEvents.map((e) => [e.entryEventId, e.kind]))
+  return new Set(
+    [...latest].filter(([, kind]) => kind === 'entry_shared').map(([id]) => id),
   )
 }
 

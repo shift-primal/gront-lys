@@ -78,7 +78,7 @@ spec [0004](../specs/0004-permission-model/index.md) · code in `packages/core/s
   - [x] School matrix, `schoolHandler` and the guards, the role table test (AC-1, AC-2, AC-5, AC-16, AC-17)
 - [x] Verify it: `/check verify permission model`
 - [x] Test it: `/test permission model`
-- [ ] Review it (fresh model): `/check review permission model`
+- [x] Review it (fresh model): `/check review permission model`, [findings](../reviews/2026-09-30-feat-permission-model.md)
 - [ ] Document it: `/document permission model`
 
 ### 6. Design system & UI foundation · needs a decision

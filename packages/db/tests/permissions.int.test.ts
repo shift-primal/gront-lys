@@ -749,6 +749,37 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
       case: [],
       sections: { description: [], facts: [] },
     })
+    // Every write answers read_only before any query that would lock (review finding).
+    const eventId = await newestEventId(caseId)
+    const closedAs = <T>(fn: Parameters<typeof withSchool<T>>[2]) =>
+      withSchool(dbs.app.db, { userId, slug: closed.slug }, fn)
+    const writes = await closedAs(async (tx, scope) => ({
+      update: await updateCase(tx, {
+        caseId,
+        seenEventId: eventId,
+        actor: accessActor(scope),
+        action: { key: 'changeStep' },
+        act: (s) =>
+          changeStep(
+            s,
+            { to: 'handling', expectedVersion: s.case.version },
+            ctx(scope.memberId),
+          ),
+      }),
+      redact: await redactEvent(tx, {
+        caseId,
+        eventId,
+        actor: accessActor(scope),
+        act: (e) => redact(e, { reason: 'x' }, ctx(scope.memberId)),
+      }),
+    }))
+    expect(writes).toEqual({
+      ok: true,
+      value: {
+        update: { ok: false, error: 'read_only' },
+        redact: { ok: false, error: 'read_only' },
+      },
+    })
   })
 
   it('keeps one current holder per area, and assignments as history (AC-16)', async () => {
@@ -891,5 +922,116 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
       [caseId],
     )
     expect(rows).toEqual([{ version: 1, events: 1 }])
+  })
+  it('pages the timeline by readable events, so hidden ones never cut a page short', async () => {
+    const caseId = await newCase('reporter')
+    await act(
+      'leader',
+      caseId,
+      { key: 'addPerson' },
+      add(member('affected'), 'affected'),
+    )
+    for (const text of ['En', 'To', 'Tre']) {
+      await act('leader', caseId, { key: 'addNote' }, (s, c) =>
+        addNote(s, { id: randomUUID(), text }, c),
+      )
+    }
+    const shared = randomUUID()
+    await act('leader', caseId, { key: 'addEntry', section: 'facts' }, (s, c) =>
+      addEntry(
+        s,
+        { id: shared, key: 'facts', content: { text: 'Delt' }, share: true },
+        c,
+      ),
+    )
+    const page = (afterEventId?: string) =>
+      inA('affected', (tx, scope) =>
+        readCase(tx, {
+          caseId,
+          actor: accessActor(scope),
+          afterEventId,
+          limit: 2,
+        }),
+      ).then((r) => {
+        if (!r.ok || !r.value.ok) throw new Error('cannot read')
+        return r.value.value
+      })
+    const first = await page()
+    expect(first.events.map((e) => e.kind)).toEqual(['created', 'person_added'])
+    expect(first.nextAfterEventId).toBe(first.events[1]?.id)
+    const second = await page(first.nextAfterEventId)
+    expect(second.events.map((e) => e.id)).toEqual([shared])
+    expect(second.nextAfterEventId).toBeUndefined()
+  })
+
+  it('checks the class a change really moves to, not the one declared (review finding)', async () => {
+    const caseId = await newCase('reporter', { classCode: 'A' })
+    const lied = await act(
+      'deputy',
+      caseId,
+      { key: 'changeFields', fields: ['class'], toClassCode: 'A1' },
+      (s, c) =>
+        changeFields(s, { expectedVersion: s.case.version, classCode: 'B' }, c),
+    )
+    expect(answer(lied)).toBe('forbidden')
+    expect((await view('leader', caseId)).case.classCode).toBe('A')
+  })
+
+  it('lets only a leader name an owner at create, and needs a member to be its reporter (review findings)', async () => {
+    expect(
+      answer(
+        (await create('reporter', { ownerMemberId: member('reporter') })).r,
+      ),
+    ).toBe('forbidden')
+    expect(
+      answer(
+        (
+          await create('deputy', {
+            classCode: 'A',
+            ownerMemberId: member('deputy'),
+          })
+        ).r,
+      ),
+    ).toBe('ok')
+    const id = randomUUID()
+    await expect(
+      inA('office', (tx, scope) =>
+        createCaseRecord(tx, {
+          id,
+          type: 'deviation',
+          actor: accessActor(scope),
+          build: () =>
+            createCase(
+              {
+                id,
+                type: 'deviation',
+                title: 'Uten melder',
+                activeLeaderId: member('leader'),
+              },
+              ctx(scope.memberId),
+            ),
+        }),
+      ),
+    ).rejects.toThrow('a member creates a case as its reporter')
+  })
+
+  it('refuses a change built for another actor than the one checked (review finding)', async () => {
+    const caseId = await newCase('reporter')
+    await expect(
+      inA('leader', (tx, scope) =>
+        updateCase(tx, {
+          caseId,
+          seenEventId: '',
+          actor: accessActor(scope),
+          action: { key: 'changeStep' },
+          act: (s) =>
+            changeStep(
+              s,
+              { to: 'handling', expectedVersion: s.case.version },
+              ctx(member('reporter')),
+            ),
+        }),
+      ),
+    ).rejects.toThrow('the change was built for another actor')
   })
 })

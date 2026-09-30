@@ -549,6 +549,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
           build: () =>
             createCase(
               {
+                reporterMemberId: scope.memberId,
                 id,
                 type: 'deviation',
                 title: 'Dobbelt',
@@ -608,6 +609,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
         build: () =>
           createCase(
             {
+              reporterMemberId: scope.memberId,
               id,
               type: 'deviation',
               title: 'Samme id',
@@ -634,6 +636,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
           build: () =>
             createCase(
               {
+                reporterMemberId: scope.memberId,
                 id,
                 type: 'deviation',
                 title: 'Samtidig',
@@ -668,6 +671,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
         build: () =>
           createCase(
             {
+              reporterMemberId: scope.memberId,
               id,
               type: 'deviation',
               title: 'Nei',
@@ -911,6 +915,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
           build: () =>
             createCase(
               {
+                reporterMemberId: scope.memberId,
                 id,
                 type: 'deviation',
                 title: 'Feil skole',

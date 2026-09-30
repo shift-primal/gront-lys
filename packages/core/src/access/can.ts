@@ -68,6 +68,9 @@ export type AccessAction =
       readonly audience: Audience
       // The area of the new case's class, if any.
       readonly area: DeputyArea | undefined
+      // False when the input names an owner other than the default (the active faglig leder,
+      // else the reporter). Only a leader may, since owner changes are a leader's too.
+      readonly ownerIsDefault: boolean
     }
   | ({ readonly kind: 'case'; readonly target: CaseTarget } & CaseAction)
 
@@ -125,6 +128,7 @@ function canCreate(
   if (actor.kind !== 'member') return allowed
   const def = caseTypeOf(action.type, types)
   if (!def.creators.includes(actor.role)) return forbidden
+  if (!action.ownerIsDefault && !leadsArea(actor, action.area)) return forbidden
   if (
     action.audience === 'restricted' ||
     action.audience === def.defaultAudience

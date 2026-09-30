@@ -292,7 +292,14 @@ describe('creating a case (AC-8)', () => {
   const create = (
     audience: 'restricted' | 'standard' | 'team',
     area: DeputyArea | undefined = 'mc',
-  ) => ({ kind: 'create', type: 'deviation', audience, area }) as const
+  ) =>
+    ({
+      kind: 'create',
+      type: 'deviation',
+      audience,
+      area,
+      ownerIsDefault: true,
+    }) as const
 
   it('lets every role create a deviation with its default audience', () => {
     for (const actor of [leader, deputy, teacher, office]) {
@@ -309,6 +316,15 @@ describe('creating a case (AC-8)', () => {
     expect(can(leader, create('team', 'tractor')).ok).toBe(true)
     expect(can(deputy, create('team')).ok).toBe(true)
     expect(can(deputy, create('team', 'am146')).ok).toBe(false)
+  })
+
+  it('lets only a leader name an owner other than the default', () => {
+    const named = { ...create('standard'), ownerIsDefault: false }
+    expect(can(teacher, named)).toEqual({ ok: false, error: 'forbidden' })
+    expect(can(office, named).ok).toBe(false)
+    expect(can(deputy, named).ok).toBe(true)
+    expect(can(deputy, { ...named, area: 'am146' }).ok).toBe(false)
+    expect(can(leader, { ...named, area: undefined }).ok).toBe(true)
   })
 
   it('refuses a create in a closed school with read_only', () => {

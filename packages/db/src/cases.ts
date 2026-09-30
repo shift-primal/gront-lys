@@ -9,6 +9,7 @@ import {
   caseTarget,
   caseView,
   type ShareEvent,
+  timelineActor,
   type ViewEvent,
 } from '@gront-lys/core/access'
 import {
@@ -33,6 +34,7 @@ import {
   casePerson,
   caseSection,
   licenceClass,
+  member,
 } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
 
@@ -141,10 +143,17 @@ export async function loadCase(
   tx: Tx,
   input: { caseId: string; lock?: boolean },
 ): Promise<Result<CaseState, 'not_found'>> {
-  const query = tx.select().from(caseFile).where(eq(caseFile.id, input.caseId))
-  const [row] = await (input.lock ? query.for('update') : query)
-  if (!row) return err('not_found')
-  const area = await areaOf(tx, row.classCode ?? undefined)
+  const query = tx
+    .select({ row: caseFile, area: licenceClass.deputyArea })
+    .from(caseFile)
+    .leftJoin(licenceClass, eq(licenceClass.code, caseFile.classCode))
+    .where(eq(caseFile.id, input.caseId))
+  const [found] = await (input.lock
+    ? query.for('update', { of: caseFile })
+    : query)
+  if (!found) return err('not_found')
+  const { row } = found
+  const area = found.area ?? undefined
   const sections = await tx
     .select()
     .from(caseSection)
@@ -213,6 +222,11 @@ async function viewOf(
 
 // The only way a server function reads a case: the spine, and only the sections, people and
 // events the actor may read (spec 0004, AC-14).
+export type CaseReading = CaseView & {
+  // Pass as `afterEventId` for the next page; none when the timeline is done.
+  readonly nextAfterEventId: string | undefined
+}
+
 export async function readCase(
   tx: Tx,
   input: {
@@ -221,11 +235,35 @@ export async function readCase(
     afterEventId?: string
     limit?: number
   },
-): Promise<Result<CaseView, 'not_found'>> {
+): Promise<Result<CaseReading, 'not_found'>> {
   const state = await loadCase(tx, { caseId: input.caseId })
   if (!state.ok) return state
-  const events = await listCaseEvents(tx, input)
-  return ok(await viewOf(tx, input.actor, state.value, events))
+  const limit = Math.min(Math.max(input.limit ?? maxEvents, 1), maxEvents)
+  const facts = await loadAccessFacts(tx, { caseId: input.caseId })
+  const view = (events: readonly CaseEvent[]) =>
+    caseView(input.actor, { state: state.value, events, ...facts })
+  // The page limit counts events the actor may read, so hidden ones never cut a page short.
+  let shown: readonly ViewEvent[] = []
+  let after = input.afterEventId
+  for (;;) {
+    const page = await listCaseEvents(tx, {
+      caseId: input.caseId,
+      afterEventId: after,
+      limit: maxEvents,
+    })
+    shown = [...shown, ...view(page).events]
+    const last = page.at(-1)
+    if (shown.length >= limit || !last || page.length < maxEvents) {
+      const events = shown.slice(0, limit)
+      const more = shown.length > limit || page.length === maxEvents
+      return ok({
+        ...view([]),
+        events,
+        nextAfterEventId: more ? events.at(-1)?.id : undefined,
+      })
+    }
+    after = last.id
+  }
 }
 
 // The timeline in (created_at, id) order, after an event id when paging.
@@ -403,12 +441,29 @@ export async function createCaseRecord<E>(
   if (!change.ok) return change
   const insert = change.value.insert
   if (!insert) throw new Error('a create without its case')
+  const actor = input.actor
+  // A member creates as its reporter, which is also what lets them see the case they made.
+  if (
+    actor.kind === 'member' &&
+    !change.value.addPeople?.some(
+      (p) => p.memberId === actor.memberId && p.role === 'reporter',
+    )
+  ) {
+    throw new Error('a member creates a case as its reporter')
+  }
+  const [leader] = await tx
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.role, 'faglig_leder'), eq(member.status, 'active')))
+  const defaultOwner =
+    leader?.id ?? (actor.kind === 'member' ? actor.memberId : undefined)
   // Before the number, so a refused create takes none.
-  const allowed = can(input.actor, {
+  const allowed = can(actor, {
     kind: 'create',
     type: input.type,
     audience: insert.audience,
     area: await areaOf(tx, insert.classCode),
+    ownerIsDefault: insert.ownerMemberId === defaultOwner,
   })
   if (!allowed.ok) return allowed
   try {
@@ -463,6 +518,21 @@ function isStale(state: CaseState, change: CaseChange): boolean {
   return current?.version !== section.expectedVersion
 }
 
+function isReadOnly(actor: AccessActor): boolean {
+  return actor.kind === 'member' && actor.access === 'read_only'
+}
+
+// The timeline records the actor the check ran for, never another (a bug, so it throws).
+function assertActor(actor: AccessActor, events: CaseChange['events']): void {
+  const expected = timelineActor(actor)
+  const other = events.some((e) =>
+    e.actor.kind === 'member'
+      ? expected.kind !== 'member' || e.actor.memberId !== expected.memberId
+      : expected.kind !== 'system',
+  )
+  if (other) throw new Error('the change was built for another actor')
+}
+
 // The action a server function declares for `updateCase`. A class move names the new class;
 // `updateCase` reads its area.
 export type CaseActionInput =
@@ -507,6 +577,8 @@ export async function updateCase<E>(
     const earlier = await replayedWrite(tx, input.caseId, input.replay)
     if (earlier) return earlier
   }
+  // A closed school's transaction is read only, where even the row lock fails (25006).
+  if (isReadOnly(input.actor)) return err('read_only')
   // The row lock makes writes to one case run one at a time. A hidden case is not_found here.
   const state = await loadCase(tx, { caseId: input.caseId, lock: true })
   if (!state.ok) return state
@@ -522,8 +594,13 @@ export async function updateCase<E>(
   if (!allowed.ok) return allowed
   const change = input.act(state.value)
   if (!change.ok) return change
-  // What the change really does must pass too, event by event.
-  const really = canChange(input.actor, target, change.value, toArea)
+  assertActor(input.actor, change.value.events)
+  // What the change really does must pass too, event by event, with the class it really
+  // moves to rather than the one declared.
+  const patch = change.value.patch?.values
+  const movedArea =
+    patch && 'classCode' in patch ? await areaOf(tx, patch.classCode) : toArea
+  const really = canChange(input.actor, target, change.value, movedArea)
   if (!really.ok) return really
 
   const stale = async (): Promise<{ ok: false; error: StaleAnswer }> => {
@@ -571,6 +648,7 @@ export async function redactEvent<E>(
     act: (event: CaseEvent) => Result<Redaction, E>
   },
 ): Promise<Result<CaseEvent, E | 'not_found' | AccessError>> {
+  if (isReadOnly(input.actor)) return err('read_only')
   const state = await loadCase(tx, { caseId: input.caseId })
   if (!state.ok) return state
   const [row] = await tx
@@ -588,6 +666,9 @@ export async function redactEvent<E>(
   const redaction = input.act(toCaseEvent(row))
   if (!redaction.ok) return redaction
   const { at, byMemberId, reason, clearsBody } = redaction.value
+  if (input.actor.kind !== 'member' || byMemberId !== input.actor.memberId) {
+    throw new Error('the redaction was built for another actor')
+  }
   const [updated] = await tx
     .update(caseEvent)
     .set({
