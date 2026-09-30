@@ -20,7 +20,7 @@ The repo is private, so its GHCR images are too. Create a **classic** GitHub tok
 
 ```bash
 docker login ghcr.io -u shift-primal     # paste the token as password
-docker pull ghcr.io/shift-primal/gront-lys/web:latest   # proves it works
+docker pull ghcr.io/shift-primal/gront-lys-app/web:latest   # proves it works
 ```
 
 ## 4. Two apps in project `grontlys`, environment `production`
@@ -29,7 +29,7 @@ Both: **New Resource → Docker Image**, tag `latest`.
 
 | Setting | `gront-lys-web` | `gront-lys-worker` |
 |---|---|---|
-| Image | `ghcr.io/shift-primal/gront-lys/web` | `ghcr.io/shift-primal/gront-lys/worker` |
+| Image | `ghcr.io/shift-primal/gront-lys-app/web` | `ghcr.io/shift-primal/gront-lys-app/worker` |
 | Domain | `https://grontlys.haugestol.com` (no port suffix, no sslip domain) | none |
 | Ports exposes | `3000` | empty |
 | Port mappings | empty | empty |
