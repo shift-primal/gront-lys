@@ -1,0 +1,197 @@
+import {
+  actorKinds,
+  caseEventKinds,
+  casePersonRoles,
+  caseStages,
+  caseTypeKeys,
+  caseTypeSteps,
+  severities,
+} from '@gront-lys/core/cases'
+import { sql } from 'drizzle-orm'
+import {
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core'
+import { member } from './member.ts'
+import { licenceClass } from './reference.ts'
+import { oneOf, tupleIn } from './sql.ts'
+import { schoolTable } from './tenant.ts'
+
+const jsonObject = (column: string) =>
+  sql.raw(
+    `jsonb_typeof(${column}) = 'object' and octet_length(${column}::text) <= 65536`,
+  )
+
+// One row per case of any type. Named case_file because `case` is reserved in SQL.
+export const caseFile = schoolTable(
+  'case_file',
+  {
+    type: text('type', { enum: caseTypeKeys }).notNull(),
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    stage: text('stage', { enum: caseStages }).notNull(),
+    step: text('step').notNull(),
+    severity: text('severity', { enum: severities }),
+    ownerMemberId: uuid('owner_member_id').notNull(),
+    classCode: text('class_code'),
+    dueOn: date('due_on', { mode: 'string' }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+  },
+  {
+    extras: (t) => [
+      unique('case_file_number_unique').on(t.schoolId, t.type, t.number),
+      foreignKey({
+        name: 'case_file_owner_fk',
+        columns: [t.schoolId, t.ownerMemberId],
+        foreignColumns: [member.schoolId, member.id],
+      }).onDelete('restrict'),
+      foreignKey({
+        name: 'case_file_class_fk',
+        columns: [t.classCode],
+        foreignColumns: [licenceClass.code],
+      }).onDelete('restrict'),
+      index('case_file_stage_due_idx').on(t.schoolId, t.stage, t.dueOn),
+      index('case_file_open_owner_idx')
+        .on(t.schoolId, t.ownerMemberId)
+        .where(sql`stage in ('new', 'in_progress')`),
+      check('case_file_type_valid', oneOf('type', caseTypeKeys)),
+      check('case_file_stage_valid', oneOf('stage', caseStages)),
+      check('case_file_severity_valid', oneOf('severity', severities)),
+      check(
+        'case_file_type_step',
+        tupleIn(['type', 'step', 'stage'], caseTypeSteps),
+      ),
+      check(
+        'case_file_title_length',
+        sql`char_length(btrim(title)) between 1 and 200`,
+      ),
+      check(
+        'case_file_closed_at_matches_stage',
+        sql`(stage in ('closed', 'cancelled')) = (closed_at is not null)`,
+      ),
+    ],
+  },
+)
+
+// Hands out case numbers per school and type. The row lock serialises creates of one type.
+export const caseCounter = schoolTable(
+  'case_counter',
+  {
+    type: text('type', { enum: caseTypeKeys }).notNull(),
+    lastNumber: integer('last_number').notNull(),
+  },
+  {
+    extras: (t) => [
+      unique('case_counter_type_unique').on(t.schoolId, t.type),
+      check('case_counter_type_valid', oneOf('type', caseTypeKeys)),
+    ],
+  },
+)
+
+// The timeline, and the only history a case has. Append only: the case_event_append_only
+// trigger refuses every UPDATE on every role, and only the owner may DELETE (the school purge).
+export const caseEvent = schoolTable(
+  'case_event',
+  {
+    caseId: uuid('case_id').notNull(),
+    // The moment of the insert, not the transaction's start: with the case row lock, per case
+    // the insert order, the commit order and (created_at, id) agree.
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    kind: text('kind', { enum: caseEventKinds }).notNull(),
+    actorKind: text('actor_kind', { enum: actorKinds }).notNull(),
+    actorMemberId: uuid('actor_member_id'),
+    sectionKey: text('section_key'),
+    reason: text('reason'),
+    body: jsonb('body').$type<Record<string, unknown>>(),
+    correctsEventId: uuid('corrects_event_id'),
+    redactedAt: timestamp('redacted_at', { withTimezone: true }),
+    redactedByMemberId: uuid('redacted_by_member_id'),
+    redactionReason: text('redaction_reason'),
+  },
+  {
+    extras: (t) => [
+      foreignKey({
+        name: 'case_event_case_fk',
+        columns: [t.schoolId, t.caseId],
+        foreignColumns: [caseFile.schoolId, caseFile.id],
+      }).onDelete('restrict'),
+      foreignKey({
+        name: 'case_event_actor_fk',
+        columns: [t.schoolId, t.actorMemberId],
+        foreignColumns: [member.schoolId, member.id],
+      }).onDelete('restrict'),
+      foreignKey({
+        name: 'case_event_redacted_by_fk',
+        columns: [t.schoolId, t.redactedByMemberId],
+        foreignColumns: [member.schoolId, member.id],
+      }).onDelete('restrict'),
+      foreignKey({
+        name: 'case_event_corrects_fk',
+        columns: [t.schoolId, t.correctsEventId],
+        foreignColumns: [t.schoolId, t.id],
+      }).onDelete('restrict'),
+      index('case_event_timeline_idx').on(
+        t.schoolId,
+        t.caseId,
+        t.createdAt,
+        t.id,
+      ),
+      check('case_event_kind_valid', oneOf('kind', caseEventKinds)),
+      check('case_event_actor_kind_valid', oneOf('actor_kind', actorKinds)),
+      check(
+        'case_event_actor_matches_kind',
+        sql`(actor_kind = 'member') = (actor_member_id is not null)`,
+      ),
+      check(
+        'case_event_reason_length',
+        sql`reason is null or char_length(btrim(reason)) between 1 and 1000`,
+      ),
+      check(
+        'case_event_redaction_reason_length',
+        sql`redaction_reason is null or char_length(btrim(redaction_reason)) between 1 and 1000`,
+      ),
+      check(
+        'case_event_body_object',
+        sql`body is null or (${jsonObject('body')})`,
+      ),
+    ],
+  },
+)
+
+// Members involved in a case. Students and outside parties never get a row; they appear
+// as a pseudonymous reference or plain text inside a section.
+export const casePerson = schoolTable(
+  'case_person',
+  {
+    caseId: uuid('case_id').notNull(),
+    memberId: uuid('member_id').notNull(),
+    role: text('role', { enum: casePersonRoles }).notNull(),
+  },
+  {
+    extras: (t) => [
+      unique('case_person_unique').on(t.schoolId, t.caseId, t.memberId, t.role),
+      foreignKey({
+        name: 'case_person_case_fk',
+        columns: [t.schoolId, t.caseId],
+        foreignColumns: [caseFile.schoolId, caseFile.id],
+      }).onDelete('restrict'),
+      foreignKey({
+        name: 'case_person_member_fk',
+        columns: [t.schoolId, t.memberId],
+        foreignColumns: [member.schoolId, member.id],
+      }).onDelete('restrict'),
+      index('case_person_member_idx').on(t.schoolId, t.memberId),
+      check('case_person_role_valid', oneOf('role', casePersonRoles)),
+    ],
+  },
+)

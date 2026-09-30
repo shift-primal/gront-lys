@@ -56,7 +56,7 @@ The shared case spine (F-087) that every case type builds on: reference, type, t
 spec [0003](../specs/0003-case-model/index.md) · code in `packages/core/src/cases/`, `packages/db/src/`, `packages/db/migrations/`
 - [x] Design it (spec): `/architect one case model`
 - [ ] Build it: `/develop one case model`
-  - [ ] Thin thread: create a deviation and move it, four tables with the append only trigger, the counter, notify, and the first tenancy test (AC-2, AC-3, AC-4, AC-7, AC-12, AC-14, AC-15, AC-16)
+  - [x] Thin thread: create a deviation and move it, four tables with the append only trigger, the counter, notify, and the first tenancy test (AC-2, AC-3, AC-4, AC-7, AC-12, AC-14, AC-15, AC-16)
   - [ ] Spine rules: field changes, reasons, freeze, cancel and reopen, owner rules, due dates (AC-3, AC-4, AC-5, AC-6, AC-17, AC-18)
   - [ ] Sections, entries, notes and people (AC-9, AC-13, AC-19)
   - [ ] Conflicts, double submits and redaction (AC-7, AC-8, AC-10, AC-11)

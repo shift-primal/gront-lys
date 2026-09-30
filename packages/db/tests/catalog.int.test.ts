@@ -212,6 +212,10 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
         .map((r) => [r.table, r.privileges]),
     )
     expect(reachable).toEqual({
+      case_counter: ['INSERT', 'SELECT', 'UPDATE'],
+      case_event: ['INSERT', 'SELECT'],
+      case_file: ['INSERT', 'SELECT', 'UPDATE'],
+      case_person: ['DELETE', 'INSERT', 'SELECT'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
       school: ['SELECT', 'UPDATE'],
@@ -219,7 +223,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     })
   })
 
-  it('gives the app role no DELETE or TRUNCATE on any school table (spec invariant: members are never hard deleted)', async () => {
+  it('gives the app role DELETE or TRUNCATE on no school table but case_person (members are never hard deleted)', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       canDelete: boolean
@@ -237,6 +241,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     expect(rows.map((r) => r.table)).toEqual(
       expect.arrayContaining(['member', 'school']),
     )
-    expect(rows.filter((r) => r.canDelete)).toEqual([])
+    expect(rows.filter((r) => r.canDelete).map((r) => r.table)).toEqual([
+      'case_person',
+    ])
   })
 })

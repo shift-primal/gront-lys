@@ -1,7 +1,7 @@
 # 0003. One case model: a shared case spine, typed sections, and an append only timeline
 
 **Date**: 2026-09-29
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

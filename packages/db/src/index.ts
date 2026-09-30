@@ -1,4 +1,10 @@
 export {
+  createCaseRecord,
+  loadCase,
+  nextCaseNumber,
+  updateCase,
+} from './cases.ts'
+export {
   assertRlsBound,
   createDirectPool,
   createPooledDb,

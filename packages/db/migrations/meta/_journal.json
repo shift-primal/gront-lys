@@ -64,6 +64,13 @@
       "when": 1790688157268,
       "tag": "0008_open_school_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1790755695157,
+      "tag": "0009_case_tables",
+      "breakpoints": true
     }
   ]
 }
