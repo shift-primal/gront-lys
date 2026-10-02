@@ -59,6 +59,8 @@
   --fs-topbar: 1.0625rem;
   /* Page titles: 26px on a phone, 30px from 768px. */
   --fs-h1: 1.625rem;
+  /* The big number on a stat tile. */
+  --fs-stat: 2.25rem;
   --ls-heading: -0.01em;
   --fw-normal: 400;
   --fw-medium: 500;
@@ -86,6 +88,7 @@
   /* Radius, shadow, motion */
   --r-control: 6px;
   --r-card: 10px;
+  --r-icon: 8px;
   --r-tile: 12px;
   --r-sheet: 16px;
   --sh-popover: 0 4px 12px #0f1a1626;

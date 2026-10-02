@@ -159,6 +159,46 @@ States: reading, editing, saving, saved ("Lagret", stays until the next edit beg
 Focus: Rediger moves focus to the first field; Lagre and Avbryt move it back to Rediger.
 Leaving the page with unsaved input asks first. In `apps/web` use `EditableSection`, which is `Section` plus that check, so a feature cannot forget it. The edit view must not hold its own `form`; Section wraps it in one, so Enter in a field saves.
 
+### ToggleChip
+
+When: filtering a list by status (Alle, Forfalt, Snart frist, …). A pill shaped toggle button with `aria-pressed` and an optional count. Pressed shows a check icon, `border-primary`, weight 600 and the nav tint, so the state is never colour alone. Hide a chip whose count is 0, except Alle.
+
+### StatTile
+
+When: a count that opens the list behind it (Oversikt). One button card: the tone icon and label in the tone's text colour, the number (36px bold, tabular), and a sub line. Grid them with `repeat(auto-fit, minmax(150px, 1fr))`, two columns on a phone.
+
+### IconTile
+
+When: a square behind an icon. 36px plain (`bg-bg`, radius 8) for the kind of a case in a list; 56px in the tone's fill, bright border and text shade (radius 12) for the overall status. Decorative; the words beside it carry the meaning.
+
+### ProgressBar and Segments
+
+`ProgressBar`: how much is done (the årsplan, a quarter). A named `progressbar` with its numbers; an 8px or 10px track in `bg-border`, filled with `bg-primary`. `Segments`: equal steps, some used (the four days to report a TEA deviation), filled with the tone's bright shade. Segments are hidden from screen readers, so the words next to them must say the same.
+
+### Avatar
+
+Initials in a circle on `bg-nav-current-bg`: 32px in tables, 34px in the top bar, 56px on a person's page. Decorative; the name always sits next to it. `initialsOf(name)` takes the first letters of the first and last word.
+
+### Timeline
+
+The history of a case: an ordered list, a 10px ring dot, a muted "{when} · {who}" line, and what happened.
+
+### DescriptionList
+
+Facts as label and value pairs (Ansvarlig, Frist, Sak, Type), stacked so they fit a side column and a phone.
+
+### RadioGroup cards
+
+`RadioGroup variant="cards"` with `Radio description`: each choice is a bordered card with a title and a line under it, two side by side from 768px. The chosen card gets `border-primary` and the nav tint as well as the filled radio.
+
+### StatusBadge (apps/web)
+
+`features/status/status-badge.tsx` holds the one word per tone: I orden, Snart frist, Forfalt, Venter på deg, Planlagt. Pass a more precise word as children when a screen has one ("Forfalt for 17 dager").
+
+### Tooltip
+
+A short label on hover and on keyboard focus, for icon only controls such as the collapsed sidebar. The control keeps its own accessible name; the tooltip repeats it for sighted users and is hidden from screen readers. Never put information only in a tooltip.
+
 ### VisuallyHidden
 
 When: text for screen readers that has no place on screen. Use it rarely; most things should be visible.

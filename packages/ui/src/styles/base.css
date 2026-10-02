@@ -52,6 +52,7 @@
   --text-nav: var(--fs-nav);
   --text-topbar: var(--fs-topbar);
   --text-h1: var(--fs-h1);
+  --text-stat: var(--fs-stat);
   --tracking-heading: var(--ls-heading);
 
   --spacing: var(--space-unit);
@@ -68,6 +69,7 @@
 
   --radius-control: var(--r-control);
   --radius-card: var(--r-card);
+  --radius-icon: var(--r-icon);
   --radius-tile: var(--r-tile);
   --radius-sheet: var(--r-sheet);
   --shadow-popover: var(--sh-popover);
