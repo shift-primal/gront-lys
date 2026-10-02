@@ -1,8 +1,18 @@
 import { m } from '@gront-lys/i18n/messages'
-import { createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
+import { PageHeader } from '@gront-lys/ui/page-header'
+import {
+  createRootRoute,
+  HeadContent,
+  Outlet,
+  Scripts,
+} from '@tanstack/react-router'
+import { AppShell } from '#/features/shell/app-shell'
+import { getTheme } from '#/features/shell/theme'
+import { UiStringsFromMessages } from '#/features/shell/ui-strings'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
+  beforeLoad: () => ({ theme: getTheme() }),
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -12,11 +22,15 @@ export const Route = createRootRoute({
     links: [{ rel: 'stylesheet', href: appCss }],
   }),
   shellComponent: RootDocument,
+  component: RootLayout,
+  notFoundComponent: NotFound,
 })
 
+// The theme is read in beforeLoad, so the server's first paint already has it (no flash).
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const { theme } = Route.useRouteContext()
   return (
-    <html lang="nb">
+    <html lang="nb" data-theme={theme}>
       <head>
         <HeadContent />
       </head>
@@ -26,4 +40,18 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   )
+}
+
+function RootLayout() {
+  return (
+    <UiStringsFromMessages>
+      <AppShell>
+        <Outlet />
+      </AppShell>
+    </UiStringsFromMessages>
+  )
+}
+
+function NotFound() {
+  return <PageHeader title={m.not_found_title()} lead={m.not_found_lead()} />
 }

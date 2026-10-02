@@ -16,3 +16,7 @@ test_creds.txt
 
 # Generated
 packages/i18n/src/paraglide
+
+# Playwright
+test-results
+playwright-report

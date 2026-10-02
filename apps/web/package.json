@@ -10,23 +10,27 @@
     "generate-routes": "tsr generate",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
-    "typecheck": "tsr generate && tsc --noEmit"
+    "typecheck": "tsr generate && tsc --noEmit",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@gront-lys/config": "workspace:*",
     "@gront-lys/core": "workspace:*",
     "@gront-lys/db": "workspace:*",
     "@gront-lys/i18n": "workspace:*",
+    "@gront-lys/ui": "workspace:*",
     "@sentry/tanstackstart-react": "11.0.0",
     "@tanstack/react-router": "1.170.39",
     "@tanstack/react-start": "1.168.58",
     "nitro": "3.0.260610-beta",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "tailwindcss": "4.3.3",
     "zod": "4.6.5"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "2.25.4",
+    "@tailwindcss/vite": "4.3.3",
     "@tanstack/router-cli": "1.167.38",
     "@types/node": "24.13.6",
     "@types/react": "19.3.0",

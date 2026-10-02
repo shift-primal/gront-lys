@@ -1,7 +1,7 @@
 # 0005. Design system and UI foundation: tokens, app shell, and base components in `packages/ui`
 
 **Date**: 2026-10-02
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

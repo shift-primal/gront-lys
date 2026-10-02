@@ -87,7 +87,7 @@ Visual language, layout, and base components for a calm, trustworthy tool: plain
 spec [0005](../specs/0005-design-system-ui-foundation/index.md) · code in `packages/ui/`, `apps/web/src/features/shell/`, `apps/web/e2e/`, `design.md`
 - [x] Design it (spec): `/architect design system & UI foundation`
 - [ ] Build it: `/develop design system & UI foundation`
-  - [ ] Thin thread: Tailwind v4, tokens, Public Sans, Button, minimal shell, theme cookie, Playwright and axe on `/` in CI (AC-1, AC-2, AC-3, AC-13, AC-14)
+  - [x] Thin thread: Tailwind v4, tokens, Public Sans, Button, minimal shell, theme cookie, Playwright and axe on `/` in CI (AC-1, AC-2, AC-3, AC-13, AC-14)
   - [ ] Shell: sidebar and drawer, nav list, theme menu, focus on route change (AC-4, AC-5, AC-10)
   - [ ] Form controls and fields (AC-5, AC-6, AC-11)
   - [ ] Overlays and feedback: dialog, drawer, menu, tabs, toast (AC-5, AC-7, AC-12)

@@ -1,0 +1,145 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: the reduced motion reset must beat every utility class */
+@import 'tailwindcss';
+@import '@fontsource-variable/public-sans/index.css';
+@import './tokens.css';
+
+/* The default palette is off: only the token colours compile (spec 0005, AC-1). */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-text: var(--c-text);
+  --color-text-muted: var(--c-text-muted);
+  --color-border: var(--c-border);
+  --color-border-control: var(--c-border-control);
+  --color-primary: var(--c-primary);
+  --color-primary-hover: var(--c-primary-hover);
+  --color-primary-active: var(--c-primary-active);
+  --color-on-primary: var(--c-on-primary);
+  --color-focus: var(--c-focus);
+  --color-focus-offset: var(--c-focus-offset);
+  --color-ok: var(--c-ok);
+  --color-ok-bg: var(--c-ok-bg);
+  --color-warning: var(--c-warning);
+  --color-warning-bg: var(--c-warning-bg);
+  --color-danger: var(--c-danger);
+  --color-danger-bg: var(--c-danger-bg);
+  --color-danger-hover: var(--c-danger-hover);
+  --color-on-danger: var(--c-on-danger);
+  --color-info: var(--c-info);
+  --color-info-bg: var(--c-info-bg);
+  --color-disabled-bg: var(--c-disabled-bg);
+  --color-disabled-text: var(--c-disabled-text);
+  --color-link: var(--c-link);
+  --color-link-visited: var(--c-link-visited);
+  --color-backdrop: var(--c-backdrop);
+  --color-nav-current-bg: var(--c-nav-current-bg);
+
+  --font-sans: var(--font-body);
+
+  --text-xs: var(--fs-xs);
+  --text-sm: var(--fs-sm);
+  --text-base: var(--fs-base);
+  --text-lg: var(--fs-lg);
+  --text-xl: var(--fs-xl);
+  --text-2xl: var(--fs-2xl);
+  --text-3xl: var(--fs-3xl);
+
+  --spacing: var(--space-unit);
+  --spacing-gutter: var(--gutter);
+  --spacing-control: var(--control-h);
+  --spacing-sidebar: var(--size-sidebar);
+  --container-page: var(--width-page);
+  --container-text: var(--width-text);
+
+  --radius-control: var(--r-control);
+  --radius-card: var(--r-card);
+  --shadow-popover: var(--sh-popover);
+  --shadow-dialog: var(--sh-dialog);
+  --ease-ui: var(--motion-ease);
+}
+
+/* Dark follows the chosen theme, or the device when no theme is chosen. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    font-size: 100%;
+    line-height: var(--leading-body);
+    background-color: var(--c-bg);
+    color: var(--c-text);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: var(--fw-semibold);
+    line-height: var(--leading-heading);
+    text-wrap: balance;
+  }
+
+  a {
+    color: var(--c-link);
+    text-underline-offset: 0.2em;
+  }
+
+  a:visited {
+    color: var(--c-link-visited);
+  }
+
+  /* Focus: drawn with outline so it shows in forced colors mode too. */
+  :focus-visible {
+    outline: var(--focus-width) solid var(--c-focus);
+    outline-offset: var(--focus-gap);
+  }
+
+  /* main is a programmatic focus target, not a control. */
+  main:focus {
+    outline: none;
+  }
+
+  /* Inputs stay 16px or more so phones do not zoom in on focus. */
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, var(--fs-base));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
