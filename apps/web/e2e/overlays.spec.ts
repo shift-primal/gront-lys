@@ -57,10 +57,11 @@ test('a dialog traps focus while it is open', async ({ page }) => {
   await settled(page)
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab')
-    const inside = await dialog.evaluate((el) =>
-      el.contains(document.activeElement),
-    )
-    expect(inside).toBe(true)
+    // Past the last control, focus rests on an edge guard for a frame before it wraps to the first control,
+    // so read it with a retry instead of right after the key press.
+    await expect
+      .poll(() => dialog.evaluate((el) => el.contains(document.activeElement)))
+      .toBe(true)
   }
 })
 
