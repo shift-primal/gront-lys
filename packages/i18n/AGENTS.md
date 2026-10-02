@@ -22,5 +22,6 @@ pnpm i18n:compile   # from root; dev, build, and typecheck already run it first
 
 - Import messages from `@gront-lys/i18n/messages`. A missing key fails the build, which is the point.
 - Plain bokmål labels: no role codes or spec IDs in user facing text.
+- `project.inlang/settings.json` loads the message format plugin from `node_modules` (`@inlang/plugin-message-format`), not a CDN, so compiling works offline and in CI.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

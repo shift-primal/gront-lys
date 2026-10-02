@@ -16,6 +16,10 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/server.ts` | Server entry wrapped with Sentry |
 | `src/routes/` | File routes; `routeTree.gen.ts` is generated, never edit it |
 | `src/features/access/school-fn.ts` | `schoolInput` and `schoolHandler`: every server function's validator and handler (opens the school, runs `can`, logs refusals by ids), and `configureSchoolFns` for boot |
+| `src/features/shell/` | App shell: sidebar (collapsible), top bar, phone tab bar and drawer, nav, theme cookie and menu, focus on route change, `UiStrings` filled from Paraglide |
+| `src/features/styleguide/`, `src/routes/styleguide.tsx` | `/styleguide`: every `@gront-lys/ui` component in use, which the e2e and axe checks drive |
+| `src/styles.css` | Imports `@gront-lys/ui/base.css` and points Tailwind's `@source` at `packages/ui/src` |
+| `e2e/`, `playwright.config.ts` | Playwright plus axe, Chromium only, against `pnpm dev`; `E2E_PROD=1` also runs `prod.spec.ts` on the built server at :3100 |
 | `vite.config.ts` | Plugins; local env comes from varlock through the root `pnpm dev` |
 | `Dockerfile` | Built from the repo root: `docker build -f apps/web/Dockerfile .` |
 
@@ -25,6 +29,7 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 pnpm dev:web                         # from root: compiles i18n, then vite dev on :3000
 pnpm --filter web typecheck          # generates routes, then tsc
 pnpm --filter web build
+pnpm e2e                             # from root: compiles i18n, then Playwright through varlock
 ```
 
 ## Conventions
@@ -33,6 +38,8 @@ pnpm --filter web build
 - Reads and writes go through server functions only; no public REST or GraphQL API.
 - Every server function is a top level `createServerFn(...)` with `.validator(schoolInput(…))` and `.handler(schoolHandler('<action>', …))` (spec 0004). The Start compiler forbids wrapping `createServerFn` in a factory, and `tests/features/access/server-fn-guard.test.ts` fails CI on a chain without both.
 - Features live in folders by domain under `src/features/<domain>/`; route files stay thin and import from there.
+- A new page adds its route to `e2e/routes.ts` in the same change, so the axe run covers it.
+- Build pages from `@gront-lys/ui` parts and import icons from `@gront-lys/ui/icons`, never from `lucide-react` directly.
 
 ## Gotchas
 
