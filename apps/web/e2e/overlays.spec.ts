@@ -8,8 +8,16 @@ async function open(page: Page) {
 }
 
 // Overlays fade in over 150ms; wait for that so focus and contrast are read from the settled state.
+// Endless animations (the Skeleton pulse on the styleguide) never finish, so they are not waited for.
 async function settled(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  )
 }
 
 // A click on the backdrop, away from the panel, is a click outside.
