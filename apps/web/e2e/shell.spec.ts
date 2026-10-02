@@ -20,33 +20,60 @@ async function axeViolations(page: Page) {
 test.describe('on a phone', () => {
   test.use({ viewport: phone })
 
-  test('the top bar has the name, the theme menu and a menu button; the nav waits in a drawer', async ({
+  test('the top bar has the page title and the theme menu; a tab bar holds the first items and Meny', async ({
     page,
   }) => {
     await open(page, '/')
-    await expect(page.getByRole('banner')).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: 'Åpne menyen' }),
-    ).toBeVisible()
+    const banner = page.getByRole('banner')
+    await expect(banner).toBeVisible()
+    await expect(banner).toContainText('Oversikt')
     await expect(page.getByRole('button', { name: 'Utseende' })).toBeVisible()
-    await expect(page.getByRole('navigation')).toHaveCount(0)
+    const tabs = page.getByRole('navigation', { name: 'Snarveier' })
+    await expect(tabs).toBeVisible()
+    await expect(tabs.getByRole('link', { name: 'Oversikt' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    await expect(
+      tabs.getByRole('button', { name: 'Meny', exact: true }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('navigation', { name: 'Hovedmeny' }),
+    ).toHaveCount(0)
     await expect(page.getByRole('banner')).toHaveCount(1)
     await expect(page.getByRole('main')).toHaveCount(1)
   })
 
-  test('the drawer opens by keyboard, traps focus, and Escape closes it and returns focus', async ({
+  test('the tab bar never covers the end of the page', async ({ page }) => {
+    await open(page, '/styleguide')
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const [mainBottom, tabsTop] = await page.evaluate(() => [
+      document.querySelector('main')?.getBoundingClientRect().bottom ?? 0,
+      document
+        .querySelector('nav[aria-label="Snarveier"]')
+        ?.getBoundingClientRect().top ?? 0,
+    ])
+    expect(mainBottom).toBeLessThanOrEqual(tabsTop + 1)
+  })
+
+  test('Meny opens the whole menu as a sheet by keyboard; it traps focus, and Escape closes it and returns focus', async ({
     page,
   }) => {
     await open(page, '/')
-    const opener = page.getByRole('button', { name: 'Åpne menyen' })
+    const opener = page.getByRole('button', { name: 'Meny', exact: true })
     await opener.focus()
     await page.keyboard.press('Enter')
-    const drawer = page.getByRole('dialog', { name: 'Meny' })
-    await expect(drawer).toBeVisible()
+    const sheet = page.getByRole('dialog', { name: 'Meny', exact: true })
+    await expect(sheet).toBeVisible()
     await expect(
-      drawer.getByRole('navigation', { name: 'Hovedmeny' }),
+      sheet.getByRole('navigation', { name: 'Hovedmeny' }),
     ).toBeVisible()
-    expect(await axeViolations(page), 'axe with the drawer open').toEqual([])
+    await expect(sheet).toContainText('Grønt Lys bruker ingen sporingskapsler')
+    const row = await sheet
+      .getByRole('link', { name: 'Oversikt' })
+      .boundingBox()
+    expect(row?.height ?? 0).toBeGreaterThanOrEqual(48)
+    expect(await axeViolations(page), 'axe with the sheet open').toEqual([])
     for (let i = 0; i < 6; i++) {
       await page.keyboard.press('Tab')
       // A focus guard may hold focus for a moment before it sends focus back in.
@@ -56,35 +83,35 @@ test.describe('on a phone', () => {
             page.evaluate(() =>
               Boolean(document.activeElement?.closest('[role="dialog"]')),
             ),
-          { message: 'focus stays in the drawer' },
+          { message: 'focus stays in the sheet' },
         )
         .toBe(true)
     }
     await page.keyboard.press('Escape')
-    await expect(drawer).toBeHidden()
+    await expect(sheet).toBeHidden()
     await expect(opener).toBeFocused()
   })
 
-  test('a click outside closes the drawer and returns focus to the menu button', async ({
+  test('a click outside closes the sheet and returns focus to Meny', async ({
     page,
   }) => {
     await open(page, '/')
-    const opener = page.getByRole('button', { name: 'Åpne menyen' })
+    const opener = page.getByRole('button', { name: 'Meny', exact: true })
     await opener.click()
-    const drawer = page.getByRole('dialog', { name: 'Meny' })
-    await expect(drawer).toBeVisible()
-    await page.mouse.click(phone.width - 10, phone.height / 2)
-    await expect(drawer).toBeHidden()
+    const sheet = page.getByRole('dialog', { name: 'Meny', exact: true })
+    await expect(sheet).toBeVisible()
+    await page.mouse.click(phone.width / 2, 20)
+    await expect(sheet).toBeHidden()
     await expect(opener).toBeFocused()
   })
 
-  test('a link to another page closes the drawer and focus goes to main', async ({
+  test('a link to another page closes the sheet and focus goes to main', async ({
     page,
   }) => {
     await open(page, '/styleguide')
-    await page.getByRole('button', { name: 'Åpne menyen' }).click()
+    await page.getByRole('button', { name: 'Meny', exact: true }).click()
     await page
-      .getByRole('dialog', { name: 'Meny' })
+      .getByRole('dialog', { name: 'Meny', exact: true })
       .getByRole('link', { name: 'Oversikt' })
       .click()
     await expect(page).toHaveURL(/\/$/)
@@ -94,7 +121,7 @@ test.describe('on a phone', () => {
 
   test('the controls are at least 44px high', async ({ page }) => {
     await open(page, '/')
-    for (const name of ['Åpne menyen', 'Utseende']) {
+    for (const name of ['Meny', 'Utseende']) {
       const box = await page.getByRole('button', { name }).boundingBox()
       expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44)
     }
@@ -104,7 +131,7 @@ test.describe('on a phone', () => {
 test.describe('on a desktop', () => {
   test.use({ viewport: desktop })
 
-  test('the sidebar holds the brand, the navigation and the theme menu at the bottom', async ({
+  test('the sidebar holds the brand and the navigation; the top bar holds the theme menu on the right', async ({
     page,
   }) => {
     await open(page, '/')
@@ -112,15 +139,49 @@ test.describe('on a desktop', () => {
     await expect(nav).toBeVisible()
     await expect(page.getByRole('navigation')).toHaveCount(1)
     await expect(page.getByRole('banner')).toHaveCount(1)
-    await expect(page.getByRole('button', { name: 'Åpne menyen' })).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: 'Meny', exact: true }),
+    ).toBeHidden()
     const link = nav.getByRole('link', { name: 'Oversikt' })
     await expect(link).toHaveAttribute('aria-current', 'page')
+    const linkBox = await link.boundingBox()
+    expect(linkBox?.height ?? 0).toBeGreaterThanOrEqual(40)
     const theme = await page
       .getByRole('button', { name: 'Utseende' })
       .boundingBox()
+    expect(theme?.x ?? 0).toBeGreaterThan(desktop.width / 2)
+    expect(theme?.y ?? 9999).toBeLessThan(56)
+  })
+
+  test('the sidebar collapses to icons, keeps the names, shows a tooltip on focus, and remembers the choice', async ({
+    page,
+  }) => {
+    await open(page, '/')
+    await page.getByRole('button', { name: 'Skjul menyen' }).click()
+    const nav = page.getByRole('navigation', { name: 'Hovedmeny' })
     const navBox = await nav.boundingBox()
-    expect((theme?.y ?? 0) > (navBox?.y ?? 0)).toBe(true)
-    expect(theme?.x ?? 9999).toBeLessThan(256)
+    expect(navBox?.width ?? 999).toBeLessThan(72)
+    const link = nav.getByRole('link', { name: 'Oversikt' })
+    await expect(link).toBeVisible()
+    // Tab from the skip link, so the focus is keyboard focus.
+    await page.getByRole('link', { name: 'Hopp til innhold' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    await expect(
+      page.locator('[aria-hidden="true"]', { hasText: /^Oversikt$/ }),
+    ).toBeVisible()
+    expect(await axeViolations(page), 'axe with the sidebar collapsed').toEqual(
+      [],
+    )
+
+    await page.reload()
+    await page.waitForFunction(() => !('$_TSR' in window))
+    const expand = page.getByRole('button', { name: 'Vis hele menyen' })
+    await expect(expand).toBeVisible()
+    await expand.click()
+    await expect(
+      page.getByRole('button', { name: 'Skjul menyen' }),
+    ).toBeVisible()
   })
 
   test('the skip link is first and moves focus to main', async ({ page }) => {

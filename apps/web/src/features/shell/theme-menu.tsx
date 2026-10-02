@@ -1,6 +1,6 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Icon } from '@gront-lys/ui/icon'
-import { SunMoon } from '@gront-lys/ui/icons'
+import { Moon, Sun, SunMoon } from '@gront-lys/ui/icons'
 import {
   Menu,
   MenuContent,
@@ -15,7 +15,9 @@ function isChoice(value: unknown): value is ThemeChoice {
   return value === 'light' || value === 'dark' || value === 'system'
 }
 
-// Lys, Mørk or System. The choice is the `theme` cookie; the root re-renders so it never snaps back (spec 0005, AC-3).
+const icons = { light: Sun, dark: Moon, system: SunMoon } as const
+
+// An icon button in the top bar that opens Lys, Mørk or System. The choice is the `theme` cookie; the root re-renders so it never snaps back (spec 0005, AC-3).
 export function ThemeMenu({
   side = 'bottom',
   align = 'end',
@@ -35,9 +37,8 @@ export function ThemeMenu({
 
   return (
     <Menu>
-      <MenuTrigger variant="ghost">
-        <Icon icon={SunMoon} />
-        {m.theme_menu_button()}
+      <MenuTrigger variant="ghost" iconOnly aria-label={m.theme_menu_button()}>
+        <Icon icon={icons[theme ?? 'system']} />
       </MenuTrigger>
       <MenuContent side={side} align={align}>
         <MenuRadioGroup

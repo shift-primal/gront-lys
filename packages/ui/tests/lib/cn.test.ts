@@ -22,6 +22,14 @@ describe('cn', () => {
     ])
   })
 
+  it('treats the shell sizes text-nav and text-topbar as sizes, not colours', () => {
+    expect(classes(cn('text-nav', 'text-text-muted'))).toEqual([
+      'text-nav',
+      'text-text-muted',
+    ])
+    expect(cn('text-base', 'text-topbar')).toBe('text-topbar')
+  })
+
   it('keeps a border width and a token border colour together', () => {
     expect(classes(cn('border', 'border-ok'))).toEqual(['border', 'border-ok'])
   })

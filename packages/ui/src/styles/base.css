@@ -38,6 +38,7 @@
   --color-link-visited: var(--c-link-visited);
   --color-backdrop: var(--c-backdrop);
   --color-nav-current-bg: var(--c-nav-current-bg);
+  --color-mark: var(--c-mark);
 
   --font-sans: var(--font-body);
 
@@ -48,17 +49,27 @@
   --text-xl: var(--fs-xl);
   --text-2xl: var(--fs-2xl);
   --text-3xl: var(--fs-3xl);
+  --text-nav: var(--fs-nav);
+  --text-topbar: var(--fs-topbar);
+  --text-h1: var(--fs-h1);
+  --tracking-heading: var(--ls-heading);
 
   --spacing: var(--space-unit);
   --spacing-gutter: var(--gutter);
   --spacing-control: var(--control-h);
   --spacing-sidebar: var(--size-sidebar);
   --spacing-topbar: var(--size-topbar);
+  --spacing-sidebar-collapsed: var(--size-sidebar-collapsed);
+  --spacing-tabbar: var(--size-tabbar);
+  --spacing-sheet: var(--size-sheet-max);
+  --spacing-toast: var(--toast-offset);
   --container-page: var(--width-page);
   --container-text: var(--width-text);
 
   --radius-control: var(--r-control);
   --radius-card: var(--r-card);
+  --radius-tile: var(--r-tile);
+  --radius-sheet: var(--r-sheet);
   --shadow-popover: var(--sh-popover);
   --shadow-dialog: var(--sh-dialog);
   --ease-ui: var(--motion-ease);

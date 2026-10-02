@@ -167,6 +167,10 @@ When: text for screen readers that has no place on screen. Use it rarely; most t
 
 The `AppShell` in `apps/web/src/features/shell` holds the skip link ("Hopp til innhold"), the header, and `main` with `tabIndex={-1}` so focus can land there after a route change. Every page has one `h1`, one `header`, one `main`.
 
+- **Desktop (from 1024px):** a left sidebar (`w-sidebar`, 256px) with the brand row (the teal mark and "Grønt Lys"), the nav (40px rows, 15px text, the current item on `bg-nav-current-bg` in weight 600), and "Skjul menyen" at the bottom. Collapsed it is 72px, icons only; each link keeps its name for screen readers and shows a tooltip on hover and keyboard focus. The choice is kept in `localStorage`. The top bar (56px, the one `header`) holds the theme menu on the right.
+- **Phone (below 1024px):** the top bar shows the mark and the page title. A bottom tab bar ("Snarveier") holds the first four nav items and "Meny", which opens the whole menu as a bottom sheet with 48px rows and the line about tracking cookies. Pages keep clear of the tab bar (`pb-tabbar`), and toasts sit above it (`bottom-toast`).
+- **Nav:** `nav.ts` is the one list, with the roles that see each item. An item is added only when its route exists. Until sign in exists the shell shows the faglig leder's menu (`shellRole`).
+
 ## Styleguide
 
 `/styleguide` shows every component in every state, in the current mode. It exists only in development and is not part of a production build. Playwright with axe checks it, and every route listed in `apps/web/e2e/routes.ts`, at 390px and 1280px in light and dark.

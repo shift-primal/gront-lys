@@ -42,6 +42,8 @@
   --c-link-visited: #6a4bb0;
   --c-backdrop: #0f1a1699;
   --c-nav-current-bg: #e3f5ee;
+  /* The dot in the brand mark: white on teal in both themes. */
+  --c-mark: #ffffff;
 
   /* Type */
   --font-body: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
@@ -52,6 +54,12 @@
   --fs-xl: 1.25rem;
   --fs-2xl: 1.5rem;
   --fs-3xl: 1.875rem;
+  /* Shell only: nav labels and the phone top bar title. */
+  --fs-nav: 0.9375rem;
+  --fs-topbar: 1.0625rem;
+  /* Page titles: 26px on a phone, 30px from 768px. */
+  --fs-h1: 1.625rem;
+  --ls-heading: -0.01em;
   --fw-normal: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
@@ -66,6 +74,11 @@
   --width-text: 40rem;
   --size-sidebar: 16rem;
   --size-topbar: 3.5rem;
+  --size-sidebar-collapsed: 4.5rem;
+  --size-sheet-max: 85dvh;
+  /* The phone tab bar; pages and toasts keep clear of it below 1024px. */
+  --size-tabbar: 4.5rem;
+  --toast-offset: calc(var(--size-tabbar) + 1rem);
 
   /* Controls: 44px high on a phone, 36px from 768px */
   --control-h: 2.75rem;
@@ -73,6 +86,8 @@
   /* Radius, shadow, motion */
   --r-control: 6px;
   --r-card: 10px;
+  --r-tile: 12px;
+  --r-sheet: 16px;
   --sh-popover: 0 4px 12px #0f1a1626;
   --sh-dialog: 0 12px 32px #0f1a1640;
   --motion-duration: 150ms;
@@ -93,12 +108,15 @@
   :root {
     --gutter: 1.5rem;
     --control-h: 2.25rem;
+    --fs-h1: 1.875rem;
   }
 }
 
 @media (min-width: 64rem) {
   :root {
     --gutter: 2rem;
+    --size-tabbar: 0rem;
+    --toast-offset: 1rem;
   }
 }
 
@@ -136,6 +154,7 @@
     --c-link-visited: #c3b0f0;
     --c-backdrop: #000000b3;
     --c-nav-current-bg: #173a30;
+    --c-mark: #ffffff;
     --sh-popover: 0 4px 12px #00000099;
     --sh-dialog: 0 12px 32px #000000b3;
   }
@@ -175,6 +194,7 @@
   --c-link-visited: #c3b0f0;
   --c-backdrop: #000000b3;
   --c-nav-current-bg: #173a30;
+  --c-mark: #ffffff;
   --sh-popover: 0 4px 12px #00000099;
   --sh-dialog: 0 12px 32px #000000b3;
 }

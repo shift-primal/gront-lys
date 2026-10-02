@@ -34,7 +34,7 @@ function ToastList() {
   return (
     <BaseToast.Viewport
       aria-label={notifications}
-      className="fixed inset-x-4 bottom-4 z-50 ml-auto flex flex-col gap-2 md:w-96"
+      className="fixed inset-x-4 bottom-toast z-50 mx-auto flex flex-col gap-2 md:w-96"
     >
       {toasts.map((item) => (
         <BaseToast.Root

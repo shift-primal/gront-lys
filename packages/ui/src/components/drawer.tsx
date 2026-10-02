@@ -8,7 +8,16 @@ import { Icon } from './icon'
 
 type FinalFocus = ComponentProps<typeof Dialog.Popup>['finalFocus']
 
-// An edge anchored panel on Base UI Dialog: modal, traps focus, closes on Escape and on a click outside,
+const sides = {
+  left: 'inset-y-0 left-0 w-72 border-r border-border data-ending-style:-translate-x-full data-starting-style:-translate-x-full',
+  right:
+    'inset-y-0 right-0 w-72 border-l border-border data-ending-style:translate-x-full data-starting-style:translate-x-full',
+  // A bottom sheet on a phone: rounded at the top, never taller than most of the screen.
+  bottom:
+    'inset-x-0 bottom-0 max-h-sheet rounded-t-sheet border-t border-border data-ending-style:translate-y-full data-starting-style:translate-y-full',
+} as const
+
+// An edge anchored panel (left, right, or a bottom sheet) on Base UI Dialog: modal, traps focus, closes on Escape and on a click outside,
 // and returns focus to the control that opened it unless `finalFocus` says otherwise (spec 0005, AC-5).
 export function Drawer({
   open,
@@ -21,7 +30,7 @@ export function Drawer({
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly title: string
-  readonly side?: 'left' | 'right'
+  readonly side?: 'left' | 'right' | 'bottom'
   readonly finalFocus?: FinalFocus
   readonly children: ReactNode
 }) {
@@ -33,10 +42,8 @@ export function Drawer({
         <Dialog.Popup
           finalFocus={finalFocus}
           className={cn(
-            'fixed inset-y-0 z-50 flex w-72 max-w-full flex-col gap-4 overflow-y-auto bg-surface p-4 shadow-dialog transition-transform duration-150 focus-visible:outline-none',
-            side === 'left'
-              ? 'left-0 border-r border-border data-ending-style:-translate-x-full data-starting-style:-translate-x-full'
-              : 'right-0 border-l border-border data-ending-style:translate-x-full data-starting-style:translate-x-full',
+            'fixed z-50 flex max-w-full flex-col gap-4 overflow-y-auto bg-surface p-4 shadow-dialog transition-transform duration-150 focus-visible:outline-none',
+            sides[side],
           )}
         >
           <div className="flex items-center justify-between gap-2">

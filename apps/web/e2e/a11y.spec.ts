@@ -63,10 +63,10 @@ for (const route of routes) {
         const bg = await page.evaluate(
           () => getComputedStyle(document.documentElement).backgroundColor,
         )
-        expect(bg === 'rgb(12, 10, 9)' || bg === 'rgb(250, 250, 249)').toBe(
+        expect(bg === 'rgb(14, 20, 18)' || bg === 'rgb(246, 247, 245)').toBe(
           true,
         )
-        if (theme === 'dark') expect(bg).toBe('rgb(12, 10, 9)')
+        if (theme === 'dark') expect(bg).toBe('rgb(14, 20, 18)')
 
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -125,7 +125,7 @@ test('without JavaScript the page still follows the device setting', async ({
   const bg = await page.evaluate(
     () => getComputedStyle(document.documentElement).backgroundColor,
   )
-  expect(bg).toBe('rgb(12, 10, 9)')
+  expect(bg).toBe('rgb(14, 20, 18)')
   await context.close()
 })
 
