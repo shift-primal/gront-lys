@@ -14,6 +14,8 @@ The token values live in `packages/ui/src/styles/tokens.css`. This file holds th
 - Every control works with the keyboard, shows a visible focus ring, and is at least 44px high on a phone.
 - Every page works at 390px wide with no sideways scroll.
 
+The target design for the screens is the 2026-10 handoff in [docs/design/handoff](docs/design/handoff/README.md). [docs/design/screens.md](docs/design/screens.md) maps each screen to its route, its components and the scope feature it waits on.
+
 ## Voice
 
 Plain bokmål. Short sentences. Say what the person can do, not what the system is. No role codes, no spec IDs, no internal names in the UI. Every UI string is a Paraglide message in `packages/i18n/messages/nb.json`; components in `packages/ui` hold no text of their own and take it from props or from the `UiStrings` context.

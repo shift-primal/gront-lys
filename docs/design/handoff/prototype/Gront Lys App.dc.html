@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&amp;display=swap">
+<script src="./gl-data.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--c-focus,#2f6db5);outline-offset:2px}
+h1,h2,h3,p,ul,ol,dl,dd,figure,fieldset{margin:0;padding:0}
+fieldset{border:0}
+a{color:var(--c-link,#2f6db5)}
+a:hover{color:var(--c-primary-hover,#3fa886)}
+</style>
+</helmet>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<div style="{{ rootStyle }}">
+<div ref="{{ rootRef }}" style="position:relative; width:100%; height:100%; display:flex; overflow:hidden; font-family:'Public Sans', ui-sans-serif, system-ui, sans-serif; font-size:16px; line-height:1.5; background:var(--c-bg); color:var(--c-text)">
+
+<sc-if value="{{ isDesk }}">
+<nav aria-label="Hovedmeny" style="flex:none; width:{{ sideW }}; border-right:1px solid var(--c-border); background:var(--c-surface); display:flex; flex-direction:column">
+  <div style="height:56px; flex:none; display:flex; align-items:center; gap:10px; padding:0 22px; border-bottom:1px solid var(--c-border)">
+    <span aria-hidden="true" style="flex:none; width:28px; height:28px; border-radius:8px; background:var(--c-primary); display:grid; place-items:center"><span style="width:10px; height:10px; border-radius:50%; background:#ffffff"></span></span>
+    <sc-if value="{{ sideFull }}"><span style="min-width:0; display:flex; flex-direction:column; line-height:1.2"><span style="font-weight:700; font-size:16px">Grønt Lys</span><span style="font-size:13px; color:var(--c-text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis">Fjordlys Trafikkskole</span></span></sc-if>
+  </div>
+  <ul role="list" style="list-style:none; padding:12px; display:flex; flex-direction:column; gap:2px; flex:1; overflow:auto">
+    <sc-for list="{{ nav }}" as="n" hint-placeholder-count="7">
+      <li><button type="button" onClick="{{ n.go }}" aria-current="{{ n.aria }}" aria-label="{{ n.aLabel }}" title="{{ n.tip }}" style="width:100%; min-height:40px; display:flex; align-items:center; justify-content:{{ n.jc }}; gap:12px; padding:0 12px; border:0; border-radius:6px; background:{{ n.bg }}; color:{{ n.fg }}; font-size:15px; font-weight:{{ n.fw }}; text-align:left; cursor:pointer" style-hover="color:var(--c-text)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ n.icon }}"></path></svg>
+        <sc-if value="{{ n.full }}"><span style="flex:1; min-width:0">{{ n.label }}</span></sc-if>
+        <sc-if value="{{ n.showCount }}"><span style="min-width:24px; padding:0 7px; border-radius:999px; border:1px solid var(--c-border); background:var(--c-bg); color:var(--c-text); font-size:13px; font-weight:600; text-align:center">{{ n.count }}</span></sc-if>
+      </button></li>
+    </sc-for>
+  </ul>
+  <div style="flex:none; border-top:1px solid var(--c-border); padding:12px; display:flex; flex-direction:column; gap:10px">
+    <sc-if value="{{ sideFull }}">
+      <label style="display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; color:var(--c-text-muted)">Vis som (prototype)
+        <select value="{{ role }}" onChange="{{ onRole }}" style="min-height:36px; padding:0 8px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:14px; font-weight:500">
+          <option value="leder">Faglig leder</option>
+          <option value="med">Faglig medansvarlig</option>
+          <option value="laerer">Trafikklærer</option>
+          <option value="kontor">Kontor</option>
+        </select>
+      </label>
+    </sc-if>
+    <button type="button" onClick="{{ toggleMini }}" aria-label="{{ miniLabel }}" title="{{ miniLabel }}" style="min-height:36px; display:flex; align-items:center; justify-content:{{ sideJc }}; gap:10px; padding:0 12px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--c-text-muted); font-size:14px; font-weight:500; cursor:pointer" style-hover="background:var(--c-bg); color:var(--c-text)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ i.panel }}"></path></svg>
+      <sc-if value="{{ sideFull }}"><span>Skjul menyen</span></sc-if>
+    </button>
+  </div>
+</nav>
+</sc-if>
+
+<div style="flex:1; min-width:0; display:flex; flex-direction:column">
+  <sc-if value="{{ isDesk }}">
+  <header style="height:56px; flex:none; display:flex; align-items:center; gap:16px; padding:0 var(--gutter); border-bottom:1px solid var(--c-border); background:var(--c-surface)">
+    <form role="search" onSubmit="{{ onSearch }}" style="flex:1; max-width:420px; position:relative; display:flex; align-items:center">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position:absolute; left:12px; color:var(--c-text-muted)"><path d="{{ i.search }}"></path></svg>
+      <input type="search" aria-label="Søk i saker" placeholder="Søk etter sak, lærer eller rutine" value="{{ qDraft }}" onChange="{{ onQ }}" style="width:100%; height:36px; padding:0 12px 0 36px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-bg); color:var(--c-text); font-size:15px">
+    </form>
+    <div style="margin-left:auto; display:flex; align-items:center; gap:12px">
+      <button type="button" onClick="{{ toggleTheme }}" aria-label="{{ themeLabel }}" title="{{ themeLabel }}" style="width:36px; height:36px; display:grid; place-items:center; border:1px solid var(--c-border); border-radius:6px; background:var(--c-surface); color:var(--c-text); cursor:pointer" style-hover="background:var(--c-bg)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ themeIcon }}"></path></svg></button>
+      <div style="display:flex; align-items:center; gap:10px">
+        <span aria-hidden="true" style="width:34px; height:34px; border-radius:50%; background:var(--c-nav-current-bg); color:var(--c-text); display:grid; place-items:center; font-size:13px; font-weight:700">{{ user.ini }}</span>
+        <span style="display:flex; flex-direction:column; line-height:1.25"><span style="font-size:14px; font-weight:600">{{ user.name }}</span><span style="font-size:13px; color:var(--c-text-muted)">{{ user.role }}</span></span>
+      </div>
+    </div>
+  </header>
+  </sc-if>
+  <sc-if value="{{ isPhone }}">
+  <header style="height:56px; flex:none; display:flex; align-items:center; gap:10px; padding:0 6px 0 16px; border-bottom:1px solid var(--c-border); background:var(--c-surface)">
+    <span aria-hidden="true" style="flex:none; width:28px; height:28px; border-radius:8px; background:var(--c-primary); display:grid; place-items:center"><span style="width:10px; height:10px; border-radius:50%; background:#ffffff"></span></span>
+    <span style="font-weight:700; font-size:17px; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{ pageTitle }}</span>
+    <button type="button" onClick="{{ toggleTheme }}" aria-label="{{ themeLabel }}" style="width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:6px; background:transparent; color:var(--c-text); cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ themeIcon }}"></path></svg></button>
+  </header>
+  </sc-if>
+
+  <main ref="{{ mainRef }}" style="flex:1; min-height:0; overflow:auto">
+    <div style="max-width:1152px; margin:0 auto; padding:var(--gutter) var(--gutter) 48px; display:flex; flex-direction:column; gap:24px">
+<sc-if value="{{ scr.board }}">
+<div data-screen-label="Oversikt" style="display:flex; flex-direction:column; gap:24px">
+  <div style="display:flex; flex-direction:column; gap:4px">
+    <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">God morgen, {{ firstName }}</h1>
+    <p style="color:var(--c-text-muted)">{{ todayLine }}</p>
+  </div>
+
+  <sc-if value="{{ bv.a }}">
+    <section aria-label="Samlet status" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-wrap:wrap; align-items:center; gap:16px 24px">
+      <span aria-hidden="true" style="flex:none; width:56px; height:56px; border-radius:12px; display:grid; place-items:center; border-width:1px; border-style:solid; border-color:{{ ov.b.bd }}; background:{{ ov.b.bg }}; color:{{ ov.b.fg }}"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ ov.b.icon }}"></path></svg></span>
+      <div style="flex:1 1 260px; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:6px">
+        <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ ov.b.bd }}; background:{{ ov.b.bg }}; color:{{ ov.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ ov.b.icon }}"></path></svg><span>{{ ov.b.label }}</span></span>
+        <h2 style="font-size:24px; font-weight:700; line-height:1.25">{{ ov.title }}</h2>
+        <p style="color:var(--c-text-muted); text-wrap:pretty">{{ ov.sub }}</p>
+      </div>
+      <button type="button" onClick="{{ goInbox }}" style="display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover); border-color:var(--c-primary-hover)">Åpne innboksen<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.arrowR }}"></path></svg></button>
+    </section>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:16px">
+      <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="4">
+        <button type="button" onClick="{{ t.go }}" aria-label="{{ t.aLabel }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:16px var(--pad); display:flex; flex-direction:column; align-items:flex-start; gap:8px; text-align:left; color:var(--c-text); cursor:pointer" style-hover="border-color:var(--c-border-control)">
+          <span style="display:flex; align-items:center; gap:6px; color:{{ t.fg }}; font-size:14px; font-weight:600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.icon }}"></path></svg>{{ t.label }}</span>
+          <span style="font-size:36px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums">{{ t.n }}</span>
+          <span style="font-size:14px; color:var(--c-text-muted)">{{ t.sub }}</span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="display:grid; grid-template-columns:var(--cols-main); gap:16px; align-items:start">
+      <section aria-labelledby="{{ uid }}-now" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px var(--pad) 12px">
+          <h2 id="{{ uid }}-now" style="font-size:18px; font-weight:600">Gjør nå</h2>
+          <button type="button" onClick="{{ goInbox }}" style="min-height:var(--control-h); padding:0 10px; border:0; border-radius:6px; background:transparent; color:var(--c-link); font-size:15px; font-weight:600; cursor:pointer" style-hover="text-decoration:underline">Se alle {{ openCount }}</button>
+        </div>
+        <ul role="list" style="list-style:none">
+          <sc-for list="{{ top5 }}" as="c" hint-placeholder-count="5">
+            <li style="display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:14px var(--pad); border-top:1px solid var(--c-border)">
+              <span aria-hidden="true" style="flex:none; width:36px; height:36px; border-radius:8px; border:1px solid var(--c-border); background:var(--c-bg); color:var(--c-text-muted); display:grid; place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ c.kicon }}"></path></svg></span>
+              <div style="flex:1 1 220px; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px">
+                <span style="font-size:13px; font-weight:500; color:var(--c-text-muted)">{{ c.meta }}</span>
+                <button type="button" onClick="{{ c.open }}" style="padding:0; border:0; background:none; color:var(--c-text); font-size:16px; font-weight:600; line-height:1.4; text-align:left; cursor:pointer" style-hover="text-decoration:underline">{{ c.title }}</button>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 12px; margin-left:auto">
+                <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ c.b.bd }}; background:{{ c.b.bg }}; color:{{ c.b.fg }}; font-size:14px; font-weight:500; line-height:20px; white-space:nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ c.b.icon }}"></path></svg><span>{{ c.b.label }}</span></span>
+                <button type="button" onClick="{{ c.act }}" aria-label="{{ c.aLabel }}" style="display:inline-flex; align-items:center; min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap" style-hover="background:var(--c-bg)">{{ c.actLabel }}</button>
+              </div>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+      <section aria-labelledby="{{ uid }}-up" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:16px var(--pad); display:flex; flex-direction:column; gap:12px">
+        <h2 id="{{ uid }}-up" style="font-size:18px; font-weight:600">Senere</h2>
+        <ul role="list" style="list-style:none; display:flex; flex-direction:column; gap:12px">
+          <sc-for list="{{ upcoming }}" as="u" hint-placeholder-count="3">
+            <li style="display:flex; gap:12px; align-items:flex-start">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none; margin-top:3px; color:var(--c-text-muted)"><path d="{{ u.icon }}"></path></svg>
+              <span style="display:flex; flex-direction:column"><span style="font-weight:500">{{ u.title }}</span><span style="font-size:14px; color:var(--c-text-muted)">{{ u.when }}</span></span>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ bv.b }}">
+    <section aria-label="Samlet status" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:14px var(--pad); display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px">
+      <span style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ ov.b.bd }}; background:{{ ov.b.bg }}; color:{{ ov.b.fg }}; font-size:15px; font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ ov.b.icon }}"></path></svg><span>{{ ov.b.label }}</span></span>
+      <span style="font-weight:600">{{ ov.title }}</span>
+      <span style="color:var(--c-text-muted); font-size:15px">{{ ov.line }}</span>
+      <button type="button" onClick="{{ goInbox }}" style="margin-left:auto; min-height:var(--control-h); padding:0 10px; border:0; border-radius:6px; background:transparent; color:var(--c-link); font-size:15px; font-weight:600; cursor:pointer" style-hover="text-decoration:underline">Åpne innboksen</button>
+    </section>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:16px">
+      <sc-for list="{{ areas }}" as="a" hint-placeholder-count="6">
+        <button type="button" onClick="{{ a.go }}" aria-label="{{ a.aLabel }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); min-height:168px; display:flex; flex-direction:column; align-items:flex-start; gap:12px; text-align:left; color:var(--c-text); cursor:pointer" style-hover="border-color:var(--c-border-control)">
+          <span style="width:100%; display:flex; align-items:center; gap:10px">
+            <span aria-hidden="true" style="width:32px; height:32px; border-radius:8px; border:1px solid var(--c-border); background:var(--c-bg); color:var(--c-text-muted); display:grid; place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ a.icon }}"></path></svg></span>
+            <span style="font-weight:600; font-size:17px">{{ a.label }}</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:auto; color:var(--c-text-muted)"><path d="{{ a.arrow }}"></path></svg>
+          </span>
+          <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ a.b.bd }}; background:{{ a.b.bg }}; color:{{ a.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ a.b.icon }}"></path></svg><span>{{ a.b.label }}</span></span>
+          <span style="font-size:15px; text-wrap:pretty">{{ a.line }}</span>
+          <span style="margin-top:auto; font-size:13px; color:var(--c-text-muted)">{{ a.count }}</span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="display:grid; grid-template-columns:var(--cols-half); gap:16px; align-items:stretch">
+      <section aria-labelledby="{{ uid }}-pp" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+        <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap">
+          <h2 id="{{ uid }}-pp" style="font-size:18px; font-weight:600">Årsplan 2026</h2>
+          <span style="font-size:15px; color:var(--c-text-muted)">{{ planSum.text }}</span>
+        </div>
+        <ul role="list" style="list-style:none; display:flex; flex-direction:column; gap:12px">
+          <sc-for list="{{ quarters }}" as="q" hint-placeholder-count="4">
+            <li style="display:grid; grid-template-columns:88px minmax(0,1fr) 56px; align-items:center; gap:12px; font-size:14px">
+              <span style="font-weight:500">{{ q.label }}</span>
+              <span aria-hidden="true" style="height:8px; border-radius:99px; background:var(--c-border); overflow:hidden"><span style="display:block; height:100%; width:{{ q.pct }}; background:var(--c-primary); border-radius:99px"></span></span>
+              <span style="text-align:right; color:var(--c-text-muted); font-variant-numeric:tabular-nums">{{ q.text }}</span>
+            </li>
+          </sc-for>
+        </ul>
+        <button type="button" onClick="{{ goPlan }}" style="align-self:flex-start; min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Åpne årsplanen</button>
+      </section>
+      <section aria-labelledby="{{ uid }}-dc" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px">
+        <h2 id="{{ uid }}-dc" style="font-size:18px; font-weight:600">Avvik siste 12 måneder</h2>
+        <div role="img" aria-label="{{ devChartLabel }}" style="display:flex; flex-direction:column; gap:6px">
+          <div style="display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:6px; align-items:end; height:96px; border-bottom:1px solid var(--c-border)">
+            <sc-for list="{{ devChart }}" as="m" hint-placeholder-count="12"><span style="display:flex; flex-direction:column; justify-content:flex-end; height:100%"><span style="height:{{ m.tea }}; background:var(--c-text); border-radius:3px 3px 0 0"></span><span style="height:{{ m.gen }}; background:var(--c-border-control)"></span></span></sc-for>
+          </div>
+          <div aria-hidden="true" style="display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:6px">
+            <sc-for list="{{ devChart }}" as="m" hint-placeholder-count="12"><span style="text-align:center; font-size:12px; color:var(--c-text-muted)">{{ m.m }}</span></sc-for>
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px 20px; font-size:14px; color:var(--c-text-muted)">
+          <span style="display:flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:12px; height:12px; border-radius:3px; background:var(--c-text)"></span>TEA-avvik</span>
+          <span style="display:flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:12px; height:12px; border-radius:3px; background:var(--c-border-control)"></span>Andre avvik</span>
+        </div>
+        <p style="font-size:14px; color:var(--c-text-muted)">{{ devChartLabel }}</p>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ bv.c }}">
+    <section aria-label="Samlet status" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:8px">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px">
+        <span style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ ov.b.bd }}; background:{{ ov.b.bg }}; color:{{ ov.b.fg }}; font-size:15px; font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ ov.b.icon }}"></path></svg><span>{{ ov.b.label }}</span></span>
+        <h2 style="font-size:20px; font-weight:700">{{ ov.title }}</h2>
+      </div>
+      <p style="color:var(--c-text-muted)">{{ ov.line }}. {{ ov.sub }}</p>
+    </section>
+    <div style="display:grid; grid-template-columns:var(--cols-main); gap:16px; align-items:start">
+      <div style="display:flex; flex-direction:column; gap:20px">
+        <sc-for list="{{ boardGroups }}" as="g" hint-placeholder-count="3">
+          <section aria-labelledby="{{ g.hid }}" style="display:flex; flex-direction:column; gap:8px">
+            <h2 id="{{ g.hid }}" style="display:flex; align-items:center; gap:8px; font-size:16px; font-weight:600; color:{{ g.b.fg }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ g.b.icon }}"></path></svg>{{ g.label }}<span style="color:var(--c-text-muted); font-weight:500">({{ g.n }})</span></h2>
+            <ul role="list" style="list-style:none; background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+              <sc-for list="{{ g.items }}" as="c" hint-placeholder-count="2">
+                <li style="display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:14px var(--pad); border-bottom:1px solid var(--c-border)">
+                  <div style="flex:1 1 240px; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px">
+                    <span style="font-size:13px; font-weight:500; color:var(--c-text-muted)">{{ c.meta }}</span>
+                    <button type="button" onClick="{{ c.open }}" style="padding:0; border:0; background:none; color:var(--c-text); font-size:16px; font-weight:600; line-height:1.4; text-align:left; cursor:pointer" style-hover="text-decoration:underline">{{ c.title }}</button>
+                    <span style="font-size:14px; color:var(--c-text-muted); text-wrap:pretty">{{ c.reason }}</span>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 12px; margin-left:auto">
+                    <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ c.b.bd }}; background:{{ c.b.bg }}; color:{{ c.b.fg }}; font-size:14px; font-weight:500; line-height:20px; white-space:nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ c.b.icon }}"></path></svg><span>{{ c.b.label }}</span></span>
+                    <button type="button" onClick="{{ c.act }}" aria-label="{{ c.aLabel }}" style="display:inline-flex; align-items:center; min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap" style-hover="background:var(--c-bg)">{{ c.actLabel }}</button>
+                  </div>
+                </li>
+              </sc-for>
+            </ul>
+          </section>
+        </sc-for>
+      </div>
+      <section aria-labelledby="{{ uid }}-ar" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:16px var(--pad); display:flex; flex-direction:column; gap:8px">
+        <h2 id="{{ uid }}-ar" style="font-size:18px; font-weight:600">Områder</h2>
+        <ul role="list" style="list-style:none; display:flex; flex-direction:column">
+          <sc-for list="{{ areas }}" as="a" hint-placeholder-count="6">
+            <li><button type="button" onClick="{{ a.go }}" aria-label="{{ a.aLabel }}" style="width:100%; min-height:48px; display:flex; align-items:center; gap:10px; padding:6px 0; border:0; border-bottom:1px solid var(--c-border); background:transparent; color:var(--c-text); text-align:left; cursor:pointer" style-hover="text-decoration:underline">
+              <span style="flex:1; font-weight:500">{{ a.label }}</span>
+              <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ a.b.bd }}; background:{{ a.b.bg }}; color:{{ a.b.fg }}; font-size:14px; font-weight:500; line-height:20px; white-space:nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ a.b.icon }}"></path></svg><span>{{ a.b.label }}</span></span>
+            </button></li>
+          </sc-for>
+        </ul>
+      </section>
+    </div>
+  </sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ scr.inbox }}">
+<div data-screen-label="Innboks" style="display:flex; flex-direction:column; gap:20px">
+  <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 24px">
+    <div style="display:flex; flex-direction:column; gap:4px">
+      <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">Innboks</h1>
+      <p style="color:var(--c-text-muted)">Alt som trenger oppmerksomhet, med det som haster mest øverst.</p>
+    </div>
+    <sc-if value="{{ canReport }}"><button type="button" onClick="{{ goReport }}" style="display:inline-flex; align-items:center; gap:8px; min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.plus }}"></path></svg>Meld avvik</button></sc-if>
+  </div>
+  <div role="group" aria-label="Vis saker" style="display:flex; flex-wrap:wrap; gap:8px">
+    <sc-for list="{{ filters }}" as="f" hint-placeholder-count="5">
+      <button type="button" onClick="{{ f.go }}" aria-pressed="{{ f.pressed }}" style="display:inline-flex; align-items:center; gap:6px; min-height:var(--control-h); padding:0 14px; border-radius:999px; border-width:1px; border-style:solid; border-color:{{ f.bd }}; background:{{ f.bg }}; color:var(--c-text); font-size:14px; font-weight:{{ f.fw }}; cursor:pointer">
+        <sc-if value="{{ f.on }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ f.check }}"></path></svg></sc-if>{{ f.label }}
+      </button>
+    </sc-for>
+  </div>
+  <sc-if value="{{ hasQ }}">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; font-size:15px">
+      <span>Viser saker som inneholder «{{ q }}»</span>
+      <button type="button" onClick="{{ clearQ }}" style="min-height:var(--control-h); padding:0 10px; border:0; border-radius:6px; background:transparent; color:var(--c-link); font-weight:600; cursor:pointer" style-hover="text-decoration:underline">Fjern søket</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ inboxEmpty }}">
+    <div style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:40px var(--pad); display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center">
+      <span aria-hidden="true" style="width:48px; height:48px; border-radius:50%; display:grid; place-items:center; background:var(--c-ok-bg); color:var(--c-ok); border:1px solid var(--c-ok-bd)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ i.check }}"></path></svg></span>
+      <h2 style="font-size:18px; font-weight:600">Ingen saker her</h2>
+      <p style="color:var(--c-text-muted)">Alt du har ansvar for, er i orden.</p>
+    </div>
+  </sc-if>
+  <sc-if value="{{ inboxGrouped }}">
+    <sc-for list="{{ inboxGroups }}" as="g" hint-placeholder-count="3">
+      <section aria-labelledby="{{ g.hid }}" style="display:flex; flex-direction:column; gap:8px">
+        <h2 id="{{ g.hid }}" style="display:flex; align-items:center; gap:8px; font-size:16px; font-weight:600; color:{{ g.b.fg }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ g.b.icon }}"></path></svg>{{ g.label }}<span style="color:var(--c-text-muted); font-weight:500">({{ g.n }})</span></h2>
+        <ul role="list" style="list-style:none; background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+          <sc-for list="{{ g.items }}" as="c" hint-placeholder-count="2">
+            <li style="display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:14px var(--pad); border-bottom:1px solid var(--c-border)">
+              <span aria-hidden="true" style="flex:none; width:36px; height:36px; border-radius:8px; border:1px solid var(--c-border); background:var(--c-bg); color:var(--c-text-muted); display:grid; place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ c.kicon }}"></path></svg></span>
+              <div style="flex:1 1 220px; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px">
+                <span style="font-size:13px; font-weight:500; color:var(--c-text-muted)">{{ c.meta }}</span>
+                <button type="button" onClick="{{ c.open }}" style="padding:0; border:0; background:none; color:var(--c-text); font-size:16px; font-weight:600; line-height:1.4; text-align:left; cursor:pointer" style-hover="text-decoration:underline">{{ c.title }}</button>
+                <span style="font-size:14px; color:var(--c-text-muted); text-wrap:pretty">{{ c.reason }}</span>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 12px; margin-left:auto">
+                <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ c.b.bd }}; background:{{ c.b.bg }}; color:{{ c.b.fg }}; font-size:14px; font-weight:500; line-height:20px; white-space:nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ c.b.icon }}"></path></svg><span>{{ c.b.label }}</span></span>
+                <button type="button" onClick="{{ c.act }}" aria-label="{{ c.aLabel }}" style="display:inline-flex; align-items:center; min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap" style-hover="background:var(--c-bg)">{{ c.actLabel }}</button>
+              </div>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+    </sc-for>
+  </sc-if>
+  <sc-if value="{{ inboxTable }}">
+    <div role="table" aria-label="Saker" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+      <div role="row" style="display:grid; grid-template-columns:minmax(0,2.6fr) minmax(0,1fr) 120px minmax(0,1.1fr) 160px; gap:16px; padding:10px var(--pad); border-bottom:1px solid var(--c-border); font-size:13px; font-weight:600; color:var(--c-text-muted)">
+        <span role="columnheader">Sak</span><span role="columnheader">Ansvarlig</span><span role="columnheader">Frist</span><span role="columnheader">Status</span><span role="columnheader" style="text-align:right">Handling</span>
+      </div>
+      <sc-for list="{{ inboxItems }}" as="c" hint-placeholder-count="6">
+        <div role="row" style="display:grid; grid-template-columns:minmax(0,2.6fr) minmax(0,1fr) 120px minmax(0,1.1fr) 160px; gap:16px; align-items:center; padding:12px var(--pad); border-bottom:1px solid var(--c-border)" style-hover="background:var(--c-bg)">
+          <span role="cell" style="display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0">
+            <button type="button" onClick="{{ c.open }}" style="padding:0; border:0; background:none; color:var(--c-text); font-size:15px; font-weight:600; line-height:1.4; text-align:left; cursor:pointer" style-hover="text-decoration:underline">{{ c.title }}</button>
+            <span style="font-size:13px; color:var(--c-text-muted)">{{ c.meta }}</span>
+          </span>
+          <span role="cell" style="font-size:14px">{{ c.owner }}</span>
+          <span role="cell" style="font-size:14px">{{ c.due }}</span>
+          <span role="cell"><span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ c.b.bd }}; background:{{ c.b.bg }}; color:{{ c.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ c.b.icon }}"></path></svg><span>{{ c.b.label }}</span></span></span>
+          <span role="cell" style="text-align:right"><button type="button" onClick="{{ c.act }}" aria-label="{{ c.aLabel }}" style="display:inline-flex; align-items:center; min-height:var(--control-h); padding:0 12px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:14px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">{{ c.actLabel }}</button></span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ scr.caseOk }}">
+<div data-screen-label="Sak" style="display:flex; flex-direction:column; gap:20px">
+  <nav aria-label="Brødsmuler" style="display:flex; align-items:center; gap:6px; font-size:14px; color:var(--c-text-muted)">
+    <button type="button" onClick="{{ cs.back }}" style="min-height:var(--control-h); display:inline-flex; align-items:center; gap:4px; padding:0 6px 0 0; border:0; background:transparent; color:var(--c-link); font-weight:600; cursor:pointer" style-hover="text-decoration:underline"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.chevL }}"></path></svg>{{ cs.fromLabel }}</button>
+    <span aria-hidden="true">/</span><span aria-current="page">{{ cs.crumb }}</span>
+  </nav>
+  <div style="display:flex; flex-direction:column; align-items:flex-start; gap:8px">
+    <div style="display:flex; flex-wrap:wrap; gap:8px">
+      <span style="display:inline-flex; align-items:center; padding:2px 8px; border-radius:6px; border:1px solid var(--c-border); background:var(--c-bg); font-size:14px; font-weight:500; line-height:20px">{{ cs.kind }}</span>
+      <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ cs.b.bd }}; background:{{ cs.b.bg }}; color:{{ cs.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ cs.b.icon }}"></path></svg><span>{{ cs.b.label }}</span></span>
+    </div>
+    <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em; text-wrap:pretty">{{ cs.title }}</h1>
+  </div>
+  <div style="display:grid; grid-template-columns:var(--cols-main); gap:16px; align-items:start">
+    <div style="display:flex; flex-direction:column; gap:16px; min-width:0">
+      <sc-if value="{{ cs.isTea }}">
+        <section aria-label="Frist for melding" style="background:var(--c-warning-bg); border:1px solid var(--c-warning-bd); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:10px; color:var(--c-text)">
+          <p style="display:flex; align-items:center; gap:8px; font-weight:600; color:var(--c-warning)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.clock }}"></path></svg>{{ cs.tea.text }}: må meldes til Statens vegvesen</p>
+          <div aria-hidden="true" style="display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px">
+            <sc-for list="{{ cs.tea.segs }}" as="s" hint-placeholder-count="4"><span style="height:8px; border-radius:99px; background:{{ s.bg }}"></span></sc-for>
+          </div>
+          <p style="font-size:15px">{{ cs.tea.sub }}</p>
+        </section>
+      </sc-if>
+
+      <section aria-labelledby="{{ sDesc.hid }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+          <h2 id="{{ sDesc.hid }}" style="font-size:20px; font-weight:600; line-height:1.25">Hva det gjelder</h2>
+          <div role="status" aria-live="polite" style="margin-left:auto"><sc-if value="{{ sDesc.saved }}"><span style="display:flex; align-items:center; gap:6px; color:var(--c-ok); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.check }}"></path></svg>Lagret</span></sc-if></div>
+          <sc-if value="{{ sDesc.reading }}"><button type="button" data-sec-edit="{{ sDesc.id }}" onClick="{{ sDesc.edit }}" aria-describedby="{{ sDesc.hid }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Rediger</button></sc-if>
+        </div>
+        <sc-if value="{{ sDesc.reading }}"><p style="text-wrap:pretty">{{ sDesc.val.text }}</p></sc-if>
+        <sc-if value="{{ sDesc.editing }}">
+          <form data-sec="{{ sDesc.id }}" onSubmit="{{ sDesc.save }}" style="display:flex; flex-direction:column; gap:16px">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Beskrivelse
+              <textarea rows="4" value="{{ sDesc.draft.text }}" onChange="{{ sDesc.on.text }}" style="width:100%; padding:10px 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400; resize:vertical"></textarea>
+            </label>
+            <div style="display:flex; flex-wrap:wrap; gap:12px">
+              <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Lagre</button>
+              <button type="button" onClick="{{ sDesc.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+            </div>
+          </form>
+        </sc-if>
+      </section>
+
+      <section aria-labelledby="{{ sNote.hid }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+          <h2 id="{{ sNote.hid }}" style="font-size:20px; font-weight:600; line-height:1.25">Vurdering og notat</h2>
+          <div role="status" aria-live="polite" style="margin-left:auto"><sc-if value="{{ sNote.saved }}"><span style="display:flex; align-items:center; gap:6px; color:var(--c-ok); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.check }}"></path></svg>Lagret</span></sc-if></div>
+          <sc-if value="{{ sNote.reading }}"><button type="button" data-sec-edit="{{ sNote.id }}" onClick="{{ sNote.edit }}" aria-describedby="{{ sNote.hid }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Rediger</button></sc-if>
+        </div>
+        <sc-if value="{{ sNote.reading }}">
+          <sc-if value="{{ cs.noteEmpty }}"><p style="color:var(--c-text-muted)">Ingen notat ennå. Skriv hva du har vurdert og hva som skal skje.</p></sc-if>
+          <sc-if value="{{ cs.hasNote }}"><p style="text-wrap:pretty; white-space:pre-wrap">{{ sNote.val.text }}</p></sc-if>
+        </sc-if>
+        <sc-if value="{{ sNote.editing }}">
+          <form data-sec="{{ sNote.id }}" onSubmit="{{ sNote.save }}" style="display:flex; flex-direction:column; gap:16px">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Notat
+              <textarea rows="4" value="{{ sNote.draft.text }}" onChange="{{ sNote.on.text }}" style="width:100%; padding:10px 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400; resize:vertical"></textarea>
+              <span style="font-size:13px; font-weight:400; color:var(--c-text-muted)">Skriv elev-ID, ikke navn.</span>
+            </label>
+            <div style="display:flex; flex-wrap:wrap; gap:12px">
+              <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Lagre</button>
+              <button type="button" onClick="{{ sNote.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+            </div>
+          </form>
+        </sc-if>
+      </section>
+
+      <section aria-labelledby="{{ uid }}-tl" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+        <h2 id="{{ uid }}-tl" style="font-size:20px; font-weight:600; line-height:1.25">Historikk</h2>
+        <ol style="list-style:none; display:flex; flex-direction:column; gap:16px">
+          <sc-for list="{{ cs.tl }}" as="e" hint-placeholder-count="2">
+            <li style="display:grid; grid-template-columns:12px minmax(0,1fr); gap:12px">
+              <span aria-hidden="true" style="width:10px; height:10px; margin-top:7px; border-radius:50%; border:2px solid var(--c-border-control)"></span>
+              <span style="display:flex; flex-direction:column; gap:2px"><span style="font-size:14px; color:var(--c-text-muted)">{{ e.when }} · {{ e.who }}</span><span style="text-wrap:pretty">{{ e.text }}</span></span>
+            </li>
+          </sc-for>
+        </ol>
+      </section>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:16px; min-width:0">
+      <sc-if value="{{ cs.canAct }}">
+        <section aria-labelledby="{{ uid }}-nx" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px">
+          <h2 id="{{ uid }}-nx" style="font-size:18px; font-weight:600">Neste steg</h2>
+          <p style="font-size:15px; color:var(--c-text-muted); text-wrap:pretty">{{ cs.nextText }}</p>
+          <button type="button" onClick="{{ cs.act }}" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover); border-color:var(--c-primary-hover)">{{ cs.actLabel }}</button>
+        </section>
+      </sc-if>
+      <section aria-labelledby="{{ sOwner.hid }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+          <h2 id="{{ sOwner.hid }}" style="font-size:18px; font-weight:600">Ansvar og frist</h2>
+          <div role="status" aria-live="polite" style="margin-left:auto"><sc-if value="{{ sOwner.saved }}"><span style="display:flex; align-items:center; gap:6px; color:var(--c-ok); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.check }}"></path></svg>Lagret</span></sc-if></div>
+          <sc-if value="{{ sOwner.reading }}"><button type="button" data-sec-edit="{{ sOwner.id }}" onClick="{{ sOwner.edit }}" aria-describedby="{{ sOwner.hid }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Rediger</button></sc-if>
+        </div>
+        <sc-if value="{{ sOwner.reading }}">
+          <dl style="display:flex; flex-direction:column; gap:10px">
+            <div style="display:flex; flex-direction:column"><dt style="font-size:13px; color:var(--c-text-muted)">Ansvarlig</dt><dd style="font-weight:500">{{ sOwner.val.owner }}</dd></div>
+            <div style="display:flex; flex-direction:column"><dt style="font-size:13px; color:var(--c-text-muted)">Frist</dt><dd style="font-weight:500">{{ sOwner.val.due }}</dd></div>
+            <sc-for list="{{ cs.facts }}" as="f" hint-placeholder-count="3"><div style="display:flex; flex-direction:column"><dt style="font-size:13px; color:var(--c-text-muted)">{{ f.k }}</dt><dd style="font-weight:500">{{ f.v }}</dd></div></sc-for>
+          </dl>
+        </sc-if>
+        <sc-if value="{{ sOwner.editing }}">
+          <form data-sec="{{ sOwner.id }}" onSubmit="{{ sOwner.save }}" style="display:flex; flex-direction:column; gap:16px">
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Ansvarlig
+              <select value="{{ sOwner.draft.owner }}" onChange="{{ sOwner.on.owner }}" style="min-height:var(--control-h); padding:0 10px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400">
+                <option value="Ingrid Solheim">Ingrid Solheim</option>
+                <option value="Tor Eriksen">Tor Eriksen</option>
+                <option value="Lene Dahl">Lene Dahl</option>
+              </select>
+            </label>
+            <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Frist
+              <input type="text" value="{{ sOwner.draft.due }}" onChange="{{ sOwner.on.due }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400">
+            </label>
+            <div style="display:flex; flex-wrap:wrap; gap:12px">
+              <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Lagre</button>
+              <button type="button" onClick="{{ sOwner.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+            </div>
+          </form>
+        </sc-if>
+      </section>
+    </div>
+  </div>
+</div>
+</sc-if>
+<sc-if value="{{ scr.plan }}">
+<div data-screen-label="Årsplan" style="display:flex; flex-direction:column; gap:20px">
+  <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 24px">
+    <div style="display:flex; flex-direction:column; gap:4px">
+      <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">Årsplan 2026</h1>
+      <p style="color:var(--c-text-muted)">Veiledning og kontroll av lærerne, og hva som er gjort.</p>
+    </div>
+    <span style="display:inline-flex; align-items:center; gap:6px; padding:2px 8px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.lock }}"></path></svg>Låst 31. januar</span>
+  </div>
+  <div style="display:grid; grid-template-columns:var(--cols-half); gap:16px">
+    <section aria-labelledby="{{ uid }}-pg" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px">
+      <h2 id="{{ uid }}-pg" style="font-size:18px; font-weight:600">Fremdrift</h2>
+      <p style="font-size:28px; font-weight:700; line-height:1.2">{{ planSum.text }}</p>
+      <span aria-hidden="true" style="height:10px; border-radius:99px; background:var(--c-border); overflow:hidden"><span style="display:block; height:100%; width:{{ planSum.pct }}; background:var(--c-primary)"></span></span>
+      <ul role="list" style="list-style:none; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; font-size:14px">
+        <sc-for list="{{ quarters }}" as="q" hint-placeholder-count="4"><li style="display:flex; flex-direction:column"><span style="color:var(--c-text-muted)">{{ q.label }}</span><span style="font-weight:600">{{ q.text }}</span></li></sc-for>
+      </ul>
+    </section>
+    <section aria-labelledby="{{ sPlan.hid }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+        <h2 id="{{ sPlan.hid }}" style="font-size:18px; font-weight:600">Mål for året</h2>
+        <div role="status" aria-live="polite" style="margin-left:auto"><sc-if value="{{ sPlan.saved }}"><span style="display:flex; align-items:center; gap:6px; color:var(--c-ok); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.check }}"></path></svg>Lagret</span></sc-if></div>
+        <sc-if value="{{ sPlan.reading }}"><button type="button" data-sec-edit="{{ sPlan.id }}" onClick="{{ sPlan.edit }}" aria-describedby="{{ sPlan.hid }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Rediger</button></sc-if>
+      </div>
+      <sc-if value="{{ sPlan.reading }}"><p style="text-wrap:pretty">{{ sPlan.val.text }}</p></sc-if>
+      <sc-if value="{{ sPlan.editing }}">
+        <form data-sec="{{ sPlan.id }}" onSubmit="{{ sPlan.save }}" style="display:flex; flex-direction:column; gap:12px">
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Mål
+            <textarea rows="3" value="{{ sPlan.draft.text }}" onChange="{{ sPlan.on.text }}" style="width:100%; padding:10px 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400; resize:vertical"></textarea>
+          </label>
+          <div style="display:flex; flex-wrap:wrap; gap:12px">
+            <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Lagre</button>
+            <button type="button" onClick="{{ sPlan.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+          </div>
+        </form>
+      </sc-if>
+    </section>
+  </div>
+  <p style="font-size:14px; color:var(--c-text-muted)">Velg en planlagt aktivitet for å registrere at den er gjennomført.</p>
+  <sc-if value="{{ isDesk }}">
+    <div role="table" aria-label="Årsplan per lærer" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+      <div role="row" style="display:grid; grid-template-columns:minmax(170px,1.3fr) repeat(4, minmax(0,1fr)); gap:12px; padding:10px var(--pad); border-bottom:1px solid var(--c-border); font-size:13px; font-weight:600; color:var(--c-text-muted)">
+        <span role="columnheader">Lærer</span><span role="columnheader">1. kvartal</span><span role="columnheader">2. kvartal</span><span role="columnheader">3. kvartal</span><span role="columnheader">4. kvartal</span>
+      </div>
+      <sc-for list="{{ planRows }}" as="r" hint-placeholder-count="7">
+        <div role="row" style="display:grid; grid-template-columns:minmax(170px,1.3fr) repeat(4, minmax(0,1fr)); gap:12px; align-items:start; padding:12px var(--pad); border-bottom:1px solid var(--c-border)">
+          <span role="rowheader" style="display:flex; align-items:center; gap:10px; min-width:0">
+            <span aria-hidden="true" style="flex:none; width:32px; height:32px; border-radius:50%; background:var(--c-bg); border:1px solid var(--c-border); display:grid; place-items:center; font-size:12px; font-weight:700">{{ r.ini }}</span>
+            <button type="button" onClick="{{ r.open }}" style="padding:0; border:0; background:none; color:var(--c-text); font-size:15px; font-weight:600; text-align:left; cursor:pointer" style-hover="text-decoration:underline">{{ r.name }}</button>
+          </span>
+          <sc-for list="{{ r.q }}" as="q" hint-placeholder-count="4">
+            <span role="cell" style="display:flex; flex-direction:column; gap:6px; min-width:0">
+              <sc-for list="{{ q.entries }}" as="e" hint-placeholder-count="1">
+                <button type="button" onClick="{{ e.click }}" aria-label="{{ e.aLabel }}" style="width:100%; display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:8px 10px; border:1px solid var(--c-border); border-radius:6px; background:var(--c-surface); color:var(--c-text); text-align:left; cursor:pointer" style-hover="border-color:var(--c-border-control)">
+                  <span style="font-size:14px; font-weight:600">{{ e.type }} <span style="font-weight:400; color:var(--c-text-muted)">· {{ e.date }}</span></span>
+                  <span style="display:inline-flex; align-items:center; gap:4px; max-width:100%; padding:1px 6px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ e.b.bd }}; background:{{ e.b.bg }}; color:{{ e.b.fg }}; font-size:13px; font-weight:500; line-height:18px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ e.b.icon }}"></path></svg><span>{{ e.b.label }}</span></span>
+                </button>
+              </sc-for>
+            </span>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isPhone }}">
+    <ul role="list" style="list-style:none; display:flex; flex-direction:column; gap:12px">
+      <sc-for list="{{ planRows }}" as="r" hint-placeholder-count="4">
+        <li style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:10px">
+          <button type="button" onClick="{{ r.open }}" style="min-height:44px; display:flex; align-items:center; gap:10px; padding:0; border:0; background:none; color:var(--c-text); text-align:left; cursor:pointer">
+            <span aria-hidden="true" style="flex:none; width:32px; height:32px; border-radius:50%; background:var(--c-bg); border:1px solid var(--c-border); display:grid; place-items:center; font-size:12px; font-weight:700">{{ r.ini }}</span>
+            <span style="font-weight:600; font-size:16px">{{ r.name }}</span>
+          </button>
+          <sc-for list="{{ r.entries }}" as="e" hint-placeholder-count="3">
+            <button type="button" onClick="{{ e.click }}" aria-label="{{ e.aLabel }}" style="min-height:52px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; padding:8px 12px; border:1px solid var(--c-border); border-radius:6px; background:var(--c-surface); color:var(--c-text); text-align:left; cursor:pointer">
+              <span style="display:flex; flex-direction:column"><span style="font-weight:600; font-size:15px">{{ e.type }}</span><span style="font-size:13px; color:var(--c-text-muted)">{{ e.qLabel }} · {{ e.date }}</span></span>
+              <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ e.b.bd }}; background:{{ e.b.bg }}; color:{{ e.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ e.b.icon }}"></path></svg><span>{{ e.b.label }}</span></span>
+            </button>
+          </sc-for>
+        </li>
+      </sc-for>
+    </ul>
+  </sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ scr.teachers }}">
+<div data-screen-label="Lærere" style="display:flex; flex-direction:column; gap:20px">
+  <div style="display:flex; flex-direction:column; gap:4px">
+    <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">Lærere</h1>
+    <p style="color:var(--c-text-muted)">Klassegodkjenninger, kurs og frister for hver lærer.</p>
+  </div>
+  <div role="tablist" aria-label="Lærere og klasser" style="display:flex; gap:4px; border-bottom:1px solid var(--c-border)">
+    <sc-for list="{{ teachTabs }}" as="t" hint-placeholder-count="2">
+      <button type="button" role="tab" aria-selected="{{ t.sel }}" onClick="{{ t.go }}" style="min-height:44px; padding:0 14px; margin-bottom:-1px; border-width:0 0 2px 0; border-style:solid; border-color:{{ t.bd }}; background:transparent; color:{{ t.fg }}; font-size:15px; font-weight:{{ t.fw }}; cursor:pointer" style-hover="color:var(--c-text)">{{ t.label }}</button>
+    </sc-for>
+  </div>
+  <sc-if value="{{ showTeachList }}">
+    <sc-if value="{{ tMatrixDesk }}">
+      <div role="table" aria-label="Status per lærer" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+        <div role="row" style="display:grid; grid-template-columns:minmax(190px,1.5fr) repeat(5, minmax(0,1fr)); gap:12px; padding:10px var(--pad); border-bottom:1px solid var(--c-border); font-size:13px; font-weight:600; color:var(--c-text-muted)">
+          <span role="columnheader">Lærer</span>
+          <sc-for list="{{ cols }}" as="c" hint-placeholder-count="5"><span role="columnheader">{{ c.l }}</span></sc-for>
+        </div>
+        <sc-for list="{{ teachers }}" as="t" hint-placeholder-count="8">
+          <div role="row" style="display:grid; grid-template-columns:minmax(190px,1.5fr) repeat(5, minmax(0,1fr)); gap:12px; align-items:center; padding:12px var(--pad); border-bottom:1px solid var(--c-border)" style-hover="background:var(--c-bg)">
+            <span role="rowheader" style="display:flex; align-items:center; gap:10px; min-width:0">
+              <span aria-hidden="true" style="flex:none; width:34px; height:34px; border-radius:50%; background:var(--c-bg); border:1px solid var(--c-border); display:grid; place-items:center; font-size:12px; font-weight:700">{{ t.ini }}</span>
+              <span style="display:flex; flex-direction:column; align-items:flex-start; min-width:0"><button type="button" onClick="{{ t.open }}" style="padding:0; border:0; background:none; color:var(--c-text); font-size:15px; font-weight:600; text-align:left; cursor:pointer" style-hover="text-decoration:underline">{{ t.name }}</button><span style="font-size:13px; color:var(--c-text-muted)">Klasse {{ t.sub }}</span></span>
+            </span>
+            <sc-for list="{{ t.cells }}" as="c" hint-placeholder-count="5">
+              <span role="cell" style="min-width:0"><span style="display:inline-flex; align-items:center; gap:4px; max-width:100%; padding:2px 7px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ c.b.bd }}; background:{{ c.b.bg }}; color:{{ c.b.fg }}; font-size:13px; font-weight:500; line-height:18px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ c.b.icon }}"></path></svg><span>{{ c.b.label }}</span></span></span>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{ tMatrixPhone }}">
+      <ul role="list" style="list-style:none; display:flex; flex-direction:column; gap:12px">
+        <sc-for list="{{ teachers }}" as="t" hint-placeholder-count="4">
+          <li style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:10px">
+            <button type="button" onClick="{{ t.open }}" style="min-height:44px; display:flex; align-items:center; gap:10px; padding:0; border:0; background:none; color:var(--c-text); text-align:left; cursor:pointer">
+              <span aria-hidden="true" style="flex:none; width:36px; height:36px; border-radius:50%; background:var(--c-bg); border:1px solid var(--c-border); display:grid; place-items:center; font-size:13px; font-weight:700">{{ t.ini }}</span>
+              <span style="display:flex; flex-direction:column; flex:1"><span style="font-weight:600">{{ t.name }}</span><span style="font-size:13px; color:var(--c-text-muted)">Klasse {{ t.sub }}</span></span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--c-text-muted)"><path d="{{ i.chevR }}"></path></svg>
+            </button>
+            <dl style="display:flex; flex-direction:column">
+              <sc-for list="{{ t.cells }}" as="c" hint-placeholder-count="5">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--c-border)"><dt style="font-size:14px; color:var(--c-text-muted)">{{ c.label }}</dt><dd><span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ c.b.bd }}; background:{{ c.b.bg }}; color:{{ c.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ c.b.icon }}"></path></svg><span>{{ c.b.label }}</span></span></dd></div>
+              </sc-for>
+            </dl>
+          </li>
+        </sc-for>
+      </ul>
+    </sc-if>
+    <sc-if value="{{ tCards }}">
+      <ul role="list" style="list-style:none; display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:16px">
+        <sc-for list="{{ teachers }}" as="t" hint-placeholder-count="8">
+          <li><button type="button" onClick="{{ t.open }}" aria-label="{{ t.aLabel }}" style="width:100%; height:100%; background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; align-items:flex-start; gap:12px; color:var(--c-text); text-align:left; cursor:pointer" style-hover="border-color:var(--c-border-control)">
+            <span style="width:100%; display:flex; align-items:center; gap:12px">
+              <span aria-hidden="true" style="flex:none; width:44px; height:44px; border-radius:50%; background:var(--c-bg); border:1px solid var(--c-border); display:grid; place-items:center; font-size:14px; font-weight:700">{{ t.ini }}</span>
+              <span style="display:flex; flex-direction:column; min-width:0"><span style="font-weight:600; font-size:16px">{{ t.name }}</span><span style="font-size:13px; color:var(--c-text-muted)">{{ t.title }}</span></span>
+            </span>
+            <span style="display:flex; flex-wrap:wrap; gap:6px">
+              <sc-for list="{{ t.chips }}" as="k" hint-placeholder-count="3"><span style="min-width:32px; padding:1px 8px; border-radius:6px; border:1px solid var(--c-border-control); font-size:13px; font-weight:600; text-align:center">{{ k.c }}</span></sc-for>
+            </span>
+            <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ t.b.bd }}; background:{{ t.b.bg }}; color:{{ t.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.b.icon }}"></path></svg><span>{{ t.b.label }}</span></span>
+            <span style="margin-top:auto; font-size:14px; color:var(--c-text-muted)">{{ t.nextText }}</span>
+          </button></li>
+        </sc-for>
+      </ul>
+    </sc-if>
+  </sc-if>
+  <sc-if value="{{ showClasses }}">
+    <ul role="list" style="list-style:none; background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+      <sc-for list="{{ classRows }}" as="k" hint-placeholder-count="8">
+        <li style="display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:12px var(--pad); border-bottom:1px solid var(--c-border)">
+          <span style="flex:none; width:48px; height:36px; border-radius:6px; border:1px solid var(--c-border-control); display:grid; place-items:center; font-weight:700">{{ k.c }}</span>
+          <span style="flex:1 1 200px; display:flex; flex-direction:column"><span style="font-weight:600">Klasse {{ k.c }}</span><span style="font-size:14px; color:var(--c-text-muted)">{{ k.n }} · Ansvarlig: {{ k.dep }}</span></span>
+          <span style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-left:auto">
+            <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ k.b.bd }}; background:{{ k.b.bg }}; color:{{ k.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ k.b.icon }}"></path></svg><span>{{ k.b.label }}</span></span>
+            <sc-if value="{{ k.has }}"><button type="button" onClick="{{ k.open }}" aria-label="{{ k.aLabel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Åpne sak</button></sc-if>
+          </span>
+        </li>
+      </sc-for>
+    </ul>
+  </sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ scr.person }}">
+<div data-screen-label="Lærer" style="display:flex; flex-direction:column; gap:20px">
+  <sc-if value="{{ td.notMe }}">
+    <nav aria-label="Brødsmuler" style="display:flex; align-items:center; gap:6px; font-size:14px; color:var(--c-text-muted)">
+      <button type="button" onClick="{{ goTeachers }}" style="min-height:var(--control-h); display:inline-flex; align-items:center; gap:4px; padding:0 6px 0 0; border:0; background:transparent; color:var(--c-link); font-weight:600; cursor:pointer" style-hover="text-decoration:underline"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.chevL }}"></path></svg>Lærere</button>
+      <span aria-hidden="true">/</span><span aria-current="page">{{ td.name }}</span>
+    </nav>
+  </sc-if>
+  <div style="display:flex; flex-wrap:wrap; align-items:center; gap:16px">
+    <span aria-hidden="true" style="flex:none; width:56px; height:56px; border-radius:50%; background:var(--c-nav-current-bg); display:grid; place-items:center; font-size:18px; font-weight:700">{{ td.ini }}</span>
+    <div style="flex:1 1 220px; display:flex; flex-direction:column; gap:2px">
+      <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">{{ td.heading }}</h1>
+      <p style="color:var(--c-text-muted)">{{ td.subLine }}</p>
+    </div>
+    <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ td.b.bd }}; background:{{ td.b.bg }}; color:{{ td.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ td.b.icon }}"></path></svg><span>{{ td.b.label }}</span></span>
+  </div>
+  <div style="display:grid; grid-template-columns:var(--cols-main); gap:16px; align-items:start">
+    <div style="display:flex; flex-direction:column; gap:16px; min-width:0">
+
+      <section aria-labelledby="{{ sCourses.hid }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+          <h2 id="{{ sCourses.hid }}" style="font-size:20px; font-weight:600; line-height:1.25">Kurs og attester</h2>
+          <div role="status" aria-live="polite" style="margin-left:auto"><sc-if value="{{ sCourses.saved }}"><span style="display:flex; align-items:center; gap:6px; color:var(--c-ok); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.check }}"></path></svg>Lagret</span></sc-if></div>
+          <sc-if value="{{ sCourses.reading }}"><button type="button" data-sec-edit="{{ sCourses.id }}" onClick="{{ sCourses.edit }}" aria-describedby="{{ sCourses.hid }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Rediger</button></sc-if>
+        </div>
+        <sc-if value="{{ sCourses.reading }}">
+          <dl style="display:flex; flex-direction:column">
+            <sc-for list="{{ td.courseRows }}" as="r" hint-placeholder-count="4">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; padding:10px 0; border-top:1px solid var(--c-border)">
+                <dt style="flex:1 1 200px; font-size:14px; color:var(--c-text-muted)">{{ r.label }}</dt>
+                <dd style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px"><span style="font-weight:500">{{ r.value }}</span><span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ r.b.bd }}; background:{{ r.b.bg }}; color:{{ r.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ r.b.icon }}"></path></svg><span>{{ r.b.label }}</span></span></dd>
+              </div>
+            </sc-for>
+          </dl>
+        </sc-if>
+        <sc-if value="{{ sCourses.editing }}">
+          <form data-sec="{{ sCourses.id }}" onSubmit="{{ sCourses.save }}" style="display:flex; flex-direction:column; gap:16px">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px">
+              <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Siste oppfriskningskurs<input type="text" value="{{ sCourses.draft.refLast }}" onChange="{{ sCourses.on.refLast }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400"></label>
+              <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Neste oppfriskningskurs<input type="text" value="{{ sCourses.draft.refNext }}" onChange="{{ sCourses.on.refNext }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400"></label>
+              <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Helseattest gyldig til<input type="text" value="{{ sCourses.draft.health }}" onChange="{{ sCourses.on.health }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400"></label>
+              <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Førstehjelp gyldig til<input type="text" value="{{ sCourses.draft.aid }}" onChange="{{ sCourses.on.aid }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400"></label>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:12px">
+              <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Lagre</button>
+              <button type="button" onClick="{{ sCourses.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+            </div>
+          </form>
+        </sc-if>
+      </section>
+
+      <section aria-labelledby="{{ sClasses.hid }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+          <h2 id="{{ sClasses.hid }}" style="font-size:20px; font-weight:600; line-height:1.25">Klassegodkjenninger</h2>
+          <div role="status" aria-live="polite" style="margin-left:auto"><sc-if value="{{ sClasses.saved }}"><span style="display:flex; align-items:center; gap:6px; color:var(--c-ok); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.check }}"></path></svg>Lagret</span></sc-if></div>
+          <sc-if value="{{ td.canEditClasses }}"><button type="button" data-sec-edit="{{ sClasses.id }}" onClick="{{ sClasses.edit }}" aria-describedby="{{ sClasses.hid }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Rediger</button></sc-if>
+        </div>
+        <sc-if value="{{ sClasses.reading }}">
+          <div style="display:flex; flex-wrap:wrap; gap:8px">
+            <sc-for list="{{ td.chips }}" as="k" hint-placeholder-count="3"><span style="display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 10px; border-radius:6px; border:1px solid var(--c-border-control); font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--c-ok)"><path d="{{ i.check }}"></path></svg>{{ k.c }}</span></sc-for>
+          </div>
+          <sc-if value="{{ td.isMe }}"><p style="font-size:14px; color:var(--c-text-muted)">Faglig leder bekrefter klassegodkjenninger. Last opp kursbevis hvis noe mangler.</p></sc-if>
+        </sc-if>
+        <sc-if value="{{ sClasses.editing }}">
+          <form data-sec="{{ sClasses.id }}" onSubmit="{{ sClasses.save }}" style="display:flex; flex-direction:column; gap:16px">
+            <fieldset style="display:flex; flex-direction:column; gap:8px">
+              <legend style="font-size:14px; font-weight:600; margin-bottom:8px">Klasser læreren kan undervise i</legend>
+              <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px">
+                <sc-for list="{{ classOpts }}" as="o" hint-placeholder-count="8">
+                  <label for="{{ o.id }}" style="min-height:44px; display:flex; align-items:center; gap:10px; padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; font-weight:600; cursor:pointer"><input id="{{ o.id }}" type="checkbox" checked="{{ o.checked }}" onChange="{{ o.toggle }}" style="width:20px; height:20px; margin:0; accent-color:var(--c-primary)">{{ o.c }}</label>
+                </sc-for>
+              </div>
+            </fieldset>
+            <div style="display:flex; flex-wrap:wrap; gap:12px">
+              <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Lagre</button>
+              <button type="button" onClick="{{ sClasses.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+            </div>
+          </form>
+        </sc-if>
+      </section>
+
+      <section aria-labelledby="{{ sContact.hid }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+          <h2 id="{{ sContact.hid }}" style="font-size:20px; font-weight:600; line-height:1.25">Kontakt</h2>
+          <div role="status" aria-live="polite" style="margin-left:auto"><sc-if value="{{ sContact.saved }}"><span style="display:flex; align-items:center; gap:6px; color:var(--c-ok); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.check }}"></path></svg>Lagret</span></sc-if></div>
+          <sc-if value="{{ sContact.reading }}"><button type="button" data-sec-edit="{{ sContact.id }}" onClick="{{ sContact.edit }}" aria-describedby="{{ sContact.hid }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Rediger</button></sc-if>
+        </div>
+        <sc-if value="{{ sContact.reading }}">
+          <dl style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px 24px">
+            <div><dt style="font-size:13px; color:var(--c-text-muted)">E-post</dt><dd style="font-weight:500; overflow-wrap:anywhere">{{ sContact.val.email }}</dd></div>
+            <div><dt style="font-size:13px; color:var(--c-text-muted)">Telefon</dt><dd style="font-weight:500">{{ sContact.val.phone }}</dd></div>
+          </dl>
+        </sc-if>
+        <sc-if value="{{ sContact.editing }}">
+          <form data-sec="{{ sContact.id }}" onSubmit="{{ sContact.save }}" style="display:flex; flex-direction:column; gap:16px">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px">
+              <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">E-post<input type="email" autocomplete="email" value="{{ sContact.draft.email }}" onChange="{{ sContact.on.email }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400"></label>
+              <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Telefon<input type="tel" autocomplete="tel" value="{{ sContact.draft.phone }}" onChange="{{ sContact.on.phone }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400"></label>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:12px">
+              <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Lagre</button>
+              <button type="button" onClick="{{ sContact.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+            </div>
+          </form>
+        </sc-if>
+      </section>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:16px; min-width:0">
+      <section aria-labelledby="{{ uid }}-ts" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:16px var(--pad); display:flex; flex-direction:column; gap:4px">
+        <h2 id="{{ uid }}-ts" style="font-size:18px; font-weight:600; margin-bottom:6px">Status</h2>
+        <sc-for list="{{ td.cells }}" as="c" hint-placeholder-count="5">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:8px 0; border-top:1px solid var(--c-border)">
+            <span style="flex:1 1 120px; font-size:14px">{{ c.label }}</span>
+            <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ c.b.bd }}; background:{{ c.b.bg }}; color:{{ c.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ c.b.icon }}"></path></svg><span>{{ c.b.label }}</span></span>
+            <sc-if value="{{ c.has }}"><button type="button" onClick="{{ c.open }}" aria-label="{{ c.aLabel }}" style="min-height:var(--control-h); padding:0 8px; border:0; border-radius:6px; background:transparent; color:var(--c-link); font-size:14px; font-weight:600; cursor:pointer" style-hover="text-decoration:underline">Åpne sak</button></sc-if>
+          </div>
+        </sc-for>
+      </section>
+      <section aria-labelledby="{{ uid }}-tp" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:16px var(--pad); display:flex; flex-direction:column; gap:8px">
+        <h2 id="{{ uid }}-tp" style="font-size:18px; font-weight:600">Veiledning 2026</h2>
+        <sc-if value="{{ td.noPlan }}"><p style="font-size:14px; color:var(--c-text-muted)">Faglig leder har ikke krav om veiledning.</p></sc-if>
+        <sc-for list="{{ td.planList }}" as="e" hint-placeholder-count="3">
+          <button type="button" onClick="{{ e.click }}" aria-label="{{ e.aLabel }}" style="min-height:52px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; padding:8px 0; border:0; border-top:1px solid var(--c-border); background:transparent; color:var(--c-text); text-align:left; cursor:pointer" style-hover="text-decoration:underline">
+            <span style="display:flex; flex-direction:column"><span style="font-weight:600; font-size:15px">{{ e.type }}</span><span style="font-size:13px; color:var(--c-text-muted)">{{ e.qLabel }} · {{ e.date }}</span></span>
+            <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ e.b.bd }}; background:{{ e.b.bg }}; color:{{ e.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ e.b.icon }}"></path></svg><span>{{ e.b.label }}</span></span>
+          </button>
+        </sc-for>
+      </section>
+    </div>
+  </div>
+</div>
+</sc-if>
+<sc-if value="{{ scr.dev }}">
+<div data-screen-label="Avvik og oppfølging" style="display:flex; flex-direction:column; gap:20px">
+  <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 24px">
+    <div style="display:flex; flex-direction:column; gap:4px">
+      <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">Avvik og oppfølging</h1>
+      <p style="color:var(--c-text-muted)">Avvik, tiltak, lærermøter og hospitering.</p>
+    </div>
+    <button type="button" onClick="{{ goReport }}" style="display:inline-flex; align-items:center; gap:8px; min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover); border-color:var(--c-primary-hover)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.plus }}"></path></svg>Meld avvik</button>
+  </div>
+  <div role="tablist" aria-label="Oppfølging" style="display:flex; gap:4px; border-bottom:1px solid var(--c-border); overflow-x:auto">
+    <sc-for list="{{ devTabs }}" as="t" hint-placeholder-count="4">
+      <button type="button" role="tab" aria-selected="{{ t.sel }}" onClick="{{ t.go }}" style="flex:none; min-height:44px; padding:0 14px; margin-bottom:-1px; border-width:0 0 2px 0; border-style:solid; border-color:{{ t.bd }}; background:transparent; color:{{ t.fg }}; font-size:15px; font-weight:{{ t.fw }}; cursor:pointer" style-hover="color:var(--c-text)">{{ t.label }}</button>
+    </sc-for>
+  </div>
+  <sc-if value="{{ isAvvikTab }}">
+    <p style="display:flex; gap:10px; align-items:flex-start; padding:12px 16px; border:1px solid var(--c-border); border-radius:10px; background:var(--c-surface); font-size:15px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none; margin-top:2px; color:var(--c-info)"><path d="{{ i.info }}"></path></svg><span>TEA-avvik må meldes til Statens vegvesen innen fire dager etter at avviket ble oppdaget.</span></p>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px">
+      <div role="group" aria-label="Vis åpne eller lukkede" style="display:flex; flex-wrap:wrap; gap:8px">
+        <sc-for list="{{ devStateChips }}" as="f" hint-placeholder-count="2">
+          <button type="button" onClick="{{ f.go }}" aria-pressed="{{ f.pressed }}" style="display:inline-flex; align-items:center; gap:6px; min-height:var(--control-h); padding:0 14px; border-radius:999px; border-width:1px; border-style:solid; border-color:{{ f.bd }}; background:{{ f.bg }}; color:var(--c-text); font-size:14px; font-weight:{{ f.fw }}; cursor:pointer"><sc-if value="{{ f.on }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ f.check }}"></path></svg></sc-if>{{ f.label }}</button>
+        </sc-for>
+      </div>
+      <div role="group" aria-label="Type avvik" style="display:flex; flex-wrap:wrap; gap:8px">
+        <sc-for list="{{ devTypeChips }}" as="f" hint-placeholder-count="3">
+          <button type="button" onClick="{{ f.go }}" aria-pressed="{{ f.pressed }}" style="display:inline-flex; align-items:center; gap:6px; min-height:var(--control-h); padding:0 14px; border-radius:999px; border-width:1px; border-style:solid; border-color:{{ f.bd }}; background:{{ f.bg }}; color:var(--c-text); font-size:14px; font-weight:{{ f.fw }}; cursor:pointer"><sc-if value="{{ f.on }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ f.check }}"></path></svg></sc-if>{{ f.label }}</button>
+        </sc-for>
+      </div>
+    </div>
+    <sc-if value="{{ devEmpty }}"><p style="padding:24px var(--pad); border:1px solid var(--c-border); border-radius:10px; background:var(--c-surface); color:var(--c-text-muted)">Ingen avvik passer med valget.</p></sc-if>
+    <sc-if value="{{ isDesk }}">
+      <div role="table" aria-label="Avvik" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+        <div role="row" style="display:grid; grid-template-columns:96px minmax(0,2.2fr) 84px 84px minmax(0,1.3fr) minmax(0,1fr); gap:14px; padding:10px var(--pad); border-bottom:1px solid var(--c-border); font-size:13px; font-weight:600; color:var(--c-text-muted)">
+          <span role="columnheader">Sak</span><span role="columnheader">Hva skjedde</span><span role="columnheader">Type</span><span role="columnheader">Fase</span><span role="columnheader">Status</span><span role="columnheader">Ansvarlig</span>
+        </div>
+        <sc-for list="{{ devRows }}" as="d" hint-placeholder-count="4">
+          <div role="row" style="display:grid; grid-template-columns:96px minmax(0,2.2fr) 84px 84px minmax(0,1.3fr) minmax(0,1fr); gap:14px; align-items:center; padding:12px var(--pad); border-bottom:1px solid var(--c-border)" style-hover="background:var(--c-bg)">
+            <span role="cell" style="font-size:14px; font-variant-numeric:tabular-nums; color:var(--c-text-muted)">{{ d.ref }}</span>
+            <span role="cell" style="display:flex; flex-direction:column; align-items:flex-start; min-width:0"><button type="button" onClick="{{ d.open }}" style="padding:0; border:0; background:none; color:var(--c-text); font-size:15px; font-weight:600; line-height:1.4; text-align:left; cursor:pointer" style-hover="text-decoration:underline">{{ d.title }}</button><span style="font-size:13px; color:var(--c-text-muted)">{{ d.who }} · {{ d.date }}</span></span>
+            <span role="cell" style="font-size:14px">{{ d.type }}</span>
+            <span role="cell" style="font-size:14px">{{ d.stage }}</span>
+            <span role="cell"><span style="display:inline-flex; align-items:center; gap:4px; max-width:100%; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ d.b.bd }}; background:{{ d.b.bg }}; color:{{ d.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ d.b.icon }}"></path></svg><span>{{ d.b.label }}</span></span></span>
+            <span role="cell" style="font-size:14px">{{ d.owner }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isPhone }}">
+      <ul role="list" style="list-style:none; display:flex; flex-direction:column; gap:12px">
+        <sc-for list="{{ devRows }}" as="d" hint-placeholder-count="4">
+          <li style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; align-items:flex-start; gap:6px">
+            <span style="font-size:13px; color:var(--c-text-muted)">{{ d.ref }} · {{ d.type }} · {{ d.stage }}</span>
+            <button type="button" onClick="{{ d.open }}" style="min-height:44px; padding:0; border:0; background:none; color:var(--c-text); font-size:16px; font-weight:600; line-height:1.4; text-align:left; cursor:pointer">{{ d.title }}</button>
+            <span style="font-size:14px; color:var(--c-text-muted)">{{ d.who }} · {{ d.owner }}</span>
+            <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ d.b.bd }}; background:{{ d.b.bg }}; color:{{ d.b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d.b.icon }}"></path></svg><span>{{ d.b.label }}</span></span>
+          </li>
+        </sc-for>
+      </ul>
+    </sc-if>
+    <section aria-labelledby="{{ uid }}-dc2" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px; max-width:560px">
+      <h2 id="{{ uid }}-dc2" style="font-size:18px; font-weight:600">Avvik siste 12 måneder</h2>
+      <div role="img" aria-label="{{ devChartLabel }}" style="display:flex; flex-direction:column; gap:6px">
+        <div style="display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:6px; align-items:end; height:96px; border-bottom:1px solid var(--c-border)">
+          <sc-for list="{{ devChart }}" as="m" hint-placeholder-count="12"><span style="display:flex; flex-direction:column; justify-content:flex-end; height:100%"><span style="height:{{ m.tea }}; background:var(--c-text); border-radius:3px 3px 0 0"></span><span style="height:{{ m.gen }}; background:var(--c-border-control)"></span></span></sc-for>
+        </div>
+        <div aria-hidden="true" style="display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); gap:6px">
+          <sc-for list="{{ devChart }}" as="m" hint-placeholder-count="12"><span style="text-align:center; font-size:12px; color:var(--c-text-muted)">{{ m.m }}</span></sc-for>
+        </div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px 20px; font-size:14px; color:var(--c-text-muted)">
+        <span style="display:flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:12px; height:12px; border-radius:3px; background:var(--c-text)"></span>TEA-avvik</span>
+        <span style="display:flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:12px; height:12px; border-radius:3px; background:var(--c-border-control)"></span>Andre avvik</span>
+      </div>
+    </section>
+  </sc-if>
+  <sc-if value="{{ showFollow }}">
+    <ul role="list" style="list-style:none; background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+      <sc-for list="{{ followList }}" as="f" hint-placeholder-count="3">
+        <li style="display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:14px var(--pad); border-bottom:1px solid var(--c-border)">
+          <span style="flex:1 1 240px; display:flex; flex-direction:column; gap:2px"><span style="font-weight:600">{{ f.title }}</span><span style="font-size:14px; color:var(--c-text-muted)">{{ f.meta }}</span></span>
+          <span style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-left:auto">
+            <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ f.b.bd }}; background:{{ f.b.bg }}; color:{{ f.b.fg }}; font-size:14px; font-weight:500; line-height:20px; white-space:nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ f.b.icon }}"></path></svg><span>{{ f.b.label }}</span></span>
+            <sc-if value="{{ f.has }}"><button type="button" onClick="{{ f.open }}" aria-label="{{ f.aLabel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Åpne</button></sc-if>
+          </span>
+        </li>
+      </sc-for>
+    </ul>
+  </sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ scr.report }}">
+<div data-screen-label="Meld avvik" style="display:flex; flex-direction:column; gap:20px; max-width:640px">
+  <div style="display:flex; flex-direction:column; gap:4px">
+    <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">Meld avvik</h1>
+    <p style="color:var(--c-text-muted)">Faglig leder får beskjed med en gang. Skriv elev-ID, ikke navn.</p>
+  </div>
+  <form onSubmit="{{ form.submit }}" noValidate="{{ true }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:20px">
+    <fieldset style="display:flex; flex-direction:column; gap:8px">
+      <legend style="font-size:14px; font-weight:600; margin-bottom:8px">Hva slags avvik?</legend>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px">
+        <label style="min-height:64px; display:flex; align-items:flex-start; gap:12px; padding:12px; border-width:1px; border-style:solid; border-color:{{ form.genBd }}; border-radius:6px; background:{{ form.genBg }}; cursor:pointer">
+          <input type="radio" name="{{ uid }}-type" checked="{{ form.isGen }}" onChange="{{ form.setGen }}" style="width:20px; height:20px; margin:2px 0 0; accent-color:var(--c-primary)">
+          <span style="display:flex; flex-direction:column"><span style="font-weight:600">Generelt avvik</span><span style="font-size:14px; color:var(--c-text-muted)">Noe gikk galt på skolen</span></span>
+        </label>
+        <label style="min-height:64px; display:flex; align-items:flex-start; gap:12px; padding:12px; border-width:1px; border-style:solid; border-color:{{ form.teaBd }}; border-radius:6px; background:{{ form.teaBg }}; cursor:pointer">
+          <input type="radio" name="{{ uid }}-type" checked="{{ form.isTea }}" onChange="{{ form.setTea }}" style="width:20px; height:20px; margin:2px 0 0; accent-color:var(--c-primary)">
+          <span style="display:flex; flex-direction:column"><span style="font-weight:600">TEA-avvik</span><span style="font-size:14px; color:var(--c-text-muted)">Feil i registreringen i TEA</span></span>
+        </label>
+      </div>
+      <sc-if value="{{ form.isTea }}"><p style="display:flex; gap:8px; align-items:flex-start; font-size:14px; color:var(--c-text-muted)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none; margin-top:3px; color:var(--c-info)"><path d="{{ i.info }}"></path></svg>TEA-avvik må meldes til Statens vegvesen innen fire dager. Faglig leder gjør meldingen.</p></sc-if>
+    </fieldset>
+    <label for="{{ uid }}-what" style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Hva skjedde?
+      <textarea id="{{ uid }}-what" rows="4" value="{{ form.what }}" onChange="{{ form.onWhat }}" aria-invalid="{{ form.invalid }}" aria-describedby="{{ uid }}-what-err" style="width:100%; padding:10px 12px; border-width:1px; border-style:solid; border-color:{{ form.whatBd }}; border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400; resize:vertical"></textarea>
+    </label>
+    <div id="{{ uid }}-what-err" role="alert" style="margin-top:-12px">
+      <sc-if value="{{ form.err }}"><p style="display:flex; align-items:center; gap:6px; color:var(--c-danger); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ form.errIcon }}"></path></svg>Skriv kort hva som skjedde.</p></sc-if>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px">
+      <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Når skjedde det?
+        <input type="text" value="{{ form.when }}" onChange="{{ form.onWhen }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400">
+      </label>
+      <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Gjelder (valgfritt)
+        <input type="text" placeholder="E-4821 eller EV 40312" value="{{ form.who }}" onChange="{{ form.onWho }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400">
+        <span style="font-size:13px; font-weight:400; color:var(--c-text-muted)">Elev-ID eller kjøretøy. Ikke skriv navn.</span>
+      </label>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:12px">
+      <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Send avvik</button>
+      <button type="button" onClick="{{ form.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+    </div>
+  </form>
+</div>
+</sc-if>
+<sc-if value="{{ scr.routines }}">
+<div data-screen-label="Rutiner" style="display:flex; flex-direction:column; gap:20px">
+  <div style="display:flex; flex-direction:column; gap:4px">
+    <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">Rutiner</h1>
+    <p style="color:var(--c-text-muted)">Faste rutiner som må bekreftes. Hver bekreftelse lagres som PDF i arkivet.</p>
+  </div>
+  <ul role="list" style="list-style:none; background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+    <sc-for list="{{ routRows }}" as="r" hint-placeholder-count="7">
+      <li style="display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; padding:14px var(--pad); border-bottom:1px solid var(--c-border)">
+        <span style="flex:1 1 240px; min-width:0; display:flex; flex-direction:column; gap:2px">
+          <span style="font-weight:600">{{ r.name }}</span>
+          <span style="font-size:14px; color:var(--c-text-muted)">{{ r.meta }}</span>
+          <span style="font-size:14px; color:var(--c-text-muted)">{{ r.lastText }}</span>
+        </span>
+        <sc-if value="{{ isDesk }}">
+          <span aria-hidden="true" style="display:grid; grid-template-columns:repeat(12, 18px); gap:3px">
+            <sc-for list="{{ r.months }}" as="m" hint-placeholder-count="12"><span style="height:22px; border-radius:4px; border-width:1px; border-style:solid; border-color:{{ m.bd }}; background:{{ m.bg }}; color:{{ m.fg }}; font-size:10px; font-weight:600; display:grid; place-items:center">{{ m.m }}</span></sc-for>
+          </span>
+        </sc-if>
+        <span style="display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 12px; margin-left:auto">
+          <span style="display:flex; flex-direction:column; align-items:flex-end; gap:2px">
+            <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ r.b.bd }}; background:{{ r.b.bg }}; color:{{ r.b.fg }}; font-size:14px; font-weight:500; line-height:20px; white-space:nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ r.b.icon }}"></path></svg><span>{{ r.b.label }}</span></span>
+            <span style="font-size:13px; color:var(--c-text-muted)">{{ r.nextText }}</span>
+          </span>
+          <sc-if value="{{ r.primary }}"><button type="button" onClick="{{ r.confirm }}" aria-label="{{ r.aLabel }}" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Bekreft</button></sc-if>
+          <sc-if value="{{ r.secondary }}"><button type="button" onClick="{{ r.confirm }}" aria-label="{{ r.aLabel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Bekreft</button></sc-if>
+        </span>
+      </li>
+    </sc-for>
+  </ul>
+  <section aria-labelledby="{{ sNotify.hid }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px; max-width:640px">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+      <h2 id="{{ sNotify.hid }}" style="font-size:20px; font-weight:600; line-height:1.25">Påminnelser</h2>
+      <div role="status" aria-live="polite" style="margin-left:auto"><sc-if value="{{ sNotify.saved }}"><span style="display:flex; align-items:center; gap:6px; color:var(--c-ok); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.check }}"></path></svg>Lagret</span></sc-if></div>
+      <sc-if value="{{ sNotify.reading }}"><button type="button" data-sec-edit="{{ sNotify.id }}" onClick="{{ sNotify.edit }}" aria-describedby="{{ sNotify.hid }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Rediger</button></sc-if>
+    </div>
+    <sc-if value="{{ sNotify.reading }}">
+      <dl style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px 24px">
+        <div><dt style="font-size:13px; color:var(--c-text-muted)">Når</dt><dd style="font-weight:500">{{ sNotify.val.days }}</dd></div>
+        <div><dt style="font-size:13px; color:var(--c-text-muted)">Hvordan</dt><dd style="font-weight:500">{{ sNotify.val.channel }}</dd></div>
+      </dl>
+    </sc-if>
+    <sc-if value="{{ sNotify.editing }}">
+      <form data-sec="{{ sNotify.id }}" onSubmit="{{ sNotify.save }}" style="display:flex; flex-direction:column; gap:16px">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px">
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Når
+            <select value="{{ sNotify.draft.days }}" onChange="{{ sNotify.on.days }}" style="min-height:var(--control-h); padding:0 10px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400">
+              <option value="3 dager før">3 dager før</option>
+              <option value="7 dager før">7 dager før</option>
+              <option value="14 dager før">14 dager før</option>
+            </select>
+          </label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Hvordan
+            <select value="{{ sNotify.draft.channel }}" onChange="{{ sNotify.on.channel }}" style="min-height:var(--control-h); padding:0 10px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400">
+              <option value="E-post og varsel i appen">E-post og varsel i appen</option>
+              <option value="Bare varsel i appen">Bare varsel i appen</option>
+              <option value="Bare e-post">Bare e-post</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:12px">
+          <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Lagre</button>
+          <button type="button" onClick="{{ sNotify.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+        </div>
+      </form>
+    </sc-if>
+  </section>
+</div>
+</sc-if>
+
+<sc-if value="{{ scr.reports }}">
+<div data-screen-label="Rapporter og arkiv" style="display:flex; flex-direction:column; gap:24px">
+  <div style="display:flex; flex-direction:column; gap:4px">
+    <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">Rapporter og arkiv</h1>
+    <p style="color:var(--c-text-muted); text-wrap:pretty">Lag rapporter som PDF. Det som er arkivert, kan ikke endres, og kan brukes som dokumentasjon ved tilsyn.</p>
+  </div>
+  <section aria-labelledby="{{ uid }}-gen" style="display:flex; flex-direction:column; gap:12px">
+    <h2 id="{{ uid }}-gen" style="font-size:18px; font-weight:600">Lag rapport</h2>
+    <ul role="list" style="list-style:none; display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:16px">
+      <sc-for list="{{ gens }}" as="g" hint-placeholder-count="4">
+        <li style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; align-items:flex-start; gap:8px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--c-text-muted)"><path d="{{ g.icon }}"></path></svg>
+          <span style="font-weight:600">{{ g.name }}</span>
+          <span style="font-size:14px; color:var(--c-text-muted); text-wrap:pretty">{{ g.text }}</span>
+          <button type="button" onClick="{{ g.go }}" aria-label="{{ g.aLabel }}" style="margin-top:auto; display:inline-flex; align-items:center; gap:8px; min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Lag PDF</button>
+        </li>
+      </sc-for>
+    </ul>
+  </section>
+  <section aria-labelledby="{{ uid }}-arc" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px">
+      <h2 id="{{ uid }}-arc" style="font-size:18px; font-weight:600">Arkiv <span style="font-weight:400; color:var(--c-text-muted)">· {{ docCount }}</span></h2>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px">
+        <div role="group" aria-label="År" style="display:flex; gap:8px">
+          <sc-for list="{{ yearChips }}" as="f" hint-placeholder-count="3">
+            <button type="button" onClick="{{ f.go }}" aria-pressed="{{ f.pressed }}" style="display:inline-flex; align-items:center; gap:6px; min-height:var(--control-h); padding:0 12px; border-radius:999px; border-width:1px; border-style:solid; border-color:{{ f.bd }}; background:{{ f.bg }}; color:var(--c-text); font-size:14px; font-weight:{{ f.fw }}; cursor:pointer"><sc-if value="{{ f.on }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ f.check }}"></path></svg></sc-if>{{ f.label }}</button>
+          </sc-for>
+        </div>
+        <select aria-label="Type dokument" value="{{ repType }}" onChange="{{ onRepType }}" style="min-height:var(--control-h); padding:0 10px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:15px">
+          <option value="Alle">Alle typer</option>
+          <option value="Avvik">Avvik</option>
+          <option value="Møte">Møte</option>
+          <option value="Rutine">Rutine</option>
+          <option value="Melding">Melding</option>
+          <option value="Årsplan">Årsplan</option>
+          <option value="Årsoppsummering">Årsoppsummering</option>
+          <option value="Rapport">Rapport</option>
+        </select>
+      </div>
+    </div>
+    <sc-if value="{{ docsEmpty }}"><p style="padding:24px var(--pad); border:1px solid var(--c-border); border-radius:10px; background:var(--c-surface); color:var(--c-text-muted)">Ingen dokumenter passer med valget.</p></sc-if>
+    <sc-if value="{{ isDesk }}">
+      <div role="table" aria-label="Arkiverte dokumenter" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+        <div role="row" style="display:grid; grid-template-columns:minmax(0,2.6fr) minmax(0,1fr) 110px minmax(0,1fr) 64px 120px; gap:14px; padding:10px var(--pad); border-bottom:1px solid var(--c-border); font-size:13px; font-weight:600; color:var(--c-text-muted)">
+          <span role="columnheader">Dokument</span><span role="columnheader">Type</span><span role="columnheader">Arkivert</span><span role="columnheader">Av</span><span role="columnheader">Størrelse</span><span role="columnheader"></span>
+        </div>
+        <sc-for list="{{ docs }}" as="d" hint-placeholder-count="6">
+          <div role="row" style="display:grid; grid-template-columns:minmax(0,2.6fr) minmax(0,1fr) 110px minmax(0,1fr) 64px 120px; gap:14px; align-items:center; padding:10px var(--pad); border-bottom:1px solid var(--c-border); font-size:14px" style-hover="background:var(--c-bg)">
+            <span role="cell" style="display:flex; align-items:center; gap:10px; min-width:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none; color:var(--c-text-muted)"><path d="{{ d.fileIcon }}"></path></svg><span style="font-weight:500; font-size:15px">{{ d.name }}</span></span>
+            <span role="cell">{{ d.type }}</span>
+            <span role="cell">{{ d.date }}</span>
+            <span role="cell">{{ d.by }}</span>
+            <span role="cell" style="color:var(--c-text-muted)">{{ d.size }}</span>
+            <span role="cell" style="text-align:right"><button type="button" onClick="{{ d.dl }}" aria-label="{{ d.aLabel }}" style="display:inline-flex; align-items:center; gap:6px; min-height:var(--control-h); padding:0 10px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--c-text); font-size:14px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg); border-color:var(--c-border)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d.dlIcon }}"></path></svg>Last ned</button></span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isPhone }}">
+      <ul role="list" style="list-style:none; background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; overflow:hidden">
+        <sc-for list="{{ docs }}" as="d" hint-placeholder-count="6">
+          <li style="display:flex; align-items:center; gap:12px; padding:12px var(--pad); border-bottom:1px solid var(--c-border)">
+            <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:2px"><span style="font-weight:500">{{ d.name }}</span><span style="font-size:13px; color:var(--c-text-muted)">{{ d.type }} · {{ d.date }} · {{ d.size }}</span></span>
+            <button type="button" onClick="{{ d.dl }}" aria-label="{{ d.aLabel }}" style="flex:none; width:44px; height:44px; display:grid; place-items:center; border:1px solid var(--c-border); border-radius:6px; background:var(--c-surface); color:var(--c-text); cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d.dlIcon }}"></path></svg></button>
+          </li>
+        </sc-for>
+      </ul>
+    </sc-if>
+  </section>
+</div>
+</sc-if>
+<sc-if value="{{ scr.styleguide }}">
+<div data-screen-label="Stilguide" style="display:flex; flex-direction:column; gap:24px">
+  <div style="display:flex; flex-direction:column; gap:4px">
+    <h1 style="font-size:var(--h1); font-weight:700; line-height:1.25; letter-spacing:-0.01em">Stilguide</h1>
+    <p style="color:var(--c-text-muted); text-wrap:pretty">Farger, tekst og komponenter i Grønt Lys. Bytt modus øverst for å se mørk modus.</p>
+  </div>
+
+  <section aria-labelledby="{{ uid }}-sg1" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+    <h2 id="{{ uid }}-sg1" style="font-size:20px; font-weight:600">Farger</h2>
+    <ul role="list" style="list-style:none; display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:16px">
+      <sc-for list="{{ swatches }}" as="s" hint-placeholder-count="12">
+        <li style="display:flex; flex-direction:column; gap:6px">
+          <span aria-hidden="true" style="height:56px; border-radius:6px; border:1px solid var(--c-border); background:{{ s.bg }}"></span>
+          <span style="font-weight:600; font-size:14px">{{ s.label }}</span>
+          <span style="font-size:13px; color:var(--c-text-muted); font-family:ui-monospace, monospace">{{ s.token }} · {{ s.hex }}</span>
+        </li>
+      </sc-for>
+    </ul>
+  </section>
+
+  <section aria-labelledby="{{ uid }}-sg2" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px">
+    <h2 id="{{ uid }}-sg2" style="font-size:20px; font-weight:600">Status</h2>
+    <p style="color:var(--c-text-muted); text-wrap:pretty">Status vises alltid med ikon og ord. Grønt er både merkevarefarge og «i orden», så farge alene betyr aldri noe.</p>
+    <div style="display:flex; flex-wrap:wrap; gap:8px">
+      <sc-for list="{{ sgBadges }}" as="b" hint-placeholder-count="5"><span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; border-width:1px; border-style:solid; border-color:{{ b.bd }}; background:{{ b.bg }}; color:{{ b.fg }}; font-size:14px; font-weight:500; line-height:20px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ b.icon }}"></path></svg><span>{{ b.label }}</span></span></sc-for>
+    </div>
+  </section>
+
+  <section aria-labelledby="{{ uid }}-sg3" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px">
+    <h2 id="{{ uid }}-sg3" style="font-size:20px; font-weight:600">Tekst</h2>
+    <p style="font-size:13px; color:var(--c-text-muted)">Public Sans. Brødtekst 16 px med linjehøyde 1,5. Overskrifter 1,25.</p>
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <span style="font-size:30px; font-weight:700; line-height:1.25">Overskrift 1 · 30 px fet</span>
+      <span style="font-size:24px; font-weight:700; line-height:1.25">Overskrift 2 · 24 px fet</span>
+      <span style="font-size:20px; font-weight:600; line-height:1.25">Overskrift 3 · 20 px halvfet</span>
+      <span style="font-size:16px">Brødtekst · 16 px. Korte setninger og vanlige ord.</span>
+      <span style="font-size:14px">Liten tekst · 14 px, brukes i merker og tabeller</span>
+      <span style="font-size:13px; color:var(--c-text-muted)">Hjelpetekst · 13 px, dempet</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="{{ uid }}-sg4" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px">
+    <h2 id="{{ uid }}-sg4" style="font-size:20px; font-weight:600">Knapper</h2>
+    <p style="color:var(--c-text-muted)">44 px høye på mobil, 36 px fra 768 px. Én hovedknapp per område.</p>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+      <button type="button" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Hovedknapp</button>
+      <button type="button" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Sekundær</button>
+      <button type="button" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid transparent; background:transparent; color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Diskret</button>
+      <button type="button" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-danger); background:var(--c-danger); color:var(--c-on-danger); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-danger-hover)">Slett</button>
+      <button type="button" disabled="{{ true }}" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-disabled-bg); background:var(--c-disabled-bg); color:var(--c-disabled-text); font-size:15px; font-weight:600; cursor:not-allowed">Ikke tilgjengelig</button>
+      <span style="display:inline-flex; align-items:center; min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); font-size:15px; font-weight:600; outline:2px solid var(--c-focus); outline-offset:2px">Med fokusring</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="{{ uid }}-sg5" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px">
+    <h2 id="{{ uid }}-sg5" style="font-size:20px; font-weight:600">Skjemafelt</h2>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px">
+      <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Elev-ID
+        <input type="text" value="E-4821" readOnly="{{ true }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400">
+        <span style="font-size:13px; font-weight:400; color:var(--c-text-muted)">Hjelpetekst står under feltet.</span>
+      </label>
+      <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Hva skjedde?
+        <input type="text" value="" readOnly="{{ true }}" aria-invalid="true" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-danger); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400">
+        <span style="display:flex; align-items:center; gap:6px; font-size:14px; font-weight:500; color:var(--c-danger)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.alert }}"></path></svg>Feilmelding med ikon og tekst.</span>
+      </label>
+    </div>
+  </section>
+
+  <section aria-labelledby="{{ sSg.hid }}" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:16px">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px">
+      <h2 id="{{ sSg.hid }}" style="font-size:20px; font-weight:600; line-height:1.25">Seksjon: Skolen</h2>
+      <div role="status" aria-live="polite" style="margin-left:auto"><sc-if value="{{ sSg.saved }}"><span style="display:flex; align-items:center; gap:6px; color:var(--c-ok); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.check }}"></path></svg>Lagret</span></sc-if></div>
+      <sc-if value="{{ sSg.reading }}"><button type="button" data-sec-edit="{{ sSg.id }}" onClick="{{ sSg.edit }}" aria-describedby="{{ sSg.hid }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Rediger</button></sc-if>
+    </div>
+    <p style="font-size:14px; color:var(--c-text-muted)">Sider bygges av seksjoner. Hver seksjon redigeres og lagres for seg: Rediger, så Lagre eller Avbryt.</p>
+    <sc-if value="{{ sSg.reading }}">
+      <dl style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px 24px">
+        <div><dt style="font-size:13px; color:var(--c-text-muted)">Navn</dt><dd style="font-weight:500">{{ sSg.val.name }}</dd></div>
+        <div><dt style="font-size:13px; color:var(--c-text-muted)">Organisasjonsnummer</dt><dd style="font-weight:500">{{ sSg.val.org }}</dd></div>
+      </dl>
+    </sc-if>
+    <sc-if value="{{ sSg.editing }}">
+      <form data-sec="{{ sSg.id }}" onSubmit="{{ sSg.save }}" style="display:flex; flex-direction:column; gap:16px">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px">
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Navn<input type="text" value="{{ sSg.draft.name }}" onChange="{{ sSg.on.name }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400"></label>
+          <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Organisasjonsnummer<input type="text" inputMode="numeric" value="{{ sSg.draft.org }}" onChange="{{ sSg.on.org }}" style="width:100%; min-height:var(--control-h); padding:0 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400"></label>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:12px">
+          <button type="submit" style="min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover)">Lagre</button>
+          <button type="button" onClick="{{ sSg.cancel }}" style="min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+        </div>
+      </form>
+    </sc-if>
+  </section>
+
+  <section aria-labelledby="{{ uid }}-sg6" style="display:flex; flex-direction:column; gap:12px">
+    <h2 id="{{ uid }}-sg6" style="font-size:20px; font-weight:600">Flater</h2>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px">
+      <div style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:4px"><span style="font-weight:600">Kort</span><span style="font-size:14px; color:var(--c-text-muted)">Flatt, tynn kant, radius 10 px. Ingen skygge.</span></div>
+      <div style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); box-shadow:var(--sh-popover); display:flex; flex-direction:column; gap:4px"><span style="font-weight:600">Meny og varsel</span><span style="font-size:14px; color:var(--c-text-muted)">Liten skygge. Bare for ting som ligger over siden.</span></div>
+      <div style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); box-shadow:var(--sh-dialog); display:flex; flex-direction:column; gap:4px"><span style="font-weight:600">Dialog og skuff</span><span style="font-size:14px; color:var(--c-text-muted)">Større skygge og mørk bakgrunn bak.</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="{{ uid }}-sg7" style="background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; padding:var(--pad); display:flex; flex-direction:column; gap:12px">
+    <h2 id="{{ uid }}-sg7" style="font-size:20px; font-weight:600">Ikoner</h2>
+    <p style="font-size:14px; color:var(--c-text-muted)">Strek 2 px, 16 til 20 px store. Ikoner står alltid sammen med tekst.</p>
+    <ul role="list" style="list-style:none; display:grid; grid-template-columns:repeat(auto-fill, minmax(72px, 1fr)); gap:8px">
+      <sc-for list="{{ sgIcons }}" as="g" hint-placeholder-count="20">
+        <li style="display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 4px; border:1px solid var(--c-border); border-radius:6px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ g.d }}"></path></svg><span style="font-size:12px; color:var(--c-text-muted)">{{ g.k }}</span></li>
+      </sc-for>
+    </ul>
+  </section>
+</div>
+</sc-if>
+    </div>
+  </main>
+
+  <sc-if value="{{ isPhone }}">
+  <nav aria-label="Hovedmeny" style="flex:none; display:grid; grid-template-columns:{{ tabCols }}; border-top:1px solid var(--c-border); background:var(--c-surface); padding:4px 4px 10px">
+    <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+      <button type="button" onClick="{{ t.go }}" aria-current="{{ t.aria }}" aria-label="{{ t.aLabel }}" style="min-height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:0; background:transparent; color:{{ t.fg }}; font-size:12px; font-weight:{{ t.fw }}; cursor:pointer; position:relative">
+        <span style="width:52px; height:30px; border-radius:999px; display:grid; place-items:center; background:{{ t.bg }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.icon }}"></path></svg></span>
+        <span>{{ t.label }}</span>
+        <sc-if value="{{ t.hasCount }}"><span aria-hidden="true" style="position:absolute; top:4px; left:calc(50% + 8px); min-width:20px; height:20px; padding:0 5px; border-radius:999px; background:var(--c-text); color:var(--c-bg); font-size:12px; font-weight:700; line-height:20px; text-align:center">{{ t.count }}</span></sc-if>
+      </button>
+    </sc-for>
+  </nav>
+  </sc-if>
+</div>
+
+<sc-if value="{{ menuOpen }}">
+  <div onClick="{{ closeMenu }}" style="position:absolute; inset:0; z-index:30; background:var(--c-backdrop)"></div>
+  <div data-gl-menu="1" role="dialog" aria-modal="true" aria-label="Meny" onKeyDown="{{ menuKey }}" style="position:absolute; left:0; right:0; bottom:0; z-index:31; max-height:88%; overflow:auto; background:var(--c-surface); border-radius:16px 16px 0 0; box-shadow:var(--sh-dialog); padding:8px 16px 24px; display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:4px">
+      <h2 style="font-size:18px; font-weight:700">Meny</h2>
+      <button type="button" onClick="{{ closeMenu }}" aria-label="Lukk menyen" style="width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:6px; background:transparent; color:var(--c-text); cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.x }}"></path></svg></button>
+    </div>
+    <ul role="list" style="list-style:none; display:flex; flex-direction:column; gap:2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="7">
+        <li><button type="button" onClick="{{ n.go }}" aria-current="{{ n.aria }}" style="width:100%; min-height:48px; display:flex; align-items:center; gap:12px; padding:0 12px; border:0; border-radius:6px; background:{{ n.bg }}; color:var(--c-text); font-size:16px; font-weight:{{ n.fw }}; text-align:left; cursor:pointer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ n.icon }}"></path></svg>
+          <span style="flex:1">{{ n.label }}</span>
+          <sc-if value="{{ n.hasCount }}"><span style="min-width:24px; padding:0 7px; border-radius:999px; border:1px solid var(--c-border); font-size:13px; font-weight:600; text-align:center">{{ n.count }}</span></sc-if>
+        </button></li>
+      </sc-for>
+    </ul>
+    <div style="border-top:1px solid var(--c-border); padding-top:12px; display:flex; flex-direction:column; gap:12px">
+      <label style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Vis som (prototype)
+        <select value="{{ role }}" onChange="{{ onRole }}" style="min-height:44px; padding:0 10px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px">
+          <option value="leder">Faglig leder</option>
+          <option value="med">Faglig medansvarlig</option>
+          <option value="laerer">Trafikklærer</option>
+          <option value="kontor">Kontor</option>
+        </select>
+      </label>
+      <div style="display:flex; align-items:center; gap:12px">
+        <span aria-hidden="true" style="width:40px; height:40px; border-radius:50%; background:var(--c-nav-current-bg); display:grid; place-items:center; font-size:14px; font-weight:700">{{ user.ini }}</span>
+        <span style="display:flex; flex-direction:column; line-height:1.3"><span style="font-weight:600">{{ user.name }}</span><span style="font-size:14px; color:var(--c-text-muted)">{{ user.role }} · Fjordlys Trafikkskole</span></span>
+      </div>
+      <p style="font-size:13px; color:var(--c-text-muted)">Grønt Lys bruker ingen sporingskapsler. Elever vises bare med elev-ID.</p>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{ dlgOpen }}">
+  <div onKeyDown="{{ dlgKey }}" style="position:absolute; inset:0; z-index:40; background:var(--c-backdrop); display:flex; align-items:center; justify-content:center; padding:16px">
+    <div data-gl-dlg="1" role="dialog" aria-modal="true" aria-labelledby="{{ dlg.tid }}" style="width:100%; max-width:480px; max-height:100%; overflow:auto; background:var(--c-surface); border:1px solid var(--c-border); border-radius:10px; box-shadow:var(--sh-dialog); padding:24px; display:flex; flex-direction:column; gap:16px">
+      <h2 id="{{ dlg.tid }}" style="font-size:20px; font-weight:700; line-height:1.3; text-wrap:pretty">{{ dlg.title }}</h2>
+      <p style="color:var(--c-text-muted); text-wrap:pretty">{{ dlg.text }}</p>
+      <sc-if value="{{ dlg.hasSteps }}">
+        <fieldset style="display:flex; flex-direction:column; gap:4px">
+          <legend style="font-size:14px; font-weight:600; margin-bottom:6px">Sjekkliste</legend>
+          <sc-for list="{{ dlg.steps }}" as="s" hint-placeholder-count="3">
+            <label for="{{ s.id }}" style="min-height:44px; display:flex; align-items:center; gap:12px; padding:0 12px; border:1px solid var(--c-border); border-radius:6px; cursor:pointer">
+              <input id="{{ s.id }}" type="checkbox" checked="{{ s.checked }}" onChange="{{ s.toggle }}" style="width:20px; height:20px; margin:0; accent-color:var(--c-primary)">
+              <span>{{ s.text }}</span>
+            </label>
+          </sc-for>
+        </fieldset>
+      </sc-if>
+      <label for="{{ dlg.cid }}" style="display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600">Kommentar (valgfritt)
+        <textarea id="{{ dlg.cid }}" rows="3" value="{{ dlg.comment }}" onChange="{{ dlg.onComment }}" style="width:100%; padding:10px 12px; border:1px solid var(--c-border-control); border-radius:6px; background:var(--c-surface); color:var(--c-text); font-size:16px; font-weight:400; resize:vertical"></textarea>
+      </label>
+      <div role="status" aria-live="polite">
+        <sc-if value="{{ dlg.warn }}"><p style="display:flex; align-items:center; gap:8px; color:var(--c-info); font-size:14px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ dlg.warnIcon }}"></path></svg>Kryss av alle punktene før du bekrefter.</p></sc-if>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:12px">
+        <button type="button" onClick="{{ closeDlg }}" style="display:inline-flex; align-items:center; justify-content:center; min-height:var(--control-h); padding:0 14px; border-radius:6px; border:1px solid var(--c-border-control); background:var(--c-surface); color:var(--c-text); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-bg)">Avbryt</button>
+        <button type="button" onClick="{{ dlg.confirm }}" style="display:inline-flex; align-items:center; justify-content:center; min-height:var(--control-h); padding:0 16px; border-radius:6px; border:1px solid var(--c-primary); background:var(--c-primary); color:var(--c-on-primary); font-size:15px; font-weight:600; cursor:pointer" style-hover="background:var(--c-primary-hover); border-color:var(--c-primary-hover)">{{ dlg.ok }}</button>
+      </div>
+    </div>
+  </div>
+</sc-if>
+
+<div role="status" aria-live="polite" style="position:absolute; left:16px; right:16px; bottom:{{ toastBottom }}; z-index:50; display:flex; justify-content:center; pointer-events:none">
+  <sc-if value="{{ hasToast }}"><div style="display:flex; align-items:center; gap:10px; max-width:440px; padding:12px 16px; border-radius:10px; background:var(--c-text); color:var(--c-bg); box-shadow:var(--sh-popover); font-size:15px; font-weight:500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{{ i.check }}"></path></svg><span>{{ toast }}</span></div></sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:800},&quot;viewport&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;desktop&quot;,&quot;phone&quot;],&quot;default&quot;:&quot;desktop&quot;,&quot;tsType&quot;:&quot;'desktop'|'phone'&quot;},&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;light&quot;,&quot;dark&quot;],&quot;default&quot;:&quot;light&quot;,&quot;tsType&quot;:&quot;'light'|'dark'&quot;},&quot;role&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;leder&quot;,&quot;med&quot;,&quot;laerer&quot;,&quot;kontor&quot;],&quot;default&quot;:&quot;leder&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;sidebar&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;full&quot;,&quot;mini&quot;],&quot;default&quot;:&quot;full&quot;,&quot;tsType&quot;:&quot;'full'|'mini'&quot;},&quot;boardVariant&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;],&quot;default&quot;:&quot;a&quot;,&quot;tsType&quot;:&quot;'a'|'b'|'c'&quot;},&quot;inboxVariant&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;a&quot;,&quot;b&quot;],&quot;default&quot;:&quot;a&quot;,&quot;tsType&quot;:&quot;'a'|'b'&quot;},&quot;teachersVariant&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;a&quot;,&quot;b&quot;],&quot;default&quot;:&quot;a&quot;,&quot;tsType&quot;:&quot;'a'|'b'&quot;},&quot;startScreen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;board&quot;,&quot;inbox&quot;,&quot;plan&quot;,&quot;teachers&quot;,&quot;dev&quot;,&quot;routines&quot;,&quot;reports&quot;,&quot;styleguide&quot;,&quot;report&quot;,&quot;me&quot;],&quot;default&quot;:&quot;board&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  static LIGHT = { '--c-bg':'#f6f7f5','--c-surface':'#ffffff','--c-text':'#17201d','--c-text-muted':'#55605b','--c-border':'#e3e7e4','--c-border-control':'#7a8580','--c-primary':'#4cbc9a','--c-primary-hover':'#3fa886','--c-on-primary':'#08261d','--c-focus':'#2f6db5','--c-ok':'#1f7a60','--c-ok-bg':'#ecf8f3','--c-ok-bd':'#4cbc9a','--c-warning':'#8a5a00','--c-warning-bg':'#fff6e0','--c-warning-bd':'#fec64f','--c-danger':'#b4321f','--c-danger-bg':'#fff0ed','--c-danger-bd':'#fb6c58','--c-danger-hover':'#9c2a19','--c-on-danger':'#ffffff','--c-info':'#2f6db5','--c-info-bg':'#eef5fc','--c-info-bd':'#8fb8e6','--c-disabled-bg':'#e3e7e4','--c-disabled-text':'#7a8580','--c-link':'#2f6db5','--c-backdrop':'#0f1a1699','--c-nav-current-bg':'#e3f5ee','--sh-popover':'0 4px 12px #0f1a1626','--sh-dialog':'0 12px 32px #0f1a1640' };
+  static DARK = { '--c-bg':'#0e1412','--c-surface':'#18201d','--c-text':'#f2f5f3','--c-text-muted':'#a3aea9','--c-border':'#2a3430','--c-border-control':'#8e9a95','--c-primary':'#4cbc9a','--c-primary-hover':'#6fcdb0','--c-on-primary':'#08261d','--c-focus':'#8cb8ec','--c-ok':'#6fd3b1','--c-ok-bg':'#0f2a22','--c-ok-bd':'#4cbc9a','--c-warning':'#fec64f','--c-warning-bg':'#2a2210','--c-warning-bd':'#fec64f','--c-danger':'#fb6c58','--c-danger-bg':'#2c1411','--c-danger-bd':'#fb6c58','--c-danger-hover':'#fc8b7b','--c-on-danger':'#2c0d08','--c-info':'#8cb8ec','--c-info-bg':'#12202f','--c-info-bd':'#5d8fc9','--c-disabled-bg':'#2a3430','--c-disabled-text':'#7a8580','--c-link':'#8cb8ec','--c-backdrop':'#000000b3','--c-nav-current-bg':'#173a30','--sh-popover':'0 4px 12px #00000099','--sh-dialog':'0 12px 32px #000000b3' };
+  static TONE = { ok:['var(--c-ok)','var(--c-ok-bg)','var(--c-ok-bd)','check'], warning:['var(--c-warning)','var(--c-warning-bg)','var(--c-warning-bd)','tri'], danger:['var(--c-danger)','var(--c-danger-bg)','var(--c-danger-bd)','alert'], info:['var(--c-info)','var(--c-info-bg)','var(--c-info-bd)','info'], neutral:['var(--c-text)','var(--c-surface)','var(--c-border-control)','circle'] };
+  static SEV = { danger:4, warning:3, info:2, neutral:1, ok:0 };
+  static WORD = { danger:'Forfalt', warning:'Snart frist', info:'Venter på deg', neutral:'Planlagt', ok:'I orden' };
+  static NAVDEF = { board:['Oversikt','home'], inbox:['Innboks','inbox'], plan:['Årsplan','cal'], teachers:['Lærere','users'], dev:['Avvik og oppfølging','flag'], routines:['Rutiner','list'], reports:['Rapporter og arkiv','archive'], styleguide:['Stilguide','grid'], report:['Meld avvik','plus'], me:['Min side','user'] };
+  static KICON = { 'TEA-avvik':'flag', 'Avvik':'flag', 'Lærer':'users', 'Veiledning':'cal', 'Hospitering':'eye', 'Rutine':'list', 'Godkjenning':'shield', 'Klasse':'grid', 'Tiltak':'check', 'Møte':'msg', 'Kurs':'file' };
+  static NEXT = { backup:'7. nov', contracts:'10. nov', uplan:'30. apr', vehicle:'31. mar', gdpr:'1. jun', manual:'15. nov 2027', summary:'15. des 2027' };
+  static ALLC = ['B','BE','B96','A','A2','C','CE','D'];
+  static TOTAL = 54;
+  static d(sh) {
+    return sh.map(([t, a]) => {
+      if (t === 'path') return a.d;
+      if (t === 'circle') return `M${a.cx - a.r} ${a.cy}a${a.r} ${a.r} 0 1 0 ${2 * a.r} 0a${a.r} ${a.r} 0 1 0 ${-2 * a.r} 0`;
+      if (t === 'line') return `M${a.x1} ${a.y1}L${a.x2} ${a.y2}`;
+      if (t === 'polyline') { const n = a.points.trim().split(/[ ,]+/); let s = ''; for (let k = 0; k < n.length; k += 2) s += (k ? 'L' : 'M') + n[k] + ' ' + n[k + 1]; return s; }
+      if (t === 'rect') { const x = a.x, y = a.y, w = a.width, h = a.height, r = a.rx || 0; return `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`; }
+      return '';
+    }).join(' ');
+  }
+
+  uid = 'gl' + Math.random().toString(36).slice(2, 8);
+  mainRef = React.createRef();
+  rootRef = React.createRef();
+  state = { screen:null, caseId:null, teacherId:null, from:null, themeLocal:null, roleLocal:null, mini:null, done:{}, planDone:{}, routDone:{}, extra:[], docs:[], filter:'all', q:'', qDraft:'', edit:{}, saved:{}, vals:{}, drafts:{}, dlg:null, dlgComment:'', dlgTried:false, checks:{}, toast:null, menu:false, devTab:'avvik', devType:'Alle', devState:'open', teachTab:'laerere', repYear:'Alle', repType:'Alle', form:{ type:'Generelt', what:'', when:'I dag', who:'', err:false } };
+
+  componentDidMount() { if (!window.GL) this._t = setInterval(() => { if (window.GL) { clearInterval(this._t); this.forceUpdate(); } }, 60); }
+  componentWillUnmount() { clearInterval(this._t); clearTimeout(this._tt); }
+  componentDidUpdate(pp, ps) {
+    const p = this.props;
+    if (pp.theme !== p.theme && this.state.themeLocal) this.setState({ themeLocal:null });
+    if (pp.role !== p.role && this.state.roleLocal) this.setState({ roleLocal:null, screen:null });
+    if (pp.sidebar !== p.sidebar && this.state.mini !== null) this.setState({ mini:null });
+    if (!ps.dlg && this.state.dlg) this.focusSel('[data-gl-dlg] input, [data-gl-dlg] textarea, [data-gl-dlg] button');
+    if (!ps.menu && this.state.menu) this.focusSel('[data-gl-menu] button');
+  }
+  focusSel(sel) { setTimeout(() => { const r = this.rootRef.current; const el = r && r.querySelector(sel); if (el) el.focus(); }, 30); }
+
+  ic() { if (!this._ic) { const P = window.GL.P; this._ic = {}; for (const k in P) this._ic[k] = Component.d(P[k]); } return this._ic; }
+  badge(tone, label) { const t = Component.TONE[tone] || Component.TONE.neutral; return { tone, label, fg:t[0], bg:t[1], bd:t[2], icon:this.ic()[t[3]] }; }
+  role() { return this.state.roleLocal || this.props.role || 'leder'; }
+  user() { return window.GL.USERS[this.role()]; }
+  scrollTop() { const m = this.mainRef.current; if (m) m.scrollTop = 0; }
+  go(screen, extra) { this.setState({ screen, menu:false, ...(extra || {}) }, () => this.scrollTop()); }
+  openCase(id) { this.go('case', { caseId:id, from:this.curScreen === 'case' ? this.state.from : this.curScreen }); }
+  openTeacher(id) { this.go('teacher', { teacherId:id }); }
+  say(text) { clearTimeout(this._tt); this.setState({ toast:text }); this._tt = setTimeout(() => this.setState({ toast:null }), 3800); }
+  openDlg(d) { this._ret = document.activeElement; this.setState({ dlg:d, dlgComment:'', checks:{}, dlgTried:false }); }
+  closeDlg() { this.setState({ dlg:null }, () => { try { this._ret && this._ret.focus(); } catch (e) {} }); }
+  doc(name, type, size) { return { id:'n' + Date.now() + Math.random(), name, type, date:'2. okt 2026', y:2026, size:size || '48 kB', by:this.user().name }; }
+  back(s) { return s.screen === 'case' ? (s.from || 'inbox') : s.screen; }
+
+  finish(c, msg, doc) {
+    this.setState(s => ({ done:{ ...s.done, [c.id]:true }, dlg:null, docs:doc ? [doc, ...s.docs] : s.docs, screen:this.back(s) }), () => this.scrollTop());
+    this.say(msg);
+  }
+  resolveCase(c) {
+    const G = window.GL;
+    if (c.routine) return this.routineDlg(G.ROUT.find(r => r.id === c.routine));
+    if (c.kind === 'TEA-avvik') return this.openDlg({ title:'Registrer at avviket er meldt', text:'Meld avviket i TEA først. Her registrerer du at det er gjort. Grønt Lys lagrer en kopi som PDF i arkivet.', steps:['Avviket er meldt i TEA', 'Eleven har fått beskjed'], ok:'Registrer som meldt', onOk:() => this.finish(c, 'Avviket er registrert som meldt. Saken er lukket.', this.doc(`Avviksrapport, sak ${c.ref} (TEA)`, 'Avvik', '152 kB')) });
+    this.openDlg({ title:c.title, text:'Når du bekrefter, er saken ferdig og flyttes ut av innboksen. Den lagres i historikken.', ok:c.caseAction || c.action, onOk:() => this.finish(c, 'Ferdig. Saken er flyttet ut av innboksen.') });
+  }
+  routineDlg(r) {
+    this.openDlg({ title:'Bekreft: ' + r.name.toLowerCase(), text:'Kryss av punktene når de er gjort. Bekreftelsen lagres som PDF i arkivet.', steps:r.steps, ok:'Bekreft rutinen', onOk:() => {
+      this.setState(s => ({ routDone:{ ...s.routDone, [r.id]:true }, done:r.inbox ? { ...s.done, [r.inbox]:true } : s.done, dlg:null, docs:[this.doc(r.name + ', oktober', 'Rutine', '39 kB'), ...s.docs], screen:this.back(s) }));
+      this.say('Rutinen er bekreftet og arkivert.');
+    } });
+  }
+  planDlg(e) {
+    this.openDlg({ title:`Registrer ${e.type.toLowerCase()} av ${e.tname}`, text:`Planlagt ${e.date}. Registrer at den er gjennomført.`, ok:'Registrer gjennomført', onOk:() => { this.setState(s => ({ planDone:{ ...s.planDone, [e.key]:true }, dlg:null })); this.say('Registrert som gjennomført.'); } });
+  }
+  genDlg(g) {
+    this.openDlg({ title:'Lag PDF: ' + g.name, text:g.text + ' PDF-en arkiveres og kan ikke endres etterpå.', ok:'Lag og arkiver', onOk:() => { this.setState(s => ({ docs:[this.doc(g.name, 'Rapport', '180 kB'), ...s.docs], dlg:null, repYear:'Alle', repType:'Alle' })); this.say('PDF-en er laget og arkivert.'); } });
+  }
+  submitReport(e) {
+    e.preventDefault();
+    const f = this.state.form, u = this.user();
+    if (!f.what.trim()) { this.setState({ form:{ ...f, err:true } }, () => this.focusSel('#' + this.uid + '-what')); return; }
+    const tea = f.type === 'TEA', n = this.state.extra.length;
+    const c = { id:'x' + Date.now(), rank:3.5, ref:'2026-0' + (48 + n), kind:tea ? 'TEA-avvik' : 'Avvik', zone:'dev', area:f.who.trim() || 'Ikke oppgitt', title:f.what.trim().slice(0, 80), reason:`Meldt av ${u.name}, ${f.when.trim().toLowerCase() || 'i dag'}. Venter på vurdering.`, tone:tea ? 'warning' : 'info', status:tea ? '4 dager igjen' : 'Nytt', action:'Vurder', owner:'Ingrid Solheim', due:tea ? '6. oktober' : 'Ingen frist', for:['leder', 'med'], tl:[{ when:'I dag', who:u.name, text:'Meldte avvik: ' + f.what.trim() }] };
+    this.setState(s => ({ extra:[...s.extra, c], form:{ type:'Generelt', what:'', when:'I dag', who:'', err:false } }));
+    this.say('Avviket er sendt til faglig leder.');
+  }
+  sec(key, def) {
+    const S = this.state, editing = !!S.edit[key], val = { ...def, ...(S.vals[key] || {}) }, draft = S.drafts[key] || val;
+    const id = this.uid + '-' + key.replace(/[^a-zA-Z0-9]/g, '-');
+    const on = {};
+    Object.keys(def).forEach(f => { on[f] = e => { const v = e.target.value; this.setState(s => ({ drafts:{ ...s.drafts, [key]:{ ...(s.drafts[key] || val), [f]:v } } })); }; });
+    return { id, hid:id + '-h', editing, reading:!editing, saved:!!S.saved[key] && !editing, val, draft, on,
+      edit:() => { this.setState(s => ({ edit:{ ...s.edit, [key]:true }, drafts:{ ...s.drafts, [key]:val }, saved:{ ...s.saved, [key]:false } })); this.focusSel(`[data-sec="${id}"] input, [data-sec="${id}"] textarea, [data-sec="${id}"] select`); },
+      cancel:() => { this.setState(s => ({ edit:{ ...s.edit, [key]:false } })); this.focusSel(`[data-sec-edit="${id}"]`); },
+      save:e => { if (e && e.preventDefault) e.preventDefault(); this.setState(s => ({ vals:{ ...s.vals, [key]:s.drafts[key] || val }, edit:{ ...s.edit, [key]:false }, saved:{ ...s.saved, [key]:true } })); this.focusSel(`[data-sec-edit="${id}"]`); } };
+  }
+
+  renderVals() {
+    const G = window.GL;
+    if (!G) return { ready:false };
+    const S = this.state, P = this.props, C = Component, I = this.ic(), B = (t, l) => this.badge(t, l);
+    const pl = (n, a, b) => (n === 1 ? a : b);
+    const role = this.role(), user = G.USERS[role], phone = P.viewport === 'phone';
+    const theme = S.themeLocal || P.theme || 'light';
+    const mini = !phone && (S.mini !== null ? S.mini : P.sidebar === 'mini');
+    const navKeys = G.NAV[role];
+    let screen = S.screen || P.startScreen || navKeys[0];
+    if (!(navKeys.includes(screen) || screen === 'case' || (screen === 'teacher' && navKeys.includes('teachers')))) screen = navKeys[0];
+    if (screen === 'case' && !S.caseId) screen = navKeys[0];
+    this.curScreen = screen;
+    const navCur = screen === 'case' ? (navKeys.includes(S.from) ? S.from : 'inbox') : screen === 'teacher' ? 'teachers' : screen;
+    const bv = P.boardVariant || 'a', iv = P.inboxVariant || 'a', tv = P.teachersVariant || 'a';
+
+    // Cases
+    const all = [...G.INBOX, ...S.extra];
+    const open = all.filter(c => c.for.includes(role) && !S.done[c.id]).sort((a, b) => a.rank - b.rank);
+    const deco = c => ({ ...c, b:B(c.tone, c.status), kicon:I[C.KICON[c.kind] || 'circle'], meta:[c.kind, c.area].filter(Boolean).join(' · '), open:() => this.openCase(c.id), act:() => (c.routine ? this.routineDlg(G.ROUT.find(r => r.id === c.routine)) : this.openCase(c.id)), actLabel:c.action, aLabel:c.action + ': ' + c.title });
+    const cnt = { danger:0, warning:0, info:0, neutral:0 };
+    open.forEach(c => { cnt[c.tone]++; });
+    const ovTone = cnt.danger ? 'danger' : cnt.warning ? 'warning' : 'ok';
+    const ov = { b:B(ovTone, C.WORD[ovTone]),
+      title:ovTone === 'danger' ? `${cnt.danger} ${pl(cnt.danger, 'sak er', 'saker er')} forfalt` : ovTone === 'warning' ? `${cnt.warning} ${pl(cnt.warning, 'frist', 'frister')} nærmer seg` : 'Alt er i orden',
+      sub:ovTone === 'danger' ? 'Skolen oppfyller ikke alle krav i dag. Start med sakene øverst i innboksen.' : ovTone === 'warning' ? 'Skolen oppfyller kravene i dag. Noen frister kommer de neste 30 dagene.' : 'Skolen oppfyller alle krav i dag.',
+      line:`${cnt.danger} forfalt · ${cnt.warning} snart frist · ${cnt.info} venter på deg` };
+    const okReq = C.TOTAL - cnt.danger - cnt.warning;
+    const tile = (tone, label, n, sub, f) => ({ ...B(tone, label), n, sub, go:() => this.go('inbox', { filter:f }), aLabel:`${label}: ${n}. ${sub}. Vis i innboksen.` });
+    const tiles = [tile('danger', 'Forfalt', cnt.danger, 'Må ordnes nå', 'danger'), tile('warning', 'Snart frist', cnt.warning, 'Innen 30 dager', 'warning'), tile('info', 'Venter på deg', cnt.info, 'Nye saker og godkjenninger', 'info'), tile('ok', 'I orden', okReq, `av ${C.TOTAL} krav`, 'all')];
+    const GROUPS = [['danger', 'Forfalt'], ['warning', 'Snart frist'], ['info', 'Venter på deg'], ['neutral', 'Planlagt']];
+    const mkGroups = items => GROUPS.map(([t, l]) => { const its = items.filter(c => c.tone === t); return { label:l, n:its.length, items:its, b:B(t, l), has:its.length > 0, hid:this.uid + '-g-' + t }; }).filter(g => g.has);
+
+    // Areas
+    const areaDef = [['teachers', 'Lærere', 'users', 'Alle lærere har gyldige godkjenninger og kurs.'], ['plan', 'Årsplan', 'cal', 'Planen følges.'], ['dev', 'Avvik og TEA', 'flag', 'Ingen åpne avvik.'], ['meet', 'Tiltak og møter', 'msg', 'Ingen åpne tiltak.'], ['routines', 'Rutiner', 'list', 'Alle rutiner er bekreftet.'], ['classes', 'Klasser', 'grid', 'Alle klasser er i orden.']];
+    const areas = areaDef.map(([k, label, icon, okLine]) => {
+      const items = open.filter(c => c.zone === k);
+      let w = items.reduce((m, c) => (C.SEV[c.tone] > C.SEV[m] ? c.tone : m), 'ok');
+      if (w === 'neutral') w = 'ok';
+      const top = items.slice().sort((a, b) => C.SEV[b.tone] - C.SEV[a.tone])[0];
+      const target = k === 'meet' ? 'dev' : k === 'classes' ? 'teachers' : k;
+      return { label, icon:I[icon], arrow:I.chevR, b:B(w, C.WORD[w]), line:top ? top.title : okLine, count:items.length ? `${items.length} ${pl(items.length, 'åpen sak', 'åpne saker')}` : 'Ingen åpne saker', go:() => this.go(target, k === 'classes' ? { teachTab:'klasser' } : k === 'meet' ? { devTab:'tiltak' } : k === 'dev' ? { devTab:'avvik' } : {}), aLabel:`${label}: ${C.WORD[w]}. Åpne ${label.toLowerCase()}.` };
+    });
+
+    // Plan
+    const planE = G.PLAN.map(([t, type, q, date, tone, cid], ix) => {
+      const key = t + ix, dn = S.planDone[key] || (cid && S.done[cid]), tn = dn ? 'ok' : tone;
+      const label = tn === 'ok' ? 'Gjennomført' : tn === 'neutral' ? 'Planlagt' : tn === 'danger' ? 'Forfalt' : 'Frist ' + date;
+      return { key, t, type, q, date, tone:tn, b:B(tn, label), cid, tname:G.TNAME[t] };
+    });
+    const planClick = e => () => { if (e.cid && !S.done[e.cid]) return this.openCase(e.cid); if (e.tone === 'neutral') return this.planDlg(e); this.say(`${e.type} av ${e.tname} er registrert som gjennomført.`); };
+    const planItem = e => ({ ...e, click:planClick(e), qLabel:`${e.q}. kvartal`, aLabel:`${e.type}, ${e.date}: ${e.b.label}` });
+    const planDoneN = planE.filter(e => e.tone === 'ok').length;
+    const planSum = { text:`${planDoneN} av ${planE.length} gjennomført`, pct:Math.round(planDoneN / planE.length * 100) + '%', late:planE.filter(e => e.tone === 'danger').length };
+    const quarters = [1, 2, 3, 4].map(q => { const es = planE.filter(e => e.q === q), dn = es.filter(e => e.tone === 'ok').length; return { label:`${q}. kvartal`, text:`${dn} av ${es.length}`, pct:Math.round(dn / es.length * 100) + '%' }; });
+    const planRows = G.TEACHERS.map(t => ({ name:t.name, ini:t.ini, sub:t.classes.join(', '), open:() => this.openTeacher(t.id), q:[1, 2, 3, 4].map(q => ({ entries:planE.filter(e => e.t === t.id && e.q === q).map(planItem) })), entries:planE.filter(e => e.t === t.id).map(planItem) })).filter(r => r.entries.length);
+    const sPlan = this.sec('plan:goal', { text:'Alle lærere skal ha minst én veiledning og én kontroll i løpet av året. Nye lærere hospiterer hos en erfaren lærer første halvår.' });
+
+    // Teachers
+    const teachers = G.TEACHERS.map(t => {
+      const cells = G.COLS.map(([k, label]) => { let [tone, txt, cid] = t.cells[k]; if (cid && S.done[cid]) { tone = 'ok'; txt = k === 'plan' ? 'Gjennomført' : 'I orden'; } return { k, label, tone, b:B(tone, txt), has:!!cid && !S.done[cid], open:() => cid && this.openCase(cid), aLabel:`Åpne sak: ${label} for ${t.name}` }; });
+      let w = cells.reduce((m, c) => (C.SEV[c.tone] > C.SEV[m] ? c.tone : m), 'ok');
+      if (w === 'neutral') w = 'ok';
+      const classes = (S.vals['t:' + t.id + ':classes'] || {}).classes || t.classes;
+      return { ...t, cells, classes, chips:classes.map(c => ({ c })), sub:classes.join(', '), b:B(w, C.WORD[w]), nextText:w === 'ok' ? 'Neste: ' + t.nextOk : t.next, open:() => this.openTeacher(t.id), aLabel:`${t.name}, ${C.WORD[w]}` };
+    });
+    const classRows = G.CLASSES.map(c => { const pend = !!c.cid && !S.done[c.cid]; return { ...c, b:B(pend ? c.tone : 'ok', pend ? c.tw : 'I orden'), has:pend, open:() => this.openCase(c.cid), aLabel:'Åpne sak for klasse ' + c.c }; });
+    const teachTabs = [['laerere', 'Lærere'], ['klasser', 'Klasser']].map(([k, l]) => { const on = S.teachTab === k; return { label:l, on, sel:on ? 'true' : 'false', go:() => this.setState({ teachTab:k }), bd:on ? 'var(--c-primary)' : 'transparent', fg:on ? 'var(--c-text)' : 'var(--c-text-muted)', fw:on ? 600 : 500 }; });
+
+    // Teacher detail
+    const tid = screen === 'me' ? 'maria' : S.teacherId;
+    let td = null, sContact = null, sCourses = null, sClasses = null, classOpts = [];
+    const tt = teachers.find(t => t.id === tid);
+    if (tt && (screen === 'teacher' || screen === 'me')) {
+      const isMe = screen === 'me';
+      sContact = this.sec('t:' + tid + ':contact', { email:tt.email, phone:tt.phone });
+      sCourses = this.sec('t:' + tid + ':courses', { refLast:tt.refLast, refNext:tt.refNext, health:tt.healthUntil, aid:tt.aidUntil });
+      sClasses = this.sec('t:' + tid + ':classes', { classes:tt.classes });
+      const ck = 't:' + tid + ':classes';
+      classOpts = C.ALLC.map(c => ({ c, checked:sClasses.draft.classes.includes(c), id:this.uid + '-cl-' + c, toggle:() => this.setState(s => { const cur = (s.drafts[ck] || { classes:tt.classes }).classes; return { drafts:{ ...s.drafts, [ck]:{ classes:cur.includes(c) ? cur.filter(x => x !== c) : C.ALLC.filter(x => cur.includes(x) || x === c) } } }; }) }));
+      const cb = k => tt.cells.find(c => c.k === k).b;
+      const v = sCourses.val;
+      const planList = planE.filter(e => e.t === tid).map(planItem);
+      td = { ...tt, isMe, notMe:!isMe, heading:isMe ? 'Min side' : tt.name, subLine:(isMe ? tt.name + ' · ' : '') + tt.title + ' · Ansatt siden ' + tt.since, canEditClasses:sClasses.reading && !isMe, courseRows:[{ label:'Siste oppfriskningskurs', value:v.refLast, b:cb('ref') }, { label:'Neste oppfriskningskurs', value:v.refNext, b:cb('ref') }, { label:'Helseattest gyldig til', value:v.health, b:cb('health') }, { label:'Førstehjelp gyldig til', value:v.aid, b:cb('aid') }], planList, hasPlan:planList.length > 0, noPlan:!planList.length };
+    }
+
+    // Case page
+    let cs = null, sDesc = null, sNote = null, sOwner = null;
+    const cRaw = all.find(c => c.id === S.caseId);
+    if (screen === 'case' && cRaw) {
+      const c = deco(cRaw), closed = !!S.done[c.id], isTea = c.kind === 'TEA-avvik';
+      sDesc = this.sec('c:' + c.id + ':desc', { text:c.reason });
+      sNote = this.sec('c:' + c.id + ':note', { text:'' });
+      sOwner = this.sec('c:' + c.id + ':owner', { owner:c.owner, due:c.due });
+      const day = c.id === 'c41' ? 3 : 1;
+      const tl = [...(c.tl || [{ when:'1. okt', who:'Grønt Lys', text:'Saken ble laget automatisk ut fra fristen.' }])];
+      if (S.saved['c:' + c.id + ':note'] && sNote.val.text) tl.push({ when:'I dag', who:user.name, text:'Skrev notat.' });
+      if (closed) tl.push({ when:'I dag', who:user.name, text:'Merket saken som ferdig.' });
+      cs = { ...c, closed, canAct:!closed, isTea, b:closed ? B('ok', 'Ferdig') : c.b, crumb:c.ref ? 'Sak ' + c.ref : c.kind, fromLabel:C.NAVDEF[navCur][0], back:() => this.go(navCur), actLabel:isTea ? 'Registrer som meldt' : c.caseAction || c.action, act:() => this.resolveCase(c), nextText:isTea ? 'Meld avviket i TEA, og registrer her at det er gjort.' : c.reason, facts:[['Sak', c.ref || 'Uten saksnummer'], ['Type', c.kind], ['Gjelder', c.area || user.name], ...(c.facts || [])].map(([k, v]) => ({ k, v })), tl, noteEmpty:!sNote.val.text, hasNote:!!sNote.val.text, tea:{ segs:[1, 2, 3, 4].map(n => ({ bg:n <= day ? 'var(--c-warning-bd)' : 'var(--c-border)' })), text:`Dag ${day} av 4`, sub:c.id === 'c41' ? 'Avviket ble oppdaget 29. september. Fristen er 3. oktober kl. 23.59.' : 'Avviket ble meldt i dag. Fristen er 6. oktober kl. 23.59.' } };
+    }
+
+    // Avvik og oppfølging
+    const devAll = [...G.DEVS.map(d => (d.key !== 'closed' && S.done[d.id] ? { ...d, stage:'Lukket', key:'closed', tone:'ok', status:d.type === 'TEA' ? 'Meldt i tide' : 'Lukket' } : d)), ...S.extra.map(c => ({ id:c.id, ref:c.ref, type:c.kind === 'TEA-avvik' ? 'TEA' : 'Generelt', title:c.title, who:c.area, stage:S.done[c.id] ? 'Lukket' : 'Nytt', key:S.done[c.id] ? 'closed' : 'new', tone:S.done[c.id] ? 'ok' : c.tone, status:S.done[c.id] ? 'Lukket' : c.status, owner:c.owner, date:'2. okt' }))];
+    const openDev = devAll.filter(d => d.key !== 'closed').length;
+    const devRows = devAll.filter(d => (S.devState === 'open' ? d.key !== 'closed' : d.key === 'closed') && (S.devType === 'Alle' || d.type === S.devType)).map(d => ({ ...d, b:B(d.tone, d.status), open:() => (all.find(c => c.id === d.id) ? this.openCase(d.id) : this.go('reports')), aLabel:'Åpne avvik ' + d.ref }));
+    const chip = (on, label, go) => ({ label, on, pressed:on ? 'true' : 'false', go, check:I.check, bg:on ? 'var(--c-nav-current-bg)' : 'var(--c-surface)', bd:on ? 'var(--c-primary)' : 'var(--c-border-control)', fw:on ? 600 : 500 });
+    const devStateChips = [['open', `Åpne (${openDev})`], ['closed', `Lukket (${devAll.length - openDev})`]].map(([k, l]) => chip(S.devState === k, l, () => this.setState({ devState:k })));
+    const devTypeChips = ['Alle', 'TEA', 'Generelt'].map(k => chip(S.devType === k, k, () => this.setState({ devType:k })));
+    const devTabs = [['avvik', 'Avvik'], ['tiltak', 'Tiltak'], ['moter', 'Møter'], ['hosp', 'Hospitering']].map(([k, l]) => { const on = S.devTab === k; return { label:l, sel:on ? 'true' : 'false', go:() => this.setState({ devTab:k }), bd:on ? 'var(--c-primary)' : 'transparent', fg:on ? 'var(--c-text)' : 'var(--c-text-muted)', fw:on ? 600 : 500 }; });
+    const fi = (title, meta, tone, label, cid) => { const dn = cid && S.done[cid]; return { title, meta, b:dn ? B('ok', 'Ferdig') : B(tone, label), has:!!cid && !dn, open:() => this.openCase(cid), aLabel:'Åpne ' + title }; };
+    const FOLLOW = {
+      tiltak:[fi('Ny rutine for å avlyse timer ved glatt føre', 'Fra avvik 2026-036 · Tor Eriksen · frist 15. oktober', 'warning', 'Frist 15. okt', 'm-dev'), fi('Gå gjennom TEA-registrering med alle lærere', 'Fra avvik 2026-039 · Ingrid Solheim · gjort 30. september', 'ok', 'Ferdig'), fi('Ny sjekkliste for signering av kontrakter', 'Fra avvik 2026-031 · Lene Dahl · gjort 1. september', 'ok', 'Ferdig')],
+      moter:[fi('Lærermøte 14. oktober', 'Agendaen har to punkter', 'neutral', 'Planlagt', 'm-14'), fi('Lærermøte 16. september', 'Referatet er arkivert. 7 av 8 lærere har lest det.', 'ok', 'Referat arkivert'), fi('Lærermøte 19. august', 'Referatet er arkivert. Alle har lest det.', 'ok', 'Referat arkivert')],
+      hosp:[fi('Maria Haugen hos Kari Nilsen', '22. september · Observasjon og refleksjon er levert', 'warning', 'Kommentar mangler', 'h-12'), fi('Sara Lie hos Ingrid Solheim', '14. mai · Kommentar fra faglig leder er skrevet', 'ok', 'Fullført'), fi('Jonas Berg hos Tor Eriksen', '3. mars · Kommentar fra faglig leder er skrevet', 'ok', 'Fullført')],
+    };
+    const isAvvikTab = S.devTab === 'avvik';
+    const devChart = G.DEV_MONTHS.map((m, ix) => ({ m, gen:G.DEV_GEN[ix] * 26 + 'px', tea:G.DEV_TEA[ix] * 26 + 'px' }));
+    const sumGen = G.DEV_GEN.reduce((a, b) => a + b, 0), sumTea = G.DEV_TEA.reduce((a, b) => a + b, 0);
+    const devChartLabel = `${sumGen + sumTea} avvik de siste 12 månedene. ${sumTea} av dem er TEA-avvik.`;
+
+    // Rutiner
+    const routRows = G.ROUT.map(r => {
+      const dn = S.routDone[r.id] || (r.inbox && S.done[r.inbox]), tone = dn ? 'ok' : r.tone;
+      return { ...r, b:B(tone, dn ? 'Bekreftet i dag' : r.status), lastText:dn ? `Bekreftet i dag av ${user.name}` : r.last, nextText:'Neste frist ' + (dn ? C.NEXT[r.id] : r.next), primary:!dn && r.tone === 'warning', secondary:!!dn || r.tone !== 'warning', confirm:() => this.routineDlg(r), aLabel:'Bekreft ' + r.name.toLowerCase(), meta:`${r.freq} · ${r.owner}`,
+        months:'JFMAMJJASOND'.split('').map((m, ix) => { const due = r.months.includes(ix + 1); return { m, bg:due ? 'var(--c-border-control)' : 'transparent', fg:due ? 'var(--c-surface)' : 'var(--c-text-muted)', bd:ix === 9 ? 'var(--c-text)' : 'var(--c-border)' }; }) };
+    });
+    const sNotify = this.sec('rout:notify', { days:'7 dager før', channel:'E-post og varsel i appen' });
+
+    // Rapporter
+    const docsAll = [...S.docs, ...G.DOCS];
+    const docs = docsAll.filter(d => (S.repYear === 'Alle' || String(d.y) === S.repYear) && (S.repType === 'Alle' || d.type === S.repType)).map(d => ({ ...d, dl:() => this.say('Lastet ned: ' + d.name), aLabel:'Last ned ' + d.name, fileIcon:I.file, dlIcon:I.download }));
+    const yearChips = ['Alle', '2026', '2025'].map(y => chip(S.repYear === y, y === 'Alle' ? 'Alle år' : y, () => this.setState({ repYear:y })));
+    const gens = [['Årsoppsummering 2026', 'Årsplan, avvik, tiltak og rutiner for hele året.'], ['Lærerstatus', 'Godkjenninger, kurs og frister for alle lærere.'], ['Avvikslogg', 'Alle avvik i perioden, med tiltak og frister.'], ['Rutinelogg', 'Alle bekreftede rutiner i perioden.']].map(([name, text]) => ({ name, text, icon:I.file, dl:I.download, go:() => this.genDlg({ name, text }), aLabel:'Lag PDF: ' + name }));
+
+    // Meld avvik
+    const F = this.state.form, setF = patch => this.setState(s => ({ form:{ ...s.form, ...patch } }));
+    const form = { ...F, isGen:F.type === 'Generelt', isTea:F.type === 'TEA', setGen:() => setF({ type:'Generelt' }), setTea:() => setF({ type:'TEA' }), onWhat:e => setF({ what:e.target.value, err:false }), onWhen:e => setF({ when:e.target.value }), onWho:e => setF({ who:e.target.value }), submit:e => this.submitReport(e), cancel:() => this.go(navKeys[0]), invalid:F.err ? 'true' : 'false', whatBd:F.err ? 'var(--c-danger)' : 'var(--c-border-control)', genBd:F.type === 'Generelt' ? 'var(--c-primary)' : 'var(--c-border-control)', teaBd:F.type === 'TEA' ? 'var(--c-primary)' : 'var(--c-border-control)', genBg:F.type === 'Generelt' ? 'var(--c-nav-current-bg)' : 'var(--c-surface)', teaBg:F.type === 'TEA' ? 'var(--c-nav-current-bg)' : 'var(--c-surface)', errIcon:I.alert };
+
+    // Inbox
+    const fcnt = { all:open.length, ...cnt };
+    const filt = fcnt[S.filter] ? S.filter : 'all';
+    const filters = [['all', 'Alle'], ['danger', 'Forfalt'], ['warning', 'Snart frist'], ['info', 'Venter på deg'], ['neutral', 'Planlagt']].filter(([k]) => k === 'all' || fcnt[k] > 0).map(([k, l]) => ({ ...chip(filt === k, `${l} (${fcnt[k]})`, () => this.setState({ filter:k })) }));
+    const q = S.q.trim().toLowerCase();
+    const inboxItems = open.filter(c => (filt === 'all' || c.tone === filt) && (!q || (c.title + ' ' + (c.area || '') + ' ' + c.kind + ' ' + c.owner).toLowerCase().includes(q))).map(deco);
+
+    // Nav
+    const navItem = k => { const [label, icon] = C.NAVDEF[k], cur = k === navCur, isIn = k === 'inbox' && open.length > 0; return { key:k, label, icon:I[icon], aria:cur ? 'page' : undefined, bg:cur ? 'var(--c-nav-current-bg)' : 'transparent', fg:cur ? 'var(--c-text)' : 'var(--c-text-muted)', fw:cur ? 600 : 500, go:() => this.go(k, { caseId:null }), full:!mini, showCount:!mini && isIn, hasCount:isIn, count:open.length, tip:mini ? label : undefined, aLabel:isIn ? `${label}, ${open.length} saker` : mini ? label : undefined, jc:mini ? 'center' : 'flex-start' }; };
+    const nav = navKeys.map(navItem);
+    const tabs = [...navKeys.slice(0, 4).map(navItem), { label:'Meny', icon:I.menu, go:() => this.setState({ menu:true }), fg:'var(--c-text-muted)', fw:500, bg:'transparent', hasCount:false, aLabel:'Åpne menyen' }];
+
+    // Dialog
+    const D = S.dlg;
+    let dlg = null;
+    if (D) {
+      const steps = (D.steps || []).map((s, ix) => ({ text:s, checked:!!S.checks[ix], id:this.uid + '-st-' + ix, toggle:() => this.setState(st => ({ checks:{ ...st.checks, [ix]:!st.checks[ix] }, dlgTried:false })) }));
+      const allOk = steps.every(s => s.checked);
+      dlg = { title:D.title, text:D.text, ok:D.ok, steps, hasSteps:steps.length > 0, warn:S.dlgTried && !allOk, warnIcon:I.info, tid:this.uid + '-dlgt', cid:this.uid + '-dlgc', comment:S.dlgComment, onComment:e => this.setState({ dlgComment:e.target.value }), confirm:() => { if (!allOk) { this.setState({ dlgTried:true }); return; } D.onOk(); } };
+    }
+
+    // Styleguide
+    const vars = theme === 'dark' ? C.DARK : C.LIGHT;
+    const swatches = [['--c-primary', 'Merkevare'], ['--c-bg', 'Bakgrunn'], ['--c-surface', 'Flate'], ['--c-text', 'Tekst'], ['--c-text-muted', 'Dempet tekst'], ['--c-border', 'Kant'], ['--c-border-control', 'Kant på felt'], ['--c-focus', 'Fokus'], ['--c-ok-bd', 'I orden'], ['--c-warning-bd', 'Snart frist'], ['--c-danger-bd', 'Forfalt'], ['--c-info-bd', 'Informasjon'], ['--c-ok', 'I orden, tekst'], ['--c-warning', 'Snart frist, tekst'], ['--c-danger', 'Forfalt, tekst'], ['--c-info', 'Informasjon, tekst']].map(([v, l]) => ({ label:l, token:v, hex:vars[v], bg:`var(${v})` }));
+    const sgBadges = [['ok', 'I orden'], ['warning', 'Snart frist'], ['danger', 'Forfalt'], ['info', 'Venter på deg'], ['neutral', 'Planlagt']].map(([t, l]) => B(t, l));
+    const sgIcons = ['home', 'inbox', 'cal', 'users', 'flag', 'list', 'archive', 'file', 'search', 'bell', 'check', 'tri', 'alert', 'info', 'clock', 'download', 'eye', 'shield', 'lock', 'msg'].map(k => ({ k, d:I[k] }));
+    const sSg = this.sec('sg:school', { name:'Fjordlys Trafikkskole', org:'912 345 678' });
+
+    const scr = {}; ['board', 'inbox', 'case', 'plan', 'teachers', 'teacher', 'dev', 'routines', 'reports', 'styleguide', 'report', 'me'].forEach(k => { scr[k] = screen === k; });
+    scr.person = (screen === 'teacher' || screen === 'me') && !!td;
+    scr.caseOk = screen === 'case' && !!cs;
+
+    return {
+      ready:true, uid:this.uid, i:I, mainRef:this.mainRef, rootRef:this.rootRef,
+      rootStyle:{ ...vars, '--control-h':phone ? '44px' : '36px', '--gutter':phone ? '16px' : '32px', '--h1':phone ? '26px' : '30px', '--pad':phone ? '16px' : '20px', '--cols-main':phone ? 'minmax(0,1fr)' : 'minmax(0,2fr) minmax(0,1fr)', '--cols-half':phone ? 'minmax(0,1fr)' : 'repeat(2, minmax(0,1fr))', colorScheme:theme, width:'100%', height:'100%' },
+      isPhone:phone, isDesk:!phone, sideFull:!mini, sideW:mini ? '72px' : '256px', sideJc:mini ? 'center' : 'flex-start', miniLabel:mini ? 'Vis hele menyen' : 'Skjul menyen', toggleMini:() => this.setState({ mini:!mini }),
+      nav, tabs, tabCols:`repeat(${tabs.length}, minmax(0,1fr))`, role, user, firstName:user.name.split(' ')[0], pageTitle:screen === 'case' ? 'Sak' : C.NAVDEF[navCur][0],
+      onRole:e => this.setState({ roleLocal:e.target.value, screen:null, caseId:null, filter:'all', menu:false }),
+      themeLabel:theme === 'dark' ? 'Bytt til lys modus' : 'Bytt til mørk modus', themeIcon:theme === 'dark' ? I.sun : I.moon, themeWord:theme === 'dark' ? 'Lys modus' : 'Mørk modus', toggleTheme:() => this.setState({ themeLocal:theme === 'dark' ? 'light' : 'dark' }),
+      qDraft:S.qDraft, onQ:e => this.setState({ qDraft:e.target.value }), onSearch:e => { e.preventDefault(); this.go('inbox', { q:this.state.qDraft, filter:'all' }); }, hasQ:!!q, q:S.q, clearQ:() => this.setState({ q:'', qDraft:'' }),
+      menuOpen:phone && S.menu, closeMenu:() => this.setState({ menu:false }), menuKey:e => { if (e.key === 'Escape') this.setState({ menu:false }); },
+      scr, bv:{ a:bv === 'a', b:bv === 'b', c:bv === 'c' }, todayLine:'Torsdag 2. oktober 2026 · Fjordlys Trafikkskole',
+      ov, tiles, top5:open.slice(0, 5).map(deco), openCount:open.length, upcoming:G.UPCOMING.map(u => ({ ...u, icon:I[u.icon] })), areas, boardGroups:mkGroups(open.map(deco)),
+      goInbox:() => this.go('inbox', { filter:'all' }), goReport:() => this.go('report'), goRoutines:() => this.go('routines'), goPlan:() => this.go('plan'),
+      filters, inboxItems, inboxEmpty:inboxItems.length === 0, inboxGroups:mkGroups(inboxItems), inboxGrouped:phone || iv === 'a', inboxTable:!phone && iv === 'b', canReport:navKeys.includes('report') || navKeys.includes('dev'),
+      cs, sDesc, sNote, sOwner,
+      planSum, quarters, planRows, planOpen:open.filter(c => c.zone === 'plan').map(deco), hasPlanOpen:open.some(c => c.zone === 'plan'), sPlan,
+      teachTabs, showTeachList:S.teachTab === 'laerere', showClasses:S.teachTab === 'klasser', teachers, classRows, tMatrix:tv === 'a', tCards:tv === 'b', tMatrixDesk:tv === 'a' && !phone, tMatrixPhone:tv === 'a' && phone, cols:G.COLS.map(([k, l]) => ({ l })),
+      td, sContact, sCourses, sClasses, classOpts, goTeachers:() => this.go('teachers'),
+      devTabs, devStateChips, devTypeChips, devRows, devEmpty:devRows.length === 0, isAvvikTab, showFollow:!isAvvikTab, followList:FOLLOW[S.devTab] || [], devChart, devChartLabel,
+      routRows, sNotify, docs, docCount:`${docs.length} ${pl(docs.length, 'dokument', 'dokumenter')}`, docsEmpty:docs.length === 0, yearChips, repType:S.repType, onRepType:e => this.setState({ repType:e.target.value }), gens,
+      form, dlg, dlgOpen:!!dlg, closeDlg:() => this.closeDlg(), dlgKey:e => { if (e.key === 'Escape') this.closeDlg(); },
+      toast:S.toast, hasToast:!!S.toast, toastBottom:phone ? '96px' : '24px',
+      swatches, sgBadges, sgIcons, sSg,
+    };
+  }
+}
+</script>
+</body>
+</html>
