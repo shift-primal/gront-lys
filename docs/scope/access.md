@@ -4,10 +4,21 @@ Signing in, getting people into a school, and keeping accounts safe. Back to [th
 
 ## Slice 1: Core loop
 
-### 7. Sign in and sessions · needs a decision · GA
+### 7. Sign in and sessions · in-progress · GA
 Real sign in for the walking skeleton (F-075): email and password, secure sessions, sign out, forgot password, and a list of active sessions you can end (F-078). The same approach covers setting a password from an invitation later.
 **Done when:** a faglig leder can sign in, stay signed in safely, reset a forgotten password, see and end their sessions; failed attempts are rate limited and every sign in is recorded.
-- [ ] Design it (spec): `/architect sign in and sessions`
+spec [0006](../specs/0006-sign-in-sessions/index.md) · code in `apps/web/src/features/auth/`, `apps/web/src/routes/`, `packages/core/src/auth/`, `packages/db/src/`, `packages/db/migrations/`, `apps/worker/src/`
+- [x] Design it (spec): `/architect sign in and sessions`
+- [ ] Build it: `/develop sign in and sessions`
+  - [ ] Thin thread: the auth tables, Better Auth behind the endpoint allow list, `/logg-inn`, landing in `/s/<slug>`, sign out, the first events (AC-1, AC-4, AC-6, AC-13, AC-16, AC-17)
+  - [ ] Account scope: `accountHandler` and the guard, `/velg-skole`, `/ingen-skole`, safe `til` redirects (AC-1, AC-5, AC-14, AC-16)
+  - [ ] Throttle and failure records: IP limits, the email and IP throttle, `sign_in_failed` (AC-2, AC-3, AC-11)
+  - [ ] Reset through the worker: Graphile Worker, `send_email` and the outbox, forgot and reset pages, breach check, `auth:set-password` (AC-7, AC-8, AC-9, AC-11, AC-15, AC-16)
+  - [ ] Account page and cleanup: `/konto` sessions, ending sessions, the `auth_cleanup` cron (AC-10, AC-11, AC-12, AC-16)
+- [ ] Verify it: `/check verify sign in and sessions`
+- [ ] Test it: `/test sign in and sessions`
+- [ ] Review it (fresh model): `/check review sign in and sessions`
+- [ ] Document it: `/document sign in and sessions`
 
 ## Slice 2: People in the school
 
