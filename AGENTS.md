@@ -47,7 +47,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives i
 - Folder by feature: group by domain (cases, people, planning, quality, evidence), not by layer.
 - Named exports only. Default exports only where a tool demands one (route files, `*.config.ts`, `server.ts`, Nitro plugins).
 - Prefer `undefined` over `null` in app code; `null` stays at the database boundary.
-- Design system: build all UI to `design.md` (art direction and the maximalist product bar); token values live in CSS.
+- Design system: build all UI to `design.md` (art direction and the build mandate); token values live in `packages/ui/src/styles/tokens.css`.
 - Every UI string is a Paraglide message in `packages/i18n/messages/nb.json`; no hardcoded text in components.
 - All UI meets WCAG 2.1 AA: full keyboard use, visible focus, labelled controls, works at 390px wide.
 - Never log or send personal data: logs go through the redacting pino logger, Sentry sends stack traces only.
