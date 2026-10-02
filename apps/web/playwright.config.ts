@@ -14,7 +14,7 @@ export default defineConfig({
   projects: [
     {
       name: 'dev',
-      testMatch: /(?:a11y|shell|forms|overlays)\.spec\.ts/,
+      testMatch: /(?:a11y|shell|forms|overlays|patterns|preferences)\.spec\.ts/,
       use: { browserName: 'chromium' },
     },
     ...(withProd

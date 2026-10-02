@@ -7,20 +7,8 @@ import { Input, Textarea } from '../../src/components/input'
 import { Radio, RadioGroup } from '../../src/components/radio-group'
 import { Select } from '../../src/components/select'
 import { Switch } from '../../src/components/switch'
-import { type UiStrings, UiStringsProvider } from '../../src/strings'
-
-const strings: UiStrings = {
-  required: 'REQ',
-  close: 'CLOSE',
-  loading: 'LOADING',
-  notifications: 'NOTIFICATIONS',
-  edit: 'EDIT',
-  save: 'SAVE',
-  cancel: 'CANCEL',
-  saved: 'SAVED',
-  seeChanges: 'SEE',
-  keepMine: 'KEEP',
-}
+import { UiStringsProvider } from '../../src/strings'
+import { strings } from './strings'
 
 function html(node: ReactNode) {
   return renderToStaticMarkup(

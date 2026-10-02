@@ -2,6 +2,7 @@
 export {
   Check,
   ChevronDown,
+  Circle,
   CircleAlert,
   House,
   Info,

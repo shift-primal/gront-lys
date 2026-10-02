@@ -15,6 +15,7 @@ export function uiStrings(): UiStrings {
     saved: m.ui_saved(),
     seeChanges: m.ui_see_changes(),
     keepMine: m.ui_keep_mine(),
+    conflict: m.ui_conflict(),
   }
 }
 

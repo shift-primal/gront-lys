@@ -1,8 +1,11 @@
 import { m } from '@gront-lys/i18n/messages'
+import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
+import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Drawer } from '@gront-lys/ui/drawer'
+import { EmptyState } from '@gront-lys/ui/empty-state'
 import { Field } from '@gront-lys/ui/field'
 import { Icon } from '@gront-lys/ui/icon'
 import { X } from '@gront-lys/ui/icons'
@@ -11,11 +14,22 @@ import { Input, Textarea } from '@gront-lys/ui/input'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@gront-lys/ui/menu'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Radio, RadioGroup } from '@gront-lys/ui/radio-group'
+import type { SectionSaveResult } from '@gront-lys/ui/section'
 import { Select } from '@gront-lys/ui/select'
+import { Skeleton } from '@gront-lys/ui/skeleton'
 import { Switch } from '@gront-lys/ui/switch'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@gront-lys/ui/table'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@gront-lys/ui/tabs'
 import { toast } from '@gront-lys/ui/toast'
 import { type ReactNode, useState } from 'react'
+import { EditableSection } from '#/features/shell/editable-section'
 
 function Group({
   title,
@@ -114,6 +128,90 @@ function Overlays() {
         <p>{m.styleguide_drawer_text()}</p>
       </Drawer>
     </>
+  )
+}
+
+type Scenario = 'ok' | 'error' | 'conflict'
+
+// One section with a save that answers as chosen, so every state can be seen and tested by hand.
+function SectionDemo() {
+  const [saved, setSaved] = useState<string>(m.styleguide_section_name_value())
+  const [draft, setDraft] = useState(saved)
+  const [scenario, setScenario] = useState<Scenario>('ok')
+
+  function answer(): Promise<SectionSaveResult> {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        if (scenario === 'error') {
+          resolve({
+            ok: false,
+            kind: 'error',
+            message: m.styleguide_section_error(),
+          })
+        } else if (scenario === 'conflict') {
+          resolve({
+            ok: false,
+            kind: 'stale',
+            renderTheirs: () => (
+              <>
+                <h3 className="font-semibold">
+                  {m.styleguide_section_theirs_title()}
+                </h3>
+                <p>{m.styleguide_section_theirs_value()}</p>
+              </>
+            ),
+          })
+        } else {
+          setSaved(draft)
+          resolve({ ok: true })
+        }
+      }, 300)
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Field label={m.styleguide_section_scenario()} className="max-w-text">
+        <Select
+          name="scenario"
+          value={scenario}
+          onChange={(event) => setScenario(event.target.value as Scenario)}
+        >
+          <option value="ok">{m.styleguide_section_scenario_ok()}</option>
+          <option value="error">{m.styleguide_section_scenario_error()}</option>
+          <option value="conflict">
+            {m.styleguide_section_scenario_conflict()}
+          </option>
+        </Select>
+      </Field>
+      <EditableSection
+        title={m.styleguide_section_title()}
+        isDirty={draft !== saved}
+        renderRead={() => (
+          <dl>
+            <dt className="text-sm text-text-muted">
+              {m.styleguide_section_name_label()}
+            </dt>
+            <dd>{saved}</dd>
+          </dl>
+        )}
+        renderEdit={() => (
+          <Field label={m.styleguide_section_name_label()}>
+            <Input
+              name="school-name"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </Field>
+        )}
+        onSave={answer}
+        onKeepMine={() => {
+          setSaved(draft)
+          return Promise.resolve({ ok: true })
+        }}
+        onCancel={() => setDraft(saved)}
+      />
+    </div>
   )
 }
 
@@ -252,6 +350,72 @@ export function Styleguide() {
             {m.styleguide_status_danger()}
           </InlineStatus>
         </div>
+      </Group>
+      <Group title={m.styleguide_patterns()}>
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="sr-only">{m.styleguide_badges()}</h3>
+          <Badge tone="ok">{m.styleguide_badge_ok()}</Badge>
+          <Badge tone="warning">{m.styleguide_badge_warning()}</Badge>
+          <Badge tone="danger">{m.styleguide_badge_danger()}</Badge>
+          <Badge tone="info">{m.styleguide_badge_info()}</Badge>
+          <Badge tone="neutral">{m.styleguide_badge_neutral()}</Badge>
+        </div>
+        <Card>
+          <h3 className="text-lg">{m.styleguide_card_title()}</h3>
+          <p className="mt-2 text-text-muted">{m.styleguide_card_text()}</p>
+        </Card>
+        <Table caption={m.styleguide_table_caption()}>
+          <TableHead>
+            <TableRow>
+              <TableHeaderCell>{m.styleguide_table_name()}</TableHeaderCell>
+              <TableHeaderCell>{m.styleguide_table_status()}</TableHeaderCell>
+              <TableHeaderCell>{m.styleguide_table_date()}</TableHeaderCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            <TableRow>
+              <TableCell header label={m.styleguide_table_name()}>
+                {m.styleguide_table_row_a()}
+              </TableCell>
+              <TableCell label={m.styleguide_table_status()}>
+                <Badge tone="ok">{m.styleguide_badge_ok()}</Badge>
+              </TableCell>
+              <TableCell label={m.styleguide_table_date()}>
+                {m.styleguide_table_date_a()}
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell header label={m.styleguide_table_name()}>
+                {m.styleguide_table_row_b()}
+              </TableCell>
+              <TableCell label={m.styleguide_table_status()}>
+                <Badge tone="warning">{m.styleguide_badge_warning()}</Badge>
+              </TableCell>
+              <TableCell label={m.styleguide_table_date()}>
+                {m.styleguide_table_date_b()}
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell header label={m.styleguide_table_name()}>
+                {m.styleguide_table_row_c()}
+              </TableCell>
+              <TableCell label={m.styleguide_table_status()}>
+                <Badge tone="danger">{m.styleguide_badge_danger()}</Badge>
+              </TableCell>
+              <TableCell label={m.styleguide_table_date()}>
+                {m.styleguide_table_date_c()}
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <EmptyState
+          heading={m.styleguide_empty_heading()}
+          headingLevel={3}
+          text={m.styleguide_empty_text()}
+          action={<Button>{m.styleguide_empty_action()}</Button>}
+        />
+        <Skeleton className="h-12" />
+        <SectionDemo />
       </Group>
     </div>
   )

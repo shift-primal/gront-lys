@@ -86,12 +86,12 @@ Visual language, layout, and base components for a calm, trustworthy tool: plain
 **Done when:** `design.md` covers type, colour, spacing, and components; base components meet WCAG 2.1 AA with full keyboard use (Escape and click outside close menus); every page works at 390px wide without clipping.
 spec [0005](../specs/0005-design-system-ui-foundation/index.md) · code in `packages/ui/`, `apps/web/src/features/shell/`, `apps/web/e2e/`, `design.md`
 - [x] Design it (spec): `/architect design system & UI foundation`
-- [ ] Build it: `/develop design system & UI foundation`
+- [x] Build it: `/develop design system & UI foundation`
   - [x] Thin thread: Tailwind v4, tokens, Public Sans, Button, minimal shell, theme cookie, Playwright and axe on `/` in CI (AC-1, AC-2, AC-3, AC-13, AC-14)
   - [x] Shell: sidebar and drawer, nav list, theme menu, focus on route change (AC-4, AC-5, AC-10)
   - [x] Form controls and fields (AC-5, AC-6, AC-11)
   - [x] Overlays and feedback: dialog, drawer, menu, tabs, toast, inline status (AC-5, AC-7, AC-12)
-  - [ ] Patterns: badge, card, table, empty state, section; then the full styleguide and `design.md` (AC-8, AC-9, AC-10, AC-11, AC-12, AC-13, AC-14)
+  - [x] Patterns: badge, card, table, empty state, section; then the full styleguide and `design.md` (AC-8, AC-9, AC-10, AC-11, AC-12, AC-13, AC-14)
 - [ ] Verify it: `/check verify design system & UI foundation`
 - [ ] Test it: `/test design system & UI foundation`
 

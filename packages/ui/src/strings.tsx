@@ -13,6 +13,7 @@ export type UiStrings = {
   readonly saved: string
   readonly seeChanges: string
   readonly keepMine: string
+  readonly conflict: string
 }
 
 const UiStringsContext = createContext<UiStrings | undefined>(undefined)

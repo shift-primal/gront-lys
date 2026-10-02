@@ -3,20 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { InlineStatus } from '../../src/components/inline-status'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '../../src/components/tabs'
-import { type UiStrings, UiStringsProvider } from '../../src/strings'
-
-const strings: UiStrings = {
-  required: 'REQ',
-  close: 'CLOSE',
-  loading: 'LOADING',
-  notifications: 'NOTIFICATIONS',
-  edit: 'EDIT',
-  save: 'SAVE',
-  cancel: 'CANCEL',
-  saved: 'SAVED',
-  seeChanges: 'SEE',
-  keepMine: 'KEEP',
-}
+import { UiStringsProvider } from '../../src/strings'
+import { strings } from './strings'
 
 function html(node: ReactNode) {
   return renderToStaticMarkup(
