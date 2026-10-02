@@ -12,6 +12,13 @@ describe('parseTheme', () => {
     expect(parseTheme('')).toBeUndefined()
     expect(parseTheme(undefined)).toBeUndefined()
   })
+
+  it('ignores a value that only looks like a theme, so a tampered cookie falls back to the device', () => {
+    expect(parseTheme('Dark')).toBeUndefined()
+    expect(parseTheme(' dark')).toBeUndefined()
+    expect(parseTheme('dark; Path=/')).toBeUndefined()
+    expect(parseTheme('<script>')).toBeUndefined()
+  })
 })
 
 describe('themeCookie', () => {
@@ -31,5 +38,24 @@ describe('themeCookie', () => {
     expect(themeCookie('system', false)).toBe(
       'theme=; Path=/; SameSite=Lax; Max-Age=0',
     )
+  })
+
+  it('deletes with the same Path and Secure in production, so the browser drops the right cookie', () => {
+    expect(themeCookie('system', true)).toBe(
+      'theme=; Path=/; SameSite=Lax; Max-Age=0; Secure',
+    )
+  })
+
+  it.each(['light', 'dark'] as const)(
+    'writes a %s value that parseTheme reads back',
+    (theme) => {
+      const value = /^theme=([^;]*);/.exec(themeCookie(theme, false))?.[1]
+      expect(parseTheme(value)).toBe(theme)
+    },
+  )
+
+  it('writes an empty value for system, which parseTheme reads as no choice', () => {
+    const value = /^theme=([^;]*);/.exec(themeCookie('system', false))?.[1]
+    expect(parseTheme(value)).toBeUndefined()
   })
 })

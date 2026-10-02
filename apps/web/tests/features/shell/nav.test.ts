@@ -28,4 +28,14 @@ describe('navItems', () => {
   it('gives every item a plain label', () => {
     for (const item of navItems) expect(item.label().length).toBeGreaterThan(0)
   })
+
+  it('lists each route once, so only one item can be the current page', () => {
+    const destinations = navItems.map((item) => item.to as string)
+    expect(new Set(destinations).size).toBe(destinations.length)
+  })
+
+  it('gives each item its own label, so links are told apart by name', () => {
+    const labels = navItems.map((item) => item.label())
+    expect(new Set(labels).size).toBe(labels.length)
+  })
 })
