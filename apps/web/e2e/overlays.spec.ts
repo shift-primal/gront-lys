@@ -7,6 +7,11 @@ async function open(page: Page) {
   await page.waitForLoadState('networkidle')
 }
 
+// Overlays fade in over 150ms; wait for that so focus and contrast are read from the settled state.
+async function settled(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+}
+
 // A click on the backdrop, away from the panel, is a click outside.
 async function clickOutside(page: Page) {
   await page.mouse.click(2, 2)
@@ -40,6 +45,8 @@ test('a dialog traps focus while it is open', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: 'Åpne dialog', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Slette utkastet?' })
+  await expect(dialog).toBeVisible()
+  await settled(page)
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab')
     const inside = await dialog.evaluate((el) =>
@@ -211,6 +218,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(
       page.getByRole('dialog', { name: 'Slette utkastet?' }),
     ).toBeVisible()
+    await settled(page)
     const dialogResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze()
@@ -219,6 +227,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await page.getByRole('button', { name: 'Handlinger' }).click()
     await expect(page.getByRole('menu')).toBeVisible()
+    await settled(page)
     const menuResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze()
