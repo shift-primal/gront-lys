@@ -37,12 +37,12 @@ export const contrastPairs: readonly ContrastPair[] = [
   { fg: 'danger', bg: 'bg', min: 4.5, use: 'error text on the page' },
   { fg: 'danger', bg: 'surface', min: 4.5, use: 'error text on a card' },
   { fg: 'info', bg: 'info-bg', min: 4.5, use: 'info badge' },
-  {
-    fg: 'primary',
-    bg: 'bg',
-    min: 4.5,
-    use: 'primary text and links on the page',
-  },
+  { fg: 'ok', bg: 'bg', min: 4.5, use: 'ok text and icons on the page' },
+  { fg: 'ok', bg: 'surface', min: 4.5, use: 'ok text and icons on a card' },
+  { fg: 'warning', bg: 'bg', min: 4.5, use: 'warning text on the page' },
+  { fg: 'warning', bg: 'surface', min: 4.5, use: 'warning text on a card' },
+  { fg: 'info', bg: 'bg', min: 4.5, use: 'info text on the page' },
+  { fg: 'info', bg: 'surface', min: 4.5, use: 'info text on a card' },
   {
     fg: 'text',
     bg: 'nav-current-bg',
@@ -64,5 +64,5 @@ export const contrastPairs: readonly ContrastPair[] = [
     min: 3,
     use: 'focus ring against its gap',
   },
-  { fg: 'primary', bg: 'surface', min: 3, use: 'brand icon on a card' },
+  { fg: 'ok', bg: 'surface', min: 3, use: 'checked radio ring and dot' },
 ]

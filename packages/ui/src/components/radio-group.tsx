@@ -71,9 +71,9 @@ export function Radio({
           onChange={() => group.onValueChange?.(value)}
           disabled={disabled ?? group.disabled}
           aria-invalid={field.invalid || undefined}
-          className="peer m-0 size-6 cursor-pointer appearance-none rounded-full border-2 border-border-control bg-surface checked:border-primary aria-invalid:border-danger disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled-bg"
+          className="peer m-0 size-6 cursor-pointer appearance-none rounded-full border-2 border-border-control bg-surface checked:border-ok aria-invalid:border-danger disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled-bg"
         />
-        <span className="pointer-events-none absolute top-1/2 left-1/2 hidden size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary peer-checked:block" />
+        <span className="pointer-events-none absolute top-1/2 left-1/2 hidden size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ok peer-checked:block" />
       </span>
       {label}
     </label>

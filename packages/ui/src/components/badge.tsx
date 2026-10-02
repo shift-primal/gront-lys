@@ -6,16 +6,16 @@ import { Icon } from './icon'
 export type BadgeTone = 'ok' | 'warning' | 'danger' | 'info' | 'neutral'
 
 const tones = {
-  ok: { icon: Check, className: 'border-ok bg-ok-bg text-ok' },
+  ok: { icon: Check, className: 'border-ok-bd bg-ok-bg text-ok' },
   warning: {
     icon: TriangleAlert,
-    className: 'border-warning bg-warning-bg text-warning',
+    className: 'border-warning-bd bg-warning-bg text-warning',
   },
   danger: {
     icon: CircleAlert,
-    className: 'border-danger bg-danger-bg text-danger',
+    className: 'border-danger-bd bg-danger-bg text-danger',
   },
-  info: { icon: Info, className: 'border-info bg-info-bg text-info' },
+  info: { icon: Info, className: 'border-info-bd bg-info-bg text-info' },
   neutral: {
     icon: Circle,
     className: 'border-border-control bg-surface text-text',

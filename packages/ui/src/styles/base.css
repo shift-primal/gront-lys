@@ -20,14 +20,18 @@
   --color-focus-offset: var(--c-focus-offset);
   --color-ok: var(--c-ok);
   --color-ok-bg: var(--c-ok-bg);
+  --color-ok-bd: var(--c-ok-bd);
   --color-warning: var(--c-warning);
   --color-warning-bg: var(--c-warning-bg);
+  --color-warning-bd: var(--c-warning-bd);
   --color-danger: var(--c-danger);
   --color-danger-bg: var(--c-danger-bg);
+  --color-danger-bd: var(--c-danger-bd);
   --color-danger-hover: var(--c-danger-hover);
   --color-on-danger: var(--c-on-danger);
   --color-info: var(--c-info);
   --color-info-bg: var(--c-info-bg);
+  --color-info-bd: var(--c-info-bd);
   --color-disabled-bg: var(--c-disabled-bg);
   --color-disabled-text: var(--c-disabled-text);
   --color-link: var(--c-link);

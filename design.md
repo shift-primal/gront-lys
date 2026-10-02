@@ -20,7 +20,7 @@ Plain bokmål. Short sentences. Say what the person can do, not what the system 
 
 ## Colour
 
-Colours come in pairs for light and dark, set on `:root`. The brand is a calm green. Green is also the "ok" status, so a status always carries an icon and a label.
+Colours come in pairs for light and dark, set on `:root`. The brand is teal green (`#4cbc9a`), with warm yellow (`#fec64f`) for warning and coral (`#fb6c58`) for danger. In light mode those three bright shades are fills and borders only (the `-bd` tokens); text and icons use darker shades (`--c-ok`, `--c-warning`, `--c-danger`) so they pass AA. Buttons on `--c-primary` use dark text (`--c-on-primary`) in both themes. Green is also the "ok" status, so a status always carries an icon and a label.
 
 | Role | Tokens |
 |---|---|
@@ -29,7 +29,7 @@ Colours come in pairs for light and dark, set on `:root`. The brand is a calm gr
 | Lines | `--c-border` for decoration, `--c-border-control` for inputs and anything that must be seen (3 to 1) |
 | Brand | `--c-primary`, `--c-primary-hover`, `--c-primary-active`, `--c-on-primary` |
 | Focus | `--c-focus`, `--c-focus-offset` |
-| Status | `--c-ok` and `--c-ok-bg`, `--c-warning` and `--c-warning-bg`, `--c-danger` and `--c-danger-bg`, `--c-info` and `--c-info-bg` |
+| Status | text `--c-ok`, `--c-warning`, `--c-danger`, `--c-info`; fill `--c-ok-bg` and the rest; border, bar and segment `--c-ok-bd`, `--c-warning-bd`, `--c-danger-bd`, `--c-info-bd` |
 | Danger button | `--c-danger`, `--c-danger-hover`, `--c-on-danger` |
 | Disabled | `--c-disabled-bg`, `--c-disabled-text` (exempt from contrast, still readable) |
 | Links | `--c-link`, `--c-link-visited` |
