@@ -6,6 +6,7 @@ export type UiStrings = {
   readonly required: string
   readonly close: string
   readonly loading: string
+  readonly notifications: string
   readonly edit: string
   readonly save: string
   readonly cancel: string

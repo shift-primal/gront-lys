@@ -1,15 +1,21 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
 import { Checkbox } from '@gront-lys/ui/checkbox'
+import { Dialog } from '@gront-lys/ui/dialog'
+import { Drawer } from '@gront-lys/ui/drawer'
 import { Field } from '@gront-lys/ui/field'
 import { Icon } from '@gront-lys/ui/icon'
 import { X } from '@gront-lys/ui/icons'
+import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@gront-lys/ui/menu'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Radio, RadioGroup } from '@gront-lys/ui/radio-group'
 import { Select } from '@gront-lys/ui/select'
 import { Switch } from '@gront-lys/ui/switch'
-import type { ReactNode } from 'react'
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@gront-lys/ui/tabs'
+import { toast } from '@gront-lys/ui/toast'
+import { type ReactNode, useState } from 'react'
 
 function Group({
   title,
@@ -23,6 +29,91 @@ function Group({
       <h2 className="text-xl">{title}</h2>
       {children}
     </section>
+  )
+}
+
+function Overlays() {
+  const [dialog, setDialog] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  return (
+    <>
+      <div className="flex flex-wrap gap-3">
+        <Button variant="secondary" onClick={() => setDialog(true)}>
+          {m.styleguide_dialog_open()}
+        </Button>
+        <Button variant="secondary" onClick={() => setDirty(true)}>
+          {m.styleguide_dialog_dirty_open()}
+        </Button>
+        <Button variant="secondary" onClick={() => setDrawer(true)}>
+          {m.styleguide_drawer_open()}
+        </Button>
+        <Menu>
+          <MenuTrigger>{m.styleguide_menu_button()}</MenuTrigger>
+          <MenuContent>
+            <MenuItem>{m.styleguide_menu_item_a()}</MenuItem>
+            <MenuItem>{m.styleguide_menu_item_b()}</MenuItem>
+            <MenuItem>{m.styleguide_menu_item_c()}</MenuItem>
+          </MenuContent>
+        </Menu>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            toast({
+              title: m.styleguide_toast_title(),
+              description: m.styleguide_toast_text(),
+            })
+          }
+        >
+          {m.styleguide_toast_button()}
+        </Button>
+      </div>
+      <Dialog
+        open={dialog}
+        onOpenChange={setDialog}
+        title={m.styleguide_dialog_title()}
+        description={m.styleguide_dialog_text()}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDialog(false)}>
+              {m.styleguide_button_secondary()}
+            </Button>
+            <Button variant="danger" onClick={() => setDialog(false)}>
+              {m.styleguide_dialog_confirm()}
+            </Button>
+          </>
+        }
+      />
+      <Dialog
+        open={dirty}
+        onOpenChange={setDirty}
+        title={m.styleguide_dialog_dirty_title()}
+        description={m.styleguide_dialog_dirty_text()}
+        holdsUnsavedInput
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDirty(false)}>
+              {m.styleguide_button_secondary()}
+            </Button>
+            <Button onClick={() => setDirty(false)}>
+              {m.styleguide_button_primary()}
+            </Button>
+          </>
+        }
+      >
+        <Field label={m.styleguide_dialog_dirty_field()}>
+          <Textarea name="remark" />
+        </Field>
+      </Dialog>
+      <Drawer
+        open={drawer}
+        onOpenChange={setDrawer}
+        title={m.styleguide_drawer_title()}
+        side="right"
+      >
+        <p>{m.styleguide_drawer_text()}</p>
+      </Drawer>
+    </>
   )
 }
 
@@ -136,6 +227,30 @@ export function Styleguide() {
               <Radio value="b" label={m.styleguide_field_role_b()} />
             </RadioGroup>
           </Field>
+        </div>
+      </Group>
+
+      <Group title={m.styleguide_overlays()}>
+        <Overlays />
+        <Tabs defaultValue="a">
+          <TabsList label={m.styleguide_tabs_label()}>
+            <TabsTab value="a">{m.styleguide_tab_a()}</TabsTab>
+            <TabsTab value="b">{m.styleguide_tab_b()}</TabsTab>
+            <TabsTab value="c">{m.styleguide_tab_c()}</TabsTab>
+          </TabsList>
+          <TabsPanel value="a">{m.styleguide_tab_panel_a()}</TabsPanel>
+          <TabsPanel value="b">{m.styleguide_tab_panel_b()}</TabsPanel>
+          <TabsPanel value="c">{m.styleguide_tab_panel_c()}</TabsPanel>
+        </Tabs>
+        <div className="flex flex-col gap-2">
+          <InlineStatus tone="ok">{m.styleguide_status_ok()}</InlineStatus>
+          <InlineStatus tone="info">{m.styleguide_status_info()}</InlineStatus>
+          <InlineStatus tone="warning">
+            {m.styleguide_status_warning()}
+          </InlineStatus>
+          <InlineStatus tone="danger">
+            {m.styleguide_status_danger()}
+          </InlineStatus>
         </div>
       </Group>
     </div>

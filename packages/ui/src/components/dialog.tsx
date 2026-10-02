@@ -1,0 +1,66 @@
+import { Dialog as BaseDialog } from '@base-ui/react/dialog'
+import type { ReactNode } from 'react'
+import { X } from '../icons'
+import { cn } from '../lib/cn'
+import { useUiStrings } from '../strings'
+import { buttonStyles } from './button'
+import { Icon } from './icon'
+
+// A modal dialog on Base UI: traps focus, Escape closes it, and focus returns to the control that opened it.
+// A click outside closes it unless `holdsUnsavedInput` is set (spec 0005, AC-5).
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  holdsUnsavedInput = false,
+  children,
+  footer,
+}: {
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly title: string
+  readonly description?: string
+  readonly holdsUnsavedInput?: boolean
+  readonly children?: ReactNode
+  readonly footer?: ReactNode
+}) {
+  const { close } = useUiStrings()
+  return (
+    <BaseDialog.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      disablePointerDismissal={holdsUnsavedInput}
+    >
+      <BaseDialog.Portal>
+        <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-backdrop transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <BaseDialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4">
+          <BaseDialog.Popup className="flex max-h-full w-full max-w-text flex-col gap-4 overflow-y-auto rounded-card border border-border bg-surface p-6 text-text shadow-dialog transition-opacity duration-150 focus-visible:outline-none data-ending-style:opacity-0 data-starting-style:opacity-0">
+            <div className="flex items-start justify-between gap-2">
+              <BaseDialog.Title className="text-xl font-semibold">
+                {title}
+              </BaseDialog.Title>
+              <BaseDialog.Close
+                aria-label={close}
+                className={buttonStyles({ variant: 'ghost', iconOnly: true })}
+              >
+                <Icon icon={X} />
+              </BaseDialog.Close>
+            </div>
+            {description ? (
+              <BaseDialog.Description className="text-text-muted">
+                {description}
+              </BaseDialog.Description>
+            ) : null}
+            {children}
+            {footer ? (
+              <div className={cn('flex flex-wrap justify-end gap-3')}>
+                {footer}
+              </div>
+            ) : null}
+          </BaseDialog.Popup>
+        </BaseDialog.Viewport>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
+  )
+}

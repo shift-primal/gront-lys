@@ -13,6 +13,7 @@ const strings: UiStrings = {
   required: 'REQ',
   close: 'CLOSE',
   loading: 'LOADING',
+  notifications: 'NOTIFICATIONS',
   edit: 'EDIT',
   save: 'SAVE',
   cancel: 'CANCEL',

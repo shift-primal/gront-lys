@@ -8,6 +8,7 @@ export function uiStrings(): UiStrings {
     required: m.ui_required(),
     close: m.ui_close(),
     loading: m.ui_loading(),
+    notifications: m.ui_notifications(),
     edit: m.ui_edit(),
     save: m.ui_save(),
     cancel: m.ui_cancel(),

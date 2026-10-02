@@ -63,7 +63,7 @@ The user picks Lys, Mørk or System. System follows the device. The choice is th
 
 ## Components
 
-Built so far. The rest arrive with their slice and are added here when they do.
+Built so far. The rest arrive with their slice and are added here when they do. The form controls (Field, Input, Textarea, Select, Checkbox, RadioGroup, Switch) are written up when the design system is finished.
 
 ### Button
 
@@ -78,6 +78,38 @@ When: the top of every page. It holds the one `h1` (with the id the `main` landm
 ### Icon
 
 When: any icon. A thin wrapper over Lucide, decorative by default (hidden from screen readers). Pass a label only when the icon stands alone. Import icons from `@gront-lys/ui/icons`, never from the icon library.
+
+### Dialog
+
+When: a decision or a short task that must be finished or cancelled before going on. Not for showing a result.
+Holds a title, an optional sentence, content, and buttons at the bottom (the safe choice first, the main one last). A dialog that holds unsaved input sets `holdsUnsavedInput`, so a click outside does not close it and lose the text.
+States: closed, open. Keyboard: Tab stays inside while it is open, Escape closes it, a click outside closes it (unless it holds unsaved input), and focus returns to the button that opened it.
+
+### Drawer
+
+When: a side panel for navigation on a phone, or a filter. Built on the same base as Dialog, anchored to the left or right edge.
+Keyboard: the same as Dialog. A click outside closes it. After a link inside it, focus goes to `main` instead.
+
+### Menu
+
+When: a short list of actions behind one button, or a choice between a few options (the theme menu).
+Keyboard: Enter or the arrow keys open it, the arrows move between items, Escape or a click outside closes it, and focus returns to the button.
+
+### Tabs
+
+When: a few views of the same thing, where only one is needed at a time. Not for steps in a process.
+The chosen tab has a thick line under it and heavier text, never colour alone. The tab list always has an accessible name.
+Keyboard: Tab reaches the list, the left and right arrows move between tabs, Enter or Space chooses the tab, and the next Tab goes to the panel.
+
+### InlineStatus
+
+When: the result of an action, shown next to what changed. Tones: `ok`, `info`, `warning`, `danger`. It always shows an icon and words.
+Success, info and warning are announced politely (`role="status"`); an error is announced at once (`role="alert"`). The container stays in the page and the message is put into it, so screen readers announce the change. An error is never shown only in a toast.
+
+### Toast
+
+When: only low importance or background results, such as "Utkast lagret automatisk". Call `toast({ title, description })`; one `ToastRegion` sits near the root.
+A toast stays at least 8 seconds, waits while it is hovered or focused, is announced politely, and has a close button. F6 moves focus to the toasts.
 
 ## Shell
 

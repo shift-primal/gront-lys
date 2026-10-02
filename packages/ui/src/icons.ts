@@ -4,10 +4,12 @@ export {
   ChevronDown,
   CircleAlert,
   House,
+  Info,
   Menu,
   Monitor,
   Moon,
   Sun,
   SunMoon,
+  TriangleAlert,
   X,
 } from 'lucide-react'

@@ -1,5 +1,6 @@
 import { m } from '@gront-lys/i18n/messages'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { ToastRegion } from '@gront-lys/ui/toast'
 import {
   createRootRoute,
   HeadContent,
@@ -45,9 +46,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 function RootLayout() {
   return (
     <UiStringsFromMessages>
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      <ToastRegion>
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      </ToastRegion>
     </UiStringsFromMessages>
   )
 }
