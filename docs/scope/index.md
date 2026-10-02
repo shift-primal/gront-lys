@@ -27,7 +27,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 3 | [Data model & tenancy](foundations.md) | Foundation | done |
 | 4 | [One case model](foundations.md) | Foundation | done |
 | 5 | [Permission model](foundations.md) | Foundation | done |
-| 6 | [Design system & UI foundation](foundations.md) | Foundation | in-progress |
+| 6 | [Design system & UI foundation](foundations.md) | Foundation | done |
 | 7 | [Sign in and sessions](access.md) | Slice 1 | planned |
 | 8 | [Core loop: first case through the inbox](inbox.md) | Slice 1 | planned |
 | 9 | [Transactional email](access.md) | Slice 2 | planned |
