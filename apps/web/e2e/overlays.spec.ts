@@ -4,6 +4,7 @@ import { expect, type Page, test } from '@playwright/test'
 async function open(page: Page) {
   await page.goto('/styleguide')
   await page.waitForFunction(() => !('$_TSR' in window))
+  await page.waitForLoadState('networkidle')
 }
 
 // A click on the backdrop, away from the panel, is a click outside.
