@@ -81,10 +81,19 @@ spec [0004](../specs/0004-permission-model/index.md) · code in `packages/core/s
 - [x] Review it (fresh model): `/check review permission model`, [findings](../reviews/2026-09-30-feat-permission-model.md)
 - [x] Document it: `/document permission model`
 
-### 6. Design system & UI foundation · needs a decision
+### 6. Design system & UI foundation · in-progress
 Visual language, layout, and base components for a calm, trustworthy tool: plain bokmål labels (no role codes or spec IDs in the UI), strings in one place, sections with one save each instead of giant pages, empty states that lead somewhere, and layouts that work on a phone.
 **Done when:** `design.md` covers type, colour, spacing, and components; base components meet WCAG 2.1 AA with full keyboard use (Escape and click outside close menus); every page works at 390px wide without clipping.
-- [ ] Design it (spec): `/architect design system & UI foundation`
+spec [0005](../specs/0005-design-system-ui-foundation/index.md) · code in `packages/ui/`, `apps/web/src/features/shell/`, `apps/web/e2e/`, `design.md`
+- [x] Design it (spec): `/architect design system & UI foundation`
+- [ ] Build it: `/develop design system & UI foundation`
+  - [ ] Thin thread: Tailwind v4, tokens, Public Sans, Button, minimal shell, theme cookie, Playwright and axe on `/` in CI (AC-1, AC-2, AC-3, AC-13, AC-14)
+  - [ ] Shell: sidebar and drawer, nav list, theme menu, focus on route change (AC-4, AC-5, AC-10)
+  - [ ] Form controls and fields (AC-5, AC-6, AC-11)
+  - [ ] Overlays and feedback: dialog, drawer, menu, tabs, toast (AC-5, AC-7, AC-12)
+  - [ ] Patterns: badge, card, table, empty state, section; then the full styleguide and `design.md` (AC-8, AC-9, AC-10, AC-11, AC-12, AC-13, AC-14)
+- [ ] Verify it: `/check verify design system & UI foundation`
+- [ ] Test it: `/test design system & UI foundation`
 
 ### 49. Secrets from Bitwarden Secrets Manager · done
 Move every secret out of the password manager and into Bitwarden Secrets Manager, read locally by Varlock through a machine account token in the login keyring, and pushed from there to GitHub Actions and Coolify. No master password prompt blocks hooks or scripts.
