@@ -18,7 +18,7 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/tenancy.ts` | `withSchool`, `withAccount`, `withSchoolJob`: the only code that sets the RLS context |
 | `src/platform.ts` | `createPlatformDb` (the `gront_lys_platform` role) and `listSchoolIds` for cron fan out |
 | `src/catalog.ts` | Catalog guard (`tablesWithoutRls`, `tablesAppMayDelete`, `catalogProblems`, plus the `case_event` grants and trigger), run against the real database by `tests/catalog.int.test.ts` |
-| `src/member.ts` | `memberColumns`: a core `MemberChange` as Drizzle columns, `undefined` turned into `null` |
+| `src/member.ts` | `memberColumns`: a core `MemberChange` as Drizzle columns, `undefined` turned into `null`; `lockLeaderContext`: locks the school row and reads the leader context, required before any change that involves a `faglig_leder` |
 | `src/schema/case.ts` | The case tables: `case_file`, `case_counter`, `case_event` (the append only timeline), `case_person`, `case_section` |
 | `src/cases.ts` | Case persistence: `createCaseRecord`, `updateCase`, `redactEvent` (each runs `can` before its first write), `readCase` (the only read for server functions, through `caseView`), `loadCase`, `loadAccessFacts`, `listCaseEvents`, `nextCaseNumber` (gapless per school and type) |
 | `src/schema/deputy.ts` | `deputy_area_assignment`: who holds each deputy area, with history |
@@ -43,7 +43,7 @@ pnpm db:seed        # dev data on an empty dev branch
 - Direct connection (`DATABASE_URL_UNPOOLED`) is only for Graphile Worker, the web LISTEN connection, migrations, the seed, and backups.
 - Writes others should see call `pg_notify('school_events', ...)` inside the same transaction, with ids and a kind only, never names or text.
 - Tenancy is shared tables plus Postgres RLS ([spec 0002](../../docs/specs/0002-data-model-tenancy/index.md)). RLS reads `app.user_id` and `app.school_id`, set transaction locally by the `src/tenancy.ts` helpers only; never use a session `SET`.
-- A closed school opens only for its active faglig leder, and `withSchool` then runs `set transaction read only`, so every write fails with `25006`. The app write policies do not check for closed schools, so no other path may set `app.school_id` for one.
+- A closed school opens only for its active faglig leder, and `withSchool` then runs `set transaction read only`, so every write fails with `25006`. The database refuses those writes on every path too: each school table carries restrictive `_app_open_*` policies calling `app_school_is_closed()` (migration 0008, the open school rule), and the catalog guard fails CI when a school table lacks them.
 - Three roles: `DATABASE_URL` is `gront_lys_app` (school work, under RLS), `DATABASE_URL_PLATFORM` is `gront_lys_platform` (admin area and school lists, never names), `DATABASE_URL_UNPOOLED` is the owner. Passwords and rotation: `docs/runbooks/database-roles.md`.
 - A new school owned table uses `schoolTable`, then a `drizzle-kit generate --custom` migration adds `FORCE ROW LEVEL SECURITY`, the grants and the `app_touch_row` trigger. The catalog guard fails CI when any piece is missing; a table without `school_id` that skips RLS must be listed in `tablesWithoutRls`.
 - `case_event` is append only: a trigger refuses every UPDATE that is not exactly a redaction, on every role, the owner included. No school table grants DELETE to the app role unless it is listed in `tablesAppMayDelete`.
