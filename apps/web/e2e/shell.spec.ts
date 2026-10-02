@@ -49,10 +49,16 @@ test.describe('on a phone', () => {
     expect(await axeViolations(page), 'axe with the drawer open').toEqual([])
     for (let i = 0; i < 6; i++) {
       await page.keyboard.press('Tab')
-      const inside = await page.evaluate(() =>
-        Boolean(document.activeElement?.closest('[role="dialog"]')),
-      )
-      expect(inside, 'focus stays in the drawer').toBe(true)
+      // A focus guard may hold focus for a moment before it sends focus back in.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() =>
+              Boolean(document.activeElement?.closest('[role="dialog"]')),
+            ),
+          { message: 'focus stays in the drawer' },
+        )
+        .toBe(true)
     }
     await page.keyboard.press('Escape')
     await expect(drawer).toBeHidden()
