@@ -92,8 +92,8 @@ spec [0005](../specs/0005-design-system-ui-foundation/index.md) · code in `pack
   - [x] Form controls and fields (AC-5, AC-6, AC-11)
   - [x] Overlays and feedback: dialog, drawer, menu, tabs, toast, inline status (AC-5, AC-7, AC-12)
   - [x] Patterns: badge, card, table, empty state, section; then the full styleguide and `design.md` (AC-8, AC-9, AC-10, AC-11, AC-12, AC-13, AC-14)
-- [ ] Verify it: `/check verify design system & UI foundation`
-- [ ] Test it: `/test design system & UI foundation`
+- [x] Verify it: `/check verify design system & UI foundation`
+- [x] Test it: `/test design system & UI foundation`
 
 ### 49. Secrets from Bitwarden Secrets Manager · done
 Move every secret out of the password manager and into Bitwarden Secrets Manager, read locally by Varlock through a machine account token in the login keyring, and pushed from there to GitHub Actions and Coolify. No master password prompt blocks hooks or scripts.
