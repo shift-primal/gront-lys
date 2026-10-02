@@ -14,6 +14,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@base-ui/react": "1.8.0",
     "@gront-lys/config": "workspace:*",
     "@gront-lys/core": "workspace:*",
     "@gront-lys/db": "workspace:*",

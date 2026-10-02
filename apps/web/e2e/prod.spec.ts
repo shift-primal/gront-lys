@@ -22,6 +22,20 @@ test('the production build still serves the home page', async ({ request }) => {
   expect(await res.text()).toContain('Velkommen til Grønt Lys')
 })
 
+// A CommonJS dep inlined by Vite keeps require('react') as a runtime require, which loads a second React
+// (or none in the Docker image) and every page answers 500. Fixed by making apps/web depend on @base-ui/react.
+test('the server bundle never requires React at runtime', () => {
+  const server = join(import.meta.dirname, '..', '.output', 'server')
+  const hits = filesUnder(server).filter(
+    (file) =>
+      file.endsWith('.mjs') &&
+      /__require\(["']react(?:-dom)?(?:\/[^"']*)?["']\)/.test(
+        readFileSync(file, 'utf8'),
+      ),
+  )
+  expect(hits).toEqual([])
+})
+
 test('the built output holds no styleguide marker', () => {
   const output = join(import.meta.dirname, '..', '.output')
   const hits = filesUnder(output).filter(
