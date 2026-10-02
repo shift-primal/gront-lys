@@ -1,0 +1,179 @@
+/*
+ * Every design value lives in this file, light and dark (spec 0005, AC-1).
+ * Colours are plain hex. Components use these through the Tailwind theme in base.css.
+ * The dark values appear twice (device setting, and the chosen theme); a test keeps both blocks equal.
+ *
+ * Palette 2026-10: primary #4cbc9a, warning #fec64f, danger #fb6c58.
+ * In light mode those three are fills and borders (the -bd tokens). Text uses darker shades so it passes WCAG AA.
+ */
+
+:root {
+  /* Colour: light */
+  --c-bg: #f6f7f5;
+  --c-surface: #ffffff;
+  --c-text: #17201d;
+  --c-text-muted: #55605b;
+  --c-border: #e3e7e4;
+  --c-border-control: #7a8580;
+  --c-primary: #4cbc9a;
+  --c-primary-hover: #3fa886;
+  --c-primary-active: #36967a;
+  --c-on-primary: #08261d;
+  --c-focus: #2f6db5;
+  --c-focus-offset: #f6f7f5;
+  --c-ok: #1f7a60;
+  --c-ok-bg: #ecf8f3;
+  --c-ok-bd: #4cbc9a;
+  --c-warning: #8a5a00;
+  --c-warning-bg: #fff6e0;
+  --c-warning-bd: #fec64f;
+  --c-danger: #b4321f;
+  --c-danger-bg: #fff0ed;
+  --c-danger-bd: #fb6c58;
+  --c-danger-hover: #9c2a19;
+  --c-on-danger: #ffffff;
+  --c-info: #2f6db5;
+  --c-info-bg: #eef5fc;
+  --c-info-bd: #8fb8e6;
+  --c-disabled-bg: #e3e7e4;
+  --c-disabled-text: #7a8580;
+  --c-link: #2f6db5;
+  --c-link-visited: #6a4bb0;
+  --c-backdrop: #0f1a1699;
+  --c-nav-current-bg: #e3f5ee;
+
+  /* Type */
+  --font-body: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.5rem;
+  --fs-3xl: 1.875rem;
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --leading-body: 1.5;
+  --leading-heading: 1.25;
+
+  /* Spacing: Tailwind's 4px step, the page gutter, and the content widths */
+  --space-unit: 0.25rem;
+  --gutter: 1rem;
+  --width-page: 72rem;
+  --width-text: 40rem;
+  --size-sidebar: 16rem;
+  --size-topbar: 3.5rem;
+
+  /* Controls: 44px high on a phone, 36px from 768px */
+  --control-h: 2.75rem;
+
+  /* Radius, shadow, motion */
+  --r-control: 6px;
+  --r-card: 10px;
+  --sh-popover: 0 4px 12px #0f1a1626;
+  --sh-dialog: 0 12px 32px #0f1a1640;
+  --motion-duration: 150ms;
+  --motion-ease: ease;
+
+  /* Focus ring */
+  --focus-width: 2px;
+  --focus-gap: 2px;
+
+  color-scheme: light dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --gutter: 1.5rem;
+    --control-h: 2.25rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --gutter: 2rem;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --c-bg: #0e1412;
+    --c-surface: #18201d;
+    --c-text: #f2f5f3;
+    --c-text-muted: #a3aea9;
+    --c-border: #2a3430;
+    --c-border-control: #8e9a95;
+    --c-primary: #4cbc9a;
+    --c-primary-hover: #6fcdb0;
+    --c-primary-active: #94dcc5;
+    --c-on-primary: #08261d;
+    --c-focus: #8cb8ec;
+    --c-focus-offset: #0e1412;
+    --c-ok: #6fd3b1;
+    --c-ok-bg: #0f2a22;
+    --c-ok-bd: #4cbc9a;
+    --c-warning: #fec64f;
+    --c-warning-bg: #2a2210;
+    --c-warning-bd: #fec64f;
+    --c-danger: #fb6c58;
+    --c-danger-bg: #2c1411;
+    --c-danger-bd: #fb6c58;
+    --c-danger-hover: #fc8b7b;
+    --c-on-danger: #2c0d08;
+    --c-info: #8cb8ec;
+    --c-info-bg: #12202f;
+    --c-info-bd: #5d8fc9;
+    --c-disabled-bg: #2a3430;
+    --c-disabled-text: #7a8580;
+    --c-link: #8cb8ec;
+    --c-link-visited: #c3b0f0;
+    --c-backdrop: #000000b3;
+    --c-nav-current-bg: #173a30;
+    --sh-popover: 0 4px 12px #00000099;
+    --sh-dialog: 0 12px 32px #000000b3;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --c-bg: #0e1412;
+  --c-surface: #18201d;
+  --c-text: #f2f5f3;
+  --c-text-muted: #a3aea9;
+  --c-border: #2a3430;
+  --c-border-control: #8e9a95;
+  --c-primary: #4cbc9a;
+  --c-primary-hover: #6fcdb0;
+  --c-primary-active: #94dcc5;
+  --c-on-primary: #08261d;
+  --c-focus: #8cb8ec;
+  --c-focus-offset: #0e1412;
+  --c-ok: #6fd3b1;
+  --c-ok-bg: #0f2a22;
+  --c-ok-bd: #4cbc9a;
+  --c-warning: #fec64f;
+  --c-warning-bg: #2a2210;
+  --c-warning-bd: #fec64f;
+  --c-danger: #fb6c58;
+  --c-danger-bg: #2c1411;
+  --c-danger-bd: #fb6c58;
+  --c-danger-hover: #fc8b7b;
+  --c-on-danger: #2c0d08;
+  --c-info: #8cb8ec;
+  --c-info-bg: #12202f;
+  --c-info-bd: #5d8fc9;
+  --c-disabled-bg: #2a3430;
+  --c-disabled-text: #7a8580;
+  --c-link: #8cb8ec;
+  --c-link-visited: #c3b0f0;
+  --c-backdrop: #000000b3;
+  --c-nav-current-bg: #173a30;
+  --sh-popover: 0 4px 12px #00000099;
+  --sh-dialog: 0 12px 32px #000000b3;
+}

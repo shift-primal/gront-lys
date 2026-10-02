@@ -14,13 +14,15 @@ The token values live in `packages/ui/src/styles/tokens.css`. This file holds th
 - Every control works with the keyboard, shows a visible focus ring, and is at least 44px high on a phone.
 - Every page works at 390px wide with no sideways scroll.
 
+The target design for the screens is the 2026-10 handoff in [docs/design/handoff](docs/design/handoff/README.md). [docs/design/screens.md](docs/design/screens.md) maps each screen to its route, its components and the scope feature it waits on.
+
 ## Voice
 
 Plain bokmål. Short sentences. Say what the person can do, not what the system is. No role codes, no spec IDs, no internal names in the UI. Every UI string is a Paraglide message in `packages/i18n/messages/nb.json`; components in `packages/ui` hold no text of their own and take it from props or from the `UiStrings` context.
 
 ## Colour
 
-Colours come in pairs for light and dark, set on `:root`. The brand is a calm green. Green is also the "ok" status, so a status always carries an icon and a label.
+Colours come in pairs for light and dark, set on `:root`. The brand is teal green (`#4cbc9a`), with warm yellow (`#fec64f`) for warning and coral (`#fb6c58`) for danger. In light mode those three bright shades are fills and borders only (the `-bd` tokens); text and icons use darker shades (`--c-ok`, `--c-warning`, `--c-danger`) so they pass AA. Buttons on `--c-primary` use dark text (`--c-on-primary`) in both themes. Green is also the "ok" status, so a status always carries an icon and a label.
 
 | Role | Tokens |
 |---|---|
@@ -29,7 +31,7 @@ Colours come in pairs for light and dark, set on `:root`. The brand is a calm gr
 | Lines | `--c-border` for decoration, `--c-border-control` for inputs and anything that must be seen (3 to 1) |
 | Brand | `--c-primary`, `--c-primary-hover`, `--c-primary-active`, `--c-on-primary` |
 | Focus | `--c-focus`, `--c-focus-offset` |
-| Status | `--c-ok` and `--c-ok-bg`, `--c-warning` and `--c-warning-bg`, `--c-danger` and `--c-danger-bg`, `--c-info` and `--c-info-bg` |
+| Status | text `--c-ok`, `--c-warning`, `--c-danger`, `--c-info`; fill `--c-ok-bg` and the rest; border, bar and segment `--c-ok-bd`, `--c-warning-bd`, `--c-danger-bd`, `--c-info-bd` |
 | Danger button | `--c-danger`, `--c-danger-hover`, `--c-on-danger` |
 | Disabled | `--c-disabled-bg`, `--c-disabled-text` (exempt from contrast, still readable) |
 | Links | `--c-link`, `--c-link-visited` |
@@ -159,6 +161,46 @@ States: reading, editing, saving, saved ("Lagret", stays until the next edit beg
 Focus: Rediger moves focus to the first field; Lagre and Avbryt move it back to Rediger.
 Leaving the page with unsaved input asks first. In `apps/web` use `EditableSection`, which is `Section` plus that check, so a feature cannot forget it. The edit view must not hold its own `form`; Section wraps it in one, so Enter in a field saves.
 
+### ToggleChip
+
+When: filtering a list by status (Alle, Forfalt, Snart frist, …). A pill shaped toggle button with `aria-pressed` and an optional count. Pressed shows a check icon, `border-primary`, weight 600 and the nav tint, so the state is never colour alone. Hide a chip whose count is 0, except Alle.
+
+### StatTile
+
+When: a count that opens the list behind it (Oversikt). One button card: the tone icon and label in the tone's text colour, the number (36px bold, tabular), and a sub line. Grid them with `repeat(auto-fit, minmax(150px, 1fr))`, two columns on a phone.
+
+### IconTile
+
+When: a square behind an icon. 36px plain (`bg-bg`, radius 8) for the kind of a case in a list; 56px in the tone's fill, bright border and text shade (radius 12) for the overall status. Decorative; the words beside it carry the meaning.
+
+### ProgressBar and Segments
+
+`ProgressBar`: how much is done (the årsplan, a quarter). A named `progressbar` with its numbers; an 8px or 10px track in `bg-border`, filled with `bg-primary`. `Segments`: equal steps, some used (the four days to report a TEA deviation), filled with the tone's bright shade. Segments are hidden from screen readers, so the words next to them must say the same.
+
+### Avatar
+
+Initials in a circle on `bg-nav-current-bg`: 32px in tables, 34px in the top bar, 56px on a person's page. Decorative; the name always sits next to it. `initialsOf(name)` takes the first letters of the first and last word.
+
+### Timeline
+
+The history of a case: an ordered list, a 10px ring dot, a muted "{when} · {who}" line, and what happened.
+
+### DescriptionList
+
+Facts as label and value pairs (Ansvarlig, Frist, Sak, Type), stacked so they fit a side column and a phone.
+
+### RadioGroup cards
+
+`RadioGroup variant="cards"` with `Radio description`: each choice is a bordered card with a title and a line under it, two side by side from 768px. The chosen card gets `border-primary` and the nav tint as well as the filled radio.
+
+### StatusBadge (apps/web)
+
+`features/status/status-badge.tsx` holds the one word per tone: I orden, Snart frist, Forfalt, Venter på deg, Planlagt. Pass a more precise word as children when a screen has one ("Forfalt for 17 dager").
+
+### Tooltip
+
+A short label on hover and on keyboard focus, for icon only controls such as the collapsed sidebar. The control keeps its own accessible name; the tooltip repeats it for sighted users and is hidden from screen readers. Never put information only in a tooltip.
+
 ### VisuallyHidden
 
 When: text for screen readers that has no place on screen. Use it rarely; most things should be visible.
@@ -166,6 +208,10 @@ When: text for screen readers that has no place on screen. Use it rarely; most t
 ## Shell
 
 The `AppShell` in `apps/web/src/features/shell` holds the skip link ("Hopp til innhold"), the header, and `main` with `tabIndex={-1}` so focus can land there after a route change. Every page has one `h1`, one `header`, one `main`.
+
+- **Desktop (from 1024px):** a left sidebar (`w-sidebar`, 256px) with the brand row (the teal mark and "Grønt Lys"), the nav (40px rows, 15px text, the current item on `bg-nav-current-bg` in weight 600), and "Skjul menyen" at the bottom. Collapsed it is 72px, icons only; each link keeps its name for screen readers and shows a tooltip on hover and keyboard focus. The choice is kept in `localStorage`. The top bar (56px, the one `header`) holds the theme menu on the right.
+- **Phone (below 1024px):** the top bar shows the mark and the page title. A bottom tab bar ("Snarveier") holds the first four nav items and "Meny", which opens the whole menu as a bottom sheet with 48px rows and the line about tracking cookies. Pages keep clear of the tab bar (`pb-tabbar`), and toasts sit above it (`bottom-toast`).
+- **Nav:** `nav.ts` is the one list, with the roles that see each item. An item is added only when its route exists. Until sign in exists the shell shows the faglig leder's menu (`shellRole`).
 
 ## Styleguide
 

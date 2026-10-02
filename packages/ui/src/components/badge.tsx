@@ -6,21 +6,30 @@ import { Icon } from './icon'
 export type BadgeTone = 'ok' | 'warning' | 'danger' | 'info' | 'neutral'
 
 const tones = {
-  ok: { icon: Check, className: 'border-ok bg-ok-bg text-ok' },
+  ok: { icon: Check, className: 'border-ok-bd bg-ok-bg text-ok' },
   warning: {
     icon: TriangleAlert,
-    className: 'border-warning bg-warning-bg text-warning',
+    className: 'border-warning-bd bg-warning-bg text-warning',
   },
   danger: {
     icon: CircleAlert,
-    className: 'border-danger bg-danger-bg text-danger',
+    className: 'border-danger-bd bg-danger-bg text-danger',
   },
-  info: { icon: Info, className: 'border-info bg-info-bg text-info' },
+  info: { icon: Info, className: 'border-info-bd bg-info-bg text-info' },
   neutral: {
     icon: Circle,
     className: 'border-border-control bg-surface text-text',
   },
 } as const
+
+// The icon for each tone, for anything else that shows a status (a stat tile, a group heading, an icon tile).
+export const toneIcons = {
+  ok: Check,
+  warning: TriangleAlert,
+  danger: CircleAlert,
+  info: Info,
+  neutral: Circle,
+} as const satisfies Record<BadgeTone, unknown>
 
 // A short status label (spec 0005, AC-9). It always shows an icon and words, never colour alone.
 // The tone is chosen by the caller from a domain status; Badge knows nothing about statuses.

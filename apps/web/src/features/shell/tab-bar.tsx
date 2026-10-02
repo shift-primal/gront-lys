@@ -1,0 +1,44 @@
+import { m } from '@gront-lys/i18n/messages'
+import { Icon } from '@gront-lys/ui/icon'
+import { Menu } from '@gront-lys/ui/icons'
+import { Link } from '@tanstack/react-router'
+import { navFor, shellRole } from './nav'
+
+const TABS = 4
+
+const tabStyles =
+  'group flex min-h-14 w-full cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium text-text-muted no-underline visited:text-text-muted aria-[current=page]:font-semibold aria-[current=page]:text-text'
+const pillStyles =
+  'flex h-7.5 w-13 items-center justify-center rounded-full group-aria-[current=page]:bg-nav-current-bg group-hover:bg-nav-current-bg'
+
+// The phone tab bar below 1024px: the first four nav items, then Meny, which opens the whole menu as a bottom sheet.
+export function TabBar({ onOpenMenu }: { readonly onOpenMenu: () => void }) {
+  const items = navFor(shellRole).slice(0, TABS)
+  return (
+    <nav
+      aria-label={m.nav_tabs_label()}
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface lg:hidden"
+    >
+      <ul className="flex">
+        {items.map((item) => (
+          <li key={item.to} className="flex-1">
+            <Link to={item.to} className={tabStyles}>
+              <span className={pillStyles}>
+                <Icon icon={item.icon} />
+              </span>
+              {item.label()}
+            </Link>
+          </li>
+        ))}
+        <li className="flex-1">
+          <button type="button" onClick={onOpenMenu} className={tabStyles}>
+            <span className={pillStyles}>
+              <Icon icon={Menu} />
+            </span>
+            {m.nav_menu_tab()}
+          </button>
+        </li>
+      </ul>
+    </nav>
+  )
+}

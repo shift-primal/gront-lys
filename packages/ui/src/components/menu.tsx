@@ -8,17 +8,32 @@ import { Icon } from './icon'
 // A menu on Base UI: arrow keys move, Escape and a click outside close it, focus returns to the trigger (spec 0005, AC-5).
 export const Menu = BaseMenu.Root
 
-export function MenuTrigger({
-  variant = 'secondary',
-  className,
-  ...props
-}: Omit<ComponentProps<typeof BaseMenu.Trigger>, 'className'> & {
+type TriggerBase = Omit<
+  ComponentProps<typeof BaseMenu.Trigger>,
+  'className' | 'aria-label'
+> & {
   readonly variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
   readonly className?: string
-}) {
+}
+
+// An icon only trigger has no visible text, so TypeScript asks for its accessible name, as Button does.
+export function MenuTrigger({
+  variant = 'secondary',
+  iconOnly,
+  className,
+  ...props
+}:
+  | (TriggerBase & {
+      readonly iconOnly?: false
+      readonly 'aria-label'?: string
+    })
+  | (TriggerBase & {
+      readonly iconOnly: true
+      readonly 'aria-label': string
+    })) {
   return (
     <BaseMenu.Trigger
-      className={cn(buttonStyles({ variant }), className)}
+      className={cn(buttonStyles({ variant, iconOnly }), className)}
       {...props}
     />
   )

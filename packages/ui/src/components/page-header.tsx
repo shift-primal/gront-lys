@@ -15,7 +15,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="max-w-text">
-        <h1 id={PAGE_TITLE_ID} className="text-2xl md:text-3xl">
+        <h1 id={PAGE_TITLE_ID} className="text-h1 font-bold tracking-heading">
           {title}
         </h1>
         {lead ? <p className="mt-2 text-text-muted">{lead}</p> : null}

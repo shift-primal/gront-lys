@@ -12,7 +12,8 @@
       "!**/routeTree.gen.ts",
       "!packages/i18n/project.inlang",
       "!packages/db/migrations/meta",
-      "!.claude"
+      "!.claude",
+      "!docs/design/handoff"
     ]
   },
   "formatter": {

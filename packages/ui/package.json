@@ -8,6 +8,7 @@
     "./strings": "./src/strings.tsx",
     "./contrast-pairs": "./src/styles/contrast-pairs.ts",
     "./icons": "./src/icons.ts",
+    "./cn": "./src/lib/cn.ts",
     "./*": "./src/components/*.tsx"
   },
   "scripts": {

@@ -2,38 +2,48 @@
  * Every design value lives in this file, light and dark (spec 0005, AC-1).
  * Colours are plain hex. Components use these through the Tailwind theme in base.css.
  * The dark values appear twice (device setting, and the chosen theme); a test keeps both blocks equal.
+ *
+ * Palette 2026-10: primary #4cbc9a, warning #fec64f, danger #fb6c58.
+ * In light mode those three are fills and borders (the -bd tokens). Text uses darker shades so it passes WCAG AA.
  */
 
 :root {
   /* Colour: light */
-  --c-bg: #fafaf9;
+  --c-bg: #f6f7f5;
   --c-surface: #ffffff;
-  --c-text: #1c1917;
-  --c-text-muted: #57534e;
-  --c-border: #e7e5e4;
-  --c-border-control: #78716c;
-  --c-primary: #15803d;
-  --c-primary-hover: #166534;
-  --c-primary-active: #14532d;
-  --c-on-primary: #ffffff;
-  --c-focus: #1d4ed8;
-  --c-focus-offset: #fafaf9;
-  --c-ok: #15803d;
-  --c-ok-bg: #f0fdf4;
-  --c-warning: #92400e;
-  --c-warning-bg: #fffbeb;
-  --c-danger: #b91c1c;
-  --c-danger-bg: #fef2f2;
-  --c-danger-hover: #991b1b;
+  --c-text: #17201d;
+  --c-text-muted: #55605b;
+  --c-border: #e3e7e4;
+  --c-border-control: #7a8580;
+  --c-primary: #4cbc9a;
+  --c-primary-hover: #3fa886;
+  /* #36967a from the handoff is 4.44:1 under dark text; this is the nearest shade that passes AA. */
+  --c-primary-active: #399e80;
+  --c-on-primary: #08261d;
+  --c-focus: #2f6db5;
+  --c-focus-offset: #f6f7f5;
+  --c-ok: #1f7a60;
+  --c-ok-bg: #ecf8f3;
+  --c-ok-bd: #4cbc9a;
+  --c-warning: #8a5a00;
+  --c-warning-bg: #fff6e0;
+  --c-warning-bd: #fec64f;
+  --c-danger: #b4321f;
+  --c-danger-bg: #fff0ed;
+  --c-danger-bd: #fb6c58;
+  --c-danger-hover: #9c2a19;
   --c-on-danger: #ffffff;
-  --c-info: #1d4ed8;
-  --c-info-bg: #eff6ff;
-  --c-disabled-bg: #e7e5e4;
-  --c-disabled-text: #78716c;
-  --c-link: #1d4ed8;
-  --c-link-visited: #6d28d9;
-  --c-backdrop: #0c0a0999;
-  --c-nav-current-bg: #dcfce7;
+  --c-info: #2f6db5;
+  --c-info-bg: #eef5fc;
+  --c-info-bd: #8fb8e6;
+  --c-disabled-bg: #e3e7e4;
+  --c-disabled-text: #7a8580;
+  --c-link: #2f6db5;
+  --c-link-visited: #6a4bb0;
+  --c-backdrop: #0f1a1699;
+  --c-nav-current-bg: #e3f5ee;
+  /* The dot in the brand mark: white on teal in both themes. */
+  --c-mark: #ffffff;
 
   /* Type */
   --font-body: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
@@ -44,6 +54,14 @@
   --fs-xl: 1.25rem;
   --fs-2xl: 1.5rem;
   --fs-3xl: 1.875rem;
+  /* Shell only: nav labels and the phone top bar title. */
+  --fs-nav: 0.9375rem;
+  --fs-topbar: 1.0625rem;
+  /* Page titles: 26px on a phone, 30px from 768px. */
+  --fs-h1: 1.625rem;
+  /* The big number on a stat tile. */
+  --fs-stat: 2.25rem;
+  --ls-heading: -0.01em;
   --fw-normal: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
@@ -58,6 +76,11 @@
   --width-text: 40rem;
   --size-sidebar: 16rem;
   --size-topbar: 3.5rem;
+  --size-sidebar-collapsed: 4.5rem;
+  --size-sheet-max: 85dvh;
+  /* The phone tab bar; pages and toasts keep clear of it below 1024px. */
+  --size-tabbar: 4.5rem;
+  --toast-offset: calc(var(--size-tabbar) + 1rem);
 
   /* Controls: 44px high on a phone, 36px from 768px */
   --control-h: 2.75rem;
@@ -65,8 +88,11 @@
   /* Radius, shadow, motion */
   --r-control: 6px;
   --r-card: 10px;
-  --sh-popover: 0 4px 12px #0c0a0933;
-  --sh-dialog: 0 12px 32px #0c0a0940;
+  --r-icon: 8px;
+  --r-tile: 12px;
+  --r-sheet: 16px;
+  --sh-popover: 0 4px 12px #0f1a1626;
+  --sh-dialog: 0 12px 32px #0f1a1640;
   --motion-duration: 150ms;
   --motion-ease: ease;
 
@@ -85,45 +111,53 @@
   :root {
     --gutter: 1.5rem;
     --control-h: 2.25rem;
+    --fs-h1: 1.875rem;
   }
 }
 
 @media (min-width: 64rem) {
   :root {
     --gutter: 2rem;
+    --size-tabbar: 0rem;
+    --toast-offset: 1rem;
   }
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --c-bg: #0c0a09;
-    --c-surface: #1c1917;
-    --c-text: #fafaf9;
-    --c-text-muted: #a8a29e;
-    --c-border: #292524;
-    --c-border-control: #a8a29e;
-    --c-primary: #4ade80;
-    --c-primary-hover: #86efac;
-    --c-primary-active: #bbf7d0;
-    --c-on-primary: #052e16;
-    --c-focus: #93c5fd;
-    --c-focus-offset: #0c0a09;
-    --c-ok: #86efac;
-    --c-ok-bg: #052e16;
-    --c-warning: #fcd34d;
-    --c-warning-bg: #2a1a05;
-    --c-danger: #fca5a5;
-    --c-danger-bg: #2a0a0a;
-    --c-danger-hover: #fecaca;
-    --c-on-danger: #2a0a0a;
-    --c-info: #93c5fd;
-    --c-info-bg: #0a1a33;
-    --c-disabled-bg: #292524;
-    --c-disabled-text: #78716c;
-    --c-link: #93c5fd;
-    --c-link-visited: #c4b5fd;
+    --c-bg: #0e1412;
+    --c-surface: #18201d;
+    --c-text: #f2f5f3;
+    --c-text-muted: #a3aea9;
+    --c-border: #2a3430;
+    --c-border-control: #8e9a95;
+    --c-primary: #4cbc9a;
+    --c-primary-hover: #6fcdb0;
+    --c-primary-active: #94dcc5;
+    --c-on-primary: #08261d;
+    --c-focus: #8cb8ec;
+    --c-focus-offset: #0e1412;
+    --c-ok: #6fd3b1;
+    --c-ok-bg: #0f2a22;
+    --c-ok-bd: #4cbc9a;
+    --c-warning: #fec64f;
+    --c-warning-bg: #2a2210;
+    --c-warning-bd: #fec64f;
+    --c-danger: #fb6c58;
+    --c-danger-bg: #2c1411;
+    --c-danger-bd: #fb6c58;
+    --c-danger-hover: #fc8b7b;
+    --c-on-danger: #2c0d08;
+    --c-info: #8cb8ec;
+    --c-info-bg: #12202f;
+    --c-info-bd: #5d8fc9;
+    --c-disabled-bg: #2a3430;
+    --c-disabled-text: #7a8580;
+    --c-link: #8cb8ec;
+    --c-link-visited: #c3b0f0;
     --c-backdrop: #000000b3;
-    --c-nav-current-bg: #14532d;
+    --c-nav-current-bg: #173a30;
+    --c-mark: #ffffff;
     --sh-popover: 0 4px 12px #00000099;
     --sh-dialog: 0 12px 32px #000000b3;
   }
@@ -131,34 +165,39 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --c-bg: #0c0a09;
-  --c-surface: #1c1917;
-  --c-text: #fafaf9;
-  --c-text-muted: #a8a29e;
-  --c-border: #292524;
-  --c-border-control: #a8a29e;
-  --c-primary: #4ade80;
-  --c-primary-hover: #86efac;
-  --c-primary-active: #bbf7d0;
-  --c-on-primary: #052e16;
-  --c-focus: #93c5fd;
-  --c-focus-offset: #0c0a09;
-  --c-ok: #86efac;
-  --c-ok-bg: #052e16;
-  --c-warning: #fcd34d;
-  --c-warning-bg: #2a1a05;
-  --c-danger: #fca5a5;
-  --c-danger-bg: #2a0a0a;
-  --c-danger-hover: #fecaca;
-  --c-on-danger: #2a0a0a;
-  --c-info: #93c5fd;
-  --c-info-bg: #0a1a33;
-  --c-disabled-bg: #292524;
-  --c-disabled-text: #78716c;
-  --c-link: #93c5fd;
-  --c-link-visited: #c4b5fd;
+  --c-bg: #0e1412;
+  --c-surface: #18201d;
+  --c-text: #f2f5f3;
+  --c-text-muted: #a3aea9;
+  --c-border: #2a3430;
+  --c-border-control: #8e9a95;
+  --c-primary: #4cbc9a;
+  --c-primary-hover: #6fcdb0;
+  --c-primary-active: #94dcc5;
+  --c-on-primary: #08261d;
+  --c-focus: #8cb8ec;
+  --c-focus-offset: #0e1412;
+  --c-ok: #6fd3b1;
+  --c-ok-bg: #0f2a22;
+  --c-ok-bd: #4cbc9a;
+  --c-warning: #fec64f;
+  --c-warning-bg: #2a2210;
+  --c-warning-bd: #fec64f;
+  --c-danger: #fb6c58;
+  --c-danger-bg: #2c1411;
+  --c-danger-bd: #fb6c58;
+  --c-danger-hover: #fc8b7b;
+  --c-on-danger: #2c0d08;
+  --c-info: #8cb8ec;
+  --c-info-bg: #12202f;
+  --c-info-bd: #5d8fc9;
+  --c-disabled-bg: #2a3430;
+  --c-disabled-text: #7a8580;
+  --c-link: #8cb8ec;
+  --c-link-visited: #c3b0f0;
   --c-backdrop: #000000b3;
-  --c-nav-current-bg: #14532d;
+  --c-nav-current-bg: #173a30;
+  --c-mark: #ffffff;
   --sh-popover: 0 4px 12px #00000099;
   --sh-dialog: 0 12px 32px #000000b3;
 }

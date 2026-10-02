@@ -28,23 +28,17 @@ import {
 } from '@gront-lys/ui/table'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@gront-lys/ui/tabs'
 import { toast } from '@gront-lys/ui/toast'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { EditableSection } from '#/features/shell/editable-section'
-
-function Group({
-  title,
-  children,
-}: {
-  readonly title: string
-  readonly children: ReactNode
-}) {
-  return (
-    <section className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6">
-      <h2 className="text-xl">{title}</h2>
-      {children}
-    </section>
-  )
-}
+import {
+  ColoursGroup,
+  IconsGroup,
+  ScreenPatternsGroup,
+  StatusGroup,
+  SurfacesGroup,
+  TypeGroup,
+} from './design-groups'
+import { Group } from './group'
 
 function Overlays() {
   const [dialog, setDialog] = useState(false)
@@ -219,6 +213,10 @@ export function Styleguide() {
   return (
     <div data-styleguide className="flex flex-col gap-8">
       <PageHeader title={m.styleguide_title()} lead={m.styleguide_lead()} />
+      <ColoursGroup />
+      <StatusGroup />
+      <TypeGroup />
+      <SurfacesGroup />
       <Group title={m.styleguide_buttons()}>
         <div className="flex flex-wrap gap-3">
           <Button>{m.styleguide_button_primary()}</Button>
@@ -417,6 +415,8 @@ export function Styleguide() {
         <Skeleton className="h-12" />
         <SectionDemo />
       </Group>
+      <ScreenPatternsGroup />
+      <IconsGroup />
     </div>
   )
 }
