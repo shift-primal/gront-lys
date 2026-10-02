@@ -1,13 +1,4 @@
-* {
-  box-sizing: border-box;
-}
+@import '@gront-lys/ui/base.css';
 
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
-}
-
-main {
-  width: min(42rem, calc(100% - 2rem));
-  margin: 4rem auto;
-}
+/* Tailwind does not look inside linked packages, so point it at the components. */
+@source '../../../packages/ui/src';

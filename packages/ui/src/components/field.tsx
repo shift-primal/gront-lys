@@ -1,0 +1,139 @@
+import { createContext, type ReactNode, useContext, useId } from 'react'
+import { CircleAlert } from '../icons'
+import { cn } from '../lib/cn'
+import { useUiStrings } from '../strings'
+import { Icon } from './icon'
+
+type FieldState = {
+  readonly controlId: string
+  readonly describedBy: string | undefined
+  readonly invalid: boolean
+  readonly required: boolean
+  readonly disabled: boolean
+}
+
+const FieldContext = createContext<FieldState | undefined>(undefined)
+
+// What a control reads from the Field around it: its id, the linked hint and error, and its state.
+export function useField(): FieldState {
+  const field = useContext(FieldContext)
+  if (!field) throw new Error('A form control must sit inside a Field')
+  return field
+}
+
+type FieldLayout = 'stacked' | 'inline' | 'group'
+
+// Every control sits in a Field with a visible label (spec 0005, AC-6). Hint and error are linked with
+// aria-describedby; an error starts with an icon and the words of the error, never colour alone.
+// `stacked`: label above (input, textarea, select). `inline`: label after the control (checkbox, switch).
+// `group`: a fieldset with a legend (radio group).
+export function Field({
+  label,
+  hint,
+  error,
+  required = false,
+  disabled = false,
+  layout = 'stacked',
+  className,
+  children,
+}: {
+  readonly label: string
+  readonly hint?: string
+  readonly error?: string
+  readonly required?: boolean
+  readonly disabled?: boolean
+  readonly layout?: FieldLayout
+  readonly className?: string
+  readonly children: ReactNode
+}) {
+  const { required: requiredText } = useUiStrings()
+  const id = useId()
+  const hintId = hint ? `${id}-hint` : undefined
+  const errorId = error ? `${id}-error` : undefined
+  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined
+  const state: FieldState = {
+    controlId: id,
+    describedBy,
+    invalid: Boolean(error),
+    required,
+    disabled,
+  }
+
+  const labelContent = (
+    <>
+      {label}
+      {required ? (
+        <span className="ml-2 text-sm font-normal text-text-muted">
+          {requiredText}
+        </span>
+      ) : null}
+    </>
+  )
+
+  const hintNode = hint ? (
+    <p id={hintId} className="text-sm text-text-muted">
+      {hint}
+    </p>
+  ) : null
+
+  const errorNode = error ? (
+    <p
+      id={errorId}
+      role="alert"
+      className="flex items-start gap-2 text-sm font-medium text-danger"
+    >
+      <Icon icon={CircleAlert} size="sm" className="mt-0.5" />
+      <span>{error}</span>
+    </p>
+  ) : null
+
+  if (layout === 'group') {
+    const labelId = `${id}-label`
+    return (
+      <FieldContext value={state}>
+        <div
+          role="radiogroup"
+          aria-labelledby={labelId}
+          aria-describedby={describedBy}
+          aria-invalid={state.invalid || undefined}
+          aria-required={required || undefined}
+          className={cn('flex min-w-0 flex-col gap-2', className)}
+        >
+          <span id={labelId} className="mb-1 font-medium">
+            {labelContent}
+          </span>
+          {hintNode}
+          {children}
+          {errorNode}
+        </div>
+      </FieldContext>
+    )
+  }
+
+  const labelClass = cn('font-medium', disabled && 'text-disabled-text')
+
+  return (
+    <FieldContext value={state}>
+      <div className={cn('flex min-w-0 flex-col gap-2', className)}>
+        {layout === 'stacked' ? (
+          <label htmlFor={id} className={labelClass}>
+            {labelContent}
+          </label>
+        ) : null}
+        {hintNode && layout === 'stacked' ? hintNode : null}
+        {layout === 'inline' ? (
+          <div className="flex min-h-control items-center gap-3">
+            {children}
+            <label htmlFor={id} className={labelClass}>
+              {labelContent}
+            </label>
+          </div>
+        ) : (
+          children
+        )}
+        {hintNode && layout === 'inline' ? hintNode : null}
+        {errorNode}
+      </div>
+    </FieldContext>
+  )
+}

@@ -26,10 +26,13 @@
     "test:watch": "varlock run -- vitest",
     "secrets:github": "varlock run --skip-cache --path scripts/github-secrets -- node scripts/github-secrets/push.ts",
     "secrets:coolify": "bash scripts/coolify-env.sh",
-    "legal:refresh": "python3 scripts/legal-library.py"
+    "legal:refresh": "python3 scripts/legal-library.py",
+    "e2e": "pnpm i18n:compile && varlock run -- pnpm --filter web e2e"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
     "@biomejs/biome": "2.5.14",
+    "@playwright/test": "1.63.0",
     "@varlock/bitwarden-plugin": "^2.0.1",
     "lefthook": "2.1.14",
     "varlock": "^1.21.0",

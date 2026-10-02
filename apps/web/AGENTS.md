@@ -38,5 +38,6 @@ pnpm --filter web build
 
 - Env is read from `process.env` at runtime. Only `VITE_` prefixed vars reach the browser, and they are baked in at build time (see `VITE_SENTRY_DSN` in CI).
 - Route files need a default export or `Route` export as TanStack demands; this is an allowed exception to named exports only.
+- A package that `@gront-lys/ui` imports and that pulls in CommonJS calling `require('react')` (like `@base-ui/react`) must also be a dependency here. Otherwise Vite inlines it in the SSR build, leaves a runtime `require('react')`, and the production server loads a second React and answers 500 on every page (dev still works). `e2e/prod.spec.ts` checks for it.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

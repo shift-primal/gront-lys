@@ -1,0 +1,164 @@
+/*
+ * Every design value lives in this file, light and dark (spec 0005, AC-1).
+ * Colours are plain hex. Components use these through the Tailwind theme in base.css.
+ * The dark values appear twice (device setting, and the chosen theme); a test keeps both blocks equal.
+ */
+
+:root {
+  /* Colour: light */
+  --c-bg: #fafaf9;
+  --c-surface: #ffffff;
+  --c-text: #1c1917;
+  --c-text-muted: #57534e;
+  --c-border: #e7e5e4;
+  --c-border-control: #78716c;
+  --c-primary: #15803d;
+  --c-primary-hover: #166534;
+  --c-primary-active: #14532d;
+  --c-on-primary: #ffffff;
+  --c-focus: #1d4ed8;
+  --c-focus-offset: #fafaf9;
+  --c-ok: #15803d;
+  --c-ok-bg: #f0fdf4;
+  --c-warning: #92400e;
+  --c-warning-bg: #fffbeb;
+  --c-danger: #b91c1c;
+  --c-danger-bg: #fef2f2;
+  --c-danger-hover: #991b1b;
+  --c-on-danger: #ffffff;
+  --c-info: #1d4ed8;
+  --c-info-bg: #eff6ff;
+  --c-disabled-bg: #e7e5e4;
+  --c-disabled-text: #78716c;
+  --c-link: #1d4ed8;
+  --c-link-visited: #6d28d9;
+  --c-backdrop: #0c0a0999;
+  --c-nav-current-bg: #dcfce7;
+
+  /* Type */
+  --font-body: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.5rem;
+  --fs-3xl: 1.875rem;
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --leading-body: 1.5;
+  --leading-heading: 1.25;
+
+  /* Spacing: Tailwind's 4px step, the page gutter, and the content widths */
+  --space-unit: 0.25rem;
+  --gutter: 1rem;
+  --width-page: 72rem;
+  --width-text: 40rem;
+  --size-sidebar: 16rem;
+  --size-topbar: 3.5rem;
+
+  /* Controls: 44px high on a phone, 36px from 768px */
+  --control-h: 2.75rem;
+
+  /* Radius, shadow, motion */
+  --r-control: 6px;
+  --r-card: 10px;
+  --sh-popover: 0 4px 12px #0c0a0933;
+  --sh-dialog: 0 12px 32px #0c0a0940;
+  --motion-duration: 150ms;
+  --motion-ease: ease;
+
+  /* Focus ring */
+  --focus-width: 2px;
+  --focus-gap: 2px;
+
+  color-scheme: light dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --gutter: 1.5rem;
+    --control-h: 2.25rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --gutter: 2rem;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --c-bg: #0c0a09;
+    --c-surface: #1c1917;
+    --c-text: #fafaf9;
+    --c-text-muted: #a8a29e;
+    --c-border: #292524;
+    --c-border-control: #a8a29e;
+    --c-primary: #4ade80;
+    --c-primary-hover: #86efac;
+    --c-primary-active: #bbf7d0;
+    --c-on-primary: #052e16;
+    --c-focus: #93c5fd;
+    --c-focus-offset: #0c0a09;
+    --c-ok: #86efac;
+    --c-ok-bg: #052e16;
+    --c-warning: #fcd34d;
+    --c-warning-bg: #2a1a05;
+    --c-danger: #fca5a5;
+    --c-danger-bg: #2a0a0a;
+    --c-danger-hover: #fecaca;
+    --c-on-danger: #2a0a0a;
+    --c-info: #93c5fd;
+    --c-info-bg: #0a1a33;
+    --c-disabled-bg: #292524;
+    --c-disabled-text: #78716c;
+    --c-link: #93c5fd;
+    --c-link-visited: #c4b5fd;
+    --c-backdrop: #000000b3;
+    --c-nav-current-bg: #14532d;
+    --sh-popover: 0 4px 12px #00000099;
+    --sh-dialog: 0 12px 32px #000000b3;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --c-bg: #0c0a09;
+  --c-surface: #1c1917;
+  --c-text: #fafaf9;
+  --c-text-muted: #a8a29e;
+  --c-border: #292524;
+  --c-border-control: #a8a29e;
+  --c-primary: #4ade80;
+  --c-primary-hover: #86efac;
+  --c-primary-active: #bbf7d0;
+  --c-on-primary: #052e16;
+  --c-focus: #93c5fd;
+  --c-focus-offset: #0c0a09;
+  --c-ok: #86efac;
+  --c-ok-bg: #052e16;
+  --c-warning: #fcd34d;
+  --c-warning-bg: #2a1a05;
+  --c-danger: #fca5a5;
+  --c-danger-bg: #2a0a0a;
+  --c-danger-hover: #fecaca;
+  --c-on-danger: #2a0a0a;
+  --c-info: #93c5fd;
+  --c-info-bg: #0a1a33;
+  --c-disabled-bg: #292524;
+  --c-disabled-text: #78716c;
+  --c-link: #93c5fd;
+  --c-link-visited: #c4b5fd;
+  --c-backdrop: #000000b3;
+  --c-nav-current-bg: #14532d;
+  --sh-popover: 0 4px 12px #00000099;
+  --sh-dialog: 0 12px 32px #000000b3;
+}
