@@ -57,6 +57,7 @@
   --width-page: 72rem;
   --width-text: 40rem;
   --size-sidebar: 16rem;
+  --size-topbar: 3.5rem;
 
   /* Controls: 44px high on a phone, 36px from 768px */
   --control-h: 2.75rem;

@@ -24,5 +24,14 @@
   "styleguide_button_disabled": "Ikke tilgjengelig",
   "styleguide_button_icon": "Lukk meldingen",
   "not_found_title": "Fant ikke siden",
-  "not_found_lead": "Adressen finnes ikke, eller siden er flyttet."
+  "not_found_lead": "Adressen finnes ikke, eller siden er flyttet.",
+  "nav_label": "Hovedmeny",
+  "nav_home": "Oversikt",
+  "nav_menu_button": "Åpne menyen",
+  "nav_drawer_title": "Meny",
+  "theme_menu_button": "Utseende",
+  "theme_menu_label": "Velg utseende",
+  "theme_light": "Lys",
+  "theme_dark": "Mørk",
+  "theme_system": "System"
 }

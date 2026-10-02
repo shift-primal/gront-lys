@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps } from 'react'
 import { cn } from '../lib/cn'
 
-const buttonStyles = cva(
+export const buttonStyles = cva(
   [
     'inline-flex min-h-control items-center justify-center gap-2',
     'rounded-control border-2 border-transparent px-4 text-base font-medium',

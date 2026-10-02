@@ -49,6 +49,7 @@
   --spacing-gutter: var(--gutter);
   --spacing-control: var(--control-h);
   --spacing-sidebar: var(--size-sidebar);
+  --spacing-topbar: var(--size-topbar);
   --container-page: var(--width-page);
   --container-text: var(--width-text);
 
@@ -76,6 +77,7 @@
   html {
     font-family: var(--font-body);
     font-size: 100%;
+    scroll-padding-top: var(--size-topbar);
     line-height: var(--leading-body);
     background-color: var(--c-bg);
     color: var(--c-text);
