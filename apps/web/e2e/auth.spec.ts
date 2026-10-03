@@ -42,7 +42,7 @@ test('happy path: sign in, land in the school, see this session on Konto, sign o
   await open(page, '/')
   await expect(page).toHaveURL(/\/logg-inn$/)
   await signInWithForm(page, account)
-  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}$`))
+  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
   await expect(page.getByRole('banner')).toBeVisible()
   await expect(page.getByText(school.name).first()).toBeVisible()
 
@@ -85,7 +85,7 @@ test('a signed out page comes back after sign in, and an unsafe til never leaves
     '/logg-inn',
   ]) {
     await open(page, `/logg-inn?til=${encodeURIComponent(til)}`)
-    await expect(page).toHaveURL(new RegExp(`/s/${school.slug}$`))
+    await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
   }
 })
 
@@ -161,7 +161,7 @@ test('reset: the link from the outbox sets a new password, ends the old session,
   await before.context.close()
 
   await signInWithForm(page, { ...account, password: newPassword })
-  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}$`))
+  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
 
   // The token works once.
   await open(page, new URL(link ?? '').pathname + new URL(link ?? '').search)

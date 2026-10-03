@@ -8,7 +8,6 @@ export const routes = [
   { path: '/velg-skole', signedIn: true },
   { path: '/ingen-skole', signedIn: true },
   { path: '/konto', signedIn: true },
-  { path: '/s/$schoolSlug', signedIn: true },
   { path: '/s/$schoolSlug/innboks', signedIn: true },
   { path: '/s/$schoolSlug/meld-avvik', signedIn: true },
 ] as const

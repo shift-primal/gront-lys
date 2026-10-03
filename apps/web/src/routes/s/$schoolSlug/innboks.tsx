@@ -3,7 +3,9 @@ import { InboxPage } from '#/features/inbox/inbox-page'
 import { myInbox } from '#/features/inbox/server'
 
 export const Route = createFileRoute('/s/$schoolSlug/innboks')({
-  loader: async ({ params }) => {
+  loader: async ({ params, context }) => {
+    // A paused school shows its notice from the layout; there is nothing to load.
+    if (!context.school) return undefined
     const inbox = await myInbox({ data: { slug: params.schoolSlug } })
     if (!inbox.ok) throw notFound()
     return inbox.value
@@ -12,7 +14,10 @@ export const Route = createFileRoute('/s/$schoolSlug/innboks')({
 })
 
 function Inbox() {
-  const { items, now } = Route.useLoaderData()
+  const inbox = Route.useLoaderData()
   const { schoolSlug } = Route.useParams()
-  return <InboxPage schoolSlug={schoolSlug} items={items} now={now} />
+  if (!inbox) return null
+  return (
+    <InboxPage schoolSlug={schoolSlug} items={inbox.items} now={inbox.now} />
+  )
 }

@@ -5,7 +5,9 @@ import { caseByReference } from '#/features/cases/server'
 
 // A reference that is malformed, unknown, too large or hidden is the same not found (AC-9).
 export const Route = createFileRoute('/s/$schoolSlug/sak/$reference')({
-  loader: async ({ params }) => {
+  loader: async ({ params, context }) => {
+    // A paused school shows its notice from the layout; there is nothing to load.
+    if (!context.school) return undefined
     const found = await caseByReference({
       data: { slug: params.schoolSlug, reference: params.reference },
     })
@@ -23,5 +25,6 @@ export const Route = createFileRoute('/s/$schoolSlug/sak/$reference')({
 function Case() {
   const page = Route.useLoaderData()
   const { schoolSlug } = Route.useParams()
+  if (!page) return null
   return <CasePage page={page} schoolSlug={schoolSlug} />
 }
