@@ -12,7 +12,7 @@ spec [0007](../specs/0007-core-loop-inbox/index.md) · code in `packages/core/sr
 - [ ] Build it: `/develop core loop: first case through the inbox`
   - [x] Thin thread: the spine write order fix, report with title and text, the inbox list, the case page, start handling and close with a note, the second school check (AC-1, AC-3, AC-8, AC-9, AC-10, AC-14, AC-16)
   - [x] Full report form and the designed inbox: severity and class, shared form schemas, four groups, unowned new cases for leaders, badges, empty state, count pill (AC-1 to AC-8)
-  - [ ] Case page editing: Ansvar og frist, description, cancel and reopen, stale answers, event lines, Vis eldre (AC-9, AC-11, AC-12, AC-13, AC-14)
+  - [x] Case page editing: Ansvar og frist, description, cancel and reopen, stale answers, event lines, Vis eldre (AC-9, AC-11, AC-12, AC-13, AC-14)
   - [ ] Finish and prove: labels, routes in the axe run, integration tests for permissions, stale, notes, references and double submit (AC-15, closes AC-2, AC-10, AC-13, AC-14)
 - [ ] Verify it: `/check verify core loop: first case through the inbox`
 - [ ] Test it: `/test core loop: first case through the inbox`
