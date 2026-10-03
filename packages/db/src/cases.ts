@@ -25,7 +25,7 @@ import {
 } from '@gront-lys/core/cases'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { mapConstraintError } from './errors.ts'
 import {
   caseCounter,
@@ -225,6 +225,10 @@ async function viewOf(
 export type CaseReading = CaseView & {
   // Pass as `afterEventId` for the next page; none when the timeline is done.
   readonly nextAfterEventId: string | undefined
+  // Newest first only: pass as `beforeEventId` for the older lines ("Vis eldre", spec 0007).
+  readonly nextBeforeEventId: string | undefined
+  // The case's first event, through the same view, for "reported by and when" (spec 0007).
+  readonly created: ViewEvent | undefined
 }
 
 export async function readCase(
@@ -233,6 +237,9 @@ export async function readCase(
     caseId: string
     actor: AccessActor
     afterEventId?: string
+    // With `newestFirst`: the page of events older than this one.
+    beforeEventId?: string
+    newestFirst?: boolean
     limit?: number
   },
 ): Promise<Result<CaseReading, 'not_found'>> {
@@ -242,13 +249,17 @@ export async function readCase(
   const facts = await loadAccessFacts(tx, { caseId: input.caseId })
   const view = (events: readonly CaseEvent[]) =>
     caseView(input.actor, { state: state.value, events, ...facts })
+  const newestFirst = input.newestFirst ?? false
+  const [first] = await listCaseEvents(tx, { caseId: input.caseId, limit: 1 })
   // The page limit counts events the actor may read, so hidden ones never cut a page short.
   let shown: readonly ViewEvent[] = []
-  let after = input.afterEventId
+  let cursor = newestFirst ? input.beforeEventId : input.afterEventId
   for (;;) {
     const page = await listCaseEvents(tx, {
       caseId: input.caseId,
-      afterEventId: after,
+      ...(newestFirst
+        ? { beforeEventId: cursor, newestFirst }
+        : { afterEventId: cursor }),
       limit: maxEvents,
     })
     shown = [...shown, ...view(page).events]
@@ -256,30 +267,50 @@ export async function readCase(
     if (shown.length >= limit || !last || page.length < maxEvents) {
       const events = shown.slice(0, limit)
       const more = shown.length > limit || page.length === maxEvents
+      const next = more ? events.at(-1)?.id : undefined
       return ok({
         ...view([]),
         events,
-        nextAfterEventId: more ? events.at(-1)?.id : undefined,
+        nextAfterEventId: newestFirst ? undefined : next,
+        nextBeforeEventId: newestFirst ? next : undefined,
+        created: first ? view([first]).events[0] : undefined,
       })
     }
-    after = last.id
+    cursor = last.id
   }
 }
 
-// The timeline in (created_at, id) order, after an event id when paging.
+// The timeline in (created_at, id) order, after an event id when paging; or newest first,
+// before an event id.
 export async function listCaseEvents(
   tx: Tx,
-  input: { caseId: string; afterEventId?: string; limit?: number },
+  input: {
+    caseId: string
+    afterEventId?: string
+    beforeEventId?: string
+    newestFirst?: boolean
+    limit?: number
+  },
 ): Promise<CaseEvent[]> {
   const limit = Math.min(Math.max(input.limit ?? maxEvents, 1), maxEvents)
+  const position = sql`(${caseEvent.createdAt}, ${caseEvent.id})`
+  const at = (id: string) =>
+    sql`(select e.created_at, e.id from case_event e where e.id = ${id})`
   const after = input.afterEventId
-    ? sql`(${caseEvent.createdAt}, ${caseEvent.id}) > (select e.created_at, e.id from case_event e where e.id = ${input.afterEventId})`
+    ? sql`${position} > ${at(input.afterEventId)}`
+    : undefined
+  const before = input.beforeEventId
+    ? sql`${position} < ${at(input.beforeEventId)}`
     : undefined
   const rows = await tx
     .select()
     .from(caseEvent)
-    .where(and(eq(caseEvent.caseId, input.caseId), after))
-    .orderBy(caseEvent.createdAt, caseEvent.id)
+    .where(and(eq(caseEvent.caseId, input.caseId), after, before))
+    .orderBy(
+      ...(input.newestFirst
+        ? [desc(caseEvent.createdAt), desc(caseEvent.id)]
+        : [caseEvent.createdAt, caseEvent.id]),
+    )
     .limit(limit)
   return rows.map(toCaseEvent)
 }
@@ -296,8 +327,10 @@ export function eventsSince(
 
 type Applied = { case?: CaseRow; section?: CaseSection }
 
-// Only for changes that passed every check. The section write comes first, so a lost race
-// for a first save writes nothing. A constraint error here is a bug, so it throws.
+// Only for changes that passed every check. People come before the section: a section's RLS
+// policy needs its case visible, and for a teacher who reports, the reporter row is what makes
+// it visible (spec 0007). No change adds people to an existing case together with a section, so
+// a lost race for a first save still writes nothing. A constraint error here is a bug, so it throws.
 async function applyCaseChange(
   tx: Tx,
   caseId: string,
@@ -312,6 +345,15 @@ async function applyCaseChange(
     await tx
       .insert(caseFile)
       .values({ ...change.insert, number, schoolId: currentSchool })
+  }
+  if (change.addPeople?.length) {
+    await tx.insert(casePerson).values(
+      change.addPeople.map((p) => ({
+        ...p,
+        caseId,
+        schoolId: currentSchool,
+      })),
+    )
   }
   if (change.section) {
     const { key, content, expectedVersion } = change.section
@@ -361,15 +403,6 @@ async function applyCaseChange(
     // updateCase compared the version under the row lock, so this cannot miss.
     if (!row) throw new Error('case patch missed its row')
     patched = toCaseRow(row)
-  }
-  if (change.addPeople?.length) {
-    await tx.insert(casePerson).values(
-      change.addPeople.map((p) => ({
-        ...p,
-        caseId,
-        schoolId: currentSchool,
-      })),
-    )
   }
   for (const person of change.removePeople ?? []) {
     await tx

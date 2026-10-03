@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { AccessActor, MemberActor } from '../../src/access/actor.ts'
-import { caseView, sharedEntryIds } from '../../src/access/view.ts'
+import {
+  allowedActions,
+  caseView,
+  offeredActions,
+  sharedEntryIds,
+} from '../../src/access/view.ts'
 import type { CaseEvent, CaseState } from '../../src/cases/case.ts'
 import type { MemberRole } from '../../src/tenancy/values.ts'
 
@@ -229,5 +234,42 @@ describe('sharedEntryIds', () => {
         { kind: 'entry_unshared', entryEventId: id },
       ]).has(id),
     ).toBe(false)
+  })
+})
+
+describe('offeredActions (spec 0007, AC-14)', () => {
+  const at = (stage: CaseState['case']['stage'], step: string): CaseState => ({
+    ...state,
+    case: { ...state.case, stage, step },
+  })
+  const offered = (actor: MemberActor, s: CaseState) =>
+    offeredActions({ case: s.case, allowed: allowedActions(actor, s) })
+
+  it('never offers reopen on an open case, and offers the next steps but never cancelled', () => {
+    const reported = offered(leader, at('new', 'reported'))
+    expect(reported.case).not.toContain('reopen')
+    expect(reported.case).toContain('changeStep')
+    expect(reported.case).toContain('cancel')
+    expect(reported.steps).toEqual(['handling', 'closed'])
+    expect(offered(leader, at('in_progress', 'handling')).steps).toEqual([
+      'closed',
+    ])
+  })
+
+  it('offers only reopen on a closed or cancelled case', () => {
+    for (const s of [at('closed', 'closed'), at('cancelled', 'cancelled')]) {
+      const o = offered(leader, s)
+      expect(o.case).toEqual(['reopen'])
+      expect(o.steps).toEqual([])
+      expect(Object.values(o.sections).flat()).toEqual([])
+    }
+  })
+
+  it('gives a reporting teacher no step, owner or severity actions, only their description', () => {
+    const o = offered(reporter, at('new', 'reported'))
+    expect(o.case).toEqual([])
+    expect(o.steps).toEqual([])
+    expect(o.sections.description).toEqual(['saveSection'])
+    expect(offered(reporter, at('closed', 'closed')).case).toEqual([])
   })
 })

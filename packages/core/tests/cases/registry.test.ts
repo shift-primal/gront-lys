@@ -19,6 +19,7 @@ import {
   caseTypeKeys,
   caseTypeOf,
   caseTypeSteps,
+  parseReference,
   registerCaseTypes,
   validateCaseType,
 } from '../../src/cases/registry.ts'
@@ -410,5 +411,37 @@ describe('a fixture type’s field rules on change (AC-1)', () => {
       ok: true,
       value: { events: [{ kind: 'class_changed' }] },
     })
+  })
+})
+
+describe('parseReference (spec 0007, AC-9)', () => {
+  it('reads a reference in any letter case', () => {
+    expect(parseReference('AVV-17')).toEqual({ type: 'deviation', number: 17 })
+    expect(parseReference('avv-17')).toEqual({ type: 'deviation', number: 17 })
+    expect(parseReference('AVV-999999999')).toEqual({
+      type: 'deviation',
+      number: 999999999,
+    })
+  })
+
+  it('gives nothing for a leading zero, non digits, too many digits or an unknown prefix', () => {
+    for (const text of [
+      'AVV-017',
+      'AVV-0',
+      'AVV-1e3',
+      'AVV-99999999999',
+      'AVV-1000000000',
+      'XYZ-1',
+      'AVV 17',
+      'AVV-',
+      '-17',
+      ' AVV-17',
+      'AVV-17 ',
+      'AVV--17',
+      'AVV-١٧',
+      '',
+    ]) {
+      expect(parseReference(text), text).toBeUndefined()
+    }
   })
 })

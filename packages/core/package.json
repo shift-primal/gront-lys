@@ -6,6 +6,8 @@
     "./access": "./src/access/index.ts",
     "./auth": "./src/auth/index.ts",
     "./cases": "./src/cases/index.ts",
+    "./inbox": "./src/inbox/index.ts",
+    "./oslo": "./src/oslo.ts",
     "./result": "./src/result.ts",
     "./tenancy": "./src/tenancy/index.ts"
   },

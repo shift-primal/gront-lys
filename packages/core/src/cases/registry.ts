@@ -153,3 +153,19 @@ export function caseReference(
 ): string {
   return `${caseTypeOf(type, types).prefix}-${number}`
 }
+
+// A prefix in any letter case, a dash, then 1 to 9 digits with no leading zero, so the number
+// always fits the integer column (spec 0007, AC-9).
+const referencePattern = /^([a-zæøå]{2,4})-([1-9][0-9]{0,8})$/i
+
+// `AVV-17` (or `avv-17`) to its type and number. Anything else is nothing, never an error.
+export function parseReference(
+  text: string,
+  types: CaseTypeRegistry = caseTypes,
+): { readonly type: string; readonly number: number } | undefined {
+  const match = referencePattern.exec(text)
+  if (!match?.[1] || !match[2]) return undefined
+  const prefix = match[1].toUpperCase()
+  const def = Object.values(types).find((t) => t.prefix === prefix)
+  return def ? { type: def.key, number: Number(match[2]) } : undefined
+}
