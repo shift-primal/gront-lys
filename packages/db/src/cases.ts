@@ -27,6 +27,7 @@ import { err, ok, type Result } from '@gront-lys/core/result'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { mapConstraintError } from './errors.ts'
+import { activeLeaderId } from './people.ts'
 import {
   caseCounter,
   caseEvent,
@@ -34,7 +35,6 @@ import {
   casePerson,
   caseSection,
   licenceClass,
-  member,
 } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
 
@@ -136,6 +136,21 @@ export async function areaOf(
     .from(licenceClass)
     .where(eq(licenceClass.code, classCode))
   return row?.area ?? undefined
+}
+
+// A case by its type and number, on `case_file_number_unique`. A case the member cannot see
+// is none, through RLS, the same as one that does not exist (spec 0007, AC-9).
+export async function findCaseByReference(
+  tx: Tx,
+  input: { type: CaseFileRow['type']; number: number },
+): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ id: caseFile.id })
+    .from(caseFile)
+    .where(
+      and(eq(caseFile.type, input.type), eq(caseFile.number, input.number)),
+    )
+  return row?.id
 }
 
 // A case the member cannot see is `not_found` here, through RLS (spec 0004).
@@ -484,12 +499,9 @@ export async function createCaseRecord<E>(
   ) {
     throw new Error('a member creates a case as its reporter')
   }
-  const [leader] = await tx
-    .select({ id: member.id })
-    .from(member)
-    .where(and(eq(member.role, 'faglig_leder'), eq(member.status, 'active')))
   const defaultOwner =
-    leader?.id ?? (actor.kind === 'member' ? actor.memberId : undefined)
+    (await activeLeaderId(tx)) ??
+    (actor.kind === 'member' ? actor.memberId : undefined)
   // Before the number, so a refused create takes none.
   const allowed = can(actor, {
     kind: 'create',

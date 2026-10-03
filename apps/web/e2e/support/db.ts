@@ -17,6 +17,15 @@ export type E2eSchool = {
 }
 
 type SchoolStatus = 'active' | 'suspended' | 'closed'
+
+const caseTables = [
+  'case_event',
+  'case_section',
+  'case_person',
+  'case_file',
+  'case_counter',
+  'deputy_area_assignment',
+] as const
 type Role = 'faglig_leder' | 'deputy_lead' | 'teacher' | 'office'
 
 export function e2eData() {
@@ -85,6 +94,14 @@ export function e2eData() {
     },
 
     async cleanup(): Promise<void> {
+      // Case rows first: every case foreign key is RESTRICT (spec 0003's purge order).
+      if (schools.length > 0) {
+        for (const table of caseTables) {
+          await pool.query(`delete from ${table} where school_id = any ($1)`, [
+            schools,
+          ])
+        }
+      }
       if (users.length > 0) {
         await pool.query(
           'update "user" set last_school_id = null where id = any ($1)',

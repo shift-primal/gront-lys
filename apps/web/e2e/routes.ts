@@ -9,6 +9,8 @@ export const routes = [
   { path: '/ingen-skole', signedIn: true },
   { path: '/konto', signedIn: true },
   { path: '/s/$schoolSlug', signedIn: true },
+  { path: '/s/$schoolSlug/innboks', signedIn: true },
+  { path: '/s/$schoolSlug/meld-avvik', signedIn: true },
 ] as const
 
 export type AppRoute = (typeof routes)[number]

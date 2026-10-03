@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  caseBadge,
   type InboxCase,
   type InboxViewer,
   inboxItems,
@@ -250,5 +251,35 @@ describe('inboxItems describes each item (AC-5)', () => {
     expect(inboxItems(cases, { viewer: leader, now })).toEqual(
       inboxItems(cases, { viewer: leader, now }),
     )
+  })
+})
+
+describe('caseBadge (spec 0007, AC-9)', () => {
+  const at = new Date('2026-10-03T08:00:00Z')
+  it('shows closed and cancelled cases as such, whatever their due date', () => {
+    expect(caseBadge({ stage: 'closed', dueOn: '2026-09-01' }, at)).toEqual({
+      kind: 'closed',
+      tone: 'ok',
+    })
+    expect(caseBadge({ stage: 'cancelled', dueOn: undefined }, at)).toEqual({
+      kind: 'cancelled',
+      tone: 'neutral',
+    })
+  })
+
+  it('shows an open case the way its inbox row does', () => {
+    expect(
+      caseBadge({ stage: 'in_progress', dueOn: '2026-10-01' }, at),
+    ).toEqual({ kind: 'overdue', tone: 'danger', days: 2 })
+    expect(caseBadge({ stage: 'new', dueOn: '2026-10-03' }, at)).toEqual({
+      kind: 'due',
+      tone: 'warning',
+      dueOn: '2026-10-03',
+      today: true,
+    })
+    expect(caseBadge({ stage: 'in_progress', dueOn: undefined }, at)).toEqual({
+      kind: 'handling',
+      tone: 'neutral',
+    })
   })
 })

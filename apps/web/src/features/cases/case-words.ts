@@ -1,0 +1,112 @@
+import { caseTypeOf, type Severity, severities } from '@gront-lys/core/cases'
+import type { CaseBadge } from '@gront-lys/core/inbox'
+import { m } from '@gront-lys/i18n/messages'
+import { badgeWord } from '#/features/inbox/words'
+import type { CasePageData, TimelineLine } from './actions'
+import { dayText, severityLabel, stepLabel } from './labels'
+
+// The words of the case page (spec 0007, AC-9, AC-10): who did what on the timeline, the status
+// badge, "Neste steg", and the label of each move.
+
+function asSeverity(value: string | undefined): Severity | undefined {
+  return severities.find((s) => s === value)
+}
+
+export function memberName(
+  names: CasePageData['names'],
+  memberId: string | undefined,
+): string {
+  return (memberId && names[memberId]) || m.case_member_former()
+}
+
+export function actorName(
+  actor: TimelineLine['actor'],
+  names: CasePageData['names'],
+): string {
+  if (actor.kind === 'member') return memberName(names, actor.memberId)
+  return actor.kind === 'masked' ? m.case_actor_masked() : m.case_actor_system()
+}
+
+export function eventWords(
+  line: TimelineLine,
+  type: string,
+  names: CasePageData['names'],
+): string {
+  if (line.redacted) return m.case_event_redacted()
+  const reason = line.reason ?? ''
+  const due = (day: string | undefined) =>
+    day ? dayText(day) : m.case_fact_due_none()
+  switch (line.kind) {
+    case 'created':
+      return m.case_event_created()
+    case 'section_saved':
+      return m.case_event_section_saved()
+    case 'step_changed':
+      return m.case_event_step_changed({ step: stepLabel(type, line.to ?? '') })
+    case 'closed':
+      return m.case_event_closed()
+    case 'cancelled':
+      return m.case_event_cancelled({ reason })
+    case 'reopened':
+      return m.case_event_reopened({ reason })
+    case 'note_added':
+      return m.case_event_note({ text: line.text ?? '' })
+    case 'severity_changed':
+      return m.case_event_severity_changed({
+        from: severityLabel(asSeverity(line.from)),
+        to: severityLabel(asSeverity(line.to)),
+      })
+    case 'owner_changed':
+      return m.case_event_owner_changed({ name: memberName(names, line.to) })
+    case 'due_set':
+      return m.case_event_due_set({ date: due(line.to) })
+    case 'due_changed':
+      return m.case_event_due_changed({
+        from: due(line.from),
+        to: due(line.to),
+        reason,
+      })
+    default:
+      return m.case_event_other()
+  }
+}
+
+export function caseBadgeWord(badge: CaseBadge): string {
+  if (badge.kind === 'closed') return m.badge_closed()
+  if (badge.kind === 'cancelled') return m.badge_cancelled()
+  return badgeWord(badge)
+}
+
+export function nextStepLine(page: CasePageData): string {
+  switch (page.stage) {
+    case 'closed':
+      return m.case_next_closed()
+    case 'cancelled':
+      return m.case_next_cancelled()
+    case 'in_progress':
+      return m.case_next_handling()
+    case 'new':
+      return page.offered.steps.length > 0
+        ? m.case_next_waiting()
+        : m.case_next_reporter()
+  }
+}
+
+// "Start behandling" into handling, "Lukk uten behandling" from a new case, "Lukk saken" after.
+export function moveLabel(page: CasePageData, to: string): string {
+  const stage = caseTypeOf(page.type).steps[to]?.stage
+  if (stage === 'closed') {
+    return page.stage === 'new'
+      ? m.case_move_close_unhandled()
+      : m.case_move_close()
+  }
+  return stage === 'in_progress'
+    ? m.case_move_start()
+    : stepLabel(page.type, to)
+}
+
+export function movesTo(page: CasePageData, to: string): 'closed' | 'other' {
+  return caseTypeOf(page.type).steps[to]?.stage === 'closed'
+    ? 'closed'
+    : 'other'
+}

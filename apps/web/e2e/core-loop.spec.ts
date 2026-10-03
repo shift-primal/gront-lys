@@ -1,0 +1,109 @@
+import { expect, open, signedInContext, test } from './support/fixtures'
+
+// Spec 0007, AC-1, AC-3, AC-9, AC-10, AC-16: a teacher reports, the faglig leder sees it waiting,
+// starts handling with a note, closes it, and the inbox is empty. A second school's faglig leder
+// sees none of it.
+test('a report goes through the inbox to closed, and another school sees nothing', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  const school = await data.school()
+  const other = await data.school()
+  const leader = await data.account()
+  const teacher = await data.account()
+  const stranger = await data.account()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+  })
+  await data.member({ schoolId: other.id, userId: stranger.userId })
+  const base = `/s/${school.slug}`
+  const title = 'Glemte speilkontroll i rundkjøring'
+
+  // The teacher reports and lands on the new case.
+  const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
+  await open(asTeacher.page, `${base}/meld-avvik`)
+  await asTeacher.page.getByLabel('Kort tittel').fill(title)
+  await asTeacher.page
+    .getByLabel('Hva skjedde?')
+    .fill('Elev E-4821 glemte speilet før feltskifte.')
+  await asTeacher.page.getByRole('button', { name: 'Meld avvik' }).click()
+  await asTeacher.page.waitForURL(`**${base}/sak/AVV-1`)
+  await expect(
+    asTeacher.page.getByRole('heading', { level: 1, name: title }),
+  ).toBeVisible()
+  await expect(asTeacher.page.getByText('Avvik AVV-1 er meldt')).toBeVisible()
+  await expect(
+    asTeacher.page.getByText('Saken er meldt, og faglig leder følger den opp.'),
+  ).toBeVisible()
+  // A reporter is offered no moves.
+  await expect(
+    asTeacher.page.getByRole('button', { name: 'Start behandling' }),
+  ).toHaveCount(0)
+  await asTeacher.context.close()
+
+  // The faglig leder sees it waiting, and starts handling it with a note.
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader)
+  const page = asLeader.page
+  await open(page, base)
+  await page.waitForURL(`**${base}/innboks`)
+  const waiting = page.getByRole('region', { name: /Venter på deg/ })
+  await expect(waiting.getByRole('link', { name: title })).toBeVisible()
+  await expect(waiting).toContainText('Venter på din vurdering.')
+  await waiting.getByRole('link', { name: `Vurder: ${title}` }).click()
+  await page.waitForURL(`**${base}/sak/AVV-1`)
+  await expect(page).toHaveTitle('Sak AVV-1')
+
+  await page.getByRole('button', { name: 'Start behandling' }).click()
+  const start = page.getByRole('dialog', { name: 'Start behandling' })
+  await start.getByLabel('Notat').fill('Tar det opp med læreren i morgen.')
+  await start.getByRole('button', { name: 'Start behandling' }).click()
+  await expect(start).toBeHidden()
+  const history = page.getByRole('list').filter({ hasText: 'Meldte avviket' })
+  await expect(history).toContainText('Flyttet saken til Under behandling')
+  await expect(history).toContainText(
+    'Notat: Tar det opp med læreren i morgen.',
+  )
+
+  // The item now reads as in handling.
+  await open(page, `${base}/innboks`)
+  const planned = page.getByRole('region', { name: /Planlagt/ })
+  await expect(planned).toContainText('Under behandling siden')
+
+  // Closing it takes it out of the inbox.
+  await open(page, `${base}/sak/AVV-1`)
+  await page.getByRole('button', { name: 'Lukk saken' }).click()
+  const close = page.getByRole('dialog', { name: 'Lukk saken' })
+  await expect(close).toContainText('flyttes ut av innboksen')
+  await close.getByRole('button', { name: 'Lukk saken' }).click()
+  await expect(close).toBeHidden()
+  await expect(
+    page.getByText('Saken er lukket.', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('Lukket saken')).toBeVisible()
+  await open(page, `${base}/innboks`)
+  await expect(
+    page.getByRole('heading', { name: 'Ingen saker her' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Meld avvik' }),
+  ).toHaveCount(2)
+  await asLeader.context.close()
+
+  // Another school's faglig leder: an empty inbox, and not found on the case.
+  const asStranger = await signedInContext(browser, baseURL ?? '', stranger)
+  await open(asStranger.page, `/s/${other.slug}/innboks`)
+  await expect(
+    asStranger.page.getByRole('heading', { name: 'Ingen saker her' }),
+  ).toBeVisible()
+  for (const url of [`${base}/sak/AVV-1`, `/s/${other.slug}/sak/AVV-1`]) {
+    await open(asStranger.page, url)
+    await expect(
+      asStranger.page.getByRole('heading', { name: 'Fant ikke siden' }),
+    ).toBeVisible()
+  }
+  await asStranger.context.close()
+})

@@ -69,3 +69,12 @@ export function licenceClasses(tx: Tx): Promise<ClassOption[]> {
     .from(licenceClass)
     .orderBy(asc(licenceClass.sortOrder))
 }
+
+// The school's active faglig leder, who owns a new case by default (spec 0007).
+export async function activeLeaderId(tx: Tx): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.role, 'faglig_leder'), eq(member.status, 'active')))
+  return row?.id
+}

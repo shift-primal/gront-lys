@@ -100,29 +100,47 @@ export function leadsInbox(role: InboxViewer['role']): boolean {
   return role === 'faglig_leder' || role === 'deputy_lead'
 }
 
-function groupOf(c: InboxCase, now: Date): InboxGroup {
-  if (c.dueOn !== undefined) {
-    if (isOverdue(c.dueOn, now)) return 'forfalt'
-    if (daysLeft(c.dueOn, now) <= soonDays) return 'snart'
-  }
-  return c.stage === 'new' ? 'venter' : 'planlagt'
-}
+// A case's status as a badge (spec 0007, AC-5, AC-9): overdue, due within a week, new or in
+// handling while open; closed or cancelled after.
+export type CaseBadge =
+  | InboxBadge
+  | { readonly kind: 'closed'; readonly tone: 'ok' }
+  | { readonly kind: 'cancelled'; readonly tone: 'neutral' }
 
-function badgeOf(c: InboxCase, group: InboxGroup, now: Date): InboxBadge {
-  if (group === 'forfalt' && c.dueOn !== undefined) {
-    return { kind: 'overdue', tone: 'danger', days: -daysLeft(c.dueOn, now) }
-  }
-  if (group === 'snart' && c.dueOn !== undefined) {
-    return {
-      kind: 'due',
-      tone: 'warning',
-      dueOn: c.dueOn,
-      today: daysLeft(c.dueOn, now) === 0,
+export function caseBadge(
+  c: Pick<InboxCase, 'stage' | 'dueOn'>,
+  now: Date,
+): CaseBadge {
+  if (c.stage === 'closed') return { kind: 'closed', tone: 'ok' }
+  if (c.stage === 'cancelled') return { kind: 'cancelled', tone: 'neutral' }
+  if (c.dueOn !== undefined) {
+    const left = daysLeft(c.dueOn, now)
+    if (isOverdue(c.dueOn, now)) {
+      return { kind: 'overdue', tone: 'danger', days: -left }
+    }
+    if (left <= soonDays) {
+      return { kind: 'due', tone: 'warning', dueOn: c.dueOn, today: left === 0 }
     }
   }
   return c.stage === 'new'
     ? { kind: 'new', tone: 'info' }
     : { kind: 'handling', tone: 'neutral' }
+}
+
+// The group follows the badge, so a row's group and its badge never disagree.
+const groupOfBadge: Record<InboxBadge['kind'], InboxGroup> = {
+  overdue: 'forfalt',
+  due: 'snart',
+  new: 'venter',
+  handling: 'planlagt',
+}
+
+function openBadge(c: InboxCase, now: Date): InboxBadge {
+  const badge = caseBadge(c, now)
+  if (badge.kind === 'closed' || badge.kind === 'cancelled') {
+    throw new Error('the inbox picks open cases only')
+  }
+  return badge
 }
 
 // The reporter's name only for someone who reads the case's people (the type's `peopleReaders`).
@@ -187,7 +205,8 @@ export function inboxItems(
   const ranked = cases
     .filter((c) => picksCase(c, viewer))
     .map((c): Ranked => {
-      const group = groupOf(c, now)
+      const badge = openBadge(c, now)
+      const group = groupOfBadge[badge.kind]
       return {
         source: c,
         item: {
@@ -197,7 +216,7 @@ export function inboxItems(
           classLabel: c.classLabel,
           title: c.title,
           group,
-          badge: badgeOf(c, group, now),
+          badge,
           reason: reasonOf(c, viewer, types),
           action: c.stage === 'new' ? 'vurder' : 'behandle',
         },

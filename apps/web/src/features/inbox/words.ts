@@ -1,0 +1,64 @@
+import type { InboxBadge, InboxGroup, InboxReason } from '@gront-lys/core/inbox'
+import { m } from '@gront-lys/i18n/messages'
+import type { BadgeTone } from '@gront-lys/ui/badge'
+import { dayText, whenText } from '#/features/cases/labels'
+
+// The words for an inbox item's group, badge and reason (spec 0007, AC-4, AC-5). Core decides
+// which; these put them into Paraglide messages.
+
+export const groupWords: Readonly<Record<InboxGroup, () => string>> = {
+  forfalt: () => m.inbox_group_forfalt(),
+  snart: () => m.inbox_group_snart(),
+  venter: () => m.inbox_group_venter(),
+  planlagt: () => m.inbox_group_planlagt(),
+}
+
+export const groupTones: Readonly<Record<InboxGroup, BadgeTone>> = {
+  forfalt: 'danger',
+  snart: 'warning',
+  venter: 'info',
+  planlagt: 'neutral',
+}
+
+export function groupCount(count: number): string {
+  return count === 1
+    ? m.inbox_group_count_one()
+    : m.inbox_group_count({ count })
+}
+
+export function badgeWord(badge: InboxBadge): string {
+  switch (badge.kind) {
+    case 'overdue':
+      return badge.days === 1
+        ? m.badge_overdue_one()
+        : m.badge_overdue({ days: badge.days })
+    case 'due':
+      return badge.today
+        ? m.badge_due_today()
+        : m.badge_due({ date: dayText(badge.dueOn) })
+    case 'new':
+      return m.badge_new()
+    case 'handling':
+      return m.badge_handling()
+  }
+}
+
+export function reasonWords(reason: InboxReason, now: Date): string {
+  const when = whenText(reason.at, now)
+  if (reason.kind === 'handling') return m.inbox_reason_handling({ when })
+  const name = reason.reporterName
+  if (reason.kind === 'new_mine') {
+    return name
+      ? m.inbox_reason_new_mine({ name, when })
+      : m.inbox_reason_new_mine_unnamed({ when })
+  }
+  return name
+    ? m.inbox_reason_new_unowned({ name, when })
+    : m.inbox_reason_new_unowned_unnamed({ when })
+}
+
+export function actionWord(action: 'vurder' | 'behandle'): string {
+  return action === 'vurder'
+    ? m.inbox_action_vurder()
+    : m.inbox_action_behandle()
+}
