@@ -26,12 +26,15 @@ export const navItems = [
     label: () => m.nav_inbox(),
     icon: Inbox,
     roles: everyone,
+    // Shows the inbox count beside it (spec 0007, AC-7).
+    counts: 'inbox',
   },
   {
     to: '/s/$schoolSlug/meld-avvik',
     label: () => m.nav_report(),
     icon: Plus,
     roles: everyone,
+    counts: undefined,
   },
 ] as const
 
@@ -53,4 +56,16 @@ export function navTitle(pathname: string, schoolSlug?: string): string {
     ? navItems.find((i) => navHref(i, schoolSlug) === path)
     : undefined
   return item?.label() ?? m.app_name()
+}
+
+// The count an item shows, if any: the open inbox items for Innboks.
+export function navCount(
+  item: NavItem,
+  school: { readonly inboxCount?: number } | undefined,
+): number {
+  return item.counts === 'inbox' ? (school?.inboxCount ?? 0) : 0
+}
+
+export function navCountLabel(count: number): string {
+  return count === 1 ? m.nav_inbox_count_one() : m.nav_inbox_count({ count })
 }

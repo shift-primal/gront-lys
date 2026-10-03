@@ -1,5 +1,5 @@
 # Verify: Core loop, first case through the inbox · spec 0007 · updated 2026-10-03
-_Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestone 1 (the thin thread) so far; later milestones append their steps._
+_Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestones 1 (the thin thread) and 2 (the full report form and the designed inbox) so far; later milestones append their steps._
 
 ## UI / manual
 - [ ] As a teacher, open `/s/<slug>/meld-avvik`, fill "Kort tittel" and "Hva skjedde?", press "Meld avvik" → you land on `/s/<slug>/sak/AVV-<n>`, the toast says "Avvik AVV-<n> er meldt", and both fields showed the hint "Skriv elev-ID, ikke navn." → AC-1
@@ -14,6 +14,16 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - [ ] Open `/s/<slug>/sak/avv-<n>` (lower case) → the same case; open `AVV-0<n>`, `AVV-1e3`, `AVV-99999999999`, `XYZ-1` → each shows "Fant ikke siden", never an error page → AC-9
 - [ ] As the faglig leder of a second school → their Innboks is empty, and both `/s/<their slug>/sak/AVV-<n>` and `/s/<first slug>/sak/AVV-<n>` show "Fant ikke siden" → AC-16
 
+### Milestone 2
+- [ ] On Meld avvik, "Hvor alvorlig er det?" offers Ikke satt, Lav, Middels, Høy and Kritisk, and "Klasse" offers Hele skolen plus the licence classes in their own order; a report with Høy and Klasse B shows "Alvorlighet Høy" and "Klasse B" on the case, and "Avvik · Klasse B" in the inbox → AC-1, AC-5
+- [ ] Send a forged report with a class code that does not exist → it answers an error and writes nothing → AC-1, AC-2
+- [ ] Give cases due dates (set them on the owner connection until milestone 3): yesterday, today, in 7 days, in 8 days, none → "Forfalt for 1 dag" under Forfalt, "Frist i dag" and "Frist {dato}" under Snart frist, the 8 day one and the undated new one under Venter på deg; groups appear only when they have items, in the order Forfalt, Snart frist, Venter på deg, Planlagt → AC-4, AC-5
+- [ ] Within a group: kritisk before høy before middels before lav before no severity, then the earliest due date, then the newest case → AC-4
+- [ ] As a deputy lead, a new case in your area that the faglig leder owns reads "Meldt av {navn} {når}. Ingen har tatt den ennå."; your own report never shows → AC-3, AC-5
+- [ ] With one item, the sidebar shows "1" in a pill beside Innboks and screen readers hear "Innboks, 1 sak"; at 390px the Innboks tab shows a dot with the number; after closing the last case the pill and dot are gone without a reload → AC-7
+- [ ] With the sidebar collapsed, Innboks shows a small dot and keeps the count in its name → AC-7
+- [ ] Every inbox has a "Meld avvik" button in its header, and the empty inbox has one too → AC-6
+
 ## Value sourcing
 - [ ] Reporter: the timeline's "Meldte avviket" line and "Meldt av" name the member who reported, never the viewer → reporter from `scope.memberId`
 - [ ] Owner: in a school with an active faglig leder, "Ansvarlig" is the leader; in a school without one, it is the reporter → owner from the type's default
@@ -26,6 +36,8 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - [ ] Names: only the reporter, owner and actors on screen get names; a member without a name shows "Tidligere medlem"; a teacher who reads a case sees others as "en kollega" where the type hides people → names only for shown ids
 - [ ] Reported when: "Meldt av" uses the time of the `created` event → the created event
 - [ ] Stale: open the case in two tabs, start handling in one, then "Lukk uten behandling" in the other → "Noen andre har endret saken mens du skrev.", and a second try goes through → `expectedVersion` and `seenEventId` from the loaded page
+- [ ] Class options: the classes on Meld avvik are the `licence_class` rows in `sort_order`, label as shown → class options from `licence_class`
+- [ ] Count: the pill always equals the number of items Innboks lists, for a faglig leder, a deputy lead and a teacher → count from the same rule as the list
 - [ ] Note id: double click the confirm button in "Start behandling" with a note → one note on the timeline → note id made when the dialog opens
 
 ## Commands
@@ -34,4 +46,5 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 
 ## Acceptance-criteria coverage
 - AC-1: report steps, teacher report integration test · AC-2: empty submit, double submit · AC-3: inbox steps, inbox scope · AC-5: inbox row step (badges beyond "Nytt" and "Under behandling" come with milestone 2) · AC-6: empty inbox after close · AC-8: landing and nav · AC-9: case page, references · AC-10: start and close with a note, repeated close, note id · AC-14: teacher view, forged move · AC-16: the whole thread and the second school
-- Owed by later milestones: AC-4 (all four groups and ranking), AC-7 (count pill and dot), AC-11 (cancel and reopen), AC-12 (Ansvar og frist editing), AC-13 (stale answer with newer lines), AC-15 (the case page route in the axe run)
+- AC-4: groups and ranking steps (milestone 2) · AC-7: pill, dot and count steps (milestone 2)
+- Owed by later milestones: AC-11 (cancel and reopen), AC-12 (Ansvar og frist editing), AC-13 (stale answer with newer lines), AC-15 (the case page route in the axe run)

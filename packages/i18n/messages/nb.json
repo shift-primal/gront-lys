@@ -368,5 +368,13 @@
   "case_moved_closed": "Saken er lukket",
   "case_error_stale": "Noen andre har endret saken mens du skrev.",
   "case_error_forbidden": "Du har ikke lov til å gjøre dette med saken.",
-  "case_error_failed": "Kunne ikke lagre. Prøv igjen."
+  "case_error_failed": "Kunne ikke lagre. Prøv igjen.",
+  "report_field_severity": "Hvor alvorlig er det?",
+  "report_hint_severity": "Valgfritt. Ditt forslag, faglig leder vurderer det.",
+  "report_field_class": "Klasse",
+  "report_hint_class": "Valgfritt. Velg klassen det gjelder.",
+  "report_class_none": "Hele skolen",
+  "nav_inbox_count": "{count} saker",
+  "nav_inbox_count_one": "1 sak",
+  "nav_count_many": "99+"
 }

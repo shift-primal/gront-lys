@@ -18,7 +18,10 @@ import {
   moveCaseAction,
   reportDeviationAction,
 } from '../../../src/features/cases/actions.ts'
-import { myInboxAction } from '../../../src/features/inbox/actions.ts'
+import {
+  myInboxAction,
+  myInboxCountAction,
+} from '../../../src/features/inbox/actions.ts'
 
 // Spec 0007 on the app role, under RLS: the report, the inbox, the case page and the moves.
 describe.skipIf(!testEnv)('the core loop on the app role', () => {
@@ -158,6 +161,20 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     expect(
       (await inbox(teacherUser))?.some((i) => i.reference === reference),
     ).toBe(false)
+  })
+
+  it('counts exactly the items the inbox lists, for each viewer (AC-7)', async () => {
+    for (const userId of [leaderUser, teacherUser]) {
+      const count = await runSchoolAction(deps(userId), {
+        action: 'case.list',
+        data: { slug: school.slug },
+        handler: myInboxCountAction,
+      })
+      expect(count).toEqual({
+        ok: true,
+        value: { count: (await inbox(userId))?.length },
+      })
+    }
   })
 
   it('answers the same not found for a malformed, unknown, too large or hidden reference (AC-9)', async () => {

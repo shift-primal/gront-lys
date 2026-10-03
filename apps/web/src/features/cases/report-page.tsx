@@ -1,7 +1,9 @@
 import {
   type ReportDeviationForm,
   reportDeviationForm,
+  severities,
 } from '@gront-lys/core/cases'
+import type { ClassOption } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
@@ -9,21 +11,35 @@ import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { Select } from '@gront-lys/ui/select'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { fieldMessage } from './form-errors'
+import { severityLabel } from './labels'
 import { reportDeviation } from './server'
 
 // /s/<slug>/meld-avvik (spec 0007, AC-1, AC-2). The browser makes the case id when the form
 // mounts, so a double click or a retry lands on the one case it made.
-export function ReportPage({ schoolSlug }: { readonly schoolSlug: string }) {
+export function ReportPage({
+  schoolSlug,
+  classes,
+}: {
+  readonly schoolSlug: string
+  readonly classes: readonly ClassOption[]
+}) {
   const navigate = useNavigate()
   const [id, setId] = useState(() => crypto.randomUUID())
   const [failure, setFailure] = useState<string | undefined>()
 
-  const defaultValues: ReportDeviationForm = { id, title: '', text: '' }
+  const defaultValues: ReportDeviationForm = {
+    id,
+    title: '',
+    text: '',
+    severity: '',
+    classCode: '',
+  }
   const form = useForm({
     defaultValues,
     validators: { onSubmit: reportDeviationForm },
@@ -95,6 +111,52 @@ export function ReportPage({ schoolSlug }: { readonly schoolSlug: string }) {
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="severity">
+            {(field) => (
+              <Field
+                label={m.report_field_severity()}
+                hint={m.report_hint_severity()}
+                error={fieldMessage(field.state.meta.errors)}
+              >
+                <Select
+                  name={field.name}
+                  value={String(field.state.value ?? '')}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                >
+                  <option value="">{severityLabel(undefined)}</option>
+                  {severities.map((severity) => (
+                    <option key={severity} value={severity}>
+                      {severityLabel(severity)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="classCode">
+            {(field) => (
+              <Field
+                label={m.report_field_class()}
+                hint={m.report_hint_class()}
+                error={fieldMessage(field.state.meta.errors)}
+              >
+                <Select
+                  name={field.name}
+                  value={String(field.state.value ?? '')}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                >
+                  <option value="">{m.report_class_none()}</option>
+                  {classes.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </Select>
               </Field>
             )}
           </form.Field>

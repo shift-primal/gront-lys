@@ -30,6 +30,9 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await asTeacher.page
     .getByLabel('Hva skjedde?')
     .fill('Elev E-4821 glemte speilet før feltskifte.')
+  await asTeacher.page
+    .getByLabel('Hvor alvorlig er det?')
+    .selectOption({ label: 'Høy' })
   await asTeacher.page.getByRole('button', { name: 'Meld avvik' }).click()
   await asTeacher.page.waitForURL(`**${base}/sak/AVV-1`)
   await expect(
@@ -50,12 +53,19 @@ test('a report goes through the inbox to closed, and another school sees nothing
   const page = asLeader.page
   await open(page, base)
   await page.waitForURL(`**${base}/innboks`)
+  // The pill counts the one waiting item (AC-7).
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Hovedmeny' })
+      .getByRole('link', { name: 'Innboks, 1 sak' }),
+  ).toBeVisible()
   const waiting = page.getByRole('region', { name: /Venter på deg/ })
   await expect(waiting.getByRole('link', { name: title })).toBeVisible()
   await expect(waiting).toContainText('Venter på din vurdering.')
   await waiting.getByRole('link', { name: `Vurder: ${title}` }).click()
   await page.waitForURL(`**${base}/sak/AVV-1`)
   await expect(page).toHaveTitle('Sak AVV-1')
+  await expect(page.getByText('Høy', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Start behandling' }).click()
   const start = page.getByRole('dialog', { name: 'Start behandling' })

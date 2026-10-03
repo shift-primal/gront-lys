@@ -2,6 +2,8 @@ import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
+  navCount,
+  navCountLabel,
   navFor,
   navHref,
   navItems,
@@ -70,5 +72,16 @@ describe('navItems', () => {
         'Meld avvik',
       ])
     }
+  })
+
+  // Spec 0007, AC-7: only Innboks carries the count, and its words count right.
+  it('shows the inbox count on Innboks only', () => {
+    const [inbox, report] = navItems
+    if (!inbox || !report) throw new Error('no nav items')
+    expect(navCount(inbox, { inboxCount: 3 })).toBe(3)
+    expect(navCount(inbox, undefined)).toBe(0)
+    expect(navCount(report, { inboxCount: 3 })).toBe(0)
+    expect(navCountLabel(1)).toBe('1 sak')
+    expect(navCountLabel(3)).toBe('3 saker')
   })
 })

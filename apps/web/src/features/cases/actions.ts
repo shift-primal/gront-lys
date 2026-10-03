@@ -282,3 +282,10 @@ export async function moveCaseAction({
     value: { step: result.value.case.step, stage: result.value.case.stage },
   }
 }
+
+// The choices on Meld avvik (AC-1): the licence classes, in their own order.
+export async function reportOptionsAction({
+  tx,
+}: SchoolHandlerContext<{ readonly slug: string }>) {
+  return { ok: true as const, value: { classes: await licenceClasses(tx) } }
+}

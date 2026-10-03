@@ -6,6 +6,7 @@ import {
   caseByReferenceAction,
   moveCaseAction,
   reportDeviationAction,
+  reportOptionsAction,
 } from './actions'
 
 // The case server functions of spec 0007. The bodies live in `actions.ts`.
@@ -42,3 +43,7 @@ export const moveCase = createServerFn({ method: 'POST' })
     ),
   )
   .handler(schoolHandler('case.update', moveCaseAction))
+
+export const reportOptions = createServerFn({ method: 'GET' })
+  .validator(schoolInput(z.object({})))
+  .handler(schoolHandler('case.create', reportOptionsAction))

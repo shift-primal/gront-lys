@@ -5,7 +5,7 @@ import { Tooltip } from '@gront-lys/ui/tooltip'
 import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link } from '@tanstack/react-router'
 import type { ShellSchool } from './app-shell'
-import { navFor, navHref } from './nav'
+import { navCount, navCountLabel, navFor, navHref } from './nav'
 
 // `aria-current="page"` comes from the router's Link on the active item. In the sidebar the rows are 40px; in the
 // phone sheet they are 48px. A collapsed sidebar shows icons only: the label stays for screen readers and a tooltip
@@ -26,6 +26,7 @@ export function NavList({
       <ul className="flex flex-col gap-1">
         {(school ? navFor(school.role) : []).map((item) => {
           const href = navHref(item, school?.slug ?? '')
+          const count = navCount(item, school)
           const link = (
             <Link
               to={item.to}
@@ -38,12 +39,33 @@ export function NavList({
                 collapsed && 'justify-center px-0',
               )}
             >
-              <Icon icon={item.icon} />
+              <span className="relative flex">
+                <Icon icon={item.icon} />
+                {collapsed && count > 0 ? (
+                  <span
+                    aria-hidden
+                    className="absolute -top-1 -right-1 size-2 rounded-full bg-text"
+                  />
+                ) : null}
+              </span>
               {collapsed ? (
                 <VisuallyHidden>{item.label()}</VisuallyHidden>
               ) : (
                 item.label()
               )}
+              {count > 0 ? (
+                <>
+                  {collapsed ? null : (
+                    <span
+                      aria-hidden
+                      className="ml-auto rounded-full border border-border bg-bg px-2 text-xs font-semibold tabular-nums"
+                    >
+                      {count}
+                    </span>
+                  )}
+                  <VisuallyHidden>, {navCountLabel(count)}</VisuallyHidden>
+                </>
+              ) : null}
             </Link>
           )
           return (
