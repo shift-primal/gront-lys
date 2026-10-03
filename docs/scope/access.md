@@ -15,7 +15,7 @@ spec [0006](../specs/0006-sign-in-sessions/index.md) · code in `apps/web/src/fe
   - [x] Throttle and failure records: IP limits, the email and IP throttle, `sign_in_failed` (AC-2, AC-3, AC-11)
   - [x] Reset through the worker: Graphile Worker, `send_email` and the outbox, forgot and reset pages, breach check, `auth:set-password` (AC-7, AC-8, AC-9, AC-11, AC-15, AC-16)
   - [x] Account page and cleanup: `/konto` sessions, ending sessions, the `auth_cleanup` cron (AC-10, AC-11, AC-12, AC-16)
-- [ ] Verify it: `/check verify sign in and sessions`
+- [x] Verify it: `/check verify sign in and sessions`
 - [ ] Test it: `/test sign in and sessions`
 - [ ] Review it (fresh model): `/check review sign in and sessions`
 - [ ] Document it: `/document sign in and sessions`
