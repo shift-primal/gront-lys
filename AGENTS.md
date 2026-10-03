@@ -8,7 +8,7 @@ Decided in [spec 0001](docs/specs/0001-stack-architecture/index.md); it wins ove
 
 - **Language / Runtime**: TypeScript (strict), Node 24 LTS
 - **Framework**: TanStack Start (React 19, server functions, Nitro node output), plus a separate worker process
-- **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino. Later: Better Auth, Graphile Worker, TanStack Query/Form, shadcn/ui on Base UI, Tailwind v4
+- **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino, shadcn style components on Base UI with Tailwind v4 (`packages/ui`). Later: Better Auth, Graphile Worker, TanStack Query/Form
 - **Package manager**: pnpm 12 workspaces (no task runner; root scripts use `--filter`)
 - **Hosting**: two Docker images (web, worker) on Coolify on one Hetzner VPS; GitHub Actions pushes to GHCR
 
@@ -26,6 +26,7 @@ pnpm typecheck                   # strict typecheck of every package
 pnpm db:generate && pnpm db:migrate   # new migration from the Drizzle schema, then apply
 pnpm lint                        # Biome check (lint:fix and format write fixes)
 pnpm test                        # Vitest once (test:watch to keep it running)
+pnpm e2e                         # Playwright and axe against the dev server (Chromium)
 pnpm db:rotate test|dev|prod       # new DB role passwords, saved in Secrets Manager
 pnpm secrets:github              # push GitHub Actions secrets from Secrets Manager
 pnpm secrets:coolify             # sync prod env into both Coolify apps, redeploy
@@ -46,6 +47,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives i
 - Folder by feature: group by domain (cases, people, planning, quality, evidence), not by layer.
 - Named exports only. Default exports only where a tool demands one (route files, `*.config.ts`, `server.ts`, Nitro plugins).
 - Prefer `undefined` over `null` in app code; `null` stays at the database boundary.
+- Design system: build all UI to `design.md` (art direction and the build mandate); token values live in `packages/ui/src/styles/tokens.css`.
 - Every UI string is a Paraglide message in `packages/i18n/messages/nb.json`; no hardcoded text in components.
 - All UI meets WCAG 2.1 AA: full keyboard use, visible focus, labelled controls, works at 390px wide.
 - Never log or send personal data: logs go through the redacting pino logger, Sentry sends stack traces only.
@@ -96,5 +98,6 @@ MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth, Varlock 
 - [packages/db/AGENTS.md](packages/db/AGENTS.md) (Drizzle schema, migrations, pooled vs direct clients)
 - [packages/config/AGENTS.md](packages/config/AGENTS.md) (env schema, redacting logger, Sentry privacy, base tsconfig)
 - [packages/i18n/AGENTS.md](packages/i18n/AGENTS.md) (Paraglide messages, bokmål)
+- [packages/ui/AGENTS.md](packages/ui/AGENTS.md) (shared UI kit: tokens, components, the no text and no literals rules)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
