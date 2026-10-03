@@ -103,4 +103,22 @@ describe('createLogger', () => {
     expect(line).not.toContain('hunter2')
     expect(line).not.toContain('t0k3n')
   })
+
+  it('scrubs a token query value from any field, and still redacts a token field (spec 0006)', () => {
+    createLogger({ service: 'web' }).info(
+      {
+        url: '/tilbakestill-passord?token=abc123&x=1',
+        nested: { link: 'https://x.no/tilbakestill-passord?token=secret' },
+        token: 'raw',
+      },
+      'reset page',
+    )
+    const entry = lastEntry()
+    expect(entry.url).toBe('/tilbakestill-passord?token=[redacted]&x=1')
+    expect(entry.nested).toEqual({
+      link: 'https://x.no/tilbakestill-passord?token=[redacted]',
+    })
+    expect(entry.token).toBe('[redacted]')
+    expect(JSON.stringify(entry)).not.toMatch(/abc123|secret|raw/)
+  })
 })

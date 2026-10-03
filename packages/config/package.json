@@ -6,7 +6,8 @@
     "./env": "./src/env.ts",
     "./logger": "./src/logger.ts",
     "./tsconfig.base.json": "./tsconfig.base.json",
-    "./sentry": "./src/sentry.ts"
+    "./sentry": "./src/sentry.ts",
+    "./scrub": "./src/scrub.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

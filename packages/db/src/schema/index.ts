@@ -1,5 +1,12 @@
 export { platformUser, systemAdmin, user } from './account.ts'
 export {
+  accountEvent,
+  authCredential,
+  rateLimit,
+  session,
+  verification,
+} from './auth.ts'
+export {
   caseCounter,
   caseEvent,
   caseFile,

@@ -186,6 +186,23 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     ])
   })
 
+  it('allows an insert policy of true on account_event only, and catches the app gaining UPDATE or DELETE on it (spec 0006)', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query(
+        'grant update (ip_address) on account_event to gront_lys_app',
+      )
+      await client.query(
+        'create policy account_event_probe_read on account_event for select to gront_lys_app using (true)',
+      )
+      return problemsOf(client, 'account_event')
+    })
+
+    expect(problems).toEqual([
+      'account_event: a policy lets gront_lys_app through with a condition of true',
+      'account_event: gront_lys_app may UPDATE or DELETE an append only log',
+    ])
+  })
+
   it('catches the timeline losing its trigger or gaining a DELETE or a wider UPDATE (AC-7)', async () => {
     const problems = await inRolledBackTransaction(async (client) => {
       await client.query('drop trigger case_event_append_only on case_event')
@@ -267,7 +284,10 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
         .filter((r) => r.privileges.length > 0)
         .map((r) => [r.table, r.privileges]),
     )
+    const all = ['DELETE', 'INSERT', 'SELECT', 'UPDATE']
     expect(reachable).toEqual({
+      account_event: ['INSERT', 'SELECT'],
+      auth_credential: all,
       case_counter: ['INSERT', 'SELECT', 'UPDATE'],
       case_event: ['INSERT', 'SELECT', 'UPDATE'],
       case_file: ['INSERT', 'SELECT', 'UPDATE'],
@@ -276,8 +296,11 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       deputy_area_assignment: ['INSERT', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
+      rate_limit: all,
       school: ['SELECT', 'UPDATE'],
-      user: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+      session: all,
+      user: all,
+      verification: all,
     })
   })
 

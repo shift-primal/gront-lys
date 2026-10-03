@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import {
+  retryMinutes,
+  throttleVerdict,
+  throttleWindowsMs,
+  windowIsOver,
+} from '../../src/auth/throttle.ts'
+
+const start = Date.UTC(2026, 9, 3, 8, 0)
+const minute = 60_000
+
+describe('throttleVerdict (spec 0006, AC-3)', () => {
+  it('lets the 10th email and IP attempt through and refuses the 11th', () => {
+    expect(
+      throttleVerdict('email_ip', { count: 10, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'email_ip',
+        { count: 11, windowStart: start },
+        start + 4 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 11 * 60, first: true })
+  })
+
+  it('marks only the first refusal of a window, for one throttled event', () => {
+    const later = throttleVerdict(
+      'email_ip',
+      { count: 12, windowStart: start },
+      start,
+    )
+    expect(later).toMatchObject({ refused: true, first: false })
+  })
+
+  it('refuses the email from every IP past 50', () => {
+    expect(
+      throttleVerdict('email', { count: 50, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict('email', { count: 51, windowStart: start }, start),
+    ).toMatchObject({ refused: true, first: true })
+  })
+
+  it('caps reset emails at 3 an hour', () => {
+    expect(throttleWindowsMs.reset_email).toBe(60 * minute)
+    expect(
+      throttleVerdict(
+        'reset_email',
+        { count: 4, windowStart: start },
+        start + 30 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 30 * 60, first: true })
+  })
+
+  it('never answers less than a second to wait', () => {
+    expect(
+      throttleVerdict(
+        'email',
+        { count: 60, windowStart: start },
+        start + 15 * minute - 10,
+      ),
+    ).toMatchObject({ retryAfterSeconds: 1 })
+  })
+})
+
+describe('windowIsOver', () => {
+  it('starts a new window 15 minutes after the first sign in attempt', () => {
+    expect(windowIsOver('email_ip', start, start + 15 * minute - 1)).toBe(false)
+    expect(windowIsOver('email_ip', start, start + 15 * minute)).toBe(true)
+  })
+})
+
+describe('retryMinutes', () => {
+  it.each([
+    [1, 1],
+    [60, 1],
+    [61, 2],
+    [899, 15],
+  ])('rounds %i seconds up to %i minutes', (seconds, minutes) => {
+    expect(retryMinutes(seconds)).toBe(minutes)
+  })
+})

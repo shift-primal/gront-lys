@@ -23,12 +23,21 @@ export type CatalogTable = {
   readonly hasAppendOnlyTrigger: boolean
 }
 
-// Account scoped or reference tables that may skip RLS. #7 adds session, account and verification.
+// Account scoped or reference tables that may skip RLS, among them Better Auth's (spec 0006).
 export const tablesWithoutRls: readonly string[] = [
   'user',
   'system_admin',
   'licence_class',
+  'session',
+  'auth_credential',
+  'verification',
+  'rate_limit',
 ]
+
+// Global append only logs: the app inserts with no context set (Better Auth's hooks run before
+// any), so an INSERT policy of `true` is allowed here, and only here. The app never updates or
+// deletes a row.
+export const appendOnlyLogTables: readonly string[] = ['account_event']
 
 // School tables the app role may delete from. Everything else is kept for the record.
 export const tablesAppMayDelete: readonly string[] = ['case_person']
@@ -59,6 +68,7 @@ export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
          exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polpermissive
            and ('gront_lys_app'::regrole = any (p.polroles) or 0::oid = any (p.polroles))
            and 'true' in (pg_get_expr(p.polqual, p.polrelid), pg_get_expr(p.polwithcheck, p.polrelid))
+           and not (p.polcmd = 'a' and c.relname = any ($1::text[]))
          ) as "appPolicyAlwaysTrue",
          array(select p.polcmd::text from pg_policy p where p.polrelid = c.oid
            and not p.polpermissive
@@ -92,6 +102,7 @@ export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
        from pg_class c
        where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
        order by c.relname`,
+      [appendOnlyLogTables],
     )
     .then((r) => r.rows)
 }
@@ -136,6 +147,10 @@ function grantProblems(t: CatalogTable): (string | false)[] {
       appDeletes &&
       !tablesAppMayDelete.includes(t.table) &&
       'gront_lys_app may DELETE, and the table is not in tablesAppMayDelete',
+    appendOnlyLogTables.includes(t.table) &&
+      (t.appPrivileges.some((p) => p === 'UPDATE' || deletes.includes(p)) ||
+        t.appUpdateColumns.length > 0) &&
+      'gront_lys_app may UPDATE or DELETE an append only log',
     ...(t.table === 'case_event'
       ? [
           !t.hasAppendOnlyTrigger && 'no case_event_append_only trigger',

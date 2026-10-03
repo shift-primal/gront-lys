@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { hashPassword } from 'better-auth/crypto'
 import pg from 'pg'
 import { loadTestEnv } from '../../../../vitest.integration.ts'
 import { createDirectPool, createPooledDb } from '../../src/client.ts'
@@ -66,6 +67,24 @@ export function createFixture(owner: pg.Pool) {
       )
       users.push(row.id)
       return row.id
+    },
+
+    // A user who can sign in: a `credential` row holding a real scrypt hash of `password`.
+    async account(
+      password = 'riktig-passord-for-test',
+    ): Promise<{ id: string; email: string; password: string }> {
+      const email = `test-${run}-${++n}@example.no`
+      const row = await one<{ id: string }>(
+        `insert into "user" (name, email) values ('Test', $1) returning id`,
+        [email],
+      )
+      users.push(row.id)
+      await owner.query(
+        `insert into auth_credential (user_id, account_id, provider_id, password)
+         values ($1, $2, 'credential', $3)`,
+        [row.id, row.id, await hashPassword(password)],
+      )
+      return { id: row.id, email, password }
     },
 
     async member(input: {

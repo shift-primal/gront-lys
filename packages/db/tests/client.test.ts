@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { EnvError } from '@gront-lys/config/env'
 import type pg from 'pg'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -121,6 +122,20 @@ describe('pool factories', () => {
       )
     },
   )
+
+  it('gives each connected client its own error handler, so a checked out client survives too', () => {
+    const pool = createDirectPool(url, { max: 1 })
+    pools.push(pool)
+    const client = new EventEmitter()
+    pool.emit('connect', client)
+    const dropped = Object.assign(new Error('terminated'), { code: '57P01' })
+
+    expect(() => client.emit('error', dropped)).not.toThrow()
+    expect(log.warn).toHaveBeenLastCalledWith(
+      { code: '57P01', message: 'terminated' },
+      'idle database connection dropped',
+    )
+  })
 })
 
 describe('assertRlsBound', () => {

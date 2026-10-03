@@ -65,3 +65,32 @@ export function parseEnv<T extends z.ZodType>(
   }
   return result.data
 }
+
+// The web app signs people in (spec 0006). BETTER_AUTH_SECRET signs cookies and tokens and seeds
+// the throttle's keyed hashes; BETTER_AUTH_URL is the public origin used in links.
+export const authEnvSchema = z.object({
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
+})
+
+export type AuthEnv = z.infer<typeof authEnvSchema>
+
+// The worker sends email (spec 0006, AC-15): to files in dev and test, nowhere in production
+// until #9 adds SES. Production refuses `outbox`, so a deploy never writes mail to disk.
+export const emailEnvSchema = z
+  .object({
+    NODE_ENV: z.string().optional(),
+    EMAIL_TRANSPORT: z.enum(['outbox', 'disabled']),
+    OUTBOX_DIR: z.string().min(1).default('.outbox'),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && env.EMAIL_TRANSPORT === 'outbox') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_TRANSPORT'],
+        message: 'outbox is for dev and test, not production',
+      })
+    }
+  })
+
+export type EmailEnv = z.infer<typeof emailEnvSchema>

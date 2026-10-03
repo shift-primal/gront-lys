@@ -230,6 +230,12 @@ describe('the role table (AC-17)', () => {
     expect(Object.keys(types)).toHaveLength(6)
   })
 
+  it('Open the school: every role (spec 0006, AC-13)', () => {
+    for (const a of [fl, deputy, teacher, office]) {
+      expect(school(a, { kind: 'school', key: 'school.open' })).toBe(true)
+    }
+  })
+
   it('See the dashboard: everyone, the rows filtered by what they may see', () => {
     for (const a of [fl, deputy, teacher, office]) {
       expect(school(a, { kind: 'school', key: 'case.list' })).toBe(true)

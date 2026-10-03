@@ -14,6 +14,8 @@ const leaderOnly = ['faglig_leder'] as const
 // Every action outside a case (spec 0004, Security model). Keys whose code does not exist yet
 // are declared now and called by the feature that builds them.
 export const schoolActions = {
+  // Opening the school layout: every member who may enter it (spec 0006, AC-13).
+  'school.open': { roles: everyRole },
   // RLS filters the rows, so everyone may ask.
   'case.list': { roles: everyRole },
   'case.create': { roles: everyRole, write: true },

@@ -13,12 +13,17 @@ const log = createLogger({ service: 'db' })
 
 // An idle client losing its socket (Neon scaling to zero, a pooler restart) emits `error`
 // on the pool, and an unhandled `error` event kills the process. The pool drops the client itself.
+// A checked out client (Graphile Worker's LISTEN connection) emits on itself, so it gets one too.
 function survivePoolErrors(pool: pg.Pool): pg.Pool {
-  pool.on('error', (error: Error & { code?: string }) => {
+  const dropped = (error: Error & { code?: string }) => {
     log.warn(
       { code: error.code, message: error.message },
       'idle database connection dropped',
     )
+  }
+  pool.on('error', dropped)
+  pool.on('connect', (client) => {
+    client.on('error', dropped)
   })
   return pool
 }
