@@ -17,10 +17,15 @@ permissions:
   contents: read
 
 jobs:
-  # A push to an open PR that only touches docs (docs/, any .md) skips both jobs. Main, a new or
-  # reopened PR, one marked ready, and a force push (old head gone) always run in full.
+  # A push to an open PR skips both jobs when only docs (docs/, any .md) changed since this
+  # branch's last passing run. Comparing with the last pass, not the previous push, means a docs
+  # push that cancels a running code check still runs it. Main, a new or reopened PR, one marked
+  # ready, and no earlier pass (or one rewritten away) always run in full.
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
     steps:
@@ -29,15 +34,20 @@ jobs:
           fetch-depth: 0
       - id: diff
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           ACTION: ${{ github.event.action }}
-          BEFORE: ${{ github.event.before }}
+          BRANCH: ${{ github.head_ref }}
           AFTER: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "$EVENT" = pull_request ] && [ "$ACTION" = synchronize ] &&
-            git cat-file -e "$BEFORE^{commit}" 2>/dev/null &&
-            ! git diff --name-only "$BEFORE" "$AFTER" | grep -qvE '^docs/|\.md$'; then
-            echo "Only docs changed since $BEFORE; skipping"
+          base=""
+          if [ "$EVENT" = pull_request ] && [ "$ACTION" = synchronize ]; then
+            base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=$BRANCH&event=pull_request&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty')"
+          fi
+          if [ -n "$base" ] && git merge-base --is-ancestor "$base" "$AFTER" 2>/dev/null &&
+            ! git diff --name-only "$base" "$AFTER" | grep -qvE '^docs/|\.md$'; then
+            echo "Only docs changed since the last passing run ($base); skipping"
             echo code=false >> "$GITHUB_OUTPUT"
           else
             echo code=true >> "$GITHUB_OUTPUT"
