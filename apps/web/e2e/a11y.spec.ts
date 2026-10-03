@@ -36,6 +36,7 @@ for (const route of routes) {
         browser,
         baseURL,
         leader,
+        caseFile,
       }) => {
         const context = await browser.newContext({
           baseURL,
@@ -59,7 +60,7 @@ for (const route of routes) {
           }
         })
 
-        const url = routeUrl(route, leader)
+        const url = await routeUrl(route, leader, caseFile)
         await page.goto(url)
         expect(new URL(page.url()).pathname, 'no redirect').toBe(url)
         await page.evaluate(() => document.fonts.ready)

@@ -111,6 +111,11 @@ export function e2eData() {
         await pool.query('delete from "user" where id = any ($1)', [users])
       }
       if (schools.length > 0) {
+        // An account from another fixture may have opened one of these schools last.
+        await pool.query(
+          'update "user" set last_school_id = null where last_school_id = any ($1)',
+          [schools],
+        )
         await pool.query('delete from member where school_id = any ($1)', [
           schools,
         ])
