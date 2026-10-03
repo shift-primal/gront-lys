@@ -1,7 +1,7 @@
 # 0006. Sign in and sessions: Better Auth email and password, database sessions, a sign in history
 
 **Date**: 2026-10-02
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
