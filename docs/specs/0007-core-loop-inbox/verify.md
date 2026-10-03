@@ -1,5 +1,5 @@
 # Verify: Core loop, first case through the inbox · spec 0007 · updated 2026-10-03
-_Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestones 1 (the thin thread), 2 (the full report form and the designed inbox) and 3 (case page editing) so far; later milestones append their steps._
+_Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestones 1 (the thin thread), 2 (the full report form and the designed inbox), 3 (case page editing) and 4 (finish and prove)._
 
 ## UI / manual
 - [ ] As a teacher, open `/s/<slug>/meld-avvik`, fill "Kort tittel" and "Hva skjedde?", press "Meld avvik" → you land on `/s/<slug>/sak/AVV-<n>`, the toast says "Avvik AVV-<n> er meldt", and both fields showed the hint "Skriv elev-ID, ikke navn." → AC-1
@@ -40,6 +40,10 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - [ ] Forge an `updateCaseFields` call as the reporting teacher (a severity or owner change) → `forbidden`, nothing written → AC-14
 - [ ] Forge an owner change to a member who is not active → `owner_not_active`, nothing written → AC-12
 
+### Milestone 4
+- [ ] Open a case page at 390px and use only the keyboard: Tab reaches the breadcrumb, every "Rediger", the "Neste steg" buttons, "Flere valg" and "Vis eldre", each with a visible focus ring, and every dialog closes with Escape → AC-15
+- [ ] Look over the case page, Innboks and Meld avvik: no word on them is English or a raw key (like `case_step_deviation_reported`); an unknown event kind reads "Endret saken" → AC-15
+
 ## Value sourcing
 - [ ] Reporter: the timeline's "Meldte avviket" line and "Meldt av" name the member who reported, never the viewer → reporter from `scope.memberId`
 - [ ] Owner: in a school with an active faglig leder, "Ansvarlig" is the leader; in a school without one, it is the reporter → owner from the type's default
@@ -64,8 +68,14 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - [ ] `pnpm e2e` → `case-editing.spec.ts` passes (fields, due date reason, description by the reporter, cancel and reopen, the two session stale save) → AC-9, AC-11, AC-12, AC-13, AC-14
 - [ ] `pnpm e2e` → `core-loop.spec.ts` passes (the whole thread plus the second school), the shell and pattern specs pass with Innboks as the first nav item, and the axe run covers `/s/<slug>/innboks` and `/s/<slug>/meld-avvik` at 390px and 1280px, light and dark → AC-8, AC-15, AC-16
 
+### Milestone 4
+- [ ] `pnpm e2e --grep sak` → the axe and layout run covers `/s/<slug>/sak/AVV-1` (a case the worker's faglig leder reports in a school of its own): no violations at 390px and 1280px, light and dark, no sideways scroll at 320px and 390px, also with text spacing, and it survives 200 percent zoom → AC-15
+- [ ] `pnpm test apps/web/tests/features/cases/labels.test.ts` → every registered type, step and section has its Paraglide words → AC-15
+- [ ] `pnpm db:migrate:test && pnpm test apps/web/tests/features/cases/actions.int.test.ts` → 16 pass, the new ones being: a teacher gets no owner options and their forged severity, owner and due writes answer `forbidden` with nothing written; an owner who is not active answers `owner_not_active`; an empty change writes nothing, two fields write two events, and moving or clearing a set due date needs a reason; a stale field save answers with the newer lines and names, keeps the other change, and the second save goes through; the same for the description; a stale move answers `stale`, and a repeated note id writes one note; a closed case offers only reopen, cancel and reopen need a reason, and a cancelled case refuses field saves with `case_frozen` → AC-2, AC-10, AC-11, AC-12, AC-13, AC-14
+- [ ] `pnpm e2e` → the whole suite passes, with the shared leader's Innboks still empty for the shell tests → AC-15
+
 ## Acceptance-criteria coverage
 - AC-1: report steps, teacher report integration test · AC-2: empty submit, double submit · AC-3: inbox steps, inbox scope · AC-5: inbox row step (badges beyond "Nytt" and "Under behandling" come with milestone 2) · AC-6: empty inbox after close · AC-8: landing and nav · AC-9: case page, references · AC-10: start and close with a note, repeated close, note id · AC-14: teacher view, forged move · AC-16: the whole thread and the second school
 - AC-4: groups and ranking steps (milestone 2) · AC-7: pill, dot and count steps (milestone 2)
 - AC-11: cancel and reopen steps (milestone 3) · AC-12: field, due date reason and owner steps (milestone 3) · AC-13: two session stale steps (milestone 3) · AC-9: description, event lines and "Vis eldre" (milestone 3) · AC-14: reporter view and forged field write (milestone 3)
-- Owed by later milestones: AC-15 (the case page route in the axe run), plus the integration tests for permissions, stale saves and references (milestone 4)
+- AC-15: the case page in the axe and layout run, the labels test, keyboard and wording steps (milestone 4) · AC-2, AC-10, AC-13, AC-14: closed out by the milestone 4 integration tests (note replay, stale fields, description and moves, forged field writes) · AC-11, AC-12: also proved on the app role (milestone 4)
