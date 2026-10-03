@@ -1,7 +1,10 @@
 name: Check
 
+# Pushes to main, and each pull request once: a branch with an open PR used to run twice, and the
+# two runs then shared the Neon test branch at the same time.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -15,6 +18,11 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Every job that touches the one Neon test branch waits its turn: an e2e run's worker would
+    # otherwise take the send_email jobs another run's integration tests are checking.
+    concurrency:
+      group: neon-test-branch
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -40,6 +48,9 @@ jobs:
   e2e:
     needs: check
     runs-on: ubuntu-latest
+    concurrency:
+      group: neon-test-branch
+      cancel-in-progress: false
     env:
       APP_ENV: local
       APP_URL: http://localhost:3000
