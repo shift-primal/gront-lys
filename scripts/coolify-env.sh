@@ -8,7 +8,7 @@ set -euo pipefail
 project="gront-lys"
 apps=(gront-lys-web gront-lys-worker)
 # Each Coolify key KEY comes from the secret PROD_KEY.
-keys=(APP_ENV APP_URL LOG_LEVEL DATABASE_URL DATABASE_URL_PLATFORM DATABASE_URL_UNPOOLED SENTRY_DSN)
+keys=(APP_ENV APP_URL LOG_LEVEL DATABASE_URL DATABASE_URL_PLATFORM DATABASE_URL_UNPOOLED SENTRY_DSN BETTER_AUTH_SECRET BETTER_AUTH_URL EMAIL_TRANSPORT)
 
 for tool in bws secret-tool jq coolify; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
