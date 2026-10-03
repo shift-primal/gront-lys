@@ -1,5 +1,5 @@
 # Verify: Core loop, first case through the inbox · spec 0007 · updated 2026-10-03
-_Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestones 1 (the thin thread) and 2 (the full report form and the designed inbox) so far; later milestones append their steps._
+_Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestones 1 (the thin thread), 2 (the full report form and the designed inbox) and 3 (case page editing) so far; later milestones append their steps._
 
 ## UI / manual
 - [ ] As a teacher, open `/s/<slug>/meld-avvik`, fill "Kort tittel" and "Hva skjedde?", press "Meld avvik" → you land on `/s/<slug>/sak/AVV-<n>`, the toast says "Avvik AVV-<n> er meldt", and both fields showed the hint "Skriv elev-ID, ikke navn." → AC-1
@@ -24,6 +24,22 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - [ ] With the sidebar collapsed, Innboks shows a small dot and keeps the count in its name → AC-7
 - [ ] Every inbox has a "Meld avvik" button in its header, and the empty inbox has one too → AC-6
 
+### Milestone 3
+- [ ] As the faglig leder, "Ansvar og frist" has "Rediger"; change Alvorlighet to Høy and set a first Frist → no reason asked; after "Lagre" the section reads the new values, "Lagret" shows, and the timeline has "Endret alvorlighet fra Ikke satt til Høy" and "Satte frist {dato}" → AC-12
+- [ ] Move that Frist (or clear it) → the field "Hvorfor flyttes fristen?" appears; saving without it shows "Fyll ut dette feltet." under it and sends nothing; with a reason the timeline shows "Flyttet fristen fra {fra} til {til}: {grunn}" → AC-12
+- [ ] Change only the owner → exactly one line, "Ga saken til {navn}"; the owner list holds the school's active members by name → AC-12
+- [ ] Save with nothing changed → no new timeline line → AC-12
+- [ ] As the teacher who reported, "Hva det gjelder" has "Rediger" and saves as "Oppdaterte beskrivelsen"; there is no "Rediger" on "Ansvar og frist" and no "Flere valg" → AC-9, AC-14
+- [ ] "Flere valg" → "Avbryt saken" asks for a reason ("Fyll ut dette feltet." when blank); after confirming the timeline reads "Avbrøt saken: {grunn}", the badge is "Avbrutt", nothing is editable, and the item leaves Innboks → AC-11, AC-14
+- [ ] On the cancelled or closed case, "Flere valg" offers only "Åpne saken igjen"; with a reason the timeline reads "Åpnet saken igjen: {grunn}", the case is under behandling, and "Lukk saken" is back → AC-11, AC-14
+- [ ] Open the case in two sessions. In one, give it to someone else; in the other, change Alvorlighet and save → "Noen andre har endret saken mens du skrev.", your choice stays in the field, the timeline shows "Ga saken til …", and "Se endringene" lists the newer lines under "Endret siden du åpnet saken" → AC-13
+- [ ] Then "Behold mine" → it saves; the timeline has one "Ga saken til" line and one "Endret alvorlighet" line (the owner change is not undone) → AC-13
+- [ ] The same in "Hva det gjelder": two people edit the description, the second save is refused, then "Behold mine" writes the second text → AC-13
+- [ ] A case with more than 50 timeline lines shows the newest 50 and "Vis eldre"; pressing it adds the next older lines below, and the button goes away at the first line → AC-9
+- [ ] Every timeline kind reads as the table in the spec: "Meldte avviket", "Oppdaterte beskrivelsen", "Flyttet saken til {steg}", "Lukket saken", "Avbrøt saken: {grunn}", "Åpnet saken igjen: {grunn}", "Notat: {tekst}", the four field lines, else "Endret saken"; a redacted line reads "Innhold fjernet" → AC-9
+- [ ] Forge an `updateCaseFields` call as the reporting teacher (a severity or owner change) → `forbidden`, nothing written → AC-14
+- [ ] Forge an owner change to a member who is not active → `owner_not_active`, nothing written → AC-12
+
 ## Value sourcing
 - [ ] Reporter: the timeline's "Meldte avviket" line and "Meldt av" name the member who reported, never the viewer → reporter from `scope.memberId`
 - [ ] Owner: in a school with an active faglig leder, "Ansvarlig" is the leader; in a school without one, it is the reporter → owner from the type's default
@@ -39,12 +55,17 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - [ ] Class options: the classes on Meld avvik are the `licence_class` rows in `sort_order`, label as shown → class options from `licence_class`
 - [ ] Count: the pill always equals the number of items Innboks lists, for a faglig leder, a deputy lead and a teacher → count from the same rule as the list
 - [ ] Note id: double click the confirm button in "Start behandling" with a note → one note on the timeline → note id made when the dialog opens
+- [ ] Owner options: only someone offered `changeOwner` gets the list (a teacher's case read carries none), and it is the active members by name → owner options only when `changeOwner` is offered
+- [ ] Stale after a field save: the second save goes against the newer `version` and newest event, and sends only what you changed from where you started → `expectedVersion` and `seenEventId` from the reloaded page, the diff from the form's start
+- [ ] All times on the case page (timeline, "Meldt av") read "i dag kl. HH.MM", "i går kl. HH.MM", "3. oktober" or with a year, in Europe/Oslo → `formatWhen(at, now)`
 
 ## Commands
 - [ ] `pnpm db:migrate:test && pnpm test` with the Neon test branch vars set → `apps/web/tests/features/cases/actions.int.test.ts` passes: teacher report under RLS, double submit, inbox picks, references, forged move, note atomicity, repeated close, second school → AC-1, AC-2, AC-3, AC-9, AC-10, AC-14, AC-16
+- [ ] `pnpm e2e` → `case-editing.spec.ts` passes (fields, due date reason, description by the reporter, cancel and reopen, the two session stale save) → AC-9, AC-11, AC-12, AC-13, AC-14
 - [ ] `pnpm e2e` → `core-loop.spec.ts` passes (the whole thread plus the second school), the shell and pattern specs pass with Innboks as the first nav item, and the axe run covers `/s/<slug>/innboks` and `/s/<slug>/meld-avvik` at 390px and 1280px, light and dark → AC-8, AC-15, AC-16
 
 ## Acceptance-criteria coverage
 - AC-1: report steps, teacher report integration test · AC-2: empty submit, double submit · AC-3: inbox steps, inbox scope · AC-5: inbox row step (badges beyond "Nytt" and "Under behandling" come with milestone 2) · AC-6: empty inbox after close · AC-8: landing and nav · AC-9: case page, references · AC-10: start and close with a note, repeated close, note id · AC-14: teacher view, forged move · AC-16: the whole thread and the second school
 - AC-4: groups and ranking steps (milestone 2) · AC-7: pill, dot and count steps (milestone 2)
-- Owed by later milestones: AC-11 (cancel and reopen), AC-12 (Ansvar og frist editing), AC-13 (stale answer with newer lines), AC-15 (the case page route in the axe run)
+- AC-11: cancel and reopen steps (milestone 3) · AC-12: field, due date reason and owner steps (milestone 3) · AC-13: two session stale steps (milestone 3) · AC-9: description, event lines and "Vis eldre" (milestone 3) · AC-14: reporter view and forged field write (milestone 3)
+- Owed by later milestones: AC-15 (the case page route in the axe run), plus the integration tests for permissions, stale saves and references (milestone 4)
