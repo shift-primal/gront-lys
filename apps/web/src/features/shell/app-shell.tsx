@@ -1,13 +1,16 @@
+import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
 import { cn } from '@gront-lys/ui/cn'
 import { Drawer } from '@gront-lys/ui/drawer'
 import { Icon } from '@gront-lys/ui/icon'
 import { PanelLeft } from '@gront-lys/ui/icons'
+import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { PAGE_TITLE_ID } from '@gront-lys/ui/page-header'
 import { Tooltip, TooltipProvider } from '@gront-lys/ui/tooltip'
 import { useRouterState } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { AccountMenu } from './account-menu'
 import { LogoMark } from './logo-mark'
 import { navTitle } from './nav'
 import { NavList } from './nav-list'
@@ -19,10 +22,25 @@ import { ThemeMenu } from './theme-menu'
 
 const DESKTOP = '(min-width: 64rem)'
 
+// The open school and the signed in member's role there (spec 0006, AC-13). The styleguide shows
+// the shell with none, so its nav is empty.
+export type ShellSchool = {
+  readonly slug: string
+  readonly displayName: string
+  readonly role: MemberRole
+  readonly access: 'full' | 'read_only'
+}
+
 // From 1024px a left sidebar holds the brand and the navigation, and can collapse to icons. Below it a bottom tab
 // bar holds the first nav items and Meny, which opens the whole menu as a bottom sheet. The top bar is the one
 // `header`; one `main`; one `nav` named Hovedmeny in view at a time (spec 0005, AC-4).
-export function AppShell({ children }: { readonly children: ReactNode }) {
+export function AppShell({
+  school,
+  children,
+}: {
+  readonly school?: ShellSchool
+  readonly children: ReactNode
+}) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
@@ -75,11 +93,18 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
           >
             <LogoMark />
             {collapsed ? null : (
-              <span className="font-bold">{m.app_name()}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="font-bold">{m.app_name()}</span>
+                {school ? (
+                  <span className="truncate text-sm text-text-muted">
+                    {school.displayName}
+                  </span>
+                ) : null}
+              </span>
             )}
           </div>
           <div className="flex-1 overflow-y-auto p-3">
-            <NavList collapsed={collapsed} />
+            <NavList school={school} collapsed={collapsed} />
           </div>
           <div className="border-t border-border p-3">
             {collapsed ? (
@@ -95,11 +120,12 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
             <span className="flex min-w-0 items-center gap-2 lg:hidden">
               <LogoMark />
               <span className="truncate text-topbar font-bold">
-                {navTitle(pathname)}
+                {navTitle(pathname, school?.slug)}
               </span>
             </span>
             <div className="ml-auto flex items-center gap-1">
               <ThemeMenu />
+              {school ? <AccountMenu /> : null}
             </div>
           </header>
           <main
@@ -108,11 +134,19 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
             aria-labelledby={PAGE_TITLE_ID}
             className="min-w-0 flex-1 px-gutter py-8"
           >
-            <div className="mx-auto w-full max-w-page">{children}</div>
+            <div className="mx-auto flex w-full max-w-page flex-col gap-6">
+              {school?.access === 'read_only' ? (
+                <InlineStatus tone="warning">
+                  {m.school_read_only()}
+                </InlineStatus>
+              ) : null}
+              <div>{children}</div>
+            </div>
           </main>
         </div>
 
         <TabBar
+          school={school}
           onOpenMenu={() => {
             focusMainOnClose.current = false
             setSheetOpen(true)
@@ -129,7 +163,11 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
               : true
           }
         >
-          <NavList variant="sheet" onNavigate={handleNavigate} />
+          <NavList
+            school={school}
+            variant="sheet"
+            onNavigate={handleNavigate}
+          />
           <p className="text-sm text-text-muted">{m.privacy_note()}</p>
         </Drawer>
       </div>

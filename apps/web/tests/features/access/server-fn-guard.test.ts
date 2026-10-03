@@ -2,12 +2,17 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// Spec 0004, AC-1: every server function goes through the school wrapper, so forgetting the
-// permission check fails CI, not production.
+// Spec 0004, AC-1 and spec 0006, AC-14: every server function goes through the school pair or
+// the account pair, so forgetting the session or permission check fails CI, not production.
 const src = join(import.meta.dirname, '../../../src')
 
-// Account and public server functions that legitimately run outside a school. Empty today.
+// Public server functions that need neither pair. Empty: sign in goes through /api/auth.
 const allowList: readonly string[] = []
+
+const pairs = [
+  { input: 'schoolInput', handler: 'schoolHandler' },
+  { input: 'accountInput', handler: 'accountHandler' },
+] as const
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -31,12 +36,16 @@ function serverFnProblems(raw: string, file: string): string[] {
     const end = rest.search(/\n(export |const |let |function )/)
     const chain = end === -1 ? rest : rest.slice(0, end)
     const line = source.slice(0, start).split('\n').length
-    return [
-      !/\.validator\(\s*schoolInput\(/.test(chain) &&
-        `${file}:${line}: server function without .validator(schoolInput(…))`,
-      !/\.handler\(\s*schoolHandler\(/.test(chain) &&
-        `${file}:${line}: server function without .handler(schoolHandler(…))`,
-    ].filter((p): p is string => typeof p === 'string')
+    const matched = pairs.find(
+      (pair) =>
+        new RegExp(`\\.validator\\(\\s*${pair.input}\\(`).test(chain) &&
+        new RegExp(`\\.handler\\(\\s*${pair.handler}\\(`).test(chain),
+    )
+    return matched
+      ? []
+      : [
+          `${file}:${line}: server function without .validator(schoolInput(…)) and .handler(schoolHandler(…)), or .validator(accountInput(…)) and .handler(accountHandler(…))`,
+        ]
   })
 }
 
@@ -56,8 +65,7 @@ describe('every server function runs the permission check (AC-1)', () => {
 export const leak = createServerFn({ method: 'GET' }).handler(async () => 1)
 `
     expect(serverFnProblems(raw, 'routes/x.tsx')).toEqual([
-      'routes/x.tsx:2: server function without .validator(schoolInput(…))',
-      'routes/x.tsx:2: server function without .handler(schoolHandler(…))',
+      'routes/x.tsx:2: server function without .validator(schoolInput(…)) and .handler(schoolHandler(…)), or .validator(accountInput(…)) and .handler(accountHandler(…))',
     ])
   })
 
@@ -71,7 +79,21 @@ export const bad = createServerFn({ method: 'POST' })
   .handler(async () => 1)
 `
     expect(serverFnProblems(wrapped, 'features/cases/x.ts')).toEqual([
-      'features/cases/x.ts:5: server function without .handler(schoolHandler(…))',
+      'features/cases/x.ts:5: server function without .validator(schoolInput(…)) and .handler(schoolHandler(…)), or .validator(accountInput(…)) and .handler(accountHandler(…))',
+    ])
+  })
+
+  it('passes the account pair, and refuses a mixed pair (spec 0006, AC-14)', () => {
+    const source = `export const mine = createServerFn({ method: 'GET' })
+  .validator(accountInput(z.object({})))
+  .handler(accountHandler(async ({ tx }) => tx))
+
+export const mixed = createServerFn({ method: 'GET' })
+  .validator(accountInput(z.object({})))
+  .handler(schoolHandler('case.read', async ({ tx }) => tx))
+`
+    expect(serverFnProblems(source, 'features/account/x.ts')).toEqual([
+      'features/account/x.ts:5: server function without .validator(schoolInput(…)) and .handler(schoolHandler(…)), or .validator(accountInput(…)) and .handler(accountHandler(…))',
     ])
   })
 })

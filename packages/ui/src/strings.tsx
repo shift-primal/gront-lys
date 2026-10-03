@@ -14,6 +14,8 @@ export type UiStrings = {
   readonly seeChanges: string
   readonly keepMine: string
   readonly conflict: string
+  readonly showPassword: string
+  readonly hidePassword: string
 }
 
 const UiStringsContext = createContext<UiStrings | undefined>(undefined)

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import {
   schoolHandler,
@@ -22,10 +22,17 @@ describe('schoolInput (spec 0004, AC-1)', () => {
 })
 
 describe('schoolHandler', () => {
-  it('refuses to run before boot has configured it, rather than skip the check', async () => {
-    const handler = schoolHandler('case.list', async () => 'rows')
-    expect(() => handler({ data: { slug: 'trafikkskolen' } })).toThrow(
-      'configureSchoolFns was never called',
+  it('fails without a valid env rather than skip the check, and never runs the handler', async () => {
+    vi.stubEnv('DATABASE_URL', '')
+    let ran = false
+    const handler = schoolHandler('case.list', async () => {
+      ran = true
+      return 'rows'
+    })
+    await expect(handler({ data: { slug: 'trafikkskolen' } })).rejects.toThrow(
+      /Invalid environment/,
     )
+    expect(ran).toBe(false)
+    vi.unstubAllEnvs()
   })
 })

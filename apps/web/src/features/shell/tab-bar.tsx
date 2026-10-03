@@ -2,7 +2,8 @@ import { m } from '@gront-lys/i18n/messages'
 import { Icon } from '@gront-lys/ui/icon'
 import { Menu } from '@gront-lys/ui/icons'
 import { Link } from '@tanstack/react-router'
-import { navFor, shellRole } from './nav'
+import type { ShellSchool } from './app-shell'
+import { navFor } from './nav'
 
 const TABS = 4
 
@@ -12,8 +13,14 @@ const pillStyles =
   'flex h-7.5 w-13 items-center justify-center rounded-full group-aria-[current=page]:bg-nav-current-bg group-hover:bg-nav-current-bg'
 
 // The phone tab bar below 1024px: the first four nav items, then Meny, which opens the whole menu as a bottom sheet.
-export function TabBar({ onOpenMenu }: { readonly onOpenMenu: () => void }) {
-  const items = navFor(shellRole).slice(0, TABS)
+export function TabBar({
+  school,
+  onOpenMenu,
+}: {
+  readonly school: ShellSchool | undefined
+  readonly onOpenMenu: () => void
+}) {
+  const items = school ? navFor(school.role).slice(0, TABS) : []
   return (
     <nav
       aria-label={m.nav_tabs_label()}
@@ -22,7 +29,12 @@ export function TabBar({ onOpenMenu }: { readonly onOpenMenu: () => void }) {
       <ul className="flex">
         {items.map((item) => (
           <li key={item.to} className="flex-1">
-            <Link to={item.to} className={tabStyles}>
+            <Link
+              to={item.to}
+              params={{ schoolSlug: school?.slug ?? '' }}
+              activeOptions={{ exact: true }}
+              className={tabStyles}
+            >
               <span className={pillStyles}>
                 <Icon icon={item.icon} />
               </span>

@@ -4,7 +4,7 @@ import {
   serverEnvSchema,
 } from '@gront-lys/config/env'
 import { createLogger } from '@gront-lys/config/logger'
-import { sentryDataCollection } from '@gront-lys/config/sentry'
+import { scrubSentry, sentryDataCollection } from '@gront-lys/config/sentry'
 import {
   assertRlsBound,
   createPlatformDb,
@@ -40,6 +40,8 @@ export default definePlugin((nitroApp) => {
       environment: env.APP_ENV,
       dataCollection: sentryDataCollection,
       tracesSampleRate: 0,
+      beforeSend: scrubSentry,
+      beforeBreadcrumb: scrubSentry,
     })
   }
 

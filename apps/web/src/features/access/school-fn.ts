@@ -30,7 +30,7 @@ export type SchoolRefusal = {
 
 export type SchoolDeps = {
   readonly db: Db
-  // The signed in account; #7 wires the Better Auth session. None answers `not_found`.
+  // The signed in account, from the Better Auth session (spec 0006). None answers `not_found`.
   readonly resolveUserId: () => Promise<string | undefined>
   readonly logger: {
     warn: (fields: Record<string, unknown>, message: string) => void
@@ -39,6 +39,7 @@ export type SchoolDeps = {
 
 export type SchoolHandlerContext<D> = {
   readonly tx: Tx
+  readonly userId: string
   readonly actor: MemberActor
   readonly scope: SchoolScope
   readonly data: D
@@ -117,7 +118,13 @@ export async function runSchoolAction<D extends SchoolData, T>(
         denied(allowed.error, scope)
         return allowed
       }
-      const result = await input.handler({ tx, actor, scope, data: input.data })
+      const result = await input.handler({
+        tx,
+        userId,
+        actor,
+        scope,
+        data: input.data,
+      })
       const refusal = refusalOf(result)
       if (refusal) denied(refusal, scope)
       return result
@@ -132,8 +139,8 @@ export async function runSchoolAction<D extends SchoolData, T>(
 
 let configured: SchoolDeps | undefined
 
-// Called once at boot, when the web app has its database and session.
-export function configureSchoolFns(deps: SchoolDeps): void {
+// For tests. The app builds its deps from the server context on first use (spec 0006).
+export function configureSchoolFns(deps: SchoolDeps | undefined): void {
   configured = deps
 }
 
@@ -142,9 +149,11 @@ export function schoolHandler<D extends SchoolData, T>(
   handler: (ctx: SchoolHandlerContext<D>) => Promise<T>,
   options: { readonly target?: (data: D) => string | undefined } = {},
 ) {
-  return ({ data }: { data: D }): Promise<T | SchoolRefusal> => {
-    if (!configured) throw new Error('configureSchoolFns was never called')
-    return runSchoolAction(configured, {
+  return async ({ data }: { data: D }): Promise<T | SchoolRefusal> => {
+    const deps =
+      configured ??
+      (await import('#/features/auth/server')).serverContext().school
+    return runSchoolAction(deps, {
       action,
       data,
       targetId: options.target?.(data),

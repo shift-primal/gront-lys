@@ -16,6 +16,8 @@ export function uiStrings(): UiStrings {
     seeChanges: m.ui_see_changes(),
     keepMine: m.ui_keep_mine(),
     conflict: m.ui_conflict(),
+    showPassword: m.ui_show_password(),
+    hidePassword: m.ui_hide_password(),
   }
 }
 

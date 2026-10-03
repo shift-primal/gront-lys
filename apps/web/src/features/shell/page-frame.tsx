@@ -1,0 +1,46 @@
+import { m } from '@gront-lys/i18n/messages'
+import { PAGE_TITLE_ID } from '@gront-lys/ui/page-header'
+import type { ReactNode } from 'react'
+import { AccountMenu } from './account-menu'
+import { LogoMark } from './logo-mark'
+import { RouteFocus } from './route-focus'
+import { MAIN_ID, SkipLink } from './skip-link'
+import { ThemeMenu } from './theme-menu'
+
+// The frame for pages outside a school: sign in, password reset, the school picker and Konto.
+// One header with the brand and the theme menu (plus the account menu when signed in), one
+// `main` that names itself after the page's h1, text width content (spec 0005 shell rules).
+export function PageFrame({
+  signedIn = false,
+  children,
+}: {
+  readonly signedIn?: boolean
+  readonly children: ReactNode
+}) {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <SkipLink />
+      <RouteFocus />
+      <header className="sticky top-0 z-20 flex min-h-topbar items-center gap-3 border-b border-border bg-surface px-gutter">
+        <span className="flex min-w-0 items-center gap-2">
+          <LogoMark />
+          <span className="truncate font-bold">{m.app_name()}</span>
+        </span>
+        <div className="ml-auto flex items-center gap-1">
+          <ThemeMenu />
+          {signedIn ? <AccountMenu /> : null}
+        </div>
+      </header>
+      <main
+        id={MAIN_ID}
+        tabIndex={-1}
+        aria-labelledby={PAGE_TITLE_ID}
+        className="min-w-0 flex-1 px-gutter py-8"
+      >
+        <div className="mx-auto flex w-full max-w-text flex-col gap-6">
+          {children}
+        </div>
+      </main>
+    </div>
+  )
+}
