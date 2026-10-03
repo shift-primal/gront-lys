@@ -40,6 +40,7 @@ Seed first: `pnpm db:seed` (dev accounts `ola@example.no`, `kari@example.no`, `n
 - [x] `select graphile_worker.add_job('auth_cleanup', '{}')` (owner) → worker logs one `auth_cleanup done` line with counts; a second run logs all zeros; `_private_known_crontabs` holds `auth_cleanup` (`17 1 * * *`) → AC-12, value: cleanup schedule, `now` at job start
 - [x] Production boot with `EMAIL_TRANSPORT=outbox` → worker refuses ("outbox is for dev and test") → AC-15
 - [x] Production with `EMAIL_TRANSPORT=disabled` → a reset request still shows the answer; worker logs "email transport disabled" with no address → AC-15
+- [ ] Production, through the real URL: sign in with a made up header, `curl -H 'x-forwarded-for: 203.0.113.77' …/api/auth/sign-in/email`, then `select ip_address from session order by created_at desc limit 1` → your own public address, never `203.0.113.77` or null (Traefik replaces the header) → AC-3, AC-10, value: client IP · owed: needs the production server ([runbook](../../runbooks/rebuild-server.md#6-deploy-and-check))
 
 ## Acceptance-criteria coverage
 - AC-1 sign in, cookie, landing · AC-2 one message, no sign up · AC-3 throttle (integration) · AC-4 sliding and ended sessions · AC-5 `til` and redirects · AC-6 sign out · AC-7 forgot and cap · AC-8 reset rules and token handling · AC-9 `auth:set-password` and seed · AC-10 `/konto` sessions · AC-11 events and grants · AC-12 cleanup · AC-13 school layout · AC-14 account pair and guard (`server-fn-guard.test.ts`, `account-fn.int.test.ts`) · AC-15 transports · AC-16 pages and axe · AC-17 allow list

@@ -4,7 +4,7 @@ Signing in, getting people into a school, and keeping accounts safe. Back to [th
 
 ## Slice 1: Core loop
 
-### 7. Sign in and sessions · in-progress · GA
+### 7. Sign in and sessions · done · GA
 Real sign in for the walking skeleton (F-075): email and password, secure sessions, sign out, forgot password, and a list of active sessions you can end (F-078). The same approach covers setting a password from an invitation later.
 **Done when:** a faglig leder can sign in, stay signed in safely, reset a forgotten password, see and end their sessions; failed attempts are rate limited and every sign in is recorded.
 spec [0006](../specs/0006-sign-in-sessions/index.md) · code in `apps/web/src/features/auth/`, `apps/web/src/features/account/`, `apps/web/src/features/access/account-fn.ts`, `apps/web/src/routes/`, `packages/core/src/auth/`, `packages/db/src/auth.ts`, `packages/db/migrations/0014_auth_sessions.sql`, `packages/db/migrations/0015_queue_send_email.sql`, `apps/worker/src/`
@@ -17,7 +17,7 @@ spec [0006](../specs/0006-sign-in-sessions/index.md) · code in `apps/web/src/fe
   - [x] Account page and cleanup: `/konto` sessions, ending sessions, the `auth_cleanup` cron (AC-10, AC-11, AC-12, AC-16)
 - [x] Verify it: `/check verify sign in and sessions`
 - [x] Test it: `/test sign in and sessions`
-- [x] Review it (fresh model): `/check review sign in and sessions`, changes requested, see [the review](../reviews/2026-10-03-claude-sync-sb35bj.md); the findings wait in the [backlog](index.md#deferred-later)
+- [x] Review it (fresh model): `/check review sign in and sessions`, changes requested, see [the review](../reviews/2026-10-03-claude-sync-sb35bj.md); every finding fixed, what is still owed is in the [backlog](index.md#deferred-later)
 - [x] Document it: `/document sign in and sessions`, see the [changelog](../../CHANGELOG.md)
 
 ## Slice 2: People in the school
