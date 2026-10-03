@@ -2,11 +2,11 @@
 
 ## Overview
 
-The TanStack Start app: routes, server functions, public pages, and the plain server routes (`/api/health` now; `/api/auth/*`, `/api/events` SSE, and webhooks later). Built to a Nitro node server in `.output/` and shipped as the `web` Docker image.
+The TanStack Start app: routes, server functions, public pages, and the plain server routes (`/api/health` and `/api/auth/*` now; `/api/events` SSE and webhooks later). Built to a Nitro node server in `.output/` and shipped as the `web` Docker image.
 
 ## Stack
 
-TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (beta), Paraglide plugin, `@sentry/tanstackstart-react`. Versions are pinned exactly; read release notes before bumping.
+TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (beta), Paraglide plugin, `@sentry/tanstackstart-react`, Better Auth 1.7, TanStack Form 1.33. Versions are pinned exactly; read release notes before bumping.
 
 ## Key files
 
@@ -15,7 +15,13 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/nitro/startup.ts` | Boot: validates env, inits Sentry, checks both db roles stay under RLS (requests wait for it), logs "web ready". Bad env or a wrong role stops the process here |
 | `src/server.ts` | Server entry wrapped with Sentry |
 | `src/routes/` | File routes; `routeTree.gen.ts` is generated, never edit it |
-| `src/features/access/school-fn.ts` | `schoolInput` and `schoolHandler`: every server function's validator and handler (opens the school, runs `can`, logs refusals by ids), and `configureSchoolFns` for boot |
+| `src/features/access/school-fn.ts` | `schoolInput` and `schoolHandler`: every server function's validator and handler (opens the school, runs `can`, logs refusals by ids); deps come from `serverContext()`, and `configureSchoolFns` swaps them in tests |
+| `src/features/access/account-fn.ts` | `accountInput` and `accountHandler`: the pair for server functions outside a school (runs inside `withAccount`, `unauthenticated` with no session) |
+| `src/features/auth/` | Sign in, forgot and reset pages; `auth.ts` (Better Auth config, the email throttle, hooks, account events), `server.ts` (`serverContext()`: env, logger, db, Better Auth, built on first use), `guard.ts` (`requireAccount`, `landingHref`), `breach.ts` (Pwned Passwords check) |
+| `src/routes/api/auth/$.ts` | `/api/auth/*`: only the four allowed Better Auth endpoints get through, every other path is 404 |
+| `src/features/account/` | `/konto` (sessions), `/velg-skole`, `/ingen-skole`, and `accountLanding` (where sign in lands) |
+| `src/features/school/` | `openSchool` for the `/s/$schoolSlug` layout, the school home and the paused notice |
+| `scripts/set-password.ts` | `auth:set-password`: sets an account's password, ends its sessions, records `password_set` |
 | `src/features/shell/` | App shell: sidebar (collapsible), top bar, phone tab bar and drawer, nav, theme cookie and menu, focus on route change, `UiStrings` filled from Paraglide |
 | `src/features/styleguide/`, `src/routes/styleguide.tsx` | `/styleguide`: every `@gront-lys/ui` component in use, which the e2e and axe checks drive |
 | `src/styles.css` | Imports `@gront-lys/ui/base.css` and points Tailwind's `@source` at `packages/ui/src` |
@@ -30,15 +36,18 @@ pnpm dev:web                         # from root: compiles i18n, then vite dev o
 pnpm --filter web typecheck          # generates routes, then tsc
 pnpm --filter web build
 pnpm e2e                             # from root: compiles i18n, then Playwright through varlock
+pnpm auth:set-password <email>       # from root; --env test|prod, dev by default
 ```
 
 ## Conventions
 
 - Import app code with the `#/` alias (`#/routes/...`), shared code via `@gront-lys/*`.
 - Reads and writes go through server functions only; no public REST or GraphQL API.
-- Every server function is a top level `createServerFn(...)` with `.validator(schoolInput(…))` and `.handler(schoolHandler('<action>', …))` (spec 0004). The Start compiler forbids wrapping `createServerFn` in a factory, and `tests/features/access/server-fn-guard.test.ts` fails CI on a chain without both.
+- Every server function is a top level `createServerFn(...)` with `.validator(schoolInput(…))` and `.handler(schoolHandler('<action>', …))` (spec 0004), or outside a school `.validator(accountInput(…))` and `.handler(accountHandler(…))` (spec 0006). The Start compiler forbids wrapping `createServerFn` in a factory, and `tests/features/access/server-fn-guard.test.ts` fails CI on a chain without both.
 - Features live in folders by domain under `src/features/<domain>/`; route files stay thin and import from there.
 - A new page adds its route to `e2e/routes.ts` in the same change, so the axe run covers it.
+- A page that needs a signed in account calls `requireAccount(location)` in `beforeLoad`; school pages sit under `/s/$schoolSlug/`, whose layout opens the school first. A `til` return path always goes through `safeReturnPath` (spec 0006).
+- Server code reads sessions through `auth.api` only. Adding a Better Auth endpoint to `allowedAuthPaths` in `src/features/auth/auth.ts` exposes it to the world, so it needs a spec (spec 0006, AC-17).
 - Build pages from `@gront-lys/ui` parts and import icons from `@gront-lys/ui/icons`, never from `lucide-react` directly.
 
 ## Gotchas

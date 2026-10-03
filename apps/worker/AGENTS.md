@@ -2,18 +2,20 @@
 
 ## Overview
 
-The background process. For now an empty runner that boots, checks the database, and waits; Graphile Worker tasks, cron, and Playwright PDF rendering arrive with features #8 and #33. Shipped as the `worker` Docker image.
+The background process. It boots, checks the database, and runs Graphile Worker with the `send_email` task and the daily `auth_cleanup` cron (spec 0006); Playwright PDF rendering arrives with #33. Shipped as the `worker` Docker image.
 
 ## Stack
 
-Node 24, bundled with esbuild (`build.mjs`) to `dist/`, run in dev with `tsx --watch`. `@sentry/node`. Later: Graphile Worker, Playwright Chromium.
+Node 24, bundled with esbuild (`build.mjs`) to `dist/`, run in dev with `tsx --watch`. `@sentry/node`, Graphile Worker 0.18. Later: Playwright Chromium.
 
 ## Key files
 
 | File | Owns |
 |---|---|
-| `src/instrument.ts` | Parses env and inits Sentry; must stay the first import in `index.ts` |
-| `src/index.ts` | Boot, connection and RLS role checks, graceful shutdown on SIGTERM/SIGINT |
+| `src/instrument.ts` | Parses env (server and email) and inits Sentry; must stay the first import in `index.ts` |
+| `src/index.ts` | Boot, connection and RLS role checks, the Graphile runner (`taskList` and `crontab`), graceful shutdown on SIGTERM/SIGINT |
+| `src/tasks/` | One file per task: `send-email.ts`, `auth-cleanup.ts` |
+| `src/email/` | `transport.ts` (outbox files in dev and test, disabled in production until #9 adds SES), `render.ts` (subject and text from Paraglide messages) |
 | `build.mjs` | esbuild bundle |
 
 ## Commands
@@ -34,5 +36,9 @@ pnpm --filter worker build
 
 - `src/index.ts` opts out of Biome's import sorting (the `biome-ignore-all` line) so `instrument.ts` stays first. Keep that line.
 - Keep shutdown graceful: close pools and flush Sentry before exiting, or Coolify restarts lose in flight work.
+- Give Graphile's logger only its message, never its metadata: that can hold a job's payload, such as an email address.
+- Graphile cron has no time zones; schedules are in UTC.
+- The worker never migrates Graphile's schema on boot. `pnpm db:migrate` installs it (`packages/db/src/scripts/worker-schema.ts`).
+- The Docker build compiles Paraglide before bundling, since emails use its messages.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
