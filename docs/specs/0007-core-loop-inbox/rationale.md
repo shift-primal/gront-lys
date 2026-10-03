@@ -38,7 +38,8 @@ Computed items plus a per person state table (seen, snoozed) in #8.
 Option 1 fits a walking skeleton: it adds no table, cannot drift from the cases, and makes the inbox's rules (groups, ranking, reasons) one pure function with plain unit tests. The things it lacks (snooze, hand off, dedupe) are #29's features, and they need only a small per person state layer beside the computed list, not a stored copy of every item. Option 2's sync burden is the classic way an inbox goes wrong; Option 3 pays for features nobody uses yet.
 
 Smaller calls made inside Option 1 (runner up in brackets):
-- **Owned open cases** (only new ones): the faglig leder keeps cases in handling in view until closed, which is what the design's "Behandle" rows show.
+- **Owned open cases, plus new unowned ones for leaders** (owned only): the faglig leder keeps cases in handling in view until closed, which is what the design's "Behandle" rows show. Owned only would let a case owned by a teacher, by someone who left, or reported while the school had no leader sit unseen; showing leaders every new case they may read closes that gap without the noise of every open case.
+- **Two write functions** (one per action): `moveCase` covers step, cancel and reopen, and `updateCaseFields` covers fields and the description, so each stale path is handled once.
 - **The note as its own event beside the step** (the step's reason): notes are readable only by leader and owner, so a reporting teacher never sees the leader's judgement; reasons stay for the moves that require them.
 - **Reference in the URL** (the uuid): people say and write "AVV-17"; the lookup is one indexed read.
 - **Groups now, chips later** (the full design): four groups organise even a few items; chips filter nothing useful until #29 adds sources.
