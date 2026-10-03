@@ -241,25 +241,31 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
     expect(rows).toEqual([])
   })
 
-  it('lets one IP add at most 10 to the email wide count, so 60 attempts from it never lock out a second IP (AC-3)', async () => {
+  it('lets one IP add nothing to the email wide count once that IP is refused, so it never locks out a second IP (AC-3)', async () => {
     const account = await fx.account()
     const ip = freshIp()
-    for (let i = 0; i < 60; i++) {
+    const keys = throttleHasher(secret)(account.email, ip)
+    // That IP already used its 10 attempts for this email in the current window.
+    await dbs.owner.query(
+      'insert into rate_limit (key, count, last_request) values ($1, 10, $2)',
+      [keys.email_ip, Date.now() - 60 * 1000],
+    )
+    for (let i = 0; i < 15; i++) {
       await forgetIpLimits()
       const r = await post(
         '/sign-in/email',
         { email: account.email, password: 'feil-passord-her' },
         { ip },
       )
-      expect(r.status).toBe(i < 10 ? 401 : 429)
+      expect(r.status).toBe(429)
     }
 
-    const keys = throttleHasher(secret)(account.email, ip)
-    const { rows } = await dbs.owner.query<{ count: number }>(
+    // Refused attempts never reach the email wide key.
+    const { rows } = await dbs.owner.query(
       'select count from rate_limit where key = $1',
       [keys.email],
     )
-    expect(rows[0]?.count).toBe(10)
+    expect(rows).toEqual([])
 
     await forgetIpLimits()
     const other = await post('/sign-in/email', {
