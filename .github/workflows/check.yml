@@ -46,8 +46,13 @@ jobs:
       DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
       DATABASE_URL_PLATFORM: ${{ secrets.TEST_DATABASE_URL_PLATFORM }}
       DATABASE_URL_UNPOOLED: ${{ secrets.TEST_DATABASE_URL_UNPOOLED }}
+      BETTER_AUTH_URL: http://localhost:3000
+      # The worker writes the reset email here, and auth.spec.ts reads it (spec 0006).
+      EMAIL_TRANSPORT: outbox
       E2E_PROD: '1'
     steps:
+      # A throwaway secret for this run's servers only: it signs cookies nobody keeps.
+      - run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7

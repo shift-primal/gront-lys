@@ -1,5 +1,6 @@
-import { expect, type Page, test } from '@playwright/test'
-import { routes } from './routes'
+import type { Browser, Page } from '@playwright/test'
+import { type AppRoute, routes, routeUrl } from './routes'
+import { expect, type Leader, test } from './support/fixtures'
 
 async function open(page: Page, route: string) {
   await page.goto(route)
@@ -24,24 +25,61 @@ async function sideways(page: Page) {
   )
 }
 
+// A signed in route opens as the worker's faglig leder.
+async function routePage(
+  browser: Browser,
+  baseURL: string | undefined,
+  leader: Leader,
+  route: AppRoute,
+  viewport: { width: number; height: number },
+) {
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    viewport,
+    ...('signedIn' in route ? { storageState: leader.storageState } : {}),
+  })
+  const page = await context.newPage()
+  await open(page, routeUrl(route, leader))
+  return { context, page }
+}
+
 for (const route of routes) {
   for (const width of [320, 390]) {
-    test(`${route} has no sideways scroll at ${width}px, also with text spacing`, async ({
-      page,
+    test(`${route.path} has no sideways scroll at ${width}px, also with text spacing`, async ({
+      browser,
+      baseURL,
+      leader,
     }) => {
-      await page.setViewportSize({ width, height: 800 })
-      await open(page, route)
+      const { context, page } = await routePage(
+        browser,
+        baseURL,
+        leader,
+        route,
+        {
+          width,
+          height: 800,
+        },
+      )
       expect(await sideways(page)).toBeLessThanOrEqual(0)
       await page.addStyleTag({ content: textSpacing })
       expect(await sideways(page)).toBeLessThanOrEqual(0)
+      await context.close()
     })
   }
 
-  test(`${route} survives 200 percent zoom`, async ({ page }) => {
+  test(`${route.path} survives 200 percent zoom`, async ({
+    browser,
+    baseURL,
+    leader,
+  }) => {
     // 200 percent zoom of a 1280px window is a 640px wide viewport.
-    await page.setViewportSize({ width: 640, height: 400 })
-    await open(page, route)
+    const { context, page } = await routePage(browser, baseURL, leader, route, {
+      width: 640,
+      height: 400,
+    })
     expect(await sideways(page)).toBeLessThanOrEqual(0)
+    await context.close()
   })
 }
 

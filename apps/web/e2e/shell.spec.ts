@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, schoolHome, schoolTest as test } from './support/fixtures'
 
 const phone = { width: 390, height: 844 }
 const desktop = { width: 1280, height: 800 }
@@ -22,8 +23,9 @@ test.describe('on a phone', () => {
 
   test('the top bar has the page title and the theme menu; a tab bar holds the first items and Meny', async ({
     page,
+    leader,
   }) => {
-    await open(page, '/')
+    await open(page, schoolHome(leader))
     const banner = page.getByRole('banner')
     await expect(banner).toBeVisible()
     await expect(banner).toContainText('Oversikt')
@@ -46,6 +48,8 @@ test.describe('on a phone', () => {
 
   test('the tab bar never covers the end of the page', async ({ page }) => {
     await open(page, '/styleguide')
+    // The styleguide loads lazily; scroll once all of it is there.
+    await expect(page.getByRole('heading', { name: 'Stilguide' })).toBeVisible()
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     const [mainBottom, tabsTop] = await page.evaluate(() => [
       document.querySelector('main')?.getBoundingClientRect().bottom ?? 0,
@@ -58,8 +62,9 @@ test.describe('on a phone', () => {
 
   test('Meny opens the whole menu as a sheet by keyboard; it traps focus, and Escape closes it and returns focus', async ({
     page,
+    leader,
   }) => {
-    await open(page, '/')
+    await open(page, schoolHome(leader))
     const opener = page.getByRole('button', { name: 'Meny', exact: true })
     await opener.focus()
     await page.keyboard.press('Enter')
@@ -94,8 +99,9 @@ test.describe('on a phone', () => {
 
   test('a click outside closes the sheet and returns focus to Meny', async ({
     page,
+    leader,
   }) => {
-    await open(page, '/')
+    await open(page, schoolHome(leader))
     const opener = page.getByRole('button', { name: 'Meny', exact: true })
     await opener.click()
     const sheet = page.getByRole('dialog', { name: 'Meny', exact: true })
@@ -105,22 +111,26 @@ test.describe('on a phone', () => {
     await expect(opener).toBeFocused()
   })
 
-  test('a link to another page closes the sheet and focus goes to main', async ({
+  test('the current page link closes the sheet and returns focus to Meny', async ({
     page,
+    leader,
   }) => {
-    await open(page, '/styleguide')
-    await page.getByRole('button', { name: 'Meny', exact: true }).click()
+    // Oversikt is the only school page until #8; a link to another page then sends focus to
+    // main instead (handleNavigate in app-shell.tsx).
+    await open(page, schoolHome(leader))
+    const opener = page.getByRole('button', { name: 'Meny', exact: true })
+    await opener.click()
     await page
       .getByRole('dialog', { name: 'Meny', exact: true })
       .getByRole('link', { name: 'Oversikt' })
       .click()
-    await expect(page).toHaveURL(/\/$/)
     await expect(page.getByRole('dialog')).toBeHidden()
-    await expect(page.getByRole('main')).toBeFocused()
+    await expect(page).toHaveURL(new RegExp(`${schoolHome(leader)}$`))
+    await expect(opener).toBeFocused()
   })
 
-  test('the controls are at least 44px high', async ({ page }) => {
-    await open(page, '/')
+  test('the controls are at least 44px high', async ({ page, leader }) => {
+    await open(page, schoolHome(leader))
     for (const name of ['Meny', 'Utseende']) {
       const box = await page.getByRole('button', { name }).boundingBox()
       expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44)
@@ -133,8 +143,9 @@ test.describe('on a desktop', () => {
 
   test('the sidebar holds the brand and the navigation; the top bar holds the theme menu on the right', async ({
     page,
+    leader,
   }) => {
-    await open(page, '/')
+    await open(page, schoolHome(leader))
     const nav = page.getByRole('navigation', { name: 'Hovedmeny' })
     await expect(nav).toBeVisible()
     await expect(page.getByRole('navigation')).toHaveCount(1)
@@ -155,8 +166,9 @@ test.describe('on a desktop', () => {
 
   test('the sidebar collapses to icons, keeps the names, shows a tooltip on focus, and remembers the choice', async ({
     page,
+    leader,
   }) => {
-    await open(page, '/')
+    await open(page, schoolHome(leader))
     await page.getByRole('button', { name: 'Skjul menyen' }).click()
     const nav = page.getByRole('navigation', { name: 'Hovedmeny' })
     const navBox = await nav.boundingBox()
@@ -184,8 +196,11 @@ test.describe('on a desktop', () => {
     ).toBeVisible()
   })
 
-  test('the skip link is first and moves focus to main', async ({ page }) => {
-    await open(page, '/')
+  test('the skip link is first and moves focus to main', async ({
+    page,
+    leader,
+  }) => {
+    await open(page, schoolHome(leader))
     await page.keyboard.press('Tab')
     const skip = page.getByRole('link', { name: 'Hopp til innhold' })
     await expect(skip).toBeFocused()
@@ -194,15 +209,21 @@ test.describe('on a desktop', () => {
     await expect(page.getByRole('main')).toBeFocused()
   })
 
-  test('focus does not move to main on first load', async ({ page }) => {
-    await open(page, '/')
+  test('focus does not move to main on first load', async ({
+    page,
+    leader,
+  }) => {
+    await open(page, schoolHome(leader))
     const active = await page.evaluate(() => document.activeElement?.tagName)
     expect(active).toBe('BODY')
   })
 
-  test('the theme menu sets, keeps and clears the choice', async ({ page }) => {
+  test('the theme menu sets, keeps and clears the choice', async ({
+    page,
+    leader,
+  }) => {
     await page.emulateMedia({ colorScheme: 'light' })
-    await open(page, '/')
+    await open(page, schoolHome(leader))
     const html = page.locator('html')
     const trigger = page.getByRole('button', { name: 'Utseende' })
     await expect(html).not.toHaveAttribute('data-theme', /.*/)
@@ -233,8 +254,9 @@ test.describe('on a desktop', () => {
 
   test('the theme menu works by keyboard, closes on Escape and returns focus', async ({
     page,
+    leader,
   }) => {
-    await open(page, '/')
+    await open(page, schoolHome(leader))
     const trigger = page.getByRole('button', { name: 'Utseende' })
     await trigger.focus()
     await page.keyboard.press('Enter')
@@ -246,8 +268,8 @@ test.describe('on a desktop', () => {
     await expect(trigger).toBeFocused()
   })
 
-  test('a click outside closes the theme menu', async ({ page }) => {
-    await open(page, '/')
+  test('a click outside closes the theme menu', async ({ page, leader }) => {
+    await open(page, schoolHome(leader))
     await page.getByRole('button', { name: 'Utseende' }).click()
     const menu = page.getByRole('menu')
     await expect(menu).toBeVisible()

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
-import { routes } from './routes'
+import type { Page } from '@playwright/test'
+import { routes, routeUrl } from './routes'
+import { expect, test } from './support/fixtures'
 
 const viewports = [
   { name: '390px', width: 390, height: 844 },
@@ -31,15 +32,17 @@ async function expectNoSideways(page: Page) {
 for (const route of routes) {
   for (const viewport of viewports) {
     for (const mode of modes) {
-      test(`axe and layout: ${route} at ${viewport.name}, ${mode.name}`, async ({
+      test(`axe and layout: ${route.path} at ${viewport.name}, ${mode.name}`, async ({
         browser,
         baseURL,
+        leader,
       }) => {
         const context = await browser.newContext({
           baseURL,
           locale: 'nb-NO',
           colorScheme: mode.device,
           viewport: { width: viewport.width, height: viewport.height },
+          ...('signedIn' in route ? { storageState: leader.storageState } : {}),
         })
         if (mode.cookie) {
           await context.addCookies([
@@ -56,7 +59,9 @@ for (const route of routes) {
           }
         })
 
-        await page.goto(route)
+        const url = routeUrl(route, leader)
+        await page.goto(url)
+        expect(new URL(page.url()).pathname, 'no redirect').toBe(url)
         await page.evaluate(() => document.fonts.ready)
 
         const theme = mode.cookie ?? mode.device
@@ -101,12 +106,15 @@ test('the server renders the chosen theme, so the first paint has no flash', asy
   playwright,
   baseURL,
 }) => {
+  // `/` only redirects now, so ask for a page itself.
   const api = await playwright.request.newContext({ baseURL })
-  const dark = await api.get('/', { headers: { cookie: 'theme=dark' } })
+  const dark = await api.get('/logg-inn', { headers: { cookie: 'theme=dark' } })
   expect(await dark.text()).toContain('<html lang="nb" data-theme="dark">')
-  const light = await api.get('/', { headers: { cookie: 'theme=light' } })
+  const light = await api.get('/logg-inn', {
+    headers: { cookie: 'theme=light' },
+  })
   expect(await light.text()).toContain('<html lang="nb" data-theme="light">')
-  const none = await api.get('/')
+  const none = await api.get('/logg-inn')
   expect(await none.text()).toContain('<html lang="nb">')
   await api.dispose()
 })
