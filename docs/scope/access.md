@@ -18,7 +18,7 @@ spec [0006](../specs/0006-sign-in-sessions/index.md) · code in `apps/web/src/fe
 - [x] Verify it: `/check verify sign in and sessions`
 - [x] Test it: `/test sign in and sessions`
 - [x] Review it (fresh model): `/check review sign in and sessions`, changes requested, see [the review](../reviews/2026-10-03-claude-sync-sb35bj.md); the findings wait in the [backlog](index.md#deferred-later)
-- [ ] Document it: `/document sign in and sessions`
+- [x] Document it: `/document sign in and sessions`, see the [changelog](../../CHANGELOG.md)
 
 ## Slice 2: People in the school
 
