@@ -69,6 +69,8 @@ test('a signed out page comes back after sign in, and an unsafe til never leaves
   page,
   data,
 }) => {
+  // Signs in, then lands on Innboks five times against the remote test database.
+  test.slow()
   const school = await data.school()
   const account = await data.account()
   await data.member({ schoolId: school.id, userId: account.userId })
