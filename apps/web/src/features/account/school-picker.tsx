@@ -57,7 +57,7 @@ export function SchoolPicker({
               <TableRow key={school.slug}>
                 <TableCell label={m.landing_picker_school()} header>
                   <Link
-                    to="/s/$schoolSlug"
+                    to="/s/$schoolSlug/innboks"
                     params={{ schoolSlug: school.slug }}
                   >
                     {school.displayName}
