@@ -11,3 +11,4 @@
 .claude
 docs
 test_creds.txt
+**/.outbox

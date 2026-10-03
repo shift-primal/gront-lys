@@ -20,13 +20,25 @@ const mocks = vi.hoisted(() => {
     },
     assertRlsBound: vi.fn(),
     verifyConnection: vi.fn(),
-    log: { info: vi.fn(), warn: vi.fn() },
+    log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     sentryClose: vi.fn(),
+    runnerStop: vi.fn(async () => {}),
+    run: vi.fn(),
   }
 })
 
-vi.mock('../src/instrument.ts', () => ({ env: mocks.env }))
-vi.mock('@sentry/node', () => ({ close: mocks.sentryClose }))
+vi.mock('../src/instrument.ts', () => ({
+  env: mocks.env,
+  emailEnv: { EMAIL_TRANSPORT: 'disabled', OUTBOX_DIR: '.outbox' },
+}))
+vi.mock('@sentry/node', () => ({
+  close: mocks.sentryClose,
+  captureCheckIn: vi.fn(),
+}))
+vi.mock('graphile-worker', () => ({
+  run: mocks.run,
+  Logger: class {},
+}))
 vi.mock('@gront-lys/config/logger', () => ({ createLogger: () => mocks.log }))
 vi.mock('@gront-lys/db', () => ({
   assertRlsBound: mocks.assertRlsBound,
@@ -44,6 +56,7 @@ describe('worker boot (AC-9)', () => {
     mocks.verifyConnection.mockResolvedValue(undefined)
     mocks.assertRlsBound.mockResolvedValue(undefined)
     mocks.sentryClose.mockResolvedValue(true)
+    mocks.run.mockResolvedValue({ stop: mocks.runnerStop })
   })
 
   afterEach(() => {
@@ -79,9 +92,25 @@ describe('worker boot (AC-9)', () => {
       ['platform-url', 'platform'],
     ])
     expect(mocks.log.info).toHaveBeenCalledWith(
-      { env: 'local' },
+      { env: 'local', email: 'disabled' },
       'worker ready',
     )
+  })
+
+  it('runs Graphile Worker on the direct pool with send_email, auth_cleanup and its daily cron (spec 0006)', async () => {
+    vi.spyOn(process, 'on').mockImplementation((() => process) as never)
+
+    await import('../src/index.ts')
+
+    expect(mocks.run).toHaveBeenCalledOnce()
+    const options = mocks.run.mock.calls[0]?.[0]
+    expect(options.pgPool.url).toBe('direct-url')
+    expect(Object.keys(options.taskList).sort()).toEqual([
+      'auth_cleanup',
+      'send_email',
+    ])
+    expect(options.crontab).toBe('17 1 * * * auth_cleanup')
+    expect(options.noHandleSignals).toBe(true)
   })
 
   it('ends every pool and exits 0 on SIGTERM, only once when signals repeat', async () => {
@@ -107,6 +136,7 @@ describe('worker boot (AC-9)', () => {
       'app-url',
       'platform-url',
     ])
+    expect(mocks.runnerStop).toHaveBeenCalledOnce()
     for (const pool of mocks.pools) expect(pool.end).toHaveBeenCalledOnce()
     expect(mocks.sentryClose).toHaveBeenCalledOnce()
     expect(exit).toHaveBeenCalledOnce()
