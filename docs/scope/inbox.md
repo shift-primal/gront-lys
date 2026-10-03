@@ -15,6 +15,7 @@ spec [0007](../specs/0007-core-loop-inbox/index.md) · code in `packages/core/sr
   - [ ] Case page editing: Ansvar og frist, description, cancel and reopen, stale answers, event lines, Vis eldre (AC-9, AC-11, AC-12, AC-13, AC-14)
   - [ ] Finish and prove: labels, routes in the axe run, integration tests for permissions, stale, notes, references and double submit (AC-15, closes AC-2, AC-10, AC-13, AC-14)
 - [ ] Verify it: `/check verify core loop: first case through the inbox`
+  - [ ] Paused here 2026-10-03: milestones 1 and 2 built, draft PR #6 open with CI running the database tests. Pick up at home with `/check verify core loop: first case through the inbox` (or `/develop` for milestone 3)
 - [ ] Test it: `/test core loop: first case through the inbox`
 
 ## Slice 6: Find and connect
