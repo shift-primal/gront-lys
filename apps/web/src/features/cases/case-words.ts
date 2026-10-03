@@ -110,3 +110,24 @@ export function movesTo(page: CasePageData, to: string): 'closed' | 'other' {
     ? 'closed'
     : 'other'
 }
+
+// The words for a refused case write; anything unexpected reads as "try again".
+export function caseErrorText(error: string): string {
+  switch (error) {
+    case 'stale':
+      return m.case_error_stale()
+    case 'forbidden':
+      return m.case_error_forbidden()
+    case 'owner_not_active':
+      return m.case_error_owner_not_active()
+    case 'reason_required':
+      return m.case_error_reason_required()
+    case 'case_frozen':
+    case 'invalid_transition':
+      return m.case_error_moved_on()
+    case 'read_only':
+      return m.case_error_read_only()
+    default:
+      return m.case_error_failed()
+  }
+}

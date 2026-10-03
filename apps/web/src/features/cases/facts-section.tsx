@@ -1,0 +1,266 @@
+import {
+  type CaseFieldsBase,
+  type CaseFieldsForm,
+  caseFieldsDiff,
+  caseFieldsForm,
+  caseFieldsFormFor,
+  dueNeedsReason,
+  severities,
+} from '@gront-lys/core/cases'
+import { m } from '@gront-lys/i18n/messages'
+import { Card } from '@gront-lys/ui/card'
+import { DescriptionList } from '@gront-lys/ui/description-list'
+import { Field } from '@gront-lys/ui/field'
+import { Input, Textarea } from '@gront-lys/ui/input'
+import type { SectionSaveResult } from '@gront-lys/ui/section'
+import { Select } from '@gront-lys/ui/select'
+import { useForm, useStore } from '@tanstack/react-form'
+import { useRouter } from '@tanstack/react-router'
+import { useRef } from 'react'
+import { EditableSection } from '#/features/shell/editable-section'
+import type { CasePageData } from './actions'
+import { actorName, memberName } from './case-words'
+import { fieldMessage } from './form-errors'
+import { dayText, severityLabel, whenText } from './labels'
+import { saveAnswer } from './save-answer'
+import { updateCaseFields } from './server'
+
+function formOf(base: CaseFieldsBase): CaseFieldsForm {
+  return {
+    severity: base.severity ?? '',
+    ownerMemberId: base.ownerMemberId,
+    dueOn: base.dueOn ?? '',
+    reason: '',
+  }
+}
+
+// "Ansvar og frist" (spec 0007, AC-9, AC-12, AC-13): one save for the section, sending only the
+// fields that differ from what the person started from. After a stale answer that start stays,
+// so saving again never undoes what the other person changed.
+export function FactsSection({
+  page,
+  schoolSlug,
+}: {
+  readonly page: CasePageData
+  readonly schoolSlug: string
+}) {
+  const router = useRouter()
+  const offered = page.offered.case
+  const canSeverity = offered.includes('changeSeverity')
+  const canOwner = offered.includes('changeOwner') && !!page.ownerOptions
+  const canDue = offered.includes('changeDue')
+
+  const loaded: CaseFieldsBase = {
+    severity: page.severity,
+    ownerMemberId: page.ownerMemberId,
+    dueOn: page.dueOn,
+  }
+  const baseRef = useRef(loaded)
+  const answer = useRef<SectionSaveResult | undefined>(undefined)
+  const form = useForm({
+    defaultValues: formOf(loaded),
+    // Built from the start on every render, so the due date rule checks against it.
+    validators: { onSubmit: caseFieldsFormFor(baseRef.current) },
+    onSubmit: async ({ value }) => {
+      const parsed = caseFieldsForm.parse(value)
+      const fields = caseFieldsDiff(baseRef.current, parsed)
+      answer.current = await saveAnswer(
+        () =>
+          updateCaseFields({
+            data: {
+              slug: schoolSlug,
+              caseId: page.caseId,
+              seenEventId: page.seenEventId ?? '',
+              expectedVersion: page.version,
+              fields,
+            },
+          }),
+        { page, router },
+      )
+      if (answer.current.ok) {
+        // What was saved is the new start, and the reload brings anything else.
+        form.reset(formOf(parsed))
+        await router.invalidate()
+      }
+    },
+  })
+  const touched = useStore(form.store, (s) => s.isTouched)
+  const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  if (!touched) baseRef.current = loaded
+
+  async function save(): Promise<SectionSaveResult> {
+    answer.current = undefined
+    await form.handleSubmit()
+    return (
+      answer.current ?? {
+        ok: false,
+        kind: 'error',
+        message: m.case_error_fields(),
+      }
+    )
+  }
+
+  const read = () => (
+    <DescriptionList
+      items={[
+        {
+          term: m.case_fact_owner(),
+          detail: memberName(page.names, page.ownerMemberId),
+        },
+        {
+          term: m.case_fact_due(),
+          detail: page.dueOn ? dayText(page.dueOn) : m.case_fact_due_none(),
+        },
+        {
+          term: m.case_fact_severity(),
+          detail: severityLabel(page.severity),
+        },
+        {
+          term: m.case_fact_class(),
+          detail: page.classLabel ?? m.inbox_area_school(),
+        },
+        ...(page.created
+          ? [
+              {
+                term: m.case_fact_reported(),
+                detail: m.case_fact_reported_value({
+                  name: actorName(page.created.actor, page.names),
+                  when: whenText(page.created.at, page.now),
+                }),
+              },
+            ]
+          : []),
+      ]}
+    />
+  )
+
+  if (!canSeverity && !canOwner && !canDue) {
+    return (
+      <Card className="flex flex-col gap-4">
+        <h2 className="text-xl">{m.case_facts_heading()}</h2>
+        {read()}
+      </Card>
+    )
+  }
+
+  return (
+    <EditableSection
+      title={m.case_facts_heading()}
+      isDirty={dirty}
+      renderRead={read}
+      renderEdit={() => (
+        <div className="flex flex-col gap-4">
+          {canOwner ? (
+            <form.Field name="ownerMemberId">
+              {(field) => (
+                <Field
+                  label={m.case_fact_owner()}
+                  error={fieldMessage(field.state.meta.errors)}
+                >
+                  <Select
+                    name={field.name}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                  >
+                    {/* The current owner stays a choice even when no longer active. */}
+                    {page.ownerOptions?.some(
+                      (o) => o.id === baseRef.current.ownerMemberId,
+                    ) ? null : (
+                      <option value={baseRef.current.ownerMemberId}>
+                        {memberName(page.names, baseRef.current.ownerMemberId)}
+                      </option>
+                    )}
+                    {page.ownerOptions?.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+            </form.Field>
+          ) : null}
+          {canDue ? (
+            <form.Field name="dueOn">
+              {(field) => (
+                <Field
+                  label={m.case_fact_due()}
+                  hint={m.case_field_due_hint()}
+                  error={fieldMessage(field.state.meta.errors)}
+                >
+                  <Input
+                    type="date"
+                    name={field.name}
+                    value={String(field.state.value ?? '')}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                  />
+                </Field>
+              )}
+            </form.Field>
+          ) : null}
+          {canDue ? (
+            <form.Subscribe selector={(s) => s.values.dueOn}>
+              {(dueOn) =>
+                dueNeedsReason(baseRef.current, {
+                  dueOn: typeof dueOn === 'string' && dueOn ? dueOn : undefined,
+                }) ? (
+                  <form.Field name="reason">
+                    {(field) => (
+                      <Field
+                        label={m.case_field_due_reason()}
+                        hint={m.case_field_reason_hint()}
+                        error={fieldMessage(field.state.meta.errors)}
+                        required
+                      >
+                        <Textarea
+                          name={field.name}
+                          rows={3}
+                          value={field.state.value ?? ''}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                        />
+                      </Field>
+                    )}
+                  </form.Field>
+                ) : null
+              }
+            </form.Subscribe>
+          ) : null}
+          {canSeverity ? (
+            <form.Field name="severity">
+              {(field) => (
+                <Field
+                  label={m.case_fact_severity()}
+                  error={fieldMessage(field.state.meta.errors)}
+                >
+                  <Select
+                    name={field.name}
+                    value={String(field.state.value ?? '')}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                  >
+                    <option value="">{severityLabel(undefined)}</option>
+                    {severities.map((severity) => (
+                      <option key={severity} value={severity}>
+                        {severityLabel(severity)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+            </form.Field>
+          ) : null}
+        </div>
+      )}
+      onSave={save}
+      onKeepMine={save}
+      onCancel={() => {
+        form.reset(formOf(loaded))
+        void router.invalidate()
+      }}
+      labels={{ conflict: m.case_conflict() }}
+    />
+  )
+}

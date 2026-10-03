@@ -41,9 +41,15 @@ export {
 export { daysLeft, isOverdue } from './due.ts'
 export { deviationReport, type MoveTarget, moveWithNote } from './flows.ts'
 export {
+  type CaseFieldsBase,
+  type CaseFieldsChange,
   type CaseFieldsForm,
+  caseFieldsChange,
+  caseFieldsDiff,
   caseFieldsForm,
+  caseFieldsFormFor,
   descriptionForm,
+  dueNeedsReason,
   moveCaseForm,
   type ReportDeviationForm,
   reasonForm,

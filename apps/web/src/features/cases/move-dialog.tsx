@@ -11,7 +11,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { z } from 'zod'
 import type { CasePageData } from './actions'
-import { moveLabel, movesTo } from './case-words'
+import { caseErrorText, moveLabel, movesTo } from './case-words'
 import { fieldMessage } from './form-errors'
 import { moveCase } from './server'
 
@@ -65,13 +65,7 @@ export function MoveButton({
         },
       })
       if (!answer.ok) {
-        setFailure(
-          answer.error === 'stale'
-            ? m.case_error_stale()
-            : answer.error === 'forbidden'
-              ? m.case_error_forbidden()
-              : m.case_error_failed(),
-        )
+        setFailure(caseErrorText(answer.error))
         // The page takes the newer version, so trying again goes through.
         if (answer.error === 'stale') await router.invalidate()
         return

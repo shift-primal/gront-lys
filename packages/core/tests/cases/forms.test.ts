@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  caseFieldsDiff,
   caseFieldsForm,
+  caseFieldsFormFor,
+  dueNeedsReason,
   moveCaseForm,
   reportDeviationForm,
 } from '../../src/cases/forms.ts'
@@ -87,5 +90,66 @@ describe('moveCaseForm and caseFieldsForm (AC-10, AC-12)', () => {
       caseFieldsForm.safeParse({ ownerMemberId: id, dueOn: '2026-13-01' })
         .success,
     ).toBe(false)
+  })
+})
+
+describe('caseFieldsDiff and the due date reason (AC-12, AC-13)', () => {
+  const owner = '0199a1b2-0000-7000-8000-000000000002'
+  const base = {
+    severity: 'low' as const,
+    ownerMemberId: id,
+    dueOn: '2026-10-10',
+  }
+
+  it('sends only the fields that differ from where the person started', () => {
+    expect(
+      caseFieldsDiff(base, { ...base, severity: 'high', reason: undefined }),
+    ).toEqual({ severity: 'high' })
+    expect(caseFieldsDiff(base, { ...base, reason: 'ikke brukt' })).toEqual({})
+  })
+
+  it('clears with null and carries the reason only for a moved due date', () => {
+    expect(
+      caseFieldsDiff(base, {
+        ownerMemberId: owner,
+        severity: undefined,
+        dueOn: undefined,
+        reason: 'Venter på svar',
+      }),
+    ).toEqual({
+      ownerMemberId: owner,
+      severity: null,
+      dueOn: null,
+      reason: 'Venter på svar',
+    })
+  })
+
+  it('never undoes what someone else changed after a stale answer', () => {
+    // The other person gave the case to `owner`; this form still shows the old owner.
+    const mine = { ...base, severity: 'critical' as const, reason: undefined }
+    expect(caseFieldsDiff(base, mine)).toEqual({ severity: 'critical' })
+  })
+
+  it('asks for a reason only when a due date that was set moves or clears', () => {
+    const form = caseFieldsFormFor(base)
+    const moved = form.safeParse({ ownerMemberId: id, dueOn: '2026-10-20' })
+    expect(moved.success).toBe(false)
+    expect(moved.error?.issues.map((i) => [i.path[0], i.code])).toEqual([
+      ['reason', 'custom'],
+    ])
+    expect(
+      form.safeParse({ ownerMemberId: id, dueOn: '', reason: 'Saken er løst' })
+        .success,
+    ).toBe(true)
+    expect(
+      form.safeParse({ ownerMemberId: id, dueOn: '2026-10-10' }).success,
+    ).toBe(true)
+    expect(
+      caseFieldsFormFor({}).safeParse({
+        ownerMemberId: id,
+        dueOn: '2026-10-20',
+      }).success,
+    ).toBe(true)
+    expect(dueNeedsReason({}, { dueOn: '2026-10-20' })).toBe(false)
   })
 })

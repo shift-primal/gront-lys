@@ -8,6 +8,8 @@ test('a report goes through the inbox to closed, and another school sees nothing
   baseURL,
   data,
 }) => {
+  // Several people sign in and walk the whole thread.
+  test.slow()
   const school = await data.school()
   const other = await data.school()
   const leader = await data.account()
@@ -57,10 +59,13 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await expect(
     page
       .getByRole('navigation', { name: 'Hovedmeny' })
-      .getByRole('link', { name: 'Innboks, 1 sak' }),
+      // The hidden count is its own span, so Chrome joins the name with a space.
+      .getByRole('link', { name: /^Innboks ?, 1 sak$/ }),
   ).toBeVisible()
   const waiting = page.getByRole('region', { name: /Venter på deg/ })
-  await expect(waiting.getByRole('link', { name: title })).toBeVisible()
+  await expect(
+    waiting.getByRole('link', { name: title, exact: true }),
+  ).toBeVisible()
   await expect(waiting).toContainText('Venter på din vurdering.')
   await waiting.getByRole('link', { name: `Vurder: ${title}` }).click()
   await page.waitForURL(`**${base}/sak/AVV-1`)

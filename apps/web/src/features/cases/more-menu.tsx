@@ -1,0 +1,175 @@
+import { reasonForm } from '@gront-lys/core/cases'
+import { m } from '@gront-lys/i18n/messages'
+import { Button } from '@gront-lys/ui/button'
+import { Dialog } from '@gront-lys/ui/dialog'
+import { Field } from '@gront-lys/ui/field'
+import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { Textarea } from '@gront-lys/ui/input'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@gront-lys/ui/menu'
+import { toast } from '@gront-lys/ui/toast'
+import { useForm } from '@tanstack/react-form'
+import { useRouter } from '@tanstack/react-router'
+import { useState } from 'react'
+import type { CasePageData } from './actions'
+import { caseErrorText } from './case-words'
+import { fieldMessage } from './form-errors'
+import { moveCase } from './server'
+
+type Kind = 'cancel' | 'reopen'
+
+const words = {
+  cancel: {
+    action: () => m.case_cancel(),
+    warning: () => m.case_cancel_warning(),
+    done: () => m.case_moved_cancelled(),
+  },
+  reopen: {
+    action: () => m.case_reopen(),
+    warning: () => m.case_reopen_warning(),
+    done: () => m.case_moved_reopened(),
+  },
+} as const
+
+// "Flere valg" (spec 0007, AC-11): cancel an open case or reopen a closed or cancelled one, each
+// with a reason that shows on the timeline. Only the moves `offeredActions` lists appear.
+export function MoreMenu({
+  page,
+  schoolSlug,
+}: {
+  readonly page: CasePageData
+  readonly schoolSlug: string
+}) {
+  const kinds = (['cancel', 'reopen'] as const).filter((kind) =>
+    page.offered.case.includes(kind),
+  )
+  const [open, setOpen] = useState<Kind | undefined>()
+  if (kinds.length === 0) return null
+  return (
+    <>
+      <Menu>
+        <MenuTrigger variant="ghost">{m.case_more()}</MenuTrigger>
+        <MenuContent align="end">
+          {kinds.map((kind) => (
+            <MenuItem key={kind} onClick={() => setOpen(kind)}>
+              {words[kind].action()}
+            </MenuItem>
+          ))}
+        </MenuContent>
+      </Menu>
+      {kinds.map((kind) => (
+        <ReasonDialog
+          key={kind}
+          kind={kind}
+          open={open === kind}
+          onOpenChange={(next) => setOpen(next ? kind : undefined)}
+          page={page}
+          schoolSlug={schoolSlug}
+        />
+      ))}
+    </>
+  )
+}
+
+function ReasonDialog({
+  kind,
+  open,
+  onOpenChange,
+  page,
+  schoolSlug,
+}: {
+  readonly kind: Kind
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly page: CasePageData
+  readonly schoolSlug: string
+}) {
+  const router = useRouter()
+  const [failure, setFailure] = useState<string | undefined>()
+  const label = words[kind].action()
+
+  const form = useForm({
+    defaultValues: { reason: '' },
+    validators: { onSubmit: reasonForm },
+    onSubmit: async ({ value }) => {
+      if (!page.seenEventId) return
+      setFailure(undefined)
+      try {
+        const answer = await moveCase({
+          data: {
+            slug: schoolSlug,
+            caseId: page.caseId,
+            seenEventId: page.seenEventId,
+            expectedVersion: page.version,
+            to: kind,
+            reason: reasonForm.parse(value).reason,
+          },
+        })
+        if (!answer.ok) {
+          setFailure(caseErrorText(answer.error))
+          // The page takes the newer version and its lines, so trying again goes through.
+          if (answer.error === 'stale') await router.invalidate()
+          return
+        }
+        onOpenChange(false)
+        form.reset()
+        toast({ title: words[kind].done() })
+        await router.invalidate()
+      } catch {
+        setFailure(m.case_error_failed())
+      }
+    },
+  })
+
+  return (
+    <form.Subscribe
+      selector={(s) => [s.isSubmitting, s.values.reason.trim() !== ''] as const}
+    >
+      {([busy, dirty]) => (
+        <Dialog
+          open={open}
+          onOpenChange={(next) => {
+            if (next) setFailure(undefined)
+            onOpenChange(next)
+          }}
+          title={label}
+          description={words[kind].warning()}
+          holdsUnsavedInput={dirty}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => onOpenChange(false)}>
+                {m.ui_cancel()}
+              </Button>
+              <Button
+                variant={kind === 'cancel' ? 'danger' : 'primary'}
+                onClick={() => void form.handleSubmit()}
+                disabled={busy}
+              >
+                {busy ? m.case_move_busy() : label}
+              </Button>
+            </>
+          }
+        >
+          <form.Field name="reason">
+            {(field) => (
+              <Field
+                label={m.case_field_reason()}
+                hint={m.case_field_reason_hint()}
+                error={fieldMessage(field.state.meta.errors)}
+                required
+              >
+                <Textarea
+                  name={field.name}
+                  rows={3}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
+              </Field>
+            )}
+          </form.Field>
+          <InlineStatus tone="danger">{failure}</InlineStatus>
+        </Dialog>
+      )}
+    </form.Subscribe>
+  )
+}

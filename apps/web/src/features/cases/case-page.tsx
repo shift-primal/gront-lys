@@ -2,23 +2,19 @@ import { caseBadge } from '@gront-lys/core/inbox'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Card } from '@gront-lys/ui/card'
-import { DescriptionList } from '@gront-lys/ui/description-list'
 import { PageHeader } from '@gront-lys/ui/page-header'
-import { Timeline } from '@gront-lys/ui/timeline'
 import { Link } from '@tanstack/react-router'
 import type { CasePageData } from './actions'
-import {
-  actorName,
-  caseBadgeWord,
-  eventWords,
-  memberName,
-  nextStepLine,
-} from './case-words'
-import { dayText, severityLabel, typeLabel, whenText } from './labels'
+import { CaseHistory } from './case-history'
+import { caseBadgeWord, nextStepLine } from './case-words'
+import { DescriptionSection } from './description-section'
+import { FactsSection } from './facts-section'
+import { typeLabel } from './labels'
+import { MoreMenu } from './more-menu'
 import { MoveButton } from './move-dialog'
 
-// /s/<slug>/sak/AVV-<n> (spec 0007, AC-9, AC-10): the case as `readCase` lets the viewer see it,
-// and exactly the moves `offeredActions` lists.
+// /s/<slug>/sak/AVV-<n> (spec 0007, AC-9 to AC-14): the case as `readCase` lets the viewer see
+// it, and exactly the moves and edits `offeredActions` lists.
 export function CasePage({
   page,
   schoolSlug,
@@ -53,88 +49,31 @@ export function CasePage({
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
-          {page.description ? (
-            <Card className="flex flex-col gap-3">
-              <h2 className="text-xl">
-                {m.case_section_deviation_description()}
-              </h2>
-              <p className="whitespace-pre-wrap break-words">
-                {page.description.text || m.case_description_empty()}
-              </p>
-            </Card>
-          ) : null}
-          <Card className="flex flex-col gap-4">
-            <h2 className="text-xl">{m.case_history_heading()}</h2>
-            <Timeline
-              items={page.events.map((line) => ({
-                id: line.id,
-                meta: m.case_event_meta({
-                  when: whenText(line.at, page.now),
-                  who: actorName(line.actor, page.names),
-                }),
-                text: (
-                  <p className="whitespace-pre-wrap break-words">
-                    {eventWords(line, page.type, page.names)}
-                  </p>
-                ),
-              }))}
-            />
-          </Card>
+          <DescriptionSection page={page} schoolSlug={schoolSlug} />
+          <CaseHistory
+            key={page.seenEventId ?? 'none'}
+            page={page}
+            schoolSlug={schoolSlug}
+          />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <Card className="flex flex-col gap-3">
             <h2 className="text-xl">{m.case_next_heading()}</h2>
             <p>{nextStepLine(page)}</p>
-            {page.offered.steps.length > 0 ? (
-              <div className="flex flex-wrap gap-3">
-                {page.offered.steps.map((to, index) => (
-                  <MoveButton
-                    key={to}
-                    page={page}
-                    schoolSlug={schoolSlug}
-                    to={to}
-                    primary={index === 0}
-                  />
-                ))}
-              </div>
-            ) : null}
+            <div className="flex flex-wrap gap-3">
+              {page.offered.steps.map((to, index) => (
+                <MoveButton
+                  key={to}
+                  page={page}
+                  schoolSlug={schoolSlug}
+                  to={to}
+                  primary={index === 0}
+                />
+              ))}
+              <MoreMenu page={page} schoolSlug={schoolSlug} />
+            </div>
           </Card>
-          <Card className="flex flex-col gap-4">
-            <h2 className="text-xl">{m.case_facts_heading()}</h2>
-            <DescriptionList
-              items={[
-                {
-                  term: m.case_fact_owner(),
-                  detail: memberName(page.names, page.ownerMemberId),
-                },
-                {
-                  term: m.case_fact_due(),
-                  detail: page.dueOn
-                    ? dayText(page.dueOn)
-                    : m.case_fact_due_none(),
-                },
-                {
-                  term: m.case_fact_severity(),
-                  detail: severityLabel(page.severity),
-                },
-                {
-                  term: m.case_fact_class(),
-                  detail: page.classLabel ?? m.inbox_area_school(),
-                },
-                ...(page.created
-                  ? [
-                      {
-                        term: m.case_fact_reported(),
-                        detail: m.case_fact_reported_value({
-                          name: actorName(page.created.actor, page.names),
-                          when: whenText(page.created.at, page.now),
-                        }),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          </Card>
+          <FactsSection page={page} schoolSlug={schoolSlug} />
         </div>
       </div>
     </div>

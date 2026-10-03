@@ -1,27 +1,37 @@
 import {
+  type ChangeableField,
   offeredActions,
   timelineActor,
   type ViewEvent,
 } from '@gront-lys/core/access'
 import {
+  type CaseError,
   type CaseEventKind,
+  type CaseFieldsChange,
   type CaseStage,
   caseReference,
   caseTypeKeys,
+  changeFields,
   deviationReport,
   type MoveTarget,
   moveWithNote,
   parseReference,
   type reportDeviationForm,
   type Severity,
+  saveSection,
 } from '@gront-lys/core/cases'
 import {
   activeLeaderId,
+  activeMembers,
   createCaseRecord,
   findCaseByReference,
   licenceClasses,
+  type MemberOption,
   memberNames,
+  memberStatus,
   readCase,
+  type StaleAnswer,
+  type Tx,
   updateCase,
 } from '@gront-lys/db'
 import type { z } from 'zod'
@@ -112,7 +122,10 @@ export type CasePageData = {
   readonly offered: {
     readonly case: readonly string[]
     readonly steps: readonly string[]
+    readonly description: boolean
   }
+  // Who the case may be given to; only when `changeOwner` is offered.
+  readonly ownerOptions?: readonly MemberOption[]
   // Names only for the members this page shows; a missing id is a former member.
   readonly names: Readonly<Record<string, string>>
   readonly viewerIsReporter: boolean
@@ -136,6 +149,26 @@ function lineOf(event: ViewEvent): TimelineLine {
     from: text(body.from),
     to: text(body.to),
   }
+}
+
+// The member ids a set of lines shows: who did it, and who an owner change named.
+function memberIdsOf(lines: readonly TimelineLine[]): string[] {
+  return lines.flatMap((line) => [
+    ...(line.actor.kind === 'member' ? [line.actor.memberId] : []),
+    ...(line.kind === 'owner_changed'
+      ? [line.from, line.to].filter((id) => id !== undefined)
+      : []),
+  ])
+}
+
+async function namesOf(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<Readonly<Record<string, string>>> {
+  const names = await memberNames(tx, ids)
+  return Object.fromEntries(
+    [...names].flatMap(([id, name]) => (name ? [[id, name]] : [])),
+  )
 }
 
 const notFound = { ok: false as const, error: 'not_found' as const }
@@ -170,17 +203,14 @@ export async function caseByReferenceAction({
   const created = view.created ? lineOf(view.created) : undefined
   const description = view.sections.find((s) => s.key === 'description')
   const offered = offeredActions(view)
-  const memberIds = [
+  const names = await namesOf(tx, [
     current.ownerMemberId,
     ...view.people.map((p) => p.memberId),
-    ...[...events, ...(created ? [created] : [])].flatMap((line) => [
-      ...(line.actor.kind === 'member' ? [line.actor.memberId] : []),
-      ...(line.kind === 'owner_changed'
-        ? [line.from, line.to].filter((id) => id !== undefined)
-        : []),
-    ]),
-  ]
-  const names = await memberNames(tx, memberIds)
+    ...memberIdsOf([...events, ...(created ? [created] : [])]),
+  ])
+  const ownerOptions = offered.case.includes('changeOwner')
+    ? await activeMembers(tx)
+    : undefined
   const classLabel = current.classCode
     ? (await licenceClasses(tx)).find((c) => c.code === current.classCode)
         ?.label
@@ -208,16 +238,50 @@ export async function caseByReferenceAction({
     seenEventId: data.beforeEventId ? undefined : events[0]?.id,
     olderBeforeEventId: view.nextBeforeEventId,
     created: created ? { at: created.at, actor: created.actor } : undefined,
-    offered: { case: offered.case, steps: offered.steps },
-    names: Object.fromEntries(
-      [...names].flatMap(([id, name]) => (name ? [[id, name]] : [])),
-    ),
+    offered: {
+      case: offered.case,
+      steps: offered.steps,
+      description: (offered.sections.description ?? []).includes('saveSection'),
+    },
+    ownerOptions,
+    names,
     viewerIsReporter: view.people.some(
       (p) => p.memberId === actor.memberId && p.role === 'reporter',
     ),
     now: new Date(),
   }
   return { ok: true as const, value }
+}
+
+// What a refused save needs (AC-13): the newer version to save against, and the lines written
+// since the form loaded, newest first, through the same view as the page.
+export type StaleData = {
+  readonly version: number
+  readonly seenEventId: string
+  readonly descriptionVersion: number | undefined
+  readonly lines: readonly TimelineLine[]
+  readonly names: Readonly<Record<string, string>>
+}
+
+async function staleOf(
+  tx: Tx,
+  answer: StaleAnswer,
+  seenEventId: string,
+): Promise<{ ok: false; error: 'stale'; stale: StaleData }> {
+  const { current, events } = answer.stale
+  const lines = events.map(lineOf).reverse()
+  return {
+    ok: false,
+    error: 'stale',
+    stale: {
+      version: current.case.version,
+      seenEventId: lines[0]?.id ?? seenEventId,
+      descriptionVersion: current.sections.find((s) => s.key === 'description')
+        ?.version,
+      lines,
+      names: await namesOf(tx, memberIdsOf(lines)),
+    },
+  }
 }
 
 export type MoveData = {
@@ -271,16 +335,103 @@ export async function moveCaseAction({
       ),
   })
   if (!result.ok) {
-    return {
-      ok: false as const,
-      error:
-        typeof result.error === 'string' ? result.error : ('stale' as const),
-    }
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
   }
   return {
     ok: true as const,
     value: { step: result.value.case.step, stage: result.value.case.stage },
   }
+}
+
+export type FieldsData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId: string
+  readonly expectedVersion: number
+  // One of the two: "Ansvar og frist", or the description.
+  readonly fields?: CaseFieldsChange
+  readonly description?: {
+    readonly text: string
+    readonly expectedSectionVersion?: number
+  }
+}
+
+function changedFields(fields: CaseFieldsChange): ChangeableField[] {
+  return [
+    ...(fields.severity !== undefined ? (['severity'] as const) : []),
+    ...(fields.ownerMemberId !== undefined ? (['owner'] as const) : []),
+    ...(fields.dueOn !== undefined ? (['due'] as const) : []),
+  ]
+}
+
+// AC-12: "Ansvar og frist" or the description, through `updateCase`. The form sends only what
+// differs from what it loaded, so `can` checks exactly the fields that change.
+export async function updateCaseFieldsAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<FieldsData>) {
+  const { fields, description } = data
+  if ((fields === undefined) === (description === undefined)) {
+    return { ok: false as const, error: 'invalid_content' as const }
+  }
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const base = {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+  }
+  let result: Awaited<ReturnType<typeof updateCase<CaseError>>>
+  if (fields) {
+    const keys = changedFields(fields)
+    if (keys.length === 0) {
+      return { ok: true as const, value: { version: data.expectedVersion } }
+    }
+    const owner =
+      fields.ownerMemberId !== undefined
+        ? await memberStatus(tx, { memberId: fields.ownerMemberId })
+        : undefined
+    result = await updateCase(tx, {
+      ...base,
+      action: { key: 'changeFields', fields: keys },
+      act: (state) =>
+        changeFields(
+          state,
+          {
+            expectedVersion: data.expectedVersion,
+            severity: fields.severity,
+            ownerMemberId: fields.ownerMemberId,
+            owner,
+            dueOn: fields.dueOn,
+            reason: fields.reason,
+          },
+          ctx,
+        ),
+    })
+  } else {
+    result = await updateCase(tx, {
+      ...base,
+      action: { key: 'saveSection', section: 'description' },
+      act: (state) =>
+        saveSection(
+          state,
+          {
+            key: 'description',
+            content: { text: description?.text },
+            expectedVersion: description?.expectedSectionVersion,
+          },
+          ctx,
+        ),
+    })
+  }
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { version: result.value.case.version } }
 }
 
 // The choices on Meld avvik (AC-1): the licence classes, in their own order.

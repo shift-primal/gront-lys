@@ -3,6 +3,7 @@ import {
   caseReasonSchema,
   caseText,
   caseTitleSchema,
+  type Severity,
   severitySchema,
 } from './values.ts'
 
@@ -56,3 +57,57 @@ export const caseFieldsForm = z.object({
 
 export type ReportDeviationForm = z.input<typeof reportDeviationForm>
 export type CaseFieldsForm = z.input<typeof caseFieldsForm>
+
+// What "Ansvar og frist" held when the person started editing.
+export type CaseFieldsBase = {
+  readonly severity?: Severity
+  readonly ownerMemberId: string
+  readonly dueOn?: string
+}
+
+// Moving or clearing a due date that was set (AC-12).
+export function dueNeedsReason(
+  base: Pick<CaseFieldsBase, 'dueOn'>,
+  value: { readonly dueOn?: string },
+): boolean {
+  return base.dueOn !== undefined && value.dueOn !== base.dueOn
+}
+
+// The form with the one rule that needs what loaded: a moved or cleared due date needs a reason.
+export function caseFieldsFormFor(base: Pick<CaseFieldsBase, 'dueOn'>) {
+  return caseFieldsForm.superRefine((value, ctx) => {
+    if (dueNeedsReason(base, value) && !value.reason) {
+      ctx.addIssue({ code: 'custom', path: ['reason'], message: 'required' })
+    }
+  })
+}
+
+// What `updateCaseFields` takes: only the fields that differ, `null` to clear one.
+export const caseFieldsChange = z.object({
+  severity: severitySchema.nullable().optional(),
+  ownerMemberId: z.uuid().optional(),
+  dueOn: z.iso.date().nullable().optional(),
+  reason: optionalText(1000),
+})
+
+export type CaseFieldsChange = z.output<typeof caseFieldsChange>
+
+// Only what the person changed from what loaded (AC-12), so a save after a stale answer never
+// undoes what someone else changed in the meantime.
+export function caseFieldsDiff(
+  base: CaseFieldsBase,
+  value: z.output<typeof caseFieldsForm>,
+): CaseFieldsChange {
+  return {
+    ...(value.severity !== base.severity
+      ? { severity: value.severity ?? null }
+      : {}),
+    ...(value.ownerMemberId !== base.ownerMemberId
+      ? { ownerMemberId: value.ownerMemberId }
+      : {}),
+    ...(value.dueOn !== base.dueOn ? { dueOn: value.dueOn ?? null } : {}),
+    ...(dueNeedsReason(base, value) && value.reason
+      ? { reason: value.reason }
+      : {}),
+  }
+}
