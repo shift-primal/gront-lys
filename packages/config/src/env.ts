@@ -68,9 +68,18 @@ export function parseEnv<T extends z.ZodType>(
 
 // The web app signs people in (spec 0006). BETTER_AUTH_SECRET signs cookies and tokens and seeds
 // the throttle's keyed hashes; BETTER_AUTH_URL is the public origin used in links.
+// Plain http only on the local machine: cookies and reset links assume https everywhere else.
+const localHosts: readonly string[] = ['localhost', '127.0.0.1', '[::1]']
+
 export const authEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
-  BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
+  BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }).refine(
+    (url) => {
+      const { protocol, hostname } = new URL(url)
+      return protocol === 'https:' || localHosts.includes(hostname)
+    },
+    { message: 'must use https unless the host is localhost' },
+  ),
 })
 
 export type AuthEnv = z.infer<typeof authEnvSchema>

@@ -9,9 +9,10 @@ type Failure = Extract<AuthAnswer, { ok: false }>
 // throttle or the IP limit refuses (AC-3), and a plain retry line for anything else.
 export function signInFailureMessage(answer: Failure): string {
   if (answer.status === 429) {
-    return m.sign_in_throttled({
-      minutes: retryMinutes(answer.retryAfterSeconds ?? 60),
-    })
+    const minutes = retryMinutes(answer.retryAfterSeconds ?? 60)
+    return minutes === 1
+      ? m.sign_in_throttled_one()
+      : m.sign_in_throttled({ minutes })
   }
   if (answer.status === 401 || answer.status === 400) return m.sign_in_failed()
   return m.sign_in_error()

@@ -61,11 +61,12 @@ export function AccountPage({
   async function end(id: string) {
     setBusy(true)
     const result = await endSession({ data: { sessionId: id } })
-    setOutcome(
-      result.ok
-        ? { tone: 'ok', text: m.sessions_ended_one() }
-        : { tone: 'info', text: m.sessions_gone() },
-    )
+    // This session ended meanwhile: say nothing, the reload goes to sign in.
+    if (!result.ok && result.error !== 'unauthenticated') {
+      setOutcome({ tone: 'info', text: m.sessions_gone() })
+    } else if (result.ok) {
+      setOutcome({ tone: 'ok', text: m.sessions_ended_one() })
+    }
     await router.invalidate()
     setBusy(false)
   }
@@ -74,7 +75,13 @@ export function AccountPage({
     setBusy(true)
     const result = await endOtherSessions({ data: {} })
     setConfirming(false)
-    const count = result.ok ? result.value.ended : 0
+    if (!result.ok) {
+      // This session ended meanwhile: the reload goes to sign in.
+      await router.invalidate()
+      setBusy(false)
+      return
+    }
+    const count = result.value.ended
     setOutcome({
       tone: 'ok',
       text:

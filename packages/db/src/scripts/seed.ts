@@ -53,14 +53,15 @@ try {
        exists (select 1 from school where slug <> all ($1)) as others`,
     [seedSlugs],
   )
-  if (rows[0]?.seeded) {
-    await setDevPasswords()
-    log.info('already seeded; dev passwords set')
-  } else if (rows[0]?.others) {
+  // Other schools first: the known dev password never lands on a branch that holds real ones.
+  if (rows[0]?.others) {
     log.error(
       'db:seed refuses a database that already holds schools it did not create; point DATABASE_URL_UNPOOLED at a fresh dev branch',
     )
     process.exitCode = 1
+  } else if (rows[0]?.seeded) {
+    await setDevPasswords()
+    log.info('already seeded; dev passwords set')
   } else {
     await client.query('begin')
     const school = (slug: string, name: string, org: string, status: string) =>

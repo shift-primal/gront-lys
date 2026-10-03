@@ -17,7 +17,6 @@ export function uiStrings(): UiStrings {
     keepMine: m.ui_keep_mine(),
     conflict: m.ui_conflict(),
     showPassword: m.ui_show_password(),
-    hidePassword: m.ui_hide_password(),
   }
 }
 

@@ -4,15 +4,11 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { accountHandler, accountInput } from '#/features/access/account-fn'
+import { requestFacts as factsOf } from '#/features/auth/auth'
 
 // The IP and browser that ended a session, for its `session_revoked` rows (spec 0006, AC-11).
 function requestFacts() {
-  const headers = getRequest().headers
-  return {
-    ipAddress:
-      headers.get('x-forwarded-for')?.split(',')[0]?.trim() || undefined,
-    userAgent: headers.get('user-agent') ?? undefined,
-  }
+  return factsOf(getRequest(), undefined)
 }
 
 // /konto's list: the account's own live sessions, last active first, the current one marked

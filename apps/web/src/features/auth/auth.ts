@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   maxPasswordLength,
   minPasswordLength,
@@ -12,7 +13,7 @@ import {
   clearThrottle,
   countThrottle,
   type Db,
-  deleteResetTokens,
+  deleteResetTokensForEmail,
   findUserIdByEmail,
   queueSendEmail,
   recordAccountEvents,
@@ -53,6 +54,9 @@ export type AuthDeps = {
   readonly reportWarning: (message: string) => void
   readonly checkBreached?: (password: string) => Promise<BreachAnswer>
   readonly now?: () => number
+  // Work kept off the response path, so a known and an unknown email answer equally fast. Each
+  // piece catches its own errors. Tests pass a collector to wait for it; the server lets it run.
+  readonly runInBackground?: (work: Promise<void>) => void
 }
 
 // The four Better Auth endpoints the app answers (AC-17); the `/api/auth/$` route 404s the rest.
@@ -70,6 +74,16 @@ export type EmailThrottled = {
 
 type RequestFacts = { ipAddress?: string; userAgent?: string }
 
+const resetPrefix = 'reset-password:'
+
+// A reset token is stored only as a hash, so a database read leaks no live link. The prefix
+// stays readable, so earlier tokens of an account can still be found and deleted (AC-7).
+export function storedResetIdentifier(identifier: string): string {
+  return identifier.startsWith(resetPrefix)
+    ? `${resetPrefix}${createHash('sha256').update(identifier).digest('hex')}`
+    : identifier
+}
+
 // The same answer whatever the email, also when the per account cap stops the email (AC-7).
 const resetRequested = {
   status: true,
@@ -81,6 +95,21 @@ export function createAuth(deps: AuthDeps) {
   const now = deps.now ?? Date.now
   const keysFor: ThrottleHasher = throttleHasher(deps.secret)
   const breached = deps.checkBreached ?? checkBreached
+  const background =
+    deps.runInBackground ??
+    ((work: Promise<void>) => {
+      void work
+    })
+
+  // Runs `work` off the response path; a failure goes to the log (ids only) and Sentry.
+  function later(event: string, work: () => Promise<void>): void {
+    background(
+      work().catch((error: unknown) => {
+        deps.logger.error({ event }, event)
+        deps.reportError(error)
+      }),
+    )
+  }
 
   async function record(events: readonly AccountEventInput[]): Promise<void> {
     try {
@@ -94,25 +123,25 @@ export function createAuth(deps: AuthDeps) {
     }
   }
 
-  // One attempt counted on each sign in key, atomically, before the password is checked (AC-3).
+  // Counts the attempt atomically, before the password is checked (AC-3). The email wide key
+  // counts only attempts the email and IP key let through, so one IP adds at most 10 to it per
+  // window and cannot lock the email out for every other IP.
   async function countSignIn(email: string, ip: string | undefined) {
     const keys = keysFor(email, ip)
     const at = now()
-    const kinds: readonly ThrottleKind[] = ['email_ip', 'email']
-    const counted = await Promise.all(
-      kinds.map((kind) =>
-        countThrottle(deps.db, {
+    const count = async (kind: ThrottleKind) =>
+      throttleVerdict(
+        kind,
+        await countThrottle(deps.db, {
           key: keys[kind],
           windowMs: throttleWindowsMs[kind],
           now: at,
         }),
-      ),
-    )
-    return kinds.map((kind, i) => {
-      const count = counted[i]
-      if (!count) throw new Error('missing throttle count')
-      return throttleVerdict(kind, count, at)
-    })
+        at,
+      )
+    const byIp = await count('email_ip')
+    if (byIp.refused) return [byIp]
+    return [byIp, await count('email')]
   }
 
   async function recordForEmail(
@@ -143,11 +172,13 @@ export function createAuth(deps: AuthDeps) {
       const refusals = verdicts.flatMap((v) => (v.refused ? [v] : []))
       if (refusals.length === 0) return
       if (refusals.some((v) => v.first)) {
-        await recordForEmail(email, {
-          kind: 'sign_in_failed',
-          reason: 'throttled',
-          ...facts,
-        })
+        later('sign_in_failed_record_failed', () =>
+          recordForEmail(email, {
+            kind: 'sign_in_failed',
+            reason: 'throttled',
+            ...facts,
+          }),
+        )
       }
       const body: EmailThrottled = {
         code: 'EMAIL_THROTTLED',
@@ -171,14 +202,15 @@ export function createAuth(deps: AuthDeps) {
       if (throttleVerdict('reset_email', counted, at).refused) {
         return ctx.json(resetRequested)
       }
-      const userId = await findUserIdByEmail(deps.db, email)
-      if (userId) await deleteResetTokens(deps.db, userId)
+      await deleteResetTokensForEmail(deps.db, email)
       return
     }
 
     if (ctx.path === '/reset-password') {
-      const password = (ctx.body as { newPassword?: unknown } | undefined)
-        ?.newPassword
+      const body = ctx.body as
+        | { newPassword?: unknown; token?: unknown }
+        | undefined
+      const password = body?.newPassword
       if (
         typeof password !== 'string' ||
         password.length < minPasswordLength ||
@@ -186,6 +218,14 @@ export function createAuth(deps: AuthDeps) {
       ) {
         return
       }
+      // Only a live token earns the outside breach check; Better Auth answers INVALID_TOKEN for
+      // the rest. The lookup does not use the token up.
+      const token = body?.token ?? ctx.query?.token
+      if (typeof token !== 'string' || token === '') return
+      const found = await ctx.context.internalAdapter.findVerificationValue(
+        `reset-password:${token}`,
+      )
+      if (!found || found.expiresAt.getTime() < now()) return
       const answer = await breached(password)
       if (answer === 'breached') {
         throw new APIError('BAD_REQUEST', {
@@ -221,18 +261,30 @@ export function createAuth(deps: AuthDeps) {
     const returned = ctx.context.returned
     if (isAPIError(returned)) {
       if (returned.statusCode === 401) {
-        await recordForEmail(email, {
-          kind: 'sign_in_failed',
-          reason: 'wrong_password',
-          ...facts,
-        })
+        // Off the response path: only a real account gets a row, and that must not show in timing.
+        later('sign_in_failed_record_failed', () =>
+          recordForEmail(email, {
+            kind: 'sign_in_failed',
+            reason: 'wrong_password',
+            ...facts,
+          }),
+        )
       }
       return
     }
     // Success clears both counts for the email (AC-3). The body loses the session token: it
     // reaches the browser only as the httpOnly cookie (AC-17).
     const keys = keysFor(email, facts.ipAddress)
-    await clearThrottle(deps.db, [keys.email_ip, keys.email])
+    try {
+      await clearThrottle(deps.db, [keys.email_ip, keys.email])
+    } catch (error) {
+      // A failed clear never turns a good sign in into a 500 (spec 0006, tradeoffs).
+      deps.logger.error(
+        { event: 'clear_throttle_failed' },
+        'clear_throttle_failed',
+      )
+      deps.reportError(error)
+    }
     return ctx.json({ ok: true })
   })
 
@@ -257,6 +309,16 @@ export function createAuth(deps: AuthDeps) {
       },
     },
     account: { modelName: 'auth_credential' },
+    verification: {
+      storeIdentifier: {
+        default: 'plain',
+        overrides: {
+          [resetPrefix]: {
+            hash: async (identifier) => storedResetIdentifier(identifier),
+          },
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
@@ -266,19 +328,20 @@ export function createAuth(deps: AuthDeps) {
       revokeSessionsOnPasswordReset: true,
       // Queues the email through the worker; the link is built from the token, not Better
       // Auth's `url`, and the payload holds only the address, the template and the link.
+      // Runs off the response path, so a real account answers as fast as an unknown email, and
+      // a failed queue reaches Sentry instead of Better Auth's catch all.
       sendResetPassword: async ({ user: account, token }, request) => {
-        await queueSendEmail(deps.db, {
-          to: account.email,
-          template: 'password_reset',
-          link: `${deps.baseURL}/tilbakestill-passord?token=${encodeURIComponent(token)}`,
+        const facts = requestFacts(request, undefined)
+        later('reset_email_queue_failed', async () => {
+          await queueSendEmail(deps.db, {
+            to: account.email,
+            template: 'password_reset',
+            link: `${deps.baseURL}/tilbakestill-passord?token=${encodeURIComponent(token)}`,
+          })
+          await record([
+            { userId: account.id, kind: 'reset_requested', ...facts },
+          ])
         })
-        await record([
-          {
-            userId: account.id,
-            kind: 'reset_requested',
-            ...requestFacts(request, undefined),
-          },
-        ])
       },
       onPasswordReset: async ({ user: account }, request) => {
         await record([
@@ -301,12 +364,16 @@ export function createAuth(deps: AuthDeps) {
       customRules: {
         '/sign-in/email': { window: 60, max: 5 },
         '/request-password-reset': { window: 60, max: 3 },
+        '/reset-password': { window: 60, max: 5 },
         // Never matches a request. Better Auth prunes `rate_limit` rows older than its longest
         // window, so this keeps our hour long reset windows (and 15 minute sign in windows) alive.
         '/__email-throttle-windows': { window: 60 * 60, max: 1 },
       },
     },
     advanced: {
+      // Explicit, so the tests run the real origin and CSRF check too (Better Auth skips it when
+      // NODE_ENV is test unless told otherwise).
+      disableOriginCheck: false,
       ipAddress: ipOptions.advanced.ipAddress,
       useSecureCookies: deps.secureCookies,
       database: { generateId: false },
@@ -352,7 +419,9 @@ const ipOptions = {
   advanced: { ipAddress: { ipAddressHeaders: ['x-forwarded-for'] } },
 }
 
-function requestFacts(
+// The IP and browser of a request, with Better Auth's own rule for the forwarded header (one
+// value only, else none), so events and sessions always agree.
+export function requestFacts(
   source: Request | Headers | undefined,
   options: Parameters<typeof getIP>[1] | undefined,
 ): RequestFacts {

@@ -5,7 +5,7 @@ export {
   cleanupAuth,
   clearThrottle,
   countThrottle,
-  deleteResetTokens,
+  deleteResetTokensForEmail,
   endAccountSessions,
   findUserIdByEmail,
   listAccountSessions,
@@ -33,10 +33,12 @@ export {
   createDirectPool,
   createPooledDb,
   type Db,
+  type Queryable,
   verifyConnection,
 } from './client.ts'
 export { type ConstraintError, mapConstraintError } from './errors.ts'
 export {
+  deleteFailedEmailJobs,
   emailTemplates,
   queueSendEmail,
   type SendEmailPayload,

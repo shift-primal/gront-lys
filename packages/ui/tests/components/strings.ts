@@ -13,5 +13,4 @@ export const strings: UiStrings = {
   keepMine: 'KEEP',
   conflict: 'CONFLICT',
   showPassword: 'SHOW',
-  hidePassword: 'HIDE',
 }

@@ -12,12 +12,16 @@ export const openSchool = createServerFn({ method: 'GET' })
       const displayName = await readSchoolName(tx, {
         schoolId: scope.schoolId,
       })
-      // Its own connection: a closed school's transaction is read only. Writes only on a change.
-      const { serverContext } = await import('#/features/auth/server')
-      await rememberLastSchool(serverContext().db, {
-        userId,
-        schoolId: scope.schoolId,
-      })
+      // Writes only on a change. Through this transaction, so the layout never holds one
+      // connection while it waits for a second; only a closed school's read only transaction
+      // needs its own connection for the write.
+      const remember = { userId, schoolId: scope.schoolId }
+      if (scope.access === 'read_only') {
+        const { serverContext } = await import('#/features/auth/server')
+        await rememberLastSchool(serverContext().db, remember)
+      } else {
+        await rememberLastSchool(tx, remember)
+      }
       return {
         ok: true as const,
         value: {

@@ -222,7 +222,7 @@ export async function readLastSchoolId(
 // Writes only when the school changes (spec 0002). Outside the school transaction, which is
 // read only for a closed school.
 export async function rememberLastSchool(
-  db: Db,
+  db: Db | Tx,
   input: { userId: string; schoolId: string },
 ): Promise<void> {
   await db

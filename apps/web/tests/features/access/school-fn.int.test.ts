@@ -102,7 +102,7 @@ describe.skipIf(!testEnv)('runSchoolAction on the app role', () => {
     expect(result).toBe('card')
   })
 
-  it('answers not_found without a user or for a school the account is not in, and logs it', async () => {
+  it('answers not_found without a user (no log line) or for a school the account is not in (logged)', async () => {
     const none = deps(undefined)
     expect(
       await runSchoolAction(none.d, {
@@ -111,7 +111,7 @@ describe.skipIf(!testEnv)('runSchoolAction on the app role', () => {
         handler: async () => 'list',
       }),
     ).toEqual({ ok: false, error: 'not_found' })
-    expect(none.lines).toHaveLength(1)
+    expect(none.lines).toHaveLength(0)
 
     const stranger = deps(await fx.user())
     expect(

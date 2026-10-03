@@ -80,7 +80,8 @@ export const authCredential = pgTable(
   ],
 )
 
-// Reset tokens: `identifier` is `reset-password:<token>`, `value` the user id.
+// Reset tokens: `identifier` is `reset-password:` plus the SHA-256 of `reset-password:<token>`
+// (never the token itself), `value` the user id.
 export const verification = pgTable(
   'verification',
   {

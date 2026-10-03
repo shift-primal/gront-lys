@@ -6,7 +6,11 @@ import {
   type TestDbs,
   testEnv,
 } from '../../../../../packages/db/tests/support/test-db.ts'
-import { type Auth, createAuth } from '../../../src/features/auth/auth.ts'
+import {
+  type Auth,
+  createAuth,
+  storedResetIdentifier,
+} from '../../../src/features/auth/auth.ts'
 import type { BreachAnswer } from '../../../src/features/auth/breach.ts'
 import { throttleHasher } from '../../../src/features/auth/throttle-keys.ts'
 
@@ -25,6 +29,11 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
   const warnings: string[] = []
   let breach: BreachAnswer = 'clean'
   let ipCounter = 0
+  // Event writes and the reset email run off the response path; tests wait for them.
+  const pending: Promise<void>[] = []
+  async function settle() {
+    while (pending.length > 0) await Promise.all(pending.splice(0))
+  }
 
   beforeAll(() => {
     dbs = connectTestDbs()
@@ -41,6 +50,9 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
       reportError: (error) => reported.push(error),
       reportWarning: (message) => warnings.push(message),
       checkBreached: async () => breach,
+      runInBackground: (work) => {
+        pending.push(work)
+      },
     })
   })
 
@@ -83,6 +95,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
   }
 
   async function events(userId: string) {
+    await settle()
     const { rows } = await dbs.owner.query<{
       kind: string
       reason: string | null
@@ -228,6 +241,34 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
     expect(rows).toEqual([])
   })
 
+  it('lets one IP add at most 10 to the email wide count, so 60 attempts from it never lock out a second IP (AC-3)', async () => {
+    const account = await fx.account()
+    const ip = freshIp()
+    for (let i = 0; i < 60; i++) {
+      await forgetIpLimits()
+      const r = await post(
+        '/sign-in/email',
+        { email: account.email, password: 'feil-passord-her' },
+        { ip },
+      )
+      expect(r.status).toBe(i < 10 ? 401 : 429)
+    }
+
+    const keys = throttleHasher(secret)(account.email, ip)
+    const { rows } = await dbs.owner.query<{ count: number }>(
+      'select count from rate_limit where key = $1',
+      [keys.email],
+    )
+    expect(rows[0]?.count).toBe(10)
+
+    await forgetIpLimits()
+    const other = await post('/sign-in/email', {
+      email: account.email,
+      password: account.password,
+    })
+    expect(other.status).toBe(200)
+  })
+
   it('refuses an email from every IP past 50 attempts, an unknown email the same way (AC-3)', async () => {
     const account = await fx.account()
     const unknownEmail = `ingen-${account.email}`
@@ -280,6 +321,55 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
       'sign_out',
     ])
     expect((await events(account.id))[1]?.session_id).toBe(before[0]?.id)
+  })
+
+  it('refuses a cross origin request that carries the session cookie (CSRF)', async () => {
+    const account = await fx.account()
+    const cookie = sessionCookie(
+      await post('/sign-in/email', {
+        email: account.email,
+        password: account.password,
+      }),
+    )
+    const forged = await auth.handler(
+      new Request(`${origin}/api/auth/sign-out`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'https://evil.example',
+          cookie,
+          'x-forwarded-for': freshIp(),
+        },
+        body: '{}',
+      }),
+    )
+    expect(forged.status).toBe(403)
+    expect(
+      await auth.api.getSession({ headers: new Headers({ cookie }) }),
+    ).not.toBeNull()
+  })
+
+  it('keeps a 15 minute throttle row when Better Auth prunes its own rows on a window rollover', async () => {
+    const kept = `signin-email:prune-test-${Date.now()}`
+    await dbs.owner.query(
+      'insert into rate_limit (key, count, last_request) values ($1, 50, $2)',
+      [kept, Date.now() - 14 * 60 * 1000],
+    )
+    const ip = freshIp()
+    const unknown = { email: `ingen-${Date.now()}@example.no`, password: 'x' }
+    await post('/sign-in/email', unknown, { ip })
+    // Age Better Auth's own row for that IP past its 60 second window, then roll it over.
+    await dbs.owner.query(
+      "update rate_limit set last_request = last_request - 61000 where key not like 'signin-%' and key not like 'reset-%'",
+    )
+    await post('/sign-in/email', unknown, { ip })
+
+    const { rows } = await dbs.owner.query(
+      'select count from rate_limit where key = $1',
+      [kept],
+    )
+    expect(rows).toEqual([{ count: 50 }])
+    await dbs.owner.query('delete from rate_limit where key = $1', [kept])
   })
 
   it('refuses web sign up and creates no account (AC-2)', async () => {
@@ -353,6 +443,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
 
   describe('password reset (AC-7, AC-8, AC-11, AC-15)', () => {
     async function jobsFor(email: string) {
+      await settle()
       const { rows } = await dbs.owner.query<{
         payload: { to: string; template: string; link: string }
         max_attempts: number
@@ -418,7 +509,11 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
       )
       expect(rows).toHaveLength(1)
       const newest = (await jobsFor(account.email)).at(-1)?.payload.link ?? ''
-      expect(rows[0]?.identifier).toBe(`reset-password:${tokenOf(newest)}`)
+      // Stored only as a hash: the database holds no live link (nit from the review).
+      expect(rows[0]?.identifier).toBe(
+        storedResetIdentifier(`reset-password:${tokenOf(newest)}`),
+      )
+      expect(rows[0]?.identifier).not.toContain(tokenOf(newest))
     })
 
     it('refuses a breached password, then resets with a good one: every session ends, the token works once, reset_done is recorded', async () => {
@@ -488,6 +583,45 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
       expect(done.status).toBe(200)
       expect(warnings).toHaveLength(1)
       expect(warnings[0]).not.toMatch(/et-passord-uten-svar|@/)
+    })
+
+    it('answers INVALID_TOKEN for an unknown token without calling the breach check', async () => {
+      let calls = 0
+      const counting = createAuth({
+        db: dbs.app.db,
+        secret,
+        baseURL: origin,
+        secureCookies: false,
+        logger: {
+          debug: () => {},
+          info: () => {},
+          warn: () => {},
+          error: () => {},
+        },
+        reportError: () => {},
+        reportWarning: () => {},
+        checkBreached: async () => {
+          calls += 1
+          return 'clean'
+        },
+      })
+      const response = await counting.handler(
+        new Request(`${origin}/api/auth/reset-password`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin,
+            'x-forwarded-for': freshIp(),
+          },
+          body: JSON.stringify({
+            token: 'finnes-ikke',
+            newPassword: 'et-langt-nok-passord',
+          }),
+        }),
+      )
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ code: 'INVALID_TOKEN' })
+      expect(calls).toBe(0)
     })
 
     it('refuses a password under 12 characters', async () => {

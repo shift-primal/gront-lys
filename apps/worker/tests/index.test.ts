@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
     pool,
     env: {
       APP_ENV: 'local',
+      APP_URL: 'http://localhost:3000',
       LOG_LEVEL: 'info',
       DATABASE_URL: 'app-url',
       DATABASE_URL_PLATFORM: 'platform-url',

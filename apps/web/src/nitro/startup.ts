@@ -1,4 +1,5 @@
 import {
+  authEnvSchema,
   parseEnv,
   type ServerEnv,
   serverEnvSchema,
@@ -13,6 +14,7 @@ import {
 } from '@gront-lys/db'
 import * as Sentry from '@sentry/tanstackstart-react'
 import { definePlugin } from 'nitro'
+import { applySecurityHeaders, securityHeaders } from './security-headers'
 
 async function checkDatabaseRoles(env: ServerEnv) {
   const pools = [
@@ -33,6 +35,8 @@ async function checkDatabaseRoles(env: ServerEnv) {
 // Plugins run synchronously, so the role check runs in the background while every request waits for it.
 export default definePlugin((nitroApp) => {
   const env = parseEnv(serverEnvSchema)
+  // Sign in reads these on first use; checking them here stops a bad deploy at boot (spec 0006).
+  parseEnv(authEnvSchema)
 
   if (env.SENTRY_DSN) {
     Sentry.init({
@@ -56,4 +60,13 @@ export default definePlugin((nitroApp) => {
     },
   )
   nitroApp.hooks?.hook('request', () => ready)
+
+  const headers = securityHeaders(env.APP_URL)
+  nitroApp.hooks?.hook('response', (response) => {
+    try {
+      applySecurityHeaders(response.headers, headers)
+    } catch {
+      // A response with frozen headers (a proxied one) keeps its own.
+    }
+  })
 })

@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { sendEmailTask } from '../../src/tasks/send-email.ts'
 
 const helpers = {} as never
+const appUrl = 'http://localhost:3000'
 
 describe('send_email (spec 0006, AC-7, AC-15)', () => {
   it('renders the reset email in bokmål with the link, greeting with no name', async () => {
     const send = vi.fn(async () => {})
-    await sendEmailTask({ send })(
+    await sendEmailTask({ send }, appUrl)(
       {
         to: 'ola@example.no',
         template: 'password_reset',
@@ -29,8 +30,23 @@ describe('send_email (spec 0006, AC-7, AC-15)', () => {
   it('throws on a payload that is not the contract, so Graphile retries and gives up', async () => {
     const send = vi.fn(async () => {})
     await expect(
-      sendEmailTask({ send })({ to: 'ikke en adresse' }, helpers),
+      sendEmailTask({ send }, appUrl)({ to: 'ikke en adresse' }, helpers),
     ).rejects.toThrow('send_email: payload is not valid')
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('refuses a link that is not on the app origin, and sends nothing', async () => {
+    const send = vi.fn(async () => {})
+    await expect(
+      sendEmailTask({ send }, appUrl)(
+        {
+          to: 'ola@example.no',
+          template: 'password_reset',
+          link: 'https://evil.example/tilbakestill-passord?token=abc',
+        },
+        helpers,
+      ),
+    ).rejects.toThrow('send_email: link is not on the app origin')
     expect(send).not.toHaveBeenCalled()
   })
 
@@ -39,11 +55,11 @@ describe('send_email (spec 0006, AC-7, AC-15)', () => {
       throw new Error('smtp down')
     })
     await expect(
-      sendEmailTask({ send })(
+      sendEmailTask({ send }, appUrl)(
         {
           to: 'ola@example.no',
           template: 'password_reset',
-          link: 'https://x.no/r',
+          link: 'http://localhost:3000/r',
         },
         helpers,
       ),

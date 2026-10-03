@@ -100,10 +100,9 @@ export async function runSchoolAction<D extends SchoolData, T>(
     )
 
   const userId = await deps.resolveUserId()
-  if (!userId) {
-    denied('not_found')
-    return { ok: false, error: 'not_found' }
-  }
+  // Signed out is not a refused permission: no warn line, so bots hitting school pages do not
+  // fill the log.
+  if (!userId) return { ok: false, error: 'not_found' }
   const opened = await withSchool(
     deps.db,
     { userId, slug: input.data.slug },

@@ -103,14 +103,18 @@ export async function clearThrottle(
   await db.delete(rateLimit).where(inArray(rateLimit.key, [...keys]))
 }
 
-// Earlier reset tokens of the account go before a new one is made (AC-7).
-export async function deleteResetTokens(db: Db, userId: string): Promise<void> {
+// Earlier reset tokens of the account go before a new one is made (AC-7). One statement keyed
+// on the email, so a known and an unknown address cost the same and the timing tells nothing.
+export async function deleteResetTokensForEmail(
+  db: Db,
+  email: string,
+): Promise<void> {
   await db
     .delete(verification)
     .where(
       and(
-        eq(verification.value, userId),
         like(verification.identifier, 'reset-password:%'),
+        sql`${verification.value} in (select ${user.id}::text from ${user} where lower(${user.email}) = lower(${email.trim()}))`,
       ),
     )
 }

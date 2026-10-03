@@ -180,7 +180,7 @@ describe('mySessions (spec 0006, AC-10)', () => {
 describe('endSession (AC-10, AC-11)', () => {
   it('ends one other session, recording the IP and browser that ended it', async () => {
     requestWith({
-      'x-forwarded-for': ' 203.0.113.7 , 10.0.0.1',
+      'x-forwarded-for': ' 203.0.113.7 ',
       'user-agent': safariOnMac,
     })
     fake.endAccountSessions.mockResolvedValue([other])
@@ -213,27 +213,31 @@ describe('endSession (AC-10, AC-11)', () => {
     })
   })
 
-  it('records no IP or browser when the request carries none', async () => {
+  // Better Auth's own rule, so the event and the session row always agree: one valid address in
+  // the header, else none (in dev and test Better Auth falls back to 127.0.0.1, as here).
+  it('records no browser, and only the local fallback IP, when the request carries none', async () => {
     fake.endAccountSessions.mockResolvedValue([other])
 
     await endSession({ data: { sessionId: other } })
 
     expect(fake.endAccountSessions).toHaveBeenCalledWith(
       tx,
-      expect.objectContaining({ ipAddress: undefined, userAgent: undefined }),
+      expect.objectContaining({ ipAddress: '127.0.0.1', userAgent: undefined }),
     )
   })
 
-  it('treats an empty forwarded for header as no IP', async () => {
-    requestWith({ 'x-forwarded-for': ' , 10.0.0.1' })
+  it.each([
+    ['a list of addresses', '203.0.113.7, 10.0.0.1'],
+    ['something that is not an address', 'not-an-ip'],
+  ])('trusts no forwarded IP for %s', async (_case, header) => {
+    requestWith({ 'x-forwarded-for': header })
     fake.endAccountSessions.mockResolvedValue([other])
 
     await endSession({ data: { sessionId: other } })
 
-    expect(fake.endAccountSessions).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({ ipAddress: undefined }),
-    )
+    const [, recorded] = fake.endAccountSessions.mock.calls.at(-1) ?? []
+    expect(recorded.ipAddress).not.toBe('203.0.113.7')
+    expect(recorded.ipAddress).not.toBe('not-an-ip')
   })
 
   it('refuses a session id that is not a uuid before it looks up the session', async () => {

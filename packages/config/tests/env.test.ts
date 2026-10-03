@@ -164,6 +164,17 @@ describe('authEnvSchema (spec 0006)', () => {
     })
   })
 
+  it('accepts https anywhere, and plain http only on localhost', () => {
+    const parse = (url: string) => () =>
+      parseEnv(authEnvSchema, {
+        BETTER_AUTH_SECRET: secret,
+        BETTER_AUTH_URL: url,
+      })
+    expect(parse('https://app.example.no')).not.toThrow()
+    expect(parse('http://127.0.0.1:3000')).not.toThrow()
+    expect(parse('http://app.example.no')).toThrow(/https/)
+  })
+
   it('refuses a short secret and a missing url', () => {
     expect(() =>
       parseEnv(authEnvSchema, { BETTER_AUTH_SECRET: 'short' }),

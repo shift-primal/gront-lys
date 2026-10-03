@@ -31,7 +31,7 @@ describe('signInFailureMessage', () => {
 
   it('falls back to one minute when the IP limit gives no retry time (AC-3)', () => {
     expect(signInFailureMessage({ ok: false, status: 429 })).toBe(
-      'For mange forsøk. Prøv igjen om 1 minutter.',
+      'For mange forsøk. Prøv igjen om 1 minutt.',
     )
   })
 

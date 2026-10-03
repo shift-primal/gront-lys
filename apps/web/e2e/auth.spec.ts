@@ -174,6 +174,18 @@ test('reset: the link from the outbox sets a new password, ends the old session,
   ).toBeVisible()
 })
 
+test('the reset page is served with Referrer-Policy: no-referrer, so the token never leaks in a referrer (AC-8)', async ({
+  request,
+}) => {
+  const response = await request.get('/tilbakestill-passord?token=finnes-ikke')
+  expect(response.headers()['referrer-policy']).toBe('no-referrer')
+  // The app wide headers arrive too, without replacing the route's stricter referrer rule.
+  expect(response.headers()['content-security-policy']).toContain(
+    "frame-ancestors 'none'",
+  )
+  expect(response.headers()['x-content-type-options']).toBe('nosniff')
+})
+
 test('ending another session from Konto signs that browser out on its next request (AC-4, AC-10)', async ({
   browser,
   baseURL,

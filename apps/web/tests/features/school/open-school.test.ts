@@ -102,11 +102,11 @@ describe('openSchool (spec 0006, AC-13)', () => {
     })
   })
 
-  it('remembers the school as the last one, on its own connection rather than the school transaction', async () => {
+  it('remembers the school as the last one through the school transaction, never asking for a second connection', async () => {
     await openSchool({ data: { slug: 'trafikkskole-sor' } })
 
     expect(fake.rememberLastSchool).toHaveBeenCalledOnce()
-    expect(fake.rememberLastSchool).toHaveBeenCalledWith(fake.ownDb, {
+    expect(fake.rememberLastSchool).toHaveBeenCalledWith(tx, {
       userId,
       schoolId: scope().schoolId,
     })

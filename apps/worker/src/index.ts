@@ -80,10 +80,11 @@ const runner = await run({
   noHandleSignals: true,
   logger: graphileLogger,
   taskList: {
-    send_email: sendEmailTask(transport),
+    send_email: sendEmailTask(transport, env.APP_URL),
     auth_cleanup: authCleanupTask({
       app: app.db,
       platform: platform.db,
+      jobs: pool,
       log,
       checkIn,
     }),

@@ -6,9 +6,11 @@
 set -euo pipefail
 
 project="gront-lys"
-apps=(gront-lys-web gront-lys-worker)
-# Each Coolify key KEY comes from the secret PROD_KEY.
-keys=(APP_ENV APP_URL LOG_LEVEL DATABASE_URL DATABASE_URL_PLATFORM DATABASE_URL_UNPOOLED SENTRY_DSN BETTER_AUTH_SECRET BETTER_AUTH_URL EMAIL_TRANSPORT)
+# Each Coolify key KEY comes from the secret PROD_KEY. Each app gets only the keys it reads: the
+# session signing secret stays out of the worker, which will run a browser for PDFs (#33).
+shared=(APP_ENV APP_URL LOG_LEVEL DATABASE_URL DATABASE_URL_PLATFORM DATABASE_URL_UNPOOLED SENTRY_DSN)
+web_keys=("${shared[@]}" BETTER_AUTH_SECRET BETTER_AUTH_URL)
+worker_keys=("${shared[@]}" EMAIL_TRANSPORT)
 
 for tool in bws secret-tool jq coolify; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
@@ -22,27 +24,35 @@ project_id="$(bws project list -o json | jq -r --arg n "$project" '[.[] | select
 [ -n "$project_id" ] || { echo "Need exactly one Secrets Manager project named $project" >&2; exit 1; }
 secrets="$(bws secret list "$project_id" -o json)"
 
-env_file=""
-for key in "${keys[@]}"; do
-  value="$(jq -r --arg k "PROD_$key" '[.[] | select(.key == $k)] | if length == 1 then .[0].value else empty end' <<<"$secrets")"
-  if [ -z "$value" ]; then
-    echo "$project needs exactly one secret PROD_$key with a value; nothing synced" >&2
-    exit 1
-  fi
-  # The CLI's parser reads one line per key and strips a leading quote.
-  if [[ "$value" == *$'\n'* || "$value" == [\"\']* ]]; then
-    echo "$key can't be synced: value spans lines or starts with a quote" >&2
-    exit 1
-  fi
-  env_file+="$key=$value"$'\n'
-done
+# KEY=value lines for the given keys; exits before anything is synced if one is missing or bad.
+env_file_for() {
+  local key value out=""
+  for key in "$@"; do
+    value="$(jq -r --arg k "PROD_$key" '[.[] | select(.key == $k)] | if length == 1 then .[0].value else empty end' <<<"$secrets")"
+    if [ -z "$value" ]; then
+      echo "$project needs exactly one secret PROD_$key with a value; nothing synced" >&2
+      exit 1
+    fi
+    # The CLI's parser reads one line per key and strips a leading quote.
+    if [[ "$value" == *$'\n'* || "$value" == [\"\']* ]]; then
+      echo "$key can't be synced: value spans lines or starts with a quote" >&2
+      exit 1
+    fi
+    out+="$key=$value"$'\n'
+  done
+  printf '%s' "$out"
+}
+
+web_env="$(env_file_for "${web_keys[@]}")"
+worker_env="$(env_file_for "${worker_keys[@]}")"
 
 list="$(coolify app list --format json)"
-for app in "${apps[@]}"; do
+for app in gront-lys-web gront-lys-worker; do
   uuid="$(jq -r --arg n "$app" '.[] | select(.name == $n) | .uuid' <<<"$list")"
   [ -n "$uuid" ] || { echo "No Coolify app named $app" >&2; exit 1; }
   echo "== $app"
-  printf '%s' "$env_file" |
+  if [ "$app" = gront-lys-web ]; then env_file="$web_env"; else env_file="$worker_env"; fi
+  printf '%s\n' "$env_file" |
     coolify app env sync "$uuid" --file /dev/stdin \
       --runtime=true --build-time=false --is-literal=true --preview=false
   coolify deploy uuid "$uuid"

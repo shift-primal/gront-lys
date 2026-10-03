@@ -8,6 +8,7 @@ import {
   listAccountSessions,
   recordAccountEvents,
 } from '../src/auth.ts'
+import { deleteFailedEmailJobs } from '../src/jobs.ts'
 import { withAccount } from '../src/tenancy.ts'
 import {
   connectTestDbs,
@@ -301,6 +302,46 @@ describe.skipIf(!testEnv)('auth persistence (spec 0006)', () => {
         eventsCleared: 0,
         eventsDeleted: 0,
       })
+    })
+
+    it('deletes a send_email job that used up its attempts once it is a week old, and nothing else', async () => {
+      const tag = `test-${randomUUID()}@example.no`
+      const queue = async (createdDaysAgo: number, failed: boolean) => {
+        const { rows } = await dbs.owner.query<{ id: string }>(
+          `select id from graphile_worker.add_job('send_email', json_build_object('to', $1::text), max_attempts => 3)`,
+          [tag],
+        )
+        await dbs.owner.query(
+          `update graphile_worker._private_jobs
+             set attempts = $2, created_at = now() - make_interval(days => $3)
+             where id = $1`,
+          [rows[0]?.id, failed ? 3 : 1, createdDaysAgo],
+        )
+        return rows[0]?.id
+      }
+      const oldFailed = await queue(8, true)
+      const newFailed = await queue(2, true)
+      const oldRetrying = await queue(8, false)
+
+      const now = new Date()
+      expect(
+        await deleteFailedEmailJobs(dbs.owner, { now, keepDays: 7 }),
+      ).toBeGreaterThanOrEqual(1)
+      const { rows } = await dbs.owner.query<{ id: string }>(
+        "select id::text from graphile_worker._private_jobs where payload->>'to' = $1 order by id",
+        [tag],
+      )
+      expect(rows.map((r) => r.id).sort()).toEqual(
+        [String(newFailed), String(oldRetrying)].sort(),
+      )
+      expect(rows.map((r) => r.id)).not.toContain(String(oldFailed))
+      expect(await deleteFailedEmailJobs(dbs.owner, { now, keepDays: 7 })).toBe(
+        0,
+      )
+      await dbs.owner.query(
+        "delete from graphile_worker._private_jobs where payload->>'to' = $1",
+        [tag],
+      )
     })
   })
 })

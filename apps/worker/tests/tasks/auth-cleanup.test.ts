@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const cleanupAuth = vi.hoisted(() => vi.fn())
-vi.mock('@gront-lys/db', () => ({ cleanupAuth }))
+const { cleanupAuth, deleteFailedEmailJobs } = vi.hoisted(() => ({
+  cleanupAuth: vi.fn(),
+  deleteFailedEmailJobs: vi.fn(),
+}))
+vi.mock('@gront-lys/db', () => ({ cleanupAuth, deleteFailedEmailJobs }))
 
 const { authCleanupTask } = await import('../../src/tasks/auth-cleanup.ts')
 
@@ -16,6 +19,8 @@ const counts = {
 describe('auth_cleanup (spec 0006, AC-12)', () => {
   beforeEach(() => {
     cleanupAuth.mockReset()
+    deleteFailedEmailJobs.mockReset()
+    deleteFailedEmailJobs.mockResolvedValue(1)
   })
 
   it('runs with now taken at job start, logs the counts once, and checks in with Sentry', async () => {
@@ -26,6 +31,7 @@ describe('auth_cleanup (spec 0006, AC-12)', () => {
     await authCleanupTask({
       app: 'app' as never,
       platform: 'platform' as never,
+      jobs: 'jobs' as never,
       log: { info } as never,
       checkIn,
       now: () => now,
@@ -36,8 +42,12 @@ describe('auth_cleanup (spec 0006, AC-12)', () => {
       platform: 'platform',
       now,
     })
+    expect(deleteFailedEmailJobs).toHaveBeenCalledWith('jobs', {
+      now,
+      keepDays: 7,
+    })
     expect(info).toHaveBeenCalledWith(
-      { event: 'auth_cleanup', ...counts },
+      { event: 'auth_cleanup', ...counts, failedEmailsDeleted: 1 },
       'auth_cleanup done',
     )
     expect(checkIn.mock.calls.map(([s]) => s)).toEqual(['in_progress', 'ok'])
@@ -50,6 +60,7 @@ describe('auth_cleanup (spec 0006, AC-12)', () => {
       authCleanupTask({
         app: 'app' as never,
         platform: 'platform' as never,
+        jobs: 'jobs' as never,
         log: { info: vi.fn() } as never,
         checkIn,
       })({}, {} as never),
