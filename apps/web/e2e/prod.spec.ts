@@ -16,10 +16,13 @@ test('the production build answers 404 on /styleguide', async ({ request }) => {
   expect(await res.text()).not.toContain('data-styleguide')
 })
 
-test('the production build still serves the home page', async ({ request }) => {
+test('the production build sends a signed out visit to the sign in page', async ({
+  request,
+}) => {
   const res = await request.get('/')
   expect(res.status()).toBe(200)
-  expect(await res.text()).toContain('Velkommen til Grønt Lys')
+  expect(new URL(res.url()).pathname).toBe('/logg-inn')
+  expect(await res.text()).toContain('Logg inn')
 })
 
 // A CommonJS dep inlined by Vite keeps require('react') as a runtime require, which loads a second React

@@ -182,7 +182,7 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
     expect(ids).not.toContain(closed.id)
   })
 
-  it('reaches only school, member, user, system_admin and licence_class, with exactly these privileges', async () => {
+  it('reaches only school, member, user, system_admin, licence_class and account_event, with exactly these privileges', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       privileges: string[]
@@ -206,6 +206,8 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
         .map((r) => [r.table, r.privileges]),
     )
     expect(reachable).toEqual({
+      // auth_cleanup clears IP and browser and deletes old rows (spec 0006, AC-12).
+      account_event: ['DELETE', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
       platform_member: ['SELECT'],

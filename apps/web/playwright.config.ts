@@ -14,7 +14,8 @@ export default defineConfig({
   projects: [
     {
       name: 'dev',
-      testMatch: /(?:a11y|shell|forms|overlays|patterns|preferences)\.spec\.ts/,
+      testMatch:
+        /(?:a11y|auth|shell|forms|overlays|patterns|preferences)\.spec\.ts/,
       use: { browserName: 'chromium' },
     },
     ...(withProd
@@ -34,6 +35,13 @@ export default defineConfig({
     {
       command: 'pnpm dev',
       url: 'http://localhost:3000/api/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    // The worker sends the reset email to the outbox that auth.spec.ts reads (spec 0006).
+    {
+      command: 'pnpm --dir ../worker dev',
+      wait: { stdout: /worker ready/ },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

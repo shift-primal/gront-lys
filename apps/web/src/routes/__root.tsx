@@ -1,5 +1,4 @@
 import { m } from '@gront-lys/i18n/messages'
-import { PageHeader } from '@gront-lys/ui/page-header'
 import { ToastRegion } from '@gront-lys/ui/toast'
 import {
   createRootRoute,
@@ -7,7 +6,7 @@ import {
   Outlet,
   Scripts,
 } from '@tanstack/react-router'
-import { AppShell } from '#/features/shell/app-shell'
+import { NotFound } from '#/features/shell/not-found'
 import { getTheme } from '#/features/shell/theme'
 import { UiStringsFromMessages } from '#/features/shell/ui-strings'
 import appCss from '../styles.css?url'
@@ -43,18 +42,13 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   )
 }
 
+// Each page picks its own frame: AppShell inside a school, PageFrame outside one (spec 0006).
 function RootLayout() {
   return (
     <UiStringsFromMessages>
       <ToastRegion>
-        <AppShell>
-          <Outlet />
-        </AppShell>
+        <Outlet />
       </ToastRegion>
     </UiStringsFromMessages>
   )
-}
-
-function NotFound() {
-  return <PageHeader title={m.not_found_title()} lead={m.not_found_lead()} />
 }

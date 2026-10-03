@@ -1,0 +1,72 @@
+// Sign in guessing is slowed down, never locked (spec 0006, AC-3), and reset emails are capped
+// (AC-7). Every key counts in a fixed window that starts at its first attempt; a later attempt
+// never moves the start.
+export const throttleKinds = ['email_ip', 'email', 'reset_email'] as const
+
+export type ThrottleKind = (typeof throttleKinds)[number]
+
+const minute = 60 * 1000
+
+export const throttleWindowsMs: Readonly<Record<ThrottleKind, number>> = {
+  email_ip: 15 * minute,
+  email: 15 * minute,
+  reset_email: 60 * minute,
+}
+
+// Attempts allowed per window before the next one is refused.
+export const throttleLimits: Readonly<Record<ThrottleKind, number>> = {
+  email_ip: 10,
+  email: 50,
+  reset_email: 3,
+}
+
+// The `rate_limit.key` prefix of each kind, followed by a keyed hash (never a plain email).
+export const throttleKeyPrefixes: Readonly<Record<ThrottleKind, string>> = {
+  email_ip: 'signin-email-ip:',
+  email: 'signin-email:',
+  reset_email: 'reset-email:',
+}
+
+export type ThrottleCount = {
+  // The count after this attempt, and the start of the window it was counted in (epoch ms).
+  readonly count: number
+  readonly windowStart: number
+}
+
+export type ThrottleVerdict =
+  | { readonly refused: false }
+  | {
+      readonly refused: true
+      readonly retryAfterSeconds: number
+      // True only for the attempt that first went over: one `throttled` event per window.
+      readonly first: boolean
+    }
+
+// Whether the next window starts with this attempt, given the stored window start.
+export function windowIsOver(
+  kind: ThrottleKind,
+  windowStart: number,
+  now: number,
+): boolean {
+  return now - windowStart >= throttleWindowsMs[kind]
+}
+
+export function throttleVerdict(
+  kind: ThrottleKind,
+  counted: ThrottleCount,
+  now: number,
+): ThrottleVerdict {
+  const limit = throttleLimits[kind]
+  if (counted.count <= limit) return { refused: false }
+  const left = counted.windowStart + throttleWindowsMs[kind] - now
+  return {
+    refused: true,
+    retryAfterSeconds: Math.max(1, Math.ceil(left / 1000)),
+    first: counted.count === limit + 1,
+  }
+}
+
+// The minutes in "Prøv igjen om N minutter", rounded up.
+export function retryMinutes(retryAfterSeconds: number): number {
+  return Math.max(1, Math.ceil(retryAfterSeconds / 60))
+}

@@ -8,14 +8,15 @@ Shared setup every process uses: the env schema, the logger, the Sentry privacy 
 
 | File | Owns |
 |---|---|
-| `src/env.ts` | `serverEnvSchema` (Zod) and `parseEnv`, which throws `EnvError` listing every bad var |
-| `src/logger.ts` | `createLogger`: pino JSON to stdout, redacts bodies, cookies, auth headers, passwords, tokens |
-| `src/sentry.ts` | `sentryDataCollection`: stack traces only, no personal data |
+| `src/env.ts` | `serverEnvSchema` (Zod), `authEnvSchema` (web), `emailEnvSchema` (worker; refuses `outbox` in production), and `parseEnv`, which throws `EnvError` listing every bad var |
+| `src/logger.ts` | `createLogger`: pino JSON to stdout, redacts bodies, cookies, auth headers, passwords, tokens, and scrubs `token` query values from every field |
+| `src/sentry.ts` | `sentryDataCollection`: stack traces only, no personal data; `scrubSentry` for `beforeSend` and `beforeBreadcrumb` |
+| `src/scrub.ts` | `scrubTokens`, `scrubDeep`: replace a `token` query value (a reset link) with `[redacted]` |
 | `tsconfig.base.json` | Strict base (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `.ts` import extensions) |
 
 ## Conventions
 
-- A new env var goes into `serverEnvSchema` and the root `.env.schema` in the same change (secrets marked `@sensitive`, read from Bitwarden Secrets Manager with `bitwarden()`); see spec 0001, Secrets, and `docs/runbooks/secrets-manager.md`.
+- A new env var goes into `serverEnvSchema` (or `authEnvSchema` or `emailEnvSchema` when one process alone reads it) and the root `.env.schema` in the same change (secrets marked `@sensitive`, read from Bitwarden Secrets Manager with `bitwarden()`); see spec 0001, Secrets, and `docs/runbooks/secrets-manager.md`.
 - Loosening the logger redaction or the Sentry data settings needs a stated reason; both protect personal data.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

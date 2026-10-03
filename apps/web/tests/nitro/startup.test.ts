@@ -47,6 +47,14 @@ function requestHook(hook: ReturnType<typeof vi.fn>): () => Promise<unknown> {
   return onRequest
 }
 
+function responseHook(
+  hook: ReturnType<typeof vi.fn>,
+): (response: Response) => void {
+  const call = hook.mock.calls.find(([event]) => event === 'response')
+  if (!call) throw new Error('no response hook')
+  return call[1]
+}
+
 describe('web startup plugin (AC-9)', () => {
   let exit: ReturnType<typeof vi.spyOn>
 
@@ -58,6 +66,8 @@ describe('web startup plugin (AC-9)', () => {
     vi.stubEnv('DATABASE_URL_UNPOOLED', directUrl)
     vi.stubEnv('SENTRY_DSN', '')
     vi.stubEnv('LOG_LEVEL', 'info')
+    vi.stubEnv('BETTER_AUTH_SECRET', 'a'.repeat(32))
+    vi.stubEnv('BETTER_AUTH_URL', 'http://localhost:3000')
     mocks.pools.length = 0
     vi.clearAllMocks()
     mocks.verifyConnection.mockResolvedValue(undefined)
@@ -162,6 +172,30 @@ describe('web startup plugin (AC-9)', () => {
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1))
     expect(mocks.assertRlsBound).not.toHaveBeenCalled()
     for (const pool of mocks.pools) expect(pool.end).toHaveBeenCalledOnce()
+  })
+
+  it('throws on a missing or short auth secret at boot, before opening any database connection', () => {
+    vi.stubEnv('BETTER_AUTH_SECRET', 'short')
+
+    expect(boot).toThrow(/BETTER_AUTH_SECRET/)
+    expect(mocks.pools).toEqual([])
+  })
+
+  it('adds the security headers to every response, keeping a header the route set itself', () => {
+    const onResponse = responseHook(boot())
+    const page = new Response('ok')
+    onResponse(page)
+    expect(page.headers.get('content-security-policy')).toContain(
+      "frame-ancestors 'none'",
+    )
+    expect(page.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(page.headers.get('strict-transport-security')).toBeNull()
+
+    const reset = new Response('ok', {
+      headers: { 'referrer-policy': 'no-referrer' },
+    })
+    onResponse(reset)
+    expect(reset.headers.get('referrer-policy')).toBe('no-referrer')
   })
 
   it('throws on a bad env before opening any database connection', () => {

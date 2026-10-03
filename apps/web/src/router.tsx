@@ -1,4 +1,4 @@
-import { sentryDataCollection } from '@gront-lys/config/sentry'
+import { scrubSentry, sentryDataCollection } from '@gront-lys/config/sentry'
 import * as Sentry from '@sentry/tanstackstart-react'
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { routeTree } from './routeTree.gen'
@@ -18,6 +18,8 @@ export function getRouter() {
       release: import.meta.env.VITE_SENTRY_RELEASE,
       dataCollection: sentryDataCollection,
       tracesSampleRate: 0,
+      beforeSend: scrubSentry,
+      beforeBreadcrumb: scrubSentry,
     })
   }
 

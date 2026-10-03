@@ -1,0 +1,107 @@
+import { randomUUID } from 'node:crypto'
+import { createDirectPool } from '@gront-lys/db'
+import { hashPassword } from 'better-auth/crypto'
+
+// Rows the e2e run needs, written straight to the database on the owner connection
+// (DATABASE_URL_UNPOOLED, the same branch the dev server uses) and removed again after.
+export type E2eAccount = {
+  readonly userId: string
+  readonly email: string
+  readonly password: string
+}
+
+export type E2eSchool = {
+  readonly id: string
+  readonly slug: string
+  readonly name: string
+}
+
+type SchoolStatus = 'active' | 'suspended' | 'closed'
+type Role = 'faglig_leder' | 'deputy_lead' | 'teacher' | 'office'
+
+export function e2eData() {
+  const url = process.env.DATABASE_URL_UNPOOLED
+  if (!url) throw new Error('e2e needs DATABASE_URL_UNPOOLED')
+  const pool = createDirectPool(url, { max: 2 })
+  const run = randomUUID().slice(0, 8)
+  const schools: string[] = []
+  const users: string[] = []
+  let n = 0
+
+  async function one<T>(text: string, values: unknown[]): Promise<T> {
+    const { rows } = await pool.query(text, values)
+    return rows[0] as T
+  }
+
+  return {
+    async school(status: SchoolStatus = 'active'): Promise<E2eSchool> {
+      const slug = `e2e-${run}-${++n}`
+      const name = `E2E skole ${run} ${n}`
+      const row = await one<{ id: string }>(
+        `insert into school (slug, display_name, org_number, status, closed_at)
+         values ($1, $2, '910000004', $3, case when $3 = 'closed' then now() end)
+         returning id`,
+        [slug, name, status],
+      )
+      schools.push(row.id)
+      return { id: row.id, slug, name }
+    },
+
+    async account(
+      password = `e2e-passord-${randomUUID()}`,
+    ): Promise<E2eAccount> {
+      const email = `e2e-${run}-${++n}@example.no`
+      const row = await one<{ id: string }>(
+        `insert into "user" (name, email, email_verified) values ('E2E', $1, true) returning id`,
+        [email],
+      )
+      users.push(row.id)
+      await pool.query(
+        `insert into auth_credential (user_id, account_id, provider_id, password)
+         values ($1, $2, 'credential', $3)`,
+        [row.id, row.id, await hashPassword(password)],
+      )
+      return { userId: row.id, email, password }
+    },
+
+    async member(input: {
+      readonly schoolId: string
+      readonly userId: string
+      readonly role?: Role
+    }): Promise<void> {
+      await pool.query(
+        `insert into member (school_id, user_id, given_name, family_name, role, status)
+         values ($1, $2, 'E2E', 'Testesen', $3, 'active')`,
+        [input.schoolId, input.userId, input.role ?? 'faglig_leder'],
+      )
+    },
+
+    async sessionCount(userId: string): Promise<number> {
+      const row = await one<{ n: number }>(
+        'select count(*)::int as n from session where user_id = $1',
+        [userId],
+      )
+      return row.n
+    },
+
+    async cleanup(): Promise<void> {
+      if (users.length > 0) {
+        await pool.query(
+          'update "user" set last_school_id = null where id = any ($1)',
+          [users],
+        )
+        await pool.query('delete from member where user_id = any ($1)', [users])
+        await pool.query('delete from "user" where id = any ($1)', [users])
+      }
+      if (schools.length > 0) {
+        await pool.query('delete from member where school_id = any ($1)', [
+          schools,
+        ])
+        await pool.query('delete from school where id = any ($1)', [schools])
+      }
+      await pool.end()
+    },
+  }
+}
+
+export type E2eData = ReturnType<typeof e2eData>

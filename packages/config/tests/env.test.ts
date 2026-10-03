@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { EnvError, parseEnv, serverEnvSchema } from '../src/env.ts'
+import {
+  authEnvSchema,
+  EnvError,
+  emailEnvSchema,
+  parseEnv,
+  serverEnvSchema,
+} from '../src/env.ts'
 
 const pooled =
   'postgresql://app:s3cret-pw@ep-x-pooler.eu-central-1.aws.neon.tech/db?sslmode=verify-full'
@@ -140,5 +146,61 @@ describe('parseEnv with serverEnvSchema', () => {
     })
 
     expect(error.message).not.toContain('s3cret-pw')
+  })
+})
+
+describe('authEnvSchema (spec 0006)', () => {
+  const secret = 'a'.repeat(32)
+
+  it('accepts a 32 character secret and an http or https origin', () => {
+    expect(
+      parseEnv(authEnvSchema, {
+        BETTER_AUTH_SECRET: secret,
+        BETTER_AUTH_URL: 'http://localhost:3000',
+      }),
+    ).toEqual({
+      BETTER_AUTH_SECRET: secret,
+      BETTER_AUTH_URL: 'http://localhost:3000',
+    })
+  })
+
+  it('accepts https anywhere, and plain http only on localhost', () => {
+    const parse = (url: string) => () =>
+      parseEnv(authEnvSchema, {
+        BETTER_AUTH_SECRET: secret,
+        BETTER_AUTH_URL: url,
+      })
+    expect(parse('https://app.example.no')).not.toThrow()
+    expect(parse('http://127.0.0.1:3000')).not.toThrow()
+    expect(parse('http://app.example.no')).toThrow(/https/)
+  })
+
+  it('refuses a short secret and a missing url', () => {
+    expect(() =>
+      parseEnv(authEnvSchema, { BETTER_AUTH_SECRET: 'short' }),
+    ).toThrow(/BETTER_AUTH_SECRET[\s\S]*BETTER_AUTH_URL/)
+  })
+})
+
+describe('emailEnvSchema (spec 0006, AC-15)', () => {
+  it('defaults OUTBOX_DIR to .outbox', () => {
+    expect(
+      parseEnv(emailEnvSchema, { EMAIL_TRANSPORT: 'outbox' }).OUTBOX_DIR,
+    ).toBe('.outbox')
+  })
+
+  it('refuses outbox in production and accepts disabled there', () => {
+    expect(() =>
+      parseEnv(emailEnvSchema, {
+        NODE_ENV: 'production',
+        EMAIL_TRANSPORT: 'outbox',
+      }),
+    ).toThrow(/EMAIL_TRANSPORT: outbox is for dev and test/)
+    expect(
+      parseEnv(emailEnvSchema, {
+        NODE_ENV: 'production',
+        EMAIL_TRANSPORT: 'disabled',
+      }).EMAIL_TRANSPORT,
+    ).toBe('disabled')
   })
 })

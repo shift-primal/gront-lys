@@ -1,5 +1,6 @@
 // biome-ignore-all assist/source/organizeImports: instrument.ts must load first so Sentry sees startup errors.
-import { env } from './instrument.ts'
+import { emailEnv, env } from './instrument.ts'
+import { randomUUID } from 'node:crypto'
 import * as Sentry from '@sentry/node'
 import { createLogger } from '@gront-lys/config/logger'
 import {
@@ -9,9 +10,26 @@ import {
   createPooledDb,
   verifyConnection,
 } from '@gront-lys/db'
+import { Logger as GraphileLogger, run } from 'graphile-worker'
+import {
+  disabledTransport,
+  outboxTransport,
+  resolveOutboxDir,
+} from './email/transport.ts'
+import {
+  authCleanupMonitor,
+  authCleanupSchedule,
+  authCleanupTask,
+  type CheckIn,
+} from './tasks/auth-cleanup.ts'
+import { sendEmailTask } from './tasks/send-email.ts'
 
 const log = createLogger({ service: 'worker', level: env.LOG_LEVEL })
-const pool = createDirectPool(env.DATABASE_URL_UNPOOLED, { max: 1 })
+// Graphile Worker holds one connection to LISTEN and one per running job.
+const concurrency = 2
+const pool = createDirectPool(env.DATABASE_URL_UNPOOLED, {
+  max: concurrency + 2,
+})
 const app = createPooledDb(env.DATABASE_URL)
 const platform = createPlatformDb(env.DATABASE_URL_PLATFORM)
 
@@ -25,17 +43,62 @@ for (const [label, { pool: rolePool }] of [
   await verifyConnection(rolePool, { onRetry })
   await assertRlsBound(rolePool, label)
 }
-log.info({ env: env.APP_ENV }, 'worker ready')
 
-// Placeholder until feature #8 runs Graphile Worker here.
-const idle = setInterval(() => {}, 1 << 30)
+const transport =
+  emailEnv.EMAIL_TRANSPORT === 'outbox'
+    ? outboxTransport({
+        dir: resolveOutboxDir(emailEnv.OUTBOX_DIR),
+        now: () => new Date(),
+        id: randomUUID,
+      })
+    : disabledTransport(log)
+
+let checkInId: string | undefined
+const checkIn: CheckIn = (status) => {
+  if (status === 'in_progress') {
+    checkInId = Sentry.captureCheckIn(
+      { monitorSlug: authCleanupMonitor, status },
+      {
+        schedule: { type: 'crontab', value: authCleanupSchedule },
+        timezone: 'Etc/UTC',
+      },
+    )
+    return
+  }
+  Sentry.captureCheckIn({ checkInId, monitorSlug: authCleanupMonitor, status })
+}
+
+// Graphile's own words only: its metadata can carry a job's payload, which may hold an email.
+const graphileLogger = new GraphileLogger(() => (level, message) => {
+  if (level === 'error') log.error({ source: 'graphile' }, message)
+  else if (level === 'warning') log.warn({ source: 'graphile' }, message)
+})
+
+const runner = await run({
+  pgPool: pool,
+  concurrency,
+  noHandleSignals: true,
+  logger: graphileLogger,
+  taskList: {
+    send_email: sendEmailTask(transport, env.APP_URL),
+    auth_cleanup: authCleanupTask({
+      app: app.db,
+      platform: platform.db,
+      jobs: pool,
+      log,
+      checkIn,
+    }),
+  },
+  crontab: `${authCleanupSchedule} auth_cleanup`,
+})
+log.info({ env: env.APP_ENV, email: emailEnv.EMAIL_TRANSPORT }, 'worker ready')
 
 let stopping = false
 async function shutdown(signal: NodeJS.Signals) {
   if (stopping) return
   stopping = true
   log.info({ signal }, 'worker stopping')
-  clearInterval(idle)
+  await runner.stop()
   await Promise.all([pool.end(), app.pool.end(), platform.pool.end()])
   await Sentry.close(2_000)
   process.exit(0)

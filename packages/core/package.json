@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./access": "./src/access/index.ts",
+    "./auth": "./src/auth/index.ts",
     "./cases": "./src/cases/index.ts",
     "./result": "./src/result.ts",
     "./tenancy": "./src/tenancy/index.ts"

@@ -103,4 +103,39 @@ describe('createLogger', () => {
     expect(line).not.toContain('hunter2')
     expect(line).not.toContain('t0k3n')
   })
+
+  it('scrubs a token query value from any field, and still redacts a token field (spec 0006)', () => {
+    createLogger({ service: 'web' }).info(
+      {
+        url: '/tilbakestill-passord?token=abc123&x=1',
+        nested: { link: 'https://x.no/tilbakestill-passord?token=secret' },
+        token: 'raw',
+      },
+      'reset page',
+    )
+    const entry = lastEntry()
+    expect(entry.url).toBe('/tilbakestill-passord?token=[redacted]&x=1')
+    expect(entry.nested).toEqual({
+      link: 'https://x.no/tilbakestill-passord?token=[redacted]',
+    })
+    expect(entry.token).toBe('[redacted]')
+    expect(JSON.stringify(entry)).not.toMatch(/abc123|secret|raw/)
+  })
+
+  it('scrubs a token query value from the message and from a logged error (spec 0006)', () => {
+    const log = createLogger({ service: 'web' })
+    log.warn('GET /tilbakestill-passord?token=from-msg failed')
+    expect(lastEntry().msg).toBe(
+      'GET /tilbakestill-passord?token=[redacted] failed',
+    )
+
+    log.error(
+      { err: new Error('fetch /tilbakestill-passord?token=from-err failed') },
+      'request failed',
+    )
+    expect(JSON.stringify(lastEntry())).not.toContain('from-err')
+    expect((lastEntry().err as { message: string }).message).toBe(
+      'fetch /tilbakestill-passord?token=[redacted] failed',
+    )
+  })
 })

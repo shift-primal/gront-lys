@@ -305,4 +305,26 @@ describe('catalog grant rules (spec 0003, AC-7, AC-13)', () => {
       'member: gront_lys_app may DELETE, and the table is not in tablesAppMayDelete',
     ])
   })
+
+  it('lets the app role only read and insert an append only log (spec 0006, AC-11)', () => {
+    const log: CatalogTable = {
+      ...plain,
+      table: 'account_event',
+      rlsEnabled: true,
+      rlsForced: true,
+      hasPolicy: true,
+      hasAppPolicy: true,
+      appPrivileges: ['INSERT', 'SELECT'],
+    }
+    expect(catalogProblems([log])).toEqual([])
+    expect(
+      catalogProblems([
+        { ...log, appPrivileges: ['DELETE', 'INSERT', 'SELECT'] },
+        { ...log, appUpdateColumns: ['ip_address'] },
+      ]),
+    ).toEqual([
+      'account_event: gront_lys_app may UPDATE or DELETE an append only log',
+      'account_event: gront_lys_app may UPDATE or DELETE an append only log',
+    ])
+  })
 })

@@ -6,6 +6,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm fetch
 COPY . .
 RUN pnpm install --offline --frozen-lockfile --filter worker... \
+ && pnpm --filter @gront-lys/i18n compile \
  && pnpm --filter worker build
 
 FROM node:24-slim

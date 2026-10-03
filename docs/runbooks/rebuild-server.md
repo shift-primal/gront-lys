@@ -73,3 +73,4 @@ Rerun the latest `Deploy` workflow (or push to `main`). It builds both images, r
 
 - `curl https://grontlys.haugestol.com/api/health` returns `{"status":"ok"}`.
 - Web log shows `web ready`; worker log shows `worker ready`.
+- Traefik must replace `x-forwarded-for`, never pass a client value through or append to it: the sign in throttle and the session list trust that header (spec 0006). Sign in with a made up header (`curl -H 'x-forwarded-for: 203.0.113.77' -H 'origin: https://grontlys.haugestol.com' -H 'content-type: application/json' -d '{"email":"…","password":"…"}' https://grontlys.haugestol.com/api/auth/sign-in/email`), then check that the newest `session.ip_address` is your own public address, not `203.0.113.77` and not empty. Run this again whenever Traefik or Coolify changes, and before putting a CDN such as Cloudflare in front: a CDN adds its own hop, and the header rule then has to be revisited.

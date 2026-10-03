@@ -1,16 +1,19 @@
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { navItems } from '../../../src/features/shell/nav'
+import { navHref, navItems, navTitle } from '../../../src/features/shell/nav'
 
 const routesDir = fileURLToPath(new URL('../../../src/routes', import.meta.url))
 
-// Route files by path, e.g. index.tsx is '/' and styleguide.tsx is '/styleguide'.
+// Route files by path: index.tsx is '/', styleguide.tsx is '/styleguide', and both
+// s/$schoolSlug/route.tsx and s/$schoolSlug/index.tsx are '/s/$schoolSlug'.
 const routePaths = new Set(
-  readdirSync(routesDir)
+  readdirSync(routesDir, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.tsx'))
-    .map((file) => file.replace(/\.tsx$/, ''))
-    .map((name) => (name === 'index' ? '/' : `/${name}`)),
+    .map(
+      (file) =>
+        `/${file.replace(/\.tsx$/, '')}`.replace(/\/(index|route)$/, '') || '/',
+    ),
 )
 
 describe('navItems', () => {
@@ -37,5 +40,13 @@ describe('navItems', () => {
   it('gives each item its own label, so links are told apart by name', () => {
     const labels = navItems.map((item) => item.label())
     expect(new Set(labels).size).toBe(labels.length)
+  })
+
+  it('fills in the school slug, and titles the phone top bar from the current item', () => {
+    const [home] = navItems
+    if (!home) throw new Error('no nav items')
+    expect(navHref(home, 'trafikkskolen')).toBe('/s/trafikkskolen')
+    expect(navTitle('/s/trafikkskolen/', 'trafikkskolen')).toBe('Oversikt')
+    expect(navTitle('/konto')).toBe('Grønt Lys')
   })
 })

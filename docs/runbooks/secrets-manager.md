@@ -8,9 +8,9 @@ One project, `gront-lys`, read and written by one machine account, also `gront-l
 
 | Keys | Used for |
 |---|---|
-| `DEV_DATABASE_URL`, `DEV_DATABASE_URL_PLATFORM`, `DEV_DATABASE_URL_UNPOOLED` | local runs (`DATABASE_URL*`) |
+| `DEV_DATABASE_URL`, `DEV_DATABASE_URL_PLATFORM`, `DEV_DATABASE_URL_UNPOOLED`, `DEV_BETTER_AUTH_SECRET` | local runs (`DATABASE_URL*`, `BETTER_AUTH_SECRET`) |
 | `TEST_DATABASE_URL`, `TEST_DATABASE_URL_PLATFORM`, `TEST_DATABASE_URL_UNPOOLED` | integration tests, locally and in CI |
-| `PROD_DATABASE_URL`, `PROD_DATABASE_URL_PLATFORM`, `PROD_DATABASE_URL_UNPOOLED`, `PROD_APP_ENV`, `PROD_APP_URL`, `PROD_LOG_LEVEL`, `PROD_SENTRY_DSN` | Coolify (without the prefix), and GitHub's deploy secrets |
+| `PROD_DATABASE_URL`, `PROD_DATABASE_URL_PLATFORM`, `PROD_DATABASE_URL_UNPOOLED`, `PROD_APP_ENV`, `PROD_APP_URL`, `PROD_LOG_LEVEL`, `PROD_SENTRY_DSN`, `PROD_BETTER_AUTH_SECRET`, `PROD_BETTER_AUTH_URL`, `PROD_EMAIL_TRANSPORT` | Coolify (without the prefix), and GitHub's deploy secrets |
 | `COOLIFY_TOKEN`, `COOLIFY_WEBHOOK_WEB`, `COOLIFY_WEBHOOK_WORKER` | the deploy workflow |
 | `COOLIFY_CLI_TOKEN` | the `coolify` CLI ([rebuild runbook](rebuild-server.md)) |
 

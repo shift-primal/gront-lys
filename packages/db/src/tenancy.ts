@@ -156,26 +156,32 @@ export type MySchool = {
 }
 
 // The schools the account can open, with how: in full, paused, or read only (a closed school).
-export async function listMySchools(
+export function listMySchools(
   db: Db,
   input: { userId: string },
 ): Promise<MySchool[]> {
-  const rows = await withAccount(db, input, (tx) =>
-    tx
-      .select({
-        schoolId: school.id,
-        slug: school.slug,
-        displayName: school.displayName,
-        role: member.role,
-        schoolStatus: school.status,
-        memberStatus: member.status,
-        anonymisedAt: member.anonymisedAt,
-      })
-      .from(member)
-      .innerJoin(school, eq(school.id, member.schoolId))
-      .where(eq(member.userId, input.userId))
-      .orderBy(school.displayName),
-  )
+  return withAccount(db, input, (tx) => readMySchools(tx, input))
+}
+
+// The same, inside a transaction whose account context is already set (`withAccount`).
+export async function readMySchools(
+  tx: Tx,
+  input: { userId: string },
+): Promise<MySchool[]> {
+  const rows = await tx
+    .select({
+      schoolId: school.id,
+      slug: school.slug,
+      displayName: school.displayName,
+      role: member.role,
+      schoolStatus: school.status,
+      memberStatus: member.status,
+      anonymisedAt: member.anonymisedAt,
+    })
+    .from(member)
+    .innerJoin(school, eq(school.id, member.schoolId))
+    .where(eq(member.userId, input.userId))
+    .orderBy(school.displayName)
   return rows.flatMap(({ memberStatus, anonymisedAt, ...row }): MySchool[] => {
     const access = schoolAccess(
       { status: row.schoolStatus },
@@ -190,8 +196,33 @@ export async function listMySchools(
   })
 }
 
+// The open school's display name, read inside its `withSchool` transaction.
+export async function readSchoolName(
+  tx: Tx,
+  input: { schoolId: string },
+): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ displayName: school.displayName })
+    .from(school)
+    .where(eq(school.id, input.schoolId))
+  return row?.displayName
+}
+
+export async function readLastSchoolId(
+  tx: Tx,
+  input: { userId: string },
+): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ lastSchoolId: user.lastSchoolId })
+    .from(user)
+    .where(eq(user.id, input.userId))
+  return row?.lastSchoolId ?? undefined
+}
+
+// Writes only when the school changes (spec 0002). Outside the school transaction, which is
+// read only for a closed school.
 export async function rememberLastSchool(
-  db: Db,
+  db: Db | Tx,
   input: { userId: string; schoolId: string },
 ): Promise<void> {
   await db

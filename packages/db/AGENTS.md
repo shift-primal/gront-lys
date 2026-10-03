@@ -22,8 +22,12 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/schema/case.ts` | The case tables: `case_file`, `case_counter`, `case_event` (the append only timeline), `case_person`, `case_section` |
 | `src/cases.ts` | Case persistence: `createCaseRecord`, `updateCase`, `redactEvent` (each runs `can` before its first write), `readCase` (the only read for server functions, through `caseView`), `loadCase`, `loadAccessFacts`, `listCaseEvents`, `nextCaseNumber` (gapless per school and type) |
 | `src/schema/deputy.ts` | `deputy_area_assignment`: who holds each deputy area, with history |
+| `src/schema/auth.ts` | Better Auth's tables (`session`, `auth_credential`, `verification`, `rate_limit`) and `account_event` ([spec 0006](../../docs/specs/0006-sign-in-sessions/index.md)) |
+| `src/auth.ts` | Auth persistence: the atomic throttle counts (`countThrottle`, `clearThrottle`), `recordAccountEvents`, `deleteResetTokens`, `listAccountSessions`, `endAccountSessions`, `replacePassword`, `cleanupAuth` |
+| `src/jobs.ts` | `queueSendEmail` (through `app_queue_send_email`) and `sendEmailPayloadSchema` |
+| `src/scripts/worker-schema.ts` | Installs or upgrades Graphile Worker's schema; `db:migrate` runs it after the Drizzle migrations |
 | `src/errors.ts` | `mapConstraintError`: unique, foreign key and check violations to a typed `ConstraintError` |
-| `src/scripts/seed.ts` | Dev seed; refuses production and any branch holding schools it did not create |
+| `src/scripts/seed.ts` | Dev seed; refuses production and any branch holding schools it did not create; gives every seeded account the dev password `passord-for-utvikling` |
 | `migrations/` | Generated SQL; commit every file, never edit an applied one |
 | `drizzle.config.ts` | Uses `DATABASE_URL_UNPOOLED` (or `TEST_DATABASE_URL_UNPOOLED` with `DB_TARGET=test`), injected by varlock through the root scripts |
 
@@ -31,7 +35,7 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 
 ```bash
 pnpm db:generate    # SQL migration from the schema
-pnpm db:migrate     # apply on the direct connection (CI runs this before deploy)
+pnpm db:migrate     # apply on the direct connection, then Graphile Worker's schema (CI runs this before deploy)
 pnpm db:ping        # both Neon endpoints answer
 pnpm db:migrate:test # apply on the Neon `test` branch, which integration tests hit
 pnpm db:seed        # dev data on an empty dev branch
@@ -49,5 +53,7 @@ pnpm db:seed        # dev data on an empty dev branch
 - `case_event` is append only: a trigger refuses every UPDATE that is not exactly a redaction, on every role, the owner included. No school table grants DELETE to the app role unless it is listed in `tablesAppMayDelete`.
 - Case visibility is in RLS (spec 0004): restrictive `_app_visible` policies call `app_case_visible()` (SECURITY DEFINER, migration 0013), and child tables follow their case. Never `RETURNING` or `ON CONFLICT DO UPDATE` on a `case_file` insert: the row is invisible until its reporter row exists. `app.actor = 'system'` (set only by `withSchoolJob`) sees every case of the school; a context with no active member sees none.
 - `withSchool` commits whatever its callback returns, errors included, so the case helpers run every check before their first write. Keep that order in any new write helper.
+- Better Auth's tables are global with no RLS, like `user`, and Better Auth reaches them on the app role. `account_event` is append only for the app role (it reads its own rows and inserts); only the platform role clears its IP and browser columns and deletes rows. The catalog guard lists it in `appendOnlyLogTables`.
+- The app role queues jobs only through `SECURITY DEFINER` functions such as `app_queue_send_email` (migration 0015); it holds no rights on Graphile Worker's tables, whose rows carry other jobs' payloads.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

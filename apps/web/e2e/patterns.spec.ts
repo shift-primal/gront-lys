@@ -124,14 +124,14 @@ test.describe('Section', () => {
 
     await page.getByRole('link', { name: 'Oversikt' }).click()
     await dialog.getByRole('button', { name: 'Forlat siden' }).click()
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page).not.toHaveURL(/\/styleguide$/)
   })
 
   test('without unsaved input the page is left at once', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page)
     await page.getByRole('link', { name: 'Oversikt' }).click()
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page).not.toHaveURL(/\/styleguide$/)
   })
 })
 

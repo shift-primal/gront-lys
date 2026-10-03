@@ -20,3 +20,6 @@ packages/i18n/src/paraglide
 # Playwright
 test-results
 playwright-report
+
+# Dev and test email (spec 0006, AC-15)
+.outbox

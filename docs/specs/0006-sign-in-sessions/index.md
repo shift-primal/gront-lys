@@ -1,7 +1,7 @@
 # 0006. Sign in and sessions: Better Auth email and password, database sessions, a sign in history
 
 **Date**: 2026-10-02
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 
@@ -21,10 +21,10 @@ A faglig leder signs in with email and password, stays signed in for 7 days whil
 - **AC-3**: Guessing is throttled, never locked. All windows are fixed 15 minute windows unless stated:
   - Per IP: at most 5 sign in attempts per 60 seconds.
   - Per email and IP together: after 10 sign in attempts without a success, further attempts for that email from that IP are refused without checking the password.
-  - Per email from all IPs: after 50 attempts without a success, further attempts for that email are refused from every IP.
+  - Per email from all IPs: after 50 attempts without a success, further attempts for that email are refused from every IP. Only attempts the email and IP rule let through count here, so one IP adds at most 10.
   - These rules count emails with and without an account the same way.
   - A refused attempt does not extend a window.
-  - The refusal says "For mange forsøk. Prøv igjen om N minutter.", with N rounded up from the time left in the window that refused it.
+  - The refusal says "For mange forsøk. Prøv igjen om N minutter." ("om 1 minutt" when N is 1), with N rounded up from the time left in the window that refused it.
   - A successful sign in clears both counts for that email.
 - **AC-4**: A session lasts 7 days and slides: each use moves the expiry forward, at most once per 5 minutes, and re-sets the cookie's lifetime with it. An expired session is treated as signed out. There is no cookie cache, so a session that is ended (AC-6, AC-8, AC-10) is refused on its very next request.
 - **AC-5**: A signed out request to any app page (`/s/*`, `/konto`, `/velg-skole`, `/ingen-skole`) redirects to `/logg-inn?til=<path and query>`. `til` is used only when `safeReturnPath` accepts it:
@@ -184,7 +184,7 @@ Relationships: `user` 1:N `session`, `user` 1:N `auth_credential` (one `credenti
 - Each throttle key has two states, counting and refusing, inside one 15 minute window, then starts over.
 
 **Throttle mechanics** (sign in; AC-3, AC-11):
-- `hooks.before` on `/sign-in/email` normalises the email (`lower(trim)`) and computes both keys. For each key it runs one atomic statement: `insert … on conflict (key) do update set count = case when <window over> then 1 else rate_limit.count + 1 end, last_request = case when <window over> then <now> else rate_limit.last_request end returning count, last_request`.
+- `hooks.before` on `/sign-in/email` normalises the email (`lower(trim)`) and computes both keys. It counts the email and IP key first, and counts the email key only when the email and IP key did not refuse. For each key it runs one atomic statement: `insert … on conflict (key) do update set count = case when <window over> then 1 else rate_limit.count + 1 end, last_request = case when <window over> then <now> else rate_limit.last_request end returning count, last_request`.
 - If either count is over its limit (10 for email and IP, 50 for email), it refuses with `429 { code: 'EMAIL_THROTTLED', retryAfterSeconds }`. The UI builds the sentence from that.
 - Counting happens before the password check, so parallel requests cannot slip past it.
 - `hooks.after` on a successful sign in deletes both keys.
@@ -249,7 +249,7 @@ Relationships: `user` 1:N `session`, `user` 1:N `auth_credential` (one `credenti
 - `account_event` rows are append only on the app role (no UPDATE, no DELETE grant). Only `auth_cleanup` on the platform role clears IP and browser after 90 days and deletes rows after 5 years.
 - Every page that is not public resolves the session on the server before it renders; there is no client only guard.
 - `til` never sends anyone off this site.
-- A reset token appears in no log, no Sentry event and no referrer. Sentry and pino scrub the `token` query param, and Graphile Worker's logger never prints job payloads.
+- A reset token appears in no log, no Sentry event and no referrer, and the database holds only its hash (`verification.storeIdentifier`, keeping the `reset-password:` prefix). Sentry and pino scrub the `token` query param, and Graphile Worker's logger never prints job payloads.
 - Time, ids and randomness come in from the edge; `safeReturnPath`, `browserLabel` and the throttle window maths are pure functions in `packages/core/src/auth/`.
 
 **Security model**:
@@ -358,7 +358,7 @@ Tracer Bullet: the first task is one real thread from the sign in form to an ope
 - Writing an `account_event` row is not in the same transaction as Better Auth's own write. If the event insert fails, the sign in still stands and the failure goes to Sentry. The record can have a rare gap; refusing a sign in because logging failed would be worse.
 - The throttle still has a residual lockout path:
   - A stranger cannot lock a leader out from the leader's own network.
-  - Someone spreading 50 guesses over many IPs within 15 minutes can still keep that email refused everywhere, for 15 minutes at a time.
+  - One IP adds at most 10 to the email wide count per window, so refusing an email everywhere takes at least 6 IPs guessing within 15 minutes, and keeps it refused for 15 minutes at a time.
   - The 12 character minimum and the breach check make the guessing itself harmless, and #12's trusted devices can remove this last path.
 - No cookie cache, and a session refresh at most every 5 minutes, together mean one database read per request and a small write every 5 minutes per active session. That is cheap at this scale, and it is what makes ending a session immediate.
 - Our throttle keys live in Better Auth's `rate_limit` table, and our hooks depend on its endpoint paths. A Better Auth upgrade can move either, so the version is pinned exactly and the throttle tests guard it.

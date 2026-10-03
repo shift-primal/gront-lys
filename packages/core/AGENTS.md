@@ -28,6 +28,11 @@ The functional core: business rules as pure functions over immutable data. The d
 | `src/access/case.ts` | `isCaseLeader` (the faglig leder, or a deputy in their area on a case that is not restricted), `inAudience` |
 | `src/access/school.ts` | `schoolActions`: the role matrix for everything outside cases |
 | `src/access/view.ts` | `caseView`: the sections, notes, people and events a member reads, masked actors, and `allowed` |
+| `src/auth/index.ts` | Auth entry, exported as `@gront-lys/core/auth` ([spec 0006](../../docs/specs/0006-sign-in-sessions/index.md)) |
+| `src/auth/throttle.ts` | Throttle kinds, windows, limits and key prefixes, `throttleVerdict`, `retryMinutes`: fixed windows a refused attempt never moves |
+| `src/auth/return-path.ts` | `safeReturnPath`: the only check a `til` return path passes |
+| `src/auth/browser.ts` | `browserLabel`: browser and operating system from a user agent, for the session list |
+| `src/auth/values.ts` | Account event kinds, sign in failure reasons, password length and session lifetimes |
 | `src/oslo.ts` | `osloDay`: the calendar date in Europe/Oslo, shared by retention and due dates |
 
 ## Commands
