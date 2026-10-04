@@ -1,20 +1,25 @@
 import { landingTarget } from '@gront-lys/core/tenancy'
-import { readLastSchoolId, readMySchools } from '@gront-lys/db'
+import { isSystemAdmin, readLastSchoolId, readMySchools } from '@gront-lys/db'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { accountHandler, accountInput } from '#/features/access/account-fn'
+import { platformDeps } from '#/features/access/platform-fn'
 
-// Where a signed in person lands: their school, the picker, or no school (spec 0002 AC-8,
-// spec 0006 AC-1). `unauthenticated` means signed out, and the caller sends them to /logg-inn.
+// Where a signed in person lands: their school, the picker, the admin area for a system admin
+// with no school (spec 0008, AC-16), or no school (spec 0002 AC-8, spec 0006 AC-1). The admin
+// row is read on the platform connection, and only when there is no school to open. `unauthenticated` means signed out, and the caller sends them to /logg-inn.
 export const accountLanding = createServerFn({ method: 'GET' })
   .validator(accountInput(z.object({})))
   .handler(
     accountHandler(async ({ tx, userId }) => {
       const lastSchoolId = await readLastSchoolId(tx, { userId })
       const schools = await readMySchools(tx, { userId })
+      const admin =
+        schools.length === 0 &&
+        (await isSystemAdmin((await platformDeps()).db, { userId }))
       return {
         ok: true as const,
-        value: landingTarget({ lastSchoolId, schools }),
+        value: landingTarget({ lastSchoolId, schools, isSystemAdmin: admin }),
       }
     }),
   )

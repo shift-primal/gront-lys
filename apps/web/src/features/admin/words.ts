@@ -65,11 +65,13 @@ const refusals: Readonly<Record<string, () => string>> = {
   slug_taken: m.school_error_slug_taken,
   date_in_future: m.dpa_error_future,
   stale: m.dpa_stale,
+  invalid_transition: m.dpa_stale,
   school_closed: m.school_closed,
   dpa_missing: m.leader_error_dpa_missing,
   faglig_leder_taken: m.leader_error_taken,
   faglig_leder_invite_pending: m.leader_error_pending,
   already_member: m.leader_error_already_member,
+  confirm_mismatch: m.school_close_mismatch,
 }
 
 // A refusal the server answered as words; anything unknown gets the plain retry line.

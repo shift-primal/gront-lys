@@ -83,6 +83,7 @@ describe('refusalText (AC-5, AC-7)', () => {
     ['faglig_leder_invite_pending', 'Det finnes allerede en invitasjon'],
     ['school_closed', 'Skolen er avsluttet'],
     ['already_member', 'Personen er allerede med i skolen'],
+    ['confirm_mismatch', 'Adressen stemmer ikke'],
   ])('words %s as the spec does', (error, text) => {
     expect(refusalText(error)).toBe(text)
   })

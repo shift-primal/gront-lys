@@ -16,6 +16,7 @@ import { type FormEvent, useId, useState } from 'react'
 import { DpaInputs } from './dpa-fields'
 import { checkWith, type DpaValues, dpaErrors } from './form-words'
 import { LeaderLine } from './school-list'
+import { RenameSection, StatusSection } from './school-running'
 import {
   inviteLeader,
   recordDpa,
@@ -24,9 +25,9 @@ import {
 } from './server'
 import { dateText, leaderWords, refusalText, schoolStatusWord } from './words'
 
-// /admin/skoler/<id> (spec 0008, AC-6 to AC-9): the school's facts, its data processing
-// agreement, and the first faglig leder's invite, with resend and withdraw while it waits.
-// The slug and org number are not editable here.
+// /admin/skoler/<id> (spec 0008, AC-6 to AC-9, AC-14): the school's facts and name, its data
+// processing agreement, the first faglig leder's invite with resend and withdraw while it waits,
+// and pause, resume and close. The slug and org number are not editable here.
 export function SchoolAdminPage({ school }: { readonly school: AdminSchool }) {
   const status = schoolStatusWord(school.status)
   return (
@@ -47,8 +48,10 @@ export function SchoolAdminPage({ school }: { readonly school: AdminSchool }) {
           ]}
         />
       </Card>
+      <RenameSection school={school} />
       <DpaSection school={school} />
       <LeaderSection school={school} />
+      <StatusSection school={school} />
     </>
   )
 }

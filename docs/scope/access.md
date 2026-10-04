@@ -36,7 +36,7 @@ spec [0008](../specs/0008-school-provisioning/index.md)
 - [ ] Build it: `/develop school provisioning`
   - [x] Thin thread: core rules, migration 0016, `admin:create`, the platform handler and 404, the admin list, create and invite pages, accepting as a new account (AC-1 to AC-8, AC-10, AC-11)
   - [x] The rest of the invite: existing account through sign in, resend, withdraw and re invite, old link cleanup, concurrency (AC-8, AC-9, AC-12, AC-13)
-  - [ ] Running schools: rename, agreement correction, pause, resume, close, admin landing and menu link, an event for every write (AC-6, AC-14, AC-15, AC-16)
+  - [x] Running schools: rename, agreement correction, pause, resume, close, admin landing and menu link, an event for every write (AC-6, AC-14, AC-15, AC-16)
   - [ ] Prove it: Playwright and axe over every new page, the production runbook (AC-1, AC-11, AC-17)
 - [ ] Verify it: `/check verify school provisioning`
 - [ ] Test it: `/test school provisioning`

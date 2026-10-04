@@ -95,4 +95,21 @@ describe('landingTarget', () => {
       kind: 'no_school',
     })
   })
+
+  it('sends a system admin with nothing to open to the admin area, and one with a school to it (spec 0008, AC-16)', () => {
+    expect(
+      landingTarget({
+        lastSchoolId: undefined,
+        schools: [],
+        isSystemAdmin: true,
+      }),
+    ).toEqual({ kind: 'admin' })
+    expect(
+      landingTarget({
+        lastSchoolId: undefined,
+        schools: [paused],
+        isSystemAdmin: true,
+      }),
+    ).toEqual({ kind: 'school', slug: paused.slug })
+  })
 })

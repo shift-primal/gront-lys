@@ -4,6 +4,7 @@ import {
   configureAccountFns,
   type SignedIn,
 } from '../../../src/features/access/account-fn.ts'
+import { configurePlatformFns } from '../../../src/features/access/platform-fn.ts'
 
 vi.mock('@tanstack/react-start', () => import('../../support/start.ts'))
 
@@ -17,6 +18,7 @@ const fake = vi.hoisted(() => {
     ),
     readLastSchoolId: vi.fn(),
     readMySchools: vi.fn(),
+    isSystemAdmin: vi.fn(),
   }
 })
 vi.mock('@gront-lys/db', async (importOriginal) => ({
@@ -24,6 +26,7 @@ vi.mock('@gront-lys/db', async (importOriginal) => ({
   withAccount: fake.withAccount,
   readLastSchoolId: fake.readLastSchoolId,
   readMySchools: fake.readMySchools,
+  isSystemAdmin: fake.isSystemAdmin,
 }))
 
 const { accountLanding, mySchools } = await import(
@@ -32,6 +35,7 @@ const { accountLanding, mySchools } = await import(
 
 const userId = '0199a1b2-0000-7000-8000-000000000001'
 const db = { name: 'pooled db' } as unknown as Db
+const platformDb = { name: 'platform db' } as unknown as Db
 const tx = fake.tx as unknown as Tx
 
 function school(slug: string, overrides: Partial<MySchool> = {}): MySchool {
@@ -56,11 +60,18 @@ beforeEach(() => {
   fake.withAccount.mockClear()
   fake.readLastSchoolId.mockReset().mockResolvedValue(undefined)
   fake.readMySchools.mockReset().mockResolvedValue([])
+  fake.isSystemAdmin.mockReset().mockResolvedValue(false)
   configureAccountFns({ db, resolveSession: async () => signedIn })
+  configurePlatformFns({
+    db: platformDb,
+    resolveUserId: async () => signedIn?.userId,
+    logger: { warn: () => {} },
+  })
 })
 
 afterEach(() => {
   configureAccountFns(undefined)
+  configurePlatformFns(undefined)
 })
 
 describe('accountLanding (spec 0006, AC-1)', () => {
@@ -97,6 +108,27 @@ describe('accountLanding (spec 0006, AC-1)', () => {
       ok: true,
       value: { kind: 'no_school' },
     })
+  })
+
+  it('sends a system admin with no school to the admin area, read on the platform connection (spec 0008, AC-16)', async () => {
+    fake.isSystemAdmin.mockResolvedValue(true)
+
+    await expect(accountLanding({ data: {} })).resolves.toEqual({
+      ok: true,
+      value: { kind: 'admin' },
+    })
+    expect(fake.isSystemAdmin).toHaveBeenCalledWith(platformDb, { userId })
+  })
+
+  it('asks nothing about the admin row when there is a school to open', async () => {
+    fake.readMySchools.mockResolvedValue([school('sor')])
+    fake.isSystemAdmin.mockResolvedValue(true)
+
+    await expect(accountLanding({ data: {} })).resolves.toEqual({
+      ok: true,
+      value: { kind: 'school', slug: 'sor' },
+    })
+    expect(fake.isSystemAdmin).not.toHaveBeenCalled()
   })
 
   it('reads the last school and the schools of the signed in account only, under its RLS context', async () => {

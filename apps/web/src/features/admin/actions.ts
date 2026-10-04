@@ -7,13 +7,16 @@ import {
 import { err, ok } from '@gront-lys/core/result'
 import { inviteExpiresAt } from '@gront-lys/core/tenancy'
 import {
+  closeSchool,
   countSchoolsWithOrgNumber,
   createSchool,
   inviteLeader,
   listSchoolsForAdmin,
   readSchoolForAdmin,
   recordDpa,
+  renameSchool,
   resendLeaderInvite,
+  setSchoolStatus,
   withdrawLeaderInvite,
 } from '@gront-lys/db'
 import type { PlatformHandlerContext } from '#/features/access/platform-fn'
@@ -146,6 +149,41 @@ export async function withdrawLeaderInviteAction({
     actorUserId: userId,
     schoolId: data.schoolId,
     memberId: data.memberId,
+    now,
+  })
+}
+
+// A new display name (AC-6), against the row version the page loaded.
+export async function renameSchoolAction({
+  tx,
+  userId,
+  data,
+}: Ctx<{ schoolId: string; version: number; displayName: string }>) {
+  return renameSchool(tx, {
+    actorUserId: userId,
+    schoolId: data.schoolId,
+    version: data.version,
+    displayName: data.displayName,
+  })
+}
+
+// "Sett på pause" and "Gjenoppta" (AC-14).
+export function setSchoolStatusAction(to: 'active' | 'suspended') {
+  return async ({ tx, userId, data }: Ctx<{ schoolId: string }>) =>
+    setSchoolStatus(tx, { actorUserId: userId, schoolId: data.schoolId, to })
+}
+
+// "Avslutt skolen" (AC-14): only with the slug typed in full.
+export async function closeSchoolAction({
+  tx,
+  userId,
+  data,
+  now,
+}: Ctx<{ schoolId: string; confirmSlug: string }>) {
+  return closeSchool(tx, {
+    actorUserId: userId,
+    schoolId: data.schoolId,
+    confirmSlug: data.confirmSlug,
     now,
   })
 }

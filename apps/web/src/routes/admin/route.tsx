@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, Outlet } from '@tanstack/react-router'
-import { amISystemAdmin } from '#/features/admin/server'
+import { amISystemAdmin } from '#/features/account/system-admin'
 import { PageFrame } from '#/features/shell/page-frame'
 
 // /admin (spec 0008, AC-2): anyone signed out or without a `system_admin` row gets the app's

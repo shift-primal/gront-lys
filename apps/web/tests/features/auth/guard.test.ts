@@ -22,6 +22,10 @@ describe('landingHref (spec 0006, AC-1)', () => {
   it('sends an account with no school to /ingen-skole', () => {
     expect(landingHref({ kind: 'no_school' })).toBe('/ingen-skole')
   })
+
+  it('sends a system admin with no school to /admin (spec 0008, AC-16)', () => {
+    expect(landingHref({ kind: 'admin' })).toBe('/admin')
+  })
 })
 
 describe('returnPath (AC-5)', () => {

@@ -13,17 +13,20 @@ import {
 } from '../../../src/features/access/platform-fn.ts'
 import {
   checkOrgNumberAction,
+  closeSchoolAction,
   createSchoolAction,
   getSchoolAction,
   inviteLeaderAction,
   listSchoolsAction,
   recordDpaAction,
+  renameSchoolAction,
   resendLeaderInviteAction,
+  setSchoolStatusAction,
   withdrawLeaderInviteAction,
 } from '../../../src/features/admin/actions.ts'
 import { inviteTokenHash } from '../../../src/features/invite/token.ts'
 
-// Spec 0008, AC-4 to AC-8: the admin bodies, driven through the platform pair as a system admin.
+// Spec 0008, AC-4 to AC-9, AC-14, AC-15: the admin bodies, driven through the platform pair as a system admin.
 describe.skipIf(!testEnv)('the admin actions', () => {
   let dbs: TestDbs
   let fx: Fixture
@@ -285,5 +288,153 @@ describe.skipIf(!testEnv)('the admin actions', () => {
       'invite_withdrawn',
       'leader_invited',
     ])
+  })
+
+  it('leaves exactly one platform_event per write, and none for a refused one (AC-6, AC-14, AC-15)', async () => {
+    const made = await run(
+      'school.create',
+      {
+        displayName: 'Loggskolen',
+        slug: slug(),
+        orgNumber: '910000004',
+        dpa: undefined,
+      },
+      createSchoolAction,
+    )
+    if (!made.ok) throw new Error(made.error)
+    const { schoolId } = made.value
+    fx.adoptSchool(schoolId)
+    const read = async () => {
+      const answer = await run('school.list', { schoolId }, getSchoolAction)
+      if (!answer.ok) throw new Error(answer.error)
+      return answer.value
+    }
+    const deps = {
+      baseURL: 'https://app.example.no',
+      newToken: () => crypto.randomUUID().replaceAll('-', '').repeat(2),
+    }
+
+    expect(
+      await run(
+        'school.dpa',
+        {
+          signedOn: '2026-10-04',
+          agreementVersion: '2026-10',
+          signedBy: 'Ola',
+          schoolId,
+          version: (await read()).version,
+        },
+        recordDpaAction,
+      ),
+    ).toMatchObject({ ok: true })
+    const version = (await read()).version
+    expect(
+      await run(
+        'school.rename',
+        { schoolId, version, displayName: 'Loggskolen Vest' },
+        renameSchoolAction,
+      ),
+    ).toMatchObject({ ok: true })
+    expect(
+      await run(
+        'school.rename',
+        { schoolId, version, displayName: 'For sent' },
+        renameSchoolAction,
+      ),
+    ).toEqual({ ok: false, error: 'stale' })
+    expect((await read()).displayName).toBe('Loggskolen Vest')
+
+    const email = `logg-${crypto.randomUUID().slice(0, 8)}@example.no`
+    expect(
+      await run(
+        'leader.invite',
+        { schoolId, givenName: 'Kari', familyName: 'Nordmann', email },
+        (ctx) => inviteLeaderAction(ctx, deps),
+      ),
+    ).toMatchObject({ ok: true })
+    const leader = (await read()).leader
+    if (leader.kind !== 'invited') throw new Error(leader.kind)
+    const { rows: users } = await dbs.owner.query<{ id: string }>(
+      'select id from "user" where email = $1',
+      [email],
+    )
+    for (const u of users) fx.adopt(u.id)
+    const pair = { schoolId, memberId: leader.memberId }
+    expect(
+      await run('leader.resend', pair, (ctx) =>
+        resendLeaderInviteAction(ctx, deps),
+      ),
+    ).toMatchObject({ ok: true })
+    expect(
+      await run('leader.withdraw', pair, withdrawLeaderInviteAction),
+    ).toMatchObject({ ok: true })
+
+    expect(
+      await run(
+        'school.pause',
+        { schoolId },
+        setSchoolStatusAction('suspended'),
+      ),
+    ).toMatchObject({ ok: true })
+    expect(
+      await run(
+        'school.pause',
+        { schoolId },
+        setSchoolStatusAction('suspended'),
+      ),
+    ).toEqual({ ok: false, error: 'invalid_transition' })
+    expect((await read()).status).toBe('suspended')
+    expect(
+      await run('school.resume', { schoolId }, setSchoolStatusAction('active')),
+    ).toMatchObject({ ok: true })
+
+    const school = await read()
+    expect(
+      await run(
+        'school.close',
+        { schoolId, confirmSlug: school.displayName },
+        closeSchoolAction,
+      ),
+    ).toEqual({ ok: false, error: 'confirm_mismatch' })
+    expect(
+      await run(
+        'school.close',
+        { schoolId, confirmSlug: school.slug },
+        closeSchoolAction,
+      ),
+    ).toMatchObject({ ok: true })
+    const closed = await read()
+    expect(closed.status).toBe('closed')
+    expect(
+      await run('school.resume', { schoolId }, setSchoolStatusAction('active')),
+    ).toEqual({ ok: false, error: 'school_closed' })
+    expect(
+      await run(
+        'school.rename',
+        { schoolId, version: closed.version, displayName: 'Etterpå' },
+        renameSchoolAction,
+      ),
+    ).toEqual({ ok: false, error: 'school_closed' })
+
+    const { rows } = await dbs.owner.query<{
+      kind: string
+      actor_user_id: string
+    }>('select kind, actor_user_id from platform_event where school_id = $1', [
+      schoolId,
+    ])
+    expect(rows.every((r) => r.actor_user_id === adminId)).toBe(true)
+    expect(rows.map((r) => r.kind).sort()).toEqual(
+      [
+        'school_created',
+        'dpa_recorded',
+        'school_renamed',
+        'leader_invited',
+        'invite_resent',
+        'invite_withdrawn',
+        'school_paused',
+        'school_resumed',
+        'school_closed',
+      ].sort(),
+    )
   })
 })

@@ -10,6 +10,7 @@ const parseBase = 'https://gront-lys.invalid'
 export function landingHref(target: LandingTarget): string {
   // Straight to Innboks, the school's first page (spec 0007, AC-8), so landing skips a redirect.
   if (target.kind === 'school') return `/s/${target.slug}/innboks`
+  if (target.kind === 'admin') return '/admin'
   return target.kind === 'picker' ? '/velg-skole' : '/ingen-skole'
 }
 

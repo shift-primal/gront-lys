@@ -14,10 +14,11 @@ The functional core: business rules as pure functions over immutable data. The d
 | `src/tenancy/access.ts` | `schoolAccess`: whether a member may enter a school, in full or read only (a closed school, for its faglig leder only) |
 | `src/tenancy/member.ts` | `memberTransition`: the member lifecycle (invite, accept, revoke, deactivate, reactivate, anonymise), and `handover` of the faglig leder role |
 | `src/tenancy/retention.ts` | `retainedUntil`, `isPastRetention`: 31 December of the fifth year after leaving or closing, counted in Europe/Oslo |
-| `src/tenancy/landing.ts` | `landingTarget`: which school, the picker, or no school after sign in |
+| `src/tenancy/landing.ts` | `landingTarget`: which school, the picker, the admin area (a system admin with no school), or no school after sign in |
+| `src/tenancy/school-status.ts` | `schoolStatusChange` (pause and resume) and `canCloseSchool` (the slug typed in full); a closed school changes no more |
 | `src/tenancy/invite.ts` | `inviteState`, `inviteExpiresAt` (7 days), `leaderState` (a school's leader as invited, active or missing), `canInviteLeader` |
 | `src/tenancy/dpa.ts`, `src/tenancy/slug.ts` | `dpaComplete` (the agreement a school needs before an invite), `suggestSlug` (an address from a school's name) |
-| `src/platform/index.ts` | Admin area entry, exported as `@gront-lys/core/platform` ([spec 0008](../../docs/specs/0008-school-provisioning/index.md)): `platformActions`, `platformEventKinds`, and the admin form schemas (`createSchoolForm`, `dpaFields`, `inviteLeaderForm`) |
+| `src/platform/index.ts` | Admin area entry, exported as `@gront-lys/core/platform` ([spec 0008](../../docs/specs/0008-school-provisioning/index.md)): `platformActions`, `platformEventKinds`, and the admin form schemas (`createSchoolForm`, `dpaFields`, `inviteLeaderForm`, `renameSchoolForm`) |
 | `src/tenancy/validate.ts` | Slug and organisasjonsnummer (mod 11) checks and schemas |
 | `src/cases/index.ts` | Cases entry, exported as `@gront-lys/core/cases` ([spec 0003](../../docs/specs/0003-case-model/index.md)) |
 | `src/cases/case.ts` | The case actions (`createCase`, `changeStep`, `changeFields`, `cancel`, `reopen`, `saveSection`, `addEntry`, `addNote`, people, `redact`), each returning the new state plus the events to append |

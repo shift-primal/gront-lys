@@ -2,6 +2,8 @@ import type { PlatformEventKind } from '@gront-lys/core/platform'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import {
   type CanInviteLeaderError,
+  type CloseSchoolError,
+  canCloseSchool,
   canInviteLeader,
   type LeaderContext,
   type LeaderRow,
@@ -12,6 +14,8 @@ import {
   type MemberStatus,
   memberTransition,
   type SchoolStatus,
+  type SchoolStatusError,
+  schoolStatusChange,
 } from '@gront-lys/core/tenancy'
 import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { mapConstraintError } from './errors.ts'
@@ -720,6 +724,110 @@ export async function recordDpa(
   await recordPlatformEvent(tx, {
     actorUserId: input.actorUserId,
     kind: 'dpa_recorded',
+    schoolId: input.schoolId,
+  })
+  return ok()
+}
+
+export type RenameSchoolError = 'not_found' | 'school_closed' | 'stale'
+
+// A new display name (AC-6) against the row version the page loaded, and `school_renamed`. The
+// slug is fixed after insert; a closed school keeps its name.
+export async function renameSchool(
+  tx: Tx,
+  input: {
+    readonly actorUserId: string
+    readonly schoolId: string
+    readonly version: number
+    readonly displayName: string
+  },
+): Promise<Result<void, RenameSchoolError>> {
+  const [found] = await tx
+    .select({ status: school.status, version: school.version })
+    .from(school)
+    .where(eq(school.id, input.schoolId))
+  if (!found) return err('not_found')
+  if (found.status === 'closed') return err('school_closed')
+  if (found.version !== input.version) return err('stale')
+  const updated = await tx
+    .update(school)
+    .set({ displayName: input.displayName })
+    .where(
+      and(eq(school.id, input.schoolId), eq(school.version, input.version)),
+    )
+    .returning({ id: school.id })
+  if (updated.length === 0) return err('stale')
+  await recordPlatformEvent(tx, {
+    actorUserId: input.actorUserId,
+    kind: 'school_renamed',
+    schoolId: input.schoolId,
+  })
+  return ok()
+}
+
+export type SetSchoolStatusError = 'not_found' | SchoolStatusError
+
+// "Sett på pause" and "Gjenoppta" (AC-14). No stale save check, on purpose: each is one
+// deliberate step. The update matches the status it read, so a close in between answers
+// `school_closed` instead of reopening anything.
+export async function setSchoolStatus(
+  tx: Tx,
+  input: {
+    readonly actorUserId: string
+    readonly schoolId: string
+    readonly to: 'active' | 'suspended'
+  },
+): Promise<Result<void, SetSchoolStatusError>> {
+  const [found] = await tx
+    .select({ status: school.status })
+    .from(school)
+    .where(eq(school.id, input.schoolId))
+  if (!found) return err('not_found')
+  const change = schoolStatusChange(found.status, input.to)
+  if (!change.ok) return change
+  const updated = await tx
+    .update(school)
+    .set({ status: change.value })
+    .where(and(eq(school.id, input.schoolId), eq(school.status, found.status)))
+    .returning({ id: school.id })
+  if (updated.length === 0) return err('school_closed')
+  await recordPlatformEvent(tx, {
+    actorUserId: input.actorUserId,
+    kind: input.to === 'suspended' ? 'school_paused' : 'school_resumed',
+    schoolId: input.schoolId,
+  })
+  return ok()
+}
+
+export type CloseSchoolResultError = 'not_found' | CloseSchoolError
+
+// "Avslutt skolen" (AC-14): the slug typed in full, then `closed` and `closed_at` = now, and
+// `school_closed`. Final: the database refuses any later change of status.
+export async function closeSchool(
+  tx: Tx,
+  input: {
+    readonly actorUserId: string
+    readonly schoolId: string
+    readonly confirmSlug: string
+    readonly now: Date
+  },
+): Promise<Result<void, CloseSchoolResultError>> {
+  const [found] = await tx
+    .select({ status: school.status, slug: school.slug })
+    .from(school)
+    .where(eq(school.id, input.schoolId))
+  if (!found) return err('not_found')
+  const allowed = canCloseSchool(found, input.confirmSlug)
+  if (!allowed.ok) return allowed
+  const updated = await tx
+    .update(school)
+    .set({ status: 'closed', closedAt: input.now })
+    .where(and(eq(school.id, input.schoolId), eq(school.status, found.status)))
+    .returning({ id: school.id })
+  if (updated.length === 0) return err('school_closed')
+  await recordPlatformEvent(tx, {
+    actorUserId: input.actorUserId,
+    kind: 'school_closed',
     schoolId: input.schoolId,
   })
   return ok()
