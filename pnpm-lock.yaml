@@ -281,6 +281,9 @@ importers:
       '@gront-lys/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@gront-lys/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@gront-lys/db':
         specifier: workspace:*
         version: link:../../packages/db

@@ -29,6 +29,10 @@ export const memberInvite = schoolTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     // No foreign key: ids only, so deleting an account (#44) is never blocked.
     createdByUserId: uuid('created_by_user_id').notNull(),
+    // The `email_delivery` allowed to replace the live token (spec 0009); null when the link was
+    // copied by hand, or after a withdraw. No foreign key: accept deletes this row, and delivery
+    // rows go after 90 days, so neither side may block the other.
+    deliveryId: uuid('delivery_id'),
   },
   {
     extras: (t) => [
@@ -41,6 +45,9 @@ export const memberInvite = schoolTable(
       uniqueIndex('member_invite_token_hash_unique')
         .on(t.tokenHash)
         .where(sql`token_hash is not null`),
+      uniqueIndex('member_invite_delivery_id_unique')
+        .on(t.deliveryId)
+        .where(sql`delivery_id is not null`),
       check(
         'member_invite_live',
         sql`(token_hash is null) = (expires_at is null)`,

@@ -42,6 +42,11 @@ export {
   type Queryable,
   verifyConnection,
 } from './client.ts'
+export {
+  markFailed,
+  markSent,
+  readDeliveryStatus,
+} from './email-delivery.ts'
 export { type ConstraintError, mapConstraintError } from './errors.ts'
 export { countInboxCases, listInboxCases } from './inbox.ts'
 export {
@@ -54,8 +59,9 @@ export {
 } from './invite.ts'
 export {
   deleteFailedEmailJobs,
-  emailTemplates,
-  queueSendEmail,
+  emailFieldSchemas,
+  type QueueEmailInput,
+  queueEmail,
   type SendEmailPayload,
   sendEmailPayloadSchema,
 } from './jobs.ts'

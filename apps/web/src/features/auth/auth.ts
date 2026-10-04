@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import {
   maxPasswordLength,
   minPasswordLength,
@@ -14,7 +14,7 @@ import {
   type Db,
   deleteResetTokensForEmail,
   findUserIdByEmail,
-  queueSendEmail,
+  queueEmail,
   recordAccountEvents,
 } from '@gront-lys/db'
 import {
@@ -325,17 +325,22 @@ export function createAuth(deps: AuthDeps) {
       maxPasswordLength,
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
-      // Queues the email through the worker; the link is built from the token, not Better
-      // Auth's `url`, and the payload holds only the address, the template and the link.
-      // Runs off the response path, so a real account answers as fast as an unknown email, and
-      // a failed queue reaches Sentry instead of Better Auth's catch all.
+      // Queues the email and its delivery row through the worker (spec 0009, AC-1); the link is
+      // built from the token, not Better Auth's `url`, and the payload holds only the delivery
+      // id, the address, the template and the link. Runs off the response path, so a real
+      // account answers as fast as an unknown email, and a failed queue reaches Sentry instead
+      // of Better Auth's catch all.
       sendResetPassword: async ({ user: account, token }, request) => {
         const facts = requestFacts(request, undefined)
         later('reset_email_queue_failed', async () => {
-          await queueSendEmail(deps.db, {
+          await queueEmail(deps.db, {
+            deliveryId: randomUUID(),
             to: account.email,
             template: 'password_reset',
-            link: `${deps.baseURL}/tilbakestill-passord?token=${encodeURIComponent(token)}`,
+            fields: {
+              link: `${deps.baseURL}/tilbakestill-passord?token=${encodeURIComponent(token)}`,
+            },
+            userId: account.id,
           })
           await record([
             { userId: account.id, kind: 'reset_requested', ...facts },

@@ -24,7 +24,9 @@ const outbox = join(import.meta.dirname, '..', '..', '..', '.outbox')
 // The newest email to `to` that the worker wrote to the outbox (AC-15).
 async function emailTo(to: string): Promise<{ text: string } | undefined> {
   const files = await readdir(outbox).catch(() => [] as string[])
-  for (const file of files.sort().reverse()) {
+  // Each email is a `.json` file with a `.html` file of the same stem beside it (spec 0009).
+  const mails = files.filter((file) => file.endsWith('.json'))
+  for (const file of mails.sort().reverse()) {
     const mail = JSON.parse(await readFile(join(outbox, file), 'utf8'))
     if (mail.to === to) return mail
   }

@@ -1,0 +1,29 @@
+// Transactional email (spec 0009). These lists also generate the `email_delivery` CHECKs.
+
+// A closed list: adding a template means its schema, its React component, its messages, and
+// its value here (the migration that adds it widens the CHECK).
+export const emailTemplates = ['password_reset', 'leader_invite'] as const
+
+export type EmailTemplate = (typeof emailTemplates)[number]
+
+// Where one email is. Moves only along the transition table in spec 0009.
+export const deliveryStatuses = [
+  'queued',
+  'sent',
+  'delivered',
+  'bounced',
+  'complained',
+  'failed',
+] as const
+
+export type DeliveryStatus = (typeof deliveryStatuses)[number]
+
+// Set exactly when `status` is `failed`.
+export const deliveryFailReasons = [
+  'provider_rejected',
+  'attempts_exhausted',
+  'transport_disabled',
+  'invite_superseded',
+] as const
+
+export type DeliveryFailReason = (typeof deliveryFailReasons)[number]

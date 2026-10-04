@@ -120,6 +120,13 @@
       "when": 1791133484570,
       "tag": "0016_school_provisioning",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1791150633755,
+      "tag": "0017_transactional_email",
+      "breakpoints": true
     }
   ]
 }

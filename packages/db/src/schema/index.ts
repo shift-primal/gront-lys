@@ -14,6 +14,7 @@ export {
   caseSection,
 } from './case.ts'
 export { deputyAreaAssignment } from './deputy.ts'
+export { emailDelivery } from './email.ts'
 export { memberInvite } from './invite.ts'
 export { member, platformMember } from './member.ts'
 export { platformEvent } from './platform-event.ts'
