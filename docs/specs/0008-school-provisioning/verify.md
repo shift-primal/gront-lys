@@ -64,13 +64,13 @@ Run web against a migrated database: `pnpm dev`. Make an admin first: `pnpm admi
 ### Commands
 - [x] `pnpm e2e` (or `playwright test e2e/provisioning.spec.ts` against a migrated branch) → five provisioning tests pass: create, invite and accept at 390px; the plain 404; resend, withdraw and accept after sign in; the admin landing and menu link; rename, pause, resume and close at 390px, with axe on the create form, the invite password form, the paused page, the close dialog and the closed school → AC-5, AC-11, AC-14, AC-16, AC-17
 - [x] `playwright test e2e/a11y.spec.ts -g "/admin|/invitasjon"` → 32 runs pass (axe, no sideways scroll, no foreign requests) at 390px and 1280px in four colour modes → AC-17
-- [ ] Before running e2e on the dev branch: `school_app_open_update` and `school_platform_open_update` on `school` have `WITH CHECK (true)`, as migration 0008 says (`select policyname, with_check from pg_policies where tablename = 'school'`); without it every close fails with "Noe gikk galt" → AC-14
+- [x] Before running e2e on the dev branch: `school_app_open_update` and `school_platform_open_update` on `school` have `WITH CHECK (true)`, as migration 0008 says (`select policyname, with_check from pg_policies where tablename = 'school'`); without it every close fails with "Noe gikk galt" → AC-14
 
 ### Production (the [runbook](../../runbooks/first-admin-and-school.md))
-- [ ] `pnpm admin:create <email> --env prod` with `password1234` → "That password is in the Have I Been Pwned breach list. Nothing changed." → AC-1, spec 0006 AC-8
-- [ ] The same command with a real password → "Account created and made a system admin." → AC-1
+- [x] `pnpm admin:create <email> --env prod` with `password1234` → "That password is in the Have I Been Pwned breach list. Nothing changed." → AC-1, spec 0006 AC-8
+- [x] The same command with a real password → "Account created and made a system admin." → AC-1
 - [ ] Sign in on `https://grontlys.haugestol.com/logg-inn` → lands on `/admin`; the menu shows "Administrasjon" → AC-16
-- [ ] Sign in with `x-forwarded-for: 203.0.113.77` → the newest `session.ip_address` is your own address → spec 0006 AC-3, AC-10
+- [x] Sign in with `x-forwarded-for: 203.0.113.77` → the newest `session.ip_address` is your own address → spec 0006 AC-3, AC-10
 
 ## Acceptance-criteria coverage (milestone 4)
 - AC-1 · production steps 1 and 2 · AC-11 · e2e happy path · AC-14 · e2e running schools, the dev policy check · AC-16 · e2e landing and menu, production step 3 · AC-17 · both e2e commands
