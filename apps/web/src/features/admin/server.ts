@@ -2,24 +2,22 @@ import {
   createSchoolForm,
   dpaFields,
   inviteLeaderForm,
+  renameSchoolForm,
 } from '@gront-lys/core/platform'
-import { isSystemAdmin } from '@gront-lys/db'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { accountHandler, accountInput } from '#/features/access/account-fn'
-import {
-  platformDeps,
-  platformHandler,
-  platformInput,
-} from '#/features/access/platform-fn'
+import { platformHandler, platformInput } from '#/features/access/platform-fn'
 import {
   checkOrgNumberAction,
+  closeSchoolAction,
   createSchoolAction,
   getSchoolAction,
   inviteLeaderAction,
   listSchoolsAction,
   recordDpaAction,
+  renameSchoolAction,
   resendLeaderInviteAction,
+  setSchoolStatusAction,
   withdrawLeaderInviteAction,
 } from './actions'
 
@@ -81,13 +79,27 @@ export const withdrawLeaderInvite = createServerFn({ method: 'POST' })
   .validator(platformInput(z.object(leaderShape)))
   .handler(platformHandler('leader.withdraw', withdrawLeaderInviteAction))
 
-// Whether the signed in account is a system admin (spec 0008, AC-2, AC-16), read on the platform
-// connection. Signed out answers `unauthenticated`, which callers treat as no.
-export const amISystemAdmin = createServerFn({ method: 'GET' })
-  .validator(accountInput(z.object({})))
-  .handler(
-    accountHandler(async ({ userId }) => ({
-      ok: true as const,
-      value: await isSystemAdmin((await platformDeps()).db, { userId }),
-    })),
+export const renameSchool = createServerFn({ method: 'POST' })
+  .validator(
+    platformInput(
+      renameSchoolForm.extend({ schoolId: z.uuid(), version: z.int().min(1) }),
+    ),
   )
+  .handler(platformHandler('school.rename', renameSchoolAction))
+
+// The spec's `setSchoolStatus`, as two functions so each logs its own action.
+export const pauseSchool = createServerFn({ method: 'POST' })
+  .validator(platformInput(z.object({ schoolId: z.uuid() })))
+  .handler(platformHandler('school.pause', setSchoolStatusAction('suspended')))
+
+export const resumeSchool = createServerFn({ method: 'POST' })
+  .validator(platformInput(z.object({ schoolId: z.uuid() })))
+  .handler(platformHandler('school.resume', setSchoolStatusAction('active')))
+
+export const closeSchool = createServerFn({ method: 'POST' })
+  .validator(
+    platformInput(
+      z.object({ schoolId: z.uuid(), confirmSlug: z.string().max(100) }),
+    ),
+  )
+  .handler(platformHandler('school.close', closeSchoolAction))

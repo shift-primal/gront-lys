@@ -27,6 +27,12 @@ export {
   memberTransition,
 } from './member.ts'
 export { isPastRetention, retainedUntil } from './retention.ts'
+export {
+  type CloseSchoolError,
+  canCloseSchool,
+  type SchoolStatusError,
+  schoolStatusChange,
+} from './school-status.ts'
 export { suggestSlug } from './slug.ts'
 export {
   isValidOrgNumber,

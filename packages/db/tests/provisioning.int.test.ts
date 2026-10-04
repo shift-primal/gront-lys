@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { inviteExpiresAt } from '@gront-lys/core/tenancy'
 import { hashPassword } from 'better-auth/crypto'
+import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSystemAdmin, findAdminAccount } from '../src/admin.ts'
 import { cleanupAuth } from '../src/auth.ts'
@@ -11,13 +12,16 @@ import {
   withInvite,
 } from '../src/invite.ts'
 import {
+  closeSchool,
   countSchoolsWithOrgNumber,
   createSchool,
   inviteLeader,
   isSystemAdmin,
   listSchoolsForAdmin,
   readSchoolForAdmin,
+  renameSchool,
   resendLeaderInvite,
+  setSchoolStatus,
   withdrawLeaderInvite,
 } from '../src/provisioning.ts'
 import {
@@ -642,6 +646,289 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
           email: recent.email,
         },
       ])
+    })
+  })
+
+  describe('rename, pause, resume and close (AC-6, AC-14, AC-15)', () => {
+    async function row(schoolId: string) {
+      const { rows } = await dbs.owner.query<{
+        display_name: string
+        status: string
+        closed_at: Date | null
+        version: number
+      }>(
+        'select display_name, status, closed_at, version from school where id = $1',
+        [schoolId],
+      )
+      return rows[0]
+    }
+
+    async function events(actor: string) {
+      const { rows } = await dbs.owner.query<{ kind: string }>(
+        'select kind from platform_event where actor_user_id = $1 order by created_at',
+        [actor],
+      )
+      return rows.map((r) => r.kind)
+    }
+
+    type PlatformTx = Parameters<
+      Parameters<typeof dbs.platform.db.transaction>[0]
+    >[0]
+    const tx = <T>(fn: (t: PlatformTx) => Promise<T>) =>
+      dbs.platform.db.transaction(fn)
+
+    // The lost race: `change` runs on a second connection and holds the row until `run` has read
+    // the school and is waiting to update it, then commits. So `run` reads the old row and its
+    // update finds the new one.
+    async function raced<T>(
+      change: string,
+      schoolId: string,
+      run: (t: PlatformTx) => Promise<T>,
+    ): Promise<T> {
+      const other = await dbs.owner.connect()
+      try {
+        await other.query('begin')
+        await other.query(change, [schoolId])
+        let pid: number | undefined
+        const answer = tx(async (t) => {
+          const { rows } = await t.execute<{ pid: number }>(
+            sql`select pg_backend_pid() as pid`,
+          )
+          pid = rows[0]?.pid
+          return run(t)
+        })
+        // Settles a failure early so it is not unhandled while we wait.
+        answer.catch(() => undefined)
+        const deadline = Date.now() + 10_000
+        for (;;) {
+          if (pid !== undefined) {
+            const { rows } = await dbs.owner.query<{ waiting: boolean }>(
+              'select exists (select 1 from pg_locks where pid = $1 and not granted) as waiting',
+              [pid],
+            )
+            if (rows[0]?.waiting) break
+          }
+          if (Date.now() > deadline) throw new Error('the update never waited')
+          await new Promise((resolve) => setTimeout(resolve, 25))
+        }
+        await other.query('commit')
+        return await answer
+      } catch (error) {
+        await other.query('rollback')
+        throw error
+      } finally {
+        other.release()
+      }
+    }
+
+    it('renames against the version read, with one event, and answers stale after', async () => {
+      const s = await fx.school()
+      const actor = await fx.user()
+      const before = await row(s.id)
+      if (!before) throw new Error('no school')
+      const rename = (displayName: string, version: number) =>
+        tx((t) =>
+          renameSchool(t, {
+            actorUserId: actor,
+            schoolId: s.id,
+            version,
+            displayName,
+          }),
+        )
+      expect(await rename('Nytt navn', before.version)).toEqual({
+        ok: true,
+        value: undefined,
+      })
+      const after = await row(s.id)
+      expect(after?.display_name).toBe('Nytt navn')
+      expect(after?.version).toBeGreaterThan(before.version)
+      expect(await rename('Annet navn', before.version)).toEqual({
+        ok: false,
+        error: 'stale',
+      })
+      expect((await row(s.id))?.display_name).toBe('Nytt navn')
+      // The same name again writes nothing and logs nothing.
+      const current = await row(s.id)
+      expect(await rename('Nytt navn', current?.version ?? 0)).toEqual({
+        ok: true,
+        value: undefined,
+      })
+      expect((await row(s.id))?.version).toBe(current?.version)
+      expect(await events(actor)).toEqual(['school_renamed'])
+    })
+
+    it('pauses and resumes with one event each, and refuses a step that changes nothing', async () => {
+      const s = await fx.school()
+      const actor = await fx.user()
+      const set = (to: 'active' | 'suspended') =>
+        tx((t) =>
+          setSchoolStatus(t, { actorUserId: actor, schoolId: s.id, to }),
+        )
+      expect((await set('suspended')).ok).toBe(true)
+      expect((await row(s.id))?.status).toBe('suspended')
+      expect(await set('suspended')).toEqual({
+        ok: false,
+        error: 'invalid_transition',
+      })
+      expect((await set('active')).ok).toBe(true)
+      expect((await row(s.id))?.status).toBe('active')
+      expect(await events(actor)).toEqual(['school_paused', 'school_resumed'])
+    })
+
+    it('closes only with the slug typed in full, sets closed_at, and is final', async () => {
+      const s = await fx.school('suspended')
+      const actor = await fx.user()
+      const now = new Date('2026-10-04T10:00:00Z')
+      const close = (confirmSlug: string) =>
+        tx((t) =>
+          closeSchool(t, {
+            actorUserId: actor,
+            schoolId: s.id,
+            confirmSlug,
+            now,
+          }),
+        )
+      expect(await close(`${s.slug}x`)).toEqual({
+        ok: false,
+        error: 'confirm_mismatch',
+      })
+      expect((await row(s.id))?.status).toBe('suspended')
+      expect((await close(` ${s.slug} `)).ok).toBe(true)
+      const closed = await row(s.id)
+      expect(closed?.status).toBe('closed')
+      expect(closed?.closed_at?.toISOString()).toBe(now.toISOString())
+
+      expect(await close(s.slug)).toEqual({
+        ok: false,
+        error: 'school_closed',
+      })
+      expect(
+        await tx((t) =>
+          setSchoolStatus(t, {
+            actorUserId: actor,
+            schoolId: s.id,
+            to: 'active',
+          }),
+        ),
+      ).toEqual({ ok: false, error: 'school_closed' })
+      expect(
+        await tx((t) =>
+          renameSchool(t, {
+            actorUserId: actor,
+            schoolId: s.id,
+            version: closed?.version ?? 0,
+            displayName: 'Etter',
+          }),
+        ),
+      ).toEqual({ ok: false, error: 'school_closed' })
+      expect(await events(actor)).toEqual(['school_closed'])
+      // The database holds the line too, even for the owner.
+      expect(
+        await sqlState(
+          dbs.owner.query(`update school set status = 'active' where id = $1`, [
+            s.id,
+          ]),
+        ),
+      ).toBe('23514')
+    })
+
+    it('answers a change made between the read and the update truthfully, writing nothing', async () => {
+      const actor = await fx.user()
+      const now = new Date('2026-10-04T10:00:00Z')
+      const closing = `update school set status = 'closed', closed_at = now() where id = $1`
+
+      // Rename: another rename in between is `stale`, a close in between `school_closed`.
+      const renamed = await fx.school()
+      const before = await row(renamed.id)
+      const rename = (t: PlatformTx, schoolId: string) =>
+        renameSchool(t, {
+          actorUserId: actor,
+          schoolId,
+          version: before?.version ?? 0,
+          displayName: 'Nytt navn',
+        })
+      expect(
+        await raced(
+          `update school set display_name = 'Annet navn' where id = $1`,
+          renamed.id,
+          (t) => rename(t, renamed.id),
+        ),
+      ).toEqual({ ok: false, error: 'stale' })
+      expect((await row(renamed.id))?.display_name).toBe('Annet navn')
+      const renameClosed = await fx.school()
+      const fresh = await row(renameClosed.id)
+      expect(
+        await raced(closing, renameClosed.id, (t) =>
+          renameSchool(t, {
+            actorUserId: actor,
+            schoolId: renameClosed.id,
+            version: fresh?.version ?? 0,
+            displayName: 'Nytt navn',
+          }),
+        ),
+      ).toEqual({ ok: false, error: 'school_closed' })
+
+      // Pause: a pause in between is `invalid_transition`, a close in between `school_closed`.
+      const pause = (schoolId: string) => (t: PlatformTx) =>
+        setSchoolStatus(t, { actorUserId: actor, schoolId, to: 'suspended' })
+      const paused = await fx.school()
+      expect(
+        await raced(
+          `update school set status = 'suspended' where id = $1`,
+          paused.id,
+          pause(paused.id),
+        ),
+      ).toEqual({ ok: false, error: 'invalid_transition' })
+      const pauseClosed = await fx.school()
+      expect(
+        await raced(closing, pauseClosed.id, pause(pauseClosed.id)),
+      ).toEqual({ ok: false, error: 'school_closed' })
+
+      // Close: a pause in between is `invalid_transition` and leaves it paused, a close `school_closed`.
+      const close = (s: { id: string; slug: string }) => (t: PlatformTx) =>
+        closeSchool(t, {
+          actorUserId: actor,
+          schoolId: s.id,
+          confirmSlug: s.slug,
+          now,
+        })
+      const closeAfterPause = await fx.school()
+      expect(
+        await raced(
+          `update school set status = 'suspended' where id = $1`,
+          closeAfterPause.id,
+          close(closeAfterPause),
+        ),
+      ).toEqual({ ok: false, error: 'invalid_transition' })
+      expect((await row(closeAfterPause.id))?.status).toBe('suspended')
+      const closeTwice = await fx.school()
+      expect(await raced(closing, closeTwice.id, close(closeTwice))).toEqual({
+        ok: false,
+        error: 'school_closed',
+      })
+
+      expect(await events(actor)).toEqual([])
+    })
+
+    it('answers not_found for an unknown school, writing nothing', async () => {
+      const actor = await fx.user()
+      const schoolId = '0199a1b2-0000-7000-8000-0000000000fe'
+      expect(
+        await tx((t) =>
+          setSchoolStatus(t, { actorUserId: actor, schoolId, to: 'suspended' }),
+        ),
+      ).toEqual({ ok: false, error: 'not_found' })
+      expect(
+        await tx((t) =>
+          closeSchool(t, {
+            actorUserId: actor,
+            schoolId,
+            confirmSlug: 'x',
+            now: new Date(),
+          }),
+        ),
+      ).toEqual({ ok: false, error: 'not_found' })
+      expect(await events(actor)).toEqual([])
     })
   })
 

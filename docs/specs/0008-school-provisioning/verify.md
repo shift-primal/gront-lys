@@ -1,5 +1,5 @@
 # Verify: School provisioning · spec 0008 · updated 2026-10-04
-_Steps derived from spec 0008 acceptance criteria and its value sourcing table. `/check verify` runs these; `/test` locks the durable ones. Milestone 1 steps are listed now; later milestones add theirs._
+_Steps derived from spec 0008 acceptance criteria and its value sourcing table. `/check verify` runs these; `/test` locks the durable ones. Each milestone adds its own steps._
 
 Run web against a migrated database: `pnpm dev`. Make an admin first: `pnpm admin:create <email>`.
 
@@ -44,3 +44,33 @@ Run web against a migrated database: `pnpm dev`. Make an admin first: `pnpm admi
 ### Commands
 - [x] `auth_cleanup` clears the hash and expiry of a link that expired more than 30 days ago and keeps its row and email; one that expired 10 days ago stays (`packages/db/tests/provisioning.int.test.ts`, and a run against the dev database: `invitesCleared: 1`) → AC-8
 - [x] `pnpm vitest run packages/db/tests/provisioning.int.test.ts` → two parallel accepts, exactly one wins; an accept after a resend, a withdraw, or an active leader answers `invalid` and rolls back; a paused school accepts, a closed one refuses → AC-13
+
+## Milestone 3: running schools
+
+### UI / manual
+- [x] A system admin with no school signs in and lands on `/admin`; one who can open a school lands as before (`tests/features/account/landing.test.ts`) → AC-16
+- [x] The account menu shows "Konto", "Administrasjon", "Logg ut" for a system admin, and only "Konto", "Logg ut" for a faglig leder → AC-16
+- [x] On `/admin/skoler/<id>`, "Navn" saves a new name with "Lagre navnet", the heading changes and "Navnet er lagret" shows; a save against an older version answers `stale` ("Skolen er endret siden du åpnet siden", checked in `actions.int.test.ts`) → AC-6
+- [x] "Sett på pause" pauses the school: its faglig leder now sees "Skolen er satt på pause"; "Gjenoppta" brings the school back → AC-14
+- [x] "Avslutt skolen" opens "Avslutte skolen?"; its button stays disabled until the address is typed in full; confirming shows "Skolen er avsluttet. Den kan ikke endres lenger." and the name form, pause and close buttons are gone → AC-14
+- [x] The school page and the close dialog pass axe at 390px and 1280px in light and dark, with no sideways scroll at 390px → AC-17
+
+### Commands
+- [x] `pnpm vitest run packages/db/tests/provisioning.int.test.ts` → rename answers `stale` on an old version; pausing twice answers `invalid_transition`; a wrong slug closes nothing; a closed school refuses pause, resume, rename and a second close, and the database refuses its status change even for the owner (`23514`) → AC-6, AC-14
+- [x] `pnpm vitest run apps/web/tests/features/admin/actions.int.test.ts` → create, agreement, rename, invite, resend, withdraw, pause, resume and close each leave exactly one `platform_event` with the admin as actor, and refused writes leave none → AC-15
+
+## Milestone 4: proof
+
+### Commands
+- [x] `pnpm e2e` (or `playwright test e2e/provisioning.spec.ts` against a migrated branch) → five provisioning tests pass: create, invite and accept at 390px; the plain 404; resend, withdraw and accept after sign in; the admin landing and menu link; rename, pause, resume and close at 390px, with axe on the create form, the invite password form, the paused page, the close dialog and the closed school → AC-5, AC-11, AC-14, AC-16, AC-17
+- [x] `playwright test e2e/a11y.spec.ts -g "/admin|/invitasjon"` → 32 runs pass (axe, no sideways scroll, no foreign requests) at 390px and 1280px in four colour modes → AC-17
+- [x] Before running e2e on the dev branch: `school_app_open_update` and `school_platform_open_update` on `school` have `WITH CHECK (true)`, as migration 0008 says (`select policyname, with_check from pg_policies where tablename = 'school'`); without it every close fails with "Noe gikk galt" → AC-14
+
+### Production (the [runbook](../../runbooks/first-admin-and-school.md))
+- [x] `pnpm admin:create <email> --env prod` with `password1234` → "That password is in the Have I Been Pwned breach list. Nothing changed." → AC-1, spec 0006 AC-8
+- [x] The same command with a real password → "Account created and made a system admin." → AC-1
+- [ ] Sign in on `https://grontlys.haugestol.com/logg-inn` → lands on `/admin`; the menu shows "Administrasjon" → AC-16
+- [x] Sign in with `x-forwarded-for: 203.0.113.77` → the newest `session.ip_address` is your own address → spec 0006 AC-3, AC-10
+
+## Acceptance-criteria coverage (milestone 4)
+- AC-1 · production steps 1 and 2 · AC-11 · e2e happy path · AC-14 · e2e running schools, the dev policy check · AC-16 · e2e landing and menu, production step 3 · AC-17 · both e2e commands

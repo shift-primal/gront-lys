@@ -27,6 +27,9 @@ export const createSchoolForm = z.object({
 
 export type CreateSchoolForm = z.infer<typeof createSchoolForm>
 
+// AC-6: only the display name changes; the slug is fixed after insert.
+export const renameSchoolForm = z.object({ displayName: displayNameSchema })
+
 // Stored lower cased, so a re invite of the same address finds its old row (AC-7, AC-8).
 export const inviteEmailSchema = z
   .string()

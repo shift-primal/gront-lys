@@ -8,6 +8,7 @@ export {
   type InviteLeaderForm,
   inviteEmailSchema,
   inviteLeaderForm,
+  renameSchoolForm,
 } from './forms.ts'
 export {
   type PlatformAction,

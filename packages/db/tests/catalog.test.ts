@@ -17,6 +17,7 @@ const complete: CatalogTable = {
   appPolicyAlwaysTrue: false,
   appOpenCommands: ['a', 'd', 'w'],
   restrictivePolicies: [],
+  restrictiveCheckTrue: [],
   hasSchoolScopeKey: true,
   hasTouchTrigger: true,
   appCanSelect: true,
@@ -36,6 +37,7 @@ const plain = {
   appPolicyAlwaysTrue: false,
   appOpenCommands: [],
   restrictivePolicies: [],
+  restrictiveCheckTrue: [],
   hasSchoolScopeKey: false,
   hasTouchTrigger: false,
   appCanSelect: true,
@@ -105,17 +107,29 @@ describe('catalogProblems', () => {
       'school: no restrictive policy school_app_open_update',
       'school: no restrictive policy school_platform_open_update',
     ])
+    const both = ['school_app_open_update', 'school_platform_open_update']
     expect(
       catalogProblems([
-        {
-          ...school,
-          restrictivePolicies: [
-            'school_app_open_update',
-            'school_platform_open_update',
-          ],
-        },
+        { ...school, restrictivePolicies: both, restrictiveCheckTrue: both },
       ]),
     ).toEqual([])
+  })
+
+  it('flags a school open policy whose WITH CHECK is not true (AC-14)', () => {
+    const both = ['school_app_open_update', 'school_platform_open_update']
+    const school = {
+      ...plain,
+      table: 'school',
+      rlsEnabled: true,
+      rlsForced: true,
+      hasPolicy: true,
+      hasAppPolicy: true,
+      restrictivePolicies: both,
+      restrictiveCheckTrue: ['school_app_open_update'],
+    }
+    expect(catalogProblems([school])).toEqual([
+      'school: restrictive policy school_platform_open_update lacks WITH CHECK (true)',
+    ])
   })
 
   it('flags a case table that lost a visibility policy (spec 0004, AC-16)', () => {

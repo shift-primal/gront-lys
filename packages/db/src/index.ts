@@ -73,7 +73,9 @@ export { createPlatformDb, listSchoolIds } from './platform.ts'
 export {
   type AdminSchool,
   adminPageSize,
+  type CloseSchoolResultError,
   type CreateSchoolError,
+  closeSchool,
   countSchoolsWithOrgNumber,
   createSchool,
   type InviteLeaderError,
@@ -82,10 +84,14 @@ export {
   type LeaderLinkError,
   listSchoolsForAdmin,
   type RecordDpaError,
+  type RenameSchoolError,
   readSchoolForAdmin,
   recordDpa,
   recordPlatformEvent,
+  renameSchool,
   resendLeaderInvite,
+  type SetSchoolStatusError,
+  setSchoolStatus,
   withdrawLeaderInvite,
 } from './provisioning.ts'
 export {

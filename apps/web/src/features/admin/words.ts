@@ -65,14 +65,29 @@ const refusals: Readonly<Record<string, () => string>> = {
   slug_taken: m.school_error_slug_taken,
   date_in_future: m.dpa_error_future,
   stale: m.dpa_stale,
+  invalid_transition: m.dpa_stale,
   school_closed: m.school_closed,
   dpa_missing: m.leader_error_dpa_missing,
   faglig_leder_taken: m.leader_error_taken,
   faglig_leder_invite_pending: m.leader_error_pending,
   already_member: m.leader_error_already_member,
+  confirm_mismatch: m.school_close_mismatch,
 }
 
 // A refusal the server answered as words; anything unknown gets the plain retry line.
 export function refusalText(error: string): string {
   return (refusals[error] ?? m.admin_failed)()
+}
+
+// Refusals that mean the school changed after the page loaded it. The page loads it again, so
+// these words say what changed rather than asking for a reload.
+const changes: Readonly<Record<string, () => string>> = {
+  stale: m.school_changed_reloaded,
+  invalid_transition: m.school_changed_reloaded,
+  school_closed: m.school_closed,
+}
+
+// The words for a refusal that needs the page loaded again, or undefined for any other.
+export function changedText(error: string): string | undefined {
+  return changes[error]?.()
 }
