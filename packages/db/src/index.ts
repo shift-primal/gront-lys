@@ -80,7 +80,9 @@ export {
   inviteLeader,
   isSystemAdmin,
   listSchoolsForAdmin,
+  type RecordDpaError,
   readSchoolForAdmin,
+  recordDpa,
   recordPlatformEvent,
 } from './provisioning.ts'
 export {

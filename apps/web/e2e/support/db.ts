@@ -89,6 +89,26 @@ export function e2eData() {
       )
     },
 
+    // A school or account the app made during the test, removed with the rest.
+    adoptSchool(id: string): void {
+      schools.push(id)
+    },
+
+    async adoptUserByEmail(email: string): Promise<void> {
+      const { rows } = await pool.query<{ id: string }>(
+        'select id from "user" where email = $1',
+        [email],
+      )
+      for (const row of rows) users.push(row.id)
+    },
+
+    // A global marker on the account (spec 0008); only the owner writes it.
+    async systemAdmin(userId: string): Promise<void> {
+      await pool.query('insert into system_admin (user_id) values ($1)', [
+        userId,
+      ])
+    },
+
     async sessionCount(userId: string): Promise<number> {
       const row = await one<{ n: number }>(
         'select count(*)::int as n from session where user_id = $1',
@@ -112,6 +132,9 @@ export function e2eData() {
           [users],
         )
         await pool.query('delete from member where user_id = any ($1)', [users])
+        await pool.query('delete from system_admin where user_id = any ($1)', [
+          users,
+        ])
         await pool.query('delete from "user" where id = any ($1)', [users])
       }
       if (schools.length > 0) {

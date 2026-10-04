@@ -4,7 +4,6 @@ import {
   minPasswordLength,
   sessionExpiresInSeconds,
   sessionUpdateAgeSeconds,
-  type ThrottleKind,
   throttleVerdict,
   throttleWindowsMs,
 } from '@gront-lys/core/auth'
@@ -129,7 +128,7 @@ export function createAuth(deps: AuthDeps) {
   async function countSignIn(email: string, ip: string | undefined) {
     const keys = keysFor(email, ip)
     const at = now()
-    const count = async (kind: ThrottleKind) =>
+    const count = async (kind: 'email_ip' | 'email') =>
       throttleVerdict(
         kind,
         await countThrottle(deps.db, {

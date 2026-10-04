@@ -10,11 +10,14 @@ import { ThemeMenu } from './theme-menu'
 // The frame for pages outside a school: sign in, password reset, the school picker and Konto.
 // One header with the brand and the theme menu (plus the account menu when signed in), one
 // `main` that names itself after the page's h1, text width content (spec 0005 shell rules).
+// `wide` gives a page with a table (the admin area) the full page width instead.
 export function PageFrame({
   signedIn = false,
+  wide = false,
   children,
 }: {
   readonly signedIn?: boolean
+  readonly wide?: boolean
   readonly children: ReactNode
 }) {
   return (
@@ -37,7 +40,9 @@ export function PageFrame({
         aria-labelledby={PAGE_TITLE_ID}
         className="min-w-0 flex-1 px-gutter py-8"
       >
-        <div className="mx-auto flex w-full max-w-text flex-col gap-6">
+        <div
+          className={`mx-auto flex w-full flex-col gap-6 ${wide ? 'max-w-page' : 'max-w-text'}`}
+        >
           {children}
         </div>
       </main>

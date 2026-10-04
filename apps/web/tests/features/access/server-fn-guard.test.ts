@@ -2,17 +2,32 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// Spec 0004, AC-1 and spec 0006, AC-14: every server function goes through the school pair or
-// the account pair, so forgetting the session or permission check fails CI, not production.
+// Spec 0004, AC-1, spec 0006, AC-14 and spec 0008, AC-3: every server function goes through the
+// school, account, platform or invite pair, so forgetting the session or permission check fails
+// CI, not production. The invite pair is allowed only in features/invite/.
 const src = join(import.meta.dirname, '../../../src')
 
 // Public server functions that need neither pair. Empty: sign in goes through /api/auth.
 const allowList: readonly string[] = []
 
-const pairs = [
+const pairs: readonly {
+  readonly input: string
+  readonly handler: string
+  readonly onlyIn?: string
+}[] = [
   { input: 'schoolInput', handler: 'schoolHandler' },
   { input: 'accountInput', handler: 'accountHandler' },
-] as const
+  { input: 'platformInput', handler: 'platformHandler' },
+  {
+    input: 'inviteInput',
+    handler: 'inviteHandler',
+    onlyIn: 'features/invite/',
+  },
+]
+
+const missing =
+  'server function without one of the pairs .validator(schoolInput(…)) and .handler(schoolHandler(…)), accountInput and accountHandler, platformInput and platformHandler, or inviteInput and inviteHandler'
+const misplaced = 'the invite pair is allowed only in features/invite/'
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -41,11 +56,10 @@ function serverFnProblems(raw: string, file: string): string[] {
         new RegExp(`\\.validator\\(\\s*${pair.input}\\(`).test(chain) &&
         new RegExp(`\\.handler\\(\\s*${pair.handler}\\(`).test(chain),
     )
-    return matched
-      ? []
-      : [
-          `${file}:${line}: server function without .validator(schoolInput(…)) and .handler(schoolHandler(…)), or .validator(accountInput(…)) and .handler(accountHandler(…))`,
-        ]
+    if (!matched) return [`${file}:${line}: ${missing}`]
+    return matched.onlyIn && !file.startsWith(matched.onlyIn)
+      ? [`${file}:${line}: ${misplaced}`]
+      : []
   })
 }
 
@@ -65,7 +79,7 @@ describe('every server function runs the permission check (AC-1)', () => {
 export const leak = createServerFn({ method: 'GET' }).handler(async () => 1)
 `
     expect(serverFnProblems(raw, 'routes/x.tsx')).toEqual([
-      'routes/x.tsx:2: server function without .validator(schoolInput(…)) and .handler(schoolHandler(…)), or .validator(accountInput(…)) and .handler(accountHandler(…))',
+      `routes/x.tsx:2: ${missing}`,
     ])
   })
 
@@ -79,7 +93,7 @@ export const bad = createServerFn({ method: 'POST' })
   .handler(async () => 1)
 `
     expect(serverFnProblems(wrapped, 'features/cases/x.ts')).toEqual([
-      'features/cases/x.ts:5: server function without .validator(schoolInput(…)) and .handler(schoolHandler(…)), or .validator(accountInput(…)) and .handler(accountHandler(…))',
+      `features/cases/x.ts:5: ${missing}`,
     ])
   })
 
@@ -93,7 +107,32 @@ export const mixed = createServerFn({ method: 'GET' })
   .handler(schoolHandler('case.read', async ({ tx }) => tx))
 `
     expect(serverFnProblems(source, 'features/account/x.ts')).toEqual([
-      'features/account/x.ts:5: server function without .validator(schoolInput(…)) and .handler(schoolHandler(…)), or .validator(accountInput(…)) and .handler(accountHandler(…))',
+      `features/account/x.ts:5: ${missing}`,
+    ])
+  })
+
+  it('passes the platform pair anywhere and the invite pair only in features/invite/ (spec 0008, AC-3)', () => {
+    const source = `export const admin = createServerFn({ method: 'GET' })
+  .validator(platformInput(z.object({})))
+  .handler(platformHandler('school.list', async ({ tx }) => tx))
+
+export const accept = createServerFn({ method: 'POST' })
+  .validator(inviteInput(z.object({})))
+  .handler(inviteHandler(async ({ data }) => data))
+`
+    expect(serverFnProblems(source, 'features/invite/server.ts')).toEqual([])
+    expect(serverFnProblems(source, 'features/admin/server.ts')).toEqual([
+      `features/admin/server.ts:5: ${misplaced}`,
+    ])
+  })
+
+  it('refuses a platform validator with an account handler', () => {
+    const source = `export const mixed = createServerFn({ method: 'GET' })
+  .validator(platformInput(z.object({})))
+  .handler(accountHandler(async ({ tx }) => tx))
+`
+    expect(serverFnProblems(source, 'features/admin/x.ts')).toEqual([
+      `features/admin/x.ts:1: ${missing}`,
     ])
   })
 })

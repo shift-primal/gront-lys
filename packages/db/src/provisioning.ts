@@ -435,3 +435,45 @@ export async function inviteLeader(
     return err(mapped)
   }
 }
+
+export type RecordDpaError = 'not_found' | 'school_closed' | 'stale'
+
+// Records or corrects the agreement (AC-6) against the row version the page loaded, and records
+// `dpa_recorded`. A closed school keeps what it has.
+export async function recordDpa(
+  tx: Tx,
+  input: {
+    readonly actorUserId: string
+    readonly schoolId: string
+    readonly version: number
+    readonly signedOn: string
+    readonly agreementVersion: string
+    readonly signedBy: string
+  },
+): Promise<Result<void, RecordDpaError>> {
+  const [found] = await tx
+    .select({ status: school.status, version: school.version })
+    .from(school)
+    .where(eq(school.id, input.schoolId))
+  if (!found) return err('not_found')
+  if (found.status === 'closed') return err('school_closed')
+  if (found.version !== input.version) return err('stale')
+  const updated = await tx
+    .update(school)
+    .set({
+      dpaSignedOn: input.signedOn,
+      dpaVersion: input.agreementVersion,
+      dpaSignedBy: input.signedBy,
+    })
+    .where(
+      and(eq(school.id, input.schoolId), eq(school.version, input.version)),
+    )
+    .returning({ id: school.id })
+  if (updated.length === 0) return err('stale')
+  await recordPlatformEvent(tx, {
+    actorUserId: input.actorUserId,
+    kind: 'dpa_recorded',
+    schoolId: input.schoolId,
+  })
+  return ok()
+}

@@ -1,7 +1,9 @@
 import { createHmac, hkdfSync } from 'node:crypto'
 import { type ThrottleKind, throttleKeyPrefixes } from '@gront-lys/core/auth'
 
-export type ThrottleKeys = Readonly<Record<ThrottleKind, string>>
+export type ThrottleKeys = Readonly<
+  Record<Exclude<ThrottleKind, 'invite_ip'>, string>
+>
 
 // The HMAC key comes from BETTER_AUTH_SECRET through HKDF (info `email-throttle`), so there is no
 // new secret, and no plain email is ever stored (spec 0006, value sourcing).
@@ -24,4 +26,14 @@ export type ThrottleHasher = ReturnType<typeof throttleHasher>
 
 export function normaliseEmail(email: string): string {
   return email.trim().toLowerCase()
+}
+
+// The invite page's per IP key (spec 0008, AC-10): a keyed hash of the IP, never the IP itself,
+// from the same secret through HKDF with its own info.
+export function inviteThrottleKey(secret: string) {
+  const key = Buffer.from(hkdfSync('sha256', secret, '', 'invite-throttle', 32))
+  return (ip: string | undefined): string =>
+    `${throttleKeyPrefixes.invite_ip}${createHmac('sha256', key)
+      .update(ip ?? 'unknown')
+      .digest('base64url')}`
 }

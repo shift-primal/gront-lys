@@ -1,10 +1,12 @@
 // Every route the accessibility run visits (spec 0005, AC-13). A new page adds its route here in the same change.
 // A `signedIn` route is visited as the worker's faglig leder; `$schoolSlug` becomes their school (spec 0006, AC-16).
 // A route with `$reference` opens the worker's case file instead, in that case's school (spec 0007, AC-15).
+// An `admin` route is visited as the worker's system admin; `$schoolId` becomes the leader's first school (spec 0008).
 export const routes = [
   { path: '/logg-inn' },
   { path: '/glemt-passord' },
   { path: '/tilbakestill-passord' },
+  { path: '/invitasjon' },
   { path: '/styleguide' },
   { path: '/velg-skole', signedIn: true },
   { path: '/ingen-skole', signedIn: true },
@@ -12,13 +14,18 @@ export const routes = [
   { path: '/s/$schoolSlug/innboks', signedIn: true },
   { path: '/s/$schoolSlug/meld-avvik', signedIn: true },
   { path: '/s/$schoolSlug/sak/$reference', signedIn: true },
+  { path: '/admin', admin: true },
+  { path: '/admin/skoler/ny', admin: true },
+  { path: '/admin/skoler/$schoolId', admin: true },
 ] as const
 
 export type AppRoute = (typeof routes)[number]
 
 export async function routeUrl(
   route: AppRoute,
-  leader: { readonly schools: readonly { readonly slug: string }[] },
+  leader: {
+    readonly schools: readonly { readonly id: string; readonly slug: string }[]
+  },
   caseFile: () => Promise<{
     readonly slug: string
     readonly reference: string
@@ -30,5 +37,7 @@ export async function routeUrl(
       .replace('$schoolSlug', slug)
       .replace('$reference', reference)
   }
-  return route.path.replace('$schoolSlug', leader.schools[0]?.slug ?? '')
+  return route.path
+    .replace('$schoolSlug', leader.schools[0]?.slug ?? '')
+    .replace('$schoolId', leader.schools[0]?.id ?? '')
 }

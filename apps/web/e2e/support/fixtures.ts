@@ -6,6 +6,8 @@ import {
   test as base,
   expect,
   type Page,
+  type PlaywrightWorkerArgs,
+  type WorkerInfo,
 } from '@playwright/test'
 import { type E2eAccount, type E2eData, type E2eSchool, e2eData } from './db'
 
@@ -25,6 +27,8 @@ export type Leader = E2eAccount & {
   readonly schools: readonly E2eSchool[]
   readonly storageState: string
 }
+
+export type Admin = E2eAccount & { readonly storageState: string }
 
 // A case the worker's faglig leder reported, in a school of its own, so the shared leader's
 // inbox stays empty for the other tests.
@@ -63,9 +67,33 @@ export async function signedInContext(
   return { context, page }
 }
 
+// Signs in through the API once and saves the session for browser contexts to reuse.
+async function storedSession(
+  playwright: PlaywrightWorkerArgs['playwright'],
+  workerInfo: WorkerInfo,
+  account: E2eAccount,
+  name: string,
+): Promise<string> {
+  const baseURL = workerInfo.project.use.baseURL ?? ''
+  const api = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { 'x-forwarded-for': freshIp(), origin: baseURL },
+  })
+  const answer = await api.post('/api/auth/sign-in/email', {
+    data: { email: account.email, password: account.password },
+  })
+  expect(answer.status(), `${name} sign in`).toBe(200)
+  const dir = join(workerInfo.project.outputDir, '.auth')
+  mkdirSync(dir, { recursive: true })
+  const storageState = join(dir, `${name}-${workerInfo.workerIndex}.json`)
+  await api.storageState({ path: storageState })
+  await api.dispose()
+  return storageState
+}
+
 export const test = base.extend<
   { data: E2eData },
-  { leader: Leader; caseFile: () => Promise<CaseFile> }
+  { leader: Leader; admin: Admin; caseFile: () => Promise<CaseFile> }
 >({
   // Each test's own browser context comes from its own IP.
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this pattern
@@ -96,21 +124,31 @@ export const test = base.extend<
         userId: account.userId,
         role: 'teacher',
       })
-      const baseURL = workerInfo.project.use.baseURL ?? ''
-      const api = await playwright.request.newContext({
-        baseURL,
-        extraHTTPHeaders: { 'x-forwarded-for': freshIp(), origin: baseURL },
-      })
-      const answer = await api.post('/api/auth/sign-in/email', {
-        data: { email: account.email, password: account.password },
-      })
-      expect(answer.status(), 'leader sign in').toBe(200)
-      const dir = join(workerInfo.project.outputDir, '.auth')
-      mkdirSync(dir, { recursive: true })
-      const storageState = join(dir, `leader-${workerInfo.workerIndex}.json`)
-      await api.storageState({ path: storageState })
-      await api.dispose()
+      const storageState = await storedSession(
+        playwright,
+        workerInfo,
+        account,
+        'leader',
+      )
       await use({ ...account, schools: [first, second], storageState })
+      await data.cleanup()
+    },
+    { scope: 'worker' },
+  ],
+
+  // One system admin per worker with no school, signed in once (spec 0008).
+  admin: [
+    async ({ playwright }, use, workerInfo) => {
+      const data = e2eData()
+      const account = await data.account()
+      await data.systemAdmin(account.userId)
+      const storageState = await storedSession(
+        playwright,
+        workerInfo,
+        account,
+        'admin',
+      )
+      await use({ ...account, storageState })
       await data.cleanup()
     },
     { scope: 'worker' },

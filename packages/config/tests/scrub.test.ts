@@ -11,6 +11,11 @@ describe('scrubTokens (spec 0006)', () => {
     ['/x?a=1&token=abc&b=2', '/x?a=1&token=[redacted]&b=2'],
     ['/x?TOKEN=abc#top', '/x?TOKEN=[redacted]#top'],
     ['/x?mytoken=abc', '/x?mytoken=abc'],
+    [
+      'https://app.no/invitasjon#t=AbC_d-1',
+      'https://app.no/invitasjon#t=[redacted]',
+    ],
+    ['/x#top', '/x#top'],
     ['no url here', 'no url here'],
   ])('turns %s into %s', (input, output) => {
     expect(scrubTokens(input)).toBe(output)
