@@ -22,9 +22,12 @@ import {
 export function SignInPage({
   til,
   melding,
+  email = '',
 }: {
   readonly til: string | undefined
   readonly melding: string | undefined
+  // Filled in after an invite accept whose own sign in failed (spec 0008, AC-11).
+  readonly email?: string
 }) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
@@ -39,7 +42,7 @@ export function SignInPage({
   )
 
   const form = useForm({
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email, password: '' },
     validators: { onSubmit: schema },
     onSubmit: async ({ value }) => {
       setFailure(undefined)

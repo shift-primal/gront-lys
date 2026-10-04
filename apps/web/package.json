@@ -12,7 +12,8 @@
     "start": "node .output/server/index.mjs",
     "typecheck": "tsr generate && tsc --noEmit",
     "e2e": "playwright test",
-    "auth:set-password": "node --import tsx scripts/set-password.ts"
+    "auth:set-password": "node --import tsx scripts/set-password.ts",
+    "admin:create": "node --import tsx scripts/admin-create.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.8.0",

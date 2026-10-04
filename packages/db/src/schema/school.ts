@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import {
   char,
   check,
+  date,
   pgPolicy,
   pgTable,
   text,
@@ -35,6 +36,10 @@ export const school = pgTable(
       .notNull()
       .default('active'),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    // The data processing agreement (GDPR art. 28, spec 0008): all three or none.
+    dpaSignedOn: date('dpa_signed_on'),
+    dpaVersion: text('dpa_version'),
+    dpaSignedBy: text('dpa_signed_by'),
     ...standardColumns(),
   },
   () => [
@@ -49,6 +54,14 @@ export const school = pgTable(
     check(
       'school_closed_at_matches_status',
       sql`(closed_at is not null) = (status = 'closed')`,
+    ),
+    check(
+      'school_dpa_complete',
+      sql`(dpa_signed_on is null) = (dpa_version is null) and (dpa_signed_on is null) = (dpa_signed_by is null)`,
+    ),
+    check(
+      'school_dpa_lengths',
+      sql`length(dpa_version) between 1 and 40 and length(dpa_signed_by) between 1 and 120`,
     ),
     // With no school set, an account sees only the schools where it is an active member.
     pgPolicy('school_app_select', {

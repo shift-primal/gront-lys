@@ -36,6 +36,7 @@ for (const route of routes) {
         browser,
         baseURL,
         leader,
+        admin,
         caseFile,
       }) => {
         const context = await browser.newContext({
@@ -44,6 +45,7 @@ for (const route of routes) {
           colorScheme: mode.device,
           viewport: { width: viewport.width, height: viewport.height },
           ...('signedIn' in route ? { storageState: leader.storageState } : {}),
+          ...('admin' in route ? { storageState: admin.storageState } : {}),
         })
         if (mode.cookie) {
           await context.addCookies([

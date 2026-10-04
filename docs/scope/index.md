@@ -31,7 +31,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 7 | [Sign in and sessions](access.md) | Slice 1 | done |
 | 8 | [Core loop: first case through the inbox](inbox.md) | Slice 1 | done |
 | 9 | [Transactional email](access.md) | Slice 2 | planned |
-| 10 | [School provisioning](access.md) | Slice 2 | planned |
+| 10 | [School provisioning](access.md) | Slice 2 | in-progress |
 | 11 | [Teacher and office accounts](access.md) | Slice 2 | planned |
 | 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | planned |
 | 13 | [Audit log](access.md) | Slice 2 | planned |
@@ -75,7 +75,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 ## Epics
 
 - [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets. 7 done.
-- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 1 done, 7 planned.
+- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 1 done, 1 in progress, 6 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup. 7 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 7 planned.
@@ -109,7 +109,8 @@ Kept so the plan stays honest. Enroll one with `/scope <feature>` when it is tim
 - **Time limited read access for inspectors** (F-091) · needs a decision · GA
 - **Support session for the system admin**: you enter a school to help, and it shows in its audit log · needs a decision · GA
 - **Billing and plans**: subscriptions once schools sign up on their own · needs a decision · GA
-- **Purge closed schools** (from spec 0002): a worker job that deletes a closed school's data, never before 31 December five years after `closed_at` (tof § 5-5 (4), § 5-6 (4)) and later if #13 or #33 set longer; clears `last_school_id` first; deletes the case tables before `member`, in the order `case_event`, `case_section`, `case_person`, `case_file`, `case_counter` (spec 0003), with an integration test on a school that holds cases
+- **Purge closed schools** (from spec 0002): a worker job that deletes a closed school's data, never before 31 December five years after `closed_at` (tof § 5-5 (4), § 5-6 (4)) and later if #13 or #33 set longer; clears `last_school_id` first; deletes the case tables before `member`, in the order `case_event`, `case_section`, `case_person`, `case_file`, `case_counter` (spec 0003), and `member_invite` before `member` (spec 0008), with an integration test on a school that holds cases
+- **Clean up withdrawn invites** (from spec 0008): an owner job that deletes the unused account (no password, no other member) and the `no_login` leader row a withdrawn first invite leaves behind, after a grace period
 - **Owner role** (from spec 0002): an owner or daglig leder way in (tof § 5-3 (9), § 5-11 (5)); revisit before the first school closes, since it is the only way in to a closed school with no faglig leder
 
 ### Known limits

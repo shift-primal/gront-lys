@@ -1,8 +1,12 @@
-// Reset tokens and other `token` query values never reach a log line or Sentry (spec 0006).
+// Reset tokens and other `token` query values never reach a log line or Sentry (spec 0006),
+// nor does an invite link's `#t=` fragment (spec 0008), should a URL with it ever be recorded.
 const tokenParam = /([?&]token=)[^&#\s"']*/gi
+const inviteFragment = /(#t=)[^&\s"']*/g
 
 export function scrubTokens(text: string): string {
-  return text.replace(tokenParam, '$1[redacted]')
+  return text
+    .replace(tokenParam, '$1[redacted]')
+    .replace(inviteFragment, '$1[redacted]')
 }
 
 // Every string in a plain object or array, scrubbed; anything else is left as it is.

@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, redirect, useLocation } from '@tanstack/react-router'
 import { z } from 'zod'
 import { accountLanding } from '#/features/account/landing'
 import { landingHref, returnPath } from '#/features/auth/guard'
@@ -24,9 +24,10 @@ export const Route = createFileRoute('/logg-inn')({
 
 function SignIn() {
   const { til, melding } = Route.useSearch()
+  const email = useLocation({ select: (l) => l.state.inviteEmail })
   return (
     <PageFrame>
-      <SignInPage til={returnPath(til)} melding={melding} />
+      <SignInPage til={returnPath(til)} melding={melding} email={email} />
     </PageFrame>
   )
 }

@@ -10,9 +10,10 @@ import {
 } from '../../src/auth/values.ts'
 
 describe('auth values (spec 0006)', () => {
-  it('records exactly the seven account event kinds (AC-11)', () => {
+  it('records exactly the eight account event kinds (AC-11, spec 0008 AC-11)', () => {
     expect([...accountEventKinds].sort()).toEqual(
       [
+        'invite_accepted',
         'password_set',
         'reset_done',
         'reset_requested',

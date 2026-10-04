@@ -66,8 +66,10 @@ try {
     await client.query('begin')
     const school = (slug: string, name: string, org: string, status: string) =>
       id(
-        `insert into school (slug, display_name, org_number, status, closed_at)
-         values ($1, $2, $3, $4, case when $4 = 'closed' then now() end) returning id`,
+        `insert into school (slug, display_name, org_number, status, closed_at,
+           dpa_signed_on, dpa_version, dpa_signed_by)
+         values ($1, $2, $3, $4, case when $4 = 'closed' then now() end,
+           date '2026-09-01', 'dev', 'Dev Utvikler') returning id`,
         [slug, name, org, status],
       )
     const nord = await school(

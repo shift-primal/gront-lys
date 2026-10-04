@@ -1,0 +1,30 @@
+# Verify: School provisioning · spec 0008 · updated 2026-10-04
+_Steps derived from spec 0008 acceptance criteria and its value sourcing table. `/check verify` runs these; `/test` locks the durable ones. Milestone 1 steps are listed now; later milestones add theirs._
+
+Run web against a migrated database: `pnpm dev`. Make an admin first: `pnpm admin:create <email>`.
+
+## Milestone 1: create, invite, accept as a new account
+
+### Commands
+- [x] `pnpm admin:create <new email>` asks for a name and a password (no echo) → "Account created and made a system admin."; the account has `email_verified` false, a `system_admin` row, `account_event` `password_set` and `platform_event` `admin_created` → AC-1
+- [x] The same command again → "That account is already a system admin. Nothing changed." and exit code 1 → AC-1
+- [x] `pnpm vitest run apps/web/tests/features/access/server-fn-guard.test.ts` → passes, accepting the school, account, platform and invite pairs only → AC-3
+
+### UI / manual
+- [x] Signed out, open `/admin` → status 404, "Fant ikke siden", no redirect to `/logg-inn` → AC-2
+- [x] Signed in as a faglig leder, open `/admin` → status 404, the same page → AC-2
+- [x] As the admin, `/admin` lists each school with address, org number, status, the agreement date or "Mangler", and the leader state ("Invitert", the email, "utløper <date>" in Oslo time) → AC-4
+- [x] At 390px the list stacks into one card per school with no sideways scroll → AC-4, AC-17
+- [x] `/admin/skoler/ny`: typing "Ærlige Øvre Ås" suggests `aerlige-ovre-as`; once you edit the address it stays as you typed it → AC-5, value: suggested slug
+- [x] Org number `123456789` → "Ugyldig organisasjonsnummer"; address `Ab` → "Adressen kan bare ha små bokstaver, tall og bindestrek, 3 til 48 tegn"; a taken address → "Adressen er allerede i bruk" → AC-5
+- [x] An org number another school has → "En annen skole har samme organisasjonsnummer" before the school is created; creating still works and lands on its admin page → AC-5
+- [x] Creating records one `platform_event` `school_created` → AC-5, AC-15
+- [x] With no agreement, inviting → "Registrer databehandleravtalen først"; the form shows the Statens vegvesen notice → AC-7
+- [x] Agreement dated after today → "Datoen kan ikke være etter i dag"; a valid one → "Signert <date> av <name>, versjon <v>" and `platform_event` `dpa_recorded` → AC-6, AC-15
+- [x] Invite with a mixed case email → the link `<BETTER_AUTH_URL>/invitasjon#t=<43 characters>` shows once with "Kopier lenken nå. Den vises bare denne ene gangen."; after a reload it is gone; the account has the lower cased email, the name "Kari Nordmann", `email_verified` false; `platform_event` `leader_invited` → AC-8, AC-15
+- [x] Open the link in a fresh browser → `Referrer-Policy: no-referrer`, `Cache-Control: no-store`; the fragment leaves the address bar; the token waits in `sessionStorage` `gl_invite`; the page shows the school name and the email read only → AC-10, AC-11
+- [x] A short password is refused; a good one → signed in (session cookie) and lands on `/s/<slug>`; the member is `active`; `account_event` has `invite_accepted`, `password_set` and `sign_in`; `gl_invite` is cleared → AC-11
+- [x] The used link → "Lenken er ikke gyldig lenger. Be den som inviterte deg om en ny."; an expired link → "Invitasjonen er utløpt. Be den som inviterte deg om en ny lenke."; both clear `gl_invite` and show no school or email → AC-10
+- [x] Eleven page loads of `/invitasjon` from one IP within a minute → the eleventh shows "For mange forsøk. Prøv igjen om 1 minutt."; each load makes one server call → AC-10
+- [x] With the sign in refused (the email's throttle full), accepting still makes the member `active` and goes to `/logg-inn?melding=passord-satt` with "Passordet er satt. Logg inn for å fortsette." and the email filled in → AC-11
+- [x] Every new page passes axe at 390px and 1280px in light and dark → AC-17

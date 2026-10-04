@@ -20,6 +20,7 @@
     "db:ping": "varlock run -- pnpm --filter @gront-lys/db db:ping",
     "db:rotate": "bash scripts/rotate-db-passwords.sh",
     "auth:set-password": "bash scripts/set-password.sh",
+    "admin:create": "bash scripts/admin-create.sh",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",

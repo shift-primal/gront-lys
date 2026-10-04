@@ -18,9 +18,12 @@ export function signInFailureMessage(answer: Failure): string {
   return m.sign_in_error()
 }
 
-// Only the one known value maps to a notice; anything else shows nothing (spec 0006).
+// Only the known values map to a notice; anything else shows nothing (spec 0006, spec 0008
+// AC-11).
 export function signInNotice(melding: string | undefined): string | undefined {
-  return melding === 'passord-endret' ? m.sign_in_password_changed() : undefined
+  if (melding === 'passord-endret') return m.sign_in_password_changed()
+  if (melding === 'passord-satt') return m.sign_in_password_set()
+  return undefined
 }
 
 export function emailSchema() {

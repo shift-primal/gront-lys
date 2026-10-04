@@ -27,11 +27,21 @@ Reliable outgoing email for invitations, password resets, and later notification
 **Done when:** the app can send a templated bokmål email, bounces and failures are visible, and no email body carries student or health data.
 - [ ] Design it (spec): `/architect transactional email`
 
-### 10. School provisioning · needs a decision · GA
+### 10. School provisioning · in-progress · GA
 A small system admin area where you create a school and invite its first faglig leder. Keeps the system admin role fully apart from school roles.
 **Done when:** you can create a school with its legal details and invite the first faglig leder, who sets a password and lands in an empty school; no school user can reach the admin area.
 **Carried in from #7:** production holds no accounts yet (`db:seed` refuses it and `auth:set-password` only sets a password on an existing account), so the spec must decide how your own system admin account gets into production, and how the first invite reaches someone while `EMAIL_TRANSPORT=disabled` (before #9). Once you can sign in on production, run the two live checks owed in [spec 0006's verify.md](../specs/0006-sign-in-sessions/verify.md): a breached password refused, and Traefik replacing a spoofed `x-forwarded-for`.
-- [ ] Design it (spec): `/architect school provisioning`
+spec [0008](../specs/0008-school-provisioning/index.md)
+- [x] Design it (spec): `/architect school provisioning`
+- [ ] Build it: `/develop school provisioning`
+  - [x] Thin thread: core rules, migration 0016, `admin:create`, the platform handler and 404, the admin list, create and invite pages, accepting as a new account (AC-1 to AC-8, AC-10, AC-11)
+  - [ ] The rest of the invite: existing account through sign in, resend, withdraw and re invite, old link cleanup, concurrency (AC-8, AC-9, AC-12, AC-13)
+  - [ ] Running schools: rename, agreement correction, pause, resume, close, admin landing and menu link, an event for every write (AC-6, AC-14, AC-15, AC-16)
+  - [ ] Prove it: Playwright and axe over every new page, the production runbook (AC-1, AC-11, AC-17)
+- [ ] Verify it: `/check verify school provisioning`
+- [ ] Test it: `/test school provisioning`
+- [ ] Review it (fresh model): `/check review school provisioning`
+- [ ] Document it: `/document school provisioning`
 
 ### 11. Teacher and office accounts
 The faglig leder adds, deactivates, and reactivates teachers and office staff (F-068, F-073), resends invitations, and resets a person's password or two factor.

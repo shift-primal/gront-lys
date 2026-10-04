@@ -1,4 +1,9 @@
 export {
+  type AdminAccount,
+  createSystemAdmin,
+  findAdminAccount,
+} from './admin.ts'
+export {
   type AccountEventInput,
   type AccountSession,
   type AuthCleanupCounts,
@@ -40,6 +45,14 @@ export {
 export { type ConstraintError, mapConstraintError } from './errors.ts'
 export { countInboxCases, listInboxCases } from './inbox.ts'
 export {
+  acceptInvite,
+  findInviteByToken,
+  type InviteLookup,
+  type InviteView,
+  readInviteView,
+  withInvite,
+} from './invite.ts'
+export {
   deleteFailedEmailJobs,
   emailTemplates,
   queueSendEmail,
@@ -57,6 +70,21 @@ export {
   memberStatus,
 } from './people.ts'
 export { createPlatformDb, listSchoolIds } from './platform.ts'
+export {
+  type AdminSchool,
+  adminPageSize,
+  type CreateSchoolError,
+  countSchoolsWithOrgNumber,
+  createSchool,
+  type InviteLeaderError,
+  inviteLeader,
+  isSystemAdmin,
+  listSchoolsForAdmin,
+  type RecordDpaError,
+  readSchoolForAdmin,
+  recordDpa,
+  recordPlatformEvent,
+} from './provisioning.ts'
 export {
   accessActor,
   listMySchools,

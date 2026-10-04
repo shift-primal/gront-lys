@@ -25,6 +25,8 @@ const caseTables = [
   'case_file',
   'case_counter',
   'deputy_area_assignment',
+  // Invite links before members (spec 0008's purge order).
+  'member_invite',
 ] as const
 type Role = 'faglig_leder' | 'deputy_lead' | 'teacher' | 'office'
 
@@ -47,8 +49,10 @@ export function e2eData() {
       const slug = `e2e-${run}-${++n}`
       const name = `E2E skole ${run} ${n}`
       const row = await one<{ id: string }>(
-        `insert into school (slug, display_name, org_number, status, closed_at)
-         values ($1, $2, '910000004', $3, case when $3 = 'closed' then now() end)
+        `insert into school (slug, display_name, org_number, status, closed_at,
+           dpa_signed_on, dpa_version, dpa_signed_by)
+         values ($1, $2, '910000004', $3, case when $3 = 'closed' then now() end,
+           date '2026-09-01', 'e2e', 'E2E Testesen')
          returning id`,
         [slug, name, status],
       )
@@ -85,6 +89,26 @@ export function e2eData() {
       )
     },
 
+    // A school or account the app made during the test, removed with the rest.
+    adoptSchool(id: string): void {
+      schools.push(id)
+    },
+
+    async adoptUserByEmail(email: string): Promise<void> {
+      const { rows } = await pool.query<{ id: string }>(
+        'select id from "user" where email = $1',
+        [email],
+      )
+      for (const row of rows) users.push(row.id)
+    },
+
+    // A global marker on the account (spec 0008); only the owner writes it.
+    async systemAdmin(userId: string): Promise<void> {
+      await pool.query('insert into system_admin (user_id) values ($1)', [
+        userId,
+      ])
+    },
+
     async sessionCount(userId: string): Promise<number> {
       const row = await one<{ n: number }>(
         'select count(*)::int as n from session where user_id = $1',
@@ -108,6 +132,9 @@ export function e2eData() {
           [users],
         )
         await pool.query('delete from member where user_id = any ($1)', [users])
+        await pool.query('delete from system_admin where user_id = any ($1)', [
+          users,
+        ])
         await pool.query('delete from "user" where id = any ($1)', [users])
       }
       if (schools.length > 0) {

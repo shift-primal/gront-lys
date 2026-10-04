@@ -2,6 +2,7 @@ import { createHmac, hkdfSync } from 'node:crypto'
 import { throttleKeyPrefixes } from '@gront-lys/core/auth'
 import { describe, expect, it } from 'vitest'
 import {
+  inviteThrottleKey,
   normaliseEmail,
   throttleHasher,
 } from '../../../src/features/auth/throttle-keys.ts'
@@ -94,5 +95,37 @@ describe('throttleHasher (spec 0006, value sourcing: throttle keys)', () => {
       email: `signin-email:${hmac('ola@example.no')}`,
       reset_email: `reset-email:${hmac('ola@example.no')}`,
     })
+  })
+})
+
+describe('inviteThrottleKey (spec 0008, AC-10)', () => {
+  const keyFor = inviteThrottleKey(secret)
+
+  it('keys an IP with HMAC under its own HKDF info, never holding the IP itself', () => {
+    const key = Buffer.from(
+      hkdfSync('sha256', secret, '', 'invite-throttle', 32),
+    )
+    const expected = createHmac('sha256', key)
+      .update('203.0.113.7')
+      .digest('base64url')
+
+    const made = keyFor('203.0.113.7')
+
+    expect(made).toBe(`${throttleKeyPrefixes.invite_ip}${expected}`)
+    expect(made).not.toContain('203.0.113.7')
+  })
+
+  it('gives each IP its own key, and an unknown IP one shared key', () => {
+    expect(keyFor('203.0.113.7')).not.toBe(keyFor('203.0.113.8'))
+    expect(keyFor(undefined)).toBe(keyFor(undefined))
+    expect(keyFor(undefined)).toBe(keyFor('unknown'))
+  })
+
+  it('differs from the sign in keys and between secrets', () => {
+    const other = inviteThrottleKey(
+      'another-secret-that-is-also-32-characters-plus',
+    )
+    expect(other('203.0.113.7')).not.toBe(keyFor('203.0.113.7'))
+    expect(keyFor('203.0.113.7').startsWith('invite:')).toBe(true)
   })
 })

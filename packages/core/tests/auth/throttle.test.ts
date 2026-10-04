@@ -80,3 +80,20 @@ describe('retryMinutes', () => {
     expect(retryMinutes(seconds)).toBe(minutes)
   })
 })
+
+describe('the invite page throttle (spec 0008, AC-10)', () => {
+  it('allows 10 calls a minute per IP, then refuses until the minute is over', () => {
+    const start = 1_000_000
+    expect(
+      throttleVerdict('invite_ip', { count: 10, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'invite_ip',
+        { count: 11, windowStart: start },
+        start + 15_000,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 45, first: true })
+    expect(windowIsOver('invite_ip', start, start + 60_000)).toBe(true)
+  })
+})

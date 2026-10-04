@@ -33,4 +33,9 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof getRouter>
   }
+  // In memory history only, never in a URL: the invite page fills in the sign in email when
+  // its own sign in failed (spec 0008, AC-11).
+  interface HistoryState {
+    inviteEmail?: string
+  }
 }
