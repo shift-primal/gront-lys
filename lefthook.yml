@@ -5,5 +5,9 @@ pre-commit:
       run: pnpm exec biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
       stage_fixed: true
 
+    - name: shadcn-lint
+      glob: '*.{js,mjs,cjs,ts,tsx,jsx}'
+      run: pnpm exec oxlint {staged_files}
+
     - name: typecheck
       run: pnpm typecheck

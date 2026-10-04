@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": ["@shadcn/lint"],
+  "categories": {
+    "correctness": "off"
+  },
+  "settings": {
+    "shadcn": {
+      "ui": "@gront-lys/ui",
+      "note": "Build UI to design.md; token values live in packages/ui/src/styles/tokens.css."
+    }
+  },
+  "ignorePatterns": [
+    "**/routeTree.gen.ts",
+    ".claude/**",
+    "docs/design/handoff/**"
+  ],
+  "rules": {}
+}
