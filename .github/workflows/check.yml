@@ -28,6 +28,7 @@ jobs:
       actions: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      runner: ${{ steps.runner.outputs.runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,11 +53,28 @@ jobs:
           else
             echo code=true >> "$GITHUB_OUTPUT"
           fi
+      # `check` and `e2e` run on the self hosted runner when it is online, since it sits much closer
+      # to the Neon test branch in Frankfurt, and on GitHub's runner otherwise. A queued job never
+      # falls back by itself, so this asks first; any failure picks GitHub (docs/runbooks/ci-runner.md).
+      - id: runner
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+        run: |
+          online="$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" \
+            --jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "kasper-pc"))] | length' \
+            2>/dev/null || echo 0)"
+          if [ "$online" -gt 0 ] 2>/dev/null; then
+            echo "The self hosted runner is online; check and e2e run there"
+            echo 'runner=["self-hosted","kasper-pc"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "No self hosted runner online; check and e2e run on GitHub"
+            echo 'runner="ubuntu-latest"' >> "$GITHUB_OUTPUT"
+          fi
 
   check:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(needs.changes.outputs.runner) }}
     # Every job that touches the one Neon test branch waits its turn: an e2e run's worker would
     # otherwise take the send_email jobs another run's integration tests are checking.
     concurrency:
@@ -86,19 +104,22 @@ jobs:
   # Playwright with axe against the real app (spec 0005, AC-13). Needs the test branch migrated by `check`.
   # Skipped while a PR is a draft; marking it ready for review runs it.
   e2e:
-    needs: check
+    needs: [changes, check]
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(needs.changes.outputs.runner) }}
     concurrency:
       group: neon-test-branch
       cancel-in-progress: false
     env:
       APP_ENV: local
-      APP_URL: http://localhost:3000
+      # Not 3000 and 3100, so a dev server on the self hosted machine can keep running.
+      E2E_PORT: '3200'
+      E2E_PROD_PORT: '3300'
+      APP_URL: http://localhost:3200
       DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
       DATABASE_URL_PLATFORM: ${{ secrets.TEST_DATABASE_URL_PLATFORM }}
       DATABASE_URL_UNPOOLED: ${{ secrets.TEST_DATABASE_URL_UNPOOLED }}
-      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_URL: http://localhost:3200
       # The worker writes the reset email here, and auth.spec.ts reads it (spec 0006).
       EMAIL_TRANSPORT: outbox
       E2E_PROD: '1'
@@ -114,12 +135,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm i18n:compile
       - run: pnpm --filter web build
+      # The self hosted runner keeps its browser between runs, and cannot install system packages.
       - name: Cache Playwright browsers
+        if: runner.environment == 'github-hosted'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - run: pnpm --filter web e2e
       - uses: actions/upload-artifact@v4
         if: failure()
