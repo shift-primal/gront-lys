@@ -20,6 +20,7 @@ import type { Db } from './client.ts'
 import {
   accountEvent,
   authCredential,
+  memberInvite,
   rateLimit,
   session,
   user,
@@ -195,13 +196,16 @@ export type AuthCleanupCounts = {
   readonly rateLimits: number
   readonly eventsCleared: number
   readonly eventsDeleted: number
+  readonly invitesCleared: number
 }
 
 const day = 24 * 60 * 60 * 1000
 
 // The daily `auth_cleanup` (spec 0006, AC-12), measured from `now` at job start. Sessions,
 // reset tokens and rate limit rows go on the app connection; `account_event` is the platform
-// role's, which alone may clear IP and browser and delete old rows. A second run finds nothing.
+// role's, which alone may clear IP and browser and delete old rows. Invite links that expired
+// more than 30 days ago lose their hash and expiry on the platform role too (spec 0008); the
+// row and its email stay for a re invite. A second run finds nothing.
 export async function cleanupAuth(input: {
   readonly app: Db
   readonly platform: Db
@@ -237,12 +241,20 @@ export async function cleanupAuth(input: {
     .delete(accountEvent)
     .where(lt(accountEvent.at, sql`${now}::timestamptz - interval '5 years'`))
     .returning({ id: accountEvent.id })
+  const invites = await platform
+    .update(memberInvite)
+    .set({ tokenHash: null, expiresAt: null })
+    .where(
+      lt(memberInvite.expiresAt, sql`${now}::timestamptz - interval '30 days'`),
+    )
+    .returning({ id: memberInvite.id })
   return {
     sessions: sessions.length,
     verifications: verifications.length,
     rateLimits: rateLimits.length,
     eventsCleared: cleared.length,
     eventsDeleted: deleted.length,
+    invitesCleared: invites.length,
   }
 }
 

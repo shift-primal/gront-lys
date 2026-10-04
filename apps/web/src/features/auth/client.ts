@@ -55,8 +55,9 @@ export function resetPassword(input: {
   return post('/reset-password', input)
 }
 
-// Deletes the session on the server, then a full load of /logg-inn drops every cached page.
-export async function signOut(): Promise<void> {
+// Deletes the session on the server, then a full load of /logg-inn (or `to`, a fixed path of
+// ours) drops every cached page.
+export async function signOut(to = '/logg-inn'): Promise<void> {
   await post('/sign-out', {})
-  window.location.assign('/logg-inn')
+  window.location.assign(to)
 }

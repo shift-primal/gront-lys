@@ -79,11 +79,14 @@ export {
   type InviteLeaderError,
   inviteLeader,
   isSystemAdmin,
+  type LeaderLinkError,
   listSchoolsForAdmin,
   type RecordDpaError,
   readSchoolForAdmin,
   recordDpa,
   recordPlatformEvent,
+  resendLeaderInvite,
+  withdrawLeaderInvite,
 } from './provisioning.ts'
 export {
   accessActor,

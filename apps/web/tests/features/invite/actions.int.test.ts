@@ -17,6 +17,7 @@ import {
 import type { BreachAnswer } from '../../../src/features/auth/breach.ts'
 import { inviteThrottleKey } from '../../../src/features/auth/throttle-keys.ts'
 import {
+  acceptSignedInAction,
   acceptWithPasswordAction,
   readInviteAction,
 } from '../../../src/features/invite/actions.ts'
@@ -25,8 +26,8 @@ import {
   newInviteToken,
 } from '../../../src/features/invite/token.ts'
 
-// Spec 0008, AC-10, AC-11, AC-13: the invite pair (throttle, lookup, invalid and expired) and
-// the accept of a new account, against the real database.
+// Spec 0008, AC-10 to AC-13: the invite pair (throttle, lookup, invalid and expired), the accept
+// of a new account, and the signed in accept of an existing one, against the real database.
 describe.skipIf(!testEnv)('the invite page actions', () => {
   let dbs: TestDbs
   let fx: Fixture
@@ -67,10 +68,11 @@ describe.skipIf(!testEnv)('the invite page actions', () => {
 
   // A school with its agreement and a waiting invite for a new account, made the way the admin
   // area makes it.
-  async function invited(options: { expiresAt?: Date } = {}) {
+  async function invited(options: { expiresAt?: Date; email?: string } = {}) {
     const school = await fx.school()
     const token = newInviteToken()
-    const email = `ny-${crypto.randomUUID().slice(0, 8)}@example.no`
+    const email =
+      options.email ?? `ny-${crypto.randomUUID().slice(0, 8)}@example.no`
     const result = await dbs.platform.db.transaction((tx) =>
       inviteLeader(tx, {
         actorUserId: crypto.randomUUID(),
@@ -260,6 +262,61 @@ describe.skipIf(!testEnv)('the invite page actions', () => {
     expect(result).toEqual({
       ok: true,
       value: { slug: link.school.slug, signedIn: false },
+    })
+  })
+
+  describe('an account that already has a password (AC-12)', () => {
+    const session = (userId: string): SignedIn => ({
+      userId,
+      sessionId: crypto.randomUUID(),
+    })
+    const acceptSignedIn = (token: string, d: InviteDeps) =>
+      runInviteAction(d, { data: { token }, handler: acceptSignedInAction })
+
+    it('asks to sign in, then accepts as that account without touching the password', async () => {
+      const account = await fx.account()
+      const link = await invited({ email: account.email })
+      const before = await dbs.owner.query<{ password: string }>(
+        'select password from auth_credential where user_id = $1',
+        [account.id],
+      )
+      const view = await read(link.token)
+      expect(view.ok && view.value.needsPassword).toBe(false)
+
+      expect(await acceptSignedIn(link.token, deps())).toEqual({
+        ok: false,
+        error: 'other_account',
+      })
+      expect(
+        await acceptSignedIn(link.token, deps(session(crypto.randomUUID()))),
+      ).toEqual({ ok: false, error: 'other_account' })
+      // A refused accept left the link working.
+      expect(
+        await acceptSignedIn(link.token, deps(session(account.id))),
+      ).toEqual({ ok: true, value: { slug: link.school.slug } })
+
+      const after = await dbs.owner.query<{ password: string }>(
+        'select password from auth_credential where user_id = $1',
+        [account.id],
+      )
+      expect(after.rows).toEqual(before.rows)
+      const member = await dbs.owner.query<{ status: string }>(
+        'select status from member where user_id = $1 and school_id = $2',
+        [account.id, link.school.id],
+      )
+      expect(member.rows[0]?.status).toBe('active')
+      expect(
+        await acceptSignedIn(link.token, deps(session(account.id))),
+      ).toEqual({ ok: false, error: 'invalid' })
+    })
+
+    it('never accepts a link meant for a new account this way', async () => {
+      const link = await invited()
+      expect(
+        await acceptSignedIn(link.token, deps(session(link.userId))),
+      ).toEqual({ ok: false, error: 'invalid' })
+      const view = await read(link.token)
+      expect(view.ok && view.value.needsPassword).toBe(true)
     })
   })
 })

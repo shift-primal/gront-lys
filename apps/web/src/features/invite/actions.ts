@@ -101,3 +101,35 @@ export async function acceptWithPasswordAction(
   const signedIn = await deps.signIn(accepted.value.email, data.password)
   return ok({ slug: accepted.value.slug, signedIn })
 }
+
+// AC-12: an account that already has a password accepts while signed in as itself. The password
+// is never touched; any other session accepts nothing.
+export async function acceptSignedInAction({
+  lookup,
+  session,
+  tokenHash,
+  facts,
+  now,
+  inTransaction,
+}: Ctx<{ token: string }>): Promise<
+  Result<{ readonly slug: string }, 'invalid' | 'other_account'>
+> {
+  if (!session || session.userId !== lookup.userId) {
+    return err('other_account')
+  }
+  return inTransaction(async (tx) => {
+    const view = await readInviteView(tx, {
+      schoolId: lookup.schoolId,
+      userId: lookup.userId,
+    })
+    if (!view || view.needsPassword) return err('invalid' as const)
+    return acceptInvite(tx, {
+      schoolId: lookup.schoolId,
+      userId: lookup.userId,
+      tokenHash,
+      now,
+      passwordHash: undefined,
+      facts,
+    })
+  })
+}

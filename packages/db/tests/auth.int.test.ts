@@ -301,6 +301,7 @@ describe.skipIf(!testEnv)('auth persistence (spec 0006)', () => {
         rateLimits: 0,
         eventsCleared: 0,
         eventsDeleted: 0,
+        invitesCleared: 0,
       })
     })
 

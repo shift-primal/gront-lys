@@ -18,6 +18,8 @@ import {
   inviteLeaderAction,
   listSchoolsAction,
   recordDpaAction,
+  resendLeaderInviteAction,
+  withdrawLeaderInviteAction,
 } from '../../../src/features/admin/actions.ts'
 import { inviteTokenHash } from '../../../src/features/invite/token.ts'
 
@@ -168,7 +170,10 @@ describe.skipIf(!testEnv)('the admin actions', () => {
     )
     expect(invited).toEqual({
       ok: true,
-      value: { link: `https://app.example.no/invitasjon#t=${'x'.repeat(43)}` },
+      value: {
+        link: `https://app.example.no/invitasjon#t=${'x'.repeat(43)}`,
+        keptOldName: false,
+      },
     })
     const { rows } = await dbs.owner.query<{
       token_hash: string
@@ -189,5 +194,96 @@ describe.skipIf(!testEnv)('the admin actions', () => {
     // A page past the end shows the last page (AC-4).
     const list = await run('school.list', { page: 100000 }, listSchoolsAction)
     expect(list.ok && list.value.page).toBe(list.ok && list.value.pageCount)
+  })
+
+  it('resends a new link once, withdraws, and re invites the same email on the same row (AC-8, AC-9)', async () => {
+    const school = await fx.school()
+    const email = `leder-${crypto.randomUUID().slice(0, 8)}@example.no`
+    const invite = {
+      schoolId: school.id,
+      givenName: 'Kari',
+      familyName: 'Nordmann',
+      email,
+    }
+    const tokens = ['a', 'b', 'c'].map((c) => c.repeat(43))
+    const withToken = (token: string) => ({
+      baseURL: 'https://app.example.no',
+      newToken: () => token,
+    })
+    const first = await run('leader.invite', invite, (ctx) =>
+      inviteLeaderAction(ctx, withToken(tokens[0] ?? '')),
+    )
+    expect(first.ok).toBe(true)
+    const loaded = await run(
+      'school.list',
+      { schoolId: school.id },
+      getSchoolAction,
+    )
+    if (!loaded.ok || loaded.value.leader.kind !== 'invited') {
+      throw new Error('no waiting invite')
+    }
+    const memberId = loaded.value.leader.memberId
+    const { rows: users } = await dbs.owner.query<{ id: string }>(
+      'select id from "user" where email = $1',
+      [email],
+    )
+    for (const u of users) fx.adopt(u.id)
+
+    const resent = await run(
+      'leader.resend',
+      { schoolId: school.id, memberId },
+      (ctx) => resendLeaderInviteAction(ctx, withToken(tokens[1] ?? '')),
+    )
+    expect(resent).toEqual({
+      ok: true,
+      value: { link: `https://app.example.no/invitasjon#t=${tokens[1]}` },
+    })
+    const hash = async () =>
+      (
+        await dbs.owner.query<{ token_hash: string | null }>(
+          'select token_hash from member_invite where member_id = $1',
+          [memberId],
+        )
+      ).rows[0]?.token_hash
+    expect(await hash()).toBe(inviteTokenHash(tokens[1] ?? ''))
+
+    expect(
+      await run(
+        'leader.withdraw',
+        { schoolId: school.id, memberId },
+        withdrawLeaderInviteAction,
+      ),
+    ).toEqual({ ok: true, value: undefined })
+    expect(await hash()).toBeNull()
+    expect(
+      await run(
+        'leader.withdraw',
+        { schoolId: school.id, memberId },
+        withdrawLeaderInviteAction,
+      ),
+    ).toEqual({ ok: false, error: 'not_found' })
+
+    const again = await run(
+      'leader.invite',
+      { ...invite, givenName: 'Karianne' },
+      (ctx) => inviteLeaderAction(ctx, withToken(tokens[2] ?? '')),
+    )
+    expect(again).toEqual({
+      ok: true,
+      value: {
+        link: `https://app.example.no/invitasjon#t=${tokens[2]}`,
+        keptOldName: true,
+      },
+    })
+    const { rows } = await dbs.owner.query(
+      `select kind from platform_event where member_id = $1 order by created_at, kind`,
+      [memberId],
+    )
+    expect(rows.map((r) => r.kind)).toEqual([
+      'leader_invited',
+      'invite_resent',
+      'invite_withdrawn',
+      'leader_invited',
+    ])
   })
 })

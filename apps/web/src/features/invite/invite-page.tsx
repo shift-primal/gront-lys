@@ -10,9 +10,14 @@ import { useForm } from '@tanstack/react-form'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { z } from 'zod'
+import { signOut } from '#/features/auth/client'
 import { firstError } from '#/features/auth/messages'
 import type { InviteSummary } from './actions'
-import { acceptInviteWithPassword, readInvite } from './server'
+import {
+  acceptInviteSignedIn,
+  acceptInviteWithPassword,
+  readInvite,
+} from './server'
 import { forgetToken, takeToken } from './stored-token'
 
 type Phase =
@@ -57,13 +62,26 @@ function readOnce(token: string): Promise<ReadAnswer> {
   return inFlight.answer
 }
 
-// /invitasjon (spec 0008, AC-10, AC-11). The token comes from the fragment, which no server
+// /invitasjon (spec 0008, AC-10 to AC-12). The token comes from the fragment, which no server
 // ever sees, waits in this tab's sessionStorage, and travels in POST bodies only. Opening the
 // page reads the invite; only the button accepts it.
 export function InvitePage() {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
+  // Opening another link in this tab changes only the fragment, which reloads nothing; read the
+  // new token then too.
+  const [visit, setVisit] = useState(0)
 
   useEffect(() => {
+    const again = () => {
+      if (window.location.hash) setVisit((n) => n + 1)
+    }
+    window.addEventListener('hashchange', again)
+    return () => window.removeEventListener('hashchange', again)
+  }, [])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `visit` only triggers a new read.
+  useEffect(() => {
+    setPhase({ kind: 'loading' })
     const token = takeToken()
     if (!token) {
       setPhase(refusalPhase({ ok: false, error: 'invalid' }))
@@ -85,7 +103,7 @@ export function InvitePage() {
     return () => {
       live = false
     }
-  }, [])
+  }, [visit])
 
   if (phase.kind === 'loading') {
     return <PageHeader title={m.invite_title()} lead={m.invite_loading()} />
@@ -94,8 +112,33 @@ export function InvitePage() {
     return <PageHeader title={m.invite_title()} lead={phase.text} />
   }
   const { invite, token } = phase
-  if (!invite.needsPassword) {
+  if (invite.signedInAs === 'other') {
     return (
+      <>
+        <PageHeader
+          title={m.invite_welcome({ school: invite.schoolName })}
+          lead={m.invite_other_account()}
+        />
+        <div>
+          <Button
+            variant="secondary"
+            onClick={() => void signOut('/logg-inn?til=/invitasjon')}
+          >
+            {m.sign_out()}
+          </Button>
+        </div>
+      </>
+    )
+  }
+  if (!invite.needsPassword) {
+    // The token waits in sessionStorage while the person signs in (AC-12).
+    return invite.signedInAs === 'invitee' ? (
+      <AcceptSignedIn
+        invite={invite}
+        token={token}
+        onRefused={(answer) => setPhase(refusalPhase(answer))}
+      />
+    ) : (
       <>
         <PageHeader title={m.invite_welcome({ school: invite.schoolName })} />
         <p>
@@ -112,6 +155,63 @@ export function InvitePage() {
       token={token}
       onRefused={(answer) => setPhase(refusalPhase(answer))}
     />
+  )
+}
+
+// AC-12: signed in as the invited account, "Godta" accepts without touching the password.
+function AcceptSignedIn({
+  invite,
+  token,
+  onRefused,
+}: {
+  readonly invite: InviteSummary
+  readonly token: string
+  readonly onRefused: (answer: Refusal) => void
+}) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<string | undefined>()
+
+  async function accept() {
+    setBusy(true)
+    setFailure(undefined)
+    try {
+      const answer = await acceptInviteSignedIn({ data: { token } }).catch(
+        () => undefined,
+      )
+      if (!answer) {
+        setFailure(m.sign_in_error())
+        return
+      }
+      if (!answer.ok) {
+        if (answer.error === 'throttled') setFailure(m.invite_throttled())
+        else if (answer.error === 'other_account') {
+          setFailure(m.invite_other_account())
+        } else onRefused(answer)
+        return
+      }
+      forgetToken()
+      await router.navigate({ href: `/s/${answer.value.slug}`, replace: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={m.invite_welcome({ school: invite.schoolName })}
+        lead={m.invite_signed_in_lead()}
+      />
+      <div className="flex flex-col gap-4">
+        <div>
+          <Button disabled={busy} onClick={() => void accept()}>
+            {busy ? m.invite_accept_busy() : m.invite_accept()}
+          </Button>
+        </div>
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+      </div>
+    </>
   )
 }
 

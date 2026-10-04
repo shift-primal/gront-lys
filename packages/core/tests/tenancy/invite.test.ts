@@ -27,6 +27,7 @@ describe('inviteExpiresAt and inviteState (AC-8, AC-10)', () => {
 })
 
 const row = (r: Partial<LeaderRow>): LeaderRow => ({
+  memberId: 'm-1',
   status: 'invited',
   email: 'kari@example.no',
   inviteExpiresAt: later,
@@ -47,6 +48,7 @@ describe('leaderState (AC-4)', () => {
   it('shows a waiting invite with its expiry, or that the link expired', () => {
     expect(leaderState([row({})], 'active', now)).toEqual({
       kind: 'invited',
+      memberId: 'm-1',
       email: 'kari@example.no',
       expiry: { kind: 'until', at: later },
     })
@@ -54,6 +56,7 @@ describe('leaderState (AC-4)', () => {
       leaderState([row({ inviteExpiresAt: earlier })], 'suspended', now),
     ).toEqual({
       kind: 'invited',
+      memberId: 'm-1',
       email: 'kari@example.no',
       expiry: { kind: 'expired' },
     })
@@ -62,6 +65,7 @@ describe('leaderState (AC-4)', () => {
   it('shows no expiry for an invite in a closed school', () => {
     expect(leaderState([row({})], 'closed', now)).toEqual({
       kind: 'invited',
+      memberId: 'm-1',
       email: 'kari@example.no',
       expiry: { kind: 'none' },
     })

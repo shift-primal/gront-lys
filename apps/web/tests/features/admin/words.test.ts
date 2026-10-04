@@ -33,6 +33,7 @@ describe('leaderWords (AC-4)', () => {
   it('shows an invite with its expiry as an Oslo date, or that the link expired, or nothing when closed', () => {
     const until = leaderWords({
       kind: 'invited',
+      memberId: 'm-1',
       email: 'kari@example.no',
       // 23:30 UTC on the 10th is already the 11th in Oslo.
       expiry: { kind: 'until', at: new Date('2026-10-10T23:30:00Z') },
@@ -42,6 +43,7 @@ describe('leaderWords (AC-4)', () => {
     expect(
       leaderWords({
         kind: 'invited',
+        memberId: 'm-1',
         email: undefined,
         expiry: { kind: 'expired' },
       }).detail,
@@ -49,6 +51,7 @@ describe('leaderWords (AC-4)', () => {
     expect(
       leaderWords({
         kind: 'invited',
+        memberId: 'm-1',
         email: undefined,
         expiry: { kind: 'none' },
       }).detail,

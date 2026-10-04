@@ -14,6 +14,7 @@ const counts = {
   rateLimits: 4,
   eventsCleared: 3,
   eventsDeleted: 0,
+  invitesCleared: 2,
 }
 
 describe('auth_cleanup (spec 0006, AC-12)', () => {

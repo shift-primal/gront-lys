@@ -3,15 +3,19 @@ import { err, ok, type Result } from '@gront-lys/core/result'
 import {
   type CanInviteLeaderError,
   canInviteLeader,
+  type LeaderContext,
   type LeaderRow,
   type LeaderState,
   leaderState,
+  type MemberAction,
+  type MemberChange,
   type MemberStatus,
+  memberTransition,
   type SchoolStatus,
 } from '@gront-lys/core/tenancy'
-import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { mapConstraintError } from './errors.ts'
-import { lockLeaderContext } from './member.ts'
+import { lockLeaderContext, memberColumns } from './member.ts'
 import {
   member,
   memberInvite,
@@ -112,6 +116,7 @@ async function leaderRows(
   if (schoolIds.length === 0) return bySchool
   const rows = await tx
     .select({
+      memberId: platformMember.id,
       schoolId: platformMember.schoolId,
       status: platformMember.status,
       email: platformUser.email,
@@ -131,6 +136,7 @@ async function leaderRows(
   for (const r of rows) {
     const list = bySchool.get(r.schoolId) ?? []
     list.push({
+      memberId: r.memberId,
       status: r.status,
       email: r.email ?? undefined,
       inviteExpiresAt: r.inviteExpiresAt ?? undefined,
@@ -329,9 +335,126 @@ async function accountForEmail(
   }
 }
 
+// The school's `no_login` faglig leder whose last link went to this email, now linked to no
+// account (AC-8): a withdrawn invite. A re invite of the same email moves it back to `invited`.
+async function withdrawnLeaderFor(
+  tx: Tx,
+  input: { readonly schoolId: string; readonly email: string },
+): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ id: platformMember.id })
+    .from(platformMember)
+    .innerJoin(memberInvite, eq(memberInvite.memberId, platformMember.id))
+    .where(
+      and(
+        eq(platformMember.schoolId, input.schoolId),
+        eq(platformMember.role, 'faglig_leder'),
+        eq(platformMember.status, 'no_login'),
+        isNull(platformMember.userId),
+        eq(memberInvite.email, input.email),
+      ),
+    )
+    .orderBy(asc(platformMember.createdAt))
+    .limit(1)
+  return row?.id
+}
+
+async function insertInvitedLeader(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly userId: string
+    readonly givenName: string
+    readonly familyName: string
+  },
+): Promise<string> {
+  const [created] = await tx
+    .insert(member)
+    .values({
+      schoolId: input.schoolId,
+      userId: input.userId,
+      givenName: input.givenName,
+      familyName: input.familyName,
+      role: 'faglig_leder',
+      status: 'invited',
+    })
+    .returning({ id: member.id })
+  if (!created) throw new Error('member insert returned no id')
+  return created.id
+}
+
+// A withdrawn leader's row back to `invited` for the account, through `memberTransition`. The
+// platform reads no names; the row keeps the ones it has.
+async function reinvite(
+  tx: Tx,
+  input: {
+    readonly memberId: string
+    readonly userId: string
+    readonly leaders: LeaderContext
+  },
+): Promise<string> {
+  const change = await planLeaderChange(
+    tx,
+    input.memberId,
+    { kind: 'invite', userId: input.userId, invitedByMemberId: undefined },
+    input.leaders,
+  )
+  if (!change) throw new Error('withdrawn leader can no longer be invited')
+  await writeLeaderChange(tx, input.memberId, change)
+  return input.memberId
+}
+
+// A member transition for a faglig leder row the platform may touch, or undefined when it is
+// not allowed. The platform reads the member through `platform_member` (no names, no invited
+// by, no deactivation date), which is all a `no_login` or `invited` leader row carries.
+async function planLeaderChange(
+  tx: Tx,
+  memberId: string,
+  action: MemberAction,
+  leaders: LeaderContext,
+): Promise<MemberChange | undefined> {
+  const [row] = await tx
+    .select({
+      id: platformMember.id,
+      role: platformMember.role,
+      status: platformMember.status,
+      userId: platformMember.userId,
+      anonymisedAt: platformMember.anonymisedAt,
+    })
+    .from(platformMember)
+    .where(eq(platformMember.id, memberId))
+  if (!row) return undefined
+  const change = memberTransition(
+    {
+      id: row.id,
+      role: row.role,
+      status: row.status,
+      userId: row.userId ?? undefined,
+      invitedByMemberId: undefined,
+      deactivatedAt: undefined,
+      anonymisedAt: row.anonymisedAt ?? undefined,
+    },
+    action,
+    leaders,
+  )
+  return change.ok ? change.value : undefined
+}
+
+async function writeLeaderChange(
+  tx: Tx,
+  memberId: string,
+  change: MemberChange,
+): Promise<void> {
+  await tx
+    .update(member)
+    .set(memberColumns(change))
+    .where(eq(member.id, memberId))
+}
+
 // Invites the school's first faglig leder (AC-7, AC-8): every rule under the school lock, then
-// the account, the member, the link (only its hash) and `leader_invited`, in the caller's
-// transaction. A refusal returns before the first write.
+// the account, the member (a withdrawn one for the same email comes back, keeping its names),
+// the link (only its hash) and `leader_invited`, in the caller's transaction. A refusal returns
+// before the first write.
 export async function inviteLeader(
   tx: Tx,
   input: {
@@ -345,7 +468,12 @@ export async function inviteLeader(
     readonly expiresAt: Date
     readonly now: Date
   },
-): Promise<Result<{ readonly memberId: string }, InviteLeaderError>> {
+): Promise<
+  Result<
+    { readonly memberId: string; readonly keptOldName: boolean },
+    InviteLeaderError
+  >
+> {
   const [found] = await tx
     .select({ status: school.status, dpaSignedOn: school.dpaSignedOn })
     .from(school)
@@ -383,29 +511,35 @@ export async function inviteLeader(
   )
   if (!allowed.ok) return allowed
 
+  const reuse = await withdrawnLeaderFor(tx, {
+    schoolId: input.schoolId,
+    email: input.email,
+  })
+
   try {
     const memberId = await tx.transaction(async (sp) => {
       const userId = await accountForEmail(sp, {
         email: input.email,
         name: `${input.givenName} ${input.familyName}`,
       })
-      const [created] = await sp
-        .insert(member)
-        .values({
-          schoolId: input.schoolId,
-          userId,
-          givenName: input.givenName,
-          familyName: input.familyName,
-          role: 'faglig_leder',
-          status: 'invited',
-        })
-        .returning({ id: member.id })
-      if (!created) throw new Error('member insert returned no id')
+      const memberId =
+        reuse !== undefined
+          ? await reinvite(sp, {
+              memberId: reuse,
+              userId,
+              leaders: leaders.value,
+            })
+          : await insertInvitedLeader(sp, {
+              schoolId: input.schoolId,
+              userId,
+              givenName: input.givenName,
+              familyName: input.familyName,
+            })
       await sp
         .insert(memberInvite)
         .values({
           schoolId: input.schoolId,
-          memberId: created.id,
+          memberId,
           email: input.email,
           tokenHash: input.tokenHash,
           expiresAt: input.expiresAt,
@@ -420,7 +554,7 @@ export async function inviteLeader(
             createdByUserId: input.actorUserId,
           },
         })
-      return created.id
+      return memberId
     })
     await recordPlatformEvent(tx, {
       actorUserId: input.actorUserId,
@@ -428,12 +562,125 @@ export async function inviteLeader(
       schoolId: input.schoolId,
       memberId,
     })
-    return ok({ memberId })
+    // The platform cannot read names, so a reused row always says its old names stay.
+    return ok({ memberId, keptOldName: reuse !== undefined })
   } catch (error) {
     const mapped = inviteLeaderErrors[mapConstraintError(error).constraint]
     if (!mapped) throw error
     return err(mapped)
   }
+}
+
+export type LeaderLinkError =
+  | 'not_found'
+  | 'faglig_leder_taken'
+  | 'school_closed'
+
+// "Send ny lenke" and "Trekk tilbake" touch only the school's waiting faglig leder invite, while
+// the school is open and has no active leader (AC-9, spec 0002 AC-20). Checked under the lock.
+async function lockWaitingLeader(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly memberId: string
+    readonly now: Date
+  },
+): Promise<Result<LeaderContext, LeaderLinkError>> {
+  const [found] = await tx
+    .select({ status: school.status })
+    .from(school)
+    .where(eq(school.id, input.schoolId))
+  if (!found) return err('not_found')
+  if (found.status === 'closed') return err('school_closed')
+  const leaders = await lockLeaderContext(tx, {
+    schoolId: input.schoolId,
+    now: input.now,
+  })
+  if (!leaders.ok) return err('school_closed')
+  if (leaders.value.activeFagligLeders > 0) return err('faglig_leder_taken')
+  if (leaders.value.pendingLeaderInviteId !== input.memberId) {
+    return err('not_found')
+  }
+  return leaders
+}
+
+// Replaces the waiting link (AC-9): the old token stops working at once, the 7 days start
+// again, and `invite_resent` is recorded.
+export async function resendLeaderInvite(
+  tx: Tx,
+  input: {
+    readonly actorUserId: string
+    readonly schoolId: string
+    readonly memberId: string
+    readonly tokenHash: string
+    readonly expiresAt: Date
+    readonly now: Date
+  },
+): Promise<Result<void, LeaderLinkError>> {
+  const locked = await lockWaitingLeader(tx, input)
+  if (!locked.ok) return locked
+  const replaced = await tx
+    .update(memberInvite)
+    .set({
+      tokenHash: input.tokenHash,
+      expiresAt: input.expiresAt,
+      createdByUserId: input.actorUserId,
+    })
+    .where(
+      and(
+        eq(memberInvite.schoolId, input.schoolId),
+        eq(memberInvite.memberId, input.memberId),
+      ),
+    )
+    .returning({ id: memberInvite.id })
+  if (replaced.length === 0) return err('not_found')
+  await recordPlatformEvent(tx, {
+    actorUserId: input.actorUserId,
+    kind: 'invite_resent',
+    schoolId: input.schoolId,
+    memberId: input.memberId,
+  })
+  return ok()
+}
+
+// Withdraws the waiting invite (AC-9): the token goes first, while the member still matches the
+// link's policy, then the member moves back to `no_login` with no account, and
+// `invite_withdrawn` is recorded. The link row keeps its email for a later re invite (AC-8).
+export async function withdrawLeaderInvite(
+  tx: Tx,
+  input: {
+    readonly actorUserId: string
+    readonly schoolId: string
+    readonly memberId: string
+    readonly now: Date
+  },
+): Promise<Result<void, LeaderLinkError>> {
+  const locked = await lockWaitingLeader(tx, input)
+  if (!locked.ok) return locked
+  const change = await planLeaderChange(
+    tx,
+    input.memberId,
+    { kind: 'revoke' },
+    locked.value,
+  )
+  if (!change) return err('not_found')
+  await tx
+    .update(memberInvite)
+    .set({ tokenHash: null, expiresAt: null })
+    .where(
+      and(
+        eq(memberInvite.schoolId, input.schoolId),
+        eq(memberInvite.memberId, input.memberId),
+      ),
+    )
+  await writeLeaderChange(tx, input.memberId, change)
+  await recordPlatformEvent(tx, {
+    actorUserId: input.actorUserId,
+    kind: 'invite_withdrawn',
+    schoolId: input.schoolId,
+    memberId: input.memberId,
+  })
+  return ok()
 }
 
 export type RecordDpaError = 'not_found' | 'school_closed' | 'stale'
