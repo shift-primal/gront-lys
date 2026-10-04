@@ -107,7 +107,7 @@ _Added by /develop after the amendment build. Run the SQL steps on the `test` br
 _Verified 2026-10-04 in the cleanup before slice 2, against a local Postgres 16 migrated from scratch (`uuidv7()` shimmed, the owner given `BYPASSRLS` as on Neon) and then by CI on the Neon `test` branch. SQL steps ran inside `begin; ... rollback;` or cleaned up after._
 
 ### Commands
-- [x] `pnpm db:migrate:test` from an empty database, then `vitest run --project integration` → 16 files and 238 tests pass → AC-10, AC-17, AC-19 to AC-22
+- [x] `pnpm db:migrate:test` from an empty database, then `vitest run --project integration` → 16 files and 239 tests pass → AC-10, AC-17, AC-19 to AC-22
 - [x] `pnpm db:generate` → "No schema changes, nothing to migrate" (the hand written policies in `0008` cause no drift) → AC-10, AC-22
 
 ### SQL probes (a closed school with its active faglig leder)

@@ -114,7 +114,7 @@ Kept so the plan stays honest. Enroll one with `/scope <feature>` when it is tim
 
 ### Known limits
 
-Small gaps the reviews found and left on purpose. None needs work now; each names when it starts to matter. The rest of those reviews is fixed (the last of it in the cleanup before slice 2).
+Small gaps the reviews found and left on purpose. Each names when it starts to matter; the one marked `needs a decision` wants `/architect` before that point. The rest of those reviews is fixed (the last of it in the cleanup before slice 2).
 - **Open school rule** (#3, spec 0002, [the review](../reviews/2026-09-29-feat-data-model-tenancy-amendment-2.md)): the catalog guard checks the open school policies are present (by `NOT app_school_is_closed()` text and the `school` policy names), not that they are correct. `app_school_is_closed()` runs once per row; wrap it as `(select app_school_is_closed())` if a bulk update ever shows it in a plan.
 - **A person added outside `updateCase`** (#5, spec 0004, [the review](../reviews/2026-09-30-feat-permission-model.md)) · needs a decision: `case_person` has no INSERT visibility policy, so an app role insert of a person makes a case visible to them and `can` is the only gate. A policy needs a "created in this transaction" test that survives the create's savepoint. Decide before any server function inserts people some other way.
 - **Visibility cost on long lists** (#5): the child table policies run `app_case_visible` once per row. Measure when #26 or #29 list many cases.
