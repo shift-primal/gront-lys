@@ -9,7 +9,14 @@ import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { PAGE_TITLE_ID } from '@gront-lys/ui/page-header'
 import { Tooltip, TooltipProvider } from '@gront-lys/ui/tooltip'
 import { useRouterState } from '@tanstack/react-router'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { AccountMenu } from './account-menu'
 import { LogoMark } from './logo-mark'
 import { navTitle } from './nav'
@@ -31,6 +38,13 @@ export type ShellSchool = {
   readonly access: 'full' | 'read_only'
   // Open inbox items, for the nav pill and the tab dot (spec 0007, AC-7).
   readonly inboxCount?: number
+}
+
+// True below AppShell, so a page that fails to load does not draw a second frame (`PageError`).
+const InAppShell = createContext(false)
+
+export function useInAppShell(): boolean {
+  return useContext(InAppShell)
 }
 
 // From 1024px a left sidebar holds the brand and the navigation, and can collapse to icons. Below it a bottom tab
@@ -142,7 +156,9 @@ export function AppShell({
                   {m.school_read_only()}
                 </InlineStatus>
               ) : null}
-              <div>{children}</div>
+              <div>
+                <InAppShell value>{children}</InAppShell>
+              </div>
             </div>
           </main>
         </div>

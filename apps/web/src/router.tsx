@@ -1,6 +1,7 @@
 import { scrubSentry, sentryDataCollection } from '@gront-lys/config/sentry'
 import * as Sentry from '@sentry/tanstackstart-react'
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
+import { PageError } from '#/features/shell/page-error'
 import { routeTree } from './routeTree.gen'
 
 export function getRouter() {
@@ -9,6 +10,8 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
+    // Without it a failed load shows TanStack's English error box.
+    defaultErrorComponent: PageError,
   })
 
   if (!router.isServer && import.meta.env.VITE_SENTRY_DSN) {

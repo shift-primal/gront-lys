@@ -274,4 +274,24 @@ test.describe('on a desktop', () => {
     await page.mouse.click(900, 300)
     await expect(menu).toBeHidden()
   })
+
+  test('a page that fails to load says so in bokmål and offers a retry that works once back online', async ({
+    page,
+    leader,
+  }) => {
+    await open(page, schoolHome(leader))
+    await page.context().setOffline(true)
+    await page
+      .getByRole('navigation', { name: 'Hovedmeny' })
+      .getByRole('link', { name: 'Meld avvik' })
+      .click()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Siden kunne ikke lastes' }),
+    ).toBeVisible()
+    await expect(page.getByText('Something went wrong')).toHaveCount(0)
+    expect(await axeViolations(page), 'axe on the error page').toEqual([])
+    await page.context().setOffline(false)
+    await page.getByRole('button', { name: 'Prøv igjen' }).click()
+    await expect(page.getByLabel('Kort tittel')).toBeVisible()
+  })
 })
