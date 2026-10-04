@@ -7,6 +7,7 @@ export { dpaComplete } from './dpa.ts'
 export {
   type CanInviteLeaderError,
   canInviteLeader,
+  type InviteEmail,
   inviteExpiresAt,
   inviteLifetimeDays,
   inviteState,

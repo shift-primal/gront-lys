@@ -10,8 +10,12 @@ import type { Tx } from './tenancy.ts'
 const httpLink = z.url({ protocol: /^https?$/ })
 
 // Strict, so a field a template does not name is refused, never carried along.
+// The invite takes no link: the worker makes it right before sending (AC-13).
 export const emailFieldSchemas = {
   password_reset: z.strictObject({ link: httpLink }),
+  leader_invite: z.strictObject({
+    schoolName: z.string().trim().min(1).max(120),
+  }),
 } as const
 
 const payloadBase = { deliveryId: z.uuid(), to: z.email() }
@@ -21,6 +25,11 @@ export const sendEmailPayloadSchema = z.discriminatedUnion('template', [
     ...payloadBase,
     template: z.literal('password_reset'),
     fields: emailFieldSchemas.password_reset,
+  }),
+  z.object({
+    ...payloadBase,
+    template: z.literal('leader_invite'),
+    fields: emailFieldSchemas.leader_invite,
   }),
 ])
 

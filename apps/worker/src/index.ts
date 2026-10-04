@@ -51,7 +51,7 @@ const transport =
         now: () => new Date(),
         id: randomUUID,
       })
-    : disabledTransport(log)
+    : disabledTransport
 
 let checkInId: string | undefined
 const checkIn: CheckIn = (status) => {

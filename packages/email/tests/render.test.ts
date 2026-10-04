@@ -48,6 +48,46 @@ describe('renderEmail (spec 0009, AC-2, AC-3)', () => {
   })
 })
 
+describe('renderEmail for a leader invite (spec 0009, AC-2, AC-3, AC-13)', () => {
+  const invite = `${appUrl}/invitasjon#t=${'k'.repeat(43)}`
+
+  it('names the school, carries the link the worker made, and says how long it works', async () => {
+    const mail = await renderEmail(
+      {
+        template: 'leader_invite',
+        fields: { schoolName: 'Eksempel <Trafikkskole>' },
+      },
+      { appUrl, link: invite },
+    )
+    expect(mail.subject).toBe('Du er invitert til Grønt Lys')
+    expect(mail.text).toContain(
+      'Eksempel <Trafikkskole> bruker Grønt Lys, og du er invitert som faglig leder.',
+    )
+    // A school name is text, never markup.
+    expect(mail.html).toContain('Eksempel &lt;Trafikkskole&gt;')
+    expect(mail.text).toContain('Godta invitasjonen')
+    expect(mail.text).toContain(
+      'Lenken virker i 7 dager og kan bare brukes én gang.',
+    )
+    expect(mail.text).toContain(invite)
+    expect(mail.html.split(`href="${invite}"`)).toHaveLength(3)
+    expect(text(mail.text).at(-1)).toMatch(/^Ikke svar på denne e-posten\./)
+  })
+
+  it('refuses to render an invite without a link', async () => {
+    await expect(
+      renderEmail(
+        { template: 'leader_invite', fields: { schoolName: 'Skole' } },
+        { appUrl },
+      ),
+    ).rejects.toThrow('leader_invite needs a link')
+  })
+})
+
+function text(plain: string): string[] {
+  return plain.trim().split('\n')
+}
+
 function rgb(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((at) =>
     Number.parseInt(hex.slice(at, at + 2), 16),

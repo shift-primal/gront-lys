@@ -5,4 +5,8 @@ export const previewData = {
   password_reset: {
     link: `${previewAppUrl}/tilbakestill-passord?token=eksempel-token-123`,
   },
+  leader_invite: {
+    schoolName: 'Eksempel Trafikkskole',
+    link: `${previewAppUrl}/invitasjon#t=${'e'.repeat(43)}`,
+  },
 } as const

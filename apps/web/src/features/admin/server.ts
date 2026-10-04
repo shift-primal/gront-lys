@@ -51,7 +51,14 @@ export const recordDpa = createServerFn({ method: 'POST' })
   .handler(platformHandler('school.dpa', recordDpaAction))
 
 export const inviteLeader = createServerFn({ method: 'POST' })
-  .validator(platformInput(inviteLeaderForm.extend({ schoolId: z.uuid() })))
+  .validator(
+    platformInput(
+      inviteLeaderForm.extend({
+        schoolId: z.uuid(),
+        delivery: z.enum(['email', 'link']),
+      }),
+    ),
+  )
   .handler(
     platformHandler('leader.invite', async (ctx) =>
       inviteLeaderAction(ctx, {
@@ -65,7 +72,11 @@ export const inviteLeader = createServerFn({ method: 'POST' })
 const leaderShape = { schoolId: z.uuid(), memberId: z.uuid() }
 
 export const resendLeaderInvite = createServerFn({ method: 'POST' })
-  .validator(platformInput(z.object(leaderShape)))
+  .validator(
+    platformInput(
+      z.object({ ...leaderShape, delivery: z.enum(['email', 'link']) }),
+    ),
+  )
   .handler(
     platformHandler('leader.resend', async (ctx) =>
       resendLeaderInviteAction(ctx, {

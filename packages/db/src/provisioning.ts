@@ -17,10 +17,22 @@ import {
   type SchoolStatusError,
   schoolStatusChange,
 } from '@gront-lys/core/tenancy'
-import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { mapConstraintError } from './errors.ts'
+import { queueEmail } from './jobs.ts'
 import { lockLeaderContext, memberColumns } from './member.ts'
 import {
+  emailDelivery,
   member,
   memberInvite,
   platformEvent,
@@ -125,10 +137,14 @@ async function leaderRows(
       status: platformMember.status,
       email: platformUser.email,
       inviteExpiresAt: memberInvite.expiresAt,
+      // Status and reason only, never `problem` (spec 0009, AC-14).
+      deliveryStatus: emailDelivery.status,
+      deliveryFailReason: emailDelivery.failReason,
     })
     .from(platformMember)
     .leftJoin(platformUser, eq(platformUser.id, platformMember.userId))
     .leftJoin(memberInvite, eq(memberInvite.memberId, platformMember.id))
+    .leftJoin(emailDelivery, eq(emailDelivery.id, memberInvite.deliveryId))
     .where(
       and(
         inArray(platformMember.schoolId, [...schoolIds]),
@@ -144,6 +160,12 @@ async function leaderRows(
       status: r.status,
       email: r.email ?? undefined,
       inviteExpiresAt: r.inviteExpiresAt ?? undefined,
+      inviteEmail: r.deliveryStatus
+        ? {
+            status: r.deliveryStatus,
+            failReason: r.deliveryFailReason ?? undefined,
+          }
+        : undefined,
     })
     bySchool.set(r.schoolId, list)
   }
@@ -455,6 +477,39 @@ async function writeLeaderChange(
     .where(eq(member.id, memberId))
 }
 
+// How a leader's invite reaches the person (spec 0009, AC-12): a link the admin copies, or an
+// email the worker sends. The server function makes the token or the delivery id, and for an
+// email a throwaway hash that keeps a new invite live until the worker sets the real one.
+export type LeaderDelivery =
+  | { readonly kind: 'link'; readonly tokenHash: string }
+  | {
+      readonly kind: 'email'
+      readonly deliveryId: string
+      readonly placeholderHash: string
+    }
+
+// The `member_invite` columns a delivery writes. A link replaces the token and clears the
+// delivery. An email names its delivery and keeps a live token as it is, so a link the person
+// already has works until the worker replaces it (AC-12); only an invite with no live token
+// gets the throwaway hash and a fresh expiry.
+function deliveryColumns(
+  delivery: LeaderDelivery,
+  expiresAt: Date,
+): {
+  readonly tokenHash: string | SQL
+  readonly expiresAt: Date | SQL
+  readonly deliveryId: string | null
+} {
+  if (delivery.kind === 'link') {
+    return { tokenHash: delivery.tokenHash, expiresAt, deliveryId: null }
+  }
+  return {
+    tokenHash: sql`coalesce(${memberInvite.tokenHash}, ${delivery.placeholderHash})`,
+    expiresAt: sql`case when ${memberInvite.tokenHash} is null then ${expiresAt.toISOString()}::timestamptz else ${memberInvite.expiresAt} end`,
+    deliveryId: delivery.deliveryId,
+  }
+}
+
 // Invites the school's first faglig leder (AC-7, AC-8): every rule under the school lock, then
 // the account, the member (a withdrawn one for the same email comes back, keeping its names),
 // the link (only its hash) and `leader_invited`, in the caller's transaction. A refusal returns
@@ -468,7 +523,7 @@ export async function inviteLeader(
     readonly familyName: string
     // Lower cased by the form schema.
     readonly email: string
-    readonly tokenHash: string
+    readonly delivery: LeaderDelivery
     readonly expiresAt: Date
     readonly now: Date
   },
@@ -479,7 +534,11 @@ export async function inviteLeader(
   >
 > {
   const [found] = await tx
-    .select({ status: school.status, dpaSignedOn: school.dpaSignedOn })
+    .select({
+      status: school.status,
+      dpaSignedOn: school.dpaSignedOn,
+      displayName: school.displayName,
+    })
     .from(school)
     .where(eq(school.id, input.schoolId))
   if (!found) return err('not_found')
@@ -539,25 +598,40 @@ export async function inviteLeader(
               givenName: input.givenName,
               familyName: input.familyName,
             })
+      const { delivery } = input
       await sp
         .insert(memberInvite)
         .values({
           schoolId: input.schoolId,
           memberId,
           email: input.email,
-          tokenHash: input.tokenHash,
+          tokenHash:
+            delivery.kind === 'link'
+              ? delivery.tokenHash
+              : delivery.placeholderHash,
           expiresAt: input.expiresAt,
+          deliveryId: delivery.kind === 'email' ? delivery.deliveryId : null,
           createdByUserId: input.actorUserId,
         })
         .onConflictDoUpdate({
           target: memberInvite.memberId,
           set: {
             email: input.email,
-            tokenHash: input.tokenHash,
-            expiresAt: input.expiresAt,
+            ...deliveryColumns(delivery, input.expiresAt),
             createdByUserId: input.actorUserId,
           },
         })
+      // The row and its job commit with the invite or not at all (spec 0009, AC-1, AC-12).
+      if (delivery.kind === 'email') {
+        await queueEmail(sp, {
+          deliveryId: delivery.deliveryId,
+          to: input.email,
+          template: 'leader_invite',
+          fields: { schoolName: found.displayName },
+          userId,
+          schoolId: input.schoolId,
+        })
+      }
       return memberId
     })
     await recordPlatformEvent(tx, {
@@ -608,26 +682,27 @@ async function lockWaitingLeader(
   return leaders
 }
 
-// Replaces the waiting link (AC-9): the old token stops working at once, the 7 days start
-// again, and `invite_resent` is recorded.
+// Sends the waiting invite again (AC-9; spec 0009, AC-12). A copied link replaces the token at
+// once and the 7 days start again; an email names the new delivery, which takes the right to
+// replace the token from any earlier one, and the worker sets the new token when it sends.
+// Either way `invite_resent` is recorded. Answers the address the invite went to.
 export async function resendLeaderInvite(
   tx: Tx,
   input: {
     readonly actorUserId: string
     readonly schoolId: string
     readonly memberId: string
-    readonly tokenHash: string
+    readonly delivery: LeaderDelivery
     readonly expiresAt: Date
     readonly now: Date
   },
-): Promise<Result<void, LeaderLinkError>> {
+): Promise<Result<{ readonly email: string }, LeaderLinkError>> {
   const locked = await lockWaitingLeader(tx, input)
   if (!locked.ok) return locked
-  const replaced = await tx
+  const [replaced] = await tx
     .update(memberInvite)
     .set({
-      tokenHash: input.tokenHash,
-      expiresAt: input.expiresAt,
+      ...deliveryColumns(input.delivery, input.expiresAt),
       createdByUserId: input.actorUserId,
     })
     .where(
@@ -636,18 +711,37 @@ export async function resendLeaderInvite(
         eq(memberInvite.memberId, input.memberId),
       ),
     )
-    .returning({ id: memberInvite.id })
-  if (replaced.length === 0) return err('not_found')
+    .returning({ email: memberInvite.email })
+  if (!replaced) return err('not_found')
+  if (input.delivery.kind === 'email') {
+    const [target] = await tx
+      .select({
+        schoolName: school.displayName,
+        userId: platformMember.userId,
+      })
+      .from(platformMember)
+      .innerJoin(school, eq(school.id, platformMember.schoolId))
+      .where(eq(platformMember.id, input.memberId))
+    if (!target) return err('not_found')
+    await queueEmail(tx, {
+      deliveryId: input.delivery.deliveryId,
+      to: replaced.email,
+      template: 'leader_invite',
+      fields: { schoolName: target.schoolName },
+      userId: target.userId ?? undefined,
+      schoolId: input.schoolId,
+    })
+  }
   await recordPlatformEvent(tx, {
     actorUserId: input.actorUserId,
     kind: 'invite_resent',
     schoolId: input.schoolId,
     memberId: input.memberId,
   })
-  return ok()
+  return ok({ email: replaced.email })
 }
 
-// Withdraws the waiting invite (AC-9): the token goes first, while the member still matches the
+// Withdraws the waiting invite (AC-9): the token and its delivery go first, while the member still matches the
 // link's policy, then the member moves back to `no_login` with no account, and
 // `invite_withdrawn` is recorded. The link row keeps its email for a later re invite (AC-8).
 export async function withdrawLeaderInvite(
@@ -670,7 +764,7 @@ export async function withdrawLeaderInvite(
   if (!change) return err('not_found')
   await tx
     .update(memberInvite)
-    .set({ tokenHash: null, expiresAt: null })
+    .set({ tokenHash: null, expiresAt: null, deliveryId: null })
     .where(
       and(
         eq(memberInvite.schoolId, input.schoolId),

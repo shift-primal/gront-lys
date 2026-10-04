@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import type { Logger } from '@gront-lys/config/logger'
 import type { EmailTemplate } from '@gront-lys/core/email'
 
 export type EmailMessage = {
@@ -15,15 +14,22 @@ export type EmailMessage = {
 
 // What a transport did with one message. `send_email` writes the row from it; a transport never
 // touches the database (spec 0009).
-export type SendResult =
-  | { readonly kind: 'sent'; readonly providerMessageId?: string }
-  | { readonly kind: 'disabled' }
-
-// The port `send_email` writes through: outbox in dev and test, disabled in production until
-// the product domain exists, then Mailjet.
-export type EmailTransport = {
-  readonly send: (message: EmailMessage) => Promise<SendResult>
+export type SendResult = {
+  readonly kind: 'sent'
+  readonly providerMessageId?: string
 }
+
+// The port `send_email` writes through: the outbox in dev and test, then Mailjet. `disabled`
+// (PR previews, and production until the product domain exists) has nothing to send with, so
+// the task ends the row without rendering, and without making an invite token (AC-7, AC-13).
+export type EmailTransport =
+  | { readonly kind: 'disabled' }
+  | {
+      readonly kind: 'sending'
+      readonly send: (message: EmailMessage) => Promise<SendResult>
+    }
+
+export const disabledTransport: EmailTransport = { kind: 'disabled' }
 
 // Dev and test (AC-7): one `.json` file per email under OUTBOX_DIR, which the e2e reads, and a
 // `.html` file with the same name stem beside it to open in a browser.
@@ -33,6 +39,7 @@ export function outboxTransport(input: {
   readonly id: () => string
 }): EmailTransport {
   return {
+    kind: 'sending',
     async send(message) {
       await mkdir(input.dir, { recursive: true })
       const stamp = input.now().toISOString().replaceAll(':', '-')
@@ -42,20 +49,6 @@ export function outboxTransport(input: {
         flag: 'wx',
       })
       return { kind: 'sent' }
-    },
-  }
-}
-
-// PR previews, and production until the domain exists (AC-7): nothing is sent, one line says
-// so with the delivery id only, and the task ends the row as `transport_disabled`.
-export function disabledTransport(log: Pick<Logger, 'info'>): EmailTransport {
-  return {
-    async send(message) {
-      log.info(
-        { event: 'email_transport_disabled', deliveryId: message.deliveryId },
-        'email transport disabled',
-      )
-      return { kind: 'disabled' }
     },
   }
 }

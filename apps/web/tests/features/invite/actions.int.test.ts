@@ -1,4 +1,4 @@
-import { inviteLeader } from '@gront-lys/db'
+import { inviteLeader, inviteTokenHash, newInviteToken } from '@gront-lys/db'
 import { verifyPassword } from 'better-auth/crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -21,10 +21,6 @@ import {
   acceptWithPasswordAction,
   readInviteAction,
 } from '../../../src/features/invite/actions.ts'
-import {
-  inviteTokenHash,
-  newInviteToken,
-} from '../../../src/features/invite/token.ts'
 
 // Spec 0008, AC-10 to AC-13: the invite pair (throttle, lookup, invalid and expired), the accept
 // of a new account, and the signed in accept of an existing one, against the real database.
@@ -80,7 +76,7 @@ describe.skipIf(!testEnv)('the invite page actions', () => {
         givenName: 'Kari',
         familyName: 'Nordmann',
         email,
-        tokenHash: inviteTokenHash(token),
+        delivery: { kind: 'link', tokenHash: inviteTokenHash(token) },
         expiresAt: options.expiresAt ?? new Date('2026-10-11T10:00:00Z'),
         now,
       }),

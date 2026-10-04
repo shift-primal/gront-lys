@@ -102,6 +102,15 @@ export function e2eData() {
       for (const row of rows) users.push(row.id)
     },
 
+    // Whether accepting an emailed invite proved the address (spec 0009, AC-15).
+    async emailVerified(email: string): Promise<boolean | undefined> {
+      const { rows } = await pool.query<{ verified: boolean }>(
+        'select email_verified as verified from "user" where email = $1',
+        [email],
+      )
+      return rows[0]?.verified
+    },
+
     // A global marker on the account (spec 0008); only the owner writes it.
     async systemAdmin(userId: string): Promise<void> {
       await pool.query('insert into system_admin (user_id) values ($1)', [

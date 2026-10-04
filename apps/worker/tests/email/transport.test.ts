@@ -1,12 +1,19 @@
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
-  disabledTransport,
+  type EmailMessage,
+  type EmailTransport,
   outboxTransport,
   resolveOutboxDir,
 } from '../../src/email/transport.ts'
+
+function sender(transport: EmailTransport) {
+  if (transport.kind !== 'sending')
+    throw new Error('expected a sending transport')
+  return (message: EmailMessage) => transport.send(message)
+}
 
 const message = {
   deliveryId: '0199f0a4-7c1e-7d3a-9b2f-2a4c6e8f0a1b',
@@ -32,8 +39,9 @@ describe('email transports (spec 0009, AC-7)', () => {
       now: () => new Date('2026-10-03T08:00:00Z'),
       id: () => `id-${++n}`,
     })
-    expect(await outbox.send(message)).toEqual({ kind: 'sent' })
-    await outbox.send({ ...message, to: 'kari@example.no' })
+    const send = sender(outbox)
+    expect(await send(message)).toEqual({ kind: 'sent' })
+    await send({ ...message, to: 'kari@example.no' })
 
     const files = (await readdir(join(dir, 'nested'))).sort()
     expect(files).toEqual([
@@ -56,20 +64,6 @@ describe('email transports (spec 0009, AC-7)', () => {
         'utf8',
       ),
     ).toBe(message.html)
-  })
-
-  it('disabled sends nothing and logs one line with the delivery id and no address', async () => {
-    const info = vi.fn()
-    expect(await disabledTransport({ info } as never).send(message)).toEqual({
-      kind: 'disabled',
-    })
-    expect(info).toHaveBeenCalledOnce()
-    expect(info.mock.calls[0]?.[0]).toEqual({
-      event: 'email_transport_disabled',
-      deliveryId: message.deliveryId,
-    })
-    expect(JSON.stringify(info.mock.calls)).not.toContain('@')
-    expect(info.mock.calls[0]?.[1]).toBe('email transport disabled')
   })
 
   it('reads a relative outbox dir from the repo root', () => {

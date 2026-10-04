@@ -43,6 +43,7 @@ export {
   verifyConnection,
 } from './client.ts'
 export {
+  issueInviteForEmail,
   markFailed,
   markSent,
   readDeliveryStatus,
@@ -57,6 +58,11 @@ export {
   readInviteView,
   withInvite,
 } from './invite.ts'
+export {
+  inviteLink,
+  inviteTokenHash,
+  newInviteToken,
+} from './invite-token.ts'
 export {
   deleteFailedEmailJobs,
   emailFieldSchemas,
@@ -87,6 +93,7 @@ export {
   type InviteLeaderError,
   inviteLeader,
   isSystemAdmin,
+  type LeaderDelivery,
   type LeaderLinkError,
   listSchoolsForAdmin,
   type RecordDpaError,

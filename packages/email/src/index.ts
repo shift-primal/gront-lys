@@ -4,5 +4,6 @@ export { hasLogo } from './logo.ts'
 export {
   type EmailPayload,
   type RenderedEmail,
+  type RenderOptions,
   renderEmail,
 } from './render.tsx'

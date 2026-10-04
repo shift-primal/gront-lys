@@ -8,6 +8,7 @@ import {
   signInWithForm,
   test,
 } from './support/fixtures'
+import { emailTo } from './support/outbox'
 
 async function noAxeViolations(page: Page) {
   // Overlays fade in over 150ms; read contrast from the settled state.
@@ -63,7 +64,7 @@ test('an admin creates a school, invites its leader, and the leader lands in it'
   await page.getByLabel('Fornavn').fill('Kari')
   await page.getByLabel('Etternavn').fill('Nordmann')
   await page.getByLabel('E-post').fill(email)
-  await page.getByRole('button', { name: 'Lag invitasjonslenke' }).click()
+  await page.getByRole('button', { name: 'Lag lenke i stedet' }).click()
   const linkField = page.getByLabel('Invitasjonslenke')
   await expect(linkField).toHaveValue(/\/invitasjon#t=[A-Za-z0-9_-]{43}$/)
   const link = await linkField.inputValue()
@@ -104,6 +105,69 @@ test('an admin creates a school, invites its leader, and the leader lands in it'
   await fresh.close()
 })
 
+// Spec 0009, on the outbox: the admin invites by email and sees it queued with no link; the
+// worker makes the link, the leader opens it from the email in a fresh browser, sets a password,
+// lands in the school, and the address is now verified (AC-12, AC-13, AC-14, AC-15).
+test('an admin invites a leader by email, and the emailed link lands them in the school', async ({
+  browser,
+  baseURL,
+  admin,
+  data,
+}) => {
+  const school = await data.school()
+  const asAdmin = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: admin.storageState,
+  })
+  const page = await asAdmin.newPage()
+  await open(page, `/admin/skoler/${school.id}`)
+  const email = `e2e-epost-${crypto.randomUUID().slice(0, 8)}@example.no`
+  await page.getByLabel('Fornavn').fill('Kari')
+  await page.getByLabel('Etternavn').fill('Nordmann')
+  await page.getByLabel('E-post').fill(email)
+  await page.getByRole('button', { name: 'Send invitasjon på e-post' }).click()
+  await expect(
+    page.getByText(`Invitasjonen er lagt i kø til ${email}.`),
+  ).toBeVisible()
+  await expect(page.getByLabel('Invitasjonslenke')).toHaveCount(0)
+  await data.adoptUserByEmail(email)
+  await expect(
+    page.getByRole('button', { name: 'Send på e-post igjen' }),
+  ).toBeVisible()
+  await noAxeViolations(page)
+
+  await expect.poll(() => emailTo(email), { timeout: 15_000 }).toBeTruthy()
+  const mail = await emailTo(email)
+  expect(mail?.subject).toBe('Du er invitert til Grønt Lys')
+  const link = mail?.text.match(
+    /https?:\/\/\S+\/invitasjon#t=[A-Za-z0-9_-]{43}/,
+  )?.[0]
+  expect(link).toBeTruthy()
+  // The status follows the row once the worker has sent it.
+  await expect(async () => {
+    await page.reload()
+    await expect(page.getByText('E-post sendt')).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await asAdmin.close()
+
+  const fresh = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+  })
+  const invitee = await fresh.newPage()
+  await invitee.goto(link ?? '')
+  await expect(invitee.getByLabel('E-post')).toHaveValue(email)
+  await invitee.getByLabel('Nytt passord').fill('et-langt-og-godt-passord-e2e')
+  await invitee
+    .getByRole('button', { name: 'Godta og lagre passordet' })
+    .click()
+  await invitee.waitForURL(`**/s/${school.slug}/**`)
+  expect(await data.emailVerified(email)).toBe(true)
+  await fresh.close()
+})
+
 test('the admin area is a plain 404 for a faglig leder and when signed out', async ({
   browser,
   baseURL,
@@ -130,7 +194,7 @@ test('the admin area is a plain 404 for a faglig leder and when signed out', asy
   await signedOut.close()
 })
 
-// Spec 0008, milestone 2: "Send ny lenke" kills the old link, "Trekk tilbake" asks first, and a
+// Spec 0008, milestone 2: "Kopier ny lenke" kills the old link, "Trekk tilbake" asks first, and a
 // re invite of the same email keeps the old names. An account that already has a password signs
 // in through the link and accepts with "Godta" (AC-8, AC-9, AC-12).
 test('an admin resends and withdraws, and an existing account accepts after signing in', async ({
@@ -152,12 +216,12 @@ test('an admin resends and withdraws, and an existing account accepts after sign
     await page.getByLabel('Fornavn').fill(givenName)
     await page.getByLabel('Etternavn').fill('Hansen')
     await page.getByLabel('E-post').fill(account.email.toUpperCase())
-    await page.getByRole('button', { name: 'Lag invitasjonslenke' }).click()
+    await page.getByRole('button', { name: 'Lag lenke i stedet' }).click()
     await expect(page.getByLabel('Invitasjonslenke')).toHaveValue(/#t=/)
     return page.getByLabel('Invitasjonslenke').inputValue()
   }
   const first = await invite('Eva')
-  await page.getByRole('button', { name: 'Send ny lenke' }).click()
+  await page.getByRole('button', { name: 'Kopier ny lenke' }).click()
   await expect(page.getByLabel('Invitasjonslenke')).not.toHaveValue(first)
   await noAxeViolations(page)
 

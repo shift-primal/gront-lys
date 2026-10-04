@@ -185,7 +185,7 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
     expect(ids).not.toContain(closed.id)
   })
 
-  it('reaches only school, member, member_invite, user, system_admin, licence_class, account_event and platform_event, with exactly these privileges', async () => {
+  it('reaches only school, member, member_invite, user, system_admin, licence_class, account_event, platform_event and email_delivery, with exactly these privileges', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       privileges: string[]
@@ -211,6 +211,8 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
     expect(reachable).toEqual({
       // auth_cleanup clears IP and browser and deletes old rows (spec 0006, AC-12).
       account_event: ['DELETE', 'SELECT', 'UPDATE'],
+      // Queues invites, moves rows on send and events, deletes after 90 days (spec 0009).
+      email_delivery: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
       // Leader invite links, never deleted by the platform (spec 0008).

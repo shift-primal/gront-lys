@@ -115,6 +115,9 @@ export function LeaderLine({
       {words.detail ? (
         <span className="text-sm text-text-muted">{words.detail}</span>
       ) : null}
+      {words.emailStatus ? (
+        <span className="text-sm text-text-muted">{words.emailStatus}</span>
+      ) : null}
     </span>
   )
 }
