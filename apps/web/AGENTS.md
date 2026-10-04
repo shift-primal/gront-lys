@@ -27,8 +27,8 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/features/shell/` | App shell: sidebar (collapsible), top bar, phone tab bar and drawer, nav, theme cookie and menu, focus on route change, `UiStrings` filled from Paraglide |
 | `src/features/styleguide/`, `src/routes/styleguide.tsx` | `/styleguide`: every `@gront-lys/ui` component in use, which the e2e and axe checks drive |
 | `src/styles.css` | Imports `@gront-lys/ui/base.css` and points Tailwind's `@source` at `packages/ui/src` |
-| `e2e/`, `playwright.config.ts` | Playwright plus axe, Chromium only, against `pnpm dev`; `E2E_PROD=1` also runs `prod.spec.ts` on the built server at :3100 |
-| `vite.config.ts` | Plugins; local env comes from varlock through the root `pnpm dev` |
+| `e2e/`, `playwright.config.ts` | Playwright plus axe, Chromium only, against `vite dev` on `E2E_PORT` (3000 by default) with the error overlay off; `E2E_PROD=1` also runs `prod.spec.ts` on the built server at `E2E_PROD_PORT` (3100 by default) |
+| `vite.config.ts` | Plugins; local env comes from varlock through the root `pnpm dev`; `ERROR_OVERLAY=off` turns off Vite's error overlay (the e2e server sets it) |
 | `Dockerfile` | Built from the repo root: `docker build -f apps/web/Dockerfile .` |
 
 ## Commands
@@ -61,5 +61,6 @@ pnpm auth:set-password <email>       # from root; --env test|prod, dev by defaul
 - Env is read from `process.env` at runtime. Only `VITE_` prefixed vars reach the browser, and they are baked in at build time (see `VITE_SENTRY_DSN` in CI).
 - Route files need a default export or `Route` export as TanStack demands; this is an allowed exception to named exports only.
 - A package that `@gront-lys/ui` imports and that pulls in CommonJS calling `require('react')` (like `@base-ui/react`) must also be a dependency here. Otherwise Vite inlines it in the SSR build, leaves a runtime `require('react')`, and the production server loads a second React and answers 500 on every page (dev still works). `e2e/prod.spec.ts` checks for it.
+- Vite shows every server error as an overlay on every open page, even a client that hung up mid request, and the overlay blocks clicks. So the e2e dev server runs with `ERROR_OVERLAY=off`. Locally Playwright reuses a `pnpm dev` already on the e2e port, overlay and all, so give e2e its own `E2E_PORT` when one is running.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

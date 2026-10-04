@@ -8,6 +8,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   envDir: '../../',
   resolve: { tsconfigPaths: true },
+  // Vite sends every server error to every open page as an overlay, so a request one e2e test
+  // drops mid body would block the clicks of an unrelated test. The e2e server turns it off.
+  server: { hmr: { overlay: process.env.ERROR_OVERLAY !== 'off' } },
   build: {
     rolldownOptions: {
       onwarn(warning, warn) {
