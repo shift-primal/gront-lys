@@ -39,7 +39,6 @@ The background jobs that keep deadlines honest: overdue follow ups and plan line
 ### 29. One inbox, full · needs a decision
 The inbox thickened to every source (F-085): compliance gaps, deadlines, new reports, and cases waiting on me, ranked, each with its reason and one main action. Snooze, hand to a deputy lead, and an "upcoming" section. Repeated alerts update one item instead of stacking. The readiness summary sits on top. One place instead of a separate dashboard, agenda, work list and new items panel.
 **Done when:** every source feeds the inbox; counts match the items shown; nothing old tops the list without a reason; snoozed items return on time; a deputy lead's inbox shows only their area.
-**Carried in from #8 (spec 0007):** extend the one inbox function from #8; snooze and hand to a deputy lead need a small stored state per person; Oversikt, the overall status, the filter chips, and the inbox search arrive here. Measure the cost of computing the inbox on every load once many sources feed it.
 - [ ] Design it (spec): `/architect one inbox, full`
 
 ### 30. Notifications and preferences · needs a decision

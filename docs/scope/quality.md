@@ -7,7 +7,6 @@ Deviations, reports from the office, and student feedback. Back to [the scope in
 ### 19. General deviations
 The general deviation case type thickened from the Slice 1 thread (F-050, F-051, F-052): a list with filters, facts (each optionally shared with the affected teacher), assessments, statements, parties, and a conclusion that can create follow ups. Health data warnings on free text.
 **Done when:** any role allowed can report a deviation; the faglig leder can take it from reported to closed on one timeline; a shared fact is visible to the affected teacher and unshared ones are not; the list filters by status, severity, and class.
-**Carried in from #8 (spec 0007):** builds on #8's report form and case page with type, vehicle, how found, and affected teacher. The list is where a leader finds cases in handling owned by someone else, since those never reach the leader's inbox.
 - [ ] Build it: `/develop general deviations`
 
 ### 20. TEA deviations · needs a decision
