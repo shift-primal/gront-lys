@@ -5,7 +5,7 @@ import { Tooltip } from '@gront-lys/ui/tooltip'
 import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link } from '@tanstack/react-router'
 import type { ShellSchool } from './app-shell'
-import { navCount, navCountLabel, navFor, navHref } from './nav'
+import { navCount, navCountLabel, navCountText, navFor, navHref } from './nav'
 
 // `aria-current="page"` comes from the router's Link on the active item. In the sidebar the rows are 40px; in the
 // phone sheet they are 48px. A collapsed sidebar shows icons only: the label stays for screen readers and a tooltip
@@ -60,7 +60,7 @@ export function NavList({
                       aria-hidden
                       className="ml-auto rounded-full border border-border bg-bg px-2 text-xs font-semibold tabular-nums"
                     >
-                      {count}
+                      {navCountText(count)}
                     </span>
                   )}
                   <VisuallyHidden>, {navCountLabel(count)}</VisuallyHidden>

@@ -7,7 +7,7 @@ import { useState } from 'react'
 import type { CasePageData, TimelineLine } from './actions'
 import { actorName, eventWords } from './case-words'
 import { whenText } from './labels'
-import { caseByReference } from './server'
+import { olderCaseLines } from './server'
 
 type Older = {
   readonly lines: readonly TimelineLine[]
@@ -38,10 +38,10 @@ export function CaseHistory({
     setBusy(true)
     setFailure(undefined)
     try {
-      const found = await caseByReference({
+      const found = await olderCaseLines({
         data: {
           slug: schoolSlug,
-          reference: page.reference,
+          caseId: page.caseId,
           beforeEventId: older.before,
         },
       })

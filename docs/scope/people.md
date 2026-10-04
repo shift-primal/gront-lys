@@ -1,6 +1,6 @@
 # Epic: People and readiness
 
-The school, its teachers, their authorisations, and one clear answer to "is the school lawfully set up?". Back to [the scope index](index.md).
+The school, its teachers, their authorisations, and one clear answer to "is the school lawfully set up?". Back to [the scope index](./index.md).
 
 ## Slice 3: Readiness
 

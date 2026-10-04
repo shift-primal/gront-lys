@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   navCount,
   navCountLabel,
+  navCountText,
   navFor,
   navHref,
   navItems,
@@ -83,5 +84,10 @@ describe('navItems', () => {
     expect(navCount(report, { inboxCount: 3 })).toBe(0)
     expect(navCountLabel(1)).toBe('1 sak')
     expect(navCountLabel(3)).toBe('3 saker')
+  })
+
+  it('caps the pill text at 99+', () => {
+    expect(navCountText(99)).toBe('99')
+    expect(navCountText(100)).toBe('99+')
   })
 })

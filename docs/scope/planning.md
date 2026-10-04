@@ -1,6 +1,6 @@
 # Epic: Planning
 
-Follow ups, meetings, and the year's legally required guidance and control. Back to [the scope index](index.md).
+Follow ups, meetings, and the year's legally required guidance and control. Back to [the scope index](./index.md).
 
 ## Slice 4: Cases
 

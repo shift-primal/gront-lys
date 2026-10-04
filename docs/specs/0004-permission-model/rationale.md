@@ -1,6 +1,6 @@
 # 0004. Permission model: rationale
 
-Back to [the build spec](index.md).
+Back to [the build spec](./index.md).
 
 ## Context
 

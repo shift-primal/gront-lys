@@ -10,6 +10,7 @@ import { schoolHandler, schoolInput } from '#/features/access/school-fn'
 import {
   caseByReferenceAction,
   moveCaseAction,
+  olderCaseLinesAction,
   reportDeviationAction,
   reportOptionsAction,
   updateCaseFieldsAction,
@@ -28,18 +29,24 @@ export const caseByReference = createServerFn({ method: 'GET' })
     schoolInput(
       z.object({
         reference: z.string().max(40).catch(''),
-        beforeEventId: z.uuid().optional(),
       }),
     ),
   )
   .handler(schoolHandler('case.read', caseByReferenceAction))
+
+// "Vis eldre" (AC-9), from the ids the page already holds.
+export const olderCaseLines = createServerFn({ method: 'GET' })
+  .validator(
+    schoolInput(z.object({ caseId: z.uuid(), beforeEventId: z.uuid() })),
+  )
+  .handler(schoolHandler('case.read', olderCaseLinesAction))
 
 export const moveCase = createServerFn({ method: 'POST' })
   .validator(
     schoolInput(
       z.object({
         caseId: z.uuid(),
-        seenEventId: z.uuid(),
+        seenEventId: z.uuid().optional(),
         expectedVersion: z.number().int().nonnegative(),
         to: z.string().min(1).max(40),
         noteId: z.uuid().optional(),
@@ -56,7 +63,7 @@ export const updateCaseFields = createServerFn({ method: 'POST' })
     schoolInput(
       z.object({
         caseId: z.uuid(),
-        seenEventId: z.uuid(),
+        seenEventId: z.uuid().optional(),
         expectedVersion: z.number().int().nonnegative(),
         fields: caseFieldsChange.optional(),
         description: z

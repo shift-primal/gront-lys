@@ -4,7 +4,7 @@ import { Menu } from '@gront-lys/ui/icons'
 import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link } from '@tanstack/react-router'
 import type { ShellSchool } from './app-shell'
-import { navCount, navCountLabel, navFor } from './nav'
+import { navCount, navCountLabel, navCountText, navFor } from './nav'
 
 const TABS = 4
 
@@ -45,7 +45,7 @@ export function TabBar({
                       aria-hidden
                       className="absolute -top-1 right-1 flex size-5 items-center justify-center rounded-full bg-text text-xs font-semibold text-bg tabular-nums"
                     >
-                      {count > 99 ? m.nav_count_many() : count}
+                      {navCountText(count)}
                     </span>
                   ) : null}
                 </span>

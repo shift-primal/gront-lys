@@ -70,7 +70,7 @@ export function FactsSection({
             data: {
               slug: schoolSlug,
               caseId: page.caseId,
-              seenEventId: page.seenEventId ?? '',
+              seenEventId: page.seenEventId,
               expectedVersion: page.version,
               fields,
             },
@@ -86,6 +86,8 @@ export function FactsSection({
   })
   const touched = useStore(form.store, (s) => s.isTouched)
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  // Set during render on purpose: this render's validator and a submit both read the start, and
+  // an effect would hand them the one before. It stops following the page once edited (AC-13).
   if (!touched) baseRef.current = loaded
 
   async function save(): Promise<SectionSaveResult> {

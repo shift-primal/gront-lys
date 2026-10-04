@@ -1,6 +1,6 @@
 # 0001. Stack and architecture: rationale
 
-The decision record for [index.md](index.md). `/develop` builds from `index.md`; this file explains why.
+The decision record for [index.md](./index.md). `/develop` builds from `index.md`; this file explains why.
 
 ## Context
 

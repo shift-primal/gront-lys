@@ -82,7 +82,8 @@ export function caseFieldsFormFor(base: Pick<CaseFieldsBase, 'dueOn'>) {
   })
 }
 
-// What `updateCaseFields` takes: only the fields that differ, `null` to clear one.
+// What `updateCaseFields` takes: only the fields that differ, `null` to clear one. JSON drops
+// `undefined`, so `null` is the only way to tell "clear this" from "not sent".
 export const caseFieldsChange = z.object({
   severity: severitySchema.nullable().optional(),
   ownerMemberId: z.uuid().optional(),

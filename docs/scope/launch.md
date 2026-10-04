@@ -1,6 +1,6 @@
 # Epic: Launch
 
-What the first real school needs around the product. Back to [the scope index](index.md).
+What the first real school needs around the product. Back to [the scope index](./index.md).
 
 ## Slice 9: Ready for the first school
 

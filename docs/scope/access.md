@@ -1,6 +1,6 @@
 # Epic: Account and access
 
-Signing in, getting people into a school, and keeping accounts safe. Back to [the scope index](index.md).
+Signing in, getting people into a school, and keeping accounts safe. Back to [the scope index](./index.md).
 
 ## Slice 1: Core loop
 
@@ -17,7 +17,7 @@ spec [0006](../specs/0006-sign-in-sessions/index.md) · code in `apps/web/src/fe
   - [x] Account page and cleanup: `/konto` sessions, ending sessions, the `auth_cleanup` cron (AC-10, AC-11, AC-12, AC-16)
 - [x] Verify it: `/check verify sign in and sessions`
 - [x] Test it: `/test sign in and sessions`
-- [x] Review it (fresh model): `/check review sign in and sessions`, changes requested, see [the review](../reviews/2026-10-03-claude-sync-sb35bj.md); every finding fixed, what is still owed is in the [backlog](index.md#deferred-later)
+- [x] Review it (fresh model): `/check review sign in and sessions`, changes requested, see [the review](../reviews/2026-10-03-claude-sync-sb35bj.md); every finding fixed, what is still owed is in the [backlog](./index.md#deferred-later)
 - [x] Document it: `/document sign in and sessions`, see the [changelog](../../CHANGELOG.md)
 
 ## Slice 2: People in the school

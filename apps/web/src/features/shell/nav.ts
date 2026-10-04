@@ -66,6 +66,11 @@ export function navCount(
   return item.counts === 'inbox' ? (school?.inboxCount ?? 0) : 0
 }
 
+// The pill's text, the same in the sidebar and the tab bar: no more than "99+".
+export function navCountText(count: number): string {
+  return count > 99 ? m.nav_count_many() : String(count)
+}
+
 export function navCountLabel(count: number): string {
   return count === 1 ? m.nav_inbox_count_one() : m.nav_inbox_count({ count })
 }
