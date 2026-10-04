@@ -15,7 +15,7 @@ One project, `gront-lys`, read and written by one machine account, also `gront-l
 | `COOLIFY_CLI_TOKEN` | the `coolify` CLI ([rebuild runbook](rebuild-server.md)) |
 | `RUNNER_STATUS_TOKEN` | the check workflow, to see whether the self hosted runner is online ([CI runner runbook](ci-runner.md)) |
 
-The token on your machine can read prod, as the password manager vault could before. If that stops being fine, move the `PROD_` and Coolify keys into a project of their own with its own machine account.
+The token on your machine can read prod too. If that stops being fine, move the `PROD_` and Coolify keys into a project of their own with its own machine account.
 
 `.env.schema` and `scripts/github-secrets/.env.schema` point at secrets by id, since the plugin reads nothing else. The scripts find secrets by key.
 

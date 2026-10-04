@@ -381,6 +381,6 @@ Tracer Bullet: the first task is one real thread from the sign in form to an ope
   It reuses `account_event` and adds its own kinds.
 - [ ] #13 shows `account_event` in the audit log viewer and adds "opened the school" to the school log (spec 0002).
 - [ ] #35 replaces the signed out branch of `/` (today a redirect to `/logg-inn`) with the public landing page.
-- [ ] Spec 0001's stack table still says Graphile Worker arrives with #8 and lists TanStack Form as later; update its "When" cells next time it is touched.
-- [ ] Spec 0004 and the guard wording in root `AGENTS.md` and `apps/web/AGENTS.md` describe the school pair only. After the build, they should name the account pair too. `/sync` updates the AGENTS.md files; the spec 0004 note is for `/architect`.
-- [ ] Once the worker runs, `apps/worker/AGENTS.md` and root `AGENTS.md` should record Graphile Worker as in use, plus the `auth:set-password` command (`/sync` after the build).
+- [x] Spec 0001's stack table still says Graphile Worker arrives with #8 and lists TanStack Form as later; update its "When" cells next time it is touched (done in the cleanup before slice 2).
+- [x] Spec 0004 and the guard wording in root `AGENTS.md` and `apps/web/AGENTS.md` describe the school pair only. After the build, they should name the account pair too. `/sync` updates the AGENTS.md files; the spec 0004 note is for `/architect`.
+- [x] Once the worker runs, `apps/worker/AGENTS.md` and root `AGENTS.md` should record Graphile Worker as in use, plus the `auth:set-password` command (`/sync` after the build).

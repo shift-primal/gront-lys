@@ -299,8 +299,8 @@ Tracer Bullet: task 1 is one thin, real thread from the database policy through 
 
 ## Follow-up
 
-- [ ] #7 sign in: call `configureSchoolFns` at boot with the app db, the logger, and a `resolveUserId` that reads the Better Auth session.
-- [ ] #8 core loop: the first `schoolHandler` server functions (Start requires a serializable return, so map section `content`, typed `Record<string, unknown>`, to a JSON value type at the edge), Paraglide labels for audiences and the masked actor ("en kollega"), actions shown from `allowed`, and the #19 form's warning that the title is seen by everyone on the case.
+- [x] #7 sign in: call `configureSchoolFns` at boot with the app db, the logger, and a `resolveUserId` that reads the Better Auth session.
+- [x] #8 core loop: the first `schoolHandler` server functions (Start requires a serializable return, so map section `content`, typed `Record<string, unknown>`, to a JSON value type at the edge), Paraglide labels for audiences and the masked actor ("en kollega"), actions shown from `allowed`, and the #19 form's warning that the title is seen by everyone on the case.
 - [ ] #13 audit log: persist `permission_denied`, reads of `restricted` cases, audience changes and shares as security events.
 - [ ] #17: the assign dialog with step up, refusing a holder who is not an active `deputy_lead`, ending an assignment with `ended_on`, and what happens to assignments when a deputy's role changes.
 - [ ] #30 and #32: fan out must check each recipient by reading the case in that recipient's own context (`withSchool` as them); never send a case notification or SSE event to a member who cannot see the case.
@@ -319,4 +319,6 @@ Found while building (2026-09-30), each kept to the spec's intent:
 - **Case school keys.** `case.read`, `case.create` and `case.update` join `case.list`, since every case server function needs a school action; all four roles pass, and `can` in the case helpers decides.
 - **`deputyAreas` is loaded by `withSchool`** for deputies only, as planned; `loadAccessFacts` runs in `readCase` and in the `stale` answer, not on every write.
 - **From the review** ([2026-09-30](../../reviews/2026-09-30-feat-permission-model.md)): `readCase` pages by readable events and returns `nextAfterEventId`; a member's create must name them as reporter (a caller bug otherwise, which throws); the create check also takes `ownerIsDefault`, so only a leader for the class may name another owner; `updateCase` and `redactEvent` answer `read_only` before any locking read, check the class a change really moves to, and throw when the change was built for another actor.
+- **The account pair** (from spec 0006): a server function outside a school uses `accountInput` and `accountHandler` instead, and the guard test accepts either pair.
+- **From the cleanup before slice 2** (2026-10-04): `updateCase` takes an `act` that may be async, still run after `can`, so a fact the change needs (the new owner's status) is read only once the declared action passed. A class code that is no class is `invalid_class` from `createCaseRecord` and `updateCase`, before `can`.
 

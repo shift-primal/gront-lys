@@ -13,21 +13,30 @@ pnpm db:migrate
 pnpm dev               # web on http://localhost:3000 plus the worker
 ```
 
-| Command | What it does |
-|---|---|
-| `pnpm build` | Production build of web (`apps/web/.output`) and worker (`apps/worker/dist`) |
-| `pnpm typecheck` | Strict typecheck of every package |
-| `pnpm db:generate` | Writes a SQL migration from the Drizzle schema |
-| `pnpm db:migrate` | Applies migrations on the direct connection |
+Every other command (tests, lint, e2e, secrets, migrations) is listed in [AGENTS.md](AGENTS.md#commands).
 
 ## Layout
 
 | Path | Holds |
 |---|---|
-| `apps/web` | TanStack Start app, `/api/health` |
-| `apps/worker` | Background runner (Graphile Worker arrives with feature #8) |
-| `packages/db` | Drizzle schema, migrations, pooled and direct clients |
+| `apps/web` | TanStack Start app: sign in, the school pages under `/s/<slug>/`, server functions |
+| `apps/worker` | Background runner: Graphile Worker jobs and crons (email, auth cleanup) |
+| `packages/core` | Pure business rules: tenancy, cases, permissions, auth, inbox |
+| `packages/db` | Drizzle schema, migrations, row level security, pooled and direct clients |
+| `packages/ui` | Shared UI kit on Base UI and Tailwind v4, with the design tokens |
 | `packages/config` | Env schema, logger, shared tsconfig, Sentry privacy settings |
 | `packages/i18n` | Paraglide messages, bokmål (`messages/nb.json`) |
+
+## Docs
+
+| Path | Holds |
+|---|---|
+| [docs/scope](docs/scope/index.md) | What to build, in which slice, and the backlog |
+| [docs/specs](docs/specs/) | One spec per feature: decisions, acceptance criteria, verify steps |
+| [design.md](design.md), [docs/design](docs/design/screens.md) | The design system rules, and the screens from the 2026-10 design |
+| [docs/runbooks](docs/runbooks/) | Server rebuild, Coolify, database roles, secrets, the CI runner |
+| [docs/legal](docs/legal/index.md) | The law the product rests on, copied from Lovdata (`pnpm legal:refresh`) |
+| [docs/domain-research](docs/domain-research/index.md) | The research the scope was planned from (feature ids like F-085) |
+| [docs/reviews](docs/reviews/) | Code and legal reviews, one file per review |
 
 Docker images build from the repo root: `docker build -f apps/web/Dockerfile .` (same for `apps/worker`).

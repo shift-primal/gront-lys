@@ -1,5 +1,7 @@
 # Handoff: Grønt Lys, app shell and compliance screens
 
+> **Applied.** This is the designer's handoff as it arrived, kept as the reference. Step 0 (the palette) and the shell are built: `packages/ui/src/styles/tokens.css` is the source of every token value now, not `tokens.css` here, and [design.md](../../../design.md) holds the rules. What is built, what waits, and where the build differs from this handoff is in [screens.md](../screens.md).
+
 ## Overview
 Grønt Lys is a compliance tool for the faglig leder (professional lead) at Norwegian driving schools. This handoff covers:
 - the new colour palette

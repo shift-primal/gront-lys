@@ -1,7 +1,7 @@
 # Verify: data model & tenancy · spec 0002 · updated 2026-10-04
 _Steps derived from spec 0002 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
-Before you start: follow [the database roles runbook](../../runbooks/database-roles.md) (passwords on `production` and `dev`, the schema only `test` branch, the Bitwarden items `gront-lys.neon.dev` and `gront-lys.neon.test`). Until then the integration tests skip and web and worker refuse to boot.
+Before you start: follow [the database roles runbook](../../runbooks/database-roles.md) (passwords on `production` and `dev`, the schema only `test` branch, the `DEV_` and `TEST_` connection strings in Secrets Manager). Until then the integration tests skip and web and worker refuse to boot.
 
 ## Commands
 - [x] `pnpm db:ping` → app, platform and direct connections answer, and neither app role can bypass RLS → AC-9

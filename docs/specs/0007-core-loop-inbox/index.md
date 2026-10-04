@@ -226,4 +226,4 @@ Tracer Bullet: the first task is the whole thread, thin: report, inbox, open, cl
 - [ ] #19 adds the full deviation form (type, vehicle, how found, affected teacher), facts with sharing, assessments and the list with filters, on top of this spec's screens.
 - [ ] #29 adds the other inbox sources, the filter chips, snooze and hand off (a small stored state per person), Oversikt and the overall status.
 - [ ] #32 adds live updates to the inbox and the count.
-- [ ] `docs/design/screens.md` lists "case fields", "overall status" and "Innboks empty state" as owed by #8: this spec answers the first and third (the design's `zone`, `area`, `reason`, `action` map onto the inbox item; the empty state gets "Meld avvik"). Overall status moves to #29 with Oversikt.
+- [x] `docs/design/screens.md` lists "case fields", "overall status" and "Innboks empty state" as owed by #8: this spec answers the first and third (the design's `zone`, `area`, `reason`, `action` map onto the inbox item; the empty state gets "Meld avvik"). Overall status moves to #29 with Oversikt.
