@@ -1,7 +1,7 @@
 # 0009. Transactional email: Mailjet, React Email templates, a delivery record per email, and emailed leader invites
 
 **Date**: 2026-10-04
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
