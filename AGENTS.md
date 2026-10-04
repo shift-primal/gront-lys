@@ -95,7 +95,7 @@ MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth, Varlock 
 
 - [apps/web/AGENTS.md](apps/web/AGENTS.md) (TanStack Start app: routes, sign in and sessions, server functions and their `schoolHandler` and `accountHandler` wrappers, boot and env)
 - [apps/worker/AGENTS.md](apps/worker/AGENTS.md) (background runner: jobs, cron, PDFs later)
-- [packages/core/AGENTS.md](packages/core/AGENTS.md) (pure business rules: tenancy, cases, access (permissions) and auth so far, and the `Result` type)
+- [packages/core/AGENTS.md](packages/core/AGENTS.md) (pure business rules: tenancy, cases, access (permissions), auth and inbox so far, and the `Result` type)
 - [packages/db/AGENTS.md](packages/db/AGENTS.md) (Drizzle schema, migrations, pooled vs direct clients)
 - [packages/config/AGENTS.md](packages/config/AGENTS.md) (env schema, redacting logger, Sentry privacy, base tsconfig)
 - [packages/i18n/AGENTS.md](packages/i18n/AGENTS.md) (Paraglide messages, bokmål)

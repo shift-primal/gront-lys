@@ -18,6 +18,7 @@ export {
   type CaseActionInput,
   createCaseRecord,
   eventsSince,
+  findCaseByReference,
   listCaseEvents,
   loadAccessFacts,
   loadCase,
@@ -37,6 +38,7 @@ export {
   verifyConnection,
 } from './client.ts'
 export { type ConstraintError, mapConstraintError } from './errors.ts'
+export { countInboxCases, listInboxCases } from './inbox.ts'
 export {
   deleteFailedEmailJobs,
   emailTemplates,
@@ -45,6 +47,15 @@ export {
   sendEmailPayloadSchema,
 } from './jobs.ts'
 export { lockLeaderContext, memberColumns } from './member.ts'
+export {
+  activeLeaderId,
+  activeMembers,
+  type ClassOption,
+  licenceClasses,
+  type MemberOption,
+  memberNames,
+  memberStatus,
+} from './people.ts'
 export { createPlatformDb, listSchoolIds } from './platform.ts'
 export {
   accessActor,

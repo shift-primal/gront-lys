@@ -1,0 +1,81 @@
+import { caseBadge } from '@gront-lys/core/inbox'
+import { m } from '@gront-lys/i18n/messages'
+import { Badge } from '@gront-lys/ui/badge'
+import { Card } from '@gront-lys/ui/card'
+import { PageHeader } from '@gront-lys/ui/page-header'
+import { Link } from '@tanstack/react-router'
+import type { CasePageData } from './actions'
+import { CaseHistory } from './case-history'
+import { caseBadgeWord, nextStepLine } from './case-words'
+import { DescriptionSection } from './description-section'
+import { FactsSection } from './facts-section'
+import { typeLabel } from './labels'
+import { MoreMenu } from './more-menu'
+import { MoveButton } from './move-dialog'
+
+// /s/<slug>/sak/AVV-<n> (spec 0007, AC-9 to AC-14): the case as `readCase` lets the viewer see
+// it, and exactly the moves and edits `offeredActions` lists.
+export function CasePage({
+  page,
+  schoolSlug,
+}: {
+  readonly page: CasePageData
+  readonly schoolSlug: string
+}) {
+  const badge = caseBadge(page, page.now)
+  return (
+    <div className="flex flex-col gap-6">
+      <nav aria-label={m.case_breadcrumb_label()}>
+        <ol className="flex flex-wrap gap-2 text-sm text-text-muted">
+          <li>
+            <Link to="/s/$schoolSlug/innboks" params={{ schoolSlug }}>
+              {m.nav_inbox()}
+            </Link>
+          </li>
+          <li aria-hidden>/</li>
+          <li aria-current="page">
+            {m.case_document_title({ reference: page.reference })}
+          </li>
+        </ol>
+      </nav>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-control border border-border-control px-2 py-0.5 text-sm font-medium">
+            {typeLabel(page.type)}
+          </span>
+          <Badge tone={badge.tone}>{caseBadgeWord(badge)}</Badge>
+        </div>
+        <PageHeader title={page.title} />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+          <DescriptionSection page={page} schoolSlug={schoolSlug} />
+          <CaseHistory
+            key={page.seenEventId ?? 'none'}
+            page={page}
+            schoolSlug={schoolSlug}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card className="flex flex-col gap-3">
+            <h2 className="text-xl">{m.case_next_heading()}</h2>
+            <p>{nextStepLine(page)}</p>
+            <div className="flex flex-wrap gap-3">
+              {page.offered.steps.map((to, index) => (
+                <MoveButton
+                  key={to}
+                  page={page}
+                  schoolSlug={schoolSlug}
+                  to={to}
+                  primary={index === 0}
+                />
+              ))}
+              <MoreMenu page={page} schoolSlug={schoolSlug} />
+            </div>
+          </Card>
+          <FactsSection page={page} schoolSlug={schoolSlug} />
+        </div>
+      </div>
+    </div>
+  )
+}

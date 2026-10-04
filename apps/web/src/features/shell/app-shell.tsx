@@ -29,6 +29,8 @@ export type ShellSchool = {
   readonly displayName: string
   readonly role: MemberRole
   readonly access: 'full' | 'read_only'
+  // Open inbox items, for the nav pill and the tab dot (spec 0007, AC-7).
+  readonly inboxCount?: number
 }
 
 // From 1024px a left sidebar holds the brand and the navigation, and can collapse to icons. Below it a bottom tab

@@ -1,6 +1,7 @@
 import { isValidSlug } from '@gront-lys/core/tenancy'
 import { createFileRoute, notFound, Outlet } from '@tanstack/react-router'
 import { requireAccount } from '#/features/auth/guard'
+import { myInboxCount } from '#/features/inbox/server'
 import { openSchool } from '#/features/school/open-school'
 import { SchoolPaused } from '#/features/school/school-paused'
 import { AppShell } from '#/features/shell/app-shell'
@@ -15,9 +16,21 @@ export const Route = createFileRoute('/s/$schoolSlug')({
       await requireAccount(location)
       throw notFound()
     }
-    const opened = await openSchool({ data: { slug: params.schoolSlug } })
+    const data = { slug: params.schoolSlug }
+    // The inbox count rides along on every navigation inside the school (spec 0007, AC-7). It is
+    // only a pill, so a failed count shows none instead of failing every school page.
+    const [opened, count] = await Promise.all([
+      openSchool({ data }),
+      myInboxCount({ data }).catch(() => undefined),
+    ])
     if (opened.ok) {
-      return { school: { slug: params.schoolSlug, ...opened.value } }
+      return {
+        school: {
+          slug: params.schoolSlug,
+          ...opened.value,
+          inboxCount: count?.ok ? count.value.count : 0,
+        },
+      }
     }
     if (opened.error === 'paused') return { school: undefined }
     await requireAccount(location)

@@ -29,6 +29,8 @@ export {
   type CaseView,
   type CaseViewInput,
   caseView,
+  type OfferedActions,
+  offeredActions,
   type ShareEvent,
   sharedEntryIds,
   type ViewActor,

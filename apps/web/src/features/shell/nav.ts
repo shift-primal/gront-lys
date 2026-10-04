@@ -1,8 +1,13 @@
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
-import { House } from '@gront-lys/ui/icons'
+import { Inbox, Plus } from '@gront-lys/ui/icons'
 
-const leaders: readonly MemberRole[] = ['faglig_leder', 'deputy_lead']
+const everyone: readonly MemberRole[] = [
+  'faglig_leder',
+  'deputy_lead',
+  'teacher',
+  'office',
+]
 
 // The one navigation list, in the order of the design. It holds only routes that exist, so no item leads to a dead
 // page, and never /styleguide (spec 0005, AC-4). A new page adds its entry here in the same change, with the roles
@@ -14,12 +19,22 @@ const leaders: readonly MemberRole[] = ['faglig_leder', 'deputy_lead']
 //   Kontor:              Innboks, Meld avvik, Rutiner
 //
 // School pages live under /s/<slug>/ (spec 0006), so each item is a route path with `$schoolSlug`.
+// Oversikt waits for #29; until then the school opens on Innboks (spec 0007, AC-8).
 export const navItems = [
   {
-    to: '/s/$schoolSlug',
-    label: () => m.nav_home(),
-    icon: House,
-    roles: leaders,
+    to: '/s/$schoolSlug/innboks',
+    label: () => m.nav_inbox(),
+    icon: Inbox,
+    roles: everyone,
+    // Shows the inbox count beside it (spec 0007, AC-7).
+    counts: 'inbox',
+  },
+  {
+    to: '/s/$schoolSlug/meld-avvik',
+    label: () => m.nav_report(),
+    icon: Plus,
+    roles: everyone,
+    counts: undefined,
   },
 ] as const
 
@@ -41,4 +56,16 @@ export function navTitle(pathname: string, schoolSlug?: string): string {
     ? navItems.find((i) => navHref(i, schoolSlug) === path)
     : undefined
   return item?.label() ?? m.app_name()
+}
+
+// The count an item shows, if any: the open inbox items for Innboks.
+export function navCount(
+  item: NavItem,
+  school: { readonly inboxCount?: number } | undefined,
+): number {
+  return item.counts === 'inbox' ? (school?.inboxCount ?? 0) : 0
+}
+
+export function navCountLabel(count: number): string {
+  return count === 1 ? m.nav_inbox_count_one() : m.nav_inbox_count({ count })
 }

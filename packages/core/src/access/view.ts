@@ -7,7 +7,7 @@ import type {
   CaseState,
 } from '../cases/case.ts'
 import { type CaseTypeRegistry, caseTypeOf } from '../cases/registry.ts'
-import { type Audience, caseAudiences } from '../cases/values.ts'
+import { type Audience, caseAudiences, isFrozen } from '../cases/values.ts'
 import type { DeputyArea } from '../tenancy/values.ts'
 import type { AccessActor } from './actor.ts'
 import {
@@ -136,6 +136,38 @@ export function caseView(
       .map((e) => ({ ...e, actor: masked(e.actor) })),
     allowed: allowedActions(actor, state, types),
   }
+}
+
+export type OfferedActions = AllowedActions & {
+  // The steps "Neste steg" offers: the type's `next` for the current step, never the cancelled
+  // step (cancel is its own action). Empty unless `changeStep` is offered.
+  readonly steps: readonly string[]
+}
+
+// What a page offers (spec 0007, AC-14): `allowed` narrowed by the stage. An open case never
+// offers reopen; a closed or cancelled case offers only reopen.
+export function offeredActions(
+  view: Pick<CaseView, 'case' | 'allowed'>,
+  types?: CaseTypeRegistry,
+): OfferedActions {
+  const { case: current, allowed } = view
+  if (isFrozen(current.stage)) {
+    return {
+      case: allowed.case.filter((key) => key === 'reopen'),
+      sections: Object.fromEntries(
+        Object.keys(allowed.sections).map((key) => [key, []]),
+      ),
+      steps: [],
+    }
+  }
+  const caseKeys = allowed.case.filter((key) => key !== 'reopen')
+  const def = caseTypeOf(current.type, types)
+  const steps = caseKeys.includes('changeStep')
+    ? (def.steps[current.step]?.next ?? []).filter(
+        (step) => def.steps[step]?.stage !== 'cancelled',
+      )
+    : []
+  return { case: caseKeys, sections: allowed.sections, steps }
 }
 
 // Every action `can` allows now, run through the same function that enforces it.

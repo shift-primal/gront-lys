@@ -19,6 +19,7 @@ const demoSchool: ShellSchool = {
   displayName: 'Stilguide',
   role: 'faglig_leder',
   access: 'full',
+  inboxCount: 3,
 }
 
 export const Route = createFileRoute('/styleguide')({

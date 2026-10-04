@@ -39,6 +39,22 @@ export {
   type StepDefinition,
 } from './define.ts'
 export { daysLeft, isOverdue } from './due.ts'
+export { deviationReport, type MoveTarget, moveWithNote } from './flows.ts'
+export {
+  type CaseFieldsBase,
+  type CaseFieldsChange,
+  type CaseFieldsForm,
+  caseFieldsChange,
+  caseFieldsDiff,
+  caseFieldsForm,
+  caseFieldsFormFor,
+  descriptionForm,
+  dueNeedsReason,
+  moveCaseForm,
+  type ReportDeviationForm,
+  reasonForm,
+  reportDeviationForm,
+} from './forms.ts'
 export {
   type CaseTypeCheck,
   type CaseTypeKey,
@@ -48,6 +64,7 @@ export {
   caseTypeOf,
   caseTypeSteps,
   caseTypes,
+  parseReference,
   registerCaseTypes,
   validateCaseType,
 } from './registry.ts'

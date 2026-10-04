@@ -20,7 +20,9 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/catalog.ts` | Catalog guard (`tablesWithoutRls`, `tablesAppMayDelete`, `catalogProblems`, plus the `case_event` grants and trigger), run against the real database by `tests/catalog.int.test.ts` |
 | `src/member.ts` | `memberColumns`: a core `MemberChange` as Drizzle columns, `undefined` turned into `null`; `lockLeaderContext`: locks the school row and reads the leader context, required before any change that involves a `faglig_leder` |
 | `src/schema/case.ts` | The case tables: `case_file`, `case_counter`, `case_event` (the append only timeline), `case_person`, `case_section` |
-| `src/cases.ts` | Case persistence: `createCaseRecord`, `updateCase`, `redactEvent` (each runs `can` before its first write), `readCase` (the only read for server functions, through `caseView`), `loadCase`, `loadAccessFacts`, `listCaseEvents`, `nextCaseNumber` (gapless per school and type) |
+| `src/cases.ts` | Case persistence: `createCaseRecord`, `updateCase`, `redactEvent` (each runs `can` before its first write), `readCase` (the only read for server functions, through `caseView`), `loadCase`, `findCaseByReference`, `loadAccessFacts`, `listCaseEvents`, `nextCaseNumber` (gapless per school and type) |
+| `src/inbox.ts` | `listInboxCases`, `countInboxCases`: the inbox pick as SQL. It mirrors `picksCase` in `@gront-lys/core/inbox`, so change both together or the nav count and the list disagree |
+| `src/people.ts` | Names and choices a page shows: `memberNames`, `activeMembers`, `memberStatus`, `licenceClasses`, `activeLeaderId` (who owns a new case by default) |
 | `src/schema/deputy.ts` | `deputy_area_assignment`: who holds each deputy area, with history |
 | `src/schema/auth.ts` | Better Auth's tables (`session`, `auth_credential`, `verification`, `rate_limit`) and `account_event` ([spec 0006](../../docs/specs/0006-sign-in-sessions/index.md)) |
 | `src/auth.ts` | Auth persistence: the atomic throttle counts (`countThrottle`, `clearThrottle`), `recordAccountEvents`, `deleteResetTokens`, `listAccountSessions`, `endAccountSessions`, `replacePassword`, `cleanupAuth` |

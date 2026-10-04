@@ -1,0 +1,80 @@
+import type { MemberStatus } from '@gront-lys/core/tenancy'
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import { licenceClass, member } from './schema/index.ts'
+import type { Tx } from './tenancy.ts'
+
+function fullName(row: {
+  givenName: string | null
+  familyName: string | null
+}): string | undefined {
+  const name = [row.givenName, row.familyName].filter(Boolean).join(' ')
+  return name || undefined
+}
+
+// Names only for the ids a page shows (spec 0007). An anonymised member has none.
+export async function memberNames(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, string | undefined>> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return new Map()
+  const rows = await tx
+    .select({
+      id: member.id,
+      givenName: member.givenName,
+      familyName: member.familyName,
+    })
+    .from(member)
+    .where(inArray(member.id, unique))
+  return new Map(rows.map((r) => [r.id, fullName(r)]))
+}
+
+export type MemberOption = { readonly id: string; readonly name: string }
+
+// Who a case may be given to: the school's active members, by name.
+export async function activeMembers(tx: Tx): Promise<MemberOption[]> {
+  const rows = await tx
+    .select({
+      id: member.id,
+      givenName: member.givenName,
+      familyName: member.familyName,
+    })
+    .from(member)
+    .where(eq(member.status, 'active'))
+    .orderBy(asc(member.givenName), asc(member.familyName), asc(member.id))
+  return rows.flatMap((r) => {
+    const name = fullName(r)
+    return name ? [{ id: r.id, name }] : []
+  })
+}
+
+// A member's status, for an owner change; none when the school has no such member.
+export async function memberStatus(
+  tx: Tx,
+  input: { memberId: string },
+): Promise<{ status: MemberStatus } | undefined> {
+  const [row] = await tx
+    .select({ status: member.status })
+    .from(member)
+    .where(and(eq(member.id, input.memberId)))
+  return row
+}
+
+export type ClassOption = { readonly code: string; readonly label: string }
+
+// The licence classes, in their own order.
+export function licenceClasses(tx: Tx): Promise<ClassOption[]> {
+  return tx
+    .select({ code: licenceClass.code, label: licenceClass.label })
+    .from(licenceClass)
+    .orderBy(asc(licenceClass.sortOrder))
+}
+
+// The school's active faglig leder, who owns a new case by default (spec 0007).
+export async function activeLeaderId(tx: Tx): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.role, 'faglig_leder'), eq(member.status, 'active')))
+  return row?.id
+}

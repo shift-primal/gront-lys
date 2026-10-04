@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test'
 import { type AppRoute, routes, routeUrl } from './routes'
-import { expect, type Leader, test } from './support/fixtures'
+import { type CaseFile, expect, type Leader, test } from './support/fixtures'
 
 async function open(page: Page, route: string) {
   await page.goto(route)
@@ -30,6 +30,7 @@ async function routePage(
   browser: Browser,
   baseURL: string | undefined,
   leader: Leader,
+  caseFile: () => Promise<CaseFile>,
   route: AppRoute,
   viewport: { width: number; height: number },
 ) {
@@ -40,7 +41,7 @@ async function routePage(
     ...('signedIn' in route ? { storageState: leader.storageState } : {}),
   })
   const page = await context.newPage()
-  await open(page, routeUrl(route, leader))
+  await open(page, await routeUrl(route, leader, caseFile))
   return { context, page }
 }
 
@@ -50,11 +51,13 @@ for (const route of routes) {
       browser,
       baseURL,
       leader,
+      caseFile,
     }) => {
       const { context, page } = await routePage(
         browser,
         baseURL,
         leader,
+        caseFile,
         route,
         {
           width,
@@ -72,12 +75,20 @@ for (const route of routes) {
     browser,
     baseURL,
     leader,
+    caseFile,
   }) => {
     // 200 percent zoom of a 1280px window is a 640px wide viewport.
-    const { context, page } = await routePage(browser, baseURL, leader, route, {
-      width: 640,
-      height: 400,
-    })
+    const { context, page } = await routePage(
+      browser,
+      baseURL,
+      leader,
+      caseFile,
+      route,
+      {
+        width: 640,
+        height: 400,
+      },
+    )
     expect(await sideways(page)).toBeLessThanOrEqual(0)
     await context.close()
   })

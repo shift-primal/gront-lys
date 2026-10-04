@@ -1,0 +1,285 @@
+import { describe, expect, it } from 'vitest'
+import {
+  caseBadge,
+  type InboxCase,
+  type InboxViewer,
+  inboxItems,
+} from '../../src/inbox/items.ts'
+
+const leaderId = '0199a1b2-0000-7000-8000-00000000000a'
+const teacherId = '0199a1b2-0000-7000-8000-00000000000b'
+const otherId = '0199a1b2-0000-7000-8000-00000000000c'
+const deputyId = '0199a1b2-0000-7000-8000-00000000000d'
+
+const leader: InboxViewer = {
+  memberId: leaderId,
+  role: 'faglig_leder',
+  deputyAreas: [],
+}
+const teacher: InboxViewer = {
+  memberId: teacherId,
+  role: 'teacher',
+  deputyAreas: [],
+}
+const deputy: InboxViewer = {
+  memberId: deputyId,
+  role: 'deputy_lead',
+  deputyAreas: ['mc'],
+}
+
+// Saturday 3 October 2026, 12:00 in Oslo.
+const now = new Date('2026-10-03T10:00:00Z')
+
+let n = 0
+function open(extra: Partial<InboxCase> = {}): InboxCase {
+  n += 1
+  return {
+    id: `0199a1b2-0000-7000-8000-${String(n).padStart(12, '0')}`,
+    type: 'deviation',
+    number: n,
+    title: `Sak ${n}`,
+    stage: 'new',
+    step: 'reported',
+    audience: 'standard',
+    ownerMemberId: leaderId,
+    reporterMemberId: teacherId,
+    reporterName: 'Tor Eriksen',
+    createdAt: new Date('2026-10-02T08:00:00Z'),
+    stepChangedAt: new Date('2026-10-02T08:00:00Z'),
+    ...extra,
+  }
+}
+
+const handling = { stage: 'in_progress', step: 'handling' } as const
+
+describe('inboxItems picks (spec 0007, AC-3)', () => {
+  it('takes every open case the viewer owns, and nothing closed or cancelled', () => {
+    const mine = open()
+    const inHandling = open(handling)
+    const closed = open({ stage: 'closed', step: 'closed' })
+    const cancelled = open({ stage: 'cancelled', step: 'cancelled' })
+    const items = inboxItems([mine, inHandling, closed, cancelled], {
+      viewer: leader,
+      now,
+    })
+    expect(items.map((i) => i.caseId).sort()).toEqual(
+      [mine.id, inHandling.id].sort(),
+    )
+  })
+
+  it('gives a leader new cases they do not own, but never cases in handling owned by someone else', () => {
+    const unowned = open({ ownerMemberId: otherId })
+    const othersHandling = open({ ...handling, ownerMemberId: otherId })
+    const items = inboxItems([unowned, othersHandling], { viewer: leader, now })
+    expect(items.map((i) => i.caseId)).toEqual([unowned.id])
+    expect(items[0]?.reason.kind).toBe('new_unowned')
+  })
+
+  it('never shows a reporter their own report as something to assess', () => {
+    const own = open({ ownerMemberId: otherId, reporterMemberId: deputyId })
+    expect(inboxItems([own], { viewer: deputy, now })).toEqual([])
+    const ownAsLeader = open({
+      ownerMemberId: otherId,
+      reporterMemberId: leaderId,
+    })
+    expect(inboxItems([ownAsLeader], { viewer: leader, now })).toEqual([])
+  })
+
+  it('gives a teacher only what they own', () => {
+    const others = open()
+    const theirs = open({ ownerMemberId: teacherId })
+    const items = inboxItems([others, theirs], { viewer: teacher, now })
+    expect(items.map((i) => i.caseId)).toEqual([theirs.id])
+  })
+
+  it('still shows a case the viewer reported and owns', () => {
+    const own = open({ ownerMemberId: teacherId, reporterMemberId: teacherId })
+    expect(inboxItems([own], { viewer: teacher, now })).toHaveLength(1)
+  })
+})
+
+describe('inboxItems groups and ranks (AC-4)', () => {
+  it('sorts into Forfalt, Snart frist, Venter på deg and Planlagt by the due date in Oslo', () => {
+    const overdue = open({ ...handling, dueOn: '2026-10-02' })
+    const today = open({ ...handling, dueOn: '2026-10-03' })
+    const inSeven = open({ ...handling, dueOn: '2026-10-10' })
+    const inEight = open({ ...handling, dueOn: '2026-10-11' })
+    const fresh = open()
+    const planned = open(handling)
+    const items = inboxItems(
+      [planned, fresh, inEight, inSeven, today, overdue],
+      { viewer: leader, now },
+    )
+    const group = (c: InboxCase) => items.find((i) => i.caseId === c.id)?.group
+    expect(group(overdue)).toBe('forfalt')
+    expect(group(today)).toBe('snart')
+    expect(group(inSeven)).toBe('snart')
+    expect(group(inEight)).toBe('planlagt')
+    expect(group(fresh)).toBe('venter')
+    expect(group(planned)).toBe('planlagt')
+    expect(items.map((i) => i.group)).toEqual([
+      'forfalt',
+      'snart',
+      'snart',
+      'venter',
+      'planlagt',
+      'planlagt',
+    ])
+  })
+
+  it('puts a new case with a due date soon under Snart frist, not Venter på deg', () => {
+    const [item] = inboxItems([open({ dueOn: '2026-10-04' })], {
+      viewer: leader,
+      now,
+    })
+    expect(item?.group).toBe('snart')
+  })
+
+  it('turns overdue at midnight Oslo time, not UTC', () => {
+    const c = open({ ...handling, dueOn: '2026-10-03' })
+    const at2359 = new Date('2026-10-03T21:59:00Z')
+    const at0001 = new Date('2026-10-03T22:01:00Z')
+    expect(inboxItems([c], { viewer: leader, now: at2359 })[0]?.group).toBe(
+      'snart',
+    )
+    const late = inboxItems([c], { viewer: leader, now: at0001 })[0]
+    expect(late?.group).toBe('forfalt')
+    expect(late?.badge).toEqual({ kind: 'overdue', tone: 'danger', days: 1 })
+  })
+
+  it('ranks by severity, then the earliest due date, then the newest case', () => {
+    const low = open({ severity: 'low' })
+    const none = open()
+    const critical = open({ severity: 'critical' })
+    const high = open({ severity: 'high' })
+    const medium = open({ severity: 'medium' })
+    const olderSame = open({ number: 1, severity: 'medium' })
+    const items = inboxItems([low, none, olderSame, critical, medium, high], {
+      viewer: leader,
+      now,
+    })
+    expect(items.map((i) => i.caseId)).toEqual([
+      critical.id,
+      high.id,
+      medium.id,
+      olderSame.id,
+      low.id,
+      none.id,
+    ])
+  })
+
+  it('puts the earliest due date first within one severity, none last', () => {
+    const later = open({ ...handling, dueOn: '2026-12-01' })
+    const sooner = open({ ...handling, dueOn: '2026-11-01' })
+    const noDue = open(handling)
+    const items = inboxItems([noDue, later, sooner], { viewer: leader, now })
+    expect(items.map((i) => i.caseId)).toEqual([sooner.id, later.id, noDue.id])
+  })
+
+  it('never lifts an old case for being old', () => {
+    const old = open({ number: 2, createdAt: new Date('2020-01-01') })
+    const recent = open({ number: 3 })
+    const items = inboxItems([old, recent], { viewer: leader, now })
+    expect(items.map((i) => i.caseId)).toEqual([recent.id, old.id])
+  })
+})
+
+describe('inboxItems describes each item (AC-5)', () => {
+  it('gives a new case its reporter, the time it was reported, "Nytt" and Vurder', () => {
+    const c = open({ classCode: 'B', classLabel: 'Klasse B' })
+    const [item] = inboxItems([c], { viewer: leader, now })
+    expect(item).toMatchObject({
+      reference: `AVV-${c.number}`,
+      kind: 'deviation',
+      classLabel: 'Klasse B',
+      title: c.title,
+      badge: { kind: 'new', tone: 'info' },
+      reason: {
+        kind: 'new_mine',
+        reporterName: 'Tor Eriksen',
+        at: c.createdAt,
+      },
+      action: 'vurder',
+    })
+  })
+
+  it('gives a case in handling the time it entered handling and Behandle', () => {
+    const entered = new Date('2026-10-02T12:00:00Z')
+    const c = open({ ...handling, stepChangedAt: entered })
+    const [item] = inboxItems([c], { viewer: leader, now })
+    expect(item).toMatchObject({
+      badge: { kind: 'handling', tone: 'neutral' },
+      reason: { kind: 'handling', at: entered },
+      action: 'behandle',
+    })
+  })
+
+  it('marks a due date today, and one within the week with its date', () => {
+    const today = inboxItems([open({ ...handling, dueOn: '2026-10-03' })], {
+      viewer: leader,
+      now,
+    })[0]
+    expect(today?.badge).toEqual({
+      kind: 'due',
+      tone: 'warning',
+      dueOn: '2026-10-03',
+      today: true,
+    })
+    const soon = inboxItems([open({ ...handling, dueOn: '2026-10-06' })], {
+      viewer: leader,
+      now,
+    })[0]
+    expect(soon?.badge).toMatchObject({ today: false, dueOn: '2026-10-06' })
+  })
+
+  it('leaves out the reporter for a deputy who does not lead the case', () => {
+    // A team case with no class: the deputy may read it, but does not read its people.
+    const c = open({ ownerMemberId: otherId, audience: 'team' })
+    const [item] = inboxItems([c], { viewer: deputy, now })
+    expect(item?.reason).toMatchObject({ kind: 'new_unowned' })
+    expect(item?.reason).not.toHaveProperty('reporterName', 'Tor Eriksen')
+  })
+
+  it('names the reporter to a deputy leading the case in their area', () => {
+    const c = open({ ownerMemberId: otherId, area: 'mc' })
+    const [item] = inboxItems([c], { viewer: deputy, now })
+    expect(item?.reason).toMatchObject({ reporterName: 'Tor Eriksen' })
+  })
+
+  it('is pure: the same input gives the same output', () => {
+    const cases = [open(), open(handling)]
+    expect(inboxItems(cases, { viewer: leader, now })).toEqual(
+      inboxItems(cases, { viewer: leader, now }),
+    )
+  })
+})
+
+describe('caseBadge (spec 0007, AC-9)', () => {
+  const at = new Date('2026-10-03T08:00:00Z')
+  it('shows closed and cancelled cases as such, whatever their due date', () => {
+    expect(caseBadge({ stage: 'closed', dueOn: '2026-09-01' }, at)).toEqual({
+      kind: 'closed',
+      tone: 'ok',
+    })
+    expect(caseBadge({ stage: 'cancelled', dueOn: undefined }, at)).toEqual({
+      kind: 'cancelled',
+      tone: 'neutral',
+    })
+  })
+
+  it('shows an open case the way its inbox row does', () => {
+    expect(
+      caseBadge({ stage: 'in_progress', dueOn: '2026-10-01' }, at),
+    ).toEqual({ kind: 'overdue', tone: 'danger', days: 2 })
+    expect(caseBadge({ stage: 'new', dueOn: '2026-10-03' }, at)).toEqual({
+      kind: 'due',
+      tone: 'warning',
+      dueOn: '2026-10-03',
+      today: true,
+    })
+    expect(caseBadge({ stage: 'in_progress', dueOn: undefined }, at)).toEqual({
+      kind: 'handling',
+      tone: 'neutral',
+    })
+  })
+})

@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
@@ -16,7 +17,45 @@ permissions:
   contents: read
 
 jobs:
+  # A push to an open PR skips both jobs when only docs (docs/, any .md) changed since this
+  # branch's last passing run. Comparing with the last pass, not the previous push, means a docs
+  # push that cancels a running code check still runs it. Main, a new or reopened PR, one marked
+  # ready, and no earlier pass (or one rewritten away) always run in full.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BRANCH: ${{ github.head_ref }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base=""
+          if [ "$EVENT" = pull_request ] && [ "$ACTION" = synchronize ]; then
+            base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=$BRANCH&event=pull_request&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty')"
+          fi
+          if [ -n "$base" ] && git merge-base --is-ancestor "$base" "$AFTER" 2>/dev/null &&
+            ! git diff --name-only "$base" "$AFTER" | grep -qvE '^docs/|\.md$'; then
+            echo "Only docs changed since the last passing run ($base); skipping"
+            echo code=false >> "$GITHUB_OUTPUT"
+          else
+            echo code=true >> "$GITHUB_OUTPUT"
+          fi
+
   check:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # Every job that touches the one Neon test branch waits its turn: an e2e run's worker would
     # otherwise take the send_email jobs another run's integration tests are checking.
@@ -45,8 +84,10 @@ jobs:
           TEST_DATABASE_URL_UNPOOLED: ${{ secrets.TEST_DATABASE_URL_UNPOOLED }}
 
   # Playwright with axe against the real app (spec 0005, AC-13). Needs the test branch migrated by `check`.
+  # Skipped while a PR is a draft; marking it ready for review runs it.
   e2e:
     needs: check
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     concurrency:
       group: neon-test-branch

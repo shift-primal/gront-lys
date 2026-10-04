@@ -9,9 +9,9 @@ const { landingHref, requireAccount, returnPath } = await import(
 )
 
 describe('landingHref (spec 0006, AC-1)', () => {
-  it('sends one school to its page', () => {
+  it('sends one school to its inbox', () => {
     expect(landingHref({ kind: 'school', slug: 'trafikkskole-sor' })).toBe(
-      '/s/trafikkskole-sor',
+      '/s/trafikkskole-sor/innboks',
     )
   })
 

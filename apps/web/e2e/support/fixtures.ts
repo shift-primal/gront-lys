@@ -26,6 +26,10 @@ export type Leader = E2eAccount & {
   readonly storageState: string
 }
 
+// A case the worker's faglig leder reported, in a school of its own, so the shared leader's
+// inbox stays empty for the other tests.
+export type CaseFile = { readonly slug: string; readonly reference: string }
+
 // The page is interactive once TanStack Start has hydrated and removed its bootstrap object.
 export async function open(page: Page, path: string) {
   await page.goto(path)
@@ -59,7 +63,10 @@ export async function signedInContext(
   return { context, page }
 }
 
-export const test = base.extend<{ data: E2eData }, { leader: Leader }>({
+export const test = base.extend<
+  { data: E2eData },
+  { leader: Leader; caseFile: () => Promise<CaseFile> }
+>({
   // Each test's own browser context comes from its own IP.
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this pattern
   extraHTTPHeaders: async ({}, use) => {
@@ -104,6 +111,44 @@ export const test = base.extend<{ data: E2eData }, { leader: Leader }>({
       await api.storageState({ path: storageState })
       await api.dispose()
       await use({ ...account, schools: [first, second], storageState })
+      await data.cleanup()
+    },
+    { scope: 'worker' },
+  ],
+
+  // Made on first use only, through Meld avvik, so only the tests that open the case page
+  // pay for it (spec 0007, AC-15).
+  caseFile: [
+    async ({ browser, leader }, use, workerInfo) => {
+      const data = e2eData()
+      let made: Promise<CaseFile> | undefined
+      const report = async (): Promise<CaseFile> => {
+        const school = await data.school()
+        await data.member({ schoolId: school.id, userId: leader.userId })
+        const context = await browser.newContext({
+          baseURL: workerInfo.project.use.baseURL,
+          locale: 'nb-NO',
+          storageState: leader.storageState,
+          extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+        })
+        const page = await context.newPage()
+        await open(page, `/s/${school.slug}/meld-avvik`)
+        await page.getByLabel('Kort tittel').fill('Glemte speilkontroll')
+        await page
+          .getByLabel('Hva skjedde?')
+          .fill('Elev E-4821 glemte speilet før feltskifte.')
+        await page
+          .getByLabel('Hvor alvorlig er det?')
+          .selectOption({ label: 'Høy' })
+        await page.getByRole('button', { name: 'Meld avvik' }).click()
+        await page.waitForURL(`**/s/${school.slug}/sak/AVV-1`)
+        await context.close()
+        return { slug: school.slug, reference: 'AVV-1' }
+      }
+      await use(() => {
+        made ??= report()
+        return made
+      })
       await data.cleanup()
     },
     { scope: 'worker' },

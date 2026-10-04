@@ -28,11 +28,11 @@ test.describe('on a phone', () => {
     await open(page, schoolHome(leader))
     const banner = page.getByRole('banner')
     await expect(banner).toBeVisible()
-    await expect(banner).toContainText('Oversikt')
+    await expect(banner).toContainText('Innboks')
     await expect(page.getByRole('button', { name: 'Utseende' })).toBeVisible()
     const tabs = page.getByRole('navigation', { name: 'Snarveier' })
     await expect(tabs).toBeVisible()
-    await expect(tabs.getByRole('link', { name: 'Oversikt' })).toHaveAttribute(
+    await expect(tabs.getByRole('link', { name: 'Innboks' })).toHaveAttribute(
       'aria-current',
       'page',
     )
@@ -74,9 +74,7 @@ test.describe('on a phone', () => {
       sheet.getByRole('navigation', { name: 'Hovedmeny' }),
     ).toBeVisible()
     await expect(sheet).toContainText('Grønt Lys bruker ingen sporingskapsler')
-    const row = await sheet
-      .getByRole('link', { name: 'Oversikt' })
-      .boundingBox()
+    const row = await sheet.getByRole('link', { name: 'Innboks' }).boundingBox()
     expect(row?.height ?? 0).toBeGreaterThanOrEqual(48)
     expect(await axeViolations(page), 'axe with the sheet open').toEqual([])
     for (let i = 0; i < 6; i++) {
@@ -115,17 +113,17 @@ test.describe('on a phone', () => {
     page,
     leader,
   }) => {
-    // Oversikt is the only school page until #8; a link to another page then sends focus to
+    // The school opens on Innboks (spec 0007, AC-8); a link to another page sends focus to
     // main instead (handleNavigate in app-shell.tsx).
     await open(page, schoolHome(leader))
     const opener = page.getByRole('button', { name: 'Meny', exact: true })
     await opener.click()
     await page
       .getByRole('dialog', { name: 'Meny', exact: true })
-      .getByRole('link', { name: 'Oversikt' })
+      .getByRole('link', { name: 'Innboks' })
       .click()
     await expect(page.getByRole('dialog')).toBeHidden()
-    await expect(page).toHaveURL(new RegExp(`${schoolHome(leader)}$`))
+    await expect(page).toHaveURL(new RegExp(`${schoolHome(leader)}/innboks$`))
     await expect(opener).toBeFocused()
   })
 
@@ -153,7 +151,7 @@ test.describe('on a desktop', () => {
     await expect(
       page.getByRole('button', { name: 'Meny', exact: true }),
     ).toBeHidden()
-    const link = nav.getByRole('link', { name: 'Oversikt' })
+    const link = nav.getByRole('link', { name: 'Innboks' })
     await expect(link).toHaveAttribute('aria-current', 'page')
     const linkBox = await link.boundingBox()
     expect(linkBox?.height ?? 0).toBeGreaterThanOrEqual(40)
@@ -173,14 +171,14 @@ test.describe('on a desktop', () => {
     const nav = page.getByRole('navigation', { name: 'Hovedmeny' })
     const navBox = await nav.boundingBox()
     expect(navBox?.width ?? 999).toBeLessThan(72)
-    const link = nav.getByRole('link', { name: 'Oversikt' })
+    const link = nav.getByRole('link', { name: 'Innboks' })
     await expect(link).toBeVisible()
     // Tab from the skip link, so the focus is keyboard focus.
     await page.getByRole('link', { name: 'Hopp til innhold' }).focus()
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     await expect(
-      page.locator('[aria-hidden="true"]', { hasText: /^Oversikt$/ }),
+      page.locator('[aria-hidden="true"]', { hasText: /^Innboks$/ }),
     ).toBeVisible()
     expect(await axeViolations(page), 'axe with the sidebar collapsed').toEqual(
       [],

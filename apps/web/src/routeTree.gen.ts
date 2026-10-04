@@ -21,6 +21,9 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as SSchoolSlugRouteRouteImport } from './routes/s/$schoolSlug/route'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as SSchoolSlugIndexRouteImport } from './routes/s/$schoolSlug/index'
+import { Route as SSchoolSlugInnboksRouteImport } from './routes/s/$schoolSlug/innboks'
+import { Route as SSchoolSlugMeldAvvikRouteImport } from './routes/s/$schoolSlug/meld-avvik'
+import { Route as SSchoolSlugSakReferenceRouteImport } from './routes/s/$schoolSlug/sak/$reference'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -82,6 +85,21 @@ const SSchoolSlugIndexRoute = SSchoolSlugIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SSchoolSlugRouteRoute,
 } as any)
+const SSchoolSlugInnboksRoute = SSchoolSlugInnboksRouteImport.update({
+  id: '/innboks',
+  path: '/innboks',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
+const SSchoolSlugMeldAvvikRoute = SSchoolSlugMeldAvvikRouteImport.update({
+  id: '/meld-avvik',
+  path: '/meld-avvik',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
+const SSchoolSlugSakReferenceRoute = SSchoolSlugSakReferenceRouteImport.update({
+  id: '/sak/$reference',
+  path: '/sak/$reference',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -95,7 +113,10 @@ export interface FileRoutesByFullPath {
   '/s/$schoolSlug': typeof SSchoolSlugRouteRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
+  '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/': typeof SSchoolSlugIndexRoute
+  '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -108,7 +129,10 @@ export interface FileRoutesByTo {
   '/velg-skole': typeof VelgSkoleRoute
   '/api/health': typeof ApiHealthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
+  '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug': typeof SSchoolSlugIndexRoute
+  '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -123,7 +147,10 @@ export interface FileRoutesById {
   '/s/$schoolSlug': typeof SSchoolSlugRouteRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
+  '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/': typeof SSchoolSlugIndexRoute
+  '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -139,7 +166,10 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug'
     | '/api/health'
     | '/api/auth/$'
+    | '/s/$schoolSlug/innboks'
+    | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/'
+    | '/s/$schoolSlug/sak/$reference'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -152,7 +182,10 @@ export interface FileRouteTypes {
     | '/velg-skole'
     | '/api/health'
     | '/api/auth/$'
+    | '/s/$schoolSlug/innboks'
+    | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug'
+    | '/s/$schoolSlug/sak/$reference'
   id:
     | '__root__'
     | '/'
@@ -166,7 +199,10 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug'
     | '/api/health'
     | '/api/auth/$'
+    | '/s/$schoolSlug/innboks'
+    | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/'
+    | '/s/$schoolSlug/sak/$reference'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -269,15 +305,42 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSchoolSlugIndexRouteImport
       parentRoute: typeof SSchoolSlugRouteRoute
     }
+    '/s/$schoolSlug/innboks': {
+      id: '/s/$schoolSlug/innboks'
+      path: '/innboks'
+      fullPath: '/s/$schoolSlug/innboks'
+      preLoaderRoute: typeof SSchoolSlugInnboksRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/meld-avvik': {
+      id: '/s/$schoolSlug/meld-avvik'
+      path: '/meld-avvik'
+      fullPath: '/s/$schoolSlug/meld-avvik'
+      preLoaderRoute: typeof SSchoolSlugMeldAvvikRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/sak/$reference': {
+      id: '/s/$schoolSlug/sak/$reference'
+      path: '/sak/$reference'
+      fullPath: '/s/$schoolSlug/sak/$reference'
+      preLoaderRoute: typeof SSchoolSlugSakReferenceRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
   }
 }
 
 interface SSchoolSlugRouteRouteChildren {
+  SSchoolSlugInnboksRoute: typeof SSchoolSlugInnboksRoute
+  SSchoolSlugMeldAvvikRoute: typeof SSchoolSlugMeldAvvikRoute
   SSchoolSlugIndexRoute: typeof SSchoolSlugIndexRoute
+  SSchoolSlugSakReferenceRoute: typeof SSchoolSlugSakReferenceRoute
 }
 
 const SSchoolSlugRouteRouteChildren: SSchoolSlugRouteRouteChildren = {
+  SSchoolSlugInnboksRoute: SSchoolSlugInnboksRoute,
+  SSchoolSlugMeldAvvikRoute: SSchoolSlugMeldAvvikRoute,
   SSchoolSlugIndexRoute: SSchoolSlugIndexRoute,
+  SSchoolSlugSakReferenceRoute: SSchoolSlugSakReferenceRoute,
 }
 
 const SSchoolSlugRouteRouteWithChildren =

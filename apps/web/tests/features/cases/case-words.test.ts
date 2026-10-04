@@ -1,0 +1,297 @@
+import { describe, expect, it } from 'vitest'
+import type {
+  CasePageData,
+  TimelineLine,
+} from '../../../src/features/cases/actions'
+import {
+  actorName,
+  caseBadgeWord,
+  caseErrorText,
+  eventWords,
+  memberName,
+  moveLabel,
+  movesTo,
+  nextStepLine,
+} from '../../../src/features/cases/case-words'
+
+// Spec 0007, AC-9 to AC-11 and AC-14: the words of the case page. Expected strings are the ones
+// the spec's timeline table and verify steps name.
+
+const kari = '11111111-1111-4111-8111-111111111111'
+const ola = '22222222-2222-4222-8222-222222222222'
+const gone = '33333333-3333-4333-8333-333333333333'
+const names: CasePageData['names'] = {
+  [kari]: 'Kari Lærer',
+  [ola]: 'Ola Leder',
+}
+
+function line(fields: Partial<TimelineLine> = {}): TimelineLine {
+  return {
+    id: 'e1',
+    at: new Date('2026-10-03T08:00:00Z'),
+    kind: 'created',
+    actor: { kind: 'member', memberId: kari },
+    redacted: false,
+    ...fields,
+  }
+}
+
+function page(fields: Partial<CasePageData> = {}): CasePageData {
+  return {
+    reference: 'AVV-1',
+    caseId: '44444444-4444-4444-8444-444444444444',
+    version: 1,
+    type: 'deviation',
+    title: 'Glemte speilet',
+    stage: 'new',
+    step: 'reported',
+    ownerMemberId: ola,
+    events: [],
+    seenEventId: undefined,
+    olderBeforeEventId: undefined,
+    offered: { case: [], steps: [], description: false },
+    names,
+    viewerIsReporter: false,
+    now: new Date('2026-10-03T10:00:00Z'),
+    ...fields,
+  }
+}
+
+const words = (fields: Partial<TimelineLine>) =>
+  eventWords(line(fields), 'deviation', names)
+
+describe('memberName', () => {
+  it('names a member the page knows', () => {
+    expect(memberName(names, kari)).toBe('Kari Lærer')
+  })
+
+  it('reads a member without a name as "Tidligere medlem"', () => {
+    expect(memberName(names, gone)).toBe('Tidligere medlem')
+    expect(memberName({ [gone]: '' }, gone)).toBe('Tidligere medlem')
+  })
+
+  it('reads no member id as "Tidligere medlem"', () => {
+    expect(memberName(names, undefined)).toBe('Tidligere medlem')
+  })
+})
+
+describe('actorName', () => {
+  it('names the member who acted', () => {
+    expect(actorName({ kind: 'member', memberId: ola }, names)).toBe(
+      'Ola Leder',
+    )
+  })
+
+  it('hides a masked actor as "en kollega" (AC-14)', () => {
+    expect(actorName({ kind: 'masked' }, names)).toBe('en kollega')
+  })
+
+  it('names the system as Grønt Lys', () => {
+    expect(actorName({ kind: 'system' }, names)).toBe('Grønt Lys')
+  })
+})
+
+describe('eventWords (AC-9, the timeline table)', () => {
+  it('words the case lines', () => {
+    expect(words({ kind: 'created' })).toBe('Meldte avviket')
+    expect(words({ kind: 'section_saved' })).toBe('Oppdaterte beskrivelsen')
+    expect(words({ kind: 'closed' })).toBe('Lukket saken')
+  })
+
+  it('names the step a case moved to (AC-10)', () => {
+    expect(words({ kind: 'step_changed', to: 'handling' })).toBe(
+      'Flyttet saken til Under behandling',
+    )
+  })
+
+  it('carries the reason of a cancel and a reopen (AC-11)', () => {
+    expect(words({ kind: 'cancelled', reason: 'Meldt to ganger' })).toBe(
+      'Avbrøt saken: Meldt to ganger',
+    )
+    expect(words({ kind: 'reopened', reason: 'Ny info' })).toBe(
+      'Åpnet saken igjen: Ny info',
+    )
+  })
+
+  it('shows the text of a note (AC-10)', () => {
+    expect(words({ kind: 'note_added', text: 'Snakket med eleven' })).toBe(
+      'Notat: Snakket med eleven',
+    )
+  })
+
+  it('words a severity change from none to a level (AC-12)', () => {
+    expect(words({ kind: 'severity_changed', to: 'high' })).toBe(
+      'Endret alvorlighet fra Ikke satt til Høy',
+    )
+    expect(
+      words({ kind: 'severity_changed', from: 'low', to: 'critical' }),
+    ).toBe('Endret alvorlighet fra Lav til Kritisk')
+  })
+
+  it('reads a severity value it does not know as "Ikke satt"', () => {
+    expect(
+      words({ kind: 'severity_changed', from: 'enorm', to: 'medium' }),
+    ).toBe('Endret alvorlighet fra Ikke satt til Middels')
+  })
+
+  it('names the new owner, or a former member (AC-12)', () => {
+    expect(words({ kind: 'owner_changed', to: ola })).toBe(
+      'Ga saken til Ola Leder',
+    )
+    expect(words({ kind: 'owner_changed', to: gone })).toBe(
+      'Ga saken til Tidligere medlem',
+    )
+  })
+
+  it('words a first due date and a moved one with its reason (AC-12)', () => {
+    expect(words({ kind: 'due_set', to: '2026-10-10' })).toBe(
+      'Satte frist 10. oktober',
+    )
+    expect(
+      words({
+        kind: 'due_changed',
+        from: '2026-10-10',
+        to: '2026-10-17',
+        reason: 'Venter på svar',
+      }),
+    ).toBe('Flyttet fristen fra 10. oktober til 17. oktober: Venter på svar')
+  })
+
+  it('reads a cleared due date as "Ingen frist" (AC-12)', () => {
+    expect(
+      words({
+        kind: 'due_changed',
+        from: '2026-10-10',
+        reason: 'Ikke aktuelt',
+      }),
+    ).toBe('Flyttet fristen fra 10. oktober til Ingen frist: Ikke aktuelt')
+  })
+
+  it('reads every other kind as "Endret saken" (AC-15)', () => {
+    for (const kind of [
+      'title_changed',
+      'class_changed',
+      'entry_added',
+      'person_added',
+      'person_removed',
+      'audience_changed',
+      'entry_shared',
+      'entry_unshared',
+    ] as const) {
+      expect(words({ kind }), kind).toBe('Endret saken')
+    }
+  })
+
+  it('reads a redacted line as "Innhold fjernet", whatever its kind (AC-9)', () => {
+    expect(
+      words({ kind: 'note_added', text: 'Elevens navn', redacted: true }),
+    ).toBe('Innhold fjernet')
+    expect(
+      words({ kind: 'cancelled', reason: 'Elevens navn', redacted: true }),
+    ).toBe('Innhold fjernet')
+  })
+})
+
+describe('caseBadgeWord', () => {
+  it('says "Lukket" and "Avbrutt" for a finished case (AC-6, AC-11)', () => {
+    expect(caseBadgeWord({ kind: 'closed', tone: 'ok' })).toBe('Lukket')
+    expect(caseBadgeWord({ kind: 'cancelled', tone: 'neutral' })).toBe(
+      'Avbrutt',
+    )
+  })
+
+  it('uses the inbox words for an open case', () => {
+    expect(caseBadgeWord({ kind: 'new', tone: 'info' })).toBe('Nytt')
+    expect(caseBadgeWord({ kind: 'overdue', tone: 'danger', days: 2 })).toBe(
+      'Forfalt for 2 dager',
+    )
+  })
+})
+
+describe('nextStepLine', () => {
+  it('tells the faglig leder a new case waits for them (AC-9)', () => {
+    expect(
+      nextStepLine(
+        page({
+          offered: {
+            case: [],
+            steps: ['handling', 'closed'],
+            description: false,
+          },
+        }),
+      ),
+    ).toBe('Venter på din vurdering.')
+  })
+
+  it('tells the reporter the faglig leder follows it up, when they may not move it (AC-14)', () => {
+    expect(nextStepLine(page())).toBe(
+      'Saken er meldt, og faglig leder følger den opp.',
+    )
+  })
+
+  it('words a case under behandling, closed and cancelled', () => {
+    expect(nextStepLine(page({ stage: 'in_progress', step: 'handling' }))).toBe(
+      'Saken er under behandling.',
+    )
+    expect(nextStepLine(page({ stage: 'closed', step: 'closed' }))).toBe(
+      'Saken er lukket.',
+    )
+    expect(nextStepLine(page({ stage: 'cancelled', step: 'cancelled' }))).toBe(
+      'Saken er avbrutt.',
+    )
+  })
+})
+
+describe('moveLabel and movesTo (AC-10)', () => {
+  it('says "Start behandling" for the move into handling', () => {
+    expect(moveLabel(page(), 'handling')).toBe('Start behandling')
+    expect(movesTo(page(), 'handling')).toBe('other')
+  })
+
+  it('says "Lukk uten behandling" to close a new case', () => {
+    expect(moveLabel(page(), 'closed')).toBe('Lukk uten behandling')
+    expect(movesTo(page(), 'closed')).toBe('closed')
+  })
+
+  it('says "Lukk saken" to close a case under behandling', () => {
+    const handling = page({ stage: 'in_progress', step: 'handling' })
+    expect(moveLabel(handling, 'closed')).toBe('Lukk saken')
+    expect(movesTo(handling, 'closed')).toBe('closed')
+  })
+
+  it('reads a step the type does not have as "Endret saken", not a closing move', () => {
+    expect(moveLabel(page(), 'nowhere')).toBe('Endret saken')
+    expect(movesTo(page(), 'nowhere')).toBe('other')
+  })
+})
+
+describe('caseErrorText', () => {
+  it('words each refusal a case write can give', () => {
+    expect(caseErrorText('stale')).toBe(
+      'Noen andre har endret saken mens du skrev.',
+    )
+    expect(caseErrorText('forbidden')).toBe(
+      'Du har ikke lov til å gjøre dette med saken.',
+    )
+    expect(caseErrorText('owner_not_active')).toBe(
+      'Personen er ikke lenger aktiv i skolen. Velg en annen.',
+    )
+    expect(caseErrorText('reason_required')).toBe(
+      'Skriv hvorfor fristen flyttes.',
+    )
+    expect(caseErrorText('read_only')).toBe(
+      'Skolen er bare åpen for lesing nå.',
+    )
+  })
+
+  it('tells you a frozen case or a move that no longer fits has moved on', () => {
+    const movedOn = 'Saken er allerede flyttet videre. Last siden på nytt.'
+    expect(caseErrorText('case_frozen')).toBe(movedOn)
+    expect(caseErrorText('invalid_transition')).toBe(movedOn)
+  })
+
+  it('asks you to try again for anything unexpected, never showing the code', () => {
+    expect(caseErrorText('id_conflict')).toBe('Kunne ikke lagre. Prøv igjen.')
+    expect(caseErrorText('')).toBe('Kunne ikke lagre. Prøv igjen.')
+  })
+})

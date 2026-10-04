@@ -1,7 +1,14 @@
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { navHref, navItems, navTitle } from '../../../src/features/shell/nav'
+import {
+  navCount,
+  navCountLabel,
+  navFor,
+  navHref,
+  navItems,
+  navTitle,
+} from '../../../src/features/shell/nav'
 
 const routesDir = fileURLToPath(new URL('../../../src/routes', import.meta.url))
 
@@ -43,10 +50,38 @@ describe('navItems', () => {
   })
 
   it('fills in the school slug, and titles the phone top bar from the current item', () => {
-    const [home] = navItems
-    if (!home) throw new Error('no nav items')
-    expect(navHref(home, 'trafikkskolen')).toBe('/s/trafikkskolen')
-    expect(navTitle('/s/trafikkskolen/', 'trafikkskolen')).toBe('Oversikt')
+    const [inbox] = navItems
+    if (!inbox) throw new Error('no nav items')
+    expect(navHref(inbox, 'trafikkskolen')).toBe('/s/trafikkskolen/innboks')
+    expect(navTitle('/s/trafikkskolen/innboks/', 'trafikkskolen')).toBe(
+      'Innboks',
+    )
     expect(navTitle('/konto')).toBe('Grønt Lys')
+  })
+
+  // Spec 0007, AC-8: Innboks and Meld avvik for every role, until Oversikt arrives with #29.
+  it('shows Innboks and Meld avvik to every role', () => {
+    for (const role of [
+      'faglig_leder',
+      'deputy_lead',
+      'teacher',
+      'office',
+    ] as const) {
+      expect(navFor(role).map((item) => item.label())).toEqual([
+        'Innboks',
+        'Meld avvik',
+      ])
+    }
+  })
+
+  // Spec 0007, AC-7: only Innboks carries the count, and its words count right.
+  it('shows the inbox count on Innboks only', () => {
+    const [inbox, report] = navItems
+    if (!inbox || !report) throw new Error('no nav items')
+    expect(navCount(inbox, { inboxCount: 3 })).toBe(3)
+    expect(navCount(inbox, undefined)).toBe(0)
+    expect(navCount(report, { inboxCount: 3 })).toBe(0)
+    expect(navCountLabel(1)).toBe('1 sak')
+    expect(navCountLabel(3)).toBe('3 saker')
   })
 })
