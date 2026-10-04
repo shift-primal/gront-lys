@@ -170,6 +170,7 @@ test('an admin resends and withdraws, and an existing account accepts after sign
     extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
   })
   const invitee = await fresh.newPage()
+  // Both links open in one tab, so the second changes only the fragment and reloads nothing.
   await invitee.goto(first)
   await expect(invitee.getByText('Lenken er ikke gyldig lenger.')).toBeVisible()
   await invitee.goto(link)

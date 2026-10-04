@@ -241,6 +241,8 @@ export async function cleanupAuth(input: {
     .delete(accountEvent)
     .where(lt(accountEvent.at, sql`${now}::timestamptz - interval '5 years'`))
     .returning({ id: accountEvent.id })
+  // The platform policy hides links of closed schools and of schools with an active leader;
+  // those can never be accepted, and the closed school purge removes them.
   const invites = await platform
     .update(memberInvite)
     .set({ tokenHash: null, expiresAt: null })

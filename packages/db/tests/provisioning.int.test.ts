@@ -623,6 +623,7 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
         platform: dbs.platform.db,
         now,
       })
+      // Other old links may share the test database; the rows below are the real check.
       expect(counts.invitesCleared).toBeGreaterThanOrEqual(1)
       const { rows } = await dbs.owner.query(
         `select member_id, token_hash is null as cleared, email from member_invite

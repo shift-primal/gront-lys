@@ -25,7 +25,8 @@ import {
 import { dateText, leaderWords, refusalText, schoolStatusWord } from './words'
 
 // /admin/skoler/<id> (spec 0008, AC-6 to AC-9): the school's facts, its data processing
-// agreement, and the first faglig leder's invite, with resend and withdraw while it waits. The slug and org number are not editable here.
+// agreement, and the first faglig leder's invite, with resend and withdraw while it waits.
+// The slug and org number are not editable here.
 export function SchoolAdminPage({ school }: { readonly school: AdminSchool }) {
   const status = schoolStatusWord(school.status)
   return (
