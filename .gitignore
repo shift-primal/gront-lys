@@ -23,3 +23,6 @@ playwright-report
 
 # Dev and test email (spec 0006, AC-15)
 .outbox
+
+# Scratch research from /architect runs (what matters lands in each spec's rationale.md)
+docs/.agent-cache

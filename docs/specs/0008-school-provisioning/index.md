@@ -2,6 +2,7 @@
 
 **Date**: 2026-10-04
 **Status**: In Progress
+**Amended by**: [spec 0009](../0009-transactional-email/index.md) (invites by email, `email_verified` on an emailed accept)
 
 ## Summary
 
@@ -257,7 +258,7 @@ Tracer Bullet: milestone 1 is one thin, real thread from the terminal to a leade
 ## Follow-up
 
 - [ ] #12: require two factor for every system admin on `/admin`, before the first real school is invited.
-- [ ] #9: design invite emails (template, subject, sender, and how the link travels without storing the raw token in the job table); set `email_verified` once delivery proves the mailbox.
+- [x] #9: design invite emails (template, subject, sender, and how the link travels without storing the raw token in the job table); set `email_verified` once delivery proves the mailbox. Designed in [spec 0009](../0009-transactional-email/index.md): the worker makes the token right before sending, and it amends AC-8 and AC-11 here (AC-12 to AC-15 there).
 - [ ] #11: reuse `member_invite` and the invite page for teachers and office; give the app role INSERT and UPDATE on `member_invite` with its own policies.
 - [ ] #13: show `platform_event` in the audit log viewer, and set its retention.
 - [ ] The Deferred purge of closed schools must delete `member_invite` with the school tables (add it to the list in the scope).

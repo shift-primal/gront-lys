@@ -11,7 +11,7 @@ This spec picks the whole technical foundation for the new Faglig leder: a TypeS
 
 **Chosen option**: Option 1: TanStack Start monorepo on Coolify and Hetzner, with Neon Postgres
 
-One TypeScript codebase in a pnpm workspace, shipped as two containers (web and worker) on a Coolify managed Hetzner VPS in Germany, backed by Neon Postgres in Frankfurt, with self hosted Better Auth, Graphile Worker, Server Sent Events over Postgres LISTEN/NOTIFY, Amazon SES, Playwright PDFs, and Hetzner Object Storage with Object Lock for evidence.
+One TypeScript codebase in a pnpm workspace, shipped as two containers (web and worker) on a Coolify managed Hetzner VPS in Germany, backed by Neon Postgres in Frankfurt, with self hosted Better Auth, Graphile Worker, Server Sent Events over Postgres LISTEN/NOTIFY, Mailjet for email (spec 0009 replaced Amazon SES), Playwright PDFs, and Hetzner Object Storage with Object Lock for evidence.
 
 **Implementation skills**: `tanstack-start`, `tanstack-router`, `tanstack-query`, `tanstack-form` (`tanstack-skills/tanstack-skills`, `.claude/skills/`) · `better-auth-best-practices`, `better-auth-security-best-practices`, `email-and-password-best-practices`, `organization-best-practices`, `two-factor-authentication-best-practices` (`better-auth/skills`, `.claude/skills/`) · `neon-postgres`, `neon-postgres-branches` (`neondatabase/agent-skills`, `.claude/skills/`) · `shadcn` (user level skill)
 
@@ -37,7 +37,7 @@ Scope boundaries: the data model and tenancy (spec for scope feature #3), the pe
 | Auth | Better Auth library, self hosted, tables in Neon; database sessions in httpOnly cookies | EU residency, TOTP two factor and step up available as plugins you control | Slice 1 (#7); two factor #12 |
 | Background jobs and schedules | Graphile Worker in the worker process, on Neon's direct connection | Jobs are queued in the same transaction as the change; cron built in; no extra service | Slice 1 (#7) |
 | Live updates | Server Sent Events from the web process, fed by Postgres LISTEN/NOTIFY | Server to browser push with no extra service; the browser refetches, so permission checks stay in one place | #32 |
-| Email | Amazon SES, region `eu-central-1`, via `@aws-sdk/client-sesv2`; templates in React Email | Mail is processed in the EU, costs cents, excellent deliverability | #9 |
+| Email | Mailjet (EU company and data) via `node-mailjet`; templates in React Email. Replaced Amazon SES, see [spec 0009](../0009-transactional-email/index.md) | One EU vendor and no AWS account just for email | #9 |
 | PDF generation | Playwright headless Chromium in the worker | Reuses React print components and self hosted fonts; correct æ, ø, å | #33 |
 | Evidence and file storage | Hetzner Object Storage (same German location as the VPS), via `@aws-sdk/client-s3`; evidence bucket with Object Lock in compliance mode; SHA-256 of every archived file stored in Postgres | Nobody, including you, can change or delete an archived file before its retention date; the hash proves it is untouched | #33 |
 | UI components | shadcn/ui on Base UI primitives, Tailwind CSS v4 | Accessible primitives you own in the repo; keyboard and focus behavior support WCAG 2.1 AA | #6 |
@@ -81,7 +81,7 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 
 **API shape**:
 - All app reads and writes are TanStack Start server functions. There is no public REST or GraphQL API.
-- Plain server routes exist only for: `/api/auth/*` (Better Auth), `/api/events` (SSE), `/api/health` (liveness for Coolify and the Sentry uptime check), and later provider webhooks (for example SES bounces in #9).
+- Plain server routes exist only for: `/api/auth/*` (Better Auth), `/api/events` (SSE), `/api/health` (liveness for Coolify and the Sentry uptime check), and later provider webhooks (for example Mailjet events at `/api/email/events` in #9).
 - Every server function validates its input with a Zod schema and runs the permission check defined by spec #5 before touching data.
 
 **Live updates** (feature #32 builds this; the shape is fixed now):
@@ -110,7 +110,7 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 
 **Email** (feature #9):
 - Sent only from worker tasks, never inline in a request.
-- `EMAIL_TRANSPORT=ses` in production; `log` locally and in previews (the message is written to the log, nothing is sent).
+- `EMAIL_TRANSPORT=mailjet` in production once the sending domain exists; `outbox` in dev and test, `disabled` in previews (spec 0006 and spec 0009).
 
 **Dates**:
 - The database stores instants as `timestamptz` (UTC) and calendar dates as `date`.
@@ -149,7 +149,7 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 **Configuration required** (the Zod env schema in `packages/config` and the committed `.env.schema` grow together as each feature lands; the scaffold needs only the first block):
 - Scaffold: `APP_ENV` (`local` | `preview` | `production`), `APP_URL`, `LOG_LEVEL`, `DATABASE_URL`, `DATABASE_URL_PLATFORM` (added by spec 0002), `DATABASE_URL_UNPOOLED`, `SENTRY_DSN` (optional locally), `VITE_SENTRY_DSN`
 - Slice 1: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
-- #9: `EMAIL_TRANSPORT`, `EMAIL_FROM`, `AWS_SES_REGION`, `AWS_SES_ACCESS_KEY_ID`, `AWS_SES_SECRET_ACCESS_KEY`
+- #9: `EMAIL_TRANSPORT`, `EMAIL_FROM`, `MAILJET_API_KEY`, `MAILJET_API_SECRET`, `MAILJET_WEBHOOK_SECRET` (spec 0009; the SES variables are never added)
 - #33: `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_EVIDENCE`
 - Backups: `S3_BUCKET_BACKUPS`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_AGE_RECIPIENT` (public key only)
 - #36: `VITE_UMAMI_SRC`, `VITE_UMAMI_WEBSITE_ID`
@@ -158,7 +158,7 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 ## Consequences
 
 **Positive**:
-- Every service that holds personal data runs in an EU region (Neon Frankfurt, Hetzner Germany, SES Frankfurt, Sentry EU), which gives the GDPR data residency answer the scope asks for.
+- Every service that holds personal data runs in an EU region (Neon Frankfurt, Hetzner Germany, Mailjet EU, Sentry EU), which gives the GDPR data residency answer the scope asks for.
 - Low running cost: roughly €10 to €15 for the VPS, about €5 for object storage, cents for email, Sentry and Umami free, plus Neon's paid plan (about $20 to $40) once real schools arrive. About €40 to €60 a month in total; check current prices.
 - Object Lock in compliance mode makes archived evidence tamper proof, not just tamper detectable.
 - Postgres is the database, the job queue and the live update channel, so there is one thing to back up, monitor and reason about.
@@ -171,7 +171,7 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 - **Coolify self hosted on the same box** shares CPU and memory with production. A Coolify outage blocks deploys, not the running app.
 - **Previews build on the production VPS.** A heavy preview build can slow production for a minute; the two preview cap and memory limits contain this.
 - **TanStack Start is younger** than Next.js or React Router. Fewer examples, and APIs may still shift; pin versions and read release notes before upgrades.
-- **Five vendors** (GitHub, Hetzner, Neon, AWS for SES, Sentry). Several have US parent companies (Neon via Databricks, AWS, Sentry, GitHub for code only). Data stays in EU regions, but your data processing agreement and privacy page must list them and rely on the EU US Data Privacy Framework or standard contractual clauses.
+- **Five vendors** (GitHub, Hetzner, Neon, AWS for SES, Sentry); spec 0009 swaps AWS for Mailjet, an EU company with an EU parent. Several have US parent companies (Neon via Databricks, AWS, Sentry, GitHub for code only). Data stays in EU regions, but your data processing agreement and privacy page must list them and rely on the EU US Data Privacy Framework or standard contractual clauses.
 - Self hosted Better Auth means you own its upgrades and security advisories, instead of a vendor.
 - The Secrets Manager token on your machine can read and write production secrets, as your vault could before. Fine while you are the only builder; a second person or machine is the trigger to split the `PROD_` and Coolify keys into their own project with their own machine account. Give each machine its own access token, so a lost machine means revoking just that token in Secrets Manager.
 - Local setup assumes Linux with an unlocked login keyring (`secret-tool`). A headless or SSH session cannot read the token, so run secret commands from your desktop session.
@@ -189,7 +189,7 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 - [ ] Decide evidence retention periods (how many years archived PDFs and logs are kept) in feature #33's spec; create the evidence bucket with Object Lock and that default compliance retention before any real evidence is written.
 - [x] Check TanStack Start's current release status and pin exact versions at scaffold time (the web check could only confirm a release candidate page).
 - [ ] Pick the product domain name, then set the app, landing and Umami hostnames.
-- [ ] Request SES production access (leaving sandbox mode) and set up SPF, DKIM and DMARC for the sending domain before feature #9.
+- [x] ~~Request SES production access and set up SPF, DKIM and DMARC before feature #9.~~ Replaced by spec 0009: the Mailjet domain setup lives in its Follow-up and runbook.
 - [ ] Choose a Neon plan whose restore history window is at least 7 days before the first real school, and turn off scale to zero on the production compute.
 - [ ] Turn on Hetzner's automatic server backups (they cover Coolify's own config and Umami's database) and write a one page runbook: how to rebuild the VPS from scratch.
 - [ ] Test a restore of the nightly encrypted dump once, then every quarter.
