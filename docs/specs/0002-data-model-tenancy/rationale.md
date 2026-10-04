@@ -1,6 +1,6 @@
 # 0002. Data model and tenancy: rationale
 
-Decision record for [index.md](index.md). `/develop` does not read this file.
+Decision record for [index.md](./index.md). `/develop` does not read this file.
 
 ## Context
 

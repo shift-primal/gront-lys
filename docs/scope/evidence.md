@@ -1,6 +1,6 @@
 # Epic: Reports and evidence
 
-Turning the append only record into evidence the inspection authority trusts. Back to [the scope index](index.md).
+Turning the append only record into evidence the inspection authority trusts. Back to [the scope index](./index.md).
 
 ## Slice 8: Evidence
 

@@ -1,6 +1,6 @@
 # Epic: Foundations
 
-The ground every slice stands on. Back to [the scope index](index.md).
+The ground every slice stands on. Back to [the scope index](./index.md).
 
 ## Foundation
 
