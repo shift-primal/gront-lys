@@ -1,0 +1,97 @@
+import { caseFieldsFormFor, reportDeviationForm } from '@gront-lys/core/cases'
+import { describe, expect, it } from 'vitest'
+import { fieldMessage } from '../../../src/features/cases/form-errors'
+
+// Spec 0007, AC-2 and AC-12: a field's first Zod issue becomes its Bokmål words. The issues come
+// from the real core schemas, so a Zod upgrade that renames a code fails here.
+
+const id = '0b6f3c2e-6a1d-4c8e-9f1a-2d3b4c5d6e7f'
+
+function issuesOf(
+  result: { success: boolean; error?: { issues: readonly unknown[] } },
+  field: string,
+): readonly unknown[] {
+  return (result.error?.issues ?? []).filter(
+    (i) => (i as { path: readonly PropertyKey[] }).path[0] === field,
+  )
+}
+
+function reportIssues(input: Record<string, unknown>, field: string) {
+  return issuesOf(
+    reportDeviationForm.safeParse({
+      id,
+      title: 'Tittel',
+      text: 'Tekst',
+      ...input,
+    }),
+    field,
+  )
+}
+
+describe('fieldMessage', () => {
+  it('asks to fill in an empty field (AC-2)', () => {
+    expect(fieldMessage(reportIssues({ title: '' }, 'title'))).toBe(
+      'Fyll ut dette feltet.',
+    )
+  })
+
+  it('treats a field of only spaces as empty (AC-2)', () => {
+    expect(fieldMessage(reportIssues({ text: '   ' }, 'text'))).toBe(
+      'Fyll ut dette feltet.',
+    )
+  })
+
+  it('names the limit when the text is too long', () => {
+    expect(
+      fieldMessage(reportIssues({ title: 'a'.repeat(201) }, 'title')),
+    ).toBe('Teksten er for lang. Bruk høyst 200 tegn.')
+  })
+
+  it('asks for the reason when a set due date moves without one (AC-12)', () => {
+    const form = caseFieldsFormFor({ dueOn: '2026-10-10' })
+    const result = form.safeParse({
+      ownerMemberId: id,
+      dueOn: '2026-10-20',
+      reason: '',
+    })
+    expect(fieldMessage(issuesOf(result, 'reason'))).toBe(
+      'Fyll ut dette feltet.',
+    )
+  })
+
+  it('falls back to "check this field" for any other issue', () => {
+    expect(fieldMessage(reportIssues({ severity: 'enorm' }, 'severity'))).toBe(
+      'Sjekk dette feltet.',
+    )
+  })
+
+  it('reads a custom issue that is not "required" as the fallback', () => {
+    expect(
+      fieldMessage(reportIssues({ title: 'nul\u0000tegn' }, 'title')),
+    ).toBe('Sjekk dette feltet.')
+  })
+
+  it('shows nothing when the field has no errors', () => {
+    expect(fieldMessage([])).toBeUndefined()
+  })
+
+  it('skips entries that are not issue objects and words the first real one', () => {
+    expect(fieldMessage([undefined, null, 'oops', { code: 'too_small' }])).toBe(
+      'Fyll ut dette feltet.',
+    )
+  })
+
+  it('shows nothing when no entry is an issue object', () => {
+    expect(fieldMessage([null, 'oops', 3])).toBeUndefined()
+  })
+
+  it('uses only the first issue when a field has several', () => {
+    expect(
+      fieldMessage([{ code: 'too_small' }, { code: 'too_big', maximum: 5 }]),
+    ).toBe('Fyll ut dette feltet.')
+  })
+
+  it('does not name a limit when the too long issue carries none', () => {
+    expect(fieldMessage([{ code: 'too_big' }])).toBe('Sjekk dette feltet.')
+  })
+})

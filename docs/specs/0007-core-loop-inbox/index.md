@@ -1,7 +1,7 @@
 # 0007. Core loop: report a deviation, see it in the inbox, work it to closed
 
 **Date**: 2026-10-03
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

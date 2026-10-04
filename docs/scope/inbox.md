@@ -4,7 +4,7 @@ The heart of the new version: one ranked answer to "what needs me today?", and w
 
 ## Slice 1: Core loop
 
-### 8. Core loop: first case through the inbox · in-progress
+### 8. Core loop: first case through the inbox · done
 The walking skeleton. A signed in faglig leder reports a general deviation, it shows up in their inbox with a reason ("new, waiting for triage") and one main action, they open it, move it to the next status with a note, and every step lands on the case timeline. Decides how inbox items are formed (computed from cases or stored) so later sources plug in.
 **Done when:** the full thread works for real in one school: report → inbox item → case page → status change with note → timeline entry → item leaves the inbox; another school sees nothing of it.
 spec [0007](../specs/0007-core-loop-inbox/index.md) · code in `packages/core/src/inbox/`, `packages/core/src/cases/`, `packages/db/src/cases.ts`, `apps/web/src/features/inbox/`, `apps/web/src/features/cases/`, `apps/web/src/routes/s/$schoolSlug/`
@@ -15,7 +15,7 @@ spec [0007](../specs/0007-core-loop-inbox/index.md) · code in `packages/core/sr
   - [x] Case page editing: Ansvar og frist, description, cancel and reopen, stale answers, event lines, Vis eldre (AC-9, AC-11, AC-12, AC-13, AC-14)
   - [x] Finish and prove: labels, routes in the axe run, integration tests for permissions, stale, notes, references and double submit (AC-15, closes AC-2, AC-10, AC-13, AC-14)
 - [x] Verify it: `/check verify core loop: first case through the inbox`
-- [ ] Test it: `/test core loop: first case through the inbox`
+- [x] Test it: `/test core loop: first case through the inbox`
 
 ## Slice 6: Find and connect
 
