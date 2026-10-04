@@ -24,7 +24,7 @@ pnpm dev                         # web on :3000 plus the worker (compiles i18n f
 pnpm build                       # production build of web and worker
 pnpm typecheck                   # strict typecheck of every package
 pnpm db:generate && pnpm db:migrate   # new migration from the Drizzle schema, then apply
-pnpm lint                        # Biome check (lint:fix and format write fixes)
+pnpm lint                        # Biome check, then Oxlint for @shadcn/lint (lint:fix and format write Biome fixes)
 pnpm test                        # Vitest once (test:watch to keep it running)
 pnpm e2e                         # Playwright and axe against the dev server (Chromium)
 pnpm db:rotate test|dev|prod       # new DB role passwords, saved in Secrets Manager
@@ -60,10 +60,11 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives i
 Chosen by /audit; `/develop tooling` installs exactly this.
 
 - **Lint + format**: Biome, one root `biome.json`. Match the scaffold style: single quotes, no semicolons, 2 space indent.
-- **Pre-commit** (Lefthook): Biome on staged files, then `pnpm typecheck`.
+- **Design system lint**: [`@shadcn/lint`](https://github.com/shadcn-ui/lint) through Oxlint, root `.oxlintrc.json`. Oxlint's own rules are off (Biome lints); it only runs the `shadcn/*` rules, with components recognized from `@gront-lys/ui`. No rules are on yet; add them under `rules` ([rules](https://github.com/shadcn-ui/lint/blob/main/README.md#rules)). After UI changes, run `pnpm lint` and fix every error.
+- **Pre-commit** (Lefthook): Biome and Oxlint on staged files, then `pnpm typecheck`.
 - **Tests**: Vitest for unit and integration (integration hits a Neon test branch), Playwright for a few end to end flows. Mirrored layout: `<pkg>/tests/` mirrors `<pkg>/src/`, e.g. `packages/core/tests/cases/deadline.test.ts` for `src/cases/deadline.ts`.
 - **Integration tests**: named `*.int.test.ts`, run in their own Vitest project against the Neon `test` branch (`TEST_DATABASE_URL*`), one file at a time. Skipped with a warning locally when those vars are unset, failing in CI. Run `pnpm db:migrate:test` after adding a migration.
-- **CI**: a `check` workflow on every push and PR (Biome, typecheck, tests); `deploy.yml` runs only after `check` passes on `main`. Its `check` and `e2e` jobs run on the self hosted `kasper-pc` runner when it is online, else on GitHub's ([runbook](docs/runbooks/ci-runner.md)).
+- **CI**: a `check` workflow on every push and PR (Biome, Oxlint, typecheck, tests); `deploy.yml` runs only after `check` passes on `main`. Its `check` and `e2e` jobs run on the self hosted `kasper-pc` runner when it is online, else on GitHub's ([runbook](docs/runbooks/ci-runner.md)).
 
 ## Git
 

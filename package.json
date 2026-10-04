@@ -21,7 +21,7 @@
     "db:rotate": "bash scripts/rotate-db-passwords.sh",
     "auth:set-password": "bash scripts/set-password.sh",
     "admin:create": "bash scripts/admin-create.sh",
-    "lint": "biome check .",
+    "lint": "biome check . && oxlint",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "test": "varlock run -- vitest run",
@@ -35,8 +35,10 @@
     "@axe-core/playwright": "4.13.0",
     "@biomejs/biome": "2.5.14",
     "@playwright/test": "1.63.0",
+    "@shadcn/lint": "0.2.0",
     "@varlock/bitwarden-plugin": "^2.0.1",
     "lefthook": "2.1.14",
+    "oxlint": "1.86.0",
     "varlock": "^1.21.0",
     "vitest": "5.0.1"
   }
