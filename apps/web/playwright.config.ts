@@ -39,6 +39,8 @@ export default defineConfig({
       // `pnpm dev` with the port given here; --strictPort fails instead of moving to another port.
       command: `pnpm exec vite dev --port ${port} --strictPort`,
       url: `http://localhost:${port}/api/health`,
+      // No error overlay: a request one test drops would cover every other test's page (vite.config.ts).
+      env: { ERROR_OVERLAY: 'off' },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
