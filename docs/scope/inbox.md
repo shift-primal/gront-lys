@@ -55,6 +55,7 @@ Monthly backup checks, twice yearly teaching plan attestations, and the yearly s
 ### 32. Live inbox updates · needs a decision
 The inbox and open case pages update on their own when someone else acts, for example when a teacher files a deviation.
 **Done when:** a new item appears in the faglig leder's open inbox within seconds without a reload; an open case shows that someone else changed it; the page still works if the live connection drops.
+**Carried in from #8 (spec 0007):** the inbox count pill in the nav updates live too, not only the list.
 - [ ] Design it (spec): `/architect live inbox updates`
 
 ## Next
