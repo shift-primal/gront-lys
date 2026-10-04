@@ -78,15 +78,24 @@ platform_url="postgresql://gront_lys_platform:$platform_pw@$pooler_host/$db?$que
 
 # Secrets Manager first: if the database step fails, running again fixes both.
 # bws only takes a value as an argument, so each string shows in ps for the length of one call.
+ids_of() { jq -r --arg k "$prefix$1" '.[] | select(.key == $k) | .id' <<<"$secrets"; }
 save() {
   local key="$1" value="$2" id
-  id="$(secret "$key" id)"
+  id="$(ids_of "$key")"
   if [ -n "$id" ]; then
     bws secret edit "$id" --value "$value" >/dev/null
   else
     bws secret create "$prefix$key" "$value" "$project_id" >/dev/null
   fi
 }
+# A key held by two secrets stops the run before anything is saved: a save would create a third,
+# and .env.schema would keep reading the old one.
+for key in DATABASE_URL DATABASE_URL_PLATFORM DATABASE_URL_UNPOOLED; do
+  if [ "$(ids_of "$key" | grep -c .)" -gt 1 ]; then
+    echo "$project holds more than one secret named $prefix$key; delete the extra one and run again." >&2
+    exit 1
+  fi
+done
 save DATABASE_URL "$app_url"
 save DATABASE_URL_PLATFORM "$platform_url"
 save DATABASE_URL_UNPOOLED "$owner_url"
@@ -134,5 +143,6 @@ if [ "$branch" != dev ]; then
   (cd "$here/.." && pnpm secrets:github)
 fi
 
+# No cacheTtl in either .env.schema, so varlock reads the new strings on the next run.
 echo
 echo "Done"
