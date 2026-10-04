@@ -133,4 +133,23 @@ describe.skipIf(!testEnv)('createAdmin', () => {
       }),
     ).toBe(true)
   })
+
+  it('refuses a bad email and a blank name for a new account before any write', async () => {
+    const bad = prompts({})
+    expect(
+      await createAdmin(deps(bad.ask), { email: 'ikke-en-epost' }),
+    ).toEqual({
+      ok: false,
+      error: 'invalid_email',
+    })
+    expect(bad.asked).toEqual([])
+
+    const email = `admin-${crypto.randomUUID().slice(0, 8)}@example.no`
+    const blank = prompts({ name: '   ' })
+    expect(await createAdmin(deps(blank.ask), { email })).toEqual({
+      ok: false,
+      error: 'invalid_name',
+    })
+    expect(await userIdOf(email)).toBeUndefined()
+  })
 })

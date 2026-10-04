@@ -52,6 +52,12 @@ describe('signInNotice', () => {
     )
   })
 
+  it('confirms a password set through an invite whose own sign in failed (spec 0008, AC-11)', () => {
+    expect(signInNotice('passord-satt')).toBe(
+      'Passordet er satt. Logg inn for å fortsette.',
+    )
+  })
+
   it('shows nothing for any other value, so the link cannot carry made up text', () => {
     expect(signInNotice('noe-annet')).toBeUndefined()
     expect(signInNotice('')).toBeUndefined()
