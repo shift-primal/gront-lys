@@ -11,8 +11,10 @@ import {
   verifyConnection,
 } from '@gront-lys/db'
 import { Logger as GraphileLogger, run } from 'graphile-worker'
+import { mailjetTransport } from './email/mailjet.ts'
 import {
   disabledTransport,
+  type EmailTransport,
   outboxTransport,
   resolveOutboxDir,
 } from './email/transport.ts'
@@ -44,14 +46,25 @@ for (const [label, { pool: rolePool }] of [
   await assertRlsBound(rolePool, label)
 }
 
-const transport =
-  emailEnv.EMAIL_TRANSPORT === 'outbox'
-    ? outboxTransport({
+function emailTransport(): EmailTransport {
+  switch (emailEnv.EMAIL_TRANSPORT) {
+    case 'outbox':
+      return outboxTransport({
         dir: resolveOutboxDir(emailEnv.OUTBOX_DIR),
         now: () => new Date(),
         id: randomUUID,
       })
-    : disabledTransport
+    case 'mailjet':
+      return mailjetTransport({
+        apiKey: emailEnv.MAILJET_API_KEY,
+        apiSecret: emailEnv.MAILJET_API_SECRET,
+        from: emailEnv.EMAIL_FROM,
+      })
+    case 'disabled':
+      return disabledTransport
+  }
+}
+const transport = emailTransport()
 
 let checkInId: string | undefined
 const checkIn: CheckIn = (status) => {
@@ -85,6 +98,9 @@ const runner = await run({
       appUrl: env.APP_URL,
       platform: platform.db,
       log,
+      report: ({ level, message, tags }) => {
+        Sentry.captureMessage(message, { level, tags })
+      },
     }),
     auth_cleanup: authCleanupTask({
       app: app.db,

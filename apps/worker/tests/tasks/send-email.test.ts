@@ -17,8 +17,14 @@ vi.mock('@gront-lys/db', async (importOriginal) => ({
 }))
 
 const { sendEmailTask } = await import('../../src/tasks/send-email.ts')
+const { RejectedSendError, RetryableSendError } = await import(
+  '../../src/email/transport.ts'
+)
 
-const helpers = {} as never
+// Graphile's helpers: the running attempt, of at most 5.
+const attempt = (n: number) =>
+  ({ job: { attempts: n, max_attempts: 5 } }) as never
+const helpers = attempt(1)
 const appUrl = 'http://localhost:3000'
 const now = new Date('2026-10-04T10:00:00Z')
 const deliveryId = '0199f0a4-7c1e-7d3a-9b2f-2a4c6e8f0a1b'
@@ -42,6 +48,8 @@ type Mail = Record<string, string>
 function task(
   send: ((message: Mail) => Promise<unknown>) | undefined,
   log = vi.fn(),
+  report = vi.fn(),
+  at = helpers,
 ) {
   const run = sendEmailTask({
     transport: send
@@ -49,10 +57,11 @@ function task(
       : { kind: 'disabled' },
     appUrl,
     platform: 'platform' as never,
-    log: { info: log },
+    log: { info: log, warn: log },
+    report,
     now: () => now,
   })
-  return (payload: unknown) => run(payload, helpers)
+  return (payload: unknown) => run(payload, at)
 }
 
 const sentOk = () => vi.fn(async (_mail: Mail) => ({ kind: 'sent' }))
@@ -235,5 +244,78 @@ describe('send_email for a leader invite (spec 0009, AC-13)', () => {
     expect(hashes).toHaveLength(2)
     expect(hashes[0]).not.toBe(hashes[1])
     expect(markSent).toHaveBeenCalledOnce()
+  })
+})
+
+describe('send_email failures (spec 0009, AC-5)', () => {
+  beforeEach(() => {
+    readDeliveryStatus.mockReset().mockResolvedValue('queued')
+    markSent.mockReset().mockResolvedValue(true)
+    markFailed.mockReset().mockResolvedValue(true)
+    issueInviteForEmail.mockReset().mockResolvedValue(true)
+  })
+
+  it('throws a retryable error before the last attempt, and sends once when the next one passes', async () => {
+    const send = vi
+      .fn(async (_mail: Mail) => ({ kind: 'sent' }))
+      .mockRejectedValueOnce(new RetryableSendError('http_503'))
+    await expect(
+      task(send, vi.fn(), vi.fn(), attempt(1))(reset),
+    ).rejects.toThrow('http_503')
+    await task(send, vi.fn(), vi.fn(), attempt(2))(reset)
+    expect(markSent).toHaveBeenCalledOnce()
+    expect(markFailed).not.toHaveBeenCalled()
+  })
+
+  it('ends a refusal as provider_rejected, without a retry, with one Sentry error and no address', async () => {
+    const report = vi.fn()
+    const log = vi.fn()
+    await task(
+      async () => {
+        throw new RejectedSendError(['mj-0013'])
+      },
+      log,
+      report,
+    )(reset)
+    expect(markFailed).toHaveBeenCalledWith('platform', {
+      deliveryId,
+      now,
+      reason: 'provider_rejected',
+    })
+    expect(report).toHaveBeenCalledOnce()
+    expect(report).toHaveBeenCalledWith({
+      level: 'error',
+      message: 'email could not be sent',
+      tags: {
+        deliveryId,
+        template: 'password_reset',
+        reason: 'provider_rejected',
+        code: 'mj-0013',
+      },
+    })
+    expect(JSON.stringify([report.mock.calls, log.mock.calls])).not.toContain(
+      '@',
+    )
+  })
+
+  it('ends a retryable error on attempt 5 of 5 as attempts_exhausted, without throwing', async () => {
+    const report = vi.fn()
+    await task(
+      async () => {
+        throw new RetryableSendError('http_503')
+      },
+      vi.fn(),
+      report,
+      attempt(5),
+    )(reset)
+    expect(markFailed).toHaveBeenCalledWith('platform', {
+      deliveryId,
+      now,
+      reason: 'attempts_exhausted',
+    })
+    expect(report.mock.calls[0]?.[0]).toMatchObject({
+      level: 'error',
+      tags: { reason: 'attempts_exhausted', code: 'http_503' },
+    })
   })
 })

@@ -15,7 +15,8 @@
     "@gront-lys/email": "workspace:*",
     "@gront-lys/i18n": "workspace:*",
     "@sentry/node": "11.0.0",
-    "graphile-worker": "0.18.0"
+    "graphile-worker": "0.18.0",
+    "node-mailjet": "6.0.11"
   },
   "devDependencies": {
     "@types/node": "24.13.6",

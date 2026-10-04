@@ -84,14 +84,40 @@ export const authEnvSchema = z.object({
 
 export type AuthEnv = z.infer<typeof authEnvSchema>
 
-// The worker sends email (spec 0006, AC-15): to files in dev and test, nowhere in production
-// until #9 adds SES. Production refuses `outbox`, so a deploy never writes mail to disk.
-export const emailEnvSchema = z
-  .object({
-    NODE_ENV: z.string().optional(),
-    EMAIL_TRANSPORT: z.enum(['outbox', 'disabled']),
-    OUTBOX_DIR: z.string().min(1).default('.outbox'),
+// The sender: `Grønt Lys <ikke-svar@<product domain>>`, a display name and an address.
+const emailFrom = z
+  .string()
+  .regex(/^[^<>]+ <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>$/, {
+    message: 'must look like "Grønt Lys <ikke-svar@example.no>"',
   })
+  .transform((value) => {
+    const at = value.lastIndexOf('<')
+    return { name: value.slice(0, at).trim(), email: value.slice(at + 1, -1) }
+  })
+
+// The worker sends email (spec 0006; spec 0009, AC-7): to files in dev and test, nowhere in
+// PR previews and in production until the product domain exists, then through Mailjet.
+// Production refuses `outbox`, so a deploy never writes mail to disk; `mailjet` refuses to boot
+// without its sender and API pair.
+export const emailEnvSchema = z
+  .discriminatedUnion('EMAIL_TRANSPORT', [
+    z.object({
+      NODE_ENV: z.string().optional(),
+      EMAIL_TRANSPORT: z.literal('outbox'),
+      OUTBOX_DIR: z.string().min(1).default('.outbox'),
+    }),
+    z.object({
+      NODE_ENV: z.string().optional(),
+      EMAIL_TRANSPORT: z.literal('disabled'),
+    }),
+    z.object({
+      NODE_ENV: z.string().optional(),
+      EMAIL_TRANSPORT: z.literal('mailjet'),
+      EMAIL_FROM: emailFrom,
+      MAILJET_API_KEY: z.string().min(1),
+      MAILJET_API_SECRET: z.string().min(1),
+    }),
+  ])
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.EMAIL_TRANSPORT === 'outbox') {
       ctx.addIssue({

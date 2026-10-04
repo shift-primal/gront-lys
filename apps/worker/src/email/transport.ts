@@ -31,6 +31,23 @@ export type EmailTransport =
 
 export const disabledTransport: EmailTransport = { kind: 'disabled' }
 
+// A send that may pass on a later attempt (AC-5): no answer, a 429 or a 5xx. Graphile retries.
+// Messages carry codes only, never an address: Graphile keeps the last error in its table.
+export class RetryableSendError extends Error {
+  override name = 'RetryableSendError'
+  constructor(readonly code: string) {
+    super(`email send failed, will retry: ${code}`)
+  }
+}
+
+// The provider refused this message for good (AC-5): the row ends `provider_rejected`.
+export class RejectedSendError extends Error {
+  override name = 'RejectedSendError'
+  constructor(readonly codes: readonly string[]) {
+    super(`email refused by the provider: ${codes.join(',')}`)
+  }
+}
+
 // Dev and test (AC-7): one `.json` file per email under OUTBOX_DIR, which the e2e reads, and a
 // `.html` file with the same name stem beside it to open in a browser.
 export function outboxTransport(input: {

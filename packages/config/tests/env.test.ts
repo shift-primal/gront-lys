@@ -182,11 +182,46 @@ describe('authEnvSchema (spec 0006)', () => {
   })
 })
 
-describe('emailEnvSchema (spec 0006, AC-15)', () => {
+describe('emailEnvSchema (spec 0006, AC-15; spec 0009, AC-7)', () => {
   it('defaults OUTBOX_DIR to .outbox', () => {
+    expect(parseEnv(emailEnvSchema, { EMAIL_TRANSPORT: 'outbox' })).toEqual({
+      EMAIL_TRANSPORT: 'outbox',
+      OUTBOX_DIR: '.outbox',
+    })
+  })
+
+  it('refuses mailjet without a sender and the API pair', () => {
+    expect(() =>
+      parseEnv(emailEnvSchema, { EMAIL_TRANSPORT: 'mailjet' }),
+    ).toThrow(/EMAIL_FROM[\s\S]*MAILJET_API_KEY[\s\S]*MAILJET_API_SECRET/)
+    expect(() =>
+      parseEnv(emailEnvSchema, {
+        EMAIL_TRANSPORT: 'mailjet',
+        EMAIL_FROM: 'ikke-svar@example.no',
+        MAILJET_API_KEY: 'k',
+        MAILJET_API_SECRET: 's',
+      }),
+    ).toThrow(/EMAIL_FROM: must look like/)
+  })
+
+  it('reads the sender as a name and an address for mailjet', () => {
     expect(
-      parseEnv(emailEnvSchema, { EMAIL_TRANSPORT: 'outbox' }).OUTBOX_DIR,
-    ).toBe('.outbox')
+      parseEnv(emailEnvSchema, {
+        NODE_ENV: 'production',
+        EMAIL_TRANSPORT: 'mailjet',
+        EMAIL_FROM: 'Grønt Lys <ikke-svar@example.no>',
+        MAILJET_API_KEY: 'k',
+        MAILJET_API_SECRET: 's',
+      }),
+    ).toMatchObject({
+      EMAIL_FROM: { name: 'Grønt Lys', email: 'ikke-svar@example.no' },
+    })
+  })
+
+  it('refuses a transport it does not know', () => {
+    expect(() => parseEnv(emailEnvSchema, { EMAIL_TRANSPORT: 'ses' })).toThrow(
+      /EMAIL_TRANSPORT/,
+    )
   })
 
   it('refuses outbox in production and accepts disabled there', () => {

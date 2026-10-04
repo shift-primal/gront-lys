@@ -13,14 +13,26 @@ import {
   sendEmailPayloadSchema,
 } from '@gront-lys/db'
 import { renderEmail } from '@gront-lys/email'
-import type { Task } from 'graphile-worker'
-import type { EmailTransport } from '../email/transport.ts'
+import type { JobHelpers, Task } from 'graphile-worker'
+import {
+  type EmailTransport,
+  RejectedSendError,
+  type SendResult,
+} from '../email/transport.ts'
+
+// A Sentry event with ids and codes as tags, never an address (AC-5, AC-8).
+export type ReportEmail = (event: {
+  readonly level: 'error' | 'warning'
+  readonly message: string
+  readonly tags: Readonly<Record<string, string>>
+}) => void
 
 type Deps = {
   readonly transport: EmailTransport
   readonly appUrl: string
   readonly platform: Db
-  readonly log: Pick<Logger, 'info'>
+  readonly log: Pick<Logger, 'info' | 'warn'>
+  readonly report: ReportEmail
   readonly now?: () => Date
 }
 
@@ -32,14 +44,20 @@ type Deps = {
 // delivery id and the template only, never the address or a token.
 export function sendEmailTask(deps: Deps): Task {
   const origin = new URL(deps.appUrl).origin
-  return async (raw) => {
+  return async (raw, helpers) => {
     const parsed = sendEmailPayloadSchema.safeParse(raw)
     if (!parsed.success) throw new Error('send_email: payload is not valid')
     const payload = parsed.data
     const ids = { deliveryId: payload.deliveryId, template: payload.template }
     // Taken once per attempt.
     const now = (deps.now ?? (() => new Date()))()
-    const fail = (reason: 'transport_disabled' | 'invite_superseded') =>
+    const fail = (
+      reason:
+        | 'transport_disabled'
+        | 'invite_superseded'
+        | 'provider_rejected'
+        | 'attempts_exhausted',
+    ) =>
       markFailed(deps.platform, { deliveryId: payload.deliveryId, now, reason })
 
     const status = await readDeliveryStatus(deps.platform, ids)
@@ -73,11 +91,34 @@ export function sendEmailTask(deps: Deps): Task {
     }
 
     const rendered = await renderEmail(payload, { appUrl: deps.appUrl, link })
-    const result = await deps.transport.send({
-      ...ids,
-      to: payload.to,
-      ...rendered,
-    })
+    let result: SendResult
+    try {
+      result = await deps.transport.send({
+        ...ids,
+        to: payload.to,
+        ...rendered,
+      })
+    } catch (error) {
+      // A refusal is final; anything else is tried again, until the last attempt.
+      const reason =
+        error instanceof RejectedSendError
+          ? 'provider_rejected'
+          : lastAttempt(helpers)
+            ? 'attempts_exhausted'
+            : undefined
+      if (reason === undefined) throw error
+      await fail(reason)
+      deps.log.warn(
+        { event: 'email_failed', ...ids, reason, code: codeOf(error) },
+        'email could not be sent',
+      )
+      deps.report({
+        level: 'error',
+        message: 'email could not be sent',
+        tags: { ...ids, reason, code: codeOf(error) },
+      })
+      return
+    }
     const changed = await markSent(deps.platform, {
       deliveryId: payload.deliveryId,
       now,
@@ -110,4 +151,22 @@ async function linkFor(
     expiresAt: inviteExpiresAt(now),
   })
   return issued ? inviteLink(deps.appUrl, token) : undefined
+}
+
+// Graphile counts the running attempt; the cap of 5 is set in `app_queue_send_email`.
+function lastAttempt(helpers: JobHelpers): boolean {
+  return helpers.job.attempts >= helpers.job.max_attempts
+}
+
+// Our own errors carry codes; anything else is named by its class only, never its message.
+function codeOf(error: unknown): string {
+  if (error instanceof RejectedSendError) return error.codes.join(',')
+  if (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string'
+  ) {
+    return error.code
+  }
+  return error instanceof Error ? error.name : 'unknown'
 }
