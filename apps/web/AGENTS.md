@@ -22,7 +22,7 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/features/account/` | `/konto` (sessions), `/velg-skole`, `/ingen-skole`, and `accountLanding` (where sign in lands) |
 | `src/features/school/` | `openSchool` for the `/s/$schoolSlug` layout and the paused notice; the school index redirects to `innboks` until Oversikt (#29) arrives |
 | `src/features/inbox/` | `/s/$schoolSlug/innboks` and the nav count (`myInbox`, `myInboxCount`); `words.ts` turns core's groups, badges and reasons into Paraglide words ([spec 0007](../../docs/specs/0007-core-loop-inbox/index.md)) |
-| `src/features/cases/` | `/meld-avvik` (report) and `/sak/$reference` (case page); `server.ts` (`reportDeviation`, `caseByReference`, `moveCase`, `updateCaseFields`, `reportOptions`), `labels.ts` (type, step and section words), `case-words.ts` (timeline lines, moves, refused writes), `form-errors.ts` (a Zod issue as words) |
+| `src/features/cases/` | `/meld-avvik` (report) and `/sak/$reference` (case page); `server.ts` (`reportDeviation`, `caseByReference`, `olderCaseLines` ("Vis eldre"), `moveCase`, `updateCaseFields`, `reportOptions`), `labels.ts` (type, step and section words), `case-words.ts` (timeline lines, moves, refused writes), `form-errors.ts` (a Zod issue as words) |
 | `scripts/set-password.ts` | `auth:set-password`: sets an account's password, ends its sessions, records `password_set` |
 | `src/features/shell/` | App shell: sidebar (collapsible), top bar, phone tab bar and drawer, nav, theme cookie and menu, focus on route change, `UiStrings` filled from Paraglide |
 | `src/features/styleguide/`, `src/routes/styleguide.tsx` | `/styleguide`: every `@gront-lys/ui` component in use, which the e2e and axe checks drive |
