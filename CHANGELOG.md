@@ -17,18 +17,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `accountInput(…)` and `accountHandler(…)` for server functions that run outside a school. The CI guard now accepts this pair as well as the school pair.
 - `PasswordInput` in `packages/ui`: a password field with a show and hide toggle.
 - New env: `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` for web, `EMAIL_TRANSPORT` (and `OUTBOX_DIR` in dev and test) for the worker. The worker refuses to start in production with `EMAIL_TRANSPORT=outbox`.
+- `pnpm admin:create <email>` (`--env dev|test|prod`) makes an account a system admin, creating it first when no account has that email. It asks for a name and a password without echoing it, and refuses a password from the breach list (see spec 0008, #10).
+- A system admin area. `/admin` lists every school with its address, org number, status, data processing agreement and leader state. `/admin/skoler/ny` creates a school and suggests its address from the name. `/admin/skoler/<id>` records the data processing agreement, invites the first faglig leder, renames the school, and pauses, resumes or closes it. Closing needs the school's address typed in full and cannot be undone.
+- Inviting the first faglig leder needs a recorded data processing agreement and shows a one time link (`/invitasjon#t=…`) that lasts 7 days. "Send ny lenke" replaces it and stops the old link at once; "Trekk tilbake" stops it and lets you invite again, reusing the same leader row for the same email.
+- `/invitasjon` shows the school and the email. A new account sets a password and is signed in to the school. An account that already has a password signs in first and presses "Godta". Signed in as another account, the page asks you to sign out.
+- `platform_event`, an append only record of every admin action: one row per write (admin created, school created, renamed, agreement recorded, paused, resumed, closed, leader invited, invite resent, invite withdrawn), none for a refused one.
+- A runbook for getting the first system admin and school into production: [docs/runbooks/first-admin-and-school.md](docs/runbooks/first-admin-and-school.md).
+- `platformInput(…)`/`platformHandler(…)` for admin server functions and `inviteInput(…)`/`inviteHandler(…)` for the invite page. The CI guard accepts both pairs, the invite pair only in `features/invite/`.
 
 ### Changed
 - School pages live under `/s/<slug>/`, and the school layout opens the school through `withSchool` first: an unknown school shows the not found page, a paused school the paused notice, and a closed school the read only banner.
 - School server functions take the account from the session, and the menu follows your role in the open school instead of always showing the faglig leder's menu.
 - `/` has no page of its own any more: signed out goes to `/logg-inn`, signed in goes to your school, the picker or `/ingen-skole`.
 - `pnpm db:migrate`, and so the deploy, now installs or upgrades Graphile Worker's schema after the Drizzle migrations. This change adds migrations `0014_auth_sessions` and `0015_queue_send_email`.
+- A system admin with no school lands on `/admin` after sign in, and the account menu shows "Administrasjon" to system admins only.
+- `/logg-inn?melding=passord-satt` shows "Passordet er satt. Logg inn for å fortsette." with the email filled in, for when an invite sets the password but the sign in after it is refused.
+- The daily `auth_cleanup` also clears invite links that expired more than 30 days ago; the invite row and its email stay for a new invite.
+- Migration `0016_school_provisioning` adds the agreement columns on `school`, `member_invite` and `platform_event`. The catalog guard now also fails when the `school` open update policies lack `WITH CHECK (true)`, which would make every close fail.
 
 ### Security
 - Guessing is slowed down instead of locking accounts: at most 5 sign in attempts a minute per IP, then a limit per email and IP, and a limit per email from all IPs. A wrong password and an unknown email get the same answer. An attempt one IP already had refused does not count toward the limit for all IPs, so one machine cannot lock an email out for everyone (see [the review](docs/reviews/2026-10-03-claude-sync-sb35bj.md)).
 - Only four Better Auth endpoints answer (`sign-in/email`, `sign-out`, `request-password-reset`, `reset-password`); every other one gives 404, so there is no sign up from the web. The session token never reaches the browser.
 - A `token` value in a URL (the reset link) is scrubbed from every log line and from Sentry events and breadcrumbs.
 - A closed school stays closed on every path, not only through `withSchool`: the database refuses any insert into a school table and changes no row on an update or delete, for the app role and the platform role alike (restrictive policies on every school table, migration `0008`). The catalog guard fails CI when a school table lacks them (see spec 0002, #3).
+- Every admin page and server function answers the plain 404 to anyone who is not a system admin, signed in or not, so the admin area does not show that it exists. Admin work runs on the platform database role.
+- An invite token is stored only as its SHA-256 hash. The link carries it in the URL fragment, which the page moves into `sessionStorage` and removes from the address bar; the page sends `Referrer-Policy: no-referrer` and `Cache-Control: no-store`, and the `#t=` fragment is scrubbed from logs and Sentry like reset tokens. The invite page allows 10 server calls a minute per IP.
 
 ### Fixed
 - A waiting faglig leder invite can no longer get stuck. A handover to an active teacher or deputy lead withdraws it in the same transaction, so the new leader can invite their own successor; when the leader who sent it has left, the platform can withdraw or relink it, or the successor can still accept it; and reactivating a former leader beside it answers `faglig_leder_invite_pending` (spec 0002, #3).

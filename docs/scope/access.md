@@ -39,9 +39,9 @@ spec [0008](../specs/0008-school-provisioning/index.md) · code in `apps/web/src
   - [x] Running schools: rename, agreement correction, pause, resume, close, admin landing and menu link, an event for every write (AC-6, AC-14, AC-15, AC-16)
   - [x] Prove it: Playwright and axe over every new page, the production runbook (AC-1, AC-11, AC-17)
 - [ ] Verify it: `/check verify school provisioning`
-- [ ] Test it: `/test school provisioning`
+- [x] Test it: `/test school provisioning`
 - [x] Review it (fresh model): `/check review school provisioning`, approve with nits, see [the review](../reviews/2026-10-04-feat-provisioning-running-schools-2.md)
-- [ ] Document it: `/document school provisioning`
+- [x] Document it: `/document school provisioning`, see the [changelog](../../CHANGELOG.md)
 
 ### 11. Teacher and office accounts
 The faglig leder adds, deactivates, and reactivates teachers and office staff (F-068, F-073), resends invitations, and resets a person's password or two factor.
