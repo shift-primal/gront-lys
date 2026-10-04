@@ -174,8 +174,9 @@ test('the inbox never shows a case you just closed', async ({
     .click()
   const empty = page.getByRole('heading', { name: 'Ingen saker her' })
   // The first inbox that renders must already be the fresh one; a retrying check would let a
-  // stale list pass once the reload lands.
-  await expect(empty.or(waiting)).toBeVisible()
+  // stale list pass once the reload lands. The wait covers two slowed calls in a row (the
+  // layout's, then the inbox's), each slower again from a CI runner far from the database.
+  await expect(empty.or(waiting)).toBeVisible({ timeout: 20_000 })
   expect(await waiting.count(), 'the closed case shows in the inbox').toBe(0)
   await page.unrouteAll({ behavior: 'wait' })
   await asLeader.context.close()
