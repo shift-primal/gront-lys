@@ -635,7 +635,10 @@ export async function updateCase<E>(
     replay?: Replay
     actor: AccessActor
     action: CaseActionInput
-    act: (state: CaseState) => Result<CaseChange, E>
+    // Runs after `can`, so facts it reads (a member's status) stay hidden from who may not act.
+    act: (
+      state: CaseState,
+    ) => Result<CaseChange, E> | Promise<Result<CaseChange, E>>
   },
 ): Promise<
   Result<
@@ -669,7 +672,7 @@ export async function updateCase<E>(
     ...withArea(input.action, toArea.value),
   })
   if (!allowed.ok) return allowed
-  const change = input.act(state.value)
+  const change = await input.act(state.value)
   if (!change.ok) return change
   assertActor(input.actor, change.value.events)
   // What the change really does must pass too, event by event, with the class it really

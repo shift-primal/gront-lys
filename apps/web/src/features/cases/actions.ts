@@ -416,21 +416,23 @@ export async function updateCaseFieldsAction({
     if (keys.length === 0) {
       return { ok: true as const, value: { version: data.expectedVersion } }
     }
-    const owner =
-      fields.ownerMemberId !== undefined
-        ? await memberStatus(tx, { memberId: fields.ownerMemberId })
-        : undefined
+    const { ownerMemberId } = fields
     result = await updateCase(tx, {
       ...base,
       action: { key: 'changeFields', fields: keys },
-      act: (state) =>
+      // The owner's status is read only once `can` passed, so it tells nobody else whether a
+      // member id exists.
+      act: async (state) =>
         changeFields(
           state,
           {
             expectedVersion: data.expectedVersion,
             severity: fields.severity,
-            ownerMemberId: fields.ownerMemberId,
-            owner,
+            ownerMemberId,
+            owner:
+              ownerMemberId !== undefined
+                ? await memberStatus(tx, { memberId: ownerMemberId })
+                : undefined,
             dueOn: fields.dueOn,
             reason: fields.reason,
           },
