@@ -56,7 +56,7 @@ export async function memberStatus(
   const [row] = await tx
     .select({ status: member.status })
     .from(member)
-    .where(and(eq(member.id, input.memberId)))
+    .where(eq(member.id, input.memberId))
   return row
 }
 

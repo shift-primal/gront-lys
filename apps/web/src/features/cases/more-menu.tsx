@@ -91,7 +91,6 @@ function ReasonDialog({
     defaultValues: { reason: '' },
     validators: { onSubmit: reasonForm },
     onSubmit: async ({ value }) => {
-      if (!page.seenEventId) return
       setFailure(undefined)
       try {
         const answer = await moveCase({

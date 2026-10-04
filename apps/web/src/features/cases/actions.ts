@@ -173,6 +173,9 @@ async function namesOf(
 
 const notFound = { ok: false as const, error: 'not_found' as const }
 
+// Lines per page of "Historikk".
+const historyPage = 50
+
 // AC-9: the case behind `AVV-<n>`, through `readCase`, newest lines first. A malformed, unknown,
 // too large or hidden reference all answer the same `not_found`.
 export async function caseByReferenceAction({
@@ -182,7 +185,6 @@ export async function caseByReferenceAction({
 }: SchoolHandlerContext<{
   readonly slug: string
   readonly reference: string
-  readonly beforeEventId?: string
 }>) {
   const ref = parseReference(data.reference)
   const type = caseTypeKeys.find((key) => key === ref?.type)
@@ -193,8 +195,7 @@ export async function caseByReferenceAction({
     caseId,
     actor,
     newestFirst: true,
-    limit: 50,
-    beforeEventId: data.beforeEventId,
+    limit: historyPage,
   })
   if (!read.ok) return notFound
   const view = read.value
@@ -234,8 +235,8 @@ export async function caseByReferenceAction({
         }
       : undefined,
     events,
-    // On the first page the newest line is the newest the viewer has seen.
-    seenEventId: data.beforeEventId ? undefined : events[0]?.id,
+    // The newest line is the newest the viewer has seen.
+    seenEventId: events[0]?.id,
     olderBeforeEventId: view.nextBeforeEventId,
     created: created ? { at: created.at, actor: created.actor } : undefined,
     offered: {
@@ -253,11 +254,41 @@ export async function caseByReferenceAction({
   return { ok: true as const, value }
 }
 
+// "Vis eldre" (AC-9): the next page of lines and their names only, so a click does not rebuild
+// the whole page. A hidden case answers `not_found` like the page does.
+export async function olderCaseLinesAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<{
+  readonly slug: string
+  readonly caseId: string
+  readonly beforeEventId: string
+}>) {
+  const read = await readCase(tx, {
+    caseId: data.caseId,
+    actor,
+    newestFirst: true,
+    limit: historyPage,
+    beforeEventId: data.beforeEventId,
+  })
+  if (!read.ok) return notFound
+  const events = read.value.events.map(lineOf)
+  return {
+    ok: true as const,
+    value: {
+      events,
+      names: await namesOf(tx, memberIdsOf(events)),
+      olderBeforeEventId: read.value.nextBeforeEventId,
+    },
+  }
+}
+
 // What a refused save needs (AC-13): the newer version to save against, and the lines written
 // since the form loaded, newest first, through the same view as the page.
 export type StaleData = {
   readonly version: number
-  readonly seenEventId: string
+  readonly seenEventId: string | undefined
   readonly descriptionVersion: number | undefined
   readonly lines: readonly TimelineLine[]
   readonly names: Readonly<Record<string, string>>
@@ -266,7 +297,7 @@ export type StaleData = {
 async function staleOf(
   tx: Tx,
   answer: StaleAnswer,
-  seenEventId: string,
+  seenEventId: string | undefined,
 ): Promise<{ ok: false; error: 'stale'; stale: StaleData }> {
   const { current, events } = answer.stale
   const lines = events.map(lineOf).reverse()
@@ -287,7 +318,7 @@ async function staleOf(
 export type MoveData = {
   readonly slug: string
   readonly caseId: string
-  readonly seenEventId: string
+  readonly seenEventId?: string
   readonly expectedVersion: number
   // A step of the type, or `cancel` or `reopen`.
   readonly to: string
@@ -348,7 +379,7 @@ export async function moveCaseAction({
 export type FieldsData = {
   readonly slug: string
   readonly caseId: string
-  readonly seenEventId: string
+  readonly seenEventId?: string
   readonly expectedVersion: number
   // One of the two: "Ansvar og frist", or the description.
   readonly fields?: CaseFieldsChange
@@ -386,6 +417,7 @@ export async function updateCaseFieldsAction({
   let result: Awaited<ReturnType<typeof updateCase<CaseError>>>
   if (fields) {
     const keys = changedFields(fields)
+    // A reason only goes with a due date change, so on its own there is nothing to save.
     if (keys.length === 0) {
       return { ok: true as const, value: { version: data.expectedVersion } }
     }

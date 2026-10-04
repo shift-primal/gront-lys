@@ -243,6 +243,7 @@ export type CaseReading = CaseView & {
   // Newest first only: pass as `beforeEventId` for the older lines ("Vis eldre", spec 0007).
   readonly nextBeforeEventId: string | undefined
   // The case's first event, through the same view, for "reported by and when" (spec 0007).
+  // First page only: none when paging on from an event.
   readonly created: ViewEvent | undefined
 }
 
@@ -265,10 +266,12 @@ export async function readCase(
   const view = (events: readonly CaseEvent[]) =>
     caseView(input.actor, { state: state.value, events, ...facts })
   const newestFirst = input.newestFirst ?? false
-  const [first] = await listCaseEvents(tx, { caseId: input.caseId, limit: 1 })
+  let cursor = newestFirst ? input.beforeEventId : input.afterEventId
+  const [first] = cursor
+    ? []
+    : await listCaseEvents(tx, { caseId: input.caseId, limit: 1 })
   // The page limit counts events the actor may read, so hidden ones never cut a page short.
   let shown: readonly ViewEvent[] = []
-  let cursor = newestFirst ? input.beforeEventId : input.afterEventId
   for (;;) {
     const page = await listCaseEvents(tx, {
       caseId: input.caseId,
@@ -332,7 +335,7 @@ export async function listCaseEvents(
 
 export function eventsSince(
   tx: Tx,
-  input: { caseId: string; seenEventId: string },
+  input: { caseId: string; seenEventId?: string },
 ): Promise<CaseEvent[]> {
   return listCaseEvents(tx, {
     caseId: input.caseId,
@@ -604,8 +607,9 @@ export async function updateCase<E>(
   tx: Tx,
   input: {
     caseId: string
-    // The newest event the form loaded, for the "what changed" answer.
-    seenEventId: string
+    // The newest event the form loaded, for the "what changed" answer; none when the viewer
+    // could read no event, and then every event counts as new.
+    seenEventId?: string
     replay?: Replay
     actor: AccessActor
     action: CaseActionInput

@@ -17,6 +17,7 @@ import {
   type FieldsData,
   type MoveData,
   moveCaseAction,
+  olderCaseLinesAction,
   reportDeviationAction,
   updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
@@ -100,7 +101,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
       data: {
         slug: school.slug,
         caseId: at.caseId,
-        seenEventId: at.seenEventId ?? '',
+        seenEventId: at.seenEventId,
         expectedVersion: at.version,
         ...input,
       },
@@ -118,7 +119,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
       data: {
         slug: school.slug,
         caseId: at.caseId,
-        seenEventId: at.seenEventId ?? '',
+        seenEventId: at.seenEventId,
         expectedVersion: at.version,
         ...input,
       },
@@ -488,5 +489,62 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
       await save(leaderUser, cancelled, { fields: { severity: 'low' } }),
     ).toEqual({ ok: false, error: 'case_frozen' })
     expect(cancelled.offered.case).toEqual(['reopen'])
+  })
+
+  // A viewer who can read no line has no seen event; their writes still go through (review
+  // 2026-10-04), and a stale answer then counts every line as new.
+  it('saves with no seen event, and a stale answer then brings every line (AC-12, AC-13)', async () => {
+    const answer = await report(teacherUser, randomUUID())
+    const ref = answer.ok ? answer.value.reference : ''
+    const seen = await page(leaderUser, ref)
+    if (!seen) throw new Error('the leader reads the case')
+    const blind = { ...seen, seenEventId: undefined }
+    expect(
+      await save(leaderUser, blind, { fields: { severity: 'low' } }),
+    ).toMatchObject({ ok: true })
+
+    const refused = await move(leaderUser, blind, { to: 'handling' })
+    if (refused.ok || !('stale' in refused)) {
+      throw new Error(`expected a stale answer, got ${JSON.stringify(refused)}`)
+    }
+    const now = await page(leaderUser, ref)
+    expect(refused.stale.lines.map((l) => l.id)).toEqual(
+      now?.events.map((e) => e.id),
+    )
+    expect(refused.stale.seenEventId).toBe(now?.events[0]?.id)
+  })
+
+  it('pages older lines with their names only, and shows another school nothing (AC-9, AC-16)', async () => {
+    const seen = await leaderPage()
+    const [newest, ...rest] = seen.events
+    if (!newest) throw new Error('the case has lines')
+    const older = await runSchoolAction(deps(leaderUser), {
+      action: 'case.read',
+      data: {
+        slug: school.slug,
+        caseId: seen.caseId,
+        beforeEventId: newest.id,
+      },
+      handler: olderCaseLinesAction,
+    })
+    expect(older).toEqual({
+      ok: true,
+      value: {
+        events: rest,
+        names: expect.objectContaining({ [leader]: expect.any(String) }),
+        olderBeforeEventId: undefined,
+      },
+    })
+    expect(
+      await runSchoolAction(deps(strangerUser), {
+        action: 'case.read',
+        data: {
+          slug: other.slug,
+          caseId: seen.caseId,
+          beforeEventId: newest.id,
+        },
+        handler: olderCaseLinesAction,
+      }),
+    ).toEqual({ ok: false, error: 'not_found' })
   })
 })

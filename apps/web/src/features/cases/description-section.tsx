@@ -43,7 +43,7 @@ export function DescriptionSection({
             data: {
               slug: schoolSlug,
               caseId: page.caseId,
-              seenEventId: page.seenEventId ?? '',
+              seenEventId: page.seenEventId,
               expectedVersion: page.version,
               description: {
                 text,

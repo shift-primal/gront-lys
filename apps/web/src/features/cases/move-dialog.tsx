@@ -50,7 +50,6 @@ export function MoveButton({
   }
 
   async function confirm(note: string) {
-    if (!page.seenEventId) return
     setFailure(undefined)
     try {
       const answer = await moveCase({
