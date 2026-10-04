@@ -1,4 +1,4 @@
-# Verify: data model & tenancy · spec 0002 · updated 2026-09-29
+# Verify: data model & tenancy · spec 0002 · updated 2026-10-04
 _Steps derived from spec 0002 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
 Before you start: follow [the database roles runbook](../../runbooks/database-roles.md) (passwords on `production` and `dev`, the schema only `test` branch, the Bitwarden items `gront-lys.neon.dev` and `gront-lys.neon.test`). Until then the integration tests skip and web and worker refuse to boot.
@@ -102,3 +102,23 @@ _Added by /develop after the amendment build. Run the SQL steps on the `test` br
 - AC-16: `core/tests/tenancy/retention.test.ts`, `core/tests/tenancy/member.test.ts` (anonymise), `schema/member.int.test.ts` (anonymise once past), the TZ command
 - AC-17: `platform.int.test.ts` (member writes: only a first faglig leder invite), `schema/member.int.test.ts` (app role cannot run the function), SQL editor steps
 - AC-18: `core/tests/tenancy/access.test.ts`, `tenancy.int.test.ts` (a closed school for its active faglig leder), `schema/school.int.test.ts` (a closed school keeps its status), `core/tests/tenancy/retention.test.ts` (`retainedUntil`)
+
+## Second amendment 2026-09-29 (build tasks 14 to 17)
+_Verified 2026-10-04 in the cleanup before slice 2, against a local Postgres 16 migrated from scratch (`uuidv7()` shimmed, the owner given `BYPASSRLS` as on Neon) and then by CI on the Neon `test` branch. SQL steps ran inside `begin; ... rollback;` or cleaned up after._
+
+### Commands
+- [x] `pnpm db:migrate:test` from an empty database, then `vitest run --project integration` → 16 files and 238 tests pass → AC-10, AC-17, AC-19 to AC-22
+- [x] `pnpm db:generate` → "No schema changes, nothing to migrate" (the hand written policies in `0008` cause no drift) → AC-10, AC-22
+
+### SQL probes (a closed school with its active faglig leder)
+- [x] As `gront_lys_app`, context set by hand with `set_config` (no `withSchool`, no read only switch): `select count(*) from member` → 1; an insert into `member` → `member_app_open_insert` refuses it; `update member` and `update school` → 0 rows each → AC-22
+- [x] As `gront_lys_platform`: a first `faglig_leder` invite into the closed school → refused by RLS; renaming the school → 0 rows → AC-17, AC-22
+- [x] As the owner: an update of the closed school's member → succeeds, so the purge is not blocked → AC-22
+
+### Acceptance-criteria coverage (second amendment)
+- AC-10: `catalog.test.ts` (a school table without each open school policy), `catalog.int.test.ts` (the real catalog)
+- AC-17: `platform.int.test.ts` (member writes, and a closed school with no leader), SQL probe
+- AC-19: `core/tests/tenancy/member.test.ts` (handover revokes the waiting invite, refuses another invited member), `schema/member.int.test.ts` (the new leader can invite their own successor)
+- AC-20: `platform.int.test.ts` (withdraw, relink, never set an inviter), `schema/member.int.test.ts` (the successor accepts after the leader left)
+- AC-21: `core/tests/tenancy/member.test.ts` (beside a waiting invite), `schema/member.int.test.ts` (reactivate, `faglig_leder_taken` first, `lockLeaderContext` on a closed school)
+- AC-22: `schema/school.int.test.ts` (the open school rule: read, insert, update, delete on `case_person`, the platform role, the owner), SQL probes
