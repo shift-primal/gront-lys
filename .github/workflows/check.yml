@@ -89,6 +89,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec biome ci .
+      - run: pnpm exec oxlint
       - run: pnpm typecheck
       - name: Migrate the Neon test branch
         run: pnpm --filter @gront-lys/db db:migrate:test

@@ -22,10 +22,20 @@ spec [0006](../specs/0006-sign-in-sessions/index.md) · code in `apps/web/src/fe
 
 ## Slice 2: People in the school
 
-### 9. Transactional email · needs a decision
+### 9. Transactional email · in-progress
 Reliable outgoing email for invitations, password resets, and later notifications, with sender setup that lands in the inbox, not spam.
 **Done when:** the app can send a templated bokmål email, bounces and failures are visible, and no email body carries student or health data.
-- [ ] Design it (spec): `/architect transactional email`
+spec [0009](../specs/0009-transactional-email/index.md)
+- [x] Design it (spec): `/architect transactional email`
+- [ ] Build it: `/develop transactional email`
+  - [ ] Thin thread: `email_delivery` with RLS, `queueEmail` in one transaction, the reset flow on it, `send_email` writing `sent` or `failed`, the outbox `.json` and `.html` (AC-1, AC-7, AC-9)
+  - [ ] Templates: `packages/email` with React Email, the reset template, colours and contrast test, `email:preview` (AC-2, AC-3, AC-10)
+  - [ ] Invite by email: the worker makes the token, `delivery_id` on `member_invite`, the admin buttons and status words, `email_verified` on accept (AC-12 to AC-15)
+  - [ ] Mailjet sending: the transport, per message errors, retry versus reject, last attempt, Sentry, env (AC-4, AC-5, AC-7)
+  - [ ] Events and retention: the move rule in core, `/api/email/events`, complaint alerts, the 90 day cleanup (AC-6, AC-8)
+  - [ ] Go live notes: the Mailjet runbook, secrets, owed live checks (AC-11)
+- [ ] Verify it: `/check verify transactional email`
+- [ ] Test it: `/test transactional email`
 
 ### 10. School provisioning · in-progress · GA
 A small system admin area where you create a school and invite its first faglig leder. Keeps the system admin role fully apart from school roles.
