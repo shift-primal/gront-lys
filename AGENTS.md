@@ -36,7 +36,7 @@ pnpm auth:set-password <email>   # set a password (--env dev|test|prod), ends it
 
 ## Specs
 
-Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`. Ops runbooks (rebuilding the server, Coolify setup) live in `docs/runbooks/`.
+Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`. Ops runbooks (rebuilding the server, Coolify setup, the self hosted CI runner) live in `docs/runbooks/`.
 
 ## Rules
 
@@ -62,7 +62,7 @@ Chosen by /audit; `/develop tooling` installs exactly this.
 - **Pre-commit** (Lefthook): Biome on staged files, then `pnpm typecheck`.
 - **Tests**: Vitest for unit and integration (integration hits a Neon test branch), Playwright for a few end to end flows. Mirrored layout: `<pkg>/tests/` mirrors `<pkg>/src/`, e.g. `packages/core/tests/cases/deadline.test.ts` for `src/cases/deadline.ts`.
 - **Integration tests**: named `*.int.test.ts`, run in their own Vitest project against the Neon `test` branch (`TEST_DATABASE_URL*`), one file at a time. Skipped with a warning locally when those vars are unset, failing in CI. Run `pnpm db:migrate:test` after adding a migration.
-- **CI**: a `check` workflow on every push and PR (Biome, typecheck, tests); `deploy.yml` runs only after `check` passes on `main`.
+- **CI**: a `check` workflow on every push and PR (Biome, typecheck, tests); `deploy.yml` runs only after `check` passes on `main`. Its `check` and `e2e` jobs run on the self hosted `kasper-pc` runner when it is online, else on GitHub's ([runbook](docs/runbooks/ci-runner.md)).
 
 ## Git
 
