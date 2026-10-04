@@ -16,11 +16,11 @@ Compliance scope: GDPR. Each school is a controller and Grønt Lys its processor
 
 ### Option 1: admin area in the web app on the platform role, own invite table, copy link until #9 (chosen)
 
-`/admin` routes in the existing TanStack Start app, a `platformHandler` wrapper on the platform connection, a `member_invite` table with hashed one time tokens, the link shown once to the admin and an email queued as well, and `pnpm admin:create` on the owner connection for the first admin.
+`/admin` routes in the existing TanStack Start app, a `platformHandler` wrapper on the platform connection, a `member_invite` table with hashed one time tokens, the link shown once to the admin (no email until #9), and `pnpm admin:create` on the owner connection for the first admin.
 
 **Pros**:
 - Reuses the sign in, the platform role and its policies, the job queue and the page shell; no new service.
-- Works before #9 and does not change when #9 lands.
+- Works before #9; #9 only adds sending.
 - The invite table and page carry straight over to #11.
 
 **Cons**:
@@ -66,7 +66,7 @@ Option 1 wins because the hard parts already exist. The platform role's grants a
 **Sub decisions** (each with its runner up):
 - **First admin through `pnpm admin:create` on the owner connection** [SQL by hand in the Neon console]: repeatable, applies the password rules and records an event; only the owner may write `system_admin`, which keeps it that way.
 - **Two factor waits for #12** [block #10 on #12]: the platform role cannot read school data, so a stolen admin password can do limited harm, and #12 is required before the first real school.
-- **Copy link shown once, email queued too** [a CLI that prints the link]: the admin works in one place, and #9 needs no change here.
+- **Copy link shown once, no email queued until #9** [also queue the email now, the first answer]: changed after the cross check. A queued job would hold the raw link in plain text in the job table, and in production it could not be sent before #9 anyway. #9 designs how an emailed link travels.
 - **7 days, resend replaces the link** [72 hours; 14 days]: long enough for a busy faglig leder, short enough that a forgotten link dies.
 - **One flow for new and existing accounts** [always set a password]: one login across schools (F-080) means an existing account must never be overwritten by whoever holds a link; it must sign in.
 - **Accept signs the person in** [send them to `/logg-inn` afterwards]: one less step, through Better Auth's own server call so the normal sign in record and cookie apply.
@@ -78,4 +78,7 @@ Option 1 wins because the hard parts already exist. The platform role's grants a
 - **Statens vegvesen approval is a warning, not a gate** [a required "approval confirmed" tick]: the operator cannot check the register, and the duty sits with the school.
 - **Own `member_invite` table** [Better Auth's `verification` table]: invites belong to a member and a school, need RLS and #11's app role policies, and must not be swept by Better Auth's own token cleanup.
 - **`member_invite_lookup` security definer function** [a global table without RLS]: the accept page needs exactly one row by hash before it knows the school; a function that answers only an exact hash gives that without letting anything list invites.
-- **Token kept in a short `httpOnly` cookie across sign in** [the token in the `til` path]: a `til` value is visible in history and logs; a path scoped cookie is not.
+- **Token in the URL fragment, kept in `sessionStorage` across sign in** [a query string plus a path scoped cookie, the first draft]: changed after the cross check. A fragment never reaches the server, logs or a referrer, and a `Path=/invitasjon` cookie is not sent to server function calls.
+- **No foreign keys on `platform_event`, and an append only trigger** [`ON DELETE RESTRICT` keys]: changed after the cross check. Keys would block the purge of closed schools and #44's account deletion, and grants alone do not stop the owner.
+- **Withdraw keeps the invite row with a null token** [delete it]: the stored email lets a re invite of the same person reuse their member row, since the platform can neither read names nor delete members.
+- **Accept leaves `email_verified` false** [set it true]: changed after the cross check. A link carried by hand proves nothing about the mailbox.
