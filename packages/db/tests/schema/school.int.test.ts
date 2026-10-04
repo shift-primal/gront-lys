@@ -163,6 +163,28 @@ describe.skipIf(!testEnv)('school constraints', () => {
       expect(counts).toEqual([0, 0, 0])
     })
 
+    it('changes zero rows on delete, on case_person, the one school table the app may delete from', async () => {
+      const { rows } = await dbs.owner.query<{ id: string }>(
+        `insert into case_file (school_id, type, number, title, stage, step, owner_member_id, audience)
+         values ($1, 'deviation', 1, 'Lukket skole', 'new', 'reported', $2, 'standard')
+         returning id`,
+        [closed.id, existing],
+      )
+      await dbs.owner.query(
+        `insert into case_person (school_id, case_id, member_id, role)
+         values ($1, $2, $3, 'reporter')`,
+        [closed.id, rows[0]?.id, existing],
+      )
+
+      const counts = await inClosedSchool(async (c) => {
+        const seen = await c.query('select 1 from case_person')
+        const deleted = await c.query('delete from case_person')
+        return [seen.rowCount, deleted.rowCount]
+      })
+
+      expect(counts).toEqual([1, 0])
+    })
+
     it('rejects a first leader invite into a closed school with no leader on the platform role, and renames nothing', async () => {
       const empty = await fx.school('closed')
       const waiting = await fx.member({

@@ -35,7 +35,7 @@ Scope boundaries: the data model and tenancy (spec for scope feature #3), the pe
 | ORM and migrations | Drizzle ORM with `drizzle-kit`, driver `pg` (node-postgres over TCP) | SQL shaped queries, easy raw SQL where tenancy or reports need it; TCP suits a long running server | scaffold |
 | Validation | Zod 4 | One schema shared by forms, server functions and the env check | scaffold |
 | Auth | Better Auth library, self hosted, tables in Neon; database sessions in httpOnly cookies | EU residency, TOTP two factor and step up available as plugins you control | Slice 1 (#7); two factor #12 |
-| Background jobs and schedules | Graphile Worker in the worker process, on Neon's direct connection | Jobs are queued in the same transaction as the change; cron built in; no extra service | Slice 1 (#8) |
+| Background jobs and schedules | Graphile Worker in the worker process, on Neon's direct connection | Jobs are queued in the same transaction as the change; cron built in; no extra service | Slice 1 (#7) |
 | Live updates | Server Sent Events from the web process, fed by Postgres LISTEN/NOTIFY | Server to browser push with no extra service; the browser refetches, so permission checks stay in one place | #32 |
 | Email | Amazon SES, region `eu-central-1`, via `@aws-sdk/client-sesv2`; templates in React Email | Mail is processed in the EU, costs cents, excellent deliverability | #9 |
 | PDF generation | Playwright headless Chromium in the worker | Reuses React print components and self hosted fonts; correct æ, ø, å | #33 |
@@ -187,17 +187,17 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 ## Follow-up
 
 - [ ] Decide evidence retention periods (how many years archived PDFs and logs are kept) in feature #33's spec; create the evidence bucket with Object Lock and that default compliance retention before any real evidence is written.
-- [ ] Check TanStack Start's current release status and pin exact versions at scaffold time (the web check could only confirm a release candidate page).
+- [x] Check TanStack Start's current release status and pin exact versions at scaffold time (the web check could only confirm a release candidate page).
 - [ ] Pick the product domain name, then set the app, landing and Umami hostnames.
 - [ ] Request SES production access (leaving sandbox mode) and set up SPF, DKIM and DMARC for the sending domain before feature #9.
 - [ ] Choose a Neon plan whose restore history window is at least 7 days before the first real school, and turn off scale to zero on the production compute.
 - [ ] Turn on Hetzner's automatic server backups (they cover Coolify's own config and Umami's database) and write a one page runbook: how to rebuild the VPS from scratch.
 - [ ] Test a restore of the nightly encrypted dump once, then every quarter.
 - [ ] List every processor (Neon, Hetzner, AWS, Sentry, GitHub) with region and transfer basis in the privacy page and data processing agreement (features #35 and onboarding of the first school).
-- [ ] Lint, format, type strictness, pre commit hooks and the test framework are set by feature #2 (`/audit`) once the scaffold exists.
+- [x] Lint, format, type strictness, pre commit hooks and the test framework are set by feature #2 (`/audit`) once the scaffold exists.
 - [ ] On the first deploy, confirm that `/api/events` streams through Coolify's proxy without buffering and stays open past several keepalives.
-- [ ] Record in root `AGENTS.md` (owned by `/audit` and `/sync`): the 11 project skills above (in `.claude/skills/`) plus the user level `shadcn` skill; the MCP servers you chose (Sentry, Playwright, GitHub, Better Auth) once connected; and the ones offered but not taken (the official ops skills for Sentry, SES and Playwright, the community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami and Paraglide skills, and Neon's `neon` and `neon-auth` skills), so they are not offered again.
-- [ ] No agent skill or MCP server exists for Graphile Worker; rely on its official docs.
+- [x] Record in root `AGENTS.md` (owned by `/audit` and `/sync`): the 11 project skills above (in `.claude/skills/`) plus the user level `shadcn` skill; the MCP servers you chose (Sentry, Playwright, GitHub, Better Auth) once connected; and the ones offered but not taken (the official ops skills for Sentry, SES and Playwright, the community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami and Paraglide skills, and Neon's `neon` and `neon-auth` skills), so they are not offered again.
+- [x] No agent skill or MCP server exists for Graphile Worker; rely on its official docs (recorded in root `AGENTS.md`).
 - [x] Move the remaining local `.env` readers to Varlock: `pnpm dev` (the worker's `--env-file-if-exists`), the web `start` script (`--env-file-if-exists`), `db:migrate`, `db:ping`, `db:seed`, `apps/web/vite.config.ts` and `packages/db/drizzle.config.ts` (the `.env` and `.env.test` loading). Update the README and `docs/runbooks/database-roles.md` to match.
 
 ## Rationale

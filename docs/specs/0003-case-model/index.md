@@ -378,7 +378,7 @@ Tracer Bullet: task 1 is one thin, real thread through core, schema, migration, 
 ## Follow-up
 
 - [x] #5 permission model ([spec 0004](../0004-permission-model/index.md)): the `can(actor, action, case)` check, the `writers` slots, per case visibility, sensitive cases, and who may redact (default faglig leder only).
-- [ ] #8 core loop: the first server functions over these helpers, the Paraglide labels for type, steps, sections and the "Innhold fjernet" marker, and the first screen.
+- [x] #8 core loop: the first server functions over these helpers, the Paraglide labels for type, steps, sections and the "Innhold fjernet" marker, and the first screen.
 - [ ] #29 and #18: flag open cases whose owner has left the school (nothing moves on its own, AC-18).
 - [ ] #21 or #27: migrate `case_link` as designed here.
 - [ ] #13 audit log: read events on sensitive cases, and redactions as security events too.

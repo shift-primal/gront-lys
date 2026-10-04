@@ -299,6 +299,10 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     for (const fields of [
       { severity: 'high' as const },
       { ownerMemberId: teacher },
+      // A former member and an id that is no member get the same answer, so the refusal tells
+      // nothing about who exists (the status is read only after the check).
+      { ownerMemberId: former },
+      { ownerMemberId: randomUUID() },
       { dueOn: '2026-12-01' },
     ]) {
       expect(await save(teacherUser, seen, { fields }), 'forged').toEqual({

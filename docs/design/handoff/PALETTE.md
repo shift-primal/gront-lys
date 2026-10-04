@@ -1,5 +1,7 @@
 # Applying the new palette to gront-lys-app
 
+> **Applied** in the design system build. `packages/ui/src/styles/tokens.css` is the source now; one shade differs from this file on purpose (`--c-primary-active`, see [screens.md](../screens.md#where-the-build-differs-from-the-handoff)).
+
 Three steps. Only `packages/ui` changes.
 
 ## 1. Replace the tokens

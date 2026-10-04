@@ -8,7 +8,7 @@ Decided in [spec 0001](docs/specs/0001-stack-architecture/index.md); it wins ove
 
 - **Language / Runtime**: TypeScript (strict), Node 24 LTS
 - **Framework**: TanStack Start (React 19, server functions, Nitro node output), plus a separate worker process
-- **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino, shadcn style components on Base UI with Tailwind v4 (`packages/ui`). Later: Better Auth, Graphile Worker, TanStack Query/Form
+- **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino, shadcn style components on Base UI with Tailwind v4 (`packages/ui`), Better Auth, Graphile Worker, TanStack Form. Later: TanStack Query
 - **Package manager**: pnpm 12 workspaces (no task runner; root scripts use `--filter`)
 - **Hosting**: two Docker images (web, worker) on Coolify on one Hetzner VPS; GitHub Actions pushes to GHCR
 

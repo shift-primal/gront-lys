@@ -125,17 +125,18 @@ export async function nextCaseNumber(
   return row.lastNumber
 }
 
-// The deputy area of a class, if it has one.
+// The deputy area of a class, if it has one. A code that is no class is `invalid_class`, an
+// expected mistake, rather than the foreign key error the write would throw.
 export async function areaOf(
   tx: Tx,
   classCode: string | undefined,
-): Promise<DeputyArea | undefined> {
-  if (classCode === undefined) return undefined
+): Promise<Result<DeputyArea | undefined, 'invalid_class'>> {
+  if (classCode === undefined) return ok(undefined)
   const [row] = await tx
     .select({ area: licenceClass.deputyArea })
     .from(licenceClass)
     .where(eq(licenceClass.code, classCode))
-  return row?.area ?? undefined
+  return row ? ok(row.area ?? undefined) : err('invalid_class')
 }
 
 // A case by its type and number, on `case_file_number_unique`. A case the member cannot see
@@ -333,14 +334,30 @@ export async function listCaseEvents(
   return rows.map(toCaseEvent)
 }
 
-export function eventsSince(
+// What happened after the newest event a form had seen, oldest first. A seen id that is no
+// event of this case counts as none, so every event is new rather than none. Past the cap it
+// keeps the newest: the page reloads the full timeline, and the next form must see the latest.
+export async function eventsSince(
   tx: Tx,
   input: { caseId: string; seenEventId?: string },
 ): Promise<CaseEvent[]> {
-  return listCaseEvents(tx, {
+  const seen = input.seenEventId
+  const known =
+    Boolean(seen) &&
+    (
+      await tx
+        .select({ id: caseEvent.id })
+        .from(caseEvent)
+        .where(
+          and(eq(caseEvent.id, seen ?? ''), eq(caseEvent.caseId, input.caseId)),
+        )
+    ).length > 0
+  const newest = await listCaseEvents(tx, {
     caseId: input.caseId,
-    afterEventId: input.seenEventId,
+    afterEventId: known ? seen : undefined,
+    newestFirst: true,
   })
+  return newest.reverse()
 }
 
 type Applied = { case?: CaseRow; section?: CaseSection }
@@ -485,7 +502,7 @@ export async function createCaseRecord<E>(
     actor: AccessActor
     build: () => Result<CaseChange, E>
   },
-): Promise<Result<Created, E | 'id_conflict' | AccessError>> {
+): Promise<Result<Created, E | 'id_conflict' | 'invalid_class' | AccessError>> {
   const earlier = await replayedCreate(tx, input)
   if (earlier) return earlier
   const change = input.build()
@@ -505,12 +522,14 @@ export async function createCaseRecord<E>(
   const defaultOwner =
     (await activeLeaderId(tx)) ??
     (actor.kind === 'member' ? actor.memberId : undefined)
+  const area = await areaOf(tx, insert.classCode)
+  if (!area.ok) return area
   // Before the number, so a refused create takes none.
   const allowed = can(actor, {
     kind: 'create',
     type: input.type,
     audience: insert.audience,
-    area: await areaOf(tx, insert.classCode),
+    area: area.value,
     ownerIsDefault: insert.ownerMemberId === defaultOwner,
   })
   if (!allowed.ok) return allowed
@@ -518,7 +537,10 @@ export async function createCaseRecord<E>(
     // A savepoint, so a lost race undoes the number too and the transaction carries on.
     const number = await tx.transaction(async (sp) => {
       const next = await nextCaseNumber(sp, { type: input.type })
-      await applyCaseChange(sp, input.id, change.value, next)
+      // A new case has no row to be stale against and no event with its own id, so either
+      // error here is a bug.
+      const applied = await applyCaseChange(sp, input.id, change.value, next)
+      if (!applied.ok) throw new Error(`a create came back ${applied.error}`)
       return next
     })
     return ok({ caseId: input.id, number, replayed: false })
@@ -613,12 +635,20 @@ export async function updateCase<E>(
     replay?: Replay
     actor: AccessActor
     action: CaseActionInput
-    act: (state: CaseState) => Result<CaseChange, E>
+    // Runs after `can`, so facts it reads (a member's status) stay hidden from who may not act.
+    act: (
+      state: CaseState,
+    ) => Result<CaseChange, E> | Promise<Result<CaseChange, E>>
   },
 ): Promise<
   Result<
     { case: CaseRow; section?: CaseSection; replayed: boolean },
-    E | 'not_found' | 'id_conflict' | AccessError | StaleAnswer
+    | E
+    | 'not_found'
+    | 'id_conflict'
+    | 'invalid_class'
+    | AccessError
+    | StaleAnswer
   >
 > {
   // A repeat answers with the first result before any other check, even on a closed case.
@@ -635,13 +665,14 @@ export async function updateCase<E>(
   const toClassCode =
     'toClassCode' in input.action ? input.action.toClassCode : undefined
   const toArea = await areaOf(tx, toClassCode)
+  if (!toArea.ok) return toArea
   const allowed = can(input.actor, {
     kind: 'case',
     target,
-    ...withArea(input.action, toArea),
+    ...withArea(input.action, toArea.value),
   })
   if (!allowed.ok) return allowed
-  const change = input.act(state.value)
+  const change = await input.act(state.value)
   if (!change.ok) return change
   assertActor(input.actor, change.value.events)
   // What the change really does must pass too, event by event, with the class it really
@@ -649,7 +680,8 @@ export async function updateCase<E>(
   const patch = change.value.patch?.values
   const movedArea =
     patch && 'classCode' in patch ? await areaOf(tx, patch.classCode) : toArea
-  const really = canChange(input.actor, target, change.value, movedArea)
+  if (!movedArea.ok) return movedArea
+  const really = canChange(input.actor, target, change.value, movedArea.value)
   if (!really.ok) return really
 
   const stale = async (): Promise<{ ok: false; error: StaleAnswer }> => {

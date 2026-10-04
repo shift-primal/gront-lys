@@ -183,6 +183,6 @@ Approach: Tracer Bullet (project default). First a thin real thread through ever
 
 - [ ] Cross check kept the engineer's scope (about 20 components) over a smaller first set; if the first features need fewer, `/develop` may defer Tabs, Switch and Skeleton to the slice that needs them.
 - [ ] A form error summary (a list of errors at the top of a long form) belongs to the first multi field form feature, not here.
-- [ ] Add a nav role filter when auth (Better Auth) lands and the member role is available to the shell.
-- [ ] `/sync` records `packages/ui`, `design.md` and the new commands in `AGENTS.md`, adds `packages/ui/AGENTS.md`, and adds the Tailwind and Base UI rules.
+- [x] Add a nav role filter when auth (Better Auth) lands and the member role is available to the shell.
+- [x] `/sync` records `packages/ui`, `design.md` and the new commands in `AGENTS.md`, adds `packages/ui/AGENTS.md`, and adds the Tailwind and Base UI rules.
 - [ ] Revisit a bottom navigation bar for phones if the nav list stays at five items or fewer once features ship (runner up to the drawer).

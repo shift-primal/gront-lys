@@ -994,6 +994,67 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     expect(await kinds(caseId)).toEqual(['created', 'step_changed'])
   })
 
+  it('counts every event as new when the seen event is not one of this case (review finding)', async () => {
+    const other = await newCase('Annen sak')
+    const caseId = await newCase('Ukjent sett')
+    await update(leaderUser, caseId, (s, c) =>
+      changeStep(s, { to: 'handling', expectedVersion: 1 }, c),
+    )
+    const stale = (seenEventId: string) =>
+      update(
+        leaderUser,
+        caseId,
+        (s, c) => changeStep(s, { to: 'closed', expectedVersion: 1 }, c),
+        { seenEventId },
+      )
+
+    for (const seen of [randomUUID(), await newestEventId(other)]) {
+      expect(await stale(seen)).toMatchObject({
+        value: {
+          ok: false,
+          error: {
+            stale: { events: [{ kind: 'created' }, { kind: 'step_changed' }] },
+          },
+        },
+      })
+    }
+  })
+
+  it('keeps the newest events, oldest first, when more than the cap happened since (review finding)', async () => {
+    const caseId = await newCase('Mange endringer')
+    const seen = await newestEventId(caseId)
+    await dbs.owner.query(
+      `insert into case_event (school_id, case_id, kind, actor_kind, actor_member_id, body, created_at)
+       select $1, $2, 'note_added', 'member', $3, jsonb_build_object('text', 'Notat ' || n),
+         now() + n * interval '1 millisecond'
+       from generate_series(1, 205) n`,
+      [a.id, caseId, leader],
+    )
+
+    const lost = await update(
+      leaderUser,
+      caseId,
+      (s, c) => changeStep(s, { to: 'handling', expectedVersion: 0 }, c),
+      { seenEventId: seen },
+    )
+
+    if (
+      !lost.ok ||
+      lost.value.ok ||
+      typeof lost.value.error !== 'object' ||
+      lost.value.error === null ||
+      !('stale' in lost.value.error)
+    ) {
+      throw new Error('expected a stale answer')
+    }
+    const texts = lost.value.error.stale.events.map(
+      (e) => (e.body as { text?: string } | undefined)?.text,
+    )
+    expect(texts).toHaveLength(200)
+    expect(texts[0]).toBe('Notat 6')
+    expect(texts.at(-1)).toBe('Notat 205')
+  })
+
   it('creates from a job with a system actor: no reporter row and no actor member (AC-16)', async () => {
     const id = randomUUID()
     const created = await withSchoolJob(dbs.app.db, { schoolId: a.id }, (tx) =>

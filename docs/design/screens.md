@@ -7,8 +7,9 @@ The handoff in [handoff/](handoff/README.md) is the target design. The clickable
 - the app shell
 - the shared components
 - the styleguide
+- Innboks, Sak and Meld avvik, thin, from the core loop (#8, [spec 0007](../specs/0007-core-loop-inbox/index.md)), under `/s/<slug>/`
 
-**Not built yet:** the screens. Each one waits for the scope feature that brings its data. This page records what each screen needs, so that feature can build it straight from the design.
+**Not built yet:** the other screens, and the rest of those three. Each waits for the scope feature that brings its data. This page records what each screen needs, so that feature can build it straight from the design.
 
 Variants chosen (unless the product owner says otherwise):
 - Oversikt 1a, "Én stor status med tall"
@@ -40,35 +41,34 @@ Variants chosen (unless the product owner says otherwise):
 
 ## Screens
 
-Each screen adds its entry to `apps/web/src/features/shell/nav.ts` in the same change. `nav.ts` already records which roles see which item.
+Each screen adds its entry to `apps/web/src/features/shell/nav.ts` in the same change. `nav.ts` already records which roles see which item. Every route sits under the school, `/s/<slug>/…`.
 
 | Screen | Route | Built with | Data it needs | Waits on |
 |---|---|---|---|---|
-| Oversikt (1a) | `/` (replaces today's placeholder) | `PageHeader`, a status `Card` with `IconTile lg`, `StatusBadge` and a primary button; four `StatTile`s; "Gjør nå" inbox rows; "Senere" list | the open cases the role can see, the overall status, the count of requirements, the user's first name, the school name | #7 (user, school), #8 (cases), #29 (all case kinds) |
-| Innboks (1d) | `/innboks` | `ToggleChip` filters, H2 group headings in the tone colour, `Card` list rows with `IconTile`, `StatusBadge` and the action button; `EmptyState` | open cases with kind, area, reason, tone, status word and action verb; a search query from the top bar | #8, then #29; search #26 |
-| Sak | `/sak/$id` | breadcrumb, kind chip, `StatusBadge`; TEA panel with `Segments`; `EditableSection` × 3; `Timeline`; "Neste steg" `Card`; `DescriptionList`; action `Dialog` with a checklist | one case, its timeline and its allowed actions (`CaseView.allowed`, spec 0004) | #8; TEA panel with #20 |
+| Oversikt (1a) | `/s/<slug>` (points at Innboks until then) | `PageHeader`, a status `Card` with `IconTile lg`, `StatusBadge` and a primary button; four `StatTile`s; "Gjør nå" inbox rows; "Senere" list | the open cases the role can see, the overall status, the count of requirements, the user's first name, the school name | #29 |
+| Innboks (1d) | `/innboks` | `ToggleChip` filters, H2 group headings in the tone colour, `Card` list rows with `IconTile`, `StatusBadge` and the action button; `EmptyState` | open cases with kind, area, reason, tone, status word and action verb; a search query from the top bar | built thin in #8; chips and other sources #29; search #26 |
+| Sak | `/sak/$reference` | breadcrumb, kind chip, `StatusBadge`; TEA panel with `Segments`; `EditableSection` × 3; `Timeline`; "Neste steg" `Card`; `DescriptionList`; action `Dialog` with a checklist | one case, its timeline and its allowed actions (`CaseView.allowed`, spec 0004) | built in #8; TEA panel with #20 |
 | Årsplan | `/arsplan` | `PageHeader` with a neutral `Badge` (Lock); a progress `Card` with `ProgressBar`; `EditableSection` "Mål for året"; `Table` of teachers × quarters with entry buttons and `Badge`s | plan entries per teacher and quarter, the lock date, the goals | #23, #24 |
 | Lærere (1f) | `/laerere` | `Tabs` (Lærere, Klasser); a matrix `Table` with `Avatar` and a `Badge` per cell | teacher status per requirement, classes and their approvals | #16, #17, #18 |
 | Lærer, Min side | `/laerere/$id`, Min side for the teacher | `Avatar lg`, `EditableSection` × 3, a checkbox grid for classes, a status side card | one teacher's courses, certificates, class approvals and contact | #16, #17 |
 | Avvik og oppfølging | `/avvik` | `Tabs` (Avvik, Tiltak, Møter, Hospitering), `ToggleChip` groups, `Table`, the 12 month chart | deviations, follow ups, meetings and hospitering | #19, #20, #21, #22, #25 |
-| Meld avvik | `/meld-avvik` | `RadioGroup variant="cards"`, `Field`s with `Textarea` and `Input`, the TEA note `InlineStatus` | a server function that creates a deviation case | #19, #20 |
+| Meld avvik | `/meld-avvik` | `RadioGroup variant="cards"`, `Field`s with `Textarea` and `Input`, the TEA note `InlineStatus` | a server function that creates a deviation case | built thin in #8; type, vehicle, how found and the TEA note with #19, #20 |
 | Rutiner | `/rutiner` | a list `Card`, a 12 month strip, `StatusBadge`, a confirm `Dialog` with a checklist; `EditableSection` "Påminnelser" with two `Select`s | routines, their schedules and confirmations | #31; reminders #30 |
 | Rapporter og arkiv | `/rapporter` | four report `Card`s with a confirm `Dialog`; `ToggleChip` years, a type `Select`, `Table` with Download buttons | archived documents and PDF generation in the worker | #33 |
 
 ## Shell parts that wait on data
 
 - **Search field** in the desktop top bar ("Søk etter sak, lærer eller rutine"). It sends you to Innboks filtered by the query. Waits on #26.
-- **Avatar, name and role** on the right of the top bar, and the user line in the Meny sheet. Waits on #7.
-- **School name** under "Grønt Lys" in the sidebar brand row. Waits on #7 and #10.
-- **Innboks count**: the pill in the sidebar and the dot on the phone tab. Waits on #8.
-- **Nav per role**: `shellRole` is fixed to faglig leder until #7 gives the session's role.
+- **Avatar, name and role** on the right of the top bar, and the user line in the Meny sheet. Not built: the account menu shows Konto and Logg ut only. The member's name is there since #7; build it with #12 (account settings).
+
+Built since: the school name in the brand row and the nav per role (#7), and the Innboks count pill and tab dot (#8).
 
 ## Decisions owed before these screens
 
-- **Case fields.** The design's case has `zone`, `area`, `reason`, `action` and `for`. Spec 0003's case has types, steps, owners, audiences and sections. Decide in `/architect` for #8 how each design field maps onto the case model, or which ones are new.
-- **Overall status.** "danger if any open case is danger, else warning if any is warning, else ok", and each area takes the worst tone of its open cases (neutral counts as ok). This belongs in `packages/core` as a pure function when #8 builds Oversikt.
-- **Innboks empty state.** The design shows "Ingen saker her" with no action. Spec 0005 AC-9 requires an action on every empty state. Either add one (for example "Meld avvik") or amend the spec.
+- **Overall status.** "danger if any open case is danger, else warning if any is warning, else ok", and each area takes the worst tone of its open cases (neutral counts as ok). This belongs in `packages/core` as a pure function when #29 builds Oversikt.
 - **The 12 month deviation chart.** It needs a choice: CSS bars with an `aria-label` summary, or a chart library. Decide with #19.
+
+Settled by [spec 0007](../specs/0007-core-loop-inbox/index.md): the design's case fields (`zone`, `area`, `reason`, `action`) map onto the inbox item, and the Innboks empty state offers "Meld avvik".
 
 ## Where the build differs from the handoff
 

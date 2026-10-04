@@ -49,6 +49,9 @@ spec [0002](../specs/0002-data-model-tenancy/index.md) · code in `packages/core
   - [x] Platform member policies: no writes in a closed school, withdraw or relink an invite whose leader has left (AC-17, AC-20, AC-22)
   - [x] Core rules and `lockLeaderContext`: handover withdraws the waiting invite, reactivate refuses beside one, and the leader scenarios end to end (AC-19, AC-20, AC-21)
 - [x] Review the second amendment (fresh model): `/check review data model & tenancy`
+- [x] Verify the second amendment: `/check verify data model & tenancy`, see [verify.md](../specs/0002-data-model-tenancy/verify.md#second-amendment-2026-09-29-build-tasks-14-to-17)
+- [x] Test the second amendment: `/test data model & tenancy` (adds the closed school delete on `case_person`)
+- [x] Document the second amendment: `/document data model & tenancy` (the [changelog](../../CHANGELOG.md))
 
 ### 4. One case model · done
 The shared case spine (F-087) that every case type builds on: reference, type, title, owner, one severity scale, shared status stages with type specific sub steps, due date, class, people involved, links, and one append only timeline (F-083). Includes safe concurrent editing (F-084) with a friendly "someone changed this" message.

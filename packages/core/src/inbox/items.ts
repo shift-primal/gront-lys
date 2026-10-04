@@ -80,7 +80,10 @@ const severityRank: Record<Severity | 'none', number> = {
   none: 4,
 }
 
-function isOpen(stage: CaseStage): boolean {
+type OpenStage = Extract<CaseStage, 'new' | 'in_progress'>
+type OpenCase = InboxCase & { readonly stage: OpenStage }
+
+function isOpen(stage: CaseStage): stage is OpenStage {
   return stage === 'new' || stage === 'in_progress'
 }
 
@@ -113,6 +116,13 @@ export function caseBadge(
 ): CaseBadge {
   if (c.stage === 'closed') return { kind: 'closed', tone: 'ok' }
   if (c.stage === 'cancelled') return { kind: 'cancelled', tone: 'neutral' }
+  return openBadge({ stage: c.stage, dueOn: c.dueOn }, now)
+}
+
+function openBadge(
+  c: Pick<OpenCase, 'stage' | 'dueOn'>,
+  now: Date,
+): InboxBadge {
   if (c.dueOn !== undefined) {
     const left = daysLeft(c.dueOn, now)
     if (isOverdue(c.dueOn, now)) {
@@ -133,14 +143,6 @@ const groupOfBadge: Record<InboxBadge['kind'], InboxGroup> = {
   due: 'snart',
   new: 'venter',
   handling: 'planlagt',
-}
-
-function openBadge(c: InboxCase, now: Date): InboxBadge {
-  const badge = caseBadge(c, now)
-  if (badge.kind === 'closed' || badge.kind === 'cancelled') {
-    throw new Error('the inbox picks open cases only')
-  }
-  return badge
 }
 
 // The reporter's name only for someone who reads the case's people (the type's `peopleReaders`).
@@ -203,7 +205,8 @@ export function inboxItems(
 ): readonly InboxItem[] {
   const { viewer, now, types } = input
   const ranked = cases
-    .filter((c) => picksCase(c, viewer))
+    // picksCase takes open cases only; the guard says so to the type.
+    .filter((c): c is OpenCase => isOpen(c.stage) && picksCase(c, viewer))
     .map((c): Ranked => {
       const badge = openBadge(c, now)
       const group = groupOfBadge[badge.kind]
