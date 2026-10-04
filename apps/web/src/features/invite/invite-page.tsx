@@ -39,6 +39,24 @@ function refusalPhase(answer: Refusal): Phase {
   }
 }
 
+type ReadAnswer = Awaited<ReturnType<typeof readInvite>>
+
+// Clearing the fragment is a location change, which remounts the page once; both mounts share
+// the one read in flight, so a page load counts once against the per IP limit (AC-10).
+let inFlight:
+  | { readonly token: string; readonly answer: Promise<ReadAnswer> }
+  | undefined
+
+function readOnce(token: string): Promise<ReadAnswer> {
+  if (inFlight?.token !== token) {
+    const answer = readInvite({ data: { token } }).finally(() => {
+      if (inFlight?.answer === answer) inFlight = undefined
+    })
+    inFlight = { token, answer }
+  }
+  return inFlight.answer
+}
+
 // /invitasjon (spec 0008, AC-10, AC-11). The token comes from the fragment, which no server
 // ever sees, waits in this tab's sessionStorage, and travels in POST bodies only. Opening the
 // page reads the invite; only the button accepts it.
@@ -52,7 +70,7 @@ export function InvitePage() {
       return
     }
     let live = true
-    readInvite({ data: { token } })
+    readOnce(token)
       .then((answer) => {
         if (!live) return
         setPhase(
