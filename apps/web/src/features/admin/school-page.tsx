@@ -5,6 +5,7 @@ import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
 import { DescriptionList } from '@gront-lys/ui/description-list'
+import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
@@ -15,11 +16,17 @@ import { type FormEvent, useId, useState } from 'react'
 import { DpaInputs } from './dpa-fields'
 import { checkWith, type DpaValues, dpaErrors } from './form-words'
 import { LeaderLine } from './school-list'
-import { inviteLeader, recordDpa } from './server'
+import {
+  inviteLeader,
+  recordDpa,
+  resendLeaderInvite,
+  withdrawLeaderInvite,
+} from './server'
 import { dateText, leaderWords, refusalText, schoolStatusWord } from './words'
 
-// /admin/skoler/<id> (spec 0008, AC-6, AC-7, AC-8): the school's facts, its data processing
-// agreement, and the first faglig leder's invite. The slug and org number are not editable here.
+// /admin/skoler/<id> (spec 0008, AC-6 to AC-9): the school's facts, its data processing
+// agreement, and the first faglig leder's invite, with resend and withdraw while it waits.
+// The slug and org number are not editable here.
 export function SchoolAdminPage({ school }: { readonly school: AdminSchool }) {
   const status = schoolStatusWord(school.status)
   return (
@@ -140,7 +147,12 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
   const [busy, setBusy] = useState(false)
   // The raw link lives only in this state: shown once, never stored (AC-8).
   const [link, setLink] = useState<string | undefined>()
+  const [keptOldName, setKeptOldName] = useState(false)
   const canInvite = school.leader.kind === 'none' && school.status !== 'closed'
+  const waiting =
+    school.leader.kind === 'invited' && school.status !== 'closed'
+      ? school.leader
+      : undefined
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -164,6 +176,7 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
       }
       setValues(emptyInvite)
       setLink(answer.value.link)
+      setKeptOldName(answer.value.keptOldName)
       await router.invalidate()
     } catch {
       setFailure(m.admin_failed())
@@ -178,7 +191,22 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
         {m.leader_title()}
       </h2>
       <LeaderLine words={leaderWords(school.leader)} />
+      {keptOldName ? (
+        <InlineStatus tone="info" className="max-w-text">
+          {m.leader_kept_old_name()}
+        </InlineStatus>
+      ) : null}
       {link ? <OnceLink link={link} /> : null}
+      {waiting ? (
+        <WaitingInvite
+          schoolId={school.id}
+          memberId={waiting.memberId}
+          onLink={(next) => {
+            setKeptOldName(false)
+            setLink(next)
+          }}
+        />
+      ) : null}
       {canInvite ? (
         <Card className="max-w-text">
           <form
@@ -243,6 +271,104 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
         </Card>
       ) : null}
     </section>
+  )
+}
+
+// "Send ny lenke" and "Trekk tilbake" on a waiting invite (AC-9). A new link replaces the one on
+// screen; withdrawing asks first, then drops any link still shown.
+function WaitingInvite({
+  schoolId,
+  memberId,
+  onLink,
+}: {
+  readonly schoolId: string
+  readonly memberId: string
+  readonly onLink: (link: string | undefined) => void
+}) {
+  const router = useRouter()
+  const [busy, setBusy] = useState<'resend' | 'withdraw' | undefined>()
+  const [confirming, setConfirming] = useState(false)
+  const [failure, setFailure] = useState<string | undefined>()
+
+  const refused = (error: string) =>
+    error === 'not_found' ? m.leader_error_gone() : refusalText(error)
+
+  async function resend() {
+    setBusy('resend')
+    setFailure(undefined)
+    try {
+      const answer = await resendLeaderInvite({ data: { schoolId, memberId } })
+      if (!answer.ok) {
+        setFailure(refused(answer.error))
+        return
+      }
+      onLink(answer.value.link)
+      await router.invalidate()
+    } catch {
+      setFailure(m.admin_failed())
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
+  async function withdraw() {
+    setBusy('withdraw')
+    setFailure(undefined)
+    try {
+      const answer = await withdrawLeaderInvite({
+        data: { schoolId, memberId },
+      })
+      setConfirming(false)
+      if (!answer.ok) {
+        setFailure(refused(answer.error))
+        return
+      }
+      onLink(undefined)
+      toast({ title: m.leader_withdrawn() })
+      await router.invalidate()
+    } catch {
+      setFailure(m.admin_failed())
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <InlineStatus tone="danger">{failure}</InlineStatus>
+      <div className="flex flex-wrap gap-3">
+        <Button disabled={busy !== undefined} onClick={() => void resend()}>
+          {busy === 'resend' ? m.leader_resend_busy() : m.leader_resend()}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy !== undefined}
+          onClick={() => setConfirming(true)}
+        >
+          {m.leader_withdraw()}
+        </Button>
+      </div>
+      <Dialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={m.leader_withdraw_title()}
+        description={m.leader_withdraw_text()}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirming(false)}>
+              {m.ui_cancel()}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busy !== undefined}
+              onClick={() => void withdraw()}
+            >
+              {m.leader_withdraw()}
+            </Button>
+          </>
+        }
+      />
+    </div>
   )
 }
 

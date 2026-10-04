@@ -13,6 +13,8 @@ import {
   listSchoolsForAdmin,
   readSchoolForAdmin,
   recordDpa,
+  resendLeaderInvite,
+  withdrawLeaderInvite,
 } from '@gront-lys/db'
 import type { PlatformHandlerContext } from '#/features/access/platform-fn'
 import {
@@ -109,5 +111,41 @@ export async function inviteLeaderAction(
     now,
   })
   if (!invited.ok) return invited
+  return ok({
+    link: inviteLink(deps.baseURL, token),
+    keptOldName: invited.value.keptOldName,
+  })
+}
+
+// "Send ny lenke" (AC-9): a new token on the waiting invite, answered once like the first.
+export async function resendLeaderInviteAction(
+  { tx, userId, data, now }: Ctx<{ schoolId: string; memberId: string }>,
+  deps: { readonly baseURL: string; readonly newToken?: () => string },
+) {
+  const token = (deps.newToken ?? newInviteToken)()
+  const resent = await resendLeaderInvite(tx, {
+    actorUserId: userId,
+    schoolId: data.schoolId,
+    memberId: data.memberId,
+    tokenHash: inviteTokenHash(token),
+    expiresAt: inviteExpiresAt(now),
+    now,
+  })
+  if (!resent.ok) return resent
   return ok({ link: inviteLink(deps.baseURL, token) })
+}
+
+// "Trekk tilbake" (AC-9): the link stops working and the member waits for nobody.
+export async function withdrawLeaderInviteAction({
+  tx,
+  userId,
+  data,
+  now,
+}: Ctx<{ schoolId: string; memberId: string }>) {
+  return withdrawLeaderInvite(tx, {
+    actorUserId: userId,
+    schoolId: data.schoolId,
+    memberId: data.memberId,
+    now,
+  })
 }

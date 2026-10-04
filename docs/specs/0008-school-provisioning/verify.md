@@ -28,3 +28,19 @@ Run web against a migrated database: `pnpm dev`. Make an admin first: `pnpm admi
 - [x] Eleven page loads of `/invitasjon` from one IP within a minute → the eleventh shows "For mange forsøk. Prøv igjen om 1 minutt."; each load makes one server call → AC-10
 - [x] With the sign in refused (the email's throttle full), accepting still makes the member `active` and goes to `/logg-inn?melding=passord-satt` with "Passordet er satt. Logg inn for å fortsette." and the email filled in → AC-11
 - [x] Every new page passes axe at 390px and 1280px in light and dark → AC-17
+
+## Milestone 2: the rest of the invite
+
+### UI / manual
+- [x] On a school with a waiting invite, `/admin/skoler/<id>` shows "Send ny lenke" and "Trekk tilbake" under the leader line → AC-9
+- [x] "Send ny lenke" shows a new link once (different from the first); the first link now answers "Lenken er ikke gyldig lenger. Be den som inviterte deg om en ny."; `platform_event` `invite_resent` → AC-9, AC-10, AC-15
+- [x] "Trekk tilbake" opens "Trekke tilbake invitasjonen?"; confirming shows "Invitasjonen er trukket tilbake", the leader line says "Ingen faglig leder", no link stays on screen, and the withdrawn link answers "not valid"; the member is `no_login` with no account and the link row keeps its email with no hash; `platform_event` `invite_withdrawn` → AC-9
+- [x] Inviting the same email again with another given name reuses the same member row (its old name stays) and says "Navnet fra forrige invitasjon beholdes"; another email gets a new row → AC-8
+- [x] Signed in as another account (the admin), the link shows "Invitasjonen gjelder en annen konto. Logg ut og prøv igjen." with "Logg ut", and accepts nothing → AC-12
+- [x] In a fresh browser, a link for an account that has a password shows "Logg inn for å godta invitasjonen"; signing in through it comes back to `/invitasjon` with no fragment and the "Godta" button; "Godta" lands on `/s/<slug>`, the member is `active`, `account_event` has `invite_accepted` and `sign_in` but no `password_set`, and `gl_invite` is cleared → AC-12
+- [x] A second invite link opened in the same tab (only the fragment changes) is read too, not left showing the first answer → AC-10
+- [x] The admin page with a waiting invite, the withdraw dialog and the "Godta" page pass axe → AC-17
+
+### Commands
+- [x] `auth_cleanup` clears the hash and expiry of a link that expired more than 30 days ago and keeps its row and email; one that expired 10 days ago stays (`packages/db/tests/provisioning.int.test.ts`, and a run against the dev database: `invitesCleared: 1`) → AC-8
+- [x] `pnpm vitest run packages/db/tests/provisioning.int.test.ts` → two parallel accepts, exactly one wins; an accept after a resend, a withdraw, or an active leader answers `invalid` and rolls back; a paused school accepts, a closed one refuses → AC-13

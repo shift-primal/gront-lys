@@ -32,6 +32,7 @@ pnpm secrets:github              # push GitHub Actions secrets from Secrets Mana
 pnpm secrets:coolify             # sync prod env into both Coolify apps, redeploy
 pnpm legal:refresh               # rebuild the Lovdata law text in docs/legal/
 pnpm auth:set-password <email>   # set a password (--env dev|test|prod), ends its sessions
+pnpm admin:create <email>        # make a system admin, creating the account if needed (--env dev|test|prod)
 ```
 
 ## Specs
@@ -43,7 +44,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives i
 - Functional core: business rules live in `packages/core` as pure functions over immutable data (`readonly`, no in place mutation, no classes where a function works). No framework, db, or I/O imports there.
 - Side effects (db, email, jobs, time, randomness) stay at the edges: server functions and worker tasks. Pass `now` and ids in, don't read them inside core.
 - Errors: expected failures in core return a typed result (`{ ok: true, value } | { ok: false, error }`); only the unexpected throws. Server functions map results to user facing responses at the edge. Boot errors (bad env) throw and stop the process.
-- Every server function validates input with a Zod schema and runs the permission check before touching data: `.validator(schoolInput(…))` and `.handler(schoolHandler(…))` ([spec 0004](docs/specs/0004-permission-model/index.md)), or outside a school `.validator(accountInput(…))` and `.handler(accountHandler(…))` ([spec 0006](docs/specs/0006-sign-in-sessions/index.md)); a CI test enforces it. Env is validated at boot via `@gront-lys/config/env`.
+- Every server function validates input with a Zod schema and runs the permission check before touching data: `.validator(schoolInput(…))` and `.handler(schoolHandler(…))` ([spec 0004](docs/specs/0004-permission-model/index.md)), or outside a school `.validator(accountInput(…))` and `.handler(accountHandler(…))` ([spec 0006](docs/specs/0006-sign-in-sessions/index.md)), or the admin and invite pairs of [spec 0008](docs/specs/0008-school-provisioning/index.md); a CI test enforces it. Env is validated at boot via `@gront-lys/config/env`.
 - Local env comes from Bitwarden Secrets Manager through varlock: `.env.schema` is the only env file, and root scripts wrap `varlock run --`. The machine account token lives in the login keyring (`secret-tool lookup service bws account gront-lys`); keys are prefixed `DEV_`, `TEST_`, `PROD_` ([runbook](docs/runbooks/secrets-manager.md)). CI and Coolify set env directly, so workflows call package scripts, not the wrapped root ones.
 - Folder by feature: group by domain (cases, people, planning, quality, evidence), not by layer.
 - Named exports only. Default exports only where a tool demands one (route files, `*.config.ts`, `server.ts`, Nitro plugins).

@@ -20,6 +20,7 @@ export function inviteState(
 }
 
 export type LeaderRow = {
+  readonly memberId: string
   readonly status: MemberStatus
   readonly email: string | undefined
   // The live link's expiry, when the row has one.
@@ -30,6 +31,8 @@ export type LeaderState =
   | { readonly kind: 'active'; readonly email: string | undefined }
   | {
       readonly kind: 'invited'
+      // The waiting member, for "Send ny lenke" and "Trekk tilbake" (AC-9).
+      readonly memberId: string
       readonly email: string | undefined
       readonly expiry:
         | { readonly kind: 'until'; readonly at: Date }
@@ -57,7 +60,12 @@ export function leaderState(
           inviteState({ expiresAt: invited.inviteExpiresAt }, now) === 'valid'
         ? ({ kind: 'until', at: invited.inviteExpiresAt } as const)
         : ({ kind: 'expired' } as const)
-  return { kind: 'invited', email: invited.email, expiry }
+  return {
+    kind: 'invited',
+    memberId: invited.memberId,
+    email: invited.email,
+    expiry,
+  }
 }
 
 export type CanInviteLeaderError =

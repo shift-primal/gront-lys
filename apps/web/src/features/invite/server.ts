@@ -5,7 +5,11 @@ import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { inviteHandler, inviteInput } from '#/features/access/invite-fn'
 import { checkBreached } from '#/features/auth/breach'
-import { acceptWithPasswordAction, readInviteAction } from './actions'
+import {
+  acceptSignedInAction,
+  acceptWithPasswordAction,
+  readInviteAction,
+} from './actions'
 
 // The invite page's server functions (spec 0008, AC-10 to AC-13). POST, so the token travels in
 // the body only. Every call counts against the shared per IP limit.
@@ -42,3 +46,8 @@ export const acceptInviteWithPassword = createServerFn({ method: 'POST' })
       }),
     ),
   )
+
+// AC-12: the signed in account accepts without a password; the session is resolved by the pair.
+export const acceptInviteSignedIn = createServerFn({ method: 'POST' })
+  .validator(inviteInput(z.object({})))
+  .handler(inviteHandler(acceptSignedInAction))

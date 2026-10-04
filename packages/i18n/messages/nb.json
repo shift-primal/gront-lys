@@ -488,5 +488,17 @@
   "invite_submit": "Godta og lagre passordet",
   "invite_busy": "Lagrer",
   "invite_sign_in_first": "Logg inn for å godta invitasjonen",
-  "sign_in_password_set": "Passordet er satt. Logg inn for å fortsette."
+  "sign_in_password_set": "Passordet er satt. Logg inn for å fortsette.",
+  "invite_signed_in_lead": "Du er invitert som faglig leder. Godta invitasjonen for å komme inn i skolen.",
+  "invite_accept": "Godta",
+  "invite_accept_busy": "Godtar",
+  "invite_other_account": "Invitasjonen gjelder en annen konto. Logg ut og prøv igjen.",
+  "leader_resend": "Send ny lenke",
+  "leader_resend_busy": "Lager ny lenke",
+  "leader_withdraw": "Trekk tilbake",
+  "leader_withdraw_title": "Trekke tilbake invitasjonen?",
+  "leader_withdraw_text": "Lenken slutter å virke med en gang. Du kan invitere på nytt etterpå.",
+  "leader_withdrawn": "Invitasjonen er trukket tilbake",
+  "leader_error_gone": "Invitasjonen finnes ikke lenger. Last siden på nytt.",
+  "leader_kept_old_name": "Navnet fra forrige invitasjon beholdes"
 }

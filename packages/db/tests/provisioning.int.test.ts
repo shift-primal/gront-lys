@@ -3,6 +3,7 @@ import { inviteExpiresAt } from '@gront-lys/core/tenancy'
 import { hashPassword } from 'better-auth/crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSystemAdmin, findAdminAccount } from '../src/admin.ts'
+import { cleanupAuth } from '../src/auth.ts'
 import {
   acceptInvite,
   findInviteByToken,
@@ -16,6 +17,8 @@ import {
   isSystemAdmin,
   listSchoolsForAdmin,
   readSchoolForAdmin,
+  resendLeaderInvite,
+  withdrawLeaderInvite,
 } from '../src/provisioning.ts'
 import {
   connectTestDbs,
@@ -426,6 +429,222 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
     })
   })
 
+  describe('resend, withdraw and re invite (AC-8, AC-9)', () => {
+    async function invited() {
+      const s = await fx.school()
+      const first = await invite(s.id)
+      if (!first.result.ok) throw new Error(first.result.error)
+      return { school: s, ...first, memberId: first.result.value.memberId }
+    }
+
+    const events = async (memberId: string, kind: string) =>
+      (
+        await dbs.owner.query<{ n: number }>(
+          'select count(*)::int as n from platform_event where member_id = $1 and kind = $2',
+          [memberId, kind],
+        )
+      ).rows[0]?.n
+
+    it('replaces the link: the old token stops working, the 7 days start again, invite_resent recorded', async () => {
+      const w = await invited()
+      const token = newToken()
+      const now = new Date(Date.now() + 3 * 86_400_000)
+      const resent = await dbs.platform.db.transaction((tx) =>
+        resendLeaderInvite(tx, {
+          actorUserId: w.actor,
+          schoolId: w.school.id,
+          memberId: w.memberId,
+          tokenHash: hashOf(token),
+          expiresAt: inviteExpiresAt(now),
+          now,
+        }),
+      )
+      expect(resent).toEqual({ ok: true, value: undefined })
+      expect(
+        await findInviteByToken(dbs.app.db, { tokenHash: hashOf(w.token) }),
+      ).toBeUndefined()
+      expect(
+        await findInviteByToken(dbs.app.db, { tokenHash: hashOf(token) }),
+      ).toMatchObject({ memberId: w.memberId, expiresAt: inviteExpiresAt(now) })
+      expect(await events(w.memberId, 'invite_resent')).toBe(1)
+    })
+
+    it('withdraws: the token gone, the row and its email kept, the member back to no_login without an account', async () => {
+      const w = await invited()
+      const withdrawn = await dbs.platform.db.transaction((tx) =>
+        withdrawLeaderInvite(tx, {
+          actorUserId: w.actor,
+          schoolId: w.school.id,
+          memberId: w.memberId,
+          now: new Date(),
+        }),
+      )
+      expect(withdrawn).toEqual({ ok: true, value: undefined })
+      const { rows } = await dbs.owner.query(
+        `select m.status, m.user_id, i.email, i.token_hash, i.expires_at
+         from member m join member_invite i on i.member_id = m.id where m.id = $1`,
+        [w.memberId],
+      )
+      expect(rows).toEqual([
+        {
+          status: 'no_login',
+          user_id: null,
+          email: w.email,
+          token_hash: null,
+          expires_at: null,
+        },
+      ])
+      expect(
+        await findInviteByToken(dbs.app.db, { tokenHash: hashOf(w.token) }),
+      ).toBeUndefined()
+      expect(await events(w.memberId, 'invite_withdrawn')).toBe(1)
+      expect(
+        (
+          await readSchoolForAdmin(dbs.platform.db, {
+            schoolId: w.school.id,
+            now: new Date(),
+          })
+        )?.leader,
+      ).toEqual({ kind: 'none' })
+    })
+
+    it('reuses the withdrawn row for the same email, keeping its names, and makes a new one for another email', async () => {
+      const w = await invited()
+      await dbs.platform.db.transaction((tx) =>
+        withdrawLeaderInvite(tx, {
+          actorUserId: w.actor,
+          schoolId: w.school.id,
+          memberId: w.memberId,
+          now: new Date(),
+        }),
+      )
+      const again = await invite(w.school.id, { email: w.email })
+      expect(again.result).toEqual({
+        ok: true,
+        value: { memberId: w.memberId, keptOldName: true },
+      })
+      const { rows } = await dbs.owner.query(
+        `select m.status, m.given_name, (m.user_id = u.id) as linked
+         from member m, "user" u where m.id = $1 and u.email = $2`,
+        [w.memberId, w.email],
+      )
+      expect(rows).toEqual([
+        { status: 'invited', given_name: 'Kari', linked: true },
+      ])
+      expect(
+        await findInviteByToken(dbs.app.db, { tokenHash: hashOf(again.token) }),
+      ).toMatchObject({ memberId: w.memberId })
+
+      await dbs.platform.db.transaction((tx) =>
+        withdrawLeaderInvite(tx, {
+          actorUserId: w.actor,
+          schoolId: w.school.id,
+          memberId: w.memberId,
+          now: new Date(),
+        }),
+      )
+      const other = await invite(w.school.id)
+      if (!other.result.ok) throw new Error(other.result.error)
+      expect(other.result.value.memberId).not.toBe(w.memberId)
+      expect(other.result.value.keptOldName).toBe(false)
+    })
+
+    it('touches only the waiting invite, and nothing once a leader is active or the school is closed', async () => {
+      const w = await invited()
+      const call = (memberId: string) =>
+        dbs.platform.db.transaction((tx) =>
+          resendLeaderInvite(tx, {
+            actorUserId: w.actor,
+            schoolId: w.school.id,
+            memberId,
+            tokenHash: hashOf(newToken()),
+            expiresAt: inviteExpiresAt(new Date()),
+            now: new Date(),
+          }),
+        )
+      const withdraw = () =>
+        dbs.platform.db.transaction((tx) =>
+          withdrawLeaderInvite(tx, {
+            actorUserId: w.actor,
+            schoolId: w.school.id,
+            memberId: w.memberId,
+            now: new Date(),
+          }),
+        )
+      expect(await call(crypto.randomUUID())).toEqual({
+        ok: false,
+        error: 'not_found',
+      })
+
+      await fx.member({
+        schoolId: w.school.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+      })
+      expect(await call(w.memberId)).toEqual({
+        ok: false,
+        error: 'faglig_leder_taken',
+      })
+      expect(await withdraw()).toEqual({
+        ok: false,
+        error: 'faglig_leder_taken',
+      })
+
+      const closing = await invited()
+      await dbs.owner.query(
+        `update school set status = 'closed', closed_at = now() where id = $1`,
+        [closing.school.id],
+      )
+      expect(
+        await dbs.platform.db.transaction((tx) =>
+          withdrawLeaderInvite(tx, {
+            actorUserId: closing.actor,
+            schoolId: closing.school.id,
+            memberId: closing.memberId,
+            now: new Date(),
+          }),
+        ),
+      ).toEqual({ ok: false, error: 'school_closed' })
+      expect(await events(w.memberId, 'invite_resent')).toBe(0)
+      expect(await events(closing.memberId, 'invite_withdrawn')).toBe(0)
+    })
+
+    it('lets auth_cleanup clear links that expired more than 30 days ago, and no others', async () => {
+      const now = new Date()
+      const old = await invite((await fx.school()).id, {
+        now: new Date(now.getTime() - 40 * 86_400_000),
+      })
+      const recent = await invite((await fx.school()).id, {
+        now: new Date(now.getTime() - 10 * 86_400_000),
+      })
+      if (!old.result.ok || !recent.result.ok) throw new Error('not invited')
+      const counts = await cleanupAuth({
+        app: dbs.app.db,
+        platform: dbs.platform.db,
+        now,
+      })
+      // Other old links may share the test database; the rows below are the real check.
+      expect(counts.invitesCleared).toBeGreaterThanOrEqual(1)
+      const { rows } = await dbs.owner.query(
+        `select member_id, token_hash is null as cleared, email from member_invite
+         where member_id = any ($1) order by expires_at nulls first`,
+        [[old.result.value.memberId, recent.result.value.memberId]],
+      )
+      expect(rows).toEqual([
+        {
+          member_id: old.result.value.memberId,
+          cleared: true,
+          email: old.email,
+        },
+        {
+          member_id: recent.result.value.memberId,
+          cleared: false,
+          email: recent.email,
+        },
+      ])
+    })
+  })
+
   describe('listSchoolsForAdmin and readSchoolForAdmin (AC-4)', () => {
     it('shows the leader state from faglig_leder rows only, with email and expiry', async () => {
       const now = new Date()
@@ -438,6 +657,7 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
       })
       expect(read?.leader).toEqual({
         kind: 'invited',
+        memberId: result.value.memberId,
         email: address,
         expiry: { kind: 'until', at: inviteExpiresAt(now) },
       })
@@ -456,6 +676,7 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
         )?.leader,
       ).toEqual({
         kind: 'invited',
+        memberId: result.value.memberId,
         email: address,
         expiry: { kind: 'expired' },
       })
@@ -690,6 +911,117 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
           }),
         ),
       ).toEqual({ ok: false, error: 'invalid' })
+    })
+  })
+
+  describe('accepting a link signed in, and stale links (AC-12, AC-13)', () => {
+    async function looked(token: string) {
+      const found = await findInviteByToken(dbs.app.db, {
+        tokenHash: hashOf(token),
+      })
+      if (!found) throw new Error('no lookup')
+      return found
+    }
+
+    const accept = (
+      found: Awaited<ReturnType<typeof looked>>,
+      token: string,
+      passwordHash: string | undefined = undefined,
+    ) =>
+      withInvite(dbs.app.db, found, (tx) =>
+        acceptInvite(tx, {
+          ...found,
+          tokenHash: hashOf(token),
+          now: new Date(),
+          passwordHash,
+          facts: noFacts,
+        }),
+      )
+
+    it('activates an account that has a password without touching it', async () => {
+      const s = await fx.school()
+      const account = await fx.account()
+      const stored = async () =>
+        (
+          await dbs.owner.query<{ password: string }>(
+            'select password from auth_credential where user_id = $1',
+            [account.id],
+          )
+        ).rows.map((r) => r.password)
+      const before = await stored()
+      const { result, token } = await invite(s.id, { email: account.email })
+      if (!result.ok) throw new Error(result.error)
+      const found = await looked(token)
+      expect(await accept(found, token)).toEqual({
+        ok: true,
+        value: { slug: s.slug },
+      })
+      const { rows } = await dbs.owner.query(
+        `select (select status from member where id = $2) as status,
+           (select array_agg(kind) from account_event where user_id = $1) as events`,
+        [account.id, result.value.memberId],
+      )
+      expect(rows).toEqual([{ status: 'active', events: ['invite_accepted'] }])
+      expect(await stored()).toEqual(before)
+    })
+
+    it('answers not valid for a link replaced, withdrawn, or overtaken by an active leader after it was read', async () => {
+      const replaced = await fx.school()
+      const r = await invite(replaced.id)
+      if (!r.result.ok) throw new Error(r.result.error)
+      const rFound = await looked(r.token)
+      await dbs.platform.db.transaction((tx) =>
+        resendLeaderInvite(tx, {
+          actorUserId: r.actor,
+          schoolId: replaced.id,
+          memberId: rFound.memberId,
+          tokenHash: hashOf(newToken()),
+          expiresAt: inviteExpiresAt(new Date()),
+          now: new Date(),
+        }),
+      )
+      expect(await accept(rFound, r.token, 'x')).toEqual({
+        ok: false,
+        error: 'invalid',
+      })
+
+      const withdrawn = await fx.school()
+      const w = await invite(withdrawn.id)
+      if (!w.result.ok) throw new Error(w.result.error)
+      const wFound = await looked(w.token)
+      await dbs.platform.db.transaction((tx) =>
+        withdrawLeaderInvite(tx, {
+          actorUserId: w.actor,
+          schoolId: withdrawn.id,
+          memberId: wFound.memberId,
+          now: new Date(),
+        }),
+      )
+      expect(await accept(wFound, w.token, 'x')).toEqual({
+        ok: false,
+        error: 'invalid',
+      })
+
+      const taken = await fx.school()
+      const t = await invite(taken.id)
+      if (!t.result.ok) throw new Error(t.result.error)
+      const tFound = await looked(t.token)
+      await fx.member({
+        schoolId: taken.id,
+        userId: await fx.user(),
+        role: 'faglig_leder',
+      })
+      expect(await accept(tFound, t.token, 'x')).toEqual({
+        ok: false,
+        error: 'invalid',
+      })
+      // The refusal rolled back: the link is still there and the member still waits.
+      const { rows } = await dbs.owner.query(
+        `select (select count(*)::int from member_invite where member_id = $1) as links,
+           (select status from member where id = $1) as status`,
+        [tFound.memberId],
+      )
+      expect(rows).toEqual([{ links: 1, status: 'invited' }])
     })
   })
 

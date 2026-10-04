@@ -17,6 +17,10 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/routes/` | File routes; `routeTree.gen.ts` is generated, never edit it |
 | `src/features/access/school-fn.ts` | `schoolInput` and `schoolHandler`: every server function's validator and handler (opens the school, runs `can`, logs refusals by ids); deps come from `serverContext()`, and `configureSchoolFns` swaps them in tests |
 | `src/features/access/account-fn.ts` | `accountInput` and `accountHandler`: the pair for server functions outside a school (runs inside `withAccount`, `unauthenticated` with no session) |
+| `src/features/access/platform-fn.ts` | `platformInput` and `platformHandler`: the pair for admin server functions (checks `system_admin`, runs on the platform role, `not_found` for everyone else) ([spec 0008](../../docs/specs/0008-school-provisioning/index.md)) |
+| `src/features/access/invite-fn.ts` | `inviteInput` and `inviteHandler`: the pair for the invite page only (looks the link up by its token hash, shares one IP throttle) |
+| `src/features/admin/` | `/admin`, `/admin/skoler/ny` and `/admin/skoler/$schoolId`: the school list, creating a school, the data processing agreement and the leader invite; `words.ts` and `form-words.ts` turn core's states and refusals into Paraglide words |
+| `src/features/invite/` | `/invitasjon`: reads the link, sets a password and signs in (`actions.ts`, `server.ts`); `token.ts` hashes the token on the server, `token-pattern.ts` is the shape check the browser may import, `stored-token.ts` keeps it in `sessionStorage` |
 | `src/features/auth/` | Sign in, forgot and reset pages; `auth.ts` (Better Auth config, the email throttle, hooks, account events), `server.ts` (`serverContext()`: env, logger, db, Better Auth, built on first use), `guard.ts` (`requireAccount`, `landingHref`), `breach.ts` (Pwned Passwords check) |
 | `src/routes/api/auth/$.ts` | `/api/auth/*`: only the four allowed Better Auth endpoints get through, every other path is 404 |
 | `src/features/account/` | `/konto` (sessions), `/velg-skole`, `/ingen-skole`, and `accountLanding` (where sign in lands) |
@@ -24,6 +28,7 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/features/inbox/` | `/s/$schoolSlug/innboks` and the nav count (`myInbox`, `myInboxCount`); `words.ts` turns core's groups, badges and reasons into Paraglide words ([spec 0007](../../docs/specs/0007-core-loop-inbox/index.md)) |
 | `src/features/cases/` | `/meld-avvik` (report) and `/sak/$reference` (case page); `server.ts` (`reportDeviation`, `caseByReference`, `olderCaseLines` ("Vis eldre"), `moveCase`, `updateCaseFields`, `reportOptions`), `labels.ts` (type, step and section words), `case-words.ts` (timeline lines, moves, refused writes), `form-errors.ts` (a Zod issue as words) |
 | `scripts/set-password.ts` | `auth:set-password`: sets an account's password, ends its sessions, records `password_set` |
+| `scripts/admin-create.ts` | `admin:create`: finds or creates an account, sets its password and makes it a system admin |
 | `src/features/shell/` | App shell: sidebar (collapsible), top bar, phone tab bar and drawer, nav, theme cookie and menu, focus on route change, `UiStrings` filled from Paraglide |
 | `src/features/styleguide/`, `src/routes/styleguide.tsx` | `/styleguide`: every `@gront-lys/ui` component in use, which the e2e and axe checks drive |
 | `src/styles.css` | Imports `@gront-lys/ui/base.css` and points Tailwind's `@source` at `packages/ui/src` |
@@ -39,6 +44,7 @@ pnpm --filter web typecheck          # generates routes, then tsc
 pnpm --filter web build
 pnpm e2e                             # from root: compiles i18n, then Playwright through varlock
 pnpm auth:set-password <email>       # from root; --env test|prod, dev by default
+pnpm admin:create <email>            # from root; --env test|prod, dev by default
 ```
 
 ## Conventions
@@ -46,6 +52,8 @@ pnpm auth:set-password <email>       # from root; --env test|prod, dev by defaul
 - Import app code with the `#/` alias (`#/routes/...`), shared code via `@gront-lys/*`.
 - Reads and writes go through server functions only; no public REST or GraphQL API.
 - Every server function is a top level `createServerFn(...)` with `.validator(schoolInput(…))` and `.handler(schoolHandler('<action>', …))` (spec 0004), or outside a school `.validator(accountInput(…))` and `.handler(accountHandler(…))` (spec 0006). The Start compiler forbids wrapping `createServerFn` in a factory, and `tests/features/access/server-fn-guard.test.ts` fails CI on a chain without both.
+- Two more pairs exist for narrow uses (spec 0008): `platformInput` and `platformHandler` for the admin area, and `inviteInput` and `inviteHandler`, allowed only in `src/features/invite/`. The guard test accepts these four pairs and nothing else.
+- The invite link carries its token in the URL fragment (`#t=`), so it never reaches a server log. The page moves it into `sessionStorage` (`gl_invite`) and clears the address bar; only its SHA-256 is stored, and `packages/config` scrubs `#t=` from anything sent to Sentry. Client code imports `token-pattern.ts`, never `token.ts` (it pulls in `node:crypto`).
 - Features live in folders by domain under `src/features/<domain>/`; route files stay thin and import from there.
 - A feature's server functions sit in its `server.ts` and their bodies in `actions.ts`, so integration tests drive the bodies through `runSchoolAction` (`src/features/access/school-fn.ts`).
 - Form schemas live in core (`@gront-lys/core/cases`) and carry no words; the same schema feeds TanStack Form and the validator, and `form-errors.ts` maps each issue code to a message.

@@ -19,6 +19,8 @@ import {
   inviteLeaderAction,
   listSchoolsAction,
   recordDpaAction,
+  resendLeaderInviteAction,
+  withdrawLeaderInviteAction,
 } from './actions'
 
 // The admin area's server functions (spec 0008). Every one answers `not_found` to anyone who is
@@ -60,6 +62,24 @@ export const inviteLeader = createServerFn({ method: 'POST' })
       }),
     ),
   )
+
+// The guard reads `.validator(platformInput(…))` on each chain, so the shape stays inline.
+const leaderShape = { schoolId: z.uuid(), memberId: z.uuid() }
+
+export const resendLeaderInvite = createServerFn({ method: 'POST' })
+  .validator(platformInput(z.object(leaderShape)))
+  .handler(
+    platformHandler('leader.resend', async (ctx) =>
+      resendLeaderInviteAction(ctx, {
+        baseURL: (await import('#/features/auth/server')).serverContext().env
+          .BETTER_AUTH_URL,
+      }),
+    ),
+  )
+
+export const withdrawLeaderInvite = createServerFn({ method: 'POST' })
+  .validator(platformInput(z.object(leaderShape)))
+  .handler(platformHandler('leader.withdraw', withdrawLeaderInviteAction))
 
 // Whether the signed in account is a system admin (spec 0008, AC-2, AC-16), read on the platform
 // connection. Signed out answers `unauthenticated`, which callers treat as no.
