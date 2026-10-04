@@ -41,11 +41,13 @@ The faglig leder adds, deactivates, and reactivates teachers and office staff (F
 ### 12. Two factor, step up, and account settings · needs a decision · GA
 Two factor with an authenticator app and recovery codes (F-077), step up confirmation before sensitive actions (F-079), and changing your own password and email (F-076).
 **Done when:** a user can turn on two factor and recover access with a code; sensitive actions (role changes, resets, deletions) ask for a fresh confirmation; changing email confirms the new address first.
+**Carried in from #7 (spec 0006):** two factor is required for the system admin; changing password and email on `/konto` goes through new allowed endpoints with the breach check and their own `account_event` kinds; trusted devices skip the email throttle, which closes the last lockout path.
 - [ ] Design it (spec): `/architect two factor, step up, and account settings`
 
 ### 13. Audit log · needs a decision · GA
 A school wide, append only log of who did what and when (F-067), kept five years, searchable and filterable. Events start recording from Slice 1; this feature adds the viewer and the retention rules.
 **Done when:** sign ins, role changes, case changes, reports, and exports are all logged with actor and role; the faglig leder can search and filter the log; entries cannot be changed; the log shows the next deletion date.
+**Carried in from #7 (spec 0006):** the viewer shows `account_event`, and "opened the school" joins the school log (spec 0002).
 - [ ] Design it (spec): `/architect audit log`
 
 ### 14. One login across schools

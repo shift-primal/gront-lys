@@ -39,6 +39,7 @@ The background jobs that keep deadlines honest: overdue follow ups and plan line
 ### 29. One inbox, full · needs a decision
 The inbox thickened to every source (F-085): compliance gaps, deadlines, new reports, and cases waiting on me, ranked, each with its reason and one main action. Snooze, hand to a deputy lead, and an "upcoming" section. Repeated alerts update one item instead of stacking. The readiness summary sits on top. One place instead of a separate dashboard, agenda, work list and new items panel.
 **Done when:** every source feeds the inbox; counts match the items shown; nothing old tops the list without a reason; snoozed items return on time; a deputy lead's inbox shows only their area.
+**Carried in from #8 (spec 0007):** extend the one inbox function from #8; snooze and hand to a deputy lead need a small stored state per person; Oversikt, the overall status, the filter chips, and the inbox search arrive here. Measure the cost of computing the inbox on every load once many sources feed it.
 - [ ] Design it (spec): `/architect one inbox, full`
 
 ### 30. Notifications and preferences · needs a decision
@@ -54,6 +55,7 @@ Monthly backup checks, twice yearly teaching plan attestations, and the yearly s
 ### 32. Live inbox updates · needs a decision
 The inbox and open case pages update on their own when someone else acts, for example when a teacher files a deviation.
 **Done when:** a new item appears in the faglig leder's open inbox within seconds without a reload; an open case shows that someone else changed it; the page still works if the live connection drops.
+**Carried in from #8 (spec 0007):** the inbox count pill in the nav updates live too, not only the list.
 - [ ] Design it (spec): `/architect live inbox updates`
 
 ## Next
