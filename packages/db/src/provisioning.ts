@@ -731,6 +731,20 @@ export async function recordDpa(
 
 export type RenameSchoolError = 'not_found' | 'school_closed' | 'stale'
 
+// After an update that matched no row: a close in between wins, anything else is a change the
+// page did not see.
+async function lostRace<E extends string>(
+  tx: Tx,
+  schoolId: string,
+  otherwise: E,
+): Promise<Result<never, E | 'school_closed'>> {
+  const [now] = await tx
+    .select({ status: school.status })
+    .from(school)
+    .where(eq(school.id, schoolId))
+  return err(now?.status === 'closed' ? 'school_closed' : otherwise)
+}
+
 // A new display name (AC-6) against the row version the page loaded, and `school_renamed`. The
 // slug is fixed after insert; a closed school keeps its name.
 export async function renameSchool(
@@ -743,12 +757,18 @@ export async function renameSchool(
   },
 ): Promise<Result<void, RenameSchoolError>> {
   const [found] = await tx
-    .select({ status: school.status, version: school.version })
+    .select({
+      status: school.status,
+      version: school.version,
+      displayName: school.displayName,
+    })
     .from(school)
     .where(eq(school.id, input.schoolId))
   if (!found) return err('not_found')
   if (found.status === 'closed') return err('school_closed')
   if (found.version !== input.version) return err('stale')
+  // The same name again changes nothing, so it writes nothing and logs nothing.
+  if (found.displayName === input.displayName) return ok()
   const updated = await tx
     .update(school)
     .set({ displayName: input.displayName })
@@ -756,7 +776,7 @@ export async function renameSchool(
       and(eq(school.id, input.schoolId), eq(school.version, input.version)),
     )
     .returning({ id: school.id })
-  if (updated.length === 0) return err('stale')
+  if (updated.length === 0) return lostRace(tx, input.schoolId, 'stale')
   await recordPlatformEvent(tx, {
     actorUserId: input.actorUserId,
     kind: 'school_renamed',
@@ -768,8 +788,8 @@ export async function renameSchool(
 export type SetSchoolStatusError = 'not_found' | SchoolStatusError
 
 // "Sett på pause" and "Gjenoppta" (AC-14). No stale save check, on purpose: each is one
-// deliberate step. The update matches the status it read, so a close in between answers
-// `school_closed` instead of reopening anything.
+// deliberate step. The update matches the status it read, so a change in between reopens
+// nothing: a close answers `school_closed`, a pause or resume `invalid_transition`.
 export async function setSchoolStatus(
   tx: Tx,
   input: {
@@ -790,7 +810,9 @@ export async function setSchoolStatus(
     .set({ status: change.value })
     .where(and(eq(school.id, input.schoolId), eq(school.status, found.status)))
     .returning({ id: school.id })
-  if (updated.length === 0) return err('school_closed')
+  if (updated.length === 0) {
+    return lostRace(tx, input.schoolId, 'invalid_transition')
+  }
   await recordPlatformEvent(tx, {
     actorUserId: input.actorUserId,
     kind: input.to === 'suspended' ? 'school_paused' : 'school_resumed',
@@ -799,7 +821,10 @@ export async function setSchoolStatus(
   return ok()
 }
 
-export type CloseSchoolResultError = 'not_found' | CloseSchoolError
+export type CloseSchoolResultError =
+  | 'not_found'
+  | CloseSchoolError
+  | 'invalid_transition'
 
 // "Avslutt skolen" (AC-14): the slug typed in full, then `closed` and `closed_at` = now, and
 // `school_closed`. Final: the database refuses any later change of status.
@@ -824,7 +849,9 @@ export async function closeSchool(
     .set({ status: 'closed', closedAt: input.now })
     .where(and(eq(school.id, input.schoolId), eq(school.status, found.status)))
     .returning({ id: school.id })
-  if (updated.length === 0) return err('school_closed')
+  if (updated.length === 0) {
+    return lostRace(tx, input.schoolId, 'invalid_transition')
+  }
   await recordPlatformEvent(tx, {
     actorUserId: input.actorUserId,
     kind: 'school_closed',

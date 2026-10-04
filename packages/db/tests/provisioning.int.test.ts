@@ -702,6 +702,13 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
         error: 'stale',
       })
       expect((await row(s.id))?.display_name).toBe('Nytt navn')
+      // The same name again writes nothing and logs nothing.
+      const current = await row(s.id)
+      expect(await rename('Nytt navn', current?.version ?? 0)).toEqual({
+        ok: true,
+        value: undefined,
+      })
+      expect((await row(s.id))?.version).toBe(current?.version)
       expect(await events(actor)).toEqual(['school_renamed'])
     })
 

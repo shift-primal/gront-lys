@@ -181,7 +181,9 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
           </div>
           <Dialog
             open={confirming}
-            onOpenChange={setConfirming}
+            onOpenChange={(open) => {
+              if (busy !== 'close') setConfirming(open)
+            }}
             holdsUnsavedInput
             title={m.school_close_title()}
             description={m.school_close_text({ slug: school.slug })}
