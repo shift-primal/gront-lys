@@ -20,7 +20,9 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/features/auth/` | Sign in, forgot and reset pages; `auth.ts` (Better Auth config, the email throttle, hooks, account events), `server.ts` (`serverContext()`: env, logger, db, Better Auth, built on first use), `guard.ts` (`requireAccount`, `landingHref`), `breach.ts` (Pwned Passwords check) |
 | `src/routes/api/auth/$.ts` | `/api/auth/*`: only the four allowed Better Auth endpoints get through, every other path is 404 |
 | `src/features/account/` | `/konto` (sessions), `/velg-skole`, `/ingen-skole`, and `accountLanding` (where sign in lands) |
-| `src/features/school/` | `openSchool` for the `/s/$schoolSlug` layout, the school home and the paused notice |
+| `src/features/school/` | `openSchool` for the `/s/$schoolSlug` layout and the paused notice; the school index redirects to `innboks` until Oversikt (#29) arrives |
+| `src/features/inbox/` | `/s/$schoolSlug/innboks` and the nav count (`myInbox`, `myInboxCount`); `words.ts` turns core's groups, badges and reasons into Paraglide words ([spec 0007](../../docs/specs/0007-core-loop-inbox/index.md)) |
+| `src/features/cases/` | `/meld-avvik` (report) and `/sak/$reference` (case page); `server.ts` (`reportDeviation`, `caseByReference`, `moveCase`, `updateCaseFields`, `reportOptions`), `labels.ts` (type, step and section words), `case-words.ts` (timeline lines, moves, refused writes), `form-errors.ts` (a Zod issue as words) |
 | `scripts/set-password.ts` | `auth:set-password`: sets an account's password, ends its sessions, records `password_set` |
 | `src/features/shell/` | App shell: sidebar (collapsible), top bar, phone tab bar and drawer, nav, theme cookie and menu, focus on route change, `UiStrings` filled from Paraglide |
 | `src/features/styleguide/`, `src/routes/styleguide.tsx` | `/styleguide`: every `@gront-lys/ui` component in use, which the e2e and axe checks drive |
@@ -45,6 +47,10 @@ pnpm auth:set-password <email>       # from root; --env test|prod, dev by defaul
 - Reads and writes go through server functions only; no public REST or GraphQL API.
 - Every server function is a top level `createServerFn(...)` with `.validator(schoolInput(…))` and `.handler(schoolHandler('<action>', …))` (spec 0004), or outside a school `.validator(accountInput(…))` and `.handler(accountHandler(…))` (spec 0006). The Start compiler forbids wrapping `createServerFn` in a factory, and `tests/features/access/server-fn-guard.test.ts` fails CI on a chain without both.
 - Features live in folders by domain under `src/features/<domain>/`; route files stay thin and import from there.
+- A feature's server functions sit in its `server.ts` and their bodies in `actions.ts`, so integration tests drive the bodies through `runSchoolAction` (`src/features/access/school-fn.ts`).
+- Form schemas live in core (`@gront-lys/core/cases`) and carry no words; the same schema feeds TanStack Form and the validator, and `form-errors.ts` maps each issue code to a message.
+- A new case type, step or section needs its words in `src/features/cases/labels.ts`; `tests/features/cases/labels.test.ts` fails without them.
+- Relative times ("i dag kl. 08.12") use the `now` a server function returns with its data, never the browser clock, so the server and the browser render the same words.
 - A new page adds its route to `e2e/routes.ts` in the same change, so the axe run covers it.
 - A page that needs a signed in account calls `requireAccount(location)` in `beforeLoad`; school pages sit under `/s/$schoolSlug/`, whose layout opens the school first. A `til` return path always goes through `safeReturnPath` (spec 0006).
 - Server code reads sessions through `auth.api` only. Adding a Better Auth endpoint to `allowedAuthPaths` in `src/features/auth/auth.ts` exposes it to the world, so it needs a spec (spec 0006, AC-17).
