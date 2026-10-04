@@ -460,6 +460,7 @@
   "dpa_summary": "Signert {date} av {signedBy}, versjon {version}",
   "dpa_stale": "Skolen er endret siden du åpnet siden. Last siden på nytt og prøv igjen.",
   "school_closed": "Skolen er avsluttet",
+  "school_changed_reloaded": "Noen endret skolen mens du hadde siden åpen. Nå ser du det siste, så du kan prøve igjen.",
   "leader_title": "Faglig leder",
   "leader_invite_lead": "Lag en lenke du sender til personen selv. Ingen e-post sendes.",
   "leader_field_given_name": "Fornavn",

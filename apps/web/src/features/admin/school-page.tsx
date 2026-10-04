@@ -23,7 +23,13 @@ import {
   resendLeaderInvite,
   withdrawLeaderInvite,
 } from './server'
-import { dateText, leaderWords, refusalText, schoolStatusWord } from './words'
+import {
+  changedText,
+  dateText,
+  leaderWords,
+  refusalText,
+  schoolStatusWord,
+} from './words'
 
 // /admin/skoler/<id> (spec 0008, AC-6 to AC-9, AC-14): the school's facts and name, its data
 // processing agreement, the first faglig leder's invite with resend and withdraw while it waits,
@@ -81,9 +87,11 @@ function DpaSection({ school }: { readonly school: AdminSchool }) {
         data: { ...values, schoolId: school.id, version: school.version },
       })
       if (!answer.ok) {
+        const changed = changedText(answer.error)
         if (answer.error === 'date_in_future') {
           setErrors({ signedOn: refusalText(answer.error) })
-        } else setFailure(refusalText(answer.error))
+        } else setFailure(changed ?? refusalText(answer.error))
+        if (changed) await router.invalidate()
         return
       }
       toast({ title: m.dpa_saved() })

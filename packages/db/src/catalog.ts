@@ -12,6 +12,8 @@ export type CatalogTable = {
   // Commands (`a` insert, `w` update, `d` delete) with a restrictive open school policy.
   readonly appOpenCommands: readonly string[]
   readonly restrictivePolicies: readonly string[]
+  // Restrictive policies whose WITH CHECK is exactly `true`.
+  readonly restrictiveCheckTrue: readonly string[]
   readonly hasSchoolScopeKey: boolean
   readonly hasTouchTrigger: boolean
   readonly appCanSelect: boolean
@@ -96,6 +98,9 @@ export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
            order by 1) as "appOpenCommands",
          array(select p.polname::text from pg_policy p where p.polrelid = c.oid
            and not p.polpermissive order by 1) as "restrictivePolicies",
+         array(select p.polname::text from pg_policy p where p.polrelid = c.oid
+           and not p.polpermissive and pg_get_expr(p.polwithcheck, p.polrelid) = 'true'
+           order by 1) as "restrictiveCheckTrue",
          exists (select 1 from pg_constraint k where k.conrelid = c.oid
            and k.contype in ('u', 'p')
            and (select array_agg(a.attname::text order by a.attname) from pg_attribute a
@@ -151,6 +156,14 @@ export const requiredRestrictivePolicies: Readonly<
     'update',
   ]),
   case_person: visible('case_person', ['delete', 'select', 'update']),
+}
+
+// Restrictive UPDATE policies that need `WITH CHECK (true)`. Without it Postgres checks the new
+// row against USING (`status <> 'closed'`), so closing a school fails (spec 0008, AC-14).
+export const restrictivePoliciesCheckingTrue: Readonly<
+  Record<string, readonly string[]>
+> = {
+  school: ['school_app_open_update', 'school_platform_open_update'],
 }
 
 const deletes = ['DELETE', 'TRUNCATE']
@@ -214,6 +227,13 @@ function tableProblems(t: CatalogTable): (string | false)[] {
   const missingByName = (requiredRestrictivePolicies[t.table] ?? [])
     .filter((name) => !t.restrictivePolicies.includes(name))
     .map((name) => `no restrictive policy ${name}`)
+  const missingCheckTrue = (restrictivePoliciesCheckingTrue[t.table] ?? [])
+    .filter(
+      (name) =>
+        t.restrictivePolicies.includes(name) &&
+        !t.restrictiveCheckTrue.includes(name),
+    )
+    .map((name) => `restrictive policy ${name} lacks WITH CHECK (true)`)
   if (schoolOwned(t)) {
     return [
       !t.rlsEnabled && 'RLS is not enabled',
@@ -226,6 +246,7 @@ function tableProblems(t: CatalogTable): (string | false)[] {
           `no restrictive open school policy for ${label}`,
       ),
       ...missingByName,
+      ...missingCheckTrue,
       !t.hasSchoolScopeKey && 'no unique (school_id, id) key',
       !t.hasTouchTrigger && 'no app_touch_row trigger',
       !t.appCanSelect && 'gront_lys_app has no SELECT grant',
@@ -241,6 +262,7 @@ function tableProblems(t: CatalogTable): (string | false)[] {
     !t.hasPolicy && 'RLS is enabled but has no policy',
     alwaysTrue,
     ...missingByName,
+    ...missingCheckTrue,
   ]
 }
 

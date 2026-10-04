@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  changedText,
   dateText,
   leaderWords,
   refusalText,
@@ -92,5 +93,20 @@ describe('refusalText (AC-5, AC-7)', () => {
     expect(refusalText('something_else')).toBe(
       'Noe gikk galt. Prøv igjen om litt.',
     )
+  })
+})
+
+describe('changedText (AC-6, AC-14)', () => {
+  it('words a change made since the page loaded, for the page to load again', () => {
+    const reloaded =
+      'Noen endret skolen mens du hadde siden åpen. Nå ser du det siste, så du kan prøve igjen.'
+    expect(changedText('stale')).toBe(reloaded)
+    expect(changedText('invalid_transition')).toBe(reloaded)
+    expect(changedText('school_closed')).toBe('Skolen er avsluttet')
+  })
+
+  it('answers undefined for a refusal the page shows as it is', () => {
+    expect(changedText('confirm_mismatch')).toBeUndefined()
+    expect(changedText('date_in_future')).toBeUndefined()
   })
 })

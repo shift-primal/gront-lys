@@ -40,7 +40,7 @@ spec [0008](../specs/0008-school-provisioning/index.md) · code in `apps/web/src
   - [x] Prove it: Playwright and axe over every new page, the production runbook (AC-1, AC-11, AC-17)
 - [ ] Verify it: `/check verify school provisioning`
 - [ ] Test it: `/test school provisioning`
-- [ ] Review it (fresh model): `/check review school provisioning`
+- [x] Review it (fresh model): `/check review school provisioning`, approve with nits, see [the review](../reviews/2026-10-04-feat-provisioning-running-schools-2.md)
 - [ ] Document it: `/document school provisioning`
 
 ### 11. Teacher and office accounts

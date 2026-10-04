@@ -11,7 +11,7 @@ import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useId, useState } from 'react'
 import { checkDisplayName } from './form-words'
 import { closeSchool, pauseSchool, renameSchool, resumeSchool } from './server'
-import { refusalText } from './words'
+import { changedText, refusalText } from './words'
 
 // A new display name (spec 0008, AC-6), saved against the version the page loaded. A closed
 // school keeps its name, so the form is gone then.
@@ -37,7 +37,10 @@ export function RenameSection({ school }: { readonly school: AdminSchool }) {
         data: { schoolId: school.id, version: school.version, displayName },
       })
       if (!answer.ok) {
-        setFailure(refusalText(answer.error))
+        const changed = changedText(answer.error)
+        setFailure(changed ?? refusalText(answer.error))
+        // The new version comes with the reload, so the typed name saves on a second try.
+        if (changed) await router.invalidate()
         return
       }
       toast({ title: m.school_renamed() })
@@ -111,7 +114,9 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
         ? await pauseSchool({ data })
         : await resumeSchool({ data })
       if (!answer.ok) {
-        setFailure(refusalText(answer.error))
+        const changed = changedText(answer.error)
+        setFailure(changed ?? refusalText(answer.error))
+        if (changed) await router.invalidate()
         return
       }
       toast({
@@ -133,7 +138,9 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
         data: { schoolId: school.id, confirmSlug: typed },
       })
       if (!answer.ok) {
-        setCloseFailure(refusalText(answer.error))
+        const changed = changedText(answer.error)
+        setCloseFailure(changed ?? refusalText(answer.error))
+        if (changed) await router.invalidate()
         return
       }
       setConfirming(false)

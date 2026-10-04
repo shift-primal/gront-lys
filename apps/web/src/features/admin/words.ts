@@ -78,3 +78,16 @@ const refusals: Readonly<Record<string, () => string>> = {
 export function refusalText(error: string): string {
   return (refusals[error] ?? m.admin_failed)()
 }
+
+// Refusals that mean the school changed after the page loaded it. The page loads it again, so
+// these words say what changed rather than asking for a reload.
+const changes: Readonly<Record<string, () => string>> = {
+  stale: m.school_changed_reloaded,
+  invalid_transition: m.school_changed_reloaded,
+  school_closed: m.school_closed,
+}
+
+// The words for a refusal that needs the page loaded again, or undefined for any other.
+export function changedText(error: string): string | undefined {
+  return changes[error]?.()
+}

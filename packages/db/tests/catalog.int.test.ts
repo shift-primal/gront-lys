@@ -187,6 +187,20 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     ])
   })
 
+  it('catches a school open policy that lost its WITH CHECK (true), as the dev branch once did (spec 0008, AC-14)', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query('drop policy school_platform_open_update on school')
+      await client.query(
+        `create policy school_platform_open_update on school as restrictive for update to gront_lys_platform using (status <> 'closed')`,
+      )
+      return problemsOf(client, 'school:')
+    })
+
+    expect(problems).toEqual([
+      'school: restrictive policy school_platform_open_update lacks WITH CHECK (true)',
+    ])
+  })
+
   it('allows an insert policy of true on account_event only, and catches the app gaining UPDATE or DELETE on it (spec 0006)', async () => {
     const problems = await inRolledBackTransaction(async (client) => {
       await client.query(
