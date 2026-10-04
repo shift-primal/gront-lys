@@ -57,7 +57,8 @@ describe('send_email (spec 0009, AC-1, AC-3, AC-7)', () => {
     expect(mail.subject).toBe('Lag nytt passord for Grønt Lys')
     expect(mail.text).toContain(reset.fields.link)
     expect(mail.html).toContain(reset.fields.link)
-    expect(mail.text?.startsWith('Hei!')).toBe(true)
+    expect(mail.text).toContain('Hei!')
+    expect(mail.html).toContain('lang="nb"')
     expect(markSent).toHaveBeenCalledWith('platform', {
       deliveryId,
       now,

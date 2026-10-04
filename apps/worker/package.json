@@ -12,6 +12,7 @@
     "@gront-lys/config": "workspace:*",
     "@gront-lys/core": "workspace:*",
     "@gront-lys/db": "workspace:*",
+    "@gront-lys/email": "workspace:*",
     "@gront-lys/i18n": "workspace:*",
     "@sentry/node": "11.0.0",
     "graphile-worker": "0.18.0"

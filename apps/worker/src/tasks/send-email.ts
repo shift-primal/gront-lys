@@ -6,8 +6,8 @@ import {
   readDeliveryStatus,
   sendEmailPayloadSchema,
 } from '@gront-lys/db'
+import { renderEmail } from '@gront-lys/email'
 import type { Task } from 'graphile-worker'
-import { renderEmail } from '../email/render.ts'
 import type { EmailTransport } from '../email/transport.ts'
 
 // `send_email` (spec 0009). A malformed payload or a failed send throws, and Graphile tries
@@ -44,10 +44,11 @@ export function sendEmailTask(deps: {
       throw new Error('send_email: link is not on the app origin')
     }
 
+    const rendered = await renderEmail(payload, { appUrl: deps.appUrl })
     const result = await deps.transport.send({
       ...ids,
       to: payload.to,
-      ...renderEmail(payload),
+      ...rendered,
     })
     const changed =
       result.kind === 'sent'

@@ -8,6 +8,8 @@
   },
   "scripts": {
     "i18n:compile": "pnpm --filter @gront-lys/i18n compile",
+    "email:colors": "pnpm --filter @gront-lys/email colors",
+    "email:preview": "pnpm i18n:compile && pnpm --filter @gront-lys/email preview",
     "dev": "pnpm i18n:compile && varlock run -- pnpm --parallel --filter web --filter worker dev",
     "dev:web": "pnpm i18n:compile && varlock run -- pnpm --filter web dev",
     "dev:worker": "varlock run -- pnpm --filter worker dev",
