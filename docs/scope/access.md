@@ -27,7 +27,7 @@ Reliable outgoing email for invitations, password resets, and later notification
 **Done when:** the app can send a templated bokmål email, bounces and failures are visible, and no email body carries student or health data.
 - [ ] Design it (spec): `/architect transactional email`
 
-### 10. School provisioning · in-progress · GA
+### 10. School provisioning · done · GA
 A small system admin area where you create a school and invite its first faglig leder. Keeps the system admin role fully apart from school roles.
 **Done when:** you can create a school with its legal details and invite the first faglig leder, who sets a password and lands in an empty school; no school user can reach the admin area.
 **Carried in from #7:** production holds no accounts yet (`db:seed` refuses it and `auth:set-password` only sets a password on an existing account), so the spec must decide how your own system admin account gets into production, and how the first invite reaches someone while `EMAIL_TRANSPORT=disabled` (before #9). Once you can sign in on production, run the two live checks owed in [spec 0006's verify.md](../specs/0006-sign-in-sessions/verify.md): a breached password refused, and Traefik replacing a spoofed `x-forwarded-for`.
@@ -38,7 +38,7 @@ spec [0008](../specs/0008-school-provisioning/index.md) · code in `apps/web/src
   - [x] The rest of the invite: existing account through sign in, resend, withdraw and re invite, old link cleanup, concurrency (AC-8, AC-9, AC-12, AC-13)
   - [x] Running schools: rename, agreement correction, pause, resume, close, admin landing and menu link, an event for every write (AC-6, AC-14, AC-15, AC-16)
   - [x] Prove it: Playwright and axe over every new page, the production runbook (AC-1, AC-11, AC-17)
-- [ ] Verify it: `/check verify school provisioning`
+- [x] Verify it: `/check verify school provisioning`, see [verify.md](../specs/0008-school-provisioning/verify.md)
 - [x] Test it: `/test school provisioning`
 - [x] Review it (fresh model): `/check review school provisioning`, approve with nits, see [the review](../reviews/2026-10-04-feat-provisioning-running-schools-2.md)
 - [x] Document it: `/document school provisioning`, see the [changelog](../../CHANGELOG.md)

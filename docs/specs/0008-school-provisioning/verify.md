@@ -69,7 +69,7 @@ Run web against a migrated database: `pnpm dev`. Make an admin first: `pnpm admi
 ### Production (the [runbook](../../runbooks/first-admin-and-school.md))
 - [x] `pnpm admin:create <email> --env prod` with `password1234` → "That password is in the Have I Been Pwned breach list. Nothing changed." → AC-1, spec 0006 AC-8
 - [x] The same command with a real password → "Account created and made a system admin." → AC-1
-- [ ] Sign in on `https://grontlys.haugestol.com/logg-inn` → lands on `/admin`; the menu shows "Administrasjon" → AC-16
+- [x] Sign in on `https://grontlys.haugestol.com/logg-inn` → lands on `/admin`; the menu shows "Administrasjon" → AC-16
 - [x] Sign in with `x-forwarded-for: 203.0.113.77` → the newest `session.ip_address` is your own address → spec 0006 AC-3, AC-10
 
 ## Acceptance-criteria coverage (milestone 4)
