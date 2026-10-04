@@ -39,8 +39,26 @@ export const tablesWithoutRls: readonly string[] = [
 // deletes a row.
 export const appendOnlyLogTables: readonly string[] = ['account_event']
 
+// Global tables that carry a `school_id` by reference only, with no foreign key and no tenancy:
+// they are not school owned, so the school table recipe does not apply (spec 0008).
+export const globalTablesWithSchoolId: readonly string[] = ['platform_event']
+
+// Global logs only the platform role writes (spec 0008, AC-15): the app role holds nothing on
+// them, and the platform reads and inserts, never updates or deletes.
+export const platformLogTables: readonly string[] = ['platform_event']
+
+// Tables whose `<table>_append_only` trigger must exist: it binds every role, the owner included.
+export const appendOnlyTriggerTables: readonly string[] = [
+  'case_event',
+  'platform_event',
+]
+
 // School tables the app role may delete from. Everything else is kept for the record.
-export const tablesAppMayDelete: readonly string[] = ['case_person']
+// `member_invite`: accepting a link deletes it (spec 0008).
+export const tablesAppMayDelete: readonly string[] = [
+  'case_person',
+  'member_invite',
+]
 
 // The timeline takes one kind of UPDATE, a redaction, and the trigger narrows it further.
 const caseEventUpdateColumns: Readonly<Record<string, readonly string[]>> = {
@@ -96,9 +114,11 @@ export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
          array(select distinct att.attname::text from pg_attribute att, aclexplode(att.attacl) a
            where att.attrelid = c.oid and a.grantee = 'gront_lys_platform'::regrole
              and a.privilege_type = 'UPDATE' order by 1) as "platformUpdateColumns",
-         exists (select 1 from pg_trigger t where t.tgrelid = c.oid and not t.tgisinternal
-           and t.tgenabled <> 'D' and t.tgname = 'case_event_append_only'
-           and t.tgfoid = 'case_event_append_only'::regproc) as "hasAppendOnlyTrigger"
+         exists (select 1 from pg_trigger t join pg_proc f on f.oid = t.tgfoid
+           where t.tgrelid = c.oid and not t.tgisinternal and t.tgenabled <> 'D'
+           and t.tgname = c.relname || '_append_only'
+           and f.proname = c.relname || '_append_only'
+           and f.pronamespace = 'public'::regnamespace) as "hasAppendOnlyTrigger"
        from pg_class c
        where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
        order by c.relname`,
@@ -135,8 +155,11 @@ export const requiredRestrictivePolicies: Readonly<
 
 const deletes = ['DELETE', 'TRUNCATE']
 
+const schoolOwned = (t: CatalogTable) =>
+  t.hasSchoolId && !globalTablesWithSchoolId.includes(t.table)
+
 function grantProblems(t: CatalogTable): (string | false)[] {
-  const schoolTable = t.hasSchoolId || t.table === 'school'
+  const schoolTable = schoolOwned(t) || t.table === 'school'
   const appDeletes = t.appPrivileges.some((p) => deletes.includes(p))
   const roles = [
     ['gront_lys_app', t.appPrivileges, t.appUpdateColumns],
@@ -151,9 +174,22 @@ function grantProblems(t: CatalogTable): (string | false)[] {
       (t.appPrivileges.some((p) => p === 'UPDATE' || deletes.includes(p)) ||
         t.appUpdateColumns.length > 0) &&
       'gront_lys_app may UPDATE or DELETE an append only log',
+    appendOnlyTriggerTables.includes(t.table) &&
+      !t.hasAppendOnlyTrigger &&
+      `no ${t.table}_append_only trigger`,
+    ...(platformLogTables.includes(t.table)
+      ? [
+          (t.appPrivileges.length > 0 || t.appUpdateColumns.length > 0) &&
+            'gront_lys_app may touch a platform log',
+          (t.platformPrivileges.some(
+            (p) => p === 'UPDATE' || deletes.includes(p),
+          ) ||
+            t.platformUpdateColumns.length > 0) &&
+            'gront_lys_platform may UPDATE or DELETE a platform log',
+        ]
+      : []),
     ...(t.table === 'case_event'
       ? [
-          !t.hasAppendOnlyTrigger && 'no case_event_append_only trigger',
           ...roles.flatMap(([role, privileges, columns]) => {
             const allowed = caseEventUpdateColumns[role] ?? []
             return [
@@ -178,7 +214,7 @@ function tableProblems(t: CatalogTable): (string | false)[] {
   const missingByName = (requiredRestrictivePolicies[t.table] ?? [])
     .filter((name) => !t.restrictivePolicies.includes(name))
     .map((name) => `no restrictive policy ${name}`)
-  if (t.hasSchoolId) {
+  if (schoolOwned(t)) {
     return [
       !t.rlsEnabled && 'RLS is not enabled',
       !t.rlsForced && 'RLS is not forced',

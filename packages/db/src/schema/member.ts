@@ -16,10 +16,11 @@ import { appRole, platformRole } from './roles.ts'
 import { oneOf, schoolIsCurrent } from './sql.ts'
 import { schoolTable } from './tenant.ts'
 
-// The platform may only hold a faglig leder invite, in an open school with no active leader.
-// `using` leaves out invited_by_member_id, so it can withdraw or relink an invite a leader made
-// before leaving; `with check` makes every row it writes a platform invite (AC-20).
-const platformMayTouch = sql`role = 'faglig_leder' and status in ('no_login', 'invited') and not school_has_active_faglig_leder(school_id) and not exists (select 1 from school s where s.id = member.school_id and s.status = 'closed')`
+// The platform may only hold a faglig leder invite, in an open school with no active leader
+// and a recorded data processing agreement (spec 0008, AC-7). `using` leaves out
+// invited_by_member_id, so it can withdraw or relink an invite a leader made before leaving;
+// `with check` makes every row it writes a platform invite (spec 0002, AC-20).
+const platformMayTouch = sql`role = 'faglig_leder' and status in ('no_login', 'invited') and not school_has_active_faglig_leder(school_id) and not exists (select 1 from school s where s.id = member.school_id and s.status = 'closed') and exists (select 1 from school s where s.id = member.school_id and s.dpa_signed_on is not null)`
 const platformMayWrite = sql`${platformMayTouch} and invited_by_member_id is null`
 
 // One row per person per school, owned by the school. Never hard deleted.

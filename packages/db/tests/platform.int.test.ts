@@ -134,6 +134,9 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
         slug: `plattform-${Date.now()}`,
         displayName: 'Plattformskole',
         orgNumber: '910000004',
+        dpaSignedOn: '2026-09-01',
+        dpaVersion: '2026-09',
+        dpaSignedBy: 'Daglig Leder',
       })
       .returning({ id: school.id })
     if (!created1) throw new Error('no school returned')
@@ -182,7 +185,7 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
     expect(ids).not.toContain(closed.id)
   })
 
-  it('reaches only school, member, user, system_admin, licence_class and account_event, with exactly these privileges', async () => {
+  it('reaches only school, member, member_invite, user, system_admin, licence_class, account_event and platform_event, with exactly these privileges', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       privileges: string[]
@@ -210,6 +213,10 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       account_event: ['DELETE', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
+      // Leader invite links, never deleted by the platform (spec 0008).
+      member_invite: ['INSERT', 'SELECT', 'UPDATE'],
+      // Append only: read and insert (spec 0008, AC-15).
+      platform_event: ['INSERT', 'SELECT'],
       platform_member: ['SELECT'],
       platform_user: ['SELECT'],
       school: ['INSERT', 'SELECT', 'UPDATE'],

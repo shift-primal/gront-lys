@@ -15,6 +15,8 @@ const caseTables = [
   'case_file',
   'case_counter',
   'deputy_area_assignment',
+  // Invite links before members (spec 0008's purge order).
+  'member_invite',
 ] as const
 
 export type TestDbs = ReturnType<typeof connectTestDbs>
@@ -46,15 +48,21 @@ export function createFixture(owner: pg.Pool) {
   }
 
   return {
+    // Every school has its data processing agreement unless `dpa: false` (spec 0008).
     async school(
       status: 'active' | 'suspended' | 'closed' = 'active',
+      options: { dpa?: boolean } = {},
     ): Promise<{ id: string; slug: string }> {
       const slug = `test-${run}-${++n}`
+      const dpa = options.dpa ?? true
       const row = await one<{ id: string; slug: string }>(
-        `insert into school (slug, display_name, org_number, status, closed_at)
-         values ($1, $2, '910000004', $3, case when $3 = 'closed' then now() end)
+        `insert into school (slug, display_name, org_number, status, closed_at,
+           dpa_signed_on, dpa_version, dpa_signed_by)
+         values ($1, $2, '910000004', $3, case when $3 = 'closed' then now() end,
+           case when $4 then date '2026-09-01' end, case when $4 then 'test' end,
+           case when $4 then 'Test Testesen' end)
          returning id, slug`,
-        [slug, `Testskole ${run} ${n}`, status],
+        [slug, `Testskole ${run} ${n}`, status, dpa],
       )
       schools.push(row.id)
       return row
@@ -118,6 +126,15 @@ export function createFixture(owner: pg.Pool) {
       return row.id
     },
 
+    // Removes an account the code under test created, along with the fixture's own.
+    adopt(userId: string): void {
+      users.push(userId)
+    },
+
+    adoptSchool(schoolId: string): void {
+      schools.push(schoolId)
+    },
+
     async cleanup(): Promise<void> {
       if (users.length > 0) {
         await owner.query(
@@ -138,6 +155,9 @@ export function createFixture(owner: pg.Pool) {
       }
       if (users.length > 0) {
         await owner.query('delete from member where user_id = any ($1)', [
+          users,
+        ])
+        await owner.query('delete from system_admin where user_id = any ($1)', [
           users,
         ])
         await owner.query('delete from "user" where id = any ($1)', [users])

@@ -25,6 +25,8 @@ const caseTables = [
   'case_file',
   'case_counter',
   'deputy_area_assignment',
+  // Invite links before members (spec 0008's purge order).
+  'member_invite',
 ] as const
 type Role = 'faglig_leder' | 'deputy_lead' | 'teacher' | 'office'
 
@@ -47,8 +49,10 @@ export function e2eData() {
       const slug = `e2e-${run}-${++n}`
       const name = `E2E skole ${run} ${n}`
       const row = await one<{ id: string }>(
-        `insert into school (slug, display_name, org_number, status, closed_at)
-         values ($1, $2, '910000004', $3, case when $3 = 'closed' then now() end)
+        `insert into school (slug, display_name, org_number, status, closed_at,
+           dpa_signed_on, dpa_version, dpa_signed_by)
+         values ($1, $2, '910000004', $3, case when $3 = 'closed' then now() end,
+           date '2026-09-01', 'e2e', 'E2E Testesen')
          returning id`,
         [slug, name, status],
       )

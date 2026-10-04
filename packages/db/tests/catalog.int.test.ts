@@ -297,6 +297,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       deputy_area_assignment: ['INSERT', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
+      // Accepting a link deletes it (spec 0008).
+      member_invite: ['DELETE', 'SELECT'],
       rate_limit: all,
       school: ['SELECT', 'UPDATE'],
       session: all,
@@ -305,7 +307,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     })
   })
 
-  it('gives the app role DELETE or TRUNCATE on no school table but case_person (members are never hard deleted)', async () => {
+  it('gives the app role DELETE or TRUNCATE on no school table but case_person and member_invite (members are never hard deleted)', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       canDelete: boolean
@@ -325,6 +327,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     )
     expect(rows.filter((r) => r.canDelete).map((r) => r.table)).toEqual([
       'case_person',
+      'member_invite',
     ])
   })
 

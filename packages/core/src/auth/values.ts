@@ -9,6 +9,8 @@ export const accountEventKinds = [
   'reset_requested',
   'reset_done',
   'password_set',
+  // A faglig leder (later anyone) accepted an invite link (spec 0008, AC-11).
+  'invite_accepted',
 ] as const
 
 export type AccountEventKind = (typeof accountEventKinds)[number]

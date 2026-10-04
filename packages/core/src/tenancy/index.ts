@@ -3,6 +3,17 @@ export {
   type SchoolAccessError,
   schoolAccess,
 } from './access.ts'
+export { dpaComplete } from './dpa.ts'
+export {
+  type CanInviteLeaderError,
+  canInviteLeader,
+  inviteExpiresAt,
+  inviteLifetimeDays,
+  inviteState,
+  type LeaderRow,
+  type LeaderState,
+  leaderState,
+} from './invite.ts'
 export { type LandingTarget, landingTarget } from './landing.ts'
 export {
   canHaveTeacherProfile,
@@ -16,6 +27,7 @@ export {
   memberTransition,
 } from './member.ts'
 export { isPastRetention, retainedUntil } from './retention.ts'
+export { suggestSlug } from './slug.ts'
 export {
   isValidOrgNumber,
   isValidSlug,

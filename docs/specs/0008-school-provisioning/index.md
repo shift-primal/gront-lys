@@ -1,7 +1,7 @@
 # 0008. School provisioning: an admin area on the platform role, one time invite links, and an admin account made from the terminal
 
 **Date**: 2026-10-04
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

@@ -8,6 +8,7 @@
     "./cases": "./src/cases/index.ts",
     "./inbox": "./src/inbox/index.ts",
     "./oslo": "./src/oslo.ts",
+    "./platform": "./src/platform/index.ts",
     "./result": "./src/result.ts",
     "./tenancy": "./src/tenancy/index.ts"
   },
