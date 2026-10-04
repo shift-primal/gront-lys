@@ -977,6 +977,42 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
     expect((await view('leader', caseId)).case.classCode).toBe('A')
   })
 
+  it('answers a class code that is no class with invalid_class, before taking a number or writing (review finding)', async () => {
+    const counter = () =>
+      dbs.owner
+        .query<{ n: number }>(
+          "select last_number as n from case_counter where school_id = $1 and type = 'deviation'",
+          [a.id],
+        )
+        .then((r) => r.rows[0]?.n)
+    const before = await counter()
+    const { id, r } = await create('leader', { classCode: 'ZZ' })
+    expect(answer(r)).toBe('invalid_class')
+    expect(await counter()).toBe(before)
+    const { rowCount } = await dbs.owner.query(
+      'select 1 from case_file where id = $1',
+      [id],
+    )
+    expect(rowCount).toBe(0)
+
+    const caseId = await newCase('leader', { classCode: 'A' })
+    const moveTo = (declared: string, really: string) =>
+      act(
+        'leader',
+        caseId,
+        { key: 'changeFields', fields: ['class'], toClassCode: declared },
+        (s, c) =>
+          changeFields(
+            s,
+            { expectedVersion: s.case.version, classCode: really },
+            c,
+          ),
+      )
+    expect(answer(await moveTo('ZZ', 'ZZ'))).toBe('invalid_class')
+    expect(answer(await moveTo('B', 'ZZ'))).toBe('invalid_class')
+    expect((await view('leader', caseId)).case.classCode).toBe('A')
+  })
+
   it('lets only a leader name an owner at create, and needs a member to be its reporter (review findings)', async () => {
     expect(
       answer(

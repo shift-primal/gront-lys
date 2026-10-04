@@ -1,3 +1,4 @@
+import { redactableKinds } from '@gront-lys/core/cases'
 import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -325,5 +326,24 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     expect(rows.filter((r) => r.canDelete).map((r) => r.table)).toEqual([
       'case_person',
     ])
+  })
+
+  // The trigger is hand written SQL, so `db:generate` never updates its list (spec 0003).
+  it('lists the same free text kinds in the append only trigger, the redaction check and redactableKinds', async () => {
+    const { rows } = await dbs.owner.query<{ fn: string; check: string }>(
+      `select pg_get_functiondef('case_event_append_only'::regproc) as fn,
+         (select pg_get_constraintdef(oid) from pg_constraint
+          where conname = 'case_event_redaction_complete') as "check"`,
+    )
+    const kindsIn = (text: string | undefined) => {
+      const list = /kind\s*(?:IN\s*\(|=\s*ANY\s*\(\(?ARRAY\[)([^)\]]*)/i.exec(
+        text ?? '',
+      )?.[1]
+      return [...(list ?? '').matchAll(/'([a-z_]+)'/g)].map((k) => k[1]).sort()
+    }
+    const expected = [...redactableKinds].sort()
+
+    expect(kindsIn(rows[0]?.fn)).toEqual(expected)
+    expect(kindsIn(rows[0]?.check)).toEqual(expected)
   })
 })

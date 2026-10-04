@@ -46,18 +46,13 @@ type Slug = { readonly slug: string }
 export type ReportData = z.output<typeof reportDeviationForm> & Slug
 
 // AC-1: a `deviation` case with its reporter and description, written together. The form's id
-// makes a repeat land on the first case (AC-2).
+// makes a repeat land on the first case (AC-2). A class code that is no class comes back as
+// `invalid_class` from `createCaseRecord`.
 export async function reportDeviationAction({
   tx,
   actor,
   data,
 }: SchoolHandlerContext<ReportData>) {
-  if (data.classCode !== undefined) {
-    const classes = await licenceClasses(tx)
-    if (!classes.some((c) => c.code === data.classCode)) {
-      return { ok: false as const, error: 'invalid_class' as const }
-    }
-  }
   const leaderId = await activeLeaderId(tx)
   const ctx = { now: new Date(), actor: timelineActor(actor) }
   const created = await createCaseRecord(tx, {
