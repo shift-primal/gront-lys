@@ -57,11 +57,13 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - [x] Reported when: "Meldt av" uses the time of the `created` event → the created event
 - [x] Stale: open the case in two tabs, start handling in one, then "Lukk uten behandling" in the other → "Noen andre har endret saken mens du skrev.", and a second try goes through → `expectedVersion` and `seenEventId` from the loaded page
 - [x] Class options: the classes on Meld avvik are the `licence_class` rows in `sort_order`, label as shown → class options from `licence_class`
-- [ ] Count: the pill always equals the number of items Innboks lists, for a faglig leder, a deputy lead and a teacher → count from the same rule as the list
+- [x] Count: the pill always equals the number of items Innboks lists, for a faglig leder, a deputy lead and a teacher → count from the same rule as the list
 - [x] Note id: double click the confirm button in "Start behandling" with a note → one note on the timeline → note id made when the dialog opens
 - [x] Owner options: only someone offered `changeOwner` gets the list (a teacher's case read carries none), and it is the active members by name → owner options only when `changeOwner` is offered
 - [x] Stale after a field save: the second save goes against the newer `version` and newest event, and sends only what you changed from where you started → `expectedVersion` and `seenEventId` from the reloaded page, the diff from the form's start
 - [x] All times on the case page (timeline, "Meldt av") read "i dag kl. HH.MM", "i går kl. HH.MM", "3. oktober" or with a year, in Europe/Oslo → `formatWhen(at, now)`
+
+_Left unticked on purpose (`/check verify`, 2026-10-04), accepted for `done`: **Now** can't be run in the app because the timeline is append only, so no event can be backdated across midnight. With the server on UTC, times did read in Oslo time, and `packages/core/tests/inbox/items.test.ts` covers the boundary (a run at 23.59 and 00.01 Oslo time). **Names** passed for "Tidligere medlem", but "en kollega" needs people added to a case, which no surface in this slice does yet. The masking is covered by `packages/core/tests/access/view.test.ts`._
 
 ## Commands
 - [x] `pnpm db:migrate:test && pnpm test` with the Neon test branch vars set → `apps/web/tests/features/cases/actions.int.test.ts` passes: teacher report under RLS, double submit, inbox picks, references, forged move, note atomicity, repeated close, second school → AC-1, AC-2, AC-3, AC-9, AC-10, AC-14, AC-16
