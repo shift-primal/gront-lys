@@ -122,3 +122,61 @@ test('a report goes through the inbox to closed, and another school sees nothing
   }
   await asStranger.context.close()
 })
+
+// Spec 0007, AC-6: going back to Innboks in the app after closing a case never shows the cached
+// list with the closed case in it. The server is slowed down so a stale list would show.
+test('the inbox never shows a case you just closed', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const teacher = await data.account()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+  })
+  const base = `/s/${school.slug}`
+  const title = 'Kjørte på rødt lys'
+
+  const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
+  await open(asTeacher.page, `${base}/meld-avvik`)
+  await asTeacher.page.getByLabel('Kort tittel').fill(title)
+  await asTeacher.page.getByLabel('Hva skjedde?').fill('Elev E-1002.')
+  await asTeacher.page.getByRole('button', { name: 'Meld avvik' }).click()
+  await asTeacher.page.waitForURL(`**${base}/sak/AVV-1`)
+  await asTeacher.context.close()
+
+  // Into the case from the inbox, so the inbox stays in the router's cache.
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader)
+  const page = asLeader.page
+  await open(page, `${base}/innboks`)
+  const waiting = page.getByRole('region', { name: /Venter på deg/ })
+  await waiting.getByRole('link', { name: title, exact: true }).click()
+  await page.waitForURL(`**${base}/sak/AVV-1`)
+  await page.getByRole('button', { name: 'Lukk uten behandling' }).click()
+  const close = page.getByRole('dialog', { name: 'Lukk uten behandling' })
+  await close.getByRole('button', { name: 'Lukk uten behandling' }).click()
+  await expect(close).toBeHidden()
+  await expect(page.getByText('Lukket saken')).toBeVisible()
+
+  await page.route('**/_serverFn/**', async (route) => {
+    await new Promise((done) => setTimeout(done, 2000))
+    await route.continue()
+  })
+  await page
+    .getByRole('navigation', { name: 'Brødsmulesti' })
+    .getByRole('link', { name: 'Innboks' })
+    .click()
+  const empty = page.getByRole('heading', { name: 'Ingen saker her' })
+  // The first inbox that renders must already be the fresh one; a retrying check would let a
+  // stale list pass once the reload lands.
+  await expect(empty.or(waiting)).toBeVisible()
+  expect(await waiting.count(), 'the closed case shows in the inbox').toBe(0)
+  await page.unrouteAll({ behavior: 'wait' })
+  await asLeader.context.close()
+})
