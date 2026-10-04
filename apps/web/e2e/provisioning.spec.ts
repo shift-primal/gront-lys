@@ -1,6 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, freshIp, open, signInWithForm, test } from './support/fixtures'
+import {
+  expect,
+  freshIp,
+  open,
+  signedInContext,
+  signInWithForm,
+  test,
+} from './support/fixtures'
 
 async function noAxeViolations(page: Page) {
   // Overlays fade in over 150ms; read contrast from the settled state.
@@ -41,6 +48,7 @@ test('an admin creates a school, invites its leader, and the leader lands in it'
   await expect(
     page.getByText('En annen skole har samme organisasjonsnummer'),
   ).toBeVisible()
+  await noAxeViolations(page)
   await page.getByLabel('Avtaleversjon').fill('2026-10')
   await page.getByLabel('Signert av').fill('Ola Daglig')
   await page.getByRole('button', { name: 'Opprett skolen' }).click()
@@ -62,7 +70,12 @@ test('an admin creates a school, invites its leader, and the leader lands in it'
   await expect(page.getByText('Invitert', { exact: true })).toBeVisible()
   await asAdmin.close()
 
-  const fresh = await browser.newContext({ baseURL, locale: 'nb-NO' })
+  // The leader opens the link on a phone (AC-17).
+  const fresh = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    viewport: { width: 390, height: 844 },
+  })
   const invitee = await fresh.newPage()
   await invitee.goto(link)
   await expect(
@@ -73,6 +86,7 @@ test('an admin creates a school, invites its leader, and the leader lands in it'
   // The token leaves the address bar at once (AC-10).
   expect(new URL(invitee.url()).hash).toBe('')
   await expect(invitee.getByLabel('E-post')).toHaveValue(email)
+  await noAxeViolations(invitee)
   await invitee.getByLabel('Nytt passord').fill('et-langt-og-godt-passord-e2e')
   await invitee
     .getByRole('button', { name: 'Godta og lagre passordet' })
@@ -186,4 +200,114 @@ test('an admin resends and withdraws, and an existing account accepts after sign
   await invitee.getByRole('button', { name: 'Godta' }).click()
   await invitee.waitForURL(`**/s/${school.slug}/**`)
   await fresh.close()
+})
+
+// Spec 0008, milestone 3: a system admin with no school lands on /admin and finds it in the
+// account menu; a faglig leder never sees that link (AC-16).
+test('a system admin lands on the admin area and finds it in the menu, a leader does not', async ({
+  browser,
+  baseURL,
+  admin,
+  leader,
+}) => {
+  const { context, page } = await signedInContext(browser, baseURL ?? '', admin)
+  // `/` sends a system admin with no school on to /admin.
+  await page.waitForURL('**/admin')
+  await open(page, '/konto')
+  await page.getByRole('button', { name: 'Konto' }).click()
+  await page.getByRole('menuitem', { name: 'Administrasjon' }).click()
+  await page.waitForURL('**/admin')
+  await context.close()
+
+  const asLeader = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+  })
+  const other = await asLeader.newPage()
+  await open(other, '/konto')
+  await other.getByRole('button', { name: 'Konto' }).click()
+  await expect(other.getByRole('menuitem', { name: 'Logg ut' })).toBeVisible()
+  await expect(
+    other.getByRole('menuitem', { name: 'Administrasjon' }),
+  ).toHaveCount(0)
+  await asLeader.close()
+})
+
+// Spec 0008, milestone 3, at 390px: rename, pause (the leader sees the paused page), resume,
+// and close with the address typed in full; a wrong address leaves the button off, and a closed
+// school is read only for its leader and has no controls left (AC-6, AC-14, AC-17).
+test('an admin renames, pauses, resumes and closes a school', async ({
+  browser,
+  baseURL,
+  admin,
+  data,
+}) => {
+  const school = await data.school()
+  const account = await data.account()
+  await data.member({ schoolId: school.id, userId: account.userId })
+  const asLeader = await signedInContext(browser, baseURL ?? '', account)
+
+  const asAdmin = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: admin.storageState,
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await asAdmin.newPage()
+  await open(page, `/admin/skoler/${school.id}`)
+
+  const renamed = `${school.name} AS`
+  await page.getByLabel('Navn på skolen').fill(renamed)
+  await page.getByRole('button', { name: 'Lagre navnet' }).click()
+  await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Sett på pause' }).click()
+  await expect(page.getByRole('button', { name: 'Gjenoppta' })).toBeVisible()
+  await expect(page.getByText('Satt på pause', { exact: true })).toBeVisible()
+  await noAxeViolations(page)
+  await asLeader.page.goto(`/s/${school.slug}`)
+  await expect(
+    asLeader.page.getByRole('heading', { name: 'Skolen er satt på pause' }),
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: 'Gjenoppta' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Sett på pause' }),
+  ).toBeVisible()
+  await asLeader.page.goto(`/s/${school.slug}`)
+  await asLeader.page.waitForURL(`**/s/${school.slug}/**`)
+  await expect(
+    asLeader.page.getByRole('heading', { name: 'Skolen er satt på pause' }),
+  ).toHaveCount(0)
+
+  // The dialog opens from the keyboard, and only the full address turns its button on.
+  await page.getByRole('button', { name: 'Avslutt skolen' }).focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Avslutte skolen?' })
+  await expect(dialog).toBeVisible()
+  const confirm = dialog.getByRole('button', { name: 'Avslutt skolen' })
+  await dialog.getByLabel('Adressen til skolen').fill(`${school.slug}-feil`)
+  await expect(confirm).toBeDisabled()
+  await noAxeViolations(page)
+  await dialog.getByLabel('Adressen til skolen').fill(school.slug)
+  await confirm.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Avsluttet', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sett på pause' })).toHaveCount(
+    0,
+  )
+  await expect(page.getByRole('button', { name: 'Lagre navnet' })).toHaveCount(
+    0,
+  )
+  await noAxeViolations(page)
+  await asAdmin.close()
+
+  await asLeader.page.goto(`/s/${school.slug}`)
+  await expect(
+    asLeader.page.getByText(
+      'Skolen er avsluttet. Du kan lese, men ikke endre noe.',
+    ),
+  ).toBeVisible()
+  await asLeader.context.close()
 })
