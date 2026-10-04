@@ -45,10 +45,11 @@ export function ReportPage({
     validators: { onSubmit: reportDeviationForm },
     onSubmit: async ({ value }) => {
       setFailure(undefined)
+      // A failed request gets the same message; the form id makes trying again safe.
       const answer = await reportDeviation({
         data: { ...value, id, slug: schoolSlug },
-      })
-      if (!answer.ok) {
+      }).catch(() => undefined)
+      if (!answer?.ok) {
         setFailure(m.report_failed())
         return
       }

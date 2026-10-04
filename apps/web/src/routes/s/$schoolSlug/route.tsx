@@ -17,17 +17,18 @@ export const Route = createFileRoute('/s/$schoolSlug')({
       throw notFound()
     }
     const data = { slug: params.schoolSlug }
-    // The inbox count rides along on every navigation inside the school (spec 0007, AC-7).
+    // The inbox count rides along on every navigation inside the school (spec 0007, AC-7). It is
+    // only a pill, so a failed count shows none instead of failing every school page.
     const [opened, count] = await Promise.all([
       openSchool({ data }),
-      myInboxCount({ data }),
+      myInboxCount({ data }).catch(() => undefined),
     ])
     if (opened.ok) {
       return {
         school: {
           slug: params.schoolSlug,
           ...opened.value,
-          inboxCount: count.ok ? count.value.count : 0,
+          inboxCount: count?.ok ? count.value.count : 0,
         },
       }
     }
