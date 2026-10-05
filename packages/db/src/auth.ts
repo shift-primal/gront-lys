@@ -276,14 +276,15 @@ export async function cleanupAuth(input: {
   }
 }
 
-// `pnpm auth:set-password` (spec 0006, AC-9): creates or replaces the account's `credential`
-// row, ends every session of the account, and records `password_set`, in one transaction.
-// Returns how many sessions ended.
 // A completed password reset proves the mailbox, so the address counts as verified from then on
 // (spec 0010, AC-12).
 export async function markEmailVerified(db: Db, userId: string): Promise<void> {
   await db.update(user).set({ emailVerified: true }).where(eq(user.id, userId))
 }
+
+// `pnpm auth:set-password` (spec 0006, AC-9): creates or replaces the account's `credential`
+// row, ends every session of the account, and records `password_set`, in one transaction.
+// Returns how many sessions ended.
 
 export async function replacePassword(
   db: Db,

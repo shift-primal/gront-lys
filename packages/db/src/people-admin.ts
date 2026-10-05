@@ -64,7 +64,8 @@ export type PersonRow = {
 }
 
 // One page of the school's members that are not anonymised, by family name, given name, then
-// id (AC-1). A page past the end gives the last page.
+// id (AC-1), in Norwegian order (Æ, Ø, Å after Z, case ignored) whatever the database's own
+// collation is. A page past the end gives the last page.
 export async function listPeople(
   tx: Tx,
   input: { readonly page: number; readonly showDeactivated: boolean },
@@ -96,7 +97,11 @@ export async function listPeople(
     .leftJoin(memberInvite, eq(memberInvite.memberId, member.id))
     .leftJoin(emailDelivery, eq(emailDelivery.id, memberInvite.deliveryId))
     .where(where)
-    .orderBy(asc(member.familyName), asc(member.givenName), asc(member.id))
+    .orderBy(
+      asc(sql`${member.familyName} collate "nb-NO-x-icu"`),
+      asc(sql`${member.givenName} collate "nb-NO-x-icu"`),
+      asc(member.id),
+    )
     .limit(peoplePageSize)
     .offset((page - 1) * peoplePageSize)
   return {
@@ -671,6 +676,8 @@ export async function changeMemberRole(
         isNull(deputyAreaAssignment.endedOn),
       ),
     )
+  // The role it already has: nothing to change, so nothing to refuse or record.
+  if (locked.value.target.role === input.to) return ok()
   if ((open?.n ?? 0) > 0) return err('deputy_areas_open')
   return changeMember(
     tx,
@@ -711,6 +718,8 @@ export async function sendMemberReset(
     .from(user)
     .where(eq(user.id, target.userId))
   if (!account) return err('not_found')
+  // The person's own budget first, read only, so a refusal there never uses up the leader's slot.
+  if (await input.countEmail(account.email)) return err('throttled')
   const at = input.now.getTime()
   const perMember = await countThrottle(tx, {
     key: `${throttleKeyPrefixes.member_reset}${target.id}`,
@@ -720,7 +729,6 @@ export async function sendMemberReset(
   if (throttleVerdict('member_reset', perMember, at).refused) {
     return err('throttled')
   }
-  if (await input.countEmail(account.email)) return err('throttled')
   await input.send(account.email)
   await recordMemberEvent(tx, {
     schoolId: input.schoolId,

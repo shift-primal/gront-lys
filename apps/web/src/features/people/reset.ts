@@ -1,5 +1,5 @@
 import { throttleVerdict, windowIsOver } from '@gront-lys/core/auth'
-import { readThrottle } from '@gront-lys/db'
+import { type Db, readThrottle } from '@gront-lys/db'
 import { serverContext } from '#/features/auth/server'
 import { throttleHasher } from '#/features/auth/throttle-keys'
 import type { ResetDeps } from './actions'
@@ -13,19 +13,8 @@ export function resetDeps(now = new Date()): ResetDeps {
   return {
     now,
     emailEnabled: env.EMAIL_TRANSPORT !== 'disabled',
-    countEmail: async (email) => {
-      const key = keysFor(email, undefined).reset_email
-      const counted = await readThrottle(db, key)
-      if (!counted) return false
-      const at = now.getTime()
-      if (windowIsOver('reset_email', counted.windowStart, at)) return false
-      // The attempt this reset would add is the one that must still fit.
-      return throttleVerdict(
-        'reset_email',
-        { count: counted.count + 1, windowStart: counted.windowStart },
-        at,
-      ).refused
-    },
+    countEmail: (email) =>
+      resetEmailFull(db, keysFor(email, undefined).reset_email, now),
     send: async (email) => {
       await auth.api.requestPasswordReset({
         body: {
@@ -35,4 +24,22 @@ export function resetDeps(now = new Date()): ResetDeps {
       })
     },
   }
+}
+
+// Whether the spec 0006 per email reset count under `key` is full: the attempt this reset would
+// add is the one that must still fit, and a window that is over counts as empty.
+export async function resetEmailFull(
+  db: Db,
+  key: string,
+  now: Date,
+): Promise<boolean> {
+  const counted = await readThrottle(db, key)
+  if (!counted) return false
+  const at = now.getTime()
+  if (windowIsOver('reset_email', counted.windowStart, at)) return false
+  return throttleVerdict(
+    'reset_email',
+    { count: counted.count + 1, windowStart: counted.windowStart },
+    at,
+  ).refused
 }
