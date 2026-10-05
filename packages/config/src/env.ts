@@ -129,3 +129,15 @@ export const emailEnvSchema = z
   })
 
 export type EmailEnv = z.infer<typeof emailEnvSchema>
+
+// The web app takes Mailjet's events (spec 0009, AC-6, AC-7): basic auth `mailjet:<secret>`.
+// Without the secret the route answers 404, so dev and previews take no events.
+export const emailEventsEnvSchema = z.object({
+  MAILJET_WEBHOOK_SECRET: z
+    .string()
+    .min(32)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+})
+
+export type EmailEventsEnv = z.infer<typeof emailEventsEnvSchema>

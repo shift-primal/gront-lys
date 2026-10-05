@@ -43,6 +43,8 @@ export {
   verifyConnection,
 } from './client.ts'
 export {
+  applyEvent,
+  deleteOldDeliveries,
   issueInviteForEmail,
   markFailed,
   markSent,

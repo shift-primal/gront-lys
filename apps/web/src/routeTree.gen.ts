@@ -25,6 +25,7 @@ import { Route as SSchoolSlugRouteRouteImport } from './routes/s/$schoolSlug/rou
 import { Route as AdminSkolerSchoolIdRouteImport } from './routes/admin/skoler/$schoolId'
 import { Route as AdminSkolerNyRouteImport } from './routes/admin/skoler/ny'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiEmailEventsRouteImport } from './routes/api/email/events'
 import { Route as SSchoolSlugIndexRouteImport } from './routes/s/$schoolSlug/index'
 import { Route as SSchoolSlugInnboksRouteImport } from './routes/s/$schoolSlug/innboks'
 import { Route as SSchoolSlugMeldAvvikRouteImport } from './routes/s/$schoolSlug/meld-avvik'
@@ -110,6 +111,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEmailEventsRoute = ApiEmailEventsRouteImport.update({
+  id: '/api/email/events',
+  path: '/api/email/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SSchoolSlugIndexRoute = SSchoolSlugIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/admin/skoler/$schoolId': typeof AdminSkolerSchoolIdRoute
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/email/events': typeof ApiEmailEventsRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/': typeof SSchoolSlugIndexRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/admin/skoler/$schoolId': typeof AdminSkolerSchoolIdRoute
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/email/events': typeof ApiEmailEventsRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug': typeof SSchoolSlugIndexRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/admin/skoler/$schoolId': typeof AdminSkolerSchoolIdRoute
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/email/events': typeof ApiEmailEventsRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/': typeof SSchoolSlugIndexRoute
@@ -215,6 +224,7 @@ export interface FileRouteTypes {
     | '/admin/skoler/$schoolId'
     | '/admin/skoler/ny'
     | '/api/auth/$'
+    | '/api/email/events'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/admin/skoler/$schoolId'
     | '/admin/skoler/ny'
     | '/api/auth/$'
+    | '/api/email/events'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/admin/skoler/$schoolId'
     | '/admin/skoler/ny'
     | '/api/auth/$'
+    | '/api/email/events'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/'
@@ -277,6 +289,7 @@ export interface RootRouteChildren {
   SSchoolSlugRouteRoute: typeof SSchoolSlugRouteRouteWithChildren
   ApiHealthRoute: typeof ApiHealthRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiEmailEventsRoute: typeof ApiEmailEventsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -393,6 +406,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/email/events': {
+      id: '/api/email/events'
+      path: '/api/email/events'
+      fullPath: '/api/email/events'
+      preLoaderRoute: typeof ApiEmailEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$schoolSlug/': {
       id: '/s/$schoolSlug/'
       path: '/'
@@ -471,6 +491,7 @@ const rootRouteChildren: RootRouteChildren = {
   SSchoolSlugRouteRoute: SSchoolSlugRouteRouteWithChildren,
   ApiHealthRoute: ApiHealthRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiEmailEventsRoute: ApiEmailEventsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

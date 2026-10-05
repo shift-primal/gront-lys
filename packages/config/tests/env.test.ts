@@ -3,6 +3,7 @@ import {
   authEnvSchema,
   EnvError,
   emailEnvSchema,
+  emailEventsEnvSchema,
   parseEnv,
   serverEnvSchema,
 } from '../src/env.ts'
@@ -237,5 +238,28 @@ describe('emailEnvSchema (spec 0006, AC-15; spec 0009, AC-7)', () => {
         EMAIL_TRANSPORT: 'disabled',
       }).EMAIL_TRANSPORT,
     ).toBe('disabled')
+  })
+})
+
+describe('emailEventsEnvSchema (spec 0009, AC-7)', () => {
+  it('leaves the secret unset when it is missing or empty, so the route answers 404', () => {
+    expect(parseEnv(emailEventsEnvSchema, {}).MAILJET_WEBHOOK_SECRET).toBe(
+      undefined,
+    )
+    expect(
+      parseEnv(emailEventsEnvSchema, { MAILJET_WEBHOOK_SECRET: '' })
+        .MAILJET_WEBHOOK_SECRET,
+    ).toBe(undefined)
+  })
+
+  it('refuses a secret shorter than 32 characters', () => {
+    expect(() =>
+      parseEnv(emailEventsEnvSchema, { MAILJET_WEBHOOK_SECRET: 'short' }),
+    ).toThrow(/MAILJET_WEBHOOK_SECRET/)
+    const secret = 'x'.repeat(32)
+    expect(
+      parseEnv(emailEventsEnvSchema, { MAILJET_WEBHOOK_SECRET: secret })
+        .MAILJET_WEBHOOK_SECRET,
+    ).toBe(secret)
   })
 })

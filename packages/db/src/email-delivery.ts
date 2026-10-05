@@ -1,5 +1,12 @@
-import type { DeliveryFailReason, DeliveryStatus } from '@gront-lys/core/email'
-import { and, eq, sql } from 'drizzle-orm'
+import {
+  applyDeliveryEvent,
+  type DeliveryEvent,
+  type DeliveryFailReason,
+  type DeliveryStatus,
+  type EmailTemplate,
+} from '@gront-lys/core/email'
+import { err, ok, type Result } from '@gront-lys/core/result'
+import { and, eq, lt, sql } from 'drizzle-orm'
 import type { Db } from './client.ts'
 import { emailDelivery } from './schema/index.ts'
 
@@ -7,7 +14,7 @@ import { emailDelivery } from './schema/index.ts'
 // from the edge, never `now()` in SQL. Each move starts from `queued` only, so an event that got
 // there first is never overwritten; the caller learns whether its update changed the row.
 
-type Platform = Pick<Db, 'select' | 'update' | 'execute'>
+type Platform = Pick<Db, 'select' | 'update' | 'execute' | 'delete'>
 
 // The row's status, or undefined when the row is gone (deleted after 90 days, or its account).
 export async function readDeliveryStatus(
@@ -86,4 +93,60 @@ export async function issueInviteForEmail(
     sql`select member_invite_issue_for_email(${input.deliveryId}::uuid, ${input.tokenHash}, ${input.expiresAt.toISOString()}::timestamptz) as issued`,
   )
   return rows[0]?.issued === true
+}
+
+// One Mailjet event on its row (AC-6), on the platform role. The row is locked while core
+// decides the move, so two events for one email apply one after the other. A refusal is a
+// data reason the route answers 200 to; a db error throws, and Mailjet sends the batch again.
+export async function applyEvent(
+  platform: Pick<Db, 'transaction'>,
+  input: { readonly event: DeliveryEvent; readonly now: Date },
+): Promise<
+  Result<
+    { readonly template: EmailTemplate; readonly status: DeliveryStatus },
+    'unknown_id' | 'unknown_move' | 'id_mismatch'
+  >
+> {
+  return platform.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        status: emailDelivery.status,
+        template: emailDelivery.template,
+        providerMessageId: emailDelivery.providerMessageId,
+        sentAt: emailDelivery.sentAt,
+      })
+      .from(emailDelivery)
+      .where(eq(emailDelivery.id, input.event.deliveryId))
+      .for('update')
+    if (!row) return err('unknown_id')
+    const change = applyDeliveryEvent(
+      {
+        status: row.status,
+        providerMessageId: row.providerMessageId ?? undefined,
+        sentAt: row.sentAt ?? undefined,
+      },
+      input.event,
+      input.now,
+    )
+    if (!change.ok) return change
+    await tx
+      .update(emailDelivery)
+      .set(change.value)
+      .where(eq(emailDelivery.id, input.event.deliveryId))
+    return ok({ template: row.template, status: change.value.status })
+  })
+}
+
+// The 90 day retention (AC-8): every row queued more than `keepDays` ago goes, whatever its
+// status. Returns how many went.
+export async function deleteOldDeliveries(
+  platform: Platform,
+  input: { readonly now: Date; readonly keepDays: number },
+): Promise<number> {
+  const cutoff = new Date(input.now.getTime() - input.keepDays * 86_400_000)
+  const deleted = await platform
+    .delete(emailDelivery)
+    .where(lt(emailDelivery.queuedAt, cutoff))
+    .returning({ id: emailDelivery.id })
+  return deleted.length
 }

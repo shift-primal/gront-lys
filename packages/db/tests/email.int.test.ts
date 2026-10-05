@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  applyEvent,
+  deleteOldDeliveries,
   markFailed,
   markSent,
   readDeliveryStatus,
@@ -206,6 +208,153 @@ describe.skipIf(!testEnv)('email delivery (spec 0009)', () => {
           ),
         ),
       ).toBe('23514')
+    })
+  })
+
+  describe('events (AC-6)', () => {
+    // A 17 digit Mailjet message id, past what a JSON number holds exactly.
+    function messageId(): string {
+      return `194${String(Math.floor(Math.random() * 1e14)).padStart(14, '0')}`
+    }
+
+    async function sentRow() {
+      const payload = reset()
+      await queueEmail(dbs.app.db, payload)
+      const id = messageId()
+      await markSent(dbs.platform.db, {
+        deliveryId: payload.deliveryId,
+        now: new Date('2026-10-05T10:00:00Z'),
+        providerMessageId: id,
+      })
+      return { deliveryId: payload.deliveryId, messageId: id }
+    }
+
+    async function row(deliveryId: string) {
+      const { rows } = await dbs.owner.query(
+        `select status, sent_at, delivered_at, updated_at, provider_message_id,
+                bounce_hard, problem, fail_reason
+           from email_delivery where id = $1`,
+        [deliveryId],
+      )
+      return rows[0]
+    }
+
+    const at = new Date('2026-10-05T10:01:00Z')
+    const now = new Date('2026-10-05T10:02:00Z')
+
+    it('sent then bounce ends bounced, with delivered_at kept', async () => {
+      const { deliveryId, messageId: id } = await sentRow()
+      expect(
+        await applyEvent(dbs.platform.db, {
+          event: { kind: 'sent', deliveryId, messageId: id, at },
+          now,
+        }),
+      ).toEqual({
+        ok: true,
+        value: { template: 'password_reset', status: 'delivered' },
+      })
+      expect(
+        (
+          await applyEvent(dbs.platform.db, {
+            event: {
+              kind: 'bounce',
+              deliveryId,
+              messageId: id,
+              at,
+              hard: true,
+              problem: 'recipient:user unknown',
+            },
+            now,
+          })
+        ).ok,
+      ).toBe(true)
+      expect(await row(deliveryId)).toMatchObject({
+        status: 'bounced',
+        delivered_at: at,
+        updated_at: now,
+        provider_message_id: id,
+        bounce_hard: true,
+        problem: 'recipient:user unknown',
+      })
+    })
+
+    it('refuses a wrong MessageID and an unknown id, and changes nothing', async () => {
+      const { deliveryId } = await sentRow()
+      expect(
+        await applyEvent(dbs.platform.db, {
+          event: { kind: 'spam', deliveryId, messageId: messageId(), at },
+          now,
+        }),
+      ).toEqual({ ok: false, error: 'id_mismatch' })
+      expect((await row(deliveryId)).status).toBe('sent')
+      expect(
+        await applyEvent(dbs.platform.db, {
+          event: { kind: 'sent', deliveryId: randomUUID(), at },
+          now,
+        }),
+      ).toEqual({ ok: false, error: 'unknown_id' })
+    })
+
+    it('an event on a failed row clears fail_reason and fills the provider fields', async () => {
+      const payload = reset()
+      await queueEmail(dbs.app.db, payload)
+      const { deliveryId } = payload
+      await markFailed(dbs.platform.db, {
+        deliveryId,
+        now,
+        reason: 'attempts_exhausted',
+      })
+      const id = messageId()
+      expect(
+        (
+          await applyEvent(dbs.platform.db, {
+            event: { kind: 'sent', deliveryId, messageId: id, at },
+            now,
+          })
+        ).ok,
+      ).toBe(true)
+      expect(await row(deliveryId)).toMatchObject({
+        status: 'delivered',
+        sent_at: at,
+        provider_message_id: id,
+        fail_reason: null,
+      })
+    })
+  })
+
+  describe('retention (AC-8)', () => {
+    it('deletes a row queued 91 days ago and keeps one from 89 days ago', async () => {
+      const old = reset()
+      const recent = reset()
+      await queueEmail(dbs.app.db, old)
+      await queueEmail(dbs.app.db, recent)
+      await dbs.owner.query(
+        `update email_delivery set queued_at = now() - make_interval(days => $2)
+           where id = $1`,
+        [old.deliveryId, 91],
+      )
+      await dbs.owner.query(
+        `update email_delivery set queued_at = now() - make_interval(days => $2)
+           where id = $1`,
+        [recent.deliveryId, 89],
+      )
+
+      const deleted = await deleteOldDeliveries(dbs.platform.db, {
+        now: new Date(),
+        keepDays: 90,
+      })
+
+      expect(deleted).toBeGreaterThanOrEqual(1)
+      expect(
+        await readDeliveryStatus(dbs.platform.db, {
+          deliveryId: old.deliveryId,
+        }),
+      ).toBeUndefined()
+      expect(
+        await readDeliveryStatus(dbs.platform.db, {
+          deliveryId: recent.deliveryId,
+        }),
+      ).toBe('queued')
     })
   })
 })
