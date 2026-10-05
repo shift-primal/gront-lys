@@ -550,6 +550,11 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
           password: account.password,
         }),
       )
+      // An account a leader created by invite has an unproven address (spec 0010, AC-12).
+      await dbs.owner.query(
+        'update "user" set email_verified = false where id = $1',
+        [account.id],
+      )
       await post('/request-password-reset', { email: account.email })
       const token = tokenOf(
         (await jobsFor(account.email))[0]?.payload.fields.link ?? '',
@@ -572,6 +577,16 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
       expect(
         await auth.api.getSession({ headers: new Headers({ cookie }) }),
       ).toBeNull()
+      // Completing a reset proves the mailbox.
+      await expect
+        .poll(async () => {
+          const { rows } = await dbs.owner.query<{ email_verified: boolean }>(
+            'select email_verified from "user" where id = $1',
+            [account.id],
+          )
+          return rows[0]?.email_verified
+        })
+        .toBe(true)
       const again = await post('/reset-password', {
         token,
         newPassword: 'et-annet-nytt-passord',

@@ -63,8 +63,8 @@ spec [0010](../specs/0010-teacher-office-accounts/index.md)
   - [x] Invites by email: the `member_invite` template, email invite and resend, status words, the 50 a day limit (AC-5 to AC-7, AC-16)
   - [x] Running people: deactivate, reactivate, role change, the reset email and `email_verified` on reset, an event for every write (AC-9 to AC-13, AC-15)
   - [x] Prove it: Playwright and axe over the people page, its dialogs and the invite page (AC-1, AC-8, AC-17)
-- [ ] Verify it: `/check verify teacher and office accounts`
-- [ ] Test it: `/test teacher and office accounts`
+- [x] Verify it: `/check verify teacher and office accounts`, all 17 criteria in the running app
+- [x] Test it: `/test teacher and office accounts`, the gaps [the review](../reviews/2026-10-05-feat-member-running.md) found (paging and Norwegian order, races, the cross school case, `email_verified` on reset)
 
 ### 12. Two factor, step up, and account settings · needs a decision · GA
 Two factor with an authenticator app and recovery codes (F-077), step up confirmation before sensitive actions (F-079), and changing your own password and email (F-076).

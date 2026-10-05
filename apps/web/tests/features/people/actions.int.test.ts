@@ -32,6 +32,7 @@ import {
   sendMemberResetAction,
   withdrawMemberInviteAction,
 } from '../../../src/features/people/actions.ts'
+import { resetEmailFull } from '../../../src/features/people/reset.ts'
 
 // Spec 0010 on the app role: the people page, the invite by email or copied link, resend and
 // withdraw, the daily email limit, and the accept that records `invite_accepted` (AC-1 to AC-8,
@@ -795,10 +796,11 @@ describe.skipIf(!testEnv)('the people page actions', () => {
       ok: true,
       value: undefined,
     })
-    // The same role again is no change, and an invited member keeps the role it was invited as.
+    // The same role again changes nothing and records nothing (a double submit or a stale
+    // dialog), and an invited member keeps the role it was invited as.
     expect(await setRole(leaderUser, person, 'teacher')).toEqual({
-      ok: false,
-      error: 'invalid_transition',
+      ok: true,
+      value: undefined,
     })
     const email = address()
     expect((await invite(leaderUser, { email })).ok).toBe(true)
@@ -880,7 +882,15 @@ describe.skipIf(!testEnv)('the people page actions', () => {
       }),
     ).toEqual({ ok: false, error: 'throttled' })
     expect(sent).toHaveLength(2)
+    // That refusal did not use up the leader's 15 minutes: once the person's own count has room,
+    // the reset goes at once.
+    expect(await reset(leaderUser, person, { sent, at: after })).toEqual({
+      ok: true,
+      value: undefined,
+    })
+    expect(sent).toHaveLength(3)
     expect((await events(person)).map((e) => e.kind)).toEqual([
+      'password_reset_sent',
       'password_reset_sent',
       'password_reset_sent',
     ])
@@ -899,5 +909,191 @@ describe.skipIf(!testEnv)('the people page actions', () => {
       ok: false,
       error: 'invalid_transition',
     })
+  })
+
+  // The invite page's accept for a new account, as the invitee's browser sends it.
+  function accept(token: string) {
+    const ip = `198.51.100.${randomUUID()}`
+    keys.push(throttleKey(ip))
+    return runInviteAction(
+      {
+        db: dbs.app.db,
+        resolveSession: async () => undefined,
+        requestFacts: () => ({ ipAddress: ip, userAgent: 'vitest' }),
+        throttleKey,
+        now: () => now,
+      },
+      {
+        data: { token, password: 'et-langt-og-godt-passord' },
+        handler: (ctx) =>
+          acceptWithPasswordAction(ctx, {
+            checkBreached: async () => 'clean',
+            reportWarning: () => {},
+            signIn: async () => true,
+          }),
+      },
+    )
+  }
+
+  it('orders people the Norwegian way and pages by 50, a page past the end showing the last (AC-1)', async () => {
+    const s = await fx.school()
+    const lead = await fx.user()
+    await fx.member({ schoolId: s.id, userId: lead, role: 'faglig_leder' })
+    const named = ['Åsen', 'Zahl', 'Øien', 'Berg', 'Ærø', 'alm']
+    const filler = Array.from(
+      { length: 48 },
+      (_, i) => `P${String(i).padStart(2, '0')}`,
+    )
+    await dbs.owner.query(
+      `insert into member (school_id, given_name, family_name, role, status)
+       select $1, g, f, 'teacher', 'no_login'
+       from unnest($2::text[], $3::text[]) as t(g, f)`,
+      [
+        s.id,
+        [...named.map(() => 'Ola'), ...filler],
+        [...named, ...filler.map(() => 'Mo')],
+      ],
+    )
+    const first = await list(lead, { slug: s.slug })
+    if (!first.ok) throw new Error(first.error)
+    expect(first.value).toMatchObject({ page: 1, pageCount: 2 })
+    expect(first.value.people).toHaveLength(50)
+    expect(first.value.people.slice(0, 3).map((p) => p.name)).toEqual([
+      'Ola alm',
+      'Ola Berg',
+      'P00 Mo',
+    ])
+    // Case is ignored, and Æ, Ø, Å come after Z in that order.
+    const last = [
+      'Test Testesen',
+      'Ola Zahl',
+      'Ola Ærø',
+      'Ola Øien',
+      'Ola Åsen',
+    ]
+    const second = await list(lead, { slug: s.slug, page: 2 })
+    if (!second.ok) throw new Error(second.error)
+    expect(second.value.people.map((p) => p.name)).toEqual(last)
+    const past = await list(lead, { slug: s.slug, page: 9 })
+    if (!past.ok) throw new Error(past.error)
+    expect(past.value.page).toBe(2)
+    expect(past.value.people.map((p) => p.name)).toEqual(last)
+  })
+
+  it('lets only one of two withdraws through, under the school lock', async () => {
+    const email = address()
+    expect((await invite(leaderUser, { email })).ok).toBe(true)
+    const memberId = (await memberByEmail(email))?.id ?? ''
+    const answers = await Promise.all([
+      withdraw(leaderUser, memberId),
+      withdraw(leaderUser, memberId),
+    ])
+    expect(answers.filter((a) => a.ok)).toHaveLength(1)
+    expect(answers.filter((a) => !a.ok)).toEqual([
+      { ok: false, error: 'invalid_transition' },
+    ])
+    expect((await events(memberId)).map((e) => e.kind)).toEqual([
+      'member_invited',
+      'invite_withdrawn',
+    ])
+  })
+
+  it('settles a withdraw racing an accept one way or the other, never half', async () => {
+    const email = address()
+    const token = newInviteToken()
+    expect((await invite(leaderUser, { email }, token)).ok).toBe(true)
+    const invited = await memberByEmail(email)
+    const memberId = invited?.id ?? ''
+    const [withdrawn, accepted] = await Promise.all([
+      withdraw(leaderUser, memberId),
+      accept(token),
+    ])
+    expect(withdrawn.ok !== accepted.ok).toBe(true)
+    const kinds = (await events(memberId)).map((e) => e.kind)
+    const row = await memberRow(memberId)
+    if (accepted.ok) {
+      expect(row?.status).toBe('active')
+      expect(kinds).toEqual(['member_invited', 'invite_accepted'])
+    } else {
+      expect(row?.status).toBe('no_login')
+      expect(kinds).toEqual(['member_invited', 'invite_withdrawn'])
+      expect(await inviteRow(memberId)).toMatchObject({ token_hash: null })
+    }
+  })
+
+  it('links one account when two schools invite the same new email at once (AC-4)', async () => {
+    const other = await fx.school()
+    const otherLead = await fx.user()
+    await fx.member({
+      schoolId: other.id,
+      userId: otherLead,
+      role: 'faglig_leder',
+    })
+    const email = address()
+    const answers = await Promise.all([
+      invite(leaderUser, { email }),
+      invite(otherLead, { email, slug: other.slug }),
+    ])
+    expect(answers.map((a) => a.ok)).toEqual([true, true])
+    const here = await memberByEmail(email)
+    const there = await memberByEmail(email, other.id)
+    expect(here?.user_id).toBeTruthy()
+    expect(there?.user_id).toBe(here?.user_id)
+    const { rows } = await dbs.owner.query(
+      'select id from "user" where lower(email) = $1',
+      [email],
+    )
+    expect(rows).toHaveLength(1)
+  })
+
+  it("never lets one school's invite open another school for the same account", async () => {
+    const other = await fx.school()
+    const otherLead = await fx.user()
+    await fx.member({
+      schoolId: other.id,
+      userId: otherLead,
+      role: 'faglig_leder',
+    })
+    const email = address()
+    const token = newInviteToken()
+    // School A makes the account by a copied link; school B invites the same address.
+    expect((await invite(leaderUser, { email }, token)).ok).toBe(true)
+    expect(
+      (await invite(otherLead, { email, slug: other.slug }, newInviteToken()))
+        .ok,
+    ).toBe(true)
+    const here = await memberByEmail(email)
+    expect((await accept(token)).ok).toBe(true)
+    expect((await memberRow(here?.id ?? ''))?.status).toBe('active')
+    // Joining B still needs B's own token: A's link is spent, and B's row still waits.
+    expect(await accept(token)).toMatchObject({ ok: false })
+    expect((await memberByEmail(email, other.id))?.status).toBe('invited')
+  })
+
+  it('reads the per email reset count without adding to it (AC-12)', async () => {
+    const key = `reset-email:test-${randomUUID()}`
+    keys.push(key)
+    const at = now.getTime()
+    const put = (n: number, start: number) =>
+      dbs.owner.query(
+        `insert into rate_limit (key, count, last_request) values ($1, $2, $3)
+         on conflict (key) do update set count = $2, last_request = $3`,
+        [key, n, start],
+      )
+    expect(await resetEmailFull(dbs.app.db, key, now)).toBe(false)
+    // Two in the window leave room for a third.
+    await put(2, at - 10 * 60_000)
+    expect(await resetEmailFull(dbs.app.db, key, now)).toBe(false)
+    // Three fill it.
+    await put(3, at - 10 * 60_000)
+    expect(await resetEmailFull(dbs.app.db, key, now)).toBe(true)
+    // An hour later the window is over, and nothing was added by reading.
+    await put(3, at - 61 * 60_000)
+    expect(await resetEmailFull(dbs.app.db, key, now)).toBe(false)
+    const { rows } = await dbs.owner.query(
+      'select count from rate_limit where key = $1',
+      [key],
+    )
+    expect(rows).toEqual([{ count: 3 }])
   })
 })
