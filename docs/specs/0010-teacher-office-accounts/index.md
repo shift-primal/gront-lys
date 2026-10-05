@@ -220,7 +220,7 @@ Tracer Bullet: milestone 1 is one thin, real thread from the leader's page to a 
 
 ## Follow-up
 
-- [ ] Scope: rewrite #11's text from "resets a person's password or two factor" to the password reset email, and add "a faglig leder can reset a person's two factor, with step up" to #12 (pending Kasper's choice on the decision card).
+- [ ] Scope: rewrite #11's text from "resets a person's password or two factor" to the password reset email, and add "a faglig leder can reset a person's two factor, with step up" to #12 (Kasper chose this, 2026-10-05).
 - [ ] #12: reset a person's two factor from the people page, behind step up; consider step up for deactivate and role change too.
 - [ ] #13: show `member_event` in the audit log viewer and set its retention.
 - [ ] #16: the leader's handover and successor invite extend `member_app_guard`; the teacher list builds on `listPeople`.
