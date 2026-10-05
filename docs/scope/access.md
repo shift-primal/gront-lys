@@ -22,7 +22,7 @@ spec [0006](../specs/0006-sign-in-sessions/index.md) · code in `apps/web/src/fe
 
 ## Slice 2: People in the school
 
-### 9. Transactional email · in-progress
+### 9. Transactional email · done
 Reliable outgoing email for invitations, password resets, and later notifications, with sender setup that lands in the inbox, not spam.
 **Done when:** the app can send a templated bokmål email, bounces and failures are visible, and no email body carries student or health data.
 spec [0009](../specs/0009-transactional-email/index.md) · code in `packages/email/`, `apps/worker/src/email/`, `apps/web/src/features/email/`, `packages/core/src/email/` · runbook [email-mailjet](../runbooks/email-mailjet.md)
@@ -34,7 +34,7 @@ spec [0009](../specs/0009-transactional-email/index.md) · code in `packages/ema
   - [x] Mailjet sending: the transport, per message errors, retry versus reject, last attempt, Sentry, env (AC-4, AC-5, AC-7)
   - [x] Events and retention: the move rule in core, `/api/email/events`, complaint alerts, the 90 day cleanup (AC-6, AC-8)
   - [x] Go live notes: the Mailjet runbook, secrets, owed live checks (AC-11)
-- [ ] Verify it: `/check verify transactional email`
+- [x] Verify it: `/check verify transactional email`
 - [ ] Test it: `/test transactional email`
 
 ### 10. School provisioning · in-progress · GA

@@ -30,7 +30,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 6 | [Design system & UI foundation](foundations.md) | Foundation | done |
 | 7 | [Sign in and sessions](access.md) | Slice 1 | done |
 | 8 | [Core loop: first case through the inbox](inbox.md) | Slice 1 | done |
-| 9 | [Transactional email](access.md) | Slice 2 | in-progress |
+| 9 | [Transactional email](access.md) | Slice 2 | done |
 | 10 | [School provisioning](access.md) | Slice 2 | in-progress |
 | 11 | [Teacher and office accounts](access.md) | Slice 2 | planned |
 | 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | planned |
@@ -75,7 +75,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 ## Epics
 
 - [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets. 7 done.
-- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 1 done, 2 in progress, 5 planned.
+- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 2 done, 1 in progress, 5 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup. 7 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 7 planned.
