@@ -32,7 +32,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 8 | [Core loop: first case through the inbox](inbox.md) | Slice 1 | done |
 | 9 | [Transactional email](access.md) | Slice 2 | done |
 | 10 | [School provisioning](access.md) | Slice 2 | done |
-| 11 | [Teacher and office accounts](access.md) | Slice 2 | in-progress |
+| 11 | [Teacher and office accounts](access.md) | Slice 2 | done |
 | 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | planned |
 | 13 | [Audit log](access.md) | Slice 2 | planned |
 | 14 | [One login across schools](access.md) | Slice 2 | planned |

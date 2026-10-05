@@ -53,10 +53,10 @@ spec [0008](../specs/0008-school-provisioning/index.md) · code in `apps/web/src
 - [x] Review it (fresh model): `/check review school provisioning`, approve with nits, see [the review](../reviews/2026-10-04-feat-provisioning-running-schools-2.md)
 - [x] Document it: `/document school provisioning`, see the [changelog](../../CHANGELOG.md)
 
-### 11. Teacher and office accounts · in-progress
+### 11. Teacher and office accounts · done
 The faglig leder adds, deactivates, and reactivates teachers, faglig medansvarlige and office staff (F-068, F-073), changes a person's role between those three, resends invitations, and sends a person a password reset email to their own address. Resetting two factor moved to #12.
 **Done when:** an invited teacher or office person can sign in and sees only what their role allows; a deactivated person can no longer sign in; people show by name, never by email or role code.
-spec [0010](../specs/0010-teacher-office-accounts/index.md)
+spec [0010](../specs/0010-teacher-office-accounts/index.md) · code in `apps/web/src/features/people/`, `apps/web/src/features/invite/`, `packages/core/src/tenancy/people.ts`, `packages/db/src/people-admin.ts`, `packages/db/migrations/0018_member_accounts.sql`, `packages/db/migrations/0019_member_invite_email.sql`, `packages/email/src/templates/member-invite.tsx`
 - [x] Design it (spec): `/architect teacher and office accounts`
 - [x] Build it: `/develop teacher and office accounts`
   - [x] Thin thread: core rules, migration 0018 (`member_event`, `member_app_guard`, the `member_invite` policy swap), `/s/<slug>/personer`, invite by copied link, the invite page naming the role (AC-1 to AC-5, AC-8, AC-13 to AC-15)
