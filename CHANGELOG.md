@@ -17,18 +17,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `accountInput(…)` and `accountHandler(…)` for server functions that run outside a school. The CI guard now accepts this pair as well as the school pair.
 - `PasswordInput` in `packages/ui`: a password field with a show and hide toggle.
 - New env: `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` for web, `EMAIL_TRANSPORT` (and `OUTBOX_DIR` in dev and test) for the worker. The worker refuses to start in production with `EMAIL_TRANSPORT=outbox`.
+- Real outgoing email through Mailjet (see spec 0009, #9). The worker sends each email as an HTML part and a plain text part, built with React Email from bokmål messages, with open and click tracking off and no reply address. A send gets up to 5 attempts: a network error, a timeout, a rate limit or a server error tries again, and any other refusal fails at once with a Sentry error.
+- `packages/email` with two templates, the password reset and the faglig leder invite. `pnpm email:preview` shows every template on port 3002, and `pnpm email:colors` copies the email colours from the UI tokens.
+- `email_delivery`, one row per email that follows it from queued to sent, delivered, bounced, complained or failed. It holds no address, subject or body, and the daily `auth_cleanup` deletes rows after 90 days.
+- `POST /api/email/events` takes Mailjet's delivery events behind basic auth and moves each row along. A spam complaint sends a Sentry warning. The route answers 404 when `MAILJET_WEBHOOK_SECRET` is unset.
+- `queueEmail(…)` in `packages/db` queues a typed email and its delivery row in one transaction, so later features need no email plumbing of their own.
+- A runbook for going live with Mailjet (domain records, the account and its DPA, the event callback, the live checks): [docs/runbooks/email-mailjet.md](docs/runbooks/email-mailjet.md).
+- New env: `EMAIL_TRANSPORT=mailjet` for the worker, which then needs `EMAIL_FROM`, `MAILJET_API_KEY` and `MAILJET_API_SECRET`, and `MAILJET_WEBHOOK_SECRET` for web. `pnpm secrets:coolify` sends them only when production uses `mailjet`.
 
 ### Changed
 - School pages live under `/s/<slug>/`, and the school layout opens the school through `withSchool` first: an unknown school shows the not found page, a paused school the paused notice, and a closed school the read only banner.
 - School server functions take the account from the session, and the menu follows your role in the open school instead of always showing the faglig leder's menu.
 - `/` has no page of its own any more: signed out goes to `/logg-inn`, signed in goes to your school, the picker or `/ingen-skole`.
 - `pnpm db:migrate`, and so the deploy, now installs or upgrades Graphile Worker's schema after the Drizzle migrations. This change adds migrations `0014_auth_sessions` and `0015_queue_send_email`.
+- Mailjet replaces the planned Amazon SES (spec 0001), so AWS never joins the stack. Production stays on `EMAIL_TRANSPORT=disabled` until the product domain exists, and a disabled send now ends its delivery row as failed.
+- Inviting the first faglig leder now sends the invite by email ("Send invitasjon på e-post"), with "Lag lenke i stedet" as the fallback. A waiting invite offers "Send på e-post igjen", "Kopier ny lenke" and "Trekk tilbake" in place of "Send ny lenke". The worker makes the link just before sending, so the raw token is still never stored, and the admin pages show what happened to the email ("E-post levert", "E-posten kom ikke fram" and so on).
+- Accepting an emailed invite marks the address as verified. Accepting a copied link does not.
+- The reset email now has a button with the link written out below it, and the outbox in dev and test writes a `.html` file beside each `.json`.
+- `send_email` jobs take only the new payload (`deliveryId`, `to`, `template`, `fields`). Migration `0017_transactional_email` adds `email_delivery` and `member_invite.delivery_id`.
 
 ### Security
 - Guessing is slowed down instead of locking accounts: at most 5 sign in attempts a minute per IP, then a limit per email and IP, and a limit per email from all IPs. A wrong password and an unknown email get the same answer. An attempt one IP already had refused does not count toward the limit for all IPs, so one machine cannot lock an email out for everyone (see [the review](docs/reviews/2026-10-03-claude-sync-sb35bj.md)).
 - Only four Better Auth endpoints answer (`sign-in/email`, `sign-out`, `request-password-reset`, `reset-password`); every other one gives 404, so there is no sign up from the web. The session token never reaches the browser.
 - A `token` value in a URL (the reset link) is scrubbed from every log line and from Sentry events and breadcrumbs.
 - A closed school stays closed on every path, not only through `withSchool`: the database refuses any insert into a school table and changes no row on an update or delete, for the app role and the platform role alike (restrictive policies on every school table, migration `0008`). The catalog guard fails CI when a school table lacks them (see spec 0002, #3).
+- The email events route checks its secret in constant time before reading the body, refuses a body over 256 KB, and changes a row only when the event's ids match it. Logs and Sentry events from sending and from the route carry delivery ids, templates and codes only, never an address.
+- The app role may only insert a delivery row in its first, queued state, and cannot read, change or delete one. Only the platform role reads and updates them.
 
 ### Fixed
 - A waiting faglig leder invite can no longer get stuck. A handover to an active teacher or deputy lead withdraws it in the same transaction, so the new leader can invite their own successor; when the leader who sent it has left, the platform can withdraw or relink it, or the successor can still accept it; and reactivating a former leader beside it answers `faglig_leder_invite_pending` (spec 0002, #3).
