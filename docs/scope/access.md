@@ -53,15 +53,24 @@ spec [0008](../specs/0008-school-provisioning/index.md) · code in `apps/web/src
 - [x] Review it (fresh model): `/check review school provisioning`, approve with nits, see [the review](../reviews/2026-10-04-feat-provisioning-running-schools-2.md)
 - [x] Document it: `/document school provisioning`, see the [changelog](../../CHANGELOG.md)
 
-### 11. Teacher and office accounts
-The faglig leder adds, deactivates, and reactivates teachers and office staff (F-068, F-073), resends invitations, and resets a person's password or two factor.
+### 11. Teacher and office accounts · in-progress
+The faglig leder adds, deactivates, and reactivates teachers, faglig medansvarlige and office staff (F-068, F-073), changes a person's role between those three, resends invitations, and sends a person a password reset email to their own address. Resetting two factor moved to #12.
 **Done when:** an invited teacher or office person can sign in and sees only what their role allows; a deactivated person can no longer sign in; people show by name, never by email or role code.
+spec [0010](../specs/0010-teacher-office-accounts/index.md)
+- [x] Design it (spec): `/architect teacher and office accounts`
 - [ ] Build it: `/develop teacher and office accounts`
+  - [ ] Thin thread: core rules, migration 0018 (`member_event`, `member_app_guard`, the `member_invite` policy swap), `/s/<slug>/personer`, invite by copied link, the invite page naming the role (AC-1 to AC-5, AC-8, AC-13 to AC-15)
+  - [ ] Invites by email: the `member_invite` template, email invite and resend, status words, the 50 a day limit (AC-5 to AC-7, AC-16)
+  - [ ] Running people: deactivate, reactivate, role change, the reset email and `email_verified` on reset, an event for every write (AC-9 to AC-13, AC-15)
+  - [ ] Prove it: Playwright and axe over the people page, its dialogs and the invite page (AC-1, AC-8, AC-17)
+- [ ] Verify it: `/check verify teacher and office accounts`
+- [ ] Test it: `/test teacher and office accounts`
 
 ### 12. Two factor, step up, and account settings · needs a decision · GA
 Two factor with an authenticator app and recovery codes (F-077), step up confirmation before sensitive actions (F-079), and changing your own password and email (F-076).
 **Done when:** a user can turn on two factor and recover access with a code; sensitive actions (role changes, resets, deletions) ask for a fresh confirmation; changing email confirms the new address first.
 **Carried in from #7 (spec 0006):** two factor is required for the system admin; changing password and email on `/konto` goes through new allowed endpoints with the breach check and their own `account_event` kinds; trusted devices skip the email throttle, which closes the last lockout path.
+**Carried in from #11 (spec 0010):** a faglig leder resets a person's two factor from the people page, behind step up; consider step up for deactivate and role change too.
 - [ ] Design it (spec): `/architect two factor, step up, and account settings`
 
 ### 13. Audit log · needs a decision · GA
