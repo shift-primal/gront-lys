@@ -18,6 +18,8 @@ export const buttonStyles = cva(
         secondary:
           'border-border-control bg-surface text-text enabled:hover:bg-nav-current-bg',
         ghost: 'bg-transparent text-text enabled:hover:bg-nav-current-bg',
+        // A ghost button that lines up with the menu links in the sidebar, full width and left aligned.
+        nav: 'w-full justify-start bg-transparent px-3 text-text enabled:hover:bg-nav-current-bg',
         danger:
           'bg-danger text-on-danger enabled:hover:bg-danger-hover enabled:active:bg-danger-hover',
       },
@@ -26,6 +28,9 @@ export const buttonStyles = cva(
         false: '',
       },
     },
+    compoundVariants: [
+      { variant: 'nav', iconOnly: true, class: 'justify-center px-0' },
+    ],
     defaultVariants: { variant: 'primary', iconOnly: false },
   },
 )

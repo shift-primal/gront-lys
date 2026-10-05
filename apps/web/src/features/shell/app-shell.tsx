@@ -79,11 +79,10 @@ export function AppShell({
   const collapseLabel = collapsed ? m.nav_expand() : m.nav_collapse()
   const collapseButton = (
     <Button
-      variant="ghost"
+      variant="nav"
       iconOnly={collapsed}
       aria-label={collapseLabel}
       onClick={toggleCollapsed}
-      className={cn('w-full', !collapsed && 'justify-start px-3')}
     >
       <Icon icon={PanelLeft} />
       {collapsed ? null : collapseLabel}

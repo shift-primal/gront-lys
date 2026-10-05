@@ -16,7 +16,7 @@ import { StatTile } from '@gront-lys/ui/stat-tile'
 import { Timeline } from '@gront-lys/ui/timeline'
 import { ToggleChip } from '@gront-lys/ui/toggle-chip'
 import { useRouteContext } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useState } from 'react'
 import { StatusBadge, statusWord } from '#/features/status/status-badge'
 import { Group } from './group'
 
@@ -77,8 +77,8 @@ export function ColoursGroup() {
           <li key={name} className="flex items-center gap-3">
             <span
               aria-hidden
-              className="size-10 shrink-0 rounded-control border border-border"
-              style={{ background: `var(--c-${name})` }}
+              className="size-10 shrink-0 rounded-control border border-border bg-(--swatch)"
+              style={{ '--swatch': `var(--c-${name})` } as CSSProperties}
             />
             <span className="flex min-w-0 flex-col text-sm">
               <code className="truncate">--c-{name}</code>
