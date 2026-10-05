@@ -20,7 +20,39 @@
     "shadcn/no-unknown-classes": "error",
     "shadcn/require-static-classes": "error",
     "shadcn/no-inline-styles": "error",
-    "shadcn/no-arbitrary-values": "error"
+    "shadcn/no-arbitrary-values": "error",
+    "shadcn/no-restyle": [
+      "error",
+      {
+        "contracts": [
+          {
+            "pattern": "^Card$",
+            "allow": ["layout", "gap-*", "max-w-*"]
+          },
+          {
+            "pattern": "^(Field|InlineStatus)$",
+            "allow": ["max-w-*"]
+          },
+          {
+            "pattern": "^Skeleton$",
+            "allow": ["h-*", "w-*", "size-*"]
+          },
+          {
+            "pattern": "^Button$",
+            "allow": [
+              "w-full",
+              "m-*",
+              "mx-*",
+              "my-*",
+              "mt-*",
+              "mb-*",
+              "ms-*",
+              "me-*"
+            ]
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
     {
