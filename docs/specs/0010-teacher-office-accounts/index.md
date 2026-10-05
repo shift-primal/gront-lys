@@ -1,7 +1,7 @@
 # 0010. Teacher and office accounts: a people page for the faglig leder, school invites on the leader invite machinery, and resets that only reach the person's own mailbox
 
 **Date**: 2026-10-05
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
