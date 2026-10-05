@@ -35,7 +35,7 @@ spec [0009](../specs/0009-transactional-email/index.md) · code in `packages/ema
   - [x] Events and retention: the move rule in core, `/api/email/events`, complaint alerts, the 90 day cleanup (AC-6, AC-8)
   - [x] Go live notes: the Mailjet runbook, secrets, owed live checks (AC-11)
 - [x] Verify it: `/check verify transactional email`
-- [ ] Test it: `/test transactional email`
+- [x] Test it: `/test transactional email`
 
 ### 10. School provisioning · in-progress · GA
 A small system admin area where you create a school and invite its first faglig leder. Keeps the system admin role fully apart from school roles.
@@ -48,8 +48,8 @@ spec [0008](../specs/0008-school-provisioning/index.md) · code in `apps/web/src
   - [x] The rest of the invite: existing account through sign in, resend, withdraw and re invite, old link cleanup, concurrency (AC-8, AC-9, AC-12, AC-13)
   - [x] Running schools: rename, agreement correction, pause, resume, close, admin landing and menu link, an event for every write (AC-6, AC-14, AC-15, AC-16)
   - [x] Prove it: Playwright and axe over every new page, the production runbook (AC-1, AC-11, AC-17)
-- [ ] Verify it: `/check verify school provisioning`
-- [ ] Test it: `/test school provisioning`
+- [x] Verify it: `/check verify school provisioning`
+- [x] Test it: `/test school provisioning`
 - [x] Review it (fresh model): `/check review school provisioning`, approve with nits, see [the review](../reviews/2026-10-04-feat-provisioning-running-schools-2.md)
 - [ ] Document it: `/document school provisioning`
 
