@@ -41,9 +41,13 @@ export const tablesWithoutRls: readonly string[] = [
 // deletes a row.
 export const appendOnlyLogTables: readonly string[] = ['account_event']
 
-// Global tables that carry a `school_id` by reference only, with no foreign key and no tenancy:
-// they are not school owned, so the school table recipe does not apply (spec 0008).
-export const globalTablesWithSchoolId: readonly string[] = ['platform_event']
+// Global tables that carry a `school_id` with no tenancy: they are not school owned, so the
+// school table recipe does not apply (spec 0008). `email_delivery` holds no school data, and
+// only the platform role reads it (spec 0009).
+export const globalTablesWithSchoolId: readonly string[] = [
+  'platform_event',
+  'email_delivery',
+]
 
 // Global logs only the platform role writes (spec 0008, AC-15): the app role holds nothing on
 // them, and the platform reads and inserts, never updates or deletes.

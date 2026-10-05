@@ -1,4 +1,8 @@
-import type { LeaderState, SchoolStatus } from '@gront-lys/core/tenancy'
+import type {
+  InviteEmail,
+  LeaderState,
+  SchoolStatus,
+} from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import type { BadgeTone } from '@gront-lys/ui/badge'
 
@@ -31,16 +35,19 @@ export function schoolStatusWord(status: SchoolStatus): {
 }
 
 // AC-4: "Aktiv" with the email, "Invitert" with the email and the expiry, or "Ingen faglig leder".
+// A waiting invite also says what happened to its email (spec 0009, AC-14).
 export function leaderWords(leader: LeaderState): {
   readonly label: string
   readonly email: string | undefined
   readonly detail: string | undefined
+  readonly emailStatus: string | undefined
 } {
   if (leader.kind === 'active') {
     return {
       label: m.admin_leader_active(),
       email: leader.email,
       detail: undefined,
+      emailStatus: undefined,
     }
   }
   if (leader.kind === 'invited') {
@@ -54,9 +61,41 @@ export function leaderWords(leader: LeaderState): {
           : expiry.kind === 'expired'
             ? m.admin_leader_expired()
             : undefined,
+      emailStatus: leader.inviteEmail
+        ? inviteEmailWords(leader.inviteEmail)
+        : undefined,
     }
   }
-  return { label: m.admin_leader_none(), email: undefined, detail: undefined }
+  return {
+    label: m.admin_leader_none(),
+    email: undefined,
+    detail: undefined,
+    emailStatus: undefined,
+  }
+}
+
+// Words only, never a provider code. `invite_superseded` never shows: by then the invite no
+// longer points at that delivery.
+export function inviteEmailWords(email: InviteEmail): string | undefined {
+  switch (email.status) {
+    case 'queued':
+      return m.admin_invite_email_queued()
+    case 'sent':
+      return m.admin_invite_email_sent()
+    case 'delivered':
+      return m.admin_invite_email_delivered()
+    case 'bounced':
+      return m.admin_invite_email_bounced()
+    case 'complained':
+      return m.admin_invite_email_complained()
+    case 'failed':
+      if (email.failReason === 'transport_disabled') {
+        return m.admin_invite_email_disabled()
+      }
+      return email.failReason === 'invite_superseded'
+        ? undefined
+        : m.admin_invite_email_failed()
+  }
 }
 
 const refusals: Readonly<Record<string, () => string>> = {

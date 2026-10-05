@@ -1,25 +1,33 @@
 import {
   type AuthEnv,
   authEnvSchema,
+  type EmailEventsEnv,
+  emailEventsEnvSchema,
   parseEnv,
   type ServerEnv,
   serverEnvSchema,
 } from '@gront-lys/config/env'
 import { createLogger, type Logger } from '@gront-lys/config/logger'
-import { createPlatformDb, createPooledDb, type Db } from '@gront-lys/db'
+import {
+  applyEvent,
+  createPlatformDb,
+  createPooledDb,
+  type Db,
+} from '@gront-lys/db'
 import * as Sentry from '@sentry/tanstackstart-react'
 import { getRequest } from '@tanstack/react-start/server'
 import type { AccountDeps, SignedIn } from '#/features/access/account-fn'
 import type { InviteDeps } from '#/features/access/invite-fn'
 import type { PlatformDeps } from '#/features/access/platform-fn'
 import type { SchoolDeps } from '#/features/access/school-fn'
+import type { EmailEventsDeps } from '#/features/email/events'
 import { type Auth, createAuth, requestFacts } from './auth'
 import { inviteThrottleKey } from './throttle-keys'
 
 // Server only: the web process's env, logger, pooled database and Better Auth, built once on
 // first use. Every server function and the `/api/auth/$` route reach them through here.
 export type ServerContext = {
-  readonly env: ServerEnv & AuthEnv
+  readonly env: ServerEnv & AuthEnv & EmailEventsEnv
   readonly logger: Logger
   readonly db: Db
   // The platform role (DATABASE_URL_PLATFORM): the admin area only (spec 0008).
@@ -31,13 +39,19 @@ export type ServerContext = {
   readonly account: AccountDeps
   readonly platform: PlatformDeps
   readonly invite: InviteDeps
+  // Mailjet's events, written on the platform role (spec 0009, AC-6).
+  readonly emailEvents: EmailEventsDeps
 }
 
 let built: ServerContext | undefined
 
 export function serverContext(): ServerContext {
   if (built) return built
-  const env = { ...parseEnv(serverEnvSchema), ...parseEnv(authEnvSchema) }
+  const env = {
+    ...parseEnv(serverEnvSchema),
+    ...parseEnv(authEnvSchema),
+    ...parseEnv(emailEventsEnvSchema),
+  }
   const logger = createLogger({ service: 'web', level: env.LOG_LEVEL })
   const { db } = createPooledDb(env.DATABASE_URL)
   const { db: platformDb } = createPlatformDb(env.DATABASE_URL_PLATFORM)
@@ -75,6 +89,15 @@ export function serverContext(): ServerContext {
       resolveSession,
       requestFacts: () => requestFacts(getRequest(), undefined),
       throttleKey: inviteThrottleKey(env.BETTER_AUTH_SECRET),
+    },
+    emailEvents: {
+      secret: env.MAILJET_WEBHOOK_SECRET,
+      apply: (input) => applyEvent(platformDb, input),
+      log: logger,
+      report: ({ level, message, tags }) => {
+        Sentry.captureMessage(message, { level, tags })
+      },
+      reportError: (error) => Sentry.captureException(error),
     },
   }
   return built

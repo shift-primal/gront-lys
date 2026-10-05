@@ -1,23 +1,37 @@
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
-  disabledTransport,
+  type EmailMessage,
+  type EmailTransport,
   outboxTransport,
   resolveOutboxDir,
 } from '../../src/email/transport.ts'
 
-const message = { to: 'ola@example.no', subject: 'Emne', text: 'Tekst' }
+function sender(transport: EmailTransport) {
+  if (transport.kind !== 'sending')
+    throw new Error('expected a sending transport')
+  return (message: EmailMessage) => transport.send(message)
+}
 
-describe('email transports (spec 0006, AC-15)', () => {
+const message = {
+  deliveryId: '0199f0a4-7c1e-7d3a-9b2f-2a4c6e8f0a1b',
+  template: 'password_reset',
+  to: 'ola@example.no',
+  subject: 'Emne',
+  text: 'Tekst',
+  html: '<p>Tekst</p>',
+} as const
+
+describe('email transports (spec 0009, AC-7)', () => {
   let dir: string | undefined
 
   afterEach(async () => {
     if (dir) await rm(dir, { recursive: true, force: true })
   })
 
-  it('outbox writes each email as one JSON file', async () => {
+  it('outbox writes each email as a JSON file and an HTML file with the same stem', async () => {
     dir = await mkdtemp(join(tmpdir(), 'outbox-'))
     let n = 0
     const outbox = outboxTransport({
@@ -25,25 +39,31 @@ describe('email transports (spec 0006, AC-15)', () => {
       now: () => new Date('2026-10-03T08:00:00Z'),
       id: () => `id-${++n}`,
     })
-    await outbox.send(message)
-    await outbox.send({ ...message, to: 'kari@example.no' })
+    const send = sender(outbox)
+    expect(await send(message)).toEqual({ kind: 'sent' })
+    await send({ ...message, to: 'kari@example.no' })
 
     const files = (await readdir(join(dir, 'nested'))).sort()
     expect(files).toEqual([
+      '2026-10-03T08-00-00.000Z-id-1.html',
       '2026-10-03T08-00-00.000Z-id-1.json',
+      '2026-10-03T08-00-00.000Z-id-2.html',
       '2026-10-03T08-00-00.000Z-id-2.json',
     ])
     expect(
-      JSON.parse(await readFile(join(dir, 'nested', files[0] ?? ''), 'utf8')),
+      JSON.parse(
+        await readFile(
+          join(dir, 'nested', '2026-10-03T08-00-00.000Z-id-1.json'),
+          'utf8',
+        ),
+      ),
     ).toEqual(message)
-  })
-
-  it('disabled sends nothing and logs one line with no address', async () => {
-    const info = vi.fn()
-    await disabledTransport({ info } as never).send(message)
-    expect(info).toHaveBeenCalledOnce()
-    expect(JSON.stringify(info.mock.calls)).not.toContain('@')
-    expect(info.mock.calls[0]?.[1]).toBe('email transport disabled')
+    expect(
+      await readFile(
+        join(dir, 'nested', '2026-10-03T08-00-00.000Z-id-1.html'),
+        'utf8',
+      ),
+    ).toBe(message.html)
   })
 
   it('reads a relative outbox dir from the repo root', () => {

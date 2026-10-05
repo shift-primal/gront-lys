@@ -8,7 +8,7 @@ Shared setup every process uses: the env schema, the logger, the Sentry privacy 
 
 | File | Owns |
 |---|---|
-| `src/env.ts` | `serverEnvSchema` (Zod), `authEnvSchema` (web), `emailEnvSchema` (worker; refuses `outbox` in production), and `parseEnv`, which throws `EnvError` listing every bad var |
+| `src/env.ts` | `serverEnvSchema` (Zod), `authEnvSchema` (web), `emailEnvSchema` (worker; one shape per `EMAIL_TRANSPORT`: `outbox`, `disabled`, or `mailjet` with `EMAIL_FROM` and the API pair; refuses `outbox` in production), `emailEventsEnvSchema` (web; `MAILJET_WEBHOOK_SECRET`, 32 characters or more, or unset), and `parseEnv`, which throws `EnvError` listing every bad var |
 | `src/logger.ts` | `createLogger`: pino JSON to stdout, redacts bodies, cookies, auth headers, passwords, tokens, and scrubs `token` query values from every field |
 | `src/sentry.ts` | `sentryDataCollection`: stack traces only, no personal data; `scrubSentry` for `beforeSend` and `beforeBreadcrumb` |
 | `src/scrub.ts` | `scrubTokens`, `scrubDeep`: replace a `token` query value (a reset link) and an invite link's `#t=` fragment with `[redacted]` |

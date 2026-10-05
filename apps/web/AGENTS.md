@@ -2,7 +2,7 @@
 
 ## Overview
 
-The TanStack Start app: routes, server functions, public pages, and the plain server routes (`/api/health` and `/api/auth/*` now; `/api/events` SSE and webhooks later). Built to a Nitro node server in `.output/` and shipped as the `web` Docker image.
+The TanStack Start app: routes, server functions, public pages, and the plain server routes (`/api/health`, `/api/auth/*` and Mailjet's `/api/email/events` now; `/api/events` SSE later). Built to a Nitro node server in `.output/` and shipped as the `web` Docker image.
 
 ## Stack
 
@@ -20,9 +20,10 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/features/access/platform-fn.ts` | `platformInput` and `platformHandler`: the pair for admin server functions (checks `system_admin`, runs on the platform role, `not_found` for everyone else) ([spec 0008](../../docs/specs/0008-school-provisioning/index.md)) |
 | `src/features/access/invite-fn.ts` | `inviteInput` and `inviteHandler`: the pair for the invite page only (looks the link up by its token hash, shares one IP throttle) |
 | `src/features/admin/` | `/admin`, `/admin/skoler/ny` and `/admin/skoler/$schoolId`: the school list, creating a school, renaming it, the data processing agreement, the leader invite with resend and withdraw, and pause, resume and close (`school-running.tsx`); `words.ts` and `form-words.ts` turn core's states and refusals into Paraglide words |
-| `src/features/invite/` | `/invitasjon`: reads the link, then sets a password and signs in, or accepts with "Godta" when signed in as the invited account (`actions.ts`, `server.ts`); `token.ts` hashes the token on the server, `token-pattern.ts` is the shape check the browser may import, `stored-token.ts` keeps it in `sessionStorage` |
+| `src/features/invite/` | `/invitasjon`: reads the link, then sets a password and signs in, or accepts with "Godta" when signed in as the invited account (`actions.ts`, `server.ts`); `token.ts` checks a token's shape on the server (making and hashing tokens lives in `@gront-lys/db`, shared with the worker), `token-pattern.ts` is the shape check the browser may import, `stored-token.ts` keeps it in `sessionStorage` |
 | `src/features/auth/` | Sign in, forgot and reset pages; `auth.ts` (Better Auth config, the email throttle, hooks, account events), `server.ts` (`serverContext()`: env, logger, db, Better Auth, built on first use), `guard.ts` (`requireAccount`, `landingHref`), `breach.ts` (Pwned Passwords check) |
 | `src/routes/api/auth/$.ts` | `/api/auth/*`: only the four allowed Better Auth endpoints get through, every other path is 404 |
+| `src/features/email/`, `src/routes/api/email/events.ts` | `POST /api/email/events`: Mailjet's event callback (basic auth `mailjet:<MAILJET_WEBHOOK_SECRET>`, 404 when the secret is unset), applied through core's move rule on the platform role; logs ids, kinds and codes only ([spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
 | `src/features/account/` | `/konto` (sessions), `/velg-skole`, `/ingen-skole`, `accountLanding` (where sign in lands; `/admin` for a system admin with no school), and `system-admin.ts` (`amISystemAdmin`, kept out of `features/admin` so the shell bundle carries no admin code) |
 | `src/features/school/` | `openSchool` for the `/s/$schoolSlug` layout and the paused notice; the school index redirects to `innboks` until Oversikt (#29) arrives |
 | `src/features/inbox/` | `/s/$schoolSlug/innboks` and the nav count (`myInbox`, `myInboxCount`); `words.ts` turns core's groups, badges and reasons into Paraglide words ([spec 0007](../../docs/specs/0007-core-loop-inbox/index.md)) |

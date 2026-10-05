@@ -147,6 +147,13 @@ type InviteValues = {
 
 const emptyInvite: InviteValues = { givenName: '', familyName: '', email: '' }
 
+type Delivery = 'email' | 'link'
+
+// What the last invite or resend answered: a link to copy once, or where the email was queued.
+type Sent =
+  | { readonly kind: 'link'; readonly link: string }
+  | { readonly kind: 'emailed'; readonly email: string }
+
 function LeaderSection({ school }: { readonly school: AdminSchool }) {
   const router = useRouter()
   const headingId = useId()
@@ -155,9 +162,9 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
     Partial<Record<keyof InviteValues, string>>
   >({})
   const [failure, setFailure] = useState<string | undefined>()
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<Delivery | undefined>()
   // The raw link lives only in this state: shown once, never stored (AC-8).
-  const [link, setLink] = useState<string | undefined>()
+  const [sent, setSent] = useState<Sent | undefined>()
   const [keptOldName, setKeptOldName] = useState(false)
   const canInvite = school.leader.kind === 'none' && school.status !== 'closed'
   const waiting =
@@ -165,8 +172,8 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
       ? school.leader
       : undefined
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
+  // Email is the main way (spec 0009, AC-12); "Lag lenke i stedet" makes a link to copy.
+  async function invite(delivery: Delivery) {
     setFailure(undefined)
     const shape = inviteLeaderForm.shape
     const found = {
@@ -176,23 +183,24 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
     }
     setErrors(found)
     if (Object.values(found).some(Boolean)) return
-    setBusy(true)
+    setBusy(delivery)
     try {
       const answer = await inviteLeader({
-        data: { ...values, schoolId: school.id },
+        data: { ...values, schoolId: school.id, delivery },
       })
       if (!answer.ok) {
         setFailure(refusalText(answer.error))
         return
       }
       setValues(emptyInvite)
-      setLink(answer.value.link)
-      setKeptOldName(answer.value.keptOldName)
+      const { keptOldName: kept, ...shown } = answer.value
+      setSent(shown)
+      setKeptOldName(kept)
       await router.invalidate()
     } catch {
       setFailure(m.admin_failed())
     } finally {
-      setBusy(false)
+      setBusy(undefined)
     }
   }
 
@@ -207,14 +215,19 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
           {m.leader_kept_old_name()}
         </InlineStatus>
       ) : null}
-      {link ? <OnceLink link={link} /> : null}
+      {sent?.kind === 'link' ? <OnceLink link={sent.link} /> : null}
+      {sent?.kind === 'emailed' ? (
+        <InlineStatus tone="ok" className="max-w-text">
+          {m.leader_queued({ email: sent.email })}
+        </InlineStatus>
+      ) : null}
       {waiting ? (
         <WaitingInvite
           schoolId={school.id}
           memberId={waiting.memberId}
-          onLink={(next) => {
+          onSent={(next) => {
             setKeptOldName(false)
-            setLink(next)
+            setSent(next)
           }}
         />
       ) : null}
@@ -224,7 +237,10 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
             method="post"
             noValidate
             className="flex flex-col gap-5"
-            onSubmit={(event) => void submit(event)}
+            onSubmit={(event) => {
+              event.preventDefault()
+              void invite('email')
+            }}
           >
             <p className="text-text-muted">{m.leader_invite_lead()}</p>
             <Field
@@ -273,9 +289,21 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
               {m.leader_approval_notice()}
             </InlineStatus>
             <InlineStatus tone="danger">{failure}</InlineStatus>
-            <div>
-              <Button type="submit" disabled={busy}>
-                {busy ? m.leader_invite_busy() : m.leader_invite_submit()}
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" disabled={busy !== undefined}>
+                {busy === 'email'
+                  ? m.leader_invite_email_busy()
+                  : m.leader_invite_email_submit()}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy !== undefined}
+                onClick={() => void invite('link')}
+              >
+                {busy === 'link'
+                  ? m.leader_invite_busy()
+                  : m.leader_invite_link_submit()}
               </Button>
             </div>
           </form>
@@ -285,35 +313,38 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
   )
 }
 
-// "Send ny lenke" and "Trekk tilbake" on a waiting invite (AC-9). A new link replaces the one on
-// screen; withdrawing asks first, then drops any link still shown.
+// "Send på e-post igjen", "Kopier ny lenke" and "Trekk tilbake" on a waiting invite (spec 0008,
+// AC-9; spec 0009, AC-12). Each replaces what is on screen; withdrawing asks first, then drops
+// any link still shown.
 function WaitingInvite({
   schoolId,
   memberId,
-  onLink,
+  onSent,
 }: {
   readonly schoolId: string
   readonly memberId: string
-  readonly onLink: (link: string | undefined) => void
+  readonly onSent: (sent: Sent | undefined) => void
 }) {
   const router = useRouter()
-  const [busy, setBusy] = useState<'resend' | 'withdraw' | undefined>()
+  const [busy, setBusy] = useState<Delivery | 'withdraw' | undefined>()
   const [confirming, setConfirming] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
 
   const refused = (error: string) =>
     error === 'not_found' ? m.leader_error_gone() : refusalText(error)
 
-  async function resend() {
-    setBusy('resend')
+  async function resend(delivery: Delivery) {
+    setBusy(delivery)
     setFailure(undefined)
     try {
-      const answer = await resendLeaderInvite({ data: { schoolId, memberId } })
+      const answer = await resendLeaderInvite({
+        data: { schoolId, memberId, delivery },
+      })
       if (!answer.ok) {
         setFailure(refused(answer.error))
         return
       }
-      onLink(answer.value.link)
+      onSent(answer.value)
       await router.invalidate()
     } catch {
       setFailure(m.admin_failed())
@@ -334,7 +365,7 @@ function WaitingInvite({
         setFailure(refused(answer.error))
         return
       }
-      onLink(undefined)
+      onSent(undefined)
       toast({ title: m.leader_withdrawn() })
       await router.invalidate()
     } catch {
@@ -348,8 +379,22 @@ function WaitingInvite({
     <div className="flex flex-col gap-3">
       <InlineStatus tone="danger">{failure}</InlineStatus>
       <div className="flex flex-wrap gap-3">
-        <Button disabled={busy !== undefined} onClick={() => void resend()}>
-          {busy === 'resend' ? m.leader_resend_busy() : m.leader_resend()}
+        <Button
+          disabled={busy !== undefined}
+          onClick={() => void resend('email')}
+        >
+          {busy === 'email'
+            ? m.leader_resend_email_busy()
+            : m.leader_resend_email()}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy !== undefined}
+          onClick={() => void resend('link')}
+        >
+          {busy === 'link'
+            ? m.leader_resend_link_busy()
+            : m.leader_resend_link()}
         </Button>
         <Button
           variant="secondary"

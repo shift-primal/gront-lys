@@ -57,6 +57,8 @@ pnpm secrets:coolify   # syncs both apps from Secrets Manager and redeploys them
 
 `coolify context add` takes the token as an argument, so it shows in `ps` for that one call, the same trade off `db:rotate` makes with `bws` (each new string is an argument for one call). Fine on a machine only you use; run both somewhere else only if nobody else is logged in.
 
+The sync sends each app only the keys it reads (the lists are at the top of `scripts/coolify-env.sh`); the Mailjet keys join once email goes live ([Mailjet runbook](email-mailjet.md)).
+
 A missing or wrong value stops the app at boot with `Invalid environment:` in its log. The two app role passwords come from [the database roles runbook](database-roles.md).
 
 ## 5. GitHub Actions secrets

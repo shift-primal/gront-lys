@@ -4,6 +4,7 @@ import {
   cleanupAuth,
   type Db,
   deleteFailedEmailJobs,
+  deleteOldDeliveries,
   type Queryable,
 } from '@gront-lys/db'
 import type { Task } from 'graphile-worker'
@@ -16,6 +17,9 @@ export type CheckIn = (status: 'in_progress' | 'ok' | 'error') => void
 
 // A failed reset email keeps the address and a live link; it goes after a week.
 export const failedEmailKeepDays = 7
+
+// An `email_delivery` row holds no address, so the delivery log is kept 90 days (spec 0009, AC-8).
+export const deliveryKeepDays = 90
 
 // `auth_cleanup` (AC-12): one log line with the counts, and a Sentry Crons check in, which is
 // the record of its last successful run. `now` is taken once, at job start.
@@ -30,7 +34,10 @@ export function authCleanupTask(deps: {
 }): Task {
   return async () => {
     deps.checkIn('in_progress')
-    let counts: AuthCleanupCounts & { readonly failedEmailsDeleted: number }
+    let counts: AuthCleanupCounts & {
+      readonly failedEmailsDeleted: number
+      readonly deliveriesDeleted: number
+    }
     try {
       const now = (deps.now ?? (() => new Date()))()
       const cleaned = await cleanupAuth({
@@ -42,7 +49,11 @@ export function authCleanupTask(deps: {
         now,
         keepDays: failedEmailKeepDays,
       })
-      counts = { ...cleaned, failedEmailsDeleted }
+      const deliveriesDeleted = await deleteOldDeliveries(deps.platform, {
+        now,
+        keepDays: deliveryKeepDays,
+      })
+      counts = { ...cleaned, failedEmailsDeleted, deliveriesDeleted }
     } catch (error) {
       deps.checkIn('error')
       throw error

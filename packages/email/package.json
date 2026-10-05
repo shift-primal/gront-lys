@@ -1,0 +1,28 @@
+{
+  "name": "@gront-lys/email",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "colors": "node scripts/colors.ts",
+    "preview": "email dev --dir src/templates --port 3002"
+  },
+  "dependencies": {
+    "@gront-lys/i18n": "workspace:*",
+    "@react-email/render": "2.1.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-email": "6.11.0"
+  },
+  "devDependencies": {
+    "@gront-lys/config": "workspace:*",
+    "@gront-lys/ui": "workspace:*",
+    "@react-email/ui": "6.11.0",
+    "@types/node": "24.13.6",
+    "@types/react": "19.3.0",
+    "typescript": "6.0.3"
+  }
+}

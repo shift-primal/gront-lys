@@ -1,46 +1,71 @@
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import type { Logger } from '@gront-lys/config/logger'
+import type { EmailTemplate } from '@gront-lys/core/email'
 
 export type EmailMessage = {
+  readonly deliveryId: string
+  readonly template: EmailTemplate
   readonly to: string
   readonly subject: string
   readonly text: string
+  readonly html: string
 }
 
-// The port `send_email` writes through (spec 0006, AC-15). #9 adds `ses` for production.
-export type EmailTransport = {
-  readonly send: (message: EmailMessage) => Promise<void>
+// What a transport did with one message. `send_email` writes the row from it; a transport never
+// touches the database (spec 0009).
+export type SendResult = {
+  readonly kind: 'sent'
+  readonly providerMessageId?: string
 }
 
-// Dev and test: one JSON file per email under OUTBOX_DIR, which the reset e2e reads.
+// The port `send_email` writes through: the outbox in dev and test, then Mailjet. `disabled`
+// (PR previews, and production until the product domain exists) has nothing to send with, so
+// the task ends the row without rendering, and without making an invite token (AC-7, AC-13).
+export type EmailTransport =
+  | { readonly kind: 'disabled' }
+  | {
+      readonly kind: 'sending'
+      readonly send: (message: EmailMessage) => Promise<SendResult>
+    }
+
+export const disabledTransport: EmailTransport = { kind: 'disabled' }
+
+// A send that may pass on a later attempt (AC-5): no answer, a 429 or a 5xx. Graphile retries.
+// Messages carry codes only, never an address: Graphile keeps the last error in its table.
+export class RetryableSendError extends Error {
+  override name = 'RetryableSendError'
+  constructor(readonly code: string) {
+    super(`email send failed, will retry: ${code}`)
+  }
+}
+
+// The provider refused this message for good (AC-5): the row ends `provider_rejected`.
+export class RejectedSendError extends Error {
+  override name = 'RejectedSendError'
+  constructor(readonly codes: readonly string[]) {
+    super(`email refused by the provider: ${codes.join(',')}`)
+  }
+}
+
+// Dev and test (AC-7): one `.json` file per email under OUTBOX_DIR, which the e2e reads, and a
+// `.html` file with the same name stem beside it to open in a browser.
 export function outboxTransport(input: {
   readonly dir: string
   readonly now: () => Date
   readonly id: () => string
 }): EmailTransport {
   return {
+    kind: 'sending',
     async send(message) {
       await mkdir(input.dir, { recursive: true })
       const stamp = input.now().toISOString().replaceAll(':', '-')
-      await writeFile(
-        join(input.dir, `${stamp}-${input.id()}.json`),
-        `${JSON.stringify(message, null, 2)}\n`,
-        { flag: 'wx' },
-      )
-    },
-  }
-}
-
-// Production until #9: nothing is sent, one line says so (no address), and the job completes.
-export function disabledTransport(log: Pick<Logger, 'info'>): EmailTransport {
-  return {
-    async send() {
-      log.info(
-        { event: 'email_transport_disabled' },
-        'email transport disabled',
-      )
+      const stem = join(input.dir, `${stamp}-${input.id()}`)
+      await writeFile(`${stem}.html`, message.html, { flag: 'wx' })
+      await writeFile(`${stem}.json`, `${JSON.stringify(message, null, 2)}\n`, {
+        flag: 'wx',
+      })
+      return { kind: 'sent' }
     },
   }
 }

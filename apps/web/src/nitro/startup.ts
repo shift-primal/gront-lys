@@ -1,5 +1,6 @@
 import {
   authEnvSchema,
+  emailEventsEnvSchema,
   parseEnv,
   type ServerEnv,
   serverEnvSchema,
@@ -37,6 +38,8 @@ export default definePlugin((nitroApp) => {
   const env = parseEnv(serverEnvSchema)
   // Sign in reads these on first use; checking them here stops a bad deploy at boot (spec 0006).
   parseEnv(authEnvSchema)
+  // A webhook secret that is set but too short stops the deploy too (spec 0009, AC-7).
+  parseEnv(emailEventsEnvSchema)
 
   if (env.SENTRY_DSN) {
     Sentry.init({

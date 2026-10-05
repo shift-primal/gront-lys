@@ -1,4 +1,5 @@
 import type { PlatformAction } from '@gront-lys/core/platform'
+import { inviteTokenHash } from '@gront-lys/db'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   connectTestDbs,
@@ -24,7 +25,6 @@ import {
   setSchoolStatusAction,
   withdrawLeaderInviteAction,
 } from '../../../src/features/admin/actions.ts'
-import { inviteTokenHash } from '../../../src/features/invite/token.ts'
 
 // Spec 0008, AC-4 to AC-9, AC-14, AC-15: the admin bodies, driven through the platform pair as a system admin.
 describe.skipIf(!testEnv)('the admin actions', () => {
@@ -137,6 +137,7 @@ describe.skipIf(!testEnv)('the admin actions', () => {
       givenName: 'Kari',
       familyName: 'Nordmann',
       email: `kari-${crypto.randomUUID().slice(0, 8)}@example.no`,
+      delivery: 'link' as const,
     }
     const deps = {
       baseURL: 'https://app.example.no',
@@ -174,6 +175,7 @@ describe.skipIf(!testEnv)('the admin actions', () => {
     expect(invited).toEqual({
       ok: true,
       value: {
+        kind: 'link',
         link: `https://app.example.no/invitasjon#t=${'x'.repeat(43)}`,
         keptOldName: false,
       },
@@ -207,6 +209,7 @@ describe.skipIf(!testEnv)('the admin actions', () => {
       givenName: 'Kari',
       familyName: 'Nordmann',
       email,
+      delivery: 'link' as const,
     }
     const tokens = ['a', 'b', 'c'].map((c) => c.repeat(43))
     const withToken = (token: string) => ({
@@ -234,12 +237,15 @@ describe.skipIf(!testEnv)('the admin actions', () => {
 
     const resent = await run(
       'leader.resend',
-      { schoolId: school.id, memberId },
+      { schoolId: school.id, memberId, delivery: 'link' as const },
       (ctx) => resendLeaderInviteAction(ctx, withToken(tokens[1] ?? '')),
     )
     expect(resent).toEqual({
       ok: true,
-      value: { link: `https://app.example.no/invitasjon#t=${tokens[1]}` },
+      value: {
+        kind: 'link',
+        link: `https://app.example.no/invitasjon#t=${tokens[1]}`,
+      },
     })
     const hash = async () =>
       (
@@ -274,6 +280,7 @@ describe.skipIf(!testEnv)('the admin actions', () => {
     expect(again).toEqual({
       ok: true,
       value: {
+        kind: 'link',
         link: `https://app.example.no/invitasjon#t=${tokens[2]}`,
         keptOldName: true,
       },
@@ -348,7 +355,13 @@ describe.skipIf(!testEnv)('the admin actions', () => {
     expect(
       await run(
         'leader.invite',
-        { schoolId, givenName: 'Kari', familyName: 'Nordmann', email },
+        {
+          schoolId,
+          givenName: 'Kari',
+          familyName: 'Nordmann',
+          email,
+          delivery: 'link' as const,
+        },
         (ctx) => inviteLeaderAction(ctx, deps),
       ),
     ).toMatchObject({ ok: true })
@@ -361,8 +374,10 @@ describe.skipIf(!testEnv)('the admin actions', () => {
     for (const u of users) fx.adopt(u.id)
     const pair = { schoolId, memberId: leader.memberId }
     expect(
-      await run('leader.resend', pair, (ctx) =>
-        resendLeaderInviteAction(ctx, deps),
+      await run(
+        'leader.resend',
+        { ...pair, delivery: 'link' as const },
+        (ctx) => resendLeaderInviteAction(ctx, deps),
       ),
     ).toMatchObject({ ok: true })
     expect(

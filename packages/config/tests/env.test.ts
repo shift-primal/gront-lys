@@ -3,6 +3,7 @@ import {
   authEnvSchema,
   EnvError,
   emailEnvSchema,
+  emailEventsEnvSchema,
   parseEnv,
   serverEnvSchema,
 } from '../src/env.ts'
@@ -182,11 +183,46 @@ describe('authEnvSchema (spec 0006)', () => {
   })
 })
 
-describe('emailEnvSchema (spec 0006, AC-15)', () => {
+describe('emailEnvSchema (spec 0006, AC-15; spec 0009, AC-7)', () => {
   it('defaults OUTBOX_DIR to .outbox', () => {
+    expect(parseEnv(emailEnvSchema, { EMAIL_TRANSPORT: 'outbox' })).toEqual({
+      EMAIL_TRANSPORT: 'outbox',
+      OUTBOX_DIR: '.outbox',
+    })
+  })
+
+  it('refuses mailjet without a sender and the API pair', () => {
+    expect(() =>
+      parseEnv(emailEnvSchema, { EMAIL_TRANSPORT: 'mailjet' }),
+    ).toThrow(/EMAIL_FROM[\s\S]*MAILJET_API_KEY[\s\S]*MAILJET_API_SECRET/)
+    expect(() =>
+      parseEnv(emailEnvSchema, {
+        EMAIL_TRANSPORT: 'mailjet',
+        EMAIL_FROM: 'ikke-svar@example.no',
+        MAILJET_API_KEY: 'k',
+        MAILJET_API_SECRET: 's',
+      }),
+    ).toThrow(/EMAIL_FROM: must look like/)
+  })
+
+  it('reads the sender as a name and an address for mailjet', () => {
     expect(
-      parseEnv(emailEnvSchema, { EMAIL_TRANSPORT: 'outbox' }).OUTBOX_DIR,
-    ).toBe('.outbox')
+      parseEnv(emailEnvSchema, {
+        NODE_ENV: 'production',
+        EMAIL_TRANSPORT: 'mailjet',
+        EMAIL_FROM: 'Grønt Lys <ikke-svar@example.no>',
+        MAILJET_API_KEY: 'k',
+        MAILJET_API_SECRET: 's',
+      }),
+    ).toMatchObject({
+      EMAIL_FROM: { name: 'Grønt Lys', email: 'ikke-svar@example.no' },
+    })
+  })
+
+  it('refuses a transport it does not know', () => {
+    expect(() => parseEnv(emailEnvSchema, { EMAIL_TRANSPORT: 'ses' })).toThrow(
+      /EMAIL_TRANSPORT/,
+    )
   })
 
   it('refuses outbox in production and accepts disabled there', () => {
@@ -202,5 +238,28 @@ describe('emailEnvSchema (spec 0006, AC-15)', () => {
         EMAIL_TRANSPORT: 'disabled',
       }).EMAIL_TRANSPORT,
     ).toBe('disabled')
+  })
+})
+
+describe('emailEventsEnvSchema (spec 0009, AC-7)', () => {
+  it('leaves the secret unset when it is missing or empty, so the route answers 404', () => {
+    expect(parseEnv(emailEventsEnvSchema, {}).MAILJET_WEBHOOK_SECRET).toBe(
+      undefined,
+    )
+    expect(
+      parseEnv(emailEventsEnvSchema, { MAILJET_WEBHOOK_SECRET: '' })
+        .MAILJET_WEBHOOK_SECRET,
+    ).toBe(undefined)
+  })
+
+  it('refuses a secret shorter than 32 characters', () => {
+    expect(() =>
+      parseEnv(emailEventsEnvSchema, { MAILJET_WEBHOOK_SECRET: 'short' }),
+    ).toThrow(/MAILJET_WEBHOOK_SECRET/)
+    const secret = 'x'.repeat(32)
+    expect(
+      parseEnv(emailEventsEnvSchema, { MAILJET_WEBHOOK_SECRET: secret })
+        .MAILJET_WEBHOOK_SECRET,
+    ).toBe(secret)
   })
 })

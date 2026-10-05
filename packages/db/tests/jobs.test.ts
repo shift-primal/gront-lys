@@ -3,36 +3,47 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it, vi } from 'vitest'
 import type { Db } from '../src/client.ts'
 import {
-  queueSendEmail,
+  queueEmail,
   type SendEmailPayload,
   sendEmailPayloadSchema,
 } from '../src/jobs.ts'
 
 const payload: SendEmailPayload = {
+  deliveryId: '0199f0a4-7c1e-7d3a-9b2f-2a4c6e8f0a1b',
   to: 'ola@example.no',
   template: 'password_reset',
-  link: 'https://grontlys.example.no/tilbakestill-passord?token=abc',
+  fields: {
+    link: 'https://grontlys.example.no/tilbakestill-passord?token=abc',
+  },
 }
 
+// A db whose transaction hands its callback a tx that records the row insert and the queue call.
 function fakeDb() {
+  const values = vi.fn(async (_row: Record<string, unknown>) => {})
+  const insert = vi.fn(() => ({ values }))
   const execute = vi.fn(async (_query: SQL) => ({ rows: [] }))
-  return { db: { execute } as unknown as Db, execute }
+  const transaction = vi.fn(async (fn: (tx: unknown) => Promise<void>) =>
+    fn({ insert, execute }),
+  )
+  return { db: { transaction } as unknown as Db, transaction, values, execute }
 }
 
-// The SQL text and the bound values of the one statement the fake db received.
+// The SQL text and the bound values of the one statement the fake tx received.
 function sentQuery(execute: ReturnType<typeof fakeDb>['execute']) {
   const [query] = execute.mock.calls[0] ?? []
   if (!query) throw new Error('expected one statement')
   return new PgDialect().sqlToQuery(query)
 }
 
-describe('sendEmailPayloadSchema (spec 0006, AC-7, AC-15)', () => {
-  it('accepts an address, the reset template and an http or https link', () => {
+describe('sendEmailPayloadSchema (spec 0009, AC-1, AC-3)', () => {
+  it('accepts a delivery id, an address, the reset template and an http or https link', () => {
     expect(sendEmailPayloadSchema.parse(payload)).toEqual(payload)
     expect(
       sendEmailPayloadSchema.safeParse({
         ...payload,
-        link: 'http://localhost:3000/tilbakestill-passord?token=abc',
+        fields: {
+          link: 'http://localhost:3000/tilbakestill-passord?token=abc',
+        },
       }).success,
     ).toBe(true)
   })
@@ -44,57 +55,77 @@ describe('sendEmailPayloadSchema (spec 0006, AC-7, AC-15)', () => {
       'not a link',
     ]) {
       expect(
-        sendEmailPayloadSchema.safeParse({ ...payload, link }).success,
+        sendEmailPayloadSchema.safeParse({ ...payload, fields: { link } })
+          .success,
       ).toBe(false)
     }
   })
 
-  it('refuses a bad address and an unknown template', () => {
+  it('refuses a field the template does not name, so no free text rides along', () => {
     expect(
-      sendEmailPayloadSchema.safeParse({ ...payload, to: 'ola' }).success,
+      sendEmailPayloadSchema.safeParse({
+        ...payload,
+        fields: { ...payload.fields, note: 'Eleven har epilepsi' },
+      }).success,
     ).toBe(false)
-    expect(
-      sendEmailPayloadSchema.safeParse({ ...payload, template: 'welcome' })
-        .success,
-    ).toBe(false)
+  })
+
+  it('refuses a bad address, a bad delivery id, the old shape and an unknown template', () => {
+    for (const bad of [
+      { ...payload, to: 'ola' },
+      { ...payload, deliveryId: 'abc' },
+      { ...payload, template: 'welcome' },
+      { to: payload.to, template: 'password_reset', link: payload.fields.link },
+    ]) {
+      expect(sendEmailPayloadSchema.safeParse(bad).success).toBe(false)
+    }
   })
 })
 
-describe('queueSendEmail', () => {
-  it('queues through app_queue_send_email, the one job the app role may add', async () => {
-    const { db, execute } = fakeDb()
+describe('queueEmail (AC-1)', () => {
+  it('inserts the first state row, then queues through app_queue_send_email, in one transaction', async () => {
+    const { db, transaction, values, execute } = fakeDb()
 
-    await queueSendEmail(db, payload)
+    await queueEmail(db, { ...payload, userId: 'u-1' })
 
+    expect(transaction).toHaveBeenCalledOnce()
+    expect(values).toHaveBeenCalledWith({
+      id: payload.deliveryId,
+      template: 'password_reset',
+      userId: 'u-1',
+      schoolId: null,
+    })
     expect(execute).toHaveBeenCalledOnce()
     const { sql, params } = sentQuery(execute)
     expect(sql).toMatch(/^select app_queue_send_email\(\$1::json\)$/)
     expect(JSON.parse(String(params[0]))).toEqual(payload)
   })
 
-  it('sends only the address, the template and the link, whatever else the caller passes', async () => {
+  it('puts only the delivery id, the address, the template and its fields in the job', async () => {
     const { db, execute } = fakeDb()
 
-    await queueSendEmail(db, {
+    await queueEmail(db, {
       ...payload,
+      userId: 'u-1',
+      schoolId: 's-1',
       name: 'Ola Nordmann',
-      school: 'Trafikkskole Sør',
     } as SendEmailPayload)
 
     const { params } = sentQuery(execute)
     expect(Object.keys(JSON.parse(String(params[0]))).sort()).toEqual([
-      'link',
+      'deliveryId',
+      'fields',
       'template',
       'to',
     ])
   })
 
   it('throws on a bad payload and never reaches the database', async () => {
-    const { db, execute } = fakeDb()
+    const { db, transaction } = fakeDb()
 
     await expect(
-      queueSendEmail(db, { ...payload, link: 'javascript:alert(1)' }),
+      queueEmail(db, { ...payload, fields: { link: 'javascript:alert(1)' } }),
     ).rejects.toThrow()
-    expect(execute).not.toHaveBeenCalled()
+    expect(transaction).not.toHaveBeenCalled()
   })
 })

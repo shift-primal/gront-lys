@@ -6,11 +6,12 @@ import {
   type Db,
   findInviteByToken,
   type InviteLookup,
+  inviteTokenHash,
   type Tx,
   withInvite,
 } from '@gront-lys/db'
 import type { z } from 'zod'
-import { inviteTokenHash, inviteTokenSchema } from '#/features/invite/token'
+import { inviteTokenSchema } from '#/features/invite/token'
 import type { SignedIn } from './account-fn'
 
 // The invite page's server functions are built as (spec 0008, AC-3, AC-10):

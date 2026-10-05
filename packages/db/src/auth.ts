@@ -243,9 +243,10 @@ export async function cleanupAuth(input: {
     .returning({ id: accountEvent.id })
   // The platform policy hides links of closed schools and of schools with an active leader;
   // those can never be accepted, and the closed school purge removes them.
+  // The delivery goes with the token: an email can no longer replace a link that is gone.
   const invites = await platform
     .update(memberInvite)
-    .set({ tokenHash: null, expiresAt: null })
+    .set({ tokenHash: null, expiresAt: null, deliveryId: null })
     .where(
       lt(memberInvite.expiresAt, sql`${now}::timestamptz - interval '30 days'`),
     )

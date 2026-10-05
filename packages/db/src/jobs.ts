@@ -1,19 +1,45 @@
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db, Queryable } from './client.ts'
+import { emailDelivery } from './schema/index.ts'
+import type { Tx } from './tenancy.ts'
 
-// The `send_email` job (spec 0006, AC-7, AC-15). The payload holds only the address, the
-// template and the link: no name, no school, nothing else personal. Graphile Worker's logger
-// never prints it.
-export const emailTemplates = ['password_reset'] as const
+// The `send_email` job (spec 0009, AC-1, AC-3). The payload holds the delivery id, the address,
+// the template and that template's own named fields: no free text, nothing from a case.
+// Graphile Worker's logger never prints it.
+const httpLink = z.url({ protocol: /^https?$/ })
 
-export const sendEmailPayloadSchema = z.object({
-  to: z.email(),
-  template: z.enum(emailTemplates),
-  link: z.url({ protocol: /^https?$/ }),
-})
+// Strict, so a field a template does not name is refused, never carried along.
+// The invite takes no link: the worker makes it right before sending (AC-13).
+export const emailFieldSchemas = {
+  password_reset: z.strictObject({ link: httpLink }),
+  leader_invite: z.strictObject({
+    schoolName: z.string().trim().min(1).max(120),
+  }),
+} as const
+
+const payloadBase = { deliveryId: z.uuid(), to: z.email() }
+
+export const sendEmailPayloadSchema = z.discriminatedUnion('template', [
+  z.object({
+    ...payloadBase,
+    template: z.literal('password_reset'),
+    fields: emailFieldSchemas.password_reset,
+  }),
+  z.object({
+    ...payloadBase,
+    template: z.literal('leader_invite'),
+    fields: emailFieldSchemas.leader_invite,
+  }),
+])
 
 export type SendEmailPayload = z.infer<typeof sendEmailPayloadSchema>
+
+export type QueueEmailInput = SendEmailPayload & {
+  // The account the email is for, and the school for a school email; none for the reset.
+  readonly userId?: string
+  readonly schoolId?: string
+}
 
 // A `send_email` job that used up its attempts stays in Graphile Worker's table with the address
 // and a live link in its payload. `auth_cleanup` deletes it once it is `keepDays` old (GDPR
@@ -35,14 +61,26 @@ export async function deleteFailedEmailJobs(
   return rowCount ?? 0
 }
 
-// Through `app_queue_send_email` (migration 0015): the app role may queue this one job and
-// nothing else, with at most 3 attempts.
-export async function queueSendEmail(
-  db: Db,
-  payload: SendEmailPayload,
+// Queues one email (AC-1): its `email_delivery` row and its `send_email` job commit together or
+// not at all, on the caller's role (app or platform). On a transaction already open (the admin
+// invite) this is a savepoint, so both follow the whole admin write. The row is inserted with no
+// RETURNING (the app role cannot read it), and the job goes through `app_queue_send_email`
+// (migration 0017), which the app role may call while it holds no rights on Graphile's tables.
+// Throws on a payload that breaks the contract (a bug), a delivery id that exists, or a db error.
+export async function queueEmail(
+  db: Db | Tx,
+  input: QueueEmailInput,
 ): Promise<void> {
-  const checked = sendEmailPayloadSchema.parse(payload)
-  await db.execute(
-    sql`select app_queue_send_email(${JSON.stringify(checked)}::json)`,
-  )
+  const payload = sendEmailPayloadSchema.parse(input)
+  await db.transaction(async (tx) => {
+    await tx.insert(emailDelivery).values({
+      id: payload.deliveryId,
+      template: payload.template,
+      userId: input.userId ?? null,
+      schoolId: input.schoolId ?? null,
+    })
+    await tx.execute(
+      sql`select app_queue_send_email(${JSON.stringify(payload)}::json)`,
+    )
+  })
 }

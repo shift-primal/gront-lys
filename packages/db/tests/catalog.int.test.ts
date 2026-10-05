@@ -309,6 +309,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       case_person: ['DELETE', 'INSERT', 'SELECT'],
       case_section: ['INSERT', 'SELECT', 'UPDATE'],
       deputy_area_assignment: ['INSERT', 'SELECT', 'UPDATE'],
+      // Insert only, in the first state: the worker moves rows on the platform role (spec 0009).
+      email_delivery: ['INSERT'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
       // Accepting a link deletes it (spec 0008).

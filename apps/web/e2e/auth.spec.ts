@@ -1,5 +1,3 @@
-import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import {
   expect,
   freshIp,
@@ -8,6 +6,7 @@ import {
   signInWithForm,
   test,
 } from './support/fixtures'
+import { emailTo } from './support/outbox'
 
 // Spec 0006's critical scenarios against the real app. Throttle counting, the events and the
 // cleanup are proven against the database in the integration tests.
@@ -18,18 +17,6 @@ const chromeOnWindows =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
 
 test.use({ userAgent: chromeOnWindows })
-
-const outbox = join(import.meta.dirname, '..', '..', '..', '.outbox')
-
-// The newest email to `to` that the worker wrote to the outbox (AC-15).
-async function emailTo(to: string): Promise<{ text: string } | undefined> {
-  const files = await readdir(outbox).catch(() => [] as string[])
-  for (const file of files.sort().reverse()) {
-    const mail = JSON.parse(await readFile(join(outbox, file), 'utf8'))
-    if (mail.to === to) return mail
-  }
-  return undefined
-}
 
 test('happy path: sign in, land in the school, see this session on Konto, sign out (AC-1, AC-6, AC-10, AC-13)', async ({
   page,

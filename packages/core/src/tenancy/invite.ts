@@ -1,3 +1,4 @@
+import type { DeliveryFailReason, DeliveryStatus } from '../email/values.ts'
 import { err, ok, type Result } from '../result.ts'
 import type { LeaderContext } from './member.ts'
 import type { MemberStatus, SchoolStatus } from './values.ts'
@@ -19,12 +20,20 @@ export function inviteState(
   return invite.expiresAt.getTime() > now.getTime() ? 'valid' : 'expired'
 }
 
+// What happened to the email carrying an invite's live link (spec 0009, AC-14).
+export type InviteEmail = {
+  readonly status: DeliveryStatus
+  readonly failReason?: DeliveryFailReason
+}
+
 export type LeaderRow = {
   readonly memberId: string
   readonly status: MemberStatus
   readonly email: string | undefined
   // The live link's expiry, when the row has one.
   readonly inviteExpiresAt: Date | undefined
+  // The delivery `member_invite.delivery_id` names, while that row still exists.
+  readonly inviteEmail?: InviteEmail
 }
 
 export type LeaderState =
@@ -39,6 +48,8 @@ export type LeaderState =
         | { readonly kind: 'expired' }
         // A closed school shows no expiry: the link can never be accepted there.
         | { readonly kind: 'none' }
+      // Only while the link still works (spec 0009, AC-14).
+      readonly inviteEmail?: InviteEmail
     }
   | { readonly kind: 'none' }
 
@@ -65,6 +76,9 @@ export function leaderState(
     memberId: invited.memberId,
     email: invited.email,
     expiry,
+    ...(expiry.kind === 'until' && invited.inviteEmail
+      ? { inviteEmail: invited.inviteEmail }
+      : {}),
   }
 }
 

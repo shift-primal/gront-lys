@@ -1,0 +1,78 @@
+/** @jsxRuntime automatic */
+/** @jsxImportSource react */
+import { m } from '@gront-lys/i18n/messages'
+import { render } from '@react-email/render'
+import type { ReactElement } from 'react'
+import { LeaderInviteEmail } from './templates/leader-invite.tsx'
+import { PasswordResetEmail } from './templates/password-reset.tsx'
+
+const locale = { locale: 'nb' } as const
+
+// What a `send_email` job carries besides the address (spec 0009, AC-3): the template and its
+// own named fields. The same shape as the db payload, kept here so this package imports no db.
+export type EmailPayload =
+  | {
+      readonly template: 'password_reset'
+      readonly fields: { readonly link: string }
+    }
+  | {
+      readonly template: 'leader_invite'
+      readonly fields: { readonly schoolName: string }
+    }
+
+export type RenderOptions = {
+  readonly appUrl: string
+  // The invite's link, which the worker made just now (AC-13). Never a payload field.
+  readonly link?: string
+}
+
+export type RenderedEmail = {
+  readonly subject: string
+  readonly html: string
+  readonly text: string
+}
+
+// Both parts of one email, in bokmål (AC-2).
+export async function renderEmail(
+  payload: EmailPayload,
+  options: RenderOptions,
+): Promise<RenderedEmail> {
+  const { subject, element } = compose(payload, options)
+  const [html, text] = await Promise.all([
+    render(element),
+    render(element, { plainText: true }),
+  ])
+  return { subject, html, text }
+}
+
+function compose(
+  payload: EmailPayload,
+  options: RenderOptions,
+): { readonly subject: string; readonly element: ReactElement } {
+  switch (payload.template) {
+    case 'password_reset':
+      return {
+        subject: m.email_reset_subject({}, locale),
+        element: (
+          <PasswordResetEmail
+            appUrl={options.appUrl}
+            link={payload.fields.link}
+          />
+        ),
+      }
+    case 'leader_invite': {
+      if (!options.link)
+        throw new Error('renderEmail: leader_invite needs a link')
+      return {
+        subject: m.email_invite_subject({}, locale),
+        element: (
+          <LeaderInviteEmail
+            appUrl={options.appUrl}
+            schoolName={payload.fields.schoolName}
+            link={options.link}
+          />
+        ),
+      }
+    }
+  }
+}

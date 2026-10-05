@@ -6,6 +6,7 @@
     "./access": "./src/access/index.ts",
     "./auth": "./src/auth/index.ts",
     "./cases": "./src/cases/index.ts",
+    "./email": "./src/email/index.ts",
     "./inbox": "./src/inbox/index.ts",
     "./oslo": "./src/oslo.ts",
     "./platform": "./src/platform/index.ts",

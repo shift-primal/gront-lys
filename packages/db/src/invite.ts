@@ -121,9 +121,10 @@ async function hasPassword(tx: Tx, userId: string): Promise<boolean> {
 }
 
 // Accepts a link inside `withInvite` (AC-11, AC-13): the school lock, then the link deleted (zero
-// rows means not valid), the member checked again and moved `invited` → `active`, the password
-// stored when one came with it (never over an existing one), and the account events. Any
-// refusal rolls everything back.
+// rows means not valid), the member checked again and moved `invited` → `active`, the address
+// marked verified when the link came by email (spec 0009), the password stored when one came
+// with it (never over an existing one), and the account events. Any refusal rolls everything
+// back.
 export async function acceptInvite(
   tx: Tx,
   input: {
@@ -150,7 +151,10 @@ export async function acceptInvite(
         gt(memberInvite.expiresAt, input.now),
       ),
     )
-    .returning({ memberId: memberInvite.memberId })
+    .returning({
+      memberId: memberInvite.memberId,
+      deliveryId: memberInvite.deliveryId,
+    })
   if (!link) return err('invalid')
   const [row] = await tx
     .select({
@@ -200,6 +204,14 @@ export async function acceptInvite(
     .update(member)
     .set(memberColumns(change.value))
     .where(eq(member.id, row.id))
+  // Only an email carried this token, so accepting it proves the mailbox (spec 0009, AC-15). A
+  // copied link proves nothing, and an account already verified stays so.
+  if (link.deliveryId !== null) {
+    await tx
+      .update(user)
+      .set({ emailVerified: true })
+      .where(eq(user.id, input.userId))
+  }
   const kinds =
     input.passwordHash !== undefined
       ? (['invite_accepted', 'password_set'] as const)

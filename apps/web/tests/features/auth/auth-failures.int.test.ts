@@ -12,7 +12,7 @@ const failing = vi.hoisted(() => ({
   clearThrottle: vi.fn(async () => {
     throw new Error('clear failed')
   }),
-  queueSendEmail: vi.fn(async () => {
+  queueEmail: vi.fn(async () => {
     throw new Error('queue failed')
   }),
 }))

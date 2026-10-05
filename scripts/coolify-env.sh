@@ -43,6 +43,14 @@ env_file_for() {
   printf '%s' "$out"
 }
 
+# Mailjet (spec 0009): the worker sends with the API pair, the web app takes events with the
+# webhook secret. Only when PROD_EMAIL_TRANSPORT is mailjet; until then none of them need to exist.
+transport="$(jq -r '[.[] | select(.key == "PROD_EMAIL_TRANSPORT")] | if length == 1 then .[0].value else empty end' <<<"$secrets")"
+if [ "$transport" = mailjet ]; then
+  web_keys+=(MAILJET_WEBHOOK_SECRET)
+  worker_keys+=(EMAIL_FROM MAILJET_API_KEY MAILJET_API_SECRET)
+fi
+
 web_env="$(env_file_for "${web_keys[@]}")"
 worker_env="$(env_file_for "${worker_keys[@]}")"
 

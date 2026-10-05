@@ -72,7 +72,7 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
         givenName: 'Kari',
         familyName: 'Nordmann',
         email: address,
-        tokenHash: hashOf(token),
+        delivery: { kind: 'link', tokenHash: hashOf(token) },
         expiresAt: inviteExpiresAt(now),
         now,
       }),
@@ -458,12 +458,12 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
           actorUserId: w.actor,
           schoolId: w.school.id,
           memberId: w.memberId,
-          tokenHash: hashOf(token),
+          delivery: { kind: 'link', tokenHash: hashOf(token) },
           expiresAt: inviteExpiresAt(now),
           now,
         }),
       )
-      expect(resent).toEqual({ ok: true, value: undefined })
+      expect(resent).toMatchObject({ ok: true })
       expect(
         await findInviteByToken(dbs.app.db, { tokenHash: hashOf(w.token) }),
       ).toBeUndefined()
@@ -561,7 +561,7 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
             actorUserId: w.actor,
             schoolId: w.school.id,
             memberId,
-            tokenHash: hashOf(newToken()),
+            delivery: { kind: 'link', tokenHash: hashOf(newToken()) },
             expiresAt: inviteExpiresAt(new Date()),
             now: new Date(),
           }),
@@ -1262,7 +1262,7 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
           actorUserId: r.actor,
           schoolId: replaced.id,
           memberId: rFound.memberId,
-          tokenHash: hashOf(newToken()),
+          delivery: { kind: 'link', tokenHash: hashOf(newToken()) },
           expiresAt: inviteExpiresAt(new Date()),
           now: new Date(),
         }),

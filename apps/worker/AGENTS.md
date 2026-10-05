@@ -6,7 +6,7 @@ The background process. It boots, checks the database, and runs Graphile Worker 
 
 ## Stack
 
-Node 24, bundled with esbuild (`build.mjs`) to `dist/`, run in dev with `tsx --watch`. `@sentry/node`, Graphile Worker 0.18. Later: Playwright Chromium.
+Node 24, bundled with esbuild (`build.mjs`) to `dist/`, run in dev with `tsx --watch`. `@sentry/node`, Graphile Worker 0.18, `node-mailjet` 6 (Send API v3.1); emails render through `@gront-lys/email`. Later: Playwright Chromium.
 
 ## Key files
 
@@ -15,7 +15,7 @@ Node 24, bundled with esbuild (`build.mjs`) to `dist/`, run in dev with `tsx --w
 | `src/instrument.ts` | Parses env (server and email) and inits Sentry; must stay the first import in `index.ts` |
 | `src/index.ts` | Boot, connection and RLS role checks, the Graphile runner (`taskList` and `crontab`), graceful shutdown on SIGTERM/SIGINT |
 | `src/tasks/` | One file per task: `send-email.ts`, `auth-cleanup.ts` |
-| `src/email/` | `transport.ts` (outbox files in dev and test, disabled in production until #9 adds SES), `render.ts` (subject and text from Paraglide messages) |
+| `src/email/` | `transport.ts` (the `EmailTransport` port, the outbox (`.json` plus `.html`) for dev and test, `disabledTransport`, and the `RetryableSendError` and `RejectedSendError` classes), `mailjet.ts` (`mailjetTransport`, [spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
 | `build.mjs` | esbuild bundle |
 
 ## Commands
@@ -30,6 +30,7 @@ pnpm --filter worker build
 - The worker uses the direct connection (`DATABASE_URL_UNPOOLED`) only for Graphile Worker; ordinary queries use the pooled client.
 - Tasks are idempotent and use Graphile's `jobKey` where a duplicate would be wrong. Heavy tasks run on named serial queues (`pdf`, `backup`).
 - Every cron task records its last successful run in the database and sends a Sentry Crons check in.
+- `send_email` owns its `email_delivery` row on the platform role: it skips a row that is no longer `queued`, makes an invite's token right before sending, and ends the row `sent` or `failed`. A transport never touches the database; it throws `RetryableSendError` (Graphile retries) or `RejectedSendError` (final), carrying codes only, never an address or Mailjet's own text.
 - A school job carries its `schoolId` in the payload and runs through `withSchoolJob`. A cron that touches every school lists ids with `listSchoolIds` on the platform db, then queues one job per school.
 
 ## Gotchas

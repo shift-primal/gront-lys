@@ -451,7 +451,12 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
     async function jobsFor(email: string) {
       await settle()
       const { rows } = await dbs.owner.query<{
-        payload: { to: string; template: string; link: string }
+        payload: {
+          deliveryId: string
+          to: string
+          template: string
+          fields: { link: string }
+        }
         max_attempts: number
       }>(
         `select j.payload, j.max_attempts from graphile_worker._private_jobs j
@@ -472,7 +477,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
       )
     })
 
-    it('answers any email the same, and queues one email with only to, template and link for an account', async () => {
+    it('answers any email the same, and queues one email with only the delivery id, to, template and link for an account', async () => {
       const account = await fx.account()
       const known = await post('/request-password-reset', {
         email: account.email,
@@ -485,13 +490,27 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
 
       const jobs = await jobsFor(account.email)
       expect(jobs).toHaveLength(1)
-      expect(jobs[0]?.max_attempts).toBe(3)
+      expect(jobs[0]?.max_attempts).toBe(5)
       expect(Object.keys(jobs[0]?.payload ?? {}).sort()).toEqual([
-        'link',
+        'deliveryId',
+        'fields',
         'template',
         'to',
       ])
-      expect(jobs[0]?.payload.link).toMatch(
+      // Its delivery row, queued for the account, with no school (spec 0009, AC-1).
+      const { rows: delivery } = await dbs.owner.query(
+        'select status, template, user_id, school_id from email_delivery where id = $1',
+        [jobs[0]?.payload.deliveryId],
+      )
+      expect(delivery).toEqual([
+        {
+          status: 'queued',
+          template: 'password_reset',
+          user_id: account.id,
+          school_id: null,
+        },
+      ])
+      expect(jobs[0]?.payload.fields.link).toMatch(
         /^http:\/\/localhost:3000\/tilbakestill-passord\?token=[A-Za-z0-9]+$/,
       )
       expect(await jobsFor(`ingen-${account.email}`)).toEqual([])
@@ -514,7 +533,8 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
         [account.id],
       )
       expect(rows).toHaveLength(1)
-      const newest = (await jobsFor(account.email)).at(-1)?.payload.link ?? ''
+      const newest =
+        (await jobsFor(account.email)).at(-1)?.payload.fields.link ?? ''
       // Stored only as a hash: the database holds no live link (nit from the review).
       expect(rows[0]?.identifier).toBe(
         storedResetIdentifier(`reset-password:${tokenOf(newest)}`),
@@ -532,7 +552,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
       )
       await post('/request-password-reset', { email: account.email })
       const token = tokenOf(
-        (await jobsFor(account.email))[0]?.payload.link ?? '',
+        (await jobsFor(account.email))[0]?.payload.fields.link ?? '',
       )
 
       breach = 'breached'
@@ -579,7 +599,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
       const account = await fx.account()
       await post('/request-password-reset', { email: account.email })
       const token = tokenOf(
-        (await jobsFor(account.email))[0]?.payload.link ?? '',
+        (await jobsFor(account.email))[0]?.payload.fields.link ?? '',
       )
       breach = 'unknown'
       const done = await post('/reset-password', {
@@ -634,7 +654,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
       const account = await fx.account()
       await post('/request-password-reset', { email: account.email })
       const token = tokenOf(
-        (await jobsFor(account.email))[0]?.payload.link ?? '',
+        (await jobsFor(account.email))[0]?.payload.fields.link ?? '',
       )
       const short = await post('/reset-password', {
         token,

@@ -42,6 +42,14 @@ export {
   type Queryable,
   verifyConnection,
 } from './client.ts'
+export {
+  applyEvent,
+  deleteOldDeliveries,
+  issueInviteForEmail,
+  markFailed,
+  markSent,
+  readDeliveryStatus,
+} from './email-delivery.ts'
 export { type ConstraintError, mapConstraintError } from './errors.ts'
 export { countInboxCases, listInboxCases } from './inbox.ts'
 export {
@@ -53,9 +61,15 @@ export {
   withInvite,
 } from './invite.ts'
 export {
+  inviteLink,
+  inviteTokenHash,
+  newInviteToken,
+} from './invite-token.ts'
+export {
   deleteFailedEmailJobs,
-  emailTemplates,
-  queueSendEmail,
+  emailFieldSchemas,
+  type QueueEmailInput,
+  queueEmail,
   type SendEmailPayload,
   sendEmailPayloadSchema,
 } from './jobs.ts'
@@ -81,6 +95,7 @@ export {
   type InviteLeaderError,
   inviteLeader,
   isSystemAdmin,
+  type LeaderDelivery,
   type LeaderLinkError,
   listSchoolsForAdmin,
   type RecordDpaError,

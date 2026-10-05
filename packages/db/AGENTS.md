@@ -30,7 +30,9 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/invite.ts` | The invite page on the app role: `findInviteByToken` (by token hash, through `member_invite_lookup`), `withInvite`, `readInviteView`, `acceptInvite` |
 | `src/admin.ts` | `admin:create` on the owner connection: `findAdminAccount`, `createSystemAdmin` |
 | `src/schema/invite.ts`, `src/schema/platform-event.ts` | `member_invite` (one time links, token hash only) and the append only `platform_event` log of admin actions |
-| `src/jobs.ts` | `queueSendEmail` (through `app_queue_send_email`) and `sendEmailPayloadSchema` |
+| `src/jobs.ts` | `queueEmail`: the `email_delivery` row and its `send_email` job in one transaction (through `app_queue_send_email`), `sendEmailPayloadSchema` and `emailFieldSchemas` (each template's own strict fields), `deleteFailedEmailJobs` |
+| `src/schema/email.ts`, `src/email-delivery.ts` | `email_delivery` (one row per email, no address or body) and its platform role writes: `readDeliveryStatus`, `markSent`, `markFailed`, `issueInviteForEmail`, `applyEvent`, `deleteOldDeliveries` ([spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
+| `src/invite-token.ts` | `newInviteToken`, `inviteTokenHash`, `inviteLink`: shared by web (a copied link) and the worker (an emailed one) |
 | `src/scripts/worker-schema.ts` | Installs or upgrades Graphile Worker's schema; `db:migrate` runs it after the Drizzle migrations |
 | `src/errors.ts` | `mapConstraintError`: unique, foreign key and check violations to a typed `ConstraintError` |
 | `src/scripts/seed.ts` | Dev seed; refuses production and any branch holding schools it did not create; gives every seeded account the dev password `passord-for-utvikling` |
@@ -63,6 +65,7 @@ pnpm db:seed        # dev data on an empty dev branch
 - `updateCase`'s `act` runs after `can` and may be async: read a fact the change needs (a member's status) inside it, never before, so a refused writer learns nothing. A class code that is no class comes back as `invalid_class`, never as the `licence_class` foreign key error.
 - Better Auth's tables are global with no RLS, like `user`, and Better Auth reaches them on the app role. `account_event` is append only for the app role (it reads its own rows and inserts); only the platform role clears its IP and browser columns and deletes rows. The catalog guard lists it in `appendOnlyLogTables`.
 - Only the owner writes `system_admin` (through `pnpm admin:create`); the platform role reads it. An invite stores the SHA-256 of its token, never the token itself, and the app role finds a link only through the `SECURITY DEFINER` lookup, since no school context exists yet (migration 0016).
+- `email_delivery` is global, not school owned (listed in `globalTablesWithSchoolId`): the app role may only insert a row in its first state, and only the platform role reads, moves on and deletes rows. Store codes in `problem`, never a provider's diagnostic text.
 - The app role queues jobs only through `SECURITY DEFINER` functions such as `app_queue_send_email` (migration 0015); it holds no rights on Graphile Worker's tables, whose rows carry other jobs' payloads.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
