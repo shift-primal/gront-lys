@@ -103,10 +103,10 @@ describe('ProgressBar', () => {
   })
 
   it.each([
-    [5, 0, 'width:0%'],
-    [-1, 4, 'width:0%'],
-    [9, 4, 'width:100%'],
-    [1, 4, 'width:25%'],
+    [5, 0, '--share:0%'],
+    [-1, 4, '--share:0%'],
+    [9, 4, '--share:100%'],
+    [1, 4, '--share:25%'],
   ])(
     'keeps the fill between 0 and 100 (value %i of %i)',
     (value, max, width) => {

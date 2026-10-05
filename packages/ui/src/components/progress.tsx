@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { cn } from '../lib/cn'
 
 // A bar for how much of something is done (the årsplan, a quarter). It is a progressbar with its numbers, and the
@@ -27,8 +28,8 @@ export function ProgressBar({
       )}
     >
       <div
-        className="h-full rounded-full bg-primary"
-        style={{ width: `${share * 100}%` }}
+        className="h-full w-(--share) rounded-full bg-primary"
+        style={{ '--share': `${share * 100}%` } as CSSProperties}
       />
     </div>
   )
