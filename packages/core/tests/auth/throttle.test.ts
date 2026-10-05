@@ -70,6 +70,20 @@ describe('throttleVerdict (spec 0006, AC-3)', () => {
     ).toEqual({ refused: true, retryAfterSeconds: 23 * 60 * 60, first: true })
   })
 
+  it('lets the leader send one reset per member per 15 minutes (spec 0010, AC-12)', () => {
+    expect(throttleWindowsMs.member_reset).toBe(15 * minute)
+    expect(
+      throttleVerdict('member_reset', { count: 1, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'member_reset',
+        { count: 2, windowStart: start },
+        start + 5 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 10 * 60, first: true })
+  })
+
   it('never answers less than a second to wait', () => {
     expect(
       throttleVerdict(

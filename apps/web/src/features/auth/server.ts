@@ -2,7 +2,9 @@ import {
   type AuthEnv,
   authEnvSchema,
   type EmailEventsEnv,
+  type EmailOnEnv,
   emailEventsEnvSchema,
+  emailOnEnvSchema,
   parseEnv,
   type ServerEnv,
   serverEnvSchema,
@@ -27,7 +29,7 @@ import { inviteThrottleKey } from './throttle-keys'
 // Server only: the web process's env, logger, pooled database and Better Auth, built once on
 // first use. Every server function and the `/api/auth/$` route reach them through here.
 export type ServerContext = {
-  readonly env: ServerEnv & AuthEnv & EmailEventsEnv
+  readonly env: ServerEnv & AuthEnv & EmailEventsEnv & EmailOnEnv
   readonly logger: Logger
   readonly db: Db
   // The platform role (DATABASE_URL_PLATFORM): the admin area only (spec 0008).
@@ -51,6 +53,7 @@ export function serverContext(): ServerContext {
     ...parseEnv(serverEnvSchema),
     ...parseEnv(authEnvSchema),
     ...parseEnv(emailEventsEnvSchema),
+    ...parseEnv(emailOnEnvSchema),
   }
   const logger = createLogger({ service: 'web', level: env.LOG_LEVEL })
   const { db } = createPooledDb(env.DATABASE_URL)

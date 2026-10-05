@@ -1,6 +1,7 @@
 import {
   type InviteMemberForm,
   inviteMemberForm,
+  type SchoolRole,
   schoolRoles,
 } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
@@ -30,8 +31,12 @@ import { fieldMessage } from '#/features/cases/form-errors'
 import { OnceLink } from '#/features/invite/once-link'
 import type { Person } from './actions'
 import {
+  changeMemberRole,
+  deactivateMember,
   inviteMember,
+  reactivateMember,
   resendMemberInvite,
+  sendMemberReset,
   withdrawMemberInvite,
 } from './server'
 import { refusalText, roleWord, stateWords } from './words'
@@ -45,6 +50,7 @@ export function PeoplePage({
   pageCount,
   showDeactivated,
   readOnly,
+  emailEnabled,
 }: {
   readonly schoolSlug: string
   readonly people: readonly Person[]
@@ -52,6 +58,7 @@ export function PeoplePage({
   readonly pageCount: number
   readonly showDeactivated: boolean
   readonly readOnly: boolean
+  readonly emailEnabled: boolean
 }) {
   const navigate = useNavigate()
   const [inviting, setInviting] = useState(false)
@@ -104,6 +111,7 @@ export function PeoplePage({
               key={person.id}
               person={person}
               busy={actions.busy}
+              emailEnabled={emailEnabled}
               onAction={(action) => actions.start({ person, action })}
             />
           ))}
@@ -133,10 +141,12 @@ export function PeoplePage({
 function PersonRow({
   person,
   busy,
+  emailEnabled,
   onAction,
 }: {
   readonly person: Person
   readonly busy: boolean
+  readonly emailEnabled: boolean
   readonly onAction: (action: RowAction) => void
 }) {
   const state = stateWords(person.state)
@@ -168,11 +178,22 @@ function PersonRow({
               {m.people_actions()}
             </MenuTrigger>
             <MenuContent align="end">
-              {offered.map((action) => (
-                <MenuItem key={action} onClick={() => onAction(action)}>
-                  {actionWord(action)}
-                </MenuItem>
-              ))}
+              {offered.map((action) => {
+                // Only the reset needs email to work at all; an invite can still be a link
+                // (AC-12).
+                const off = action === 'sendReset' && !emailEnabled
+                return (
+                  <MenuItem
+                    key={action}
+                    disabled={off}
+                    onClick={() => onAction(action)}
+                  >
+                    {off
+                      ? `${actionWord(action)} (${m.people_error_email_disabled()})`
+                      : actionWord(action)}
+                  </MenuItem>
+                )
+              })}
             </MenuContent>
           </Menu>
         ) : null}
@@ -181,8 +202,16 @@ function PersonRow({
   )
 }
 
-// The row actions this page offers, in menu order (AC-5).
-const rowActions = ['resend', 'copyLink', 'withdraw'] as const
+// The row actions this page offers, in menu order (AC-5, AC-9 to AC-12).
+const rowActions = [
+  'resend',
+  'copyLink',
+  'withdraw',
+  'changeRole',
+  'sendReset',
+  'deactivate',
+  'reactivate',
+] as const
 
 type RowAction = (typeof rowActions)[number]
 
@@ -196,8 +225,46 @@ function actionWord(action: RowAction): string {
       return m.people_resend_link()
     case 'withdraw':
       return m.people_withdraw()
+    case 'changeRole':
+      return m.people_change_role()
+    case 'sendReset':
+      return m.people_send_reset()
+    case 'deactivate':
+      return m.people_deactivate()
+    case 'reactivate':
+      return m.people_reactivate()
   }
 }
+
+// The three that only confirm, then run (AC-9, AC-10, AC-12).
+const confirmed = {
+  deactivate: {
+    title: (name: string) => m.people_deactivate_title({ name }),
+    text: () => m.people_deactivate_text(),
+    busy: () => m.people_deactivate_busy(),
+    done: () => m.people_deactivated_done(),
+    variant: 'danger' as const,
+    run: deactivateMember,
+  },
+  reactivate: {
+    title: (name: string) => m.people_reactivate_title({ name }),
+    text: () => m.people_reactivate_text(),
+    busy: () => m.people_reactivate_busy(),
+    done: () => m.people_reactivated_done(),
+    variant: 'primary' as const,
+    run: reactivateMember,
+  },
+  sendReset: {
+    title: (name: string) => m.people_send_reset_title({ name }),
+    text: () => m.people_send_reset_text(),
+    busy: () => m.people_send_reset_busy(),
+    done: () => m.people_reset_queued(),
+    variant: 'primary' as const,
+    run: sendMemberReset,
+  },
+}
+
+type ConfirmAction = keyof typeof confirmed
 
 // What a picked row action does (AC-5). "Send på e-post igjen" runs at once and says where the
 // email went; "Kopier ny lenke" shows its new link once in a dialog; "Trekk tilbake" asks first.
@@ -208,11 +275,36 @@ function usePersonActions(schoolSlug: string) {
   const [failure, setFailure] = useState<string | undefined>()
   // The raw link lives only in this state: shown once, never stored.
   const [link, setLink] = useState<string | undefined>()
+  const [role, setRole] = useState<SchoolRole>('teacher')
 
   function done() {
     setActing(undefined)
     setLink(undefined)
     setFailure(undefined)
+  }
+
+  // One shape for every write that just runs and reports: the refusal stays in its dialog, a
+  // success closes it with a toast and reloads the page.
+  async function run(
+    call: () => Promise<{ ok: true } | { ok: false; error: string }>,
+    title: string,
+  ) {
+    setBusy(true)
+    setFailure(undefined)
+    try {
+      const answer = await call()
+      if (!answer.ok) {
+        setFailure(refusalText(answer.error))
+        return
+      }
+      done()
+      toast({ title })
+      await router.invalidate()
+    } catch {
+      setFailure(m.admin_failed())
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function resend(target: Acting, delivery: 'email' | 'link') {
@@ -265,6 +357,10 @@ function usePersonActions(schoolSlug: string) {
       void resend(next, 'email')
       return
     }
+    if (next.action === 'changeRole') {
+      // The dialog opens on a role that is a real change from the one they hold.
+      setRole(schoolRoles.find((r) => r !== next.person.role) ?? 'teacher')
+    }
     setActing(next)
     if (next.action === 'copyLink') void resend(next, 'link')
   }
@@ -290,6 +386,96 @@ function usePersonActions(schoolSlug: string) {
         {busy ? <p>{m.leader_resend_link_busy()}</p> : null}
         <InlineStatus tone="danger">{failure}</InlineStatus>
       </Dialog>
+      <Dialog
+        open={acting?.action === 'changeRole'}
+        onOpenChange={close}
+        title={m.people_change_role_title({ name })}
+        footer={
+          <>
+            <Button variant="secondary" onClick={done}>
+              {m.ui_cancel()}
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                acting &&
+                void run(
+                  () =>
+                    changeMemberRole({
+                      data: {
+                        slug: schoolSlug,
+                        memberId: acting.person.id,
+                        to: role,
+                      },
+                    }),
+                  m.people_change_role_done(),
+                )
+              }
+            >
+              {busy ? m.people_change_role_busy() : m.people_change_role()}
+            </Button>
+          </>
+        }
+      >
+        <Field label={m.people_field_role()} required>
+          <Select
+            name="to"
+            value={role}
+            onChange={(e) =>
+              setRole(
+                schoolRoles.find((r) => r === e.target.value) ?? 'teacher',
+              )
+            }
+          >
+            {schoolRoles.map((r) => (
+              <option key={r} value={r}>
+                {roleWord(r)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+      </Dialog>
+      {(Object.keys(confirmed) as ConfirmAction[]).map((kind) => {
+        const words = confirmed[kind]
+        return (
+          <Dialog
+            key={kind}
+            open={acting?.action === kind}
+            onOpenChange={close}
+            title={words.title(name)}
+            description={words.text()}
+            footer={
+              <>
+                <Button variant="secondary" onClick={done}>
+                  {m.ui_cancel()}
+                </Button>
+                <Button
+                  variant={words.variant}
+                  disabled={busy}
+                  onClick={() =>
+                    acting &&
+                    void run(
+                      () =>
+                        words.run({
+                          data: {
+                            slug: schoolSlug,
+                            memberId: acting.person.id,
+                          },
+                        }),
+                      words.done(),
+                    )
+                  }
+                >
+                  {busy ? words.busy() : actionWord(kind)}
+                </Button>
+              </>
+            }
+          >
+            <InlineStatus tone="danger">{failure}</InlineStatus>
+          </Dialog>
+        )
+      })}
       <Dialog
         open={acting?.action === 'withdraw'}
         onOpenChange={close}

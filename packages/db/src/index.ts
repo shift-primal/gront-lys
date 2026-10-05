@@ -14,6 +14,8 @@ export {
   endAccountSessions,
   findUserIdByEmail,
   listAccountSessions,
+  markEmailVerified,
+  readThrottle,
   recordAccountEvents,
   replacePassword,
 } from './auth.ts'
@@ -88,15 +90,21 @@ export {
   memberStatus,
 } from './people.ts'
 export {
+  type ChangeRoleError,
+  changeMemberRole,
+  deactivateMember,
   type InviteMemberDbError,
   inviteMember,
   listPeople,
   type MemberDelivery,
+  type MemberResetError,
   type MemberTargetError,
   type PersonRow,
   peoplePageSize,
+  reactivateMember,
   recordMemberEvent,
   resendMemberInvite,
+  sendMemberReset,
   withdrawMemberInvite,
 } from './people-admin.ts'
 export { createPlatformDb, listSchoolIds } from './platform.ts'
