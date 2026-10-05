@@ -80,6 +80,9 @@ export async function runSchoolAction<D extends SchoolData, T>(
     readonly data: D
     // The member or case the call is about, for the log and self rules.
     readonly targetId?: string
+    // Answer `forbidden` as `not_found`, for features whose very existence is the leader's
+    // (spec 0010, AC-2). The log line still says `forbidden`.
+    readonly hideForbidden?: boolean
     readonly handler: (ctx: SchoolHandlerContext<D>) => Promise<T>
   },
 ): Promise<T | SchoolRefusal> {
@@ -115,7 +118,9 @@ export async function runSchoolAction<D extends SchoolData, T>(
       })
       if (!allowed.ok) {
         denied(allowed.error, scope)
-        return allowed
+        return input.hideForbidden && allowed.error === 'forbidden'
+          ? { ok: false, error: 'not_found' }
+          : allowed
       }
       const result = await input.handler({
         tx,
@@ -146,7 +151,10 @@ export function configureSchoolFns(deps: SchoolDeps | undefined): void {
 export function schoolHandler<D extends SchoolData, T>(
   action: SchoolActionKey,
   handler: (ctx: SchoolHandlerContext<D>) => Promise<T>,
-  options: { readonly target?: (data: D) => string | undefined } = {},
+  options: {
+    readonly target?: (data: D) => string | undefined
+    readonly hideForbidden?: boolean
+  } = {},
 ) {
   return async ({ data }: { data: D }): Promise<T | SchoolRefusal> => {
     const deps =
@@ -156,6 +164,7 @@ export function schoolHandler<D extends SchoolData, T>(
       action,
       data,
       targetId: options.target?.(data),
+      hideForbidden: options.hideForbidden,
       handler,
     })
   }

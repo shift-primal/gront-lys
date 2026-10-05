@@ -1,9 +1,10 @@
 import { err, ok, type Result } from '@gront-lys/core/result'
-import { memberTransition } from '@gront-lys/core/tenancy'
+import { type MemberRole, memberTransition } from '@gront-lys/core/tenancy'
 import { and, eq, gt, isNotNull, sql } from 'drizzle-orm'
 import type { AccountEventInput } from './auth.ts'
 import type { Db } from './client.ts'
 import { lockLeaderContext, memberColumns } from './member.ts'
+import { recordMemberEvent } from './people-admin.ts'
 import {
   accountEvent,
   authCredential,
@@ -80,6 +81,8 @@ export async function withInvite<T, E>(
 export type InviteView = {
   readonly schoolName: string
   readonly email: string
+  // The role the invite names (spec 0010, AC-8).
+  readonly role: MemberRole
   // No `credential` row with a password yet: the page asks for one (AC-11).
   readonly needsPassword: boolean
 }
@@ -87,7 +90,11 @@ export type InviteView = {
 // What the invite page shows, read inside `withInvite`.
 export async function readInviteView(
   tx: Tx,
-  input: { readonly schoolId: string; readonly userId: string },
+  input: {
+    readonly schoolId: string
+    readonly userId: string
+    readonly memberId: string
+  },
 ): Promise<InviteView | undefined> {
   const [found] = await tx
     .select({ schoolName: school.displayName })
@@ -97,10 +104,15 @@ export async function readInviteView(
     .select({ email: user.email })
     .from(user)
     .where(eq(user.id, input.userId))
-  if (!found || !account) return undefined
+  const [invited] = await tx
+    .select({ role: member.role })
+    .from(member)
+    .where(eq(member.id, input.memberId))
+  if (!found || !account || !invited) return undefined
   return {
     schoolName: found.schoolName,
     email: account.email,
+    role: invited.role,
     needsPassword: !(await hasPassword(tx, input.userId)),
   }
 }
@@ -123,7 +135,7 @@ async function hasPassword(tx: Tx, userId: string): Promise<boolean> {
 // Accepts a link inside `withInvite` (AC-11, AC-13): the school lock, then the link deleted (zero
 // rows means not valid), the member checked again and moved `invited` → `active`, the address
 // marked verified when the link came by email (spec 0009), the password stored when one came
-// with it (never over an existing one), and the account events. Any refusal rolls everything
+// with it (never over an existing one), `invite_accepted` (spec 0010), and the account events. Any refusal rolls everything
 // back.
 export async function acceptInvite(
   tx: Tx,
@@ -204,6 +216,13 @@ export async function acceptInvite(
     .update(member)
     .set(memberColumns(change.value))
     .where(eq(member.id, row.id))
+  // The invitee is both actor and member (spec 0010, AC-8, AC-15).
+  await recordMemberEvent(tx, {
+    schoolId: input.schoolId,
+    actorMemberId: row.id,
+    memberId: row.id,
+    kind: 'invite_accepted',
+  })
   // Only an email carried this token, so accepting it proves the mailbox (spec 0009, AC-15). A
   // copied link proves nothing, and an account already verified stays so.
   if (link.deliveryId !== null) {

@@ -13,6 +13,7 @@ import { PageHeader } from '@gront-lys/ui/page-header'
 import { toast } from '@gront-lys/ui/toast'
 import { Link, useRouter } from '@tanstack/react-router'
 import { type FormEvent, useId, useState } from 'react'
+import { OnceLink } from '#/features/invite/once-link'
 import { DpaInputs } from './dpa-fields'
 import { checkWith, type DpaValues, dpaErrors } from './form-words'
 import { LeaderLine } from './school-list'
@@ -425,41 +426,5 @@ function WaitingInvite({
         }
       />
     </div>
-  )
-}
-
-// The link, once, with a copy button (AC-8). Leaving the page drops it for good.
-function OnceLink({ link }: { readonly link: string }) {
-  const [copyFailed, setCopyFailed] = useState(false)
-  return (
-    <Card className="flex max-w-text flex-col gap-4">
-      <InlineStatus tone="warning">{m.leader_link_once()}</InlineStatus>
-      <Field label={m.leader_link_label()}>
-        <Input
-          readOnly
-          value={link}
-          onFocus={(e) => e.currentTarget.select()}
-        />
-      </Field>
-      <InlineStatus tone="danger">
-        {copyFailed ? m.leader_link_copy_failed() : undefined}
-      </InlineStatus>
-      <div>
-        <Button
-          type="button"
-          onClick={() => {
-            navigator.clipboard
-              .writeText(link)
-              .then(() => {
-                setCopyFailed(false)
-                toast({ title: m.leader_link_copied() })
-              })
-              .catch(() => setCopyFailed(true))
-          }}
-        >
-          {m.leader_link_copy()}
-        </Button>
-      </div>
-    </Card>
   )
 }

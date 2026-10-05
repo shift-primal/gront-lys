@@ -1,0 +1,68 @@
+import type { MemberRole, PersonState } from '@gront-lys/core/tenancy'
+import { m } from '@gront-lys/i18n/messages'
+import type { BadgeTone } from '@gront-lys/ui/badge'
+import { inviteEmailWords, whenText } from '#/features/invite/words'
+
+// The people page's words (spec 0010, AC-1): roles and states in bokmål, never a code, and the
+// server's refusals. Dates show as nb-NO in Europe/Oslo.
+
+export function roleWord(role: MemberRole): string {
+  switch (role) {
+    case 'faglig_leder':
+      return m.people_role_faglig_leder()
+    case 'deputy_lead':
+      return m.people_role_deputy_lead()
+    case 'teacher':
+      return m.people_role_teacher()
+    case 'office':
+      return m.people_role_office()
+  }
+}
+
+// The status column: the word, then for a waiting invite its expiry and email (AC-1, AC-6).
+export function stateWords(state: PersonState): {
+  readonly text: string
+  readonly tone: BadgeTone
+  readonly details: readonly string[]
+} {
+  switch (state.kind) {
+    case 'active':
+      return { text: m.people_status_active(), tone: 'ok', details: [] }
+    case 'deactivated':
+      return {
+        text: m.people_status_deactivated(),
+        tone: 'neutral',
+        details: [],
+      }
+    case 'no_login':
+      return { text: m.people_status_no_login(), tone: 'neutral', details: [] }
+    case 'invited': {
+      const expiry =
+        state.expiry.kind === 'until'
+          ? m.people_invite_expires({ date: whenText(state.expiry.at) })
+          : m.people_invite_expired()
+      const email = state.inviteEmail
+        ? inviteEmailWords(state.inviteEmail)
+        : undefined
+      return {
+        text: m.people_status_invited(),
+        tone: state.expiry.kind === 'until' ? 'info' : 'warning',
+        details: email ? [expiry, email] : [expiry],
+      }
+    }
+  }
+}
+
+const refusals: Readonly<Record<string, () => string>> = {
+  already_member: m.people_error_already_member,
+  member_deactivated: m.people_error_deactivated,
+  read_only: m.people_error_read_only,
+  not_found: m.people_error_not_found,
+  invalid_transition: m.people_error_invalid_transition,
+  not_allowed: m.people_error_not_allowed,
+}
+
+// A refusal the server answered, as words; anything unknown gets the plain retry line.
+export function refusalText(error: string): string {
+  return (refusals[error] ?? m.admin_failed)()
+}

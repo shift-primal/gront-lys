@@ -56,6 +56,7 @@ export const platformLogTables: readonly string[] = ['platform_event']
 // Tables whose `<table>_append_only` trigger must exist: it binds every role, the owner included.
 export const appendOnlyTriggerTables: readonly string[] = [
   'case_event',
+  'member_event',
   'platform_event',
 ]
 

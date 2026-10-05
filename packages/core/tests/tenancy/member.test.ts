@@ -410,6 +410,9 @@ describe('memberTransition', () => {
       expect(memberTransition(gone, { kind }, later)).toEqual(invalid)
     }
     expect(
+      memberTransition(gone, { kind: 'changeRole', to: 'office' }, later),
+    ).toEqual(invalid)
+    expect(
       memberTransition(
         gone,
         { kind: 'invite', userId: user, invitedByMemberId: undefined },
@@ -427,6 +430,7 @@ describe('memberTransition', () => {
       { kind: 'deactivate' },
       { kind: 'reactivate' },
       { kind: 'anonymise' },
+      { kind: 'changeRole', to: 'office' },
     ]
     const statuses = ['no_login', 'invited', 'active', 'deactivated'] as const
 
@@ -444,7 +448,50 @@ describe('memberTransition', () => {
       'deactivate from active',
       'reactivate from deactivated',
       'anonymise from deactivated',
+      'changeRole from no_login',
+      'changeRole from active',
     ])
+  })
+
+  describe('changeRole (spec 0010, AC-11)', () => {
+    it('moves an active or no_login member between teacher, deputy and office', () => {
+      expect(
+        memberTransition(
+          state('active'),
+          { kind: 'changeRole', to: 'deputy_lead' },
+          withLeader,
+        ),
+      ).toEqual({ ok: true, value: { status: 'active', role: 'deputy_lead' } })
+      expect(
+        memberTransition(
+          state('no_login', { role: 'office' }),
+          { kind: 'changeRole', to: 'teacher' },
+          withLeader,
+        ),
+      ).toEqual({ ok: true, value: { status: 'no_login', role: 'teacher' } })
+    })
+
+    it('refuses the same role, a faglig leder, and an invited or deactivated member', () => {
+      const to = { kind: 'changeRole', to: 'teacher' } as const
+      expect(memberTransition(state('active'), to, withLeader)).toEqual(invalid)
+      expect(
+        memberTransition(
+          state('active', { role: 'faglig_leder' }),
+          to,
+          withLeader,
+        ),
+      ).toEqual(invalid)
+      expect(
+        memberTransition(state('invited', { role: 'office' }), to, withLeader),
+      ).toEqual(invalid)
+      expect(
+        memberTransition(
+          state('deactivated', { role: 'office' }),
+          to,
+          withLeader,
+        ),
+      ).toEqual(invalid)
+    })
   })
 })
 

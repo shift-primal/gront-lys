@@ -181,14 +181,15 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
   })
 
   it('rolls back the writes of fn and rethrows when fn throws', async () => {
+    // In b, where the account is the faglig leder: only the leader changes a member (spec 0010).
     const failing = withSchool(
       dbs.app.db,
-      { userId: account, slug: a.slug },
+      { userId: account, slug: b.slug },
       async (tx) => {
         await tx
           .update(member)
           .set({ givenName: 'Rullet' })
-          .where(eq(member.id, otherA))
+          .where(eq(member.id, otherB))
         throw new Error('boom')
       },
     )
@@ -196,7 +197,7 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
     await expect(failing).rejects.toThrow('boom')
     const { rows } = await dbs.owner.query(
       'select given_name from member where id = $1',
-      [otherA],
+      [otherB],
     )
     expect(rows).toEqual([{ given_name: 'Test' }])
   })
@@ -649,17 +650,17 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
   it('bumps version and updated_at on every update, even when the code sets neither (AC-11)', async () => {
     const before = await dbs.owner.query(
       'select version, updated_at from member where id = $1',
-      [memberA],
+      [memberB],
     )
-    await withSchool(dbs.app.db, { userId: account, slug: a.slug }, (tx) =>
+    await withSchool(dbs.app.db, { userId: account, slug: b.slug }, (tx) =>
       tx
         .update(member)
         .set({ givenName: 'Oppdatert' })
-        .where(eq(member.id, memberA)),
+        .where(eq(member.id, memberB)),
     )
     const after = await dbs.owner.query(
       'select version, updated_at from member where id = $1',
-      [memberA],
+      [memberB],
     )
 
     expect(after.rows[0].version).toBe(before.rows[0].version + 1)

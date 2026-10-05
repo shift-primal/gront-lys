@@ -27,6 +27,18 @@ export {
   type MemberTransitionError,
   memberTransition,
 } from './member.ts'
+export {
+  canInviteMember,
+  type InviteMemberError,
+  type InviteMemberForm,
+  inviteMemberForm,
+  memberActions,
+  type PersonAction,
+  type PersonState,
+  type PersonTarget,
+  personActions,
+  personState,
+} from './people.ts'
 export { isPastRetention, retainedUntil } from './retention.ts'
 export {
   type CloseSchoolError,
@@ -45,13 +57,19 @@ export {
   type DeputyArea,
   deputyAreaSchema,
   deputyAreas,
+  type MemberEventKind,
   type MemberRole,
   type MemberStatus,
+  memberEventKindSchema,
+  memberEventKinds,
   memberRoleSchema,
   memberRoles,
   memberStatuses,
   memberStatusSchema,
+  type SchoolRole,
   type SchoolStatus,
+  schoolRoleSchema,
+  schoolRoles,
   schoolStatuses,
   schoolStatusSchema,
 } from './values.ts'

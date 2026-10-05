@@ -83,6 +83,15 @@ export {
   memberNames,
   memberStatus,
 } from './people.ts'
+export {
+  type InviteMemberDbError,
+  inviteMember,
+  listPeople,
+  type MemberDelivery,
+  type PersonRow,
+  peoplePageSize,
+  recordMemberEvent,
+} from './people-admin.ts'
 export { createPlatformDb, listSchoolIds } from './platform.ts'
 export {
   type AdminSchool,
