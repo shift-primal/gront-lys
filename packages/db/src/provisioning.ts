@@ -17,18 +17,12 @@ import {
   type SchoolStatusError,
   schoolStatusChange,
 } from '@gront-lys/core/tenancy'
-import {
-  and,
-  asc,
-  count,
-  eq,
-  inArray,
-  isNull,
-  ne,
-  type SQL,
-  sql,
-} from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { mapConstraintError } from './errors.ts'
+import {
+  type InviteDelivery,
+  inviteDeliveryColumns,
+} from './invite-delivery.ts'
 import { queueEmail } from './jobs.ts'
 import { lockLeaderContext, memberColumns } from './member.ts'
 import {
@@ -478,37 +472,8 @@ async function writeLeaderChange(
 }
 
 // How a leader's invite reaches the person (spec 0009, AC-12): a link the admin copies, or an
-// email the worker sends. The server function makes the token or the delivery id, and for an
-// email a throwaway hash that keeps a new invite live until the worker sets the real one.
-export type LeaderDelivery =
-  | { readonly kind: 'link'; readonly tokenHash: string }
-  | {
-      readonly kind: 'email'
-      readonly deliveryId: string
-      readonly placeholderHash: string
-    }
-
-// The `member_invite` columns a delivery writes. A link replaces the token and clears the
-// delivery. An email names its delivery and keeps a live token as it is, so a link the person
-// already has works until the worker replaces it (AC-12); only an invite with no live token
-// gets the throwaway hash and a fresh expiry.
-function deliveryColumns(
-  delivery: LeaderDelivery,
-  expiresAt: Date,
-): {
-  readonly tokenHash: string | SQL
-  readonly expiresAt: Date | SQL
-  readonly deliveryId: string | null
-} {
-  if (delivery.kind === 'link') {
-    return { tokenHash: delivery.tokenHash, expiresAt, deliveryId: null }
-  }
-  return {
-    tokenHash: sql`coalesce(${memberInvite.tokenHash}, ${delivery.placeholderHash})`,
-    expiresAt: sql`case when ${memberInvite.tokenHash} is null then ${expiresAt.toISOString()}::timestamptz else ${memberInvite.expiresAt} end`,
-    deliveryId: delivery.deliveryId,
-  }
-}
+// email the worker sends.
+export type LeaderDelivery = InviteDelivery
 
 // Invites the school's first faglig leder (AC-7, AC-8): every rule under the school lock, then
 // the account, the member (a withdrawn one for the same email comes back, keeping its names),
@@ -617,7 +582,7 @@ export async function inviteLeader(
           target: memberInvite.memberId,
           set: {
             email: input.email,
-            ...deliveryColumns(delivery, input.expiresAt),
+            ...inviteDeliveryColumns(delivery, input.expiresAt),
             createdByUserId: input.actorUserId,
           },
         })
@@ -702,7 +667,7 @@ export async function resendLeaderInvite(
   const [replaced] = await tx
     .update(memberInvite)
     .set({
-      ...deliveryColumns(input.delivery, input.expiresAt),
+      ...inviteDeliveryColumns(input.delivery, input.expiresAt),
       createdByUserId: input.actorUserId,
     })
     .where(

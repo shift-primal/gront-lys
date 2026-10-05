@@ -84,6 +84,56 @@ describe('renderEmail for a leader invite (spec 0009, AC-2, AC-3, AC-13)', () =>
   })
 })
 
+describe('renderEmail for a member invite (spec 0010, AC-7)', () => {
+  const invite = `${appUrl}/invitasjon#t=${'m'.repeat(43)}`
+
+  it('names the school and the role, and otherwise matches the leader invite', async () => {
+    const mail = await renderEmail(
+      {
+        template: 'member_invite',
+        fields: { schoolName: 'Eksempel Trafikkskole', role: 'deputy_lead' },
+      },
+      { appUrl, link: invite },
+    )
+    expect(mail.subject).toBe('Du er invitert til Grønt Lys')
+    expect(mail.text).toContain(
+      'Eksempel Trafikkskole har invitert deg som faglig medansvarlig.',
+    )
+    expect(mail.text).toContain('Godta invitasjonen')
+    expect(mail.text).toContain(
+      'Lenken virker i 7 dager og kan bare brukes én gang.',
+    )
+    expect(mail.html.split(`href="${invite}"`)).toHaveLength(3)
+    expect(text(mail.text).at(-1)).toMatch(/^Ikke svar på denne e-posten\./)
+  })
+
+  it('words each role', async () => {
+    const lines = await Promise.all(
+      (['teacher', 'office'] as const).map(async (role) => {
+        const mail = await renderEmail(
+          { template: 'member_invite', fields: { schoolName: 'S', role } },
+          { appUrl, link: invite },
+        )
+        return mail.text
+      }),
+    )
+    expect(lines[0]).toContain('S har invitert deg som lærer.')
+    expect(lines[1]).toContain('S har invitert deg som kontor.')
+  })
+
+  it('refuses to render without a link', async () => {
+    await expect(
+      renderEmail(
+        {
+          template: 'member_invite',
+          fields: { schoolName: 'S', role: 'teacher' },
+        },
+        { appUrl },
+      ),
+    ).rejects.toThrow('member_invite needs a link')
+  })
+})
+
 function text(plain: string): string[] {
   return plain.trim().split('\n')
 }

@@ -1,22 +1,26 @@
 // Sign in guessing is slowed down, never locked (spec 0006, AC-3), and reset emails are capped
 // (AC-7). Every key counts in a fixed window that starts at its first attempt; a later attempt
-// never moves the start. The invite page's calls share one count per IP (spec 0008, AC-10).
+// never moves the start. The invite page's calls share one count per IP (spec 0008, AC-10), and
+// a school's invite emails share one count per school (spec 0010, AC-16).
 export const throttleKinds = [
   'email_ip',
   'email',
   'reset_email',
   'invite_ip',
+  'member_invite',
 ] as const
 
 export type ThrottleKind = (typeof throttleKinds)[number]
 
 const minute = 60 * 1000
+const hour = 60 * minute
 
 export const throttleWindowsMs: Readonly<Record<ThrottleKind, number>> = {
   email_ip: 15 * minute,
   email: 15 * minute,
   reset_email: 60 * minute,
   invite_ip: minute,
+  member_invite: 24 * hour,
 }
 
 // Attempts allowed per window before the next one is refused.
@@ -25,14 +29,17 @@ export const throttleLimits: Readonly<Record<ThrottleKind, number>> = {
   email: 50,
   reset_email: 3,
   invite_ip: 10,
+  member_invite: 50,
 }
 
-// The `rate_limit.key` prefix of each kind, followed by a keyed hash (never a plain email or IP).
+// The `rate_limit.key` prefix of each kind, followed by a keyed hash (never a plain email or IP),
+// or for `member_invite` the school id.
 export const throttleKeyPrefixes: Readonly<Record<ThrottleKind, string>> = {
   email_ip: 'signin-email-ip:',
   email: 'signin-email:',
   reset_email: 'reset-email:',
   invite_ip: 'invite:',
+  member_invite: 'member_invite:',
 }
 
 export type ThrottleCount = {

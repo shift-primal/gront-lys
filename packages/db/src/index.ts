@@ -61,6 +61,10 @@ export {
   withInvite,
 } from './invite.ts'
 export {
+  type InviteDelivery,
+  inviteDeliveryColumns,
+} from './invite-delivery.ts'
+export {
   inviteLink,
   inviteTokenHash,
   newInviteToken,
@@ -88,9 +92,12 @@ export {
   inviteMember,
   listPeople,
   type MemberDelivery,
+  type MemberTargetError,
   type PersonRow,
   peoplePageSize,
   recordMemberEvent,
+  resendMemberInvite,
+  withdrawMemberInvite,
 } from './people-admin.ts'
 export { createPlatformDb, listSchoolIds } from './platform.ts'
 export {

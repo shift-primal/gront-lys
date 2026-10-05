@@ -20,13 +20,17 @@ import {
 } from '../../../src/features/access/school-fn.ts'
 import { inviteThrottleKey } from '../../../src/features/auth/throttle-keys.ts'
 import { acceptWithPasswordAction } from '../../../src/features/invite/actions.ts'
+import type { DeliveryChoice } from '../../../src/features/invite/delivery.ts'
 import {
   inviteMemberAction,
   listPeopleAction,
+  resendMemberInviteAction,
+  withdrawMemberInviteAction,
 } from '../../../src/features/people/actions.ts'
 
-// Spec 0010, milestone 1 on the app role: the people page, the invite by copied link, and the
-// accept that records `invite_accepted` (AC-1 to AC-5, AC-8, AC-15).
+// Spec 0010 on the app role: the people page, the invite by email or copied link, resend and
+// withdraw, the daily email limit, and the accept that records `invite_accepted` (AC-1 to AC-8,
+// AC-13, AC-15, AC-16).
 describe.skipIf(!testEnv)('the people page actions', () => {
   let dbs: TestDbs
   let fx: Fixture
@@ -59,6 +63,13 @@ describe.skipIf(!testEnv)('the people page actions', () => {
         keys,
       ])
     }
+    await dbs?.owner.query(
+      `delete from graphile_worker._private_jobs j
+         using graphile_worker._private_tasks t
+         where t.id = j.task_id and t.identifier = 'send_email'
+           and j.payload->>'template' = 'member_invite'
+           and j.payload->>'to' like 'personer-%'`,
+    )
     await fx?.cleanup()
     await dbs?.end()
   })
@@ -89,8 +100,12 @@ describe.skipIf(!testEnv)('the people page actions', () => {
 
   function invite(
     userId: string,
-    form: Partial<InviteMemberForm> & { slug?: string } = {},
+    form: Partial<InviteMemberForm> & {
+      slug?: string
+      delivery?: DeliveryChoice
+    } = {},
     token = newInviteToken(),
+    deliveryId = randomUUID(),
   ) {
     return runSchoolAction(deps(userId), {
       action: 'member.invite',
@@ -104,10 +119,72 @@ describe.skipIf(!testEnv)('the people page actions', () => {
           email: form.email ?? `ny-${randomUUID().slice(0, 8)}@example.no`,
           role: form.role ?? 'teacher',
         }),
+        delivery: form.delivery ?? 'link',
       },
       handler: (ctx) =>
-        inviteMemberAction(ctx, { baseURL, now, newToken: () => token }),
+        inviteMemberAction(ctx, {
+          baseURL,
+          now,
+          newToken: () => token,
+          newId: () => deliveryId,
+        }),
     })
+  }
+
+  function resend(
+    userId: string,
+    memberId: string,
+    delivery: DeliveryChoice,
+    token = newInviteToken(),
+    deliveryId = randomUUID(),
+  ) {
+    return runSchoolAction(deps(userId), {
+      action: 'member.invite',
+      hideForbidden: true,
+      targetId: memberId,
+      data: { slug: school.slug, memberId, delivery },
+      handler: (ctx) =>
+        resendMemberInviteAction(ctx, {
+          baseURL,
+          now,
+          newToken: () => token,
+          newId: () => deliveryId,
+        }),
+    })
+  }
+
+  function withdraw(userId: string, memberId: string) {
+    return runSchoolAction(deps(userId), {
+      action: 'member.withdrawInvite',
+      hideForbidden: true,
+      targetId: memberId,
+      data: { slug: school.slug, memberId },
+      handler: (ctx) => withdrawMemberInviteAction(ctx, now),
+    })
+  }
+
+  const address = () => `personer-${randomUUID().slice(0, 8)}@example.no`
+
+  async function inviteRow(memberId: string) {
+    const { rows } = await dbs.owner.query<{
+      email: string
+      token_hash: string | null
+      delivery_id: string | null
+    }>(
+      'select email, token_hash, delivery_id from member_invite where member_id = $1',
+      [memberId],
+    )
+    return rows[0]
+  }
+
+  async function job(deliveryId: string) {
+    const { rows } = await dbs.owner.query<{ payload: unknown }>(
+      `select j.payload from graphile_worker._private_jobs j
+         join graphile_worker._private_tasks t on t.id = j.task_id
+         where t.identifier = 'send_email' and j.payload->>'deliveryId' = $1`,
+      [deliveryId],
+    )
+    return rows.map((r) => r.payload)
   }
 
   async function memberByEmail(email: string, schoolId = school.id) {
@@ -160,7 +237,7 @@ describe.skipIf(!testEnv)('the people page actions', () => {
     )
     expect(answer).toEqual({
       ok: true,
-      value: { link: inviteLink(baseURL, token) },
+      value: { kind: 'link', link: inviteLink(baseURL, token) },
     })
     const row = await memberByEmail(email)
     expect(row).toMatchObject({
@@ -388,5 +465,182 @@ describe.skipIf(!testEnv)('the people page actions', () => {
         to_role: null,
       },
     ])
+  })
+  it('invites by email: a member_invite delivery and job with the school and role only (AC-5, AC-7)', async () => {
+    const email = address()
+    const deliveryId = randomUUID()
+    const answer = await invite(
+      leaderUser,
+      { email, role: 'deputy_lead', delivery: 'email', givenName: 'Eli' },
+      newInviteToken(),
+      deliveryId,
+    )
+    expect(answer).toEqual({ ok: true, value: { kind: 'emailed', email } })
+    const row = await memberByEmail(email)
+    expect(row).toMatchObject({ status: 'invited', role: 'deputy_lead' })
+    const stored = await inviteRow(row?.id ?? '')
+    expect(stored?.delivery_id).toBe(deliveryId)
+    // A throwaway hash keeps the invite live until the worker sets the real one.
+    expect(stored?.token_hash).toMatch(/.+/)
+    const { rows: delivery } = await dbs.owner.query(
+      'select template, status, school_id, user_id from email_delivery where id = $1',
+      [deliveryId],
+    )
+    expect(delivery).toEqual([
+      {
+        template: 'member_invite',
+        status: 'queued',
+        school_id: school.id,
+        user_id: row?.user_id,
+      },
+    ])
+    const [payload] = await job(deliveryId)
+    expect(payload).toEqual({
+      deliveryId,
+      to: email,
+      template: 'member_invite',
+      fields: { schoolName: expect.any(String), role: 'deputy_lead' },
+    })
+    expect(JSON.stringify(payload)).not.toContain('Eli')
+
+    // The leader reads the email status words through their own policy (AC-6).
+    const shown = await list(leaderUser)
+    if (!shown.ok) throw new Error(shown.error)
+    expect(shown.value.people.find((p) => p.id === row?.id)?.state).toEqual({
+      kind: 'invited',
+      expiry: { kind: 'until', at: new Date('2026-10-12T10:00:00Z') },
+      inviteEmail: { status: 'queued' },
+    })
+  })
+
+  it('sends again by email or a new link, recording invite_resent each time (AC-5, AC-15)', async () => {
+    const email = address()
+    expect((await invite(leaderUser, { email })).ok).toBe(true)
+    const row = await memberByEmail(email)
+    const memberId = row?.id ?? ''
+
+    const deliveryId = randomUUID()
+    expect(
+      await resend(leaderUser, memberId, 'email', newInviteToken(), deliveryId),
+    ).toEqual({ ok: true, value: { kind: 'emailed', email } })
+    expect((await inviteRow(memberId))?.delivery_id).toBe(deliveryId)
+    expect(await job(deliveryId)).toHaveLength(1)
+
+    const token = newInviteToken()
+    expect(await resend(leaderUser, memberId, 'link', token)).toEqual({
+      ok: true,
+      value: { kind: 'link', link: inviteLink(baseURL, token) },
+    })
+    expect(await inviteRow(memberId)).toMatchObject({
+      token_hash: inviteTokenHash(token),
+      delivery_id: null,
+    })
+    expect((await events(memberId)).map((e) => e.kind)).toEqual([
+      'member_invited',
+      'invite_resent',
+      'invite_resent',
+    ])
+  })
+
+  it('withdraws: no token, no account, no_login, and invite_withdrawn; a new invite reuses the row (AC-4, AC-5)', async () => {
+    const email = address()
+    expect((await invite(leaderUser, { email })).ok).toBe(true)
+    const row = await memberByEmail(email)
+    const memberId = row?.id ?? ''
+    expect(await withdraw(leaderUser, memberId)).toEqual({
+      ok: true,
+      value: undefined,
+    })
+    const { rows } = await dbs.owner.query(
+      'select status, user_id, invited_by_member_id from member where id = $1',
+      [memberId],
+    )
+    expect(rows).toEqual([
+      { status: 'no_login', user_id: null, invited_by_member_id: null },
+    ])
+    expect(await inviteRow(memberId)).toEqual({
+      email,
+      token_hash: null,
+      delivery_id: null,
+    })
+    expect((await events(memberId)).map((e) => e.kind)).toEqual([
+      'member_invited',
+      'invite_withdrawn',
+    ])
+    // Nothing waits any more, so neither a resend nor a second withdraw is offered.
+    expect(await withdraw(leaderUser, memberId)).toEqual({
+      ok: false,
+      error: 'invalid_transition',
+    })
+    expect(await resend(leaderUser, memberId, 'link')).toEqual({
+      ok: false,
+      error: 'invalid_transition',
+    })
+    expect((await invite(leaderUser, { email })).ok).toBe(true)
+    expect((await memberByEmail(email))?.id).toBe(memberId)
+  })
+
+  it('refuses resend and withdraw on yourself, a faglig leder, or a member that is not waiting (AC-13)', async () => {
+    expect(await withdraw(leaderUser, leader)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    })
+    const otherLeader = await fx.member({
+      schoolId: school.id,
+      userId: await fx.user(),
+      role: 'faglig_leder',
+      status: 'invited',
+    })
+    expect(await resend(leaderUser, otherLeader, 'link')).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    })
+    const active = await fx.member({
+      schoolId: school.id,
+      userId: await fx.user(),
+    })
+    expect(await withdraw(leaderUser, active)).toEqual({
+      ok: false,
+      error: 'invalid_transition',
+    })
+    expect(await resend(leaderUser, randomUUID(), 'link')).toEqual({
+      ok: false,
+      error: 'not_found',
+    })
+    const email = address()
+    expect((await invite(leaderUser, { email })).ok).toBe(true)
+    const waiting = await memberByEmail(email)
+    expect(await withdraw(teacherUser, waiting?.id ?? '')).toEqual({
+      ok: false,
+      error: 'not_found',
+    })
+    expect(await resend(teacherUser, waiting?.id ?? '', 'email')).toEqual({
+      ok: false,
+      error: 'not_found',
+    })
+  })
+
+  it('stops invite emails at 50 a day per school, while links still work (AC-16)', async () => {
+    const s = await fx.school()
+    const lead = await fx.user()
+    await fx.member({ schoolId: s.id, userId: lead, role: 'faglig_leder' })
+    const key = `member_invite:${s.id}`
+    keys.push(key)
+    await dbs.owner.query(
+      'insert into rate_limit (id, key, count, last_request) values ($1, $2, 50, $3)',
+      [randomUUID(), key, now.getTime() - 60_000],
+    )
+    const email = address()
+    expect(
+      await invite(lead, { email, slug: s.slug, delivery: 'email' }),
+    ).toEqual({ ok: false, error: 'too_many_invites' })
+    // Nothing of the refused invite stays, and it did not count.
+    expect(await memberByEmail(email, s.id)).toBeUndefined()
+    const { rows } = await dbs.owner.query(
+      'select count from rate_limit where key = $1',
+      [key],
+    )
+    expect(rows).toEqual([{ count: 50 }])
+    expect((await invite(lead, { email, slug: s.slug })).ok).toBe(true)
   })
 })

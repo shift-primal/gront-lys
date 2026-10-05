@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   type CreateSchoolForm,
   type DpaFields,
@@ -12,11 +11,7 @@ import {
   countSchoolsWithOrgNumber,
   createSchool,
   inviteLeader,
-  inviteLink,
-  inviteTokenHash,
-  type LeaderDelivery,
   listSchoolsForAdmin,
-  newInviteToken,
   readSchoolForAdmin,
   recordDpa,
   renameSchool,
@@ -25,6 +20,12 @@ import {
   withdrawLeaderInvite,
 } from '@gront-lys/db'
 import type { PlatformHandlerContext } from '#/features/access/platform-fn'
+import {
+  type DeliveryChoice,
+  type DeliveryDeps as InviteDeps,
+  planDelivery,
+  sentAnswer,
+} from '#/features/invite/delivery'
 
 // The admin server functions' bodies (spec 0008), run by `platformHandler` on the platform role.
 // Kept apart from server.ts so integration tests drive them through `runPlatformAction`.
@@ -94,56 +95,6 @@ export async function recordDpaAction({
     agreementVersion: data.agreementVersion,
     signedBy: data.signedBy,
   })
-}
-
-// How the admin sends an invite (spec 0009, AC-12): by email, the main way, or a link to copy.
-export type DeliveryChoice = 'email' | 'link'
-
-type InviteDeps = {
-  readonly baseURL: string
-  readonly newToken?: () => string
-  readonly newId?: () => string
-}
-
-// The token for a copied link, or the delivery id for an email (the worker makes that email's
-// token when it sends). An email also gets a throwaway hash that keeps a new invite live until
-// then; its token is dropped at once and never shown.
-function planDelivery(
-  choice: DeliveryChoice,
-  deps: InviteDeps,
-): { readonly delivery: LeaderDelivery; readonly token?: string } {
-  const newToken = deps.newToken ?? newInviteToken
-  if (choice === 'email') {
-    return {
-      delivery: {
-        kind: 'email',
-        deliveryId: (deps.newId ?? randomUUID)(),
-        placeholderHash: inviteTokenHash(newInviteToken()),
-      },
-    }
-  }
-  const token = newToken()
-  return {
-    delivery: { kind: 'link', tokenHash: inviteTokenHash(token) },
-    token,
-  }
-}
-
-// The answer once: the link to copy, or where the email went. A raw token is in this answer
-// only, for a copied link: never stored, logged or queued.
-function sentAnswer(
-  token: string | undefined,
-  email: string,
-  baseURL: string,
-):
-  | { readonly kind: 'link'; readonly link: string }
-  | {
-      readonly kind: 'emailed'
-      readonly email: string
-    } {
-  return token === undefined
-    ? { kind: 'emailed', email }
-    : { kind: 'link', link: inviteLink(baseURL, token) }
 }
 
 // Invites the first faglig leder (spec 0008, AC-7, AC-8; spec 0009, AC-12), by email or with a

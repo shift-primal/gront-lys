@@ -134,6 +134,13 @@
       "when": 1791196467101,
       "tag": "0018_member_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1791198388084,
+      "tag": "0019_member_invite_email",
+      "breakpoints": true
     }
   ]
 }

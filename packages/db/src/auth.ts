@@ -71,9 +71,10 @@ export async function findUserIdByEmail(
 
 // Counts one attempt on a throttle key in one atomic statement, before the password is checked,
 // so parallel requests cannot slip past (spec 0006, throttle mechanics). `last_request` is the
-// window start: a later attempt never moves it, and a new window starts at count 1.
+// window start: a later attempt never moves it, and a new window starts at count 1. Inside a
+// transaction the count commits with it, or not at all (spec 0010, AC-16).
 export async function countThrottle(
-  db: Db,
+  db: Db | Tx,
   input: {
     readonly key: string
     readonly windowMs: number

@@ -1,0 +1,158 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { Browser, Page } from '@playwright/test'
+import type { E2eData } from './support/db'
+import { expect, freshIp, type Leader, open, test } from './support/fixtures'
+import { emailTo } from './support/outbox'
+
+async function noAxeViolations(page: Page) {
+  // Overlays fade in over 150ms; read contrast from the settled state.
+  await page.waitForTimeout(200)
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+}
+
+// A school of its own where the worker's leader is faglig leder, so invites from one test never
+// show in another's list.
+async function leaderPage(
+  browser: Browser,
+  baseURL: string | undefined,
+  leader: Leader,
+  data: E2eData,
+  viewport?: { width: number; height: number },
+) {
+  const school = await data.school()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+    permissions: ['clipboard-read', 'clipboard-write'],
+    ...(viewport ? { viewport } : {}),
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/personer`)
+  return { school, context, page }
+}
+
+async function fillInvite(page: Page, email: string) {
+  await page.getByRole('button', { name: 'Inviter person' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Inviter person' })
+  await dialog.getByLabel('Fornavn').fill('Kari')
+  await dialog.getByLabel('Etternavn').fill('Nordmann')
+  await dialog.getByLabel('E-post').fill(email)
+  return dialog
+}
+
+// Spec 0010, the happy path on the outbox: the leader invites a teacher by email; the teacher
+// opens the emailed link in a fresh browser, sets a password and lands in the school, and the
+// leader's page then shows "Aktiv" (AC-1, AC-3, AC-4, AC-5, AC-7, AC-8).
+test('a faglig leder invites a teacher by email, and the teacher lands in the school', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const { school, context, page } = await leaderPage(
+    browser,
+    baseURL,
+    leader,
+    data,
+  )
+  const email = `e2e-laerer-${crypto.randomUUID().slice(0, 8)}@example.no`
+  const dialog = await fillInvite(page, email)
+  await expect(
+    dialog.getByText('Lærere må være godkjent av Statens vegvesen'),
+  ).toBeVisible()
+  await noAxeViolations(page)
+  await dialog
+    .getByRole('button', { name: 'Send invitasjon på e-post' })
+    .click()
+  await expect(
+    dialog.getByText(`Invitasjonen er lagt i kø til ${email}.`),
+  ).toBeVisible()
+  await data.adoptUserByEmail(email)
+  await dialog.getByRole('button', { name: 'Ferdig' }).click()
+  const row = page.getByRole('row', { name: /Kari Nordmann/ })
+  await expect(row.getByText('Invitert')).toBeVisible()
+  await expect(row).not.toContainText(email)
+
+  await expect.poll(() => emailTo(email), { timeout: 15_000 }).toBeTruthy()
+  const mail = await emailTo(email)
+  expect(mail?.template).toBe('member_invite')
+  expect(mail?.text).toContain(`${school.name} har invitert deg som lærer.`)
+  expect(mail?.text).not.toContain('Kari')
+  const link = mail?.text.match(
+    /https?:\/\/\S+\/invitasjon#t=[A-Za-z0-9_-]{43}/,
+  )?.[0]
+  expect(link).toBeTruthy()
+
+  const fresh = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+  })
+  const invitee = await fresh.newPage()
+  await invitee.goto(link ?? '')
+  await expect(invitee.getByText('Du er invitert som lærer')).toBeVisible()
+  await invitee.getByLabel('Nytt passord').fill('et-langt-og-godt-passord-e2e')
+  await invitee
+    .getByRole('button', { name: 'Godta og lagre passordet' })
+    .click()
+  await invitee.waitForURL(`**/s/${school.slug}/**`)
+  await fresh.close()
+
+  await page.reload()
+  await expect(row.getByText('Aktiv')).toBeVisible()
+  await context.close()
+})
+
+// A copied link shown once, "Kopier ny lenke" from the row menu, and "Trekk tilbake" after a
+// confirm naming the person, on a phone (AC-5, AC-17).
+test('a faglig leder copies a new link and withdraws an invite on a phone', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const { context, page } = await leaderPage(browser, baseURL, leader, data, {
+    width: 390,
+    height: 844,
+  })
+  const email = `e2e-kontor-${crypto.randomUUID().slice(0, 8)}@example.no`
+  const dialog = await fillInvite(page, email)
+  await dialog.getByLabel('Rolle').selectOption({ label: 'Kontor' })
+  await dialog.getByRole('button', { name: 'Lag lenke i stedet' }).click()
+  await expect(dialog.getByLabel('Invitasjonslenke')).toHaveValue(
+    /\/invitasjon#t=[A-Za-z0-9_-]{43}$/,
+  )
+  await data.adoptUserByEmail(email)
+  await dialog.getByRole('button', { name: 'Ferdig' }).click()
+
+  await page.getByRole('button', { name: 'Valg for Kari Nordmann' }).click()
+  await page.getByRole('menuitem', { name: 'Kopier ny lenke' }).click()
+  const linkDialog = page.getByRole('dialog', {
+    name: 'Ny lenke til Kari Nordmann',
+  })
+  await expect(linkDialog.getByLabel('Invitasjonslenke')).toHaveValue(
+    /\/invitasjon#t=[A-Za-z0-9_-]{43}$/,
+  )
+  await noAxeViolations(page)
+  await linkDialog.getByRole('button', { name: 'Ferdig' }).click()
+
+  await page.getByRole('button', { name: 'Valg for Kari Nordmann' }).click()
+  await page.getByRole('menuitem', { name: 'Trekk tilbake' }).click()
+  const confirm = page.getByRole('dialog', {
+    name: 'Trekke tilbake invitasjonen til Kari Nordmann?',
+  })
+  await noAxeViolations(page)
+  await confirm.getByRole('button', { name: 'Trekk tilbake' }).click()
+  await expect(page.getByText('Invitasjonen er trukket tilbake')).toBeVisible()
+  await expect(page.getByText('Ingen innlogging')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Valg for Kari Nordmann' }),
+  ).toHaveCount(0)
+  await context.close()
+})

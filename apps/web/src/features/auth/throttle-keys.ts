@@ -2,7 +2,7 @@ import { createHmac, hkdfSync } from 'node:crypto'
 import { type ThrottleKind, throttleKeyPrefixes } from '@gront-lys/core/auth'
 
 export type ThrottleKeys = Readonly<
-  Record<Exclude<ThrottleKind, 'invite_ip'>, string>
+  Record<Exclude<ThrottleKind, 'invite_ip' | 'member_invite'>, string>
 >
 
 // The HMAC key comes from BETTER_AUTH_SECRET through HKDF (info `email-throttle`), so there is no

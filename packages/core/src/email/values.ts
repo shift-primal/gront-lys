@@ -2,7 +2,11 @@
 
 // A closed list: adding a template means its schema, its React component, its messages, and
 // its value here (the migration that adds it widens the CHECK).
-export const emailTemplates = ['password_reset', 'leader_invite'] as const
+export const emailTemplates = [
+  'password_reset',
+  'leader_invite',
+  'member_invite',
+] as const
 
 export type EmailTemplate = (typeof emailTemplates)[number]
 
