@@ -41,6 +41,9 @@ The functional core: business rules as pure functions over immutable data. The d
 | `src/auth/return-path.ts` | `safeReturnPath`: the only check a `til` return path passes |
 | `src/auth/browser.ts` | `browserLabel`: browser and operating system from a user agent, for the session list |
 | `src/auth/values.ts` | Account event kinds, sign in failure reasons, password length and session lifetimes |
+| `src/email/index.ts` | Email entry, exported as `@gront-lys/core/email` ([spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
+| `src/email/values.ts` | Email templates, delivery statuses and fail reasons; they generate the `email_delivery` CHECKs |
+| `src/email/delivery.ts` | `parseMailjetEvent` (one Mailjet event to a `DeliveryEvent`, codes only) and `applyDeliveryEvent`: the move rule for a delivery row, so a late or repeated event never moves it back |
 | `src/oslo.ts` | `osloDay`: the calendar date in Europe/Oslo, shared by retention and due dates; `addDays`; `osloWhen` (today, yesterday or a date, for the UI to word). Exported as `@gront-lys/core/oslo` |
 
 ## Commands

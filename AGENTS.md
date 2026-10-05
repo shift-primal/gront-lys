@@ -8,7 +8,7 @@ Decided in [spec 0001](docs/specs/0001-stack-architecture/index.md); it wins ove
 
 - **Language / Runtime**: TypeScript (strict), Node 24 LTS
 - **Framework**: TanStack Start (React 19, server functions, Nitro node output), plus a separate worker process
-- **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino, shadcn style components on Base UI with Tailwind v4 (`packages/ui`), Better Auth, Graphile Worker, TanStack Form. Later: TanStack Query
+- **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino, shadcn style components on Base UI with Tailwind v4 (`packages/ui`), Better Auth, Graphile Worker, TanStack Form, Mailjet (`node-mailjet`) with React Email templates ([spec 0009](docs/specs/0009-transactional-email/index.md)). Later: TanStack Query
 - **Package manager**: pnpm 12 workspaces (no task runner; root scripts use `--filter`)
 - **Hosting**: two Docker images (web, worker) on Coolify on one Hetzner VPS; GitHub Actions pushes to GHCR
 
@@ -31,6 +31,8 @@ pnpm db:rotate test|dev|prod       # new DB role passwords, saved in Secrets Man
 pnpm secrets:github              # push GitHub Actions secrets from Secrets Manager
 pnpm secrets:coolify             # sync prod env into both Coolify apps, redeploy
 pnpm legal:refresh               # rebuild the Lovdata law text in docs/legal/
+pnpm email:preview               # React Email preview of every template on :3002
+pnpm email:colors                # regenerate email colours from the UI tokens
 pnpm auth:set-password <email>   # set a password (--env dev|test|prod), ends its sessions
 pnpm admin:create <email>        # make a system admin, creating the account if needed (--env dev|test|prod)
 ```
@@ -89,9 +91,12 @@ Project skills live in `.claude/skills/` (locked in `skills-lock.json`).
 - [vitest](.claude/skills/vitest/): `antfu/skills`, Vitest config, mocking, coverage
 - [varlock](.claude/skills/varlock/): `dmno-dev/varlock`, `.env.schema` decorators, the CLI, plugins, keeping secrets out of agent context
 - [shadcn](~/.agents/skills/shadcn/): user level skill, shadcn/ui components (Base UI flavor)
+- [react-email](.claude/skills/react-email/): `resend/react-email`, React Email components, styling and rendering (`packages/email`)
+- [email-best-practices](.claude/skills/email-best-practices/): `resend/email-best-practices`, deliverability, SPF, DKIM and DMARC, webhooks, retries, accessible email
+- [migrate-oxlint](.claude/skills/migrate-oxlint/): `oxc-project/oxc`, Oxlint config and moving rules from ESLint (here Oxlint only runs the `shadcn/*` rules)
 
-Declined: Sentry, SES, and Playwright ops skills; community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami, and Paraglide skills; Neon's `neon` and `neon-auth` skills; Lefthook skills. No skill exists for Graphile Worker; use its docs.
-MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth, Varlock Docs (recommended)
+Declined: Sentry, SES, and Playwright ops skills; community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami, and Paraglide skills; Neon's `neon` and `neon-auth` skills; Lefthook skills. No skill exists for Graphile Worker or Mailjet; use their docs.
+MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth, Varlock Docs, Mailjet (`mailgun/mailjet-mcp-server`, read only) (recommended)
 
 ## Context files
 
@@ -102,5 +107,6 @@ MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth, Varlock 
 - [packages/config/AGENTS.md](packages/config/AGENTS.md) (env schema, redacting logger, Sentry privacy, base tsconfig)
 - [packages/i18n/AGENTS.md](packages/i18n/AGENTS.md) (Paraglide messages, bokmål)
 - [packages/ui/AGENTS.md](packages/ui/AGENTS.md) (shared UI kit: tokens, components, the no text and no literals rules)
+- [packages/email/AGENTS.md](packages/email/AGENTS.md) (React Email templates, their colours from the UI tokens, and `renderEmail` for the worker)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
