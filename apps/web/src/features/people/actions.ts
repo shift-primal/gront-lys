@@ -8,13 +8,18 @@ import {
   personState,
 } from '@gront-lys/core/tenancy'
 import {
-  inviteLink,
   inviteMember,
-  inviteTokenHash,
   listPeople,
-  newInviteToken,
+  resendMemberInvite,
+  withdrawMemberInvite,
 } from '@gront-lys/db'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
+import {
+  type DeliveryChoice,
+  type DeliveryDeps,
+  planDelivery,
+  sentAnswer,
+} from '#/features/invite/delivery'
 
 // The people page's server function bodies (spec 0010), run by `schoolHandler` on the app role
 // for the active faglig leder only. Kept apart from server.ts so integration tests drive them
@@ -62,20 +67,21 @@ export async function listPeopleAction(
   })
 }
 
-type InviteDeps = {
-  readonly baseURL: string
-  readonly now?: Date
-  readonly newToken?: () => string
-}
+type InviteDeps = DeliveryDeps & { readonly now?: Date }
 
-// "Inviter person" with "Lag lenke i stedet" (AC-3 to AC-5): the link, answered once. Its raw
-// token is in this answer only: never stored, logged or queued.
+// "Inviter person" (AC-3 to AC-5): by email, the main way, or a link answered once. A raw token
+// is in this answer only: never stored, logged or queued.
 export async function inviteMemberAction(
-  { tx, userId, scope, data }: Ctx<InviteMemberForm>,
+  {
+    tx,
+    userId,
+    scope,
+    data,
+  }: Ctx<InviteMemberForm & { delivery: DeliveryChoice }>,
   deps: InviteDeps,
 ) {
   const now = deps.now ?? new Date()
-  const token = (deps.newToken ?? newInviteToken)()
+  const { delivery, token } = planDelivery(data.delivery, deps)
   const invited = await inviteMember(tx, {
     schoolId: scope.schoolId,
     actorUserId: userId,
@@ -84,10 +90,48 @@ export async function inviteMemberAction(
     familyName: data.familyName,
     email: data.email,
     role: data.role,
-    delivery: { kind: 'link', tokenHash: inviteTokenHash(token) },
+    delivery,
     expiresAt: inviteExpiresAt(now),
     now,
   })
   if (!invited.ok) return invited
-  return ok({ link: inviteLink(deps.baseURL, token) })
+  return ok(sentAnswer(token, data.email, deps.baseURL))
+}
+
+// "Send på e-post igjen" and "Kopier ny lenke" on a waiting invite, expired or not (AC-5).
+export async function resendMemberInviteAction(
+  {
+    tx,
+    userId,
+    scope,
+    data,
+  }: Ctx<{ memberId: string; delivery: DeliveryChoice }>,
+  deps: InviteDeps,
+) {
+  const now = deps.now ?? new Date()
+  const { delivery, token } = planDelivery(data.delivery, deps)
+  const resent = await resendMemberInvite(tx, {
+    schoolId: scope.schoolId,
+    actorUserId: userId,
+    actorMemberId: scope.memberId,
+    memberId: data.memberId,
+    delivery,
+    expiresAt: inviteExpiresAt(now),
+    now,
+  })
+  if (!resent.ok) return resent
+  return ok(sentAnswer(token, resent.value.email, deps.baseURL))
+}
+
+// "Trekk tilbake" (AC-5): the link stops working and the member waits for nobody.
+export async function withdrawMemberInviteAction(
+  { tx, scope, data }: Ctx<{ memberId: string }>,
+  now = new Date(),
+) {
+  return withdrawMemberInvite(tx, {
+    schoolId: scope.schoolId,
+    actorMemberId: scope.memberId,
+    memberId: data.memberId,
+    now,
+  })
 }

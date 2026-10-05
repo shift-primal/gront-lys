@@ -1,22 +1,37 @@
+import {
+  throttleKeyPrefixes,
+  throttleVerdict,
+  throttleWindowsMs,
+} from '@gront-lys/core/auth'
 import type { DeliveryFailReason, DeliveryStatus } from '@gront-lys/core/email'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import {
   canInviteMember,
   type InviteMemberError,
+  type LeaderContext,
   type MemberEventKind,
   type MemberRole,
   type MemberStatus,
+  memberActions,
   memberTransition,
+  type PersonAction,
   type SchoolRole,
 } from '@gront-lys/core/tenancy'
 import { and, asc, count, eq, isNull, ne, sql } from 'drizzle-orm'
+import { countThrottle } from './auth.ts'
 import { mapConstraintError } from './errors.ts'
+import {
+  type InviteDelivery,
+  inviteDeliveryColumns,
+} from './invite-delivery.ts'
+import { queueEmail } from './jobs.ts'
 import { lockLeaderContext, memberColumns } from './member.ts'
 import {
   emailDelivery,
   member,
   memberEvent,
   memberInvite,
+  school,
   user,
 } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
@@ -127,17 +142,80 @@ export async function recordMemberEvent(
   })
 }
 
-// How a member's invite reaches them. Milestone 1 makes copied links; spec 0010's email
-// delivery (spec 0009's machinery) comes with the `member_invite` template.
-export type MemberDelivery = {
-  readonly kind: 'link'
-  readonly tokenHash: string
-}
+// How a member's invite reaches them (AC-5): a link the leader copies, or an email the worker
+// sends, exactly as the leader invite (spec 0009, AC-12).
+export type MemberDelivery = InviteDelivery
 
-export type InviteMemberDbError = InviteMemberError | 'not_found'
+export type InviteMemberDbError =
+  | InviteMemberError
+  | 'not_found'
+  | 'too_many_invites'
 
 const inviteMemberErrors: Readonly<Record<string, InviteMemberDbError>> = {
   member_one_per_account: 'already_member',
+}
+
+// Thrown inside a savepoint to roll back its writes, the AC-16 count included, and answered as
+// a refusal outside it.
+class Refused extends Error {
+  constructor(readonly code: 'too_many_invites' | 'not_found') {
+    super(code)
+  }
+}
+
+// Counts one invite email for the school (AC-16) in the invite's own transaction, so a refused
+// or rolled back invite does not count. Throws `Refused` past the limit.
+async function countInviteEmail(
+  tx: Tx,
+  input: { readonly schoolId: string; readonly now: Date },
+): Promise<void> {
+  const now = input.now.getTime()
+  const counted = await countThrottle(tx, {
+    key: `${throttleKeyPrefixes.member_invite}${input.schoolId}`,
+    windowMs: throttleWindowsMs.member_invite,
+    now,
+  })
+  if (throttleVerdict('member_invite', counted, now).refused) {
+    throw new Refused('too_many_invites')
+  }
+}
+
+// The invite email itself (AC-7): the school's name and the role, never a person's name.
+async function queueMemberInvite(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly deliveryId: string
+    readonly to: string
+    readonly role: SchoolRole
+    readonly userId: string | undefined
+    readonly now: Date
+  },
+): Promise<void> {
+  await countInviteEmail(tx, input)
+  const [found] = await tx
+    .select({ displayName: school.displayName })
+    .from(school)
+    .where(eq(school.id, input.schoolId))
+  if (!found) throw new Refused('not_found')
+  await queueEmail(tx, {
+    deliveryId: input.deliveryId,
+    to: input.to,
+    template: 'member_invite',
+    fields: { schoolName: found.displayName, role: input.role },
+    userId: input.userId,
+    schoolId: input.schoolId,
+  })
+}
+
+function refusalOf<E extends string>(
+  error: unknown,
+  constraints: Readonly<Record<string, E>> = {},
+): E | Refused['code'] {
+  if (error instanceof Refused) return error.code
+  const mapped = constraints[mapConstraintError(error).constraint]
+  if (!mapped) throw error
+  return mapped
 }
 
 // The account for an invited email (AC-4): found by `lower(email)`, else created with the typed
@@ -281,27 +359,40 @@ export async function inviteMember(
         if (!created) throw new Error('member insert returned no id')
         memberId = created.id
       }
+      const { delivery } = input
       await sp
         .insert(memberInvite)
         .values({
           schoolId: input.schoolId,
           memberId,
           email: input.email,
-          tokenHash: input.delivery.tokenHash,
+          tokenHash:
+            delivery.kind === 'link'
+              ? delivery.tokenHash
+              : delivery.placeholderHash,
           expiresAt: input.expiresAt,
-          deliveryId: null,
+          deliveryId: delivery.kind === 'email' ? delivery.deliveryId : null,
           createdByUserId: input.actorUserId,
         })
         .onConflictDoUpdate({
           target: memberInvite.memberId,
           set: {
             email: input.email,
-            tokenHash: input.delivery.tokenHash,
-            expiresAt: input.expiresAt,
-            deliveryId: null,
+            ...inviteDeliveryColumns(delivery, input.expiresAt),
             createdByUserId: input.actorUserId,
           },
         })
+      // The row and its job commit with the invite or not at all (spec 0009, AC-1).
+      if (delivery.kind === 'email') {
+        await queueMemberInvite(sp, {
+          schoolId: input.schoolId,
+          deliveryId: delivery.deliveryId,
+          to: input.email,
+          role: input.role,
+          userId,
+          now: input.now,
+        })
+      }
       await recordMemberEvent(sp, {
         schoolId: input.schoolId,
         actorMemberId: input.actorMemberId,
@@ -313,8 +404,159 @@ export async function inviteMember(
     })
     return ok({ memberId })
   } catch (error) {
-    const mapped = inviteMemberErrors[mapConstraintError(error).constraint]
-    if (!mapped) throw error
-    return err(mapped)
+    return err(refusalOf(error, inviteMemberErrors))
   }
+}
+
+export type MemberTargetError =
+  | 'not_found'
+  | 'not_allowed'
+  | 'invalid_transition'
+
+type Target = {
+  readonly id: string
+  readonly role: SchoolRole
+  readonly status: MemberStatus
+  readonly userId: string | undefined
+  readonly invitedByMemberId: string | undefined
+  readonly deactivatedAt: Date | undefined
+  readonly anonymisedAt: Date | undefined
+}
+
+// The school lock, then the target row and the rules for one row action (AC-13): never on the
+// actor's own row or on a faglig leder (`not_allowed`); an action the row no longer offers means
+// it moved since the page was read (`invalid_transition`). An anonymised member or one in
+// another school (RLS hides it) is `not_found`.
+async function lockTarget(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly memberId: string
+    readonly action: PersonAction
+    readonly now: Date
+  },
+): Promise<
+  Result<
+    { readonly leaders: LeaderContext; readonly target: Target },
+    MemberTargetError
+  >
+> {
+  const leaders = await lockLeaderContext(tx, {
+    schoolId: input.schoolId,
+    now: input.now,
+  })
+  if (!leaders.ok) return leaders
+  const [row] = await tx
+    .select()
+    .from(member)
+    .where(and(eq(member.id, input.memberId), isNull(member.anonymisedAt)))
+  if (!row) return err('not_found')
+  if (row.id === input.actorMemberId || row.role === 'faglig_leder') {
+    return err('not_allowed')
+  }
+  const target: Target = {
+    id: row.id,
+    role: row.role,
+    status: row.status,
+    userId: row.userId ?? undefined,
+    invitedByMemberId: row.invitedByMemberId ?? undefined,
+    deactivatedAt: row.deactivatedAt ?? undefined,
+    anonymisedAt: undefined,
+  }
+  const offered = memberActions(target, input.actorMemberId, 'active')
+  if (!offered.includes(input.action)) return err('invalid_transition')
+  return ok({ leaders: leaders.value, target })
+}
+
+// "Send på e-post igjen" and "Kopier ny lenke" (AC-5), expired or not. A link replaces the token
+// at once and the 7 days start again; an email names the new delivery and the worker sets the
+// token when it sends (spec 0009, AC-12). Records `invite_resent`. Answers the invite's address.
+export async function resendMemberInvite(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorUserId: string
+    readonly actorMemberId: string
+    readonly memberId: string
+    readonly delivery: MemberDelivery
+    readonly expiresAt: Date
+    readonly now: Date
+  },
+): Promise<
+  Result<{ readonly email: string }, MemberTargetError | 'too_many_invites'>
+> {
+  const locked = await lockTarget(tx, {
+    ...input,
+    action: input.delivery.kind === 'email' ? 'resend' : 'copyLink',
+  })
+  if (!locked.ok) return locked
+  const { target } = locked.value
+  try {
+    const email = await tx.transaction(async (sp) => {
+      const [replaced] = await sp
+        .update(memberInvite)
+        .set({
+          ...inviteDeliveryColumns(input.delivery, input.expiresAt),
+          createdByUserId: input.actorUserId,
+        })
+        .where(eq(memberInvite.memberId, target.id))
+        .returning({ email: memberInvite.email })
+      if (!replaced) throw new Refused('not_found')
+      if (input.delivery.kind === 'email') {
+        await queueMemberInvite(sp, {
+          schoolId: input.schoolId,
+          deliveryId: input.delivery.deliveryId,
+          to: replaced.email,
+          role: target.role,
+          userId: target.userId,
+          now: input.now,
+        })
+      }
+      await recordMemberEvent(sp, {
+        schoolId: input.schoolId,
+        actorMemberId: input.actorMemberId,
+        memberId: target.id,
+        kind: 'invite_resent',
+      })
+      return replaced.email
+    })
+    return ok({ email })
+  } catch (error) {
+    return err(refusalOf(error))
+  }
+}
+
+// "Trekk tilbake" (AC-5): the token and its delivery go first, while the member still matches
+// the invite policy, then the member moves to `no_login` with no account, and
+// `invite_withdrawn` is recorded. The invite row keeps its email for a later invite (AC-4).
+export async function withdrawMemberInvite(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly memberId: string
+    readonly now: Date
+  },
+): Promise<Result<void, MemberTargetError>> {
+  const locked = await lockTarget(tx, { ...input, action: 'withdraw' })
+  if (!locked.ok) return locked
+  const { leaders, target } = locked.value
+  const change = memberTransition(target, { kind: 'revoke' }, leaders)
+  if (!change.ok) return err('invalid_transition')
+  await tx
+    .update(memberInvite)
+    .set({ tokenHash: null, expiresAt: null, deliveryId: null })
+    .where(eq(memberInvite.memberId, target.id))
+  await tx
+    .update(member)
+    .set(memberColumns(change.value))
+    .where(eq(member.id, target.id))
+  await recordMemberEvent(tx, {
+    schoolId: input.schoolId,
+    actorMemberId: input.actorMemberId,
+    memberId: target.id,
+    kind: 'invite_withdrawn',
+  })
+  return ok()
 }

@@ -4,6 +4,10 @@ import { m } from '@gront-lys/i18n/messages'
 import { render } from '@react-email/render'
 import type { ReactElement } from 'react'
 import { LeaderInviteEmail } from './templates/leader-invite.tsx'
+import {
+  MemberInviteEmail,
+  type MemberInviteRole,
+} from './templates/member-invite.tsx'
 import { PasswordResetEmail } from './templates/password-reset.tsx'
 
 const locale = { locale: 'nb' } as const
@@ -18,6 +22,13 @@ export type EmailPayload =
   | {
       readonly template: 'leader_invite'
       readonly fields: { readonly schoolName: string }
+    }
+  | {
+      readonly template: 'member_invite'
+      readonly fields: {
+        readonly schoolName: string
+        readonly role: MemberInviteRole
+      }
     }
 
 export type RenderOptions = {
@@ -69,6 +80,21 @@ function compose(
           <LeaderInviteEmail
             appUrl={options.appUrl}
             schoolName={payload.fields.schoolName}
+            link={options.link}
+          />
+        ),
+      }
+    }
+    case 'member_invite': {
+      if (!options.link)
+        throw new Error('renderEmail: member_invite needs a link')
+      return {
+        subject: m.email_invite_subject({}, locale),
+        element: (
+          <MemberInviteEmail
+            appUrl={options.appUrl}
+            schoolName={payload.fields.schoolName}
+            role={payload.fields.role}
             link={options.link}
           />
         ),

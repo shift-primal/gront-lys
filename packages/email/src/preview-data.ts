@@ -9,4 +9,9 @@ export const previewData = {
     schoolName: 'Eksempel Trafikkskole',
     link: `${previewAppUrl}/invitasjon#t=${'e'.repeat(43)}`,
   },
+  member_invite: {
+    schoolName: 'Eksempel Trafikkskole',
+    role: 'teacher',
+    link: `${previewAppUrl}/invitasjon#t=${'e'.repeat(43)}`,
+  },
 } as const

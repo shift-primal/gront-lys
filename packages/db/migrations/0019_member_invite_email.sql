@@ -1,0 +1,2 @@
+ALTER TABLE "email_delivery" DROP CONSTRAINT "email_delivery_template_valid";--> statement-breakpoint
+ALTER TABLE "email_delivery" ADD CONSTRAINT "email_delivery_template_valid" CHECK (template in ('password_reset', 'leader_invite', 'member_invite'));

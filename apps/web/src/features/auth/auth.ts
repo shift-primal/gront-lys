@@ -370,8 +370,9 @@ export function createAuth(deps: AuthDeps) {
         '/request-password-reset': { window: 60, max: 3 },
         '/reset-password': { window: 60, max: 5 },
         // Never matches a request. Better Auth prunes `rate_limit` rows older than its longest
-        // window, so this keeps our hour long reset windows (and 15 minute sign in windows) alive.
-        '/__email-throttle-windows': { window: 60 * 60, max: 1 },
+        // window, so this keeps our day long school invite windows (spec 0010, AC-16), hour long
+        // reset windows and 15 minute sign in windows alive.
+        '/__email-throttle-windows': { window: 24 * 60 * 60, max: 1 },
       },
     },
     advanced: {

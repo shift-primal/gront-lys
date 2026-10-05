@@ -1,3 +1,4 @@
+import { schoolRoleSchema } from '@gront-lys/core/tenancy'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db, Queryable } from './client.ts'
@@ -16,6 +17,11 @@ export const emailFieldSchemas = {
   leader_invite: z.strictObject({
     schoolName: z.string().trim().min(1).max(120),
   }),
+  // A school's own invite (spec 0010, AC-7): the school and the role, never a person's name.
+  member_invite: z.strictObject({
+    schoolName: z.string().trim().min(1).max(120),
+    role: schoolRoleSchema,
+  }),
 } as const
 
 const payloadBase = { deliveryId: z.uuid(), to: z.email() }
@@ -30,6 +36,11 @@ export const sendEmailPayloadSchema = z.discriminatedUnion('template', [
     ...payloadBase,
     template: z.literal('leader_invite'),
     fields: emailFieldSchemas.leader_invite,
+  }),
+  z.object({
+    ...payloadBase,
+    template: z.literal('member_invite'),
+    fields: emailFieldSchemas.member_invite,
   }),
 ])
 

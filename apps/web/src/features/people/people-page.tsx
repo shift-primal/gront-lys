@@ -10,6 +10,7 @@ import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@gront-lys/ui/menu'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { Switch } from '@gront-lys/ui/switch'
@@ -21,13 +22,18 @@ import {
   TableHeaderCell,
   TableRow,
 } from '@gront-lys/ui/table'
+import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { OnceLink } from '#/features/invite/once-link'
 import type { Person } from './actions'
-import { inviteMember } from './server'
+import {
+  inviteMember,
+  resendMemberInvite,
+  withdrawMemberInvite,
+} from './server'
 import { refusalText, roleWord, stateWords } from './words'
 
 // /s/<slug>/personer (spec 0010, AC-1 to AC-5): the school's people by name, with their role and
@@ -51,6 +57,7 @@ export function PeoplePage({
   const [inviting, setInviting] = useState(false)
   // A new key per opening, so the dialog starts empty without a flash while it closes.
   const [inviteKey, setInviteKey] = useState(0)
+  const actions = usePersonActions(schoolSlug)
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -88,11 +95,17 @@ export function PeoplePage({
             <TableHeaderCell>{m.people_col_name()}</TableHeaderCell>
             <TableHeaderCell>{m.people_col_role()}</TableHeaderCell>
             <TableHeaderCell>{m.people_col_status()}</TableHeaderCell>
+            <TableHeaderCell>{m.people_col_actions()}</TableHeaderCell>
           </tr>
         </TableHead>
         <TableBody>
           {people.map((person) => (
-            <PersonRow key={person.id} person={person} />
+            <PersonRow
+              key={person.id}
+              person={person}
+              busy={actions.busy}
+              onAction={(action) => actions.start({ person, action })}
+            />
           ))}
         </TableBody>
       </Table>
@@ -112,12 +125,22 @@ export function PeoplePage({
           onOpenChange={setInviting}
         />
       )}
+      {actions.dialogs}
     </div>
   )
 }
 
-function PersonRow({ person }: { readonly person: Person }) {
+function PersonRow({
+  person,
+  busy,
+  onAction,
+}: {
+  readonly person: Person
+  readonly busy: boolean
+  readonly onAction: (action: RowAction) => void
+}) {
   const state = stateWords(person.state)
+  const offered = rowActions.filter((action) => person.actions.includes(action))
   return (
     <TableRow>
       <TableCell label={m.people_col_name()} header>
@@ -134,8 +157,164 @@ function PersonRow({ person }: { readonly person: Person }) {
           ))}
         </span>
       </TableCell>
+      <TableCell label={m.people_col_actions()}>
+        {offered.length > 0 ? (
+          <Menu>
+            <MenuTrigger
+              variant="secondary"
+              disabled={busy}
+              aria-label={m.people_actions_for({ name: person.name })}
+            >
+              {m.people_actions()}
+            </MenuTrigger>
+            <MenuContent align="end">
+              {offered.map((action) => (
+                <MenuItem key={action} onClick={() => onAction(action)}>
+                  {actionWord(action)}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
+        ) : null}
+      </TableCell>
     </TableRow>
   )
+}
+
+// The row actions this page offers, in menu order (AC-5).
+const rowActions = ['resend', 'copyLink', 'withdraw'] as const
+
+type RowAction = (typeof rowActions)[number]
+
+type Acting = { readonly person: Person; readonly action: RowAction }
+
+function actionWord(action: RowAction): string {
+  switch (action) {
+    case 'resend':
+      return m.people_resend_email()
+    case 'copyLink':
+      return m.people_resend_link()
+    case 'withdraw':
+      return m.people_withdraw()
+  }
+}
+
+// What a picked row action does (AC-5). "Send på e-post igjen" runs at once and says where the
+// email went; "Kopier ny lenke" shows its new link once in a dialog; "Trekk tilbake" asks first.
+function usePersonActions(schoolSlug: string) {
+  const router = useRouter()
+  const [acting, setActing] = useState<Acting | undefined>()
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<string | undefined>()
+  // The raw link lives only in this state: shown once, never stored.
+  const [link, setLink] = useState<string | undefined>()
+
+  function done() {
+    setActing(undefined)
+    setLink(undefined)
+    setFailure(undefined)
+  }
+
+  async function resend(target: Acting, delivery: 'email' | 'link') {
+    setBusy(true)
+    const say = (title: string) =>
+      delivery === 'email' ? toast({ title }) : setFailure(title)
+    try {
+      const answer = await resendMemberInvite({
+        data: { slug: schoolSlug, memberId: target.person.id, delivery },
+      })
+      if (!answer.ok) {
+        say(refusalText(answer.error))
+        return
+      }
+      if (answer.value.kind === 'link') setLink(answer.value.link)
+      else toast({ title: m.people_queued({ email: answer.value.email }) })
+      await router.invalidate()
+    } catch {
+      say(m.admin_failed())
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function withdraw(target: Acting) {
+    setBusy(true)
+    setFailure(undefined)
+    try {
+      const answer = await withdrawMemberInvite({
+        data: { slug: schoolSlug, memberId: target.person.id },
+      })
+      if (!answer.ok) {
+        setFailure(refusalText(answer.error))
+        return
+      }
+      done()
+      toast({ title: m.people_withdrawn() })
+      await router.invalidate()
+    } catch {
+      setFailure(m.admin_failed())
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function start(next: Acting) {
+    setFailure(undefined)
+    setLink(undefined)
+    if (next.action === 'resend') {
+      void resend(next, 'email')
+      return
+    }
+    setActing(next)
+    if (next.action === 'copyLink') void resend(next, 'link')
+  }
+
+  const close = (open: boolean) => {
+    if (!open) done()
+  }
+  const name = acting?.person.name ?? ''
+
+  const dialogs = (
+    <>
+      <Dialog
+        open={acting?.action === 'copyLink'}
+        onOpenChange={close}
+        title={m.people_link_title({ name })}
+        footer={
+          <Button variant="secondary" onClick={done}>
+            {m.people_invite_done()}
+          </Button>
+        }
+      >
+        {link ? <OnceLink link={link} /> : null}
+        {busy ? <p>{m.leader_resend_link_busy()}</p> : null}
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+      </Dialog>
+      <Dialog
+        open={acting?.action === 'withdraw'}
+        onOpenChange={close}
+        title={m.people_withdraw_title({ name })}
+        description={m.people_withdraw_text()}
+        footer={
+          <>
+            <Button variant="secondary" onClick={done}>
+              {m.ui_cancel()}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => acting && void withdraw(acting)}
+            >
+              {busy ? m.people_withdraw_busy() : m.people_withdraw()}
+            </Button>
+          </>
+        }
+      >
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+      </Dialog>
+    </>
+  )
+  return { start, busy, dialogs }
 }
 
 function Pages({
@@ -183,6 +362,11 @@ function Pages({
   )
 }
 
+// What an invite answered: a link to copy once, or where the email was queued.
+type Sent =
+  | { readonly kind: 'link'; readonly link: string }
+  | { readonly kind: 'emailed'; readonly email: string }
+
 const emptyInvite: InviteMemberForm = {
   givenName: '',
   familyName: '',
@@ -190,8 +374,9 @@ const emptyInvite: InviteMemberForm = {
   role: 'teacher',
 }
 
-// "Inviter person" (AC-3 to AC-5): the two reminders show without blocking, and a made link
-// replaces the form, shown once.
+// "Inviter person" (AC-3 to AC-5): the two reminders show without blocking. Email is the main
+// way; "Lag lenke i stedet" makes a link instead. What was sent replaces the form: the link,
+// shown once, or the address the email is queued to.
 function InviteDialog({
   schoolSlug,
   open,
@@ -203,16 +388,18 @@ function InviteDialog({
 }) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
+  const [delivery, setDelivery] = useState<'email' | 'link'>('email')
   // The raw link lives only in this state: shown once, never stored (AC-5).
-  const [link, setLink] = useState<string | undefined>()
+  const [sent, setSent] = useState<Sent | undefined>()
 
   const form = useForm({
     defaultValues: emptyInvite,
     validators: { onSubmit: inviteMemberForm },
-    onSubmit: async ({ value }) => {
+    onSubmitMeta: { delivery: 'email' as 'email' | 'link' },
+    onSubmit: async ({ value, meta }) => {
       setFailure(undefined)
       const answer = await inviteMember({
-        data: { ...value, slug: schoolSlug },
+        data: { ...value, slug: schoolSlug, delivery: meta.delivery },
       }).catch(() => undefined)
       if (!answer) {
         setFailure(m.admin_failed())
@@ -223,7 +410,7 @@ function InviteDialog({
         return
       }
       form.reset()
-      setLink(answer.value.link)
+      setSent(answer.value)
       await router.invalidate()
     },
   })
@@ -235,23 +422,28 @@ function InviteDialog({
       title={m.people_invite_title()}
       holdsUnsavedInput
       footer={
-        link ? (
+        sent ? (
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             {m.people_invite_done()}
           </Button>
         ) : undefined
       }
     >
-      {link ? (
-        <OnceLink link={link} />
-      ) : (
+      {sent?.kind === 'link' ? <OnceLink link={sent.link} /> : null}
+      {sent?.kind === 'emailed' ? (
+        <InlineStatus tone="ok">
+          {m.people_queued({ email: sent.email })}
+        </InlineStatus>
+      ) : null}
+      {sent ? null : (
         <form
           method="post"
           noValidate
           className="flex flex-col gap-5"
           onSubmit={(event) => {
             event.preventDefault()
-            void form.handleSubmit()
+            setDelivery('email')
+            void form.handleSubmit({ delivery: 'email' })
           }}
         >
           <form.Field name="givenName">
@@ -339,7 +531,20 @@ function InviteDialog({
             {(submitting) => (
               <div className="flex flex-wrap gap-3">
                 <Button type="submit" disabled={submitting}>
-                  {submitting
+                  {submitting && delivery === 'email'
+                    ? m.people_invite_email_busy()
+                    : m.people_invite_email_submit()}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={submitting}
+                  onClick={() => {
+                    setDelivery('link')
+                    void form.handleSubmit({ delivery: 'link' })
+                  }}
+                >
+                  {submitting && delivery === 'link'
                     ? m.people_invite_link_busy()
                     : m.people_invite_link_submit()}
                 </Button>
