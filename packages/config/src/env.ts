@@ -141,3 +141,16 @@ export const emailEventsEnvSchema = z.object({
 })
 
 export type EmailEventsEnv = z.infer<typeof emailEventsEnvSchema>
+
+// The web app only needs to know whether email is on at all, to show or disable the buttons
+// that queue one (spec 0010, AC-12). The worker owns the transport's own settings. Unset means
+// off, so a preview with no mail never offers them.
+export const emailOnEnvSchema = z.object({
+  EMAIL_TRANSPORT: z
+    .enum(['outbox', 'disabled', 'mailjet'])
+    .optional()
+    .or(z.literal('').transform(() => undefined))
+    .transform((value) => value ?? 'disabled'),
+})
+
+export type EmailOnEnv = z.infer<typeof emailOnEnvSchema>

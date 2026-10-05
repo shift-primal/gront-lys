@@ -39,6 +39,7 @@ function People() {
       pageCount={data.pageCount}
       showDeactivated={data.showDeactivated}
       readOnly={data.readOnly}
+      emailEnabled={data.emailEnabled}
     />
   )
 }

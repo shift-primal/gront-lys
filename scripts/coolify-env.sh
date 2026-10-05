@@ -9,7 +9,7 @@ project="gront-lys"
 # Each Coolify key KEY comes from the secret PROD_KEY. Each app gets only the keys it reads: the
 # session signing secret stays out of the worker, which will run a browser for PDFs (#33).
 shared=(APP_ENV APP_URL LOG_LEVEL DATABASE_URL DATABASE_URL_PLATFORM DATABASE_URL_UNPOOLED SENTRY_DSN)
-web_keys=("${shared[@]}" BETTER_AUTH_SECRET BETTER_AUTH_URL)
+web_keys=("${shared[@]}" BETTER_AUTH_SECRET BETTER_AUTH_URL EMAIL_TRANSPORT)
 worker_keys=("${shared[@]}" EMAIL_TRANSPORT)
 
 for tool in bws secret-tool jq coolify; do

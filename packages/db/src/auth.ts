@@ -97,6 +97,20 @@ export async function countThrottle(
   return row
 }
 
+// The count a key already holds, without counting an attempt. The leader's reset button reads
+// the person's own reset count this way (spec 0010, AC-12), since Better Auth's own hook counts
+// it when the reset actually goes.
+export async function readThrottle(
+  db: Db | Tx,
+  key: string,
+): Promise<ThrottleCount | undefined> {
+  const [row] = await db
+    .select({ count: rateLimit.count, windowStart: rateLimit.lastRequest })
+    .from(rateLimit)
+    .where(eq(rateLimit.key, key))
+  return row
+}
+
 export async function clearThrottle(
   db: Db,
   keys: readonly string[],
@@ -265,6 +279,12 @@ export async function cleanupAuth(input: {
 // `pnpm auth:set-password` (spec 0006, AC-9): creates or replaces the account's `credential`
 // row, ends every session of the account, and records `password_set`, in one transaction.
 // Returns how many sessions ended.
+// A completed password reset proves the mailbox, so the address counts as verified from then on
+// (spec 0010, AC-12).
+export async function markEmailVerified(db: Db, userId: string): Promise<void> {
+  await db.update(user).set({ emailVerified: true }).where(eq(user.id, userId))
+}
+
 export async function replacePassword(
   db: Db,
   input: { readonly userId: string; readonly hash: string },

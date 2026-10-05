@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- New env for web: `EMAIL_TRANSPORT`, so the people page can tell whether email is on (spec 0010). Unset counts as `disabled`. `pnpm secrets:coolify` now sends it to the web app too.
 - Sign in with email and password on `/logg-inn`, with database sessions that last 7 days and move forward while you keep using the app. Signing in takes you to your school (`/s/<slug>`), to a school picker on `/velg-skole` when you belong to two or more, or to `/ingen-skole` when you have none. A safe `til` path brings you back to the page you first asked for (see spec 0006, #7).
 - An account menu in the top bar with Konto and Logg ut.
 - Password reset. `/glemt-passord` gives the same answer for every email and queues a reset link that works once, for 1 hour. `/tilbakestill-passord` takes a new password of 12 to 128 characters, refuses one found in the Have I Been Pwned breach list, and ends every session of the account.

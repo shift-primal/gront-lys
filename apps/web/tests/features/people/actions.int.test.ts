@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   type InviteMemberForm,
   inviteMemberForm,
+  type SchoolRole,
 } from '@gront-lys/core/tenancy'
 import { inviteLink, inviteTokenHash, newInviteToken } from '@gront-lys/db'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -22,9 +23,13 @@ import { inviteThrottleKey } from '../../../src/features/auth/throttle-keys.ts'
 import { acceptWithPasswordAction } from '../../../src/features/invite/actions.ts'
 import type { DeliveryChoice } from '../../../src/features/invite/delivery.ts'
 import {
+  changeMemberRoleAction,
+  deactivateMemberAction,
   inviteMemberAction,
   listPeopleAction,
+  reactivateMemberAction,
   resendMemberInviteAction,
+  sendMemberResetAction,
   withdrawMemberInviteAction,
 } from '../../../src/features/people/actions.ts'
 
@@ -165,6 +170,71 @@ describe.skipIf(!testEnv)('the people page actions', () => {
 
   const address = () => `personer-${randomUUID().slice(0, 8)}@example.no`
 
+  function change(
+    userId: string,
+    action: 'member.deactivate' | 'member.reactivate',
+    memberId: string,
+  ) {
+    return runSchoolAction(deps(userId), {
+      action,
+      hideForbidden: true,
+      targetId: memberId,
+      data: { slug: school.slug, memberId },
+      handler: (ctx) =>
+        action === 'member.deactivate'
+          ? deactivateMemberAction(ctx, now)
+          : reactivateMemberAction(ctx, now),
+    })
+  }
+
+  function setRole(userId: string, memberId: string, to: SchoolRole) {
+    return runSchoolAction(deps(userId), {
+      action: 'member.changeRole',
+      hideForbidden: true,
+      targetId: memberId,
+      data: { slug: school.slug, memberId, to },
+      handler: (ctx) => changeMemberRoleAction(ctx, now),
+    })
+  }
+
+  function reset(
+    userId: string,
+    memberId: string,
+    deps2: {
+      sent?: string[]
+      emailEnabled?: boolean
+      countEmail?: (email: string) => Promise<boolean>
+      at?: Date
+    } = {},
+  ) {
+    return runSchoolAction(deps(userId), {
+      action: 'member.resetAccess',
+      hideForbidden: true,
+      targetId: memberId,
+      data: { slug: school.slug, memberId },
+      handler: (ctx) =>
+        sendMemberResetAction(ctx, {
+          now: deps2.at ?? now,
+          emailEnabled: deps2.emailEnabled ?? true,
+          countEmail: deps2.countEmail ?? (async () => false),
+          send: async (email) => {
+            deps2.sent?.push(email)
+          },
+        }),
+    })
+  }
+
+  async function memberRow(memberId: string) {
+    const { rows } = await dbs.owner.query<{
+      status: string
+      role: string
+      deactivated_at: Date | null
+    }>('select status, role, deactivated_at from member where id = $1', [
+      memberId,
+    ])
+    return rows[0]
+  }
+
   async function inviteRow(memberId: string) {
     const { rows } = await dbs.owner.query<{
       email: string
@@ -210,9 +280,10 @@ describe.skipIf(!testEnv)('the people page actions', () => {
     const { rows } = await dbs.owner.query<{
       kind: string
       actor_member_id: string
+      from_role: string | null
       to_role: string | null
     }>(
-      `select kind, actor_member_id, to_role from member_event
+      `select kind, actor_member_id, from_role, to_role from member_event
        where member_id = $1 order by created_at, id`,
       [memberId],
     )
@@ -260,7 +331,12 @@ describe.skipIf(!testEnv)('the people page actions', () => {
       },
     ])
     expect(await events(row?.id ?? '')).toEqual([
-      { kind: 'member_invited', actor_member_id: leader, to_role: 'office' },
+      {
+        kind: 'member_invited',
+        actor_member_id: leader,
+        from_role: null,
+        to_role: 'office',
+      },
     ])
     const { rows: account } = await dbs.owner.query(
       'select name, email_verified from "user" where id = $1',
@@ -458,10 +534,16 @@ describe.skipIf(!testEnv)('the people page actions', () => {
     )
     expect(rows).toEqual([{ status: 'active', invited_by_member_id: null }])
     expect(await events(invited?.id ?? '')).toEqual([
-      { kind: 'member_invited', actor_member_id: leader, to_role: 'teacher' },
+      {
+        kind: 'member_invited',
+        actor_member_id: leader,
+        from_role: null,
+        to_role: 'teacher',
+      },
       {
         kind: 'invite_accepted',
         actor_member_id: invited?.id,
+        from_role: null,
         to_role: null,
       },
     ])
@@ -642,5 +724,180 @@ describe.skipIf(!testEnv)('the people page actions', () => {
     )
     expect(rows).toEqual([{ count: 50 }])
     expect((await invite(lead, { email, slug: s.slug })).ok).toBe(true)
+  })
+  it('deactivates and reactivates, with an event for each (AC-9, AC-10, AC-15)', async () => {
+    const account = await fx.user()
+    const person = await fx.member({ schoolId: school.id, userId: account })
+    expect(await change(leaderUser, 'member.deactivate', person)).toEqual({
+      ok: true,
+      value: undefined,
+    })
+    expect(await memberRow(person)).toMatchObject({
+      status: 'deactivated',
+      deactivated_at: now,
+    })
+    expect(await change(leaderUser, 'member.reactivate', person)).toEqual({
+      ok: true,
+      value: undefined,
+    })
+    expect(await memberRow(person)).toMatchObject({
+      status: 'active',
+      deactivated_at: null,
+    })
+    expect((await events(person)).map((e) => e.kind)).toEqual([
+      'member_deactivated',
+      'member_reactivated',
+    ])
+  })
+
+  it("drops a no_login member's invite row when they are deactivated (AC-9)", async () => {
+    const email = address()
+    expect((await invite(leaderUser, { email })).ok).toBe(true)
+    const row = await memberByEmail(email)
+    const memberId = row?.id ?? ''
+    expect((await withdraw(leaderUser, memberId)).ok).toBe(true)
+    expect(await change(leaderUser, 'member.deactivate', memberId)).toEqual({
+      ok: true,
+      value: undefined,
+    })
+    expect(await inviteRow(memberId)).toBeUndefined()
+    // No account, so nothing to come back to.
+    expect(await change(leaderUser, 'member.reactivate', memberId)).toEqual({
+      ok: false,
+      error: 'invalid_transition',
+    })
+  })
+
+  it('changes a role both ways, and refuses while a deputy area is open (AC-11)', async () => {
+    const person = await fx.member({
+      schoolId: school.id,
+      userId: await fx.user(),
+    })
+    expect(await setRole(leaderUser, person, 'deputy_lead')).toEqual({
+      ok: true,
+      value: undefined,
+    })
+    expect(await memberRow(person)).toMatchObject({ role: 'deputy_lead' })
+    const area = await dbs.owner.query(
+      `insert into deputy_area_assignment (school_id, area, member_id, assigned_on)
+       values ($1, 'mc', $2, current_date) returning id`,
+      [school.id, person],
+    )
+    expect(await setRole(leaderUser, person, 'teacher')).toEqual({
+      ok: false,
+      error: 'deputy_areas_open',
+    })
+    await dbs.owner.query(
+      'update deputy_area_assignment set ended_on = current_date where id = $1',
+      [area.rows[0]?.id],
+    )
+    expect(await setRole(leaderUser, person, 'teacher')).toEqual({
+      ok: true,
+      value: undefined,
+    })
+    // The same role again is no change, and an invited member keeps the role it was invited as.
+    expect(await setRole(leaderUser, person, 'teacher')).toEqual({
+      ok: false,
+      error: 'invalid_transition',
+    })
+    const email = address()
+    expect((await invite(leaderUser, { email })).ok).toBe(true)
+    const waiting = await memberByEmail(email)
+    expect(await setRole(leaderUser, waiting?.id ?? '', 'office')).toEqual({
+      ok: false,
+      error: 'invalid_transition',
+    })
+    expect(
+      (await events(person)).map((e) => [e.kind, e.from_role, e.to_role]),
+    ).toEqual([
+      ['role_changed', 'teacher', 'deputy_lead'],
+      ['role_changed', 'deputy_lead', 'teacher'],
+    ])
+  })
+
+  it('refuses every running action on yourself and on a faglig leder (AC-13)', async () => {
+    expect(await change(leaderUser, 'member.deactivate', leader)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    })
+    expect(await setRole(leaderUser, leader, 'teacher')).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    })
+    expect(await reset(leaderUser, leader)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    })
+    const other = await fx.member({
+      schoolId: school.id,
+      userId: await fx.user(),
+      role: 'faglig_leder',
+      status: 'deactivated',
+      deactivatedAt: now,
+    })
+    expect(await change(leaderUser, 'member.reactivate', other)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    })
+  })
+
+  it("sends a reset to the person's own address, once per 15 minutes (AC-12)", async () => {
+    const account = await fx.user()
+    const person = await fx.member({ schoolId: school.id, userId: account })
+    const { rows } = await dbs.owner.query<{ email: string }>(
+      'select email from "user" where id = $1',
+      [account],
+    )
+    const own = rows[0]?.email ?? ''
+    keys.push(`member_reset:${person}`)
+    const sent: string[] = []
+    expect(await reset(leaderUser, person, { sent })).toEqual({
+      ok: true,
+      value: undefined,
+    })
+    // The address is read on the server and answered to nobody.
+    expect(sent).toEqual([own])
+
+    expect(await reset(leaderUser, person, { sent })).toEqual({
+      ok: false,
+      error: 'throttled',
+    })
+    expect(sent).toHaveLength(1)
+    // The window is 15 minutes; after it the next one goes.
+    const later = new Date(now.getTime() + 16 * 60_000)
+    expect(await reset(leaderUser, person, { sent, at: later })).toEqual({
+      ok: true,
+      value: undefined,
+    })
+
+    // The spec 0006 per email count refuses without recording.
+    const after = new Date(later.getTime() + 16 * 60_000)
+    expect(
+      await reset(leaderUser, person, {
+        sent,
+        at: after,
+        countEmail: async () => true,
+      }),
+    ).toEqual({ ok: false, error: 'throttled' })
+    expect(sent).toHaveLength(2)
+    expect((await events(person)).map((e) => e.kind)).toEqual([
+      'password_reset_sent',
+      'password_reset_sent',
+    ])
+
+    // A deployment with no email at all offers nothing to press.
+    expect(
+      await reset(leaderUser, person, {
+        at: new Date(after.getTime() + 60 * 60_000),
+        emailEnabled: false,
+      }),
+    ).toEqual({ ok: false, error: 'email_disabled' })
+
+    // A member with no account has no mailbox to send to.
+    const noLogin = await fx.member({ schoolId: school.id })
+    expect(await reset(leaderUser, noLogin)).toEqual({
+      ok: false,
+      error: 'invalid_transition',
+    })
   })
 })

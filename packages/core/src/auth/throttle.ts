@@ -8,6 +8,7 @@ export const throttleKinds = [
   'reset_email',
   'invite_ip',
   'member_invite',
+  'member_reset',
 ] as const
 
 export type ThrottleKind = (typeof throttleKinds)[number]
@@ -21,6 +22,7 @@ export const throttleWindowsMs: Readonly<Record<ThrottleKind, number>> = {
   reset_email: 60 * minute,
   invite_ip: minute,
   member_invite: 24 * hour,
+  member_reset: 15 * minute,
 }
 
 // Attempts allowed per window before the next one is refused.
@@ -30,16 +32,18 @@ export const throttleLimits: Readonly<Record<ThrottleKind, number>> = {
   reset_email: 3,
   invite_ip: 10,
   member_invite: 50,
+  member_reset: 1,
 }
 
 // The `rate_limit.key` prefix of each kind, followed by a keyed hash (never a plain email or IP),
-// or for `member_invite` the school id.
+// or for `member_invite` the school id and for `member_reset` the member id.
 export const throttleKeyPrefixes: Readonly<Record<ThrottleKind, string>> = {
   email_ip: 'signin-email-ip:',
   email: 'signin-email:',
   reset_email: 'reset-email:',
   invite_ip: 'invite:',
   member_invite: 'member_invite:',
+  member_reset: 'member_reset:',
 }
 
 export type ThrottleCount = {

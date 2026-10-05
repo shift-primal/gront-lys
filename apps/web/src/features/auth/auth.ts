@@ -14,6 +14,7 @@ import {
   type Db,
   deleteResetTokensForEmail,
   findUserIdByEmail,
+  markEmailVerified,
   queueEmail,
   recordAccountEvents,
 } from '@gront-lys/db'
@@ -347,7 +348,9 @@ export function createAuth(deps: AuthDeps) {
           ])
         })
       },
+      // A completed reset proves the mailbox (spec 0010, AC-12), whichever reset it was.
       onPasswordReset: async ({ user: account }, request) => {
+        await markEmailVerified(deps.db, account.id)
         await record([
           {
             userId: account.id,

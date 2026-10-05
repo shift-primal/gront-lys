@@ -1,4 +1,4 @@
-import { ok } from '@gront-lys/core/result'
+import { err, ok } from '@gront-lys/core/result'
 import {
   type InviteMemberForm,
   inviteExpiresAt,
@@ -6,11 +6,16 @@ import {
   type PersonAction,
   type PersonState,
   personState,
+  type SchoolRole,
 } from '@gront-lys/core/tenancy'
 import {
+  changeMemberRole,
+  deactivateMember,
   inviteMember,
   listPeople,
+  reactivateMember,
   resendMemberInvite,
+  sendMemberReset,
   withdrawMemberInvite,
 } from '@gront-lys/db'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
@@ -39,6 +44,9 @@ export type Person = {
 export async function listPeopleAction(
   { tx, scope, data }: Ctx<{ page: number; showDeactivated: boolean }>,
   now = new Date(),
+  // Whether this deployment sends email at all (AC-12); off hides nothing, it only disables the
+  // buttons that would queue one.
+  emailEnabled = true,
 ) {
   const listed = await listPeople(tx, {
     page: data.page,
@@ -63,6 +71,7 @@ export async function listPeopleAction(
     page: listed.page,
     pageCount: listed.pageCount,
     readOnly: scope.access === 'read_only',
+    emailEnabled,
     now,
   })
 }
@@ -133,5 +142,71 @@ export async function withdrawMemberInviteAction(
     actorMemberId: scope.memberId,
     memberId: data.memberId,
     now,
+  })
+}
+
+// "Deaktiver" (AC-9): the person stops reaching this school from the next request.
+export async function deactivateMemberAction(
+  { tx, scope, data }: Ctx<{ memberId: string }>,
+  now = new Date(),
+) {
+  return deactivateMember(tx, {
+    schoolId: scope.schoolId,
+    actorMemberId: scope.memberId,
+    memberId: data.memberId,
+    now,
+  })
+}
+
+// "Aktiver igjen" (AC-10).
+export async function reactivateMemberAction(
+  { tx, scope, data }: Ctx<{ memberId: string }>,
+  now = new Date(),
+) {
+  return reactivateMember(tx, {
+    schoolId: scope.schoolId,
+    actorMemberId: scope.memberId,
+    memberId: data.memberId,
+    now,
+  })
+}
+
+// "Endre rolle" (AC-11), refused while the person still holds a deputy area.
+export async function changeMemberRoleAction(
+  { tx, scope, data }: Ctx<{ memberId: string; to: SchoolRole }>,
+  now = new Date(),
+) {
+  return changeMemberRole(tx, {
+    schoolId: scope.schoolId,
+    actorMemberId: scope.memberId,
+    memberId: data.memberId,
+    to: data.to,
+    now,
+  })
+}
+
+export type ResetDeps = {
+  readonly now?: Date
+  // The spec 0006 per email reset count: true when that address is over its limit.
+  readonly countEmail: (email: string) => Promise<boolean>
+  // Better Auth's own reset path, run on the server for the address it never answers (AC-12).
+  readonly send: (email: string) => Promise<void>
+  readonly emailEnabled: boolean
+}
+
+// "Send e-post for nytt passord" (AC-12): the reset goes only to the person's own address, and
+// the leader learns nothing but that it is queued.
+export async function sendMemberResetAction(
+  { tx, scope, data }: Ctx<{ memberId: string }>,
+  deps: ResetDeps,
+) {
+  if (!deps.emailEnabled) return err('email_disabled')
+  return sendMemberReset(tx, {
+    schoolId: scope.schoolId,
+    actorMemberId: scope.memberId,
+    memberId: data.memberId,
+    now: deps.now ?? new Date(),
+    countEmail: deps.countEmail,
+    send: deps.send,
   })
 }

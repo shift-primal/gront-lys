@@ -151,8 +151,89 @@ test('a faglig leder copies a new link and withdraws an invite on a phone', asyn
   await confirm.getByRole('button', { name: 'Trekk tilbake' }).click()
   await expect(page.getByText('Invitasjonen er trukket tilbake')).toBeVisible()
   await expect(page.getByText('Ingen innlogging')).toBeVisible()
+  // Nothing waits any more, so the row offers the running actions instead (AC-5, AC-11).
+  await page.getByRole('button', { name: 'Valg for Kari Nordmann' }).click()
   await expect(
-    page.getByRole('button', { name: 'Valg for Kari Nordmann' }),
+    page.getByRole('menuitem', { name: 'Trekk tilbake' }),
   ).toHaveCount(0)
+  await expect(
+    page.getByRole('menuitem', { name: 'Endre rolle' }),
+  ).toBeVisible()
+  await context.close()
+})
+
+// Running people (AC-9 to AC-12): the role change, the reset email to the person's own address,
+// then deactivate and "Vis deaktiverte" with "Aktiver igjen".
+test('a faglig leder changes a role, sends a reset, deactivates and activates again', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const school = await data.school()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  const teacher = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+  })
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/personer`)
+
+  const menu = page.getByRole('button', { name: 'Valg for E2E Testesen' })
+  await menu.click()
+  await page.getByRole('menuitem', { name: 'Endre rolle' }).click()
+  const roleDialog = page.getByRole('dialog', {
+    name: 'Endre rolle for E2E Testesen',
+  })
+  await roleDialog.getByLabel('Rolle').selectOption({ label: 'Kontor' })
+  await noAxeViolations(page)
+  await roleDialog.getByRole('button', { name: 'Endre rolle' }).click()
+  await expect(page.getByText('Rollen er endret')).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Kontor' })).toBeVisible()
+
+  await menu.click()
+  await page
+    .getByRole('menuitem', { name: 'Send e-post for nytt passord' })
+    .click()
+  const resetDialog = page.getByRole('dialog', {
+    name: 'Sende e-post for nytt passord til E2E Testesen?',
+  })
+  // The leader is never shown the address or the link.
+  await expect(resetDialog).not.toContainText(teacher.email)
+  await resetDialog
+    .getByRole('button', { name: 'Send e-post for nytt passord' })
+    .click()
+  await expect(page.getByText('E-posten er lagt i kø')).toBeVisible()
+  await expect
+    .poll(() => emailTo(teacher.email), { timeout: 15_000 })
+    .toBeTruthy()
+  expect((await emailTo(teacher.email))?.template).toBe('password_reset')
+
+  await menu.click()
+  await page.getByRole('menuitem', { name: 'Deaktiver' }).click()
+  const bye = page.getByRole('dialog', { name: 'Deaktivere E2E Testesen?' })
+  await bye.getByRole('button', { name: 'Deaktiver' }).click()
+  await expect(page.getByText('Personen er deaktivert')).toBeVisible()
+  await expect(menu).toHaveCount(0)
+
+  await page.getByLabel('Vis deaktiverte').click()
+  await expect(page.getByRole('cell', { name: 'Deaktivert' })).toBeVisible()
+  await menu.click()
+  await page.getByRole('menuitem', { name: 'Aktiver igjen' }).click()
+  await page
+    .getByRole('dialog', { name: 'Aktivere E2E Testesen igjen?' })
+    .getByRole('button', { name: 'Aktiver igjen' })
+    .click()
+  await expect(page.getByText('Personen er aktivert igjen')).toBeVisible()
+  // Both rows are active again, so no row says Deaktivert.
+  await expect(page.getByRole('cell', { name: 'Deaktivert' })).toHaveCount(0)
   await context.close()
 })

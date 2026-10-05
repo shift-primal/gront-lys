@@ -9,6 +9,7 @@ import {
   canInviteMember,
   type InviteMemberError,
   type LeaderContext,
+  type MemberAction,
   type MemberEventKind,
   type MemberRole,
   type MemberStatus,
@@ -27,6 +28,7 @@ import {
 import { queueEmail } from './jobs.ts'
 import { lockLeaderContext, memberColumns } from './member.ts'
 import {
+  deputyAreaAssignment,
   emailDelivery,
   member,
   memberEvent,
@@ -427,6 +429,11 @@ type Target = {
 // actor's own row or on a faglig leder (`not_allowed`); an action the row no longer offers means
 // it moved since the page was read (`invalid_transition`). An anonymised member or one in
 // another school (RLS hides it) is `not_found`.
+type Locked = {
+  readonly leaders: LeaderContext
+  readonly target: Target
+}
+
 async function lockTarget(
   tx: Tx,
   input: {
@@ -436,12 +443,7 @@ async function lockTarget(
     readonly action: PersonAction
     readonly now: Date
   },
-): Promise<
-  Result<
-    { readonly leaders: LeaderContext; readonly target: Target },
-    MemberTargetError
-  >
-> {
+): Promise<Result<Locked, MemberTargetError>> {
   const leaders = await lockLeaderContext(tx, {
     schoolId: input.schoolId,
     now: input.now,
@@ -557,6 +559,174 @@ export async function withdrawMemberInvite(
     actorMemberId: input.actorMemberId,
     memberId: target.id,
     kind: 'invite_withdrawn',
+  })
+  return ok()
+}
+
+// One state change on a member row, the same shape for deactivate, reactivate and role change
+// (AC-9 to AC-11): the lock and the rules, the transition, the write, then its event.
+async function changeMember(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly memberId: string
+    readonly action: PersonAction
+    readonly now: Date
+  },
+  plan: (target: Target) => {
+    readonly change: MemberAction
+    readonly kind: MemberEventKind
+    readonly fromRole?: MemberRole
+    readonly toRole?: MemberRole
+    readonly after?: (tx: Tx, target: Target) => Promise<void>
+  },
+  locked?: Locked,
+): Promise<Result<void, MemberTargetError>> {
+  const found = locked ? ok(locked) : await lockTarget(tx, input)
+  if (!found.ok) return found
+  const { leaders, target } = found.value
+  const planned = plan(target)
+  const change = memberTransition(target, planned.change, leaders)
+  if (!change.ok) return err('invalid_transition')
+  await tx
+    .update(member)
+    .set(memberColumns(change.value))
+    .where(eq(member.id, target.id))
+  await planned.after?.(tx, target)
+  await recordMemberEvent(tx, {
+    schoolId: input.schoolId,
+    actorMemberId: input.actorMemberId,
+    memberId: target.id,
+    kind: planned.kind,
+    ...(planned.fromRole ? { fromRole: planned.fromRole } : {}),
+    ...(planned.toRole ? { toRole: planned.toRole } : {}),
+  })
+  return ok()
+}
+
+// "Deaktiver" (AC-9): an `active` or `no_login` member stops reaching this school at once. A
+// `no_login` member's invite row goes too, so the old invite email is not kept.
+export function deactivateMember(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly memberId: string
+    readonly now: Date
+  },
+): Promise<Result<void, MemberTargetError>> {
+  return changeMember(tx, { ...input, action: 'deactivate' }, (target) => ({
+    change: { kind: 'deactivate' },
+    kind: 'member_deactivated',
+    after:
+      target.status === 'no_login'
+        ? async (sp) => {
+            await sp
+              .delete(memberInvite)
+              .where(eq(memberInvite.memberId, target.id))
+          }
+        : undefined,
+  }))
+}
+
+// "Aktiver igjen" (AC-10): a deactivated member with an account comes back as `active`.
+export function reactivateMember(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly memberId: string
+    readonly now: Date
+  },
+): Promise<Result<void, MemberTargetError>> {
+  return changeMember(tx, { ...input, action: 'reactivate' }, () => ({
+    change: { kind: 'reactivate' },
+    kind: 'member_reactivated',
+  }))
+}
+
+export type ChangeRoleError = MemberTargetError | 'deputy_areas_open'
+
+// "Endre rolle" (AC-11) between teacher, deputy and office, refused while the member still holds
+// a deputy area. The areas are read under the lock, so a refused change never half writes.
+export async function changeMemberRole(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly memberId: string
+    readonly to: SchoolRole
+    readonly now: Date
+  },
+): Promise<Result<void, ChangeRoleError>> {
+  const locked = await lockTarget(tx, { ...input, action: 'changeRole' })
+  if (!locked.ok) return locked
+  const [open] = await tx
+    .select({ n: count() })
+    .from(deputyAreaAssignment)
+    .where(
+      and(
+        eq(deputyAreaAssignment.memberId, input.memberId),
+        isNull(deputyAreaAssignment.endedOn),
+      ),
+    )
+  if ((open?.n ?? 0) > 0) return err('deputy_areas_open')
+  return changeMember(
+    tx,
+    { ...input, action: 'changeRole' },
+    (target) => ({
+      change: { kind: 'changeRole', to: input.to },
+      kind: 'role_changed',
+      fromRole: target.role,
+      toRole: input.to,
+    }),
+    locked.value,
+  )
+}
+
+export type MemberResetError = MemberTargetError | 'throttled'
+
+// "Send e-post for nytt passord" (AC-12): the checks, both throttles, then the caller's `send`,
+// which runs Better Auth's own reset path on the server. The address is read here and answered
+// to nobody. Nothing is recorded when a throttle refuses.
+export async function sendMemberReset(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly memberId: string
+    readonly now: Date
+    // The spec 0006 per email reset count, keyed on the address this reads.
+    readonly countEmail: (email: string) => Promise<boolean>
+    readonly send: (email: string) => Promise<void>
+  },
+): Promise<Result<void, MemberResetError>> {
+  const locked = await lockTarget(tx, { ...input, action: 'sendReset' })
+  if (!locked.ok) return locked
+  const { target } = locked.value
+  if (!target.userId) return err('not_found')
+  const [account] = await tx
+    .select({ email: user.email })
+    .from(user)
+    .where(eq(user.id, target.userId))
+  if (!account) return err('not_found')
+  const at = input.now.getTime()
+  const perMember = await countThrottle(tx, {
+    key: `${throttleKeyPrefixes.member_reset}${target.id}`,
+    windowMs: throttleWindowsMs.member_reset,
+    now: at,
+  })
+  if (throttleVerdict('member_reset', perMember, at).refused) {
+    return err('throttled')
+  }
+  if (await input.countEmail(account.email)) return err('throttled')
+  await input.send(account.email)
+  await recordMemberEvent(tx, {
+    schoolId: input.schoolId,
+    actorMemberId: input.actorMemberId,
+    memberId: target.id,
+    kind: 'password_reset_sent',
   })
   return ok()
 }
