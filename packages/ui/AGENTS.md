@@ -28,6 +28,7 @@ pnpm test                               # from root; the ui tests run with the r
 - No text in components. Words come from props or `useUiStrings()`; `tests/no-text.test.ts` fails on a hardcoded string.
 - Tokens only: no hex, rgb, hsl or arbitrary Tailwind value (`w-[37px]`) outside `tokens.css`; `tests/styles/no-literals.test.ts` scans for them.
 - Change a colour only through `contrast-pairs.ts` and its test.
+- Call sites restyle a component only within its `no-restyle` contract (root AGENTS.md, Tooling); any other look (padding, colour, shape, type) is a variant here, like Button `nav` for the sidebar.
 - Add a new export path in `package.json` `exports` when adding a file outside `src/components/`.
 - Tailwind does not scan linked packages, so `apps/web/src/styles.css` points `@source` at `packages/ui/src`. A package this kit imports that pulls in CommonJS `require('react')` (like `@base-ui/react`) must also be a dependency of `apps/web` (see its AGENTS.md).
 
