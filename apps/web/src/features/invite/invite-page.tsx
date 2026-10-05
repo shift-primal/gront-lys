@@ -1,4 +1,5 @@
 import { maxPasswordLength, minPasswordLength } from '@gront-lys/core/auth'
+import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
@@ -201,7 +202,7 @@ function AcceptSignedIn({
     <>
       <PageHeader
         title={m.invite_welcome({ school: invite.schoolName })}
-        lead={m.invite_signed_in_lead()}
+        lead={m.invite_signed_in_lead({ role: inviteRoleWord(invite.role) })}
       />
       <div className="flex flex-col gap-4">
         <div>
@@ -279,7 +280,7 @@ function SetPassword({
     <>
       <PageHeader
         title={m.invite_welcome({ school: invite.schoolName })}
-        lead={m.invite_welcome_lead()}
+        lead={m.invite_welcome_lead({ role: inviteRoleWord(invite.role) })}
       />
       <Card>
         <form
@@ -330,4 +331,18 @@ function SetPassword({
       </Card>
     </>
   )
+}
+
+// The role as it reads inside "Du er invitert som …" (spec 0010, AC-8).
+function inviteRoleWord(role: MemberRole): string {
+  switch (role) {
+    case 'faglig_leder':
+      return m.invite_role_faglig_leder()
+    case 'deputy_lead':
+      return m.invite_role_deputy_lead()
+    case 'teacher':
+      return m.invite_role_teacher()
+    case 'office':
+      return m.invite_role_office()
+  }
 }

@@ -8,6 +8,7 @@ import {
 } from '@gront-lys/core/tenancy'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createPooledDb, type Db } from '../../src/client.ts'
 import { mapConstraintError } from '../../src/errors.ts'
 import { lockLeaderContext, memberColumns } from '../../src/member.ts'
 import { member } from '../../src/schema/index.ts'
@@ -33,14 +34,23 @@ async function constraintOf(promise: Promise<unknown>) {
 describe.skipIf(!testEnv)('member constraints', () => {
   let dbs: TestDbs
   let fx: Fixture
+  // The owner, standing in for flows later features build on the app role: the handover (#16)
+  // and an accept or reactivation by a member who is not the faglig leder. member_app_guard
+  // refuses those on the app role until #16 extends it (spec 0010), so these tests prove the
+  // constraints only; tests/member-guard.int.test.ts proves the guard.
+  let stand: ReturnType<typeof createPooledDb>
+  let owner: Db
 
   beforeAll(() => {
     dbs = connectTestDbs()
     fx = createFixture(dbs.owner)
+    stand = createPooledDb(testEnv?.TEST_DATABASE_URL_UNPOOLED ?? '')
+    owner = stand.db
   })
 
   afterAll(async () => {
     await fx?.cleanup()
+    await stand?.pool.end()
     await dbs?.end()
   })
 
@@ -602,7 +612,7 @@ describe.skipIf(!testEnv)('member constraints', () => {
         })
 
         const result = await withSchool(
-          dbs.app.db,
+          owner,
           { userId: oldAccount, slug: school.slug },
           async (tx) => {
             const ctx = await leaderContext(tx, school.id, now)
@@ -647,7 +657,7 @@ describe.skipIf(!testEnv)('member constraints', () => {
         })
 
         await withSchool(
-          dbs.app.db,
+          owner,
           { userId: account, slug: school.slug },
           async (tx) => {
             const ctx = await leaderContext(tx, school.id, now)
@@ -711,8 +721,9 @@ describe.skipIf(!testEnv)('member constraints', () => {
         slug: string,
         schoolId: string,
         fn: (tx: Tx, ctx: LeaderContext) => Promise<T>,
+        db: Db = dbs.app.db,
       ) {
-        return withSchool(dbs.app.db, { userId: account, slug }, async (tx) =>
+        return withSchool(db, { userId: account, slug }, async (tx) =>
           fn(tx, await leaderContext(tx, schoolId, now)),
         )
       }
@@ -742,6 +753,7 @@ describe.skipIf(!testEnv)('member constraints', () => {
             await write(tx, leader, both.value.outgoing)
             await write(tx, teacher, both.value.incoming)
           },
+          owner,
         )
 
         expect(await stored(successor)).toMatchObject({
@@ -815,6 +827,7 @@ describe.skipIf(!testEnv)('member constraints', () => {
             await write(tx, successor, change.value)
             return 'accepted'
           },
+          owner,
         )
 
         expect(accepted).toEqual({ ok: true, value: 'accepted' })
@@ -851,16 +864,22 @@ describe.skipIf(!testEnv)('member constraints', () => {
           status: 'invited',
         })
         const run = (id: string, action: MemberAction) =>
-          asMember(officeAccount, school.slug, school.id, async (tx, ctx) => {
-            const change = memberTransition(
-              await readMember(tx, id),
-              action,
-              ctx,
-            )
-            if (!change.ok) return change.error
-            await write(tx, id, change.value)
-            return 'written'
-          })
+          asMember(
+            officeAccount,
+            school.slug,
+            school.id,
+            async (tx, ctx) => {
+              const change = memberTransition(
+                await readMember(tx, id),
+                action,
+                ctx,
+              )
+              if (!change.ok) return change.error
+              await write(tx, id, change.value)
+              return 'written'
+            },
+            owner,
+          )
 
         expect(await run(former, { kind: 'reactivate' })).toEqual({
           ok: true,

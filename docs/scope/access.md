@@ -59,7 +59,7 @@ The faglig leder adds, deactivates, and reactivates teachers, faglig medansvarli
 spec [0010](../specs/0010-teacher-office-accounts/index.md)
 - [x] Design it (spec): `/architect teacher and office accounts`
 - [ ] Build it: `/develop teacher and office accounts`
-  - [ ] Thin thread: core rules, migration 0018 (`member_event`, `member_app_guard`, the `member_invite` policy swap), `/s/<slug>/personer`, invite by copied link, the invite page naming the role (AC-1 to AC-5, AC-8, AC-13 to AC-15)
+  - [x] Thin thread: core rules, migration 0018 (`member_event`, `member_app_guard`, the `member_invite` policy swap), `/s/<slug>/personer`, invite by copied link, the invite page naming the role (AC-1 to AC-5, AC-8, AC-13 to AC-15)
   - [ ] Invites by email: the `member_invite` template, email invite and resend, status words, the 50 a day limit (AC-5 to AC-7, AC-16)
   - [ ] Running people: deactivate, reactivate, role change, the reset email and `email_verified` on reset, an event for every write (AC-9 to AC-13, AC-15)
   - [ ] Prove it: Playwright and axe over the people page, its dialogs and the invite page (AC-1, AC-8, AC-17)

@@ -126,8 +126,12 @@ describe.skipIf(!testEnv)('email delivery (spec 0009)', () => {
       const payload = reset()
       await queueEmail(dbs.app.db, payload)
       const id = payload.deliveryId
-      for (const statement of [
+      // Only a school's faglig leder reads its invite emails (spec 0010, AC-6); a reset has no school.
+      const { rows } = await dbs.app.db.execute(
         sql`select id from email_delivery where id = ${id}`,
+      )
+      expect(rows).toEqual([])
+      for (const statement of [
         sql`update email_delivery set status = 'sent', sent_at = now() where id = ${id}`,
         sql`delete from email_delivery where id = ${id}`,
       ]) {

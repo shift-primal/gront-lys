@@ -1,6 +1,6 @@
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
-import { Inbox, Plus } from '@gront-lys/ui/icons'
+import { Inbox, Plus, Users } from '@gront-lys/ui/icons'
 
 const everyone: readonly MemberRole[] = [
   'faglig_leder',
@@ -8,12 +8,13 @@ const everyone: readonly MemberRole[] = [
   'teacher',
   'office',
 ]
+const leaderOnly: readonly MemberRole[] = ['faglig_leder']
 
 // The one navigation list, in the order of the design. It holds only routes that exist, so no item leads to a dead
 // page, and never /styleguide (spec 0005, AC-4). A new page adds its entry here in the same change, with the roles
 // that see it:
 //
-//   Faglig leder:        Oversikt, Innboks, Årsplan, Lærere, Avvik og oppfølging, Rutiner, Rapporter og arkiv
+//   Faglig leder:        Oversikt, Innboks, Personer, Årsplan, Lærere, Avvik og oppfølging, Rutiner, Rapporter og arkiv
 //   Faglig medansvarlig: Oversikt, Innboks, Årsplan, Lærere, Avvik og oppfølging, Rutiner
 //   Trafikklærer:        Innboks, Meld avvik, Min side
 //   Kontor:              Innboks, Meld avvik, Rutiner
@@ -28,6 +29,14 @@ export const navItems = [
     roles: everyone,
     // Shows the inbox count beside it (spec 0007, AC-7).
     counts: 'inbox',
+  },
+  {
+    // The faglig leder's people page (spec 0010, AC-2).
+    to: '/s/$schoolSlug/personer',
+    label: () => m.nav_people(),
+    icon: Users,
+    roles: leaderOnly,
+    counts: undefined,
   },
   {
     to: '/s/$schoolSlug/meld-avvik',

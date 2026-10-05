@@ -309,12 +309,15 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       case_person: ['DELETE', 'INSERT', 'SELECT'],
       case_section: ['INSERT', 'SELECT', 'UPDATE'],
       deputy_area_assignment: ['INSERT', 'SELECT', 'UPDATE'],
-      // Insert only, in the first state: the worker moves rows on the platform role (spec 0009).
-      email_delivery: ['INSERT'],
+      // Insert in the first state; the faglig leder reads the school's invite emails (spec 0010).
+      // The worker moves rows on, on the platform role (spec 0009).
+      email_delivery: ['INSERT', 'SELECT'],
       licence_class: ['SELECT'],
       member: ['INSERT', 'SELECT', 'UPDATE'],
-      // Accepting a link deletes it (spec 0008).
-      member_invite: ['DELETE', 'SELECT'],
+      // Append only, leader policies (spec 0010).
+      member_event: ['INSERT', 'SELECT'],
+      // Accepting a link deletes it (spec 0008); the faglig leder writes invites (spec 0010).
+      member_invite: all,
       rate_limit: all,
       school: ['SELECT', 'UPDATE'],
       session: all,

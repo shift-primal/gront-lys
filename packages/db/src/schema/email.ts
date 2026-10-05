@@ -86,6 +86,13 @@ export const emailDelivery = pgTable(
       to: appRole,
       withCheck: firstState,
     }),
+    // The people page reads its school's invite emails, for the active faglig leder only (spec
+    // 0010, AC-6). Reset rows carry no school and stay hidden.
+    pgPolicy('email_delivery_app_select', {
+      for: 'select',
+      to: appRole,
+      using: sql`school_id = app_school_id() and app_actor_is_faglig_leder()`,
+    }),
     pgPolicy('email_delivery_platform_insert', {
       for: 'insert',
       to: platformRole,

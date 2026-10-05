@@ -1,6 +1,11 @@
 import { err, ok, type Result } from '../result.ts'
 import { isPastRetention } from './retention.ts'
-import type { MemberRole, MemberStatus } from './values.ts'
+import {
+  type MemberRole,
+  type MemberStatus,
+  type SchoolRole,
+  schoolRoles,
+} from './values.ts'
 
 export type MemberState = {
   readonly id: string
@@ -24,6 +29,9 @@ export type MemberAction =
   | { readonly kind: 'deactivate'; readonly noSuccessor?: boolean }
   | { readonly kind: 'reactivate' }
   | { readonly kind: 'anonymise' }
+  // Between teacher, deputy and office only (spec 0010, AC-11). The edge refuses it first while
+  // the member holds a current deputy area.
+  | { readonly kind: 'changeRole'; readonly to: SchoolRole }
 
 // Read at the edge after locking the school row, in the same transaction.
 export type LeaderContext = {
@@ -116,6 +124,13 @@ export function memberTransition(
         return err('faglig_leder_invite_pending')
       }
       return ok({ status: 'active', deactivatedAt: undefined })
+    case 'changeRole':
+      if (member.status !== 'active' && member.status !== 'no_login') {
+        return err('invalid_transition')
+      }
+      return isSchoolRole(member.role) && member.role !== action.to
+        ? ok({ status: member.status, role: action.to })
+        : err('invalid_transition')
     case 'anonymise':
       if (member.status !== 'deactivated' || !member.deactivatedAt) {
         return err('invalid_transition')
@@ -131,6 +146,10 @@ export function memberTransition(
         anonymisedAt: ctx.now,
       })
   }
+}
+
+function isSchoolRole(role: MemberRole): role is SchoolRole {
+  return (schoolRoles as readonly MemberRole[]).includes(role)
 }
 
 export type HandoverMember = Pick<

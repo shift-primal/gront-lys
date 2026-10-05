@@ -61,13 +61,14 @@ describe('navItems', () => {
   })
 
   // Spec 0007, AC-8: Innboks and Meld avvik for every role, until Oversikt arrives with #29.
-  it('shows Innboks and Meld avvik to every role', () => {
-    for (const role of [
-      'faglig_leder',
-      'deputy_lead',
-      'teacher',
-      'office',
-    ] as const) {
+  // Spec 0010, AC-2: Personer, beside Innboks, for the faglig leder only.
+  it('shows Innboks and Meld avvik to every role, and Personer to the faglig leder', () => {
+    expect(navFor('faglig_leder').map((item) => item.label())).toEqual([
+      'Innboks',
+      'Personer',
+      'Meld avvik',
+    ])
+    for (const role of ['deputy_lead', 'teacher', 'office'] as const) {
       expect(navFor(role).map((item) => item.label())).toEqual([
         'Innboks',
         'Meld avvik',
@@ -77,8 +78,9 @@ describe('navItems', () => {
 
   // Spec 0007, AC-7: only Innboks carries the count, and its words count right.
   it('shows the inbox count on Innboks only', () => {
-    const [inbox, report] = navItems
-    if (!inbox || !report) throw new Error('no nav items')
+    const [inbox, people, report] = navItems
+    if (!inbox || !people || !report) throw new Error('no nav items')
+    expect(navCount(people, { inboxCount: 3 })).toBe(0)
     expect(navCount(inbox, { inboxCount: 3 })).toBe(3)
     expect(navCount(inbox, undefined)).toBe(0)
     expect(navCount(report, { inboxCount: 3 })).toBe(0)

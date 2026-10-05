@@ -1,26 +1,14 @@
-import type {
-  InviteEmail,
-  LeaderState,
-  SchoolStatus,
-} from '@gront-lys/core/tenancy'
+import type { LeaderState, SchoolStatus } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import type { BadgeTone } from '@gront-lys/ui/badge'
+import { inviteEmailWords, whenText } from '#/features/invite/words'
 
 // The admin area's words for statuses, the leader column and the server's refusals (spec 0008).
 // Dates show as nb-NO in Europe/Oslo (AC-4).
 
-const day = new Intl.DateTimeFormat('nb-NO', {
-  dateStyle: 'medium',
-  timeZone: 'Europe/Oslo',
-})
-
 // A stored `date` (`2026-10-04`) as a day, without moving it across a time zone.
 export function dateText(isoDay: string): string {
-  return day.format(new Date(`${isoDay}T12:00:00Z`))
-}
-
-export function whenText(at: Date): string {
-  return day.format(at)
+  return whenText(new Date(`${isoDay}T12:00:00Z`))
 }
 
 export function schoolStatusWord(status: SchoolStatus): {
@@ -71,30 +59,6 @@ export function leaderWords(leader: LeaderState): {
     email: undefined,
     detail: undefined,
     emailStatus: undefined,
-  }
-}
-
-// Words only, never a provider code. `invite_superseded` never shows: by then the invite no
-// longer points at that delivery.
-export function inviteEmailWords(email: InviteEmail): string | undefined {
-  switch (email.status) {
-    case 'queued':
-      return m.admin_invite_email_queued()
-    case 'sent':
-      return m.admin_invite_email_sent()
-    case 'delivered':
-      return m.admin_invite_email_delivered()
-    case 'bounced':
-      return m.admin_invite_email_bounced()
-    case 'complained':
-      return m.admin_invite_email_complained()
-    case 'failed':
-      if (email.failReason === 'transport_disabled') {
-        return m.admin_invite_email_disabled()
-      }
-      return email.failReason === 'invite_superseded'
-        ? undefined
-        : m.admin_invite_email_failed()
   }
 }
 

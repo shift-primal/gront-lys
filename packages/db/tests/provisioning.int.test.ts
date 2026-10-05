@@ -181,14 +181,12 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
         .query('delete from member_invite where member_id = $1', [memberId])
         .catch((error: { code?: string }) => error.code)
       expect(deleted).toBe('42501')
-      expect(
-        await sqlState(
-          dbs.app.pool.query(
-            `update member_invite set expires_at = now() where member_id = $1`,
-            [memberId],
-          ),
-        ),
-      ).toBe('42501')
+      // Outside the school's faglig leder context the app role sees no row to change (spec 0010).
+      const updated = await dbs.app.pool.query(
+        `update member_invite set expires_at = now() where member_id = $1`,
+        [memberId],
+      )
+      expect(updated.rowCount).toBe(0)
       expect(
         await sqlState(
           dbs.app.pool.query(
@@ -1024,6 +1022,7 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
         value: {
           schoolName: expect.any(String),
           email: address,
+          role: 'faglig_leder',
           needsPassword: true,
         },
       })

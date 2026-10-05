@@ -24,6 +24,8 @@ export const schoolActions = {
   'report.generate': { roles: ['faglig_leder', 'deputy_lead'] },
   'authorisation.confirm': { roles: leaderOnly, write: true },
   'deputyArea.assign': { roles: leaderOnly, write: true },
+  // The people page (spec 0010, AC-2).
+  'member.list': { roles: leaderOnly },
   'member.invite': { roles: leaderOnly, write: true },
   'member.resetAccess': { roles: leaderOnly, write: true },
   'member.changeRole': { roles: leaderOnly, write: true },

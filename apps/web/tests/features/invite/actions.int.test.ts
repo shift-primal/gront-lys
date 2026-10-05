@@ -159,6 +159,7 @@ describe.skipIf(!testEnv)('the invite page actions', () => {
       value: {
         schoolName: rows[0]?.display_name,
         email: link.email,
+        role: 'faglig_leder',
         needsPassword: true,
         signedInAs: 'none',
       },

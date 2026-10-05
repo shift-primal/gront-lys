@@ -127,6 +127,21 @@ export function e2eData() {
     },
 
     async cleanup(): Promise<void> {
+      // The people log first, with app.purge on, as the closed school purge does (spec 0010).
+      const client = await pool.connect()
+      try {
+        await client.query('begin')
+        await client.query("select set_config('app.purge', 'on', true)")
+        await client.query(
+          `delete from member_event e where e.school_id = any ($1)
+             or exists (select 1 from member m where m.user_id = any ($2)
+               and m.school_id = e.school_id and m.id in (e.member_id, e.actor_member_id))`,
+          [schools, users],
+        )
+        await client.query('commit')
+      } finally {
+        client.release()
+      }
       // Case rows first: every case foreign key is RESTRICT (spec 0003's purge order).
       if (schools.length > 0) {
         for (const table of caseTables) {
@@ -134,6 +149,17 @@ export function e2eData() {
             schools,
           ])
         }
+      }
+      if (schools.length > 0) {
+        // An account from another fixture may have opened one of these schools last.
+        await pool.query(
+          'update "user" set last_school_id = null where last_school_id = any ($1)',
+          [schools],
+        )
+        // Members before accounts: a member a test invited points at its leader.
+        await pool.query('delete from member where school_id = any ($1)', [
+          schools,
+        ])
       }
       if (users.length > 0) {
         await pool.query(
@@ -147,14 +173,6 @@ export function e2eData() {
         await pool.query('delete from "user" where id = any ($1)', [users])
       }
       if (schools.length > 0) {
-        // An account from another fixture may have opened one of these schools last.
-        await pool.query(
-          'update "user" set last_school_id = null where last_school_id = any ($1)',
-          [schools],
-        )
-        await pool.query('delete from member where school_id = any ($1)', [
-          schools,
-        ])
         await pool.query('delete from school where id = any ($1)', [schools])
       }
       await pool.end()

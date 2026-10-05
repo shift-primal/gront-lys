@@ -142,6 +142,8 @@ export function createFixture(owner: pg.Pool) {
           [users],
         )
       }
+      // The people log goes first, with app.purge on, as the closed school purge does (spec 0010).
+      await purgeMemberEvents(owner, schools, users)
       if (schools.length > 0) {
         // Case tables go first: every foreign key is RESTRICT (spec 0003's purge order).
         for (const table of caseTables) {
@@ -170,6 +172,32 @@ export function createFixture(owner: pg.Pool) {
 }
 
 export type Fixture = ReturnType<typeof createFixture>
+
+// `member_event` refuses every DELETE but the owner's with app.purge on (spec 0010, AC-15).
+export async function purgeMemberEvents(
+  owner: pg.Pool,
+  schools: readonly string[],
+  users: readonly string[],
+): Promise<void> {
+  if (schools.length === 0 && users.length === 0) return
+  const client = await owner.connect()
+  try {
+    await client.query('begin')
+    await client.query("select set_config('app.purge', 'on', true)")
+    await client.query(
+      `delete from member_event e where e.school_id = any ($1)
+         or exists (select 1 from member m where m.user_id = any ($2)
+           and m.school_id = e.school_id and m.id in (e.member_id, e.actor_member_id))`,
+      [schools, users],
+    )
+    await client.query('commit')
+  } catch (error) {
+    await client.query('rollback')
+    throw error
+  } finally {
+    client.release()
+  }
+}
 
 // The SQLSTATE of a failed query, looking through Drizzle's wrapper.
 export async function sqlState(promise: Promise<unknown>): Promise<string> {

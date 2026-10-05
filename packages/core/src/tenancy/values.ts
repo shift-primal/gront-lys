@@ -13,15 +13,33 @@ export const memberStatuses = [
   'active',
   'deactivated',
 ] as const
+// The roles the faglig leder may give on the people page (spec 0010). The leader role moves only
+// by handover (#16).
+export const schoolRoles = ['teacher', 'deputy_lead', 'office'] as const
+// What `member_event` records (spec 0010, AC-15).
+export const memberEventKinds = [
+  'member_invited',
+  'invite_resent',
+  'invite_withdrawn',
+  'invite_accepted',
+  'member_deactivated',
+  'member_reactivated',
+  'role_changed',
+  'password_reset_sent',
+] as const
 export const schoolStatuses = ['active', 'suspended', 'closed'] as const
 export const deputyAreas = ['mc', 'am146', 'tractor'] as const
 
 export const memberRoleSchema = z.enum(memberRoles)
 export const memberStatusSchema = z.enum(memberStatuses)
+export const schoolRoleSchema = z.enum(schoolRoles)
+export const memberEventKindSchema = z.enum(memberEventKinds)
 export const schoolStatusSchema = z.enum(schoolStatuses)
 export const deputyAreaSchema = z.enum(deputyAreas)
 
 export type MemberRole = z.infer<typeof memberRoleSchema>
 export type MemberStatus = z.infer<typeof memberStatusSchema>
+export type SchoolRole = z.infer<typeof schoolRoleSchema>
+export type MemberEventKind = z.infer<typeof memberEventKindSchema>
 export type SchoolStatus = z.infer<typeof schoolStatusSchema>
 export type DeputyArea = z.infer<typeof deputyAreaSchema>

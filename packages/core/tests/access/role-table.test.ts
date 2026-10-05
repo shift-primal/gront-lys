@@ -416,6 +416,7 @@ describe('the role table (AC-17)', () => {
     for (const key of [
       'authorisation.confirm',
       'deputyArea.assign',
+      'member.list',
       'member.invite',
       'member.resetAccess',
       'personalData.manage',

@@ -1,5 +1,6 @@
 import { maxPasswordLength, minPasswordLength } from '@gront-lys/core/auth'
 import { err, ok, type Result } from '@gront-lys/core/result'
+import type { MemberRole } from '@gront-lys/core/tenancy'
 import { acceptInvite, readInviteView } from '@gront-lys/db'
 import { hashPassword } from 'better-auth/crypto'
 import type { InviteHandlerContext } from '#/features/access/invite-fn'
@@ -14,6 +15,8 @@ type Ctx<D> = InviteHandlerContext<D>
 export type InviteSummary = {
   readonly schoolName: string
   readonly email: string
+  // The welcome line names it (spec 0010, AC-8).
+  readonly role: MemberRole
   readonly needsPassword: boolean
   // Who the session belongs to, against the link's account (AC-12).
   readonly signedInAs: 'invitee' | 'other' | 'none'
@@ -28,6 +31,7 @@ export async function readInviteAction({
     const view = await readInviteView(tx, {
       schoolId: lookup.schoolId,
       userId: lookup.userId,
+      memberId: lookup.memberId,
     })
     if (!view) return err('invalid')
     return ok({
@@ -85,6 +89,7 @@ export async function acceptWithPasswordAction(
     const view = await readInviteView(tx, {
       schoolId: lookup.schoolId,
       userId: lookup.userId,
+      memberId: lookup.memberId,
     })
     if (!view?.needsPassword) return err('invalid' as const)
     const done = await acceptInvite(tx, {
@@ -121,6 +126,7 @@ export async function acceptSignedInAction({
     const view = await readInviteView(tx, {
       schoolId: lookup.schoolId,
       userId: lookup.userId,
+      memberId: lookup.memberId,
     })
     if (!view || view.needsPassword) return err('invalid' as const)
     return acceptInvite(tx, {
