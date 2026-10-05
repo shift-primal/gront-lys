@@ -1,7 +1,7 @@
 # 0008. School provisioning: an admin area on the platform role, one time invite links, and an admin account made from the terminal
 
 **Date**: 2026-10-04
-**Status**: In Progress
+**Status**: Accepted
 **Amended by**: [spec 0009](../0009-transactional-email/index.md) (invites by email, `email_verified` on an emailed accept)
 
 ## Summary
