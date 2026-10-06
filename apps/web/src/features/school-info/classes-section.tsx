@@ -1,0 +1,179 @@
+import type { OfferedClass } from '@gront-lys/db'
+import { m } from '@gront-lys/i18n/messages'
+import { Badge } from '@gront-lys/ui/badge'
+import { Button } from '@gront-lys/ui/button'
+import { Card } from '@gront-lys/ui/card'
+import { Field } from '@gront-lys/ui/field'
+import { Switch } from '@gront-lys/ui/switch'
+import { useId, useState } from 'react'
+import { dayText } from '#/features/cases/labels'
+import { AddClassDialog, RemoveDialog, TeaDialog } from './class-dialogs'
+
+type Wanted =
+  | { readonly kind: 'add' }
+  | { readonly kind: 'tea' | 'remove'; readonly row: OfferedClass }
+
+type Dialogs = Wanted & { readonly key: number }
+
+// "Klasser skolen tilbyr" (spec 0011, AC-10 to AC-14): the current classes with their TEA state,
+// and the earlier periods behind a switch.
+export function ClassesSection({
+  schoolSlug,
+  classes,
+  addable,
+  today,
+  readOnly,
+}: {
+  readonly schoolSlug: string
+  readonly classes: readonly OfferedClass[]
+  readonly addable: readonly { readonly code: string; readonly label: string }[]
+  readonly today: string
+  readonly readOnly: boolean
+}) {
+  const titleId = useId()
+  const [showEarlier, setShowEarlier] = useState(false)
+  // A new key per opening, so a dialog starts fresh without a flash while it closes.
+  const [dialog, setDialog] = useState<Dialogs | undefined>()
+  const [open, setOpen] = useState(false)
+  const current = classes.filter((c) => c.removedOn === undefined)
+  const earlier = classes.filter((c) => c.removedOn !== undefined)
+
+  function show(next: Wanted) {
+    setDialog({ ...next, key: (dialog?.key ?? 0) + 1 })
+    setOpen(true)
+  }
+
+  return (
+    <Card
+      role="region"
+      aria-labelledby={titleId}
+      className="flex flex-col gap-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id={titleId} className="text-xl">
+          {m.schoolinfo_classes_heading()}
+        </h2>
+        {readOnly ? null : (
+          <Button variant="secondary" onClick={() => show({ kind: 'add' })}>
+            {m.schoolinfo_classes_add()}
+          </Button>
+        )}
+      </div>
+      {current.length === 0 ? (
+        <p>{m.schoolinfo_classes_empty()}</p>
+      ) : (
+        <ul
+          aria-label={m.schoolinfo_classes_list()}
+          className="flex flex-col gap-4"
+        >
+          {current.map((row) => (
+            <li
+              key={row.id}
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="font-medium">{row.label}</span>
+                <span className="text-sm text-text-muted">
+                  {m.schoolinfo_class_from({
+                    date: dayText(row.offeredFrom, true),
+                  })}
+                </span>
+                <span>
+                  {row.teaConfirmedOn ? (
+                    <Badge tone="ok">
+                      {m.schoolinfo_class_tea_seen({
+                        date: dayText(row.teaConfirmedOn, true),
+                      })}
+                    </Badge>
+                  ) : (
+                    <Badge tone="warning">{m.schoolinfo_class_tea_not()}</Badge>
+                  )}
+                </span>
+              </div>
+              {readOnly ? null : (
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    variant="secondary"
+                    aria-label={m.schoolinfo_class_tea_action_for({
+                      class: row.label,
+                    })}
+                    onClick={() => show({ kind: 'tea', row })}
+                  >
+                    {m.schoolinfo_class_tea_action()}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    aria-label={m.schoolinfo_class_remove_for({
+                      class: row.label,
+                    })}
+                    onClick={() => show({ kind: 'remove', row })}
+                  >
+                    {m.schoolinfo_class_remove()}
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {earlier.length > 0 ? (
+        <Field layout="inline" label={m.schoolinfo_classes_show_earlier()}>
+          <Switch
+            name="showEarlier"
+            checked={showEarlier}
+            onChange={(e) => setShowEarlier(e.target.checked)}
+          />
+        </Field>
+      ) : null}
+      {showEarlier ? (
+        <ul
+          aria-label={m.schoolinfo_classes_earlier_list()}
+          className="flex flex-col gap-4"
+        >
+          {earlier.map((row) => (
+            <li key={row.id} className="flex flex-col gap-1">
+              <span className="font-medium">{row.label}</span>
+              <span className="text-sm text-text-muted">
+                {m.schoolinfo_class_period({
+                  from: dayText(row.offeredFrom, true),
+                  to: dayText(row.removedOn ?? row.offeredFrom, true),
+                })}
+              </span>
+              <span className="text-sm text-text-muted">
+                {m.schoolinfo_class_reason({ reason: row.removalReason ?? '' })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {readOnly || !dialog ? null : dialog.kind === 'add' ? (
+        <AddClassDialog
+          key={dialog.key}
+          schoolSlug={schoolSlug}
+          today={today}
+          open={open}
+          onOpenChange={setOpen}
+          options={addable}
+        />
+      ) : dialog.kind === 'tea' ? (
+        <TeaDialog
+          key={dialog.key}
+          schoolSlug={schoolSlug}
+          today={today}
+          open={open}
+          onOpenChange={setOpen}
+          row={dialog.row}
+        />
+      ) : (
+        <RemoveDialog
+          key={dialog.key}
+          schoolSlug={schoolSlug}
+          today={today}
+          open={open}
+          onOpenChange={setOpen}
+          row={dialog.row}
+        />
+      )}
+    </Card>
+  )
+}

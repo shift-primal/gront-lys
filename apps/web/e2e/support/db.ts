@@ -138,6 +138,16 @@ export function e2eData() {
                and m.school_id = e.school_id and m.id in (e.member_id, e.actor_member_id))`,
           [schools, users],
         )
+        await client.query(
+          `delete from school_event e where e.school_id = any ($1)
+             or exists (select 1 from member m where m.user_id = any ($2)
+               and m.school_id = e.school_id and m.id = e.actor_member_id)`,
+          [schools, users],
+        )
+        await client.query(
+          'delete from class_offered where school_id = any ($1)',
+          [schools],
+        )
         await client.query('commit')
       } finally {
         client.release()

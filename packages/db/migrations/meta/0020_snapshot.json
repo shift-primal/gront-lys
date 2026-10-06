@@ -1,0 +1,4076 @@
+{
+  "id": "83ea9b8b-ac06-4c9e-80d4-60103889df11",
+  "prevId": "d7c4f798-1048-4275-bd43-572377e35bc5",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.account_event": {
+      "name": "account_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "account_event_user_at_idx": {
+          "name": "account_event_user_at_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "account_event_at_idx": {
+          "name": "account_event_at_idx",
+          "columns": [
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "account_event_user_id_user_id_fk": {
+          "name": "account_event_user_id_user_id_fk",
+          "tableFrom": "account_event",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "account_event_app_select": {
+          "name": "account_event_app_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "user_id = app_user_id()"
+        },
+        "account_event_app_insert": {
+          "name": "account_event_app_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "true"
+        },
+        "account_event_platform_select": {
+          "name": "account_event_platform_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true"
+        },
+        "account_event_platform_update": {
+          "name": "account_event_platform_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        },
+        "account_event_platform_delete": {
+          "name": "account_event_platform_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "account_event_kind_valid": {
+          "name": "account_event_kind_valid",
+          "value": "kind in ('sign_in', 'sign_in_failed', 'sign_out', 'session_revoked', 'reset_requested', 'reset_done', 'password_set', 'invite_accepted')"
+        },
+        "account_event_reason_valid": {
+          "name": "account_event_reason_valid",
+          "value": "(kind = 'sign_in_failed') = (reason is not null) and (reason is null or reason in ('wrong_password', 'throttled'))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.auth_credential": {
+      "name": "auth_credential",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "auth_credential_user_id_idx": {
+          "name": "auth_credential_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "auth_credential_user_id_user_id_fk": {
+          "name": "auth_credential_user_id_user_id_fk",
+          "tableFrom": "auth_credential",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "auth_credential_provider_account_unique": {
+          "name": "auth_credential_provider_account_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "provider_id",
+            "account_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.case_counter": {
+      "name": "case_counter",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_number": {
+          "name": "last_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "case_counter_school_fk": {
+          "name": "case_counter_school_fk",
+          "tableFrom": "case_counter",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "case_counter_school_scope_key": {
+          "name": "case_counter_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        },
+        "case_counter_type_unique": {
+          "name": "case_counter_type_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "type"
+          ]
+        }
+      },
+      "policies": {
+        "case_counter_app_all": {
+          "name": "case_counter_app_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id()",
+          "withCheck": "school_id = app_school_id()"
+        },
+        "case_counter_app_open_insert": {
+          "name": "case_counter_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_counter_app_open_update": {
+          "name": "case_counter_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_counter_app_open_delete": {
+          "name": "case_counter_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        }
+      },
+      "checkConstraints": {
+        "case_counter_type_valid": {
+          "name": "case_counter_type_valid",
+          "value": "type in ('deviation')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.case_event": {
+      "name": "case_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_kind": {
+          "name": "actor_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_member_id": {
+          "name": "actor_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "section_key": {
+          "name": "section_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "body": {
+          "name": "body",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corrects_event_id": {
+          "name": "corrects_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "redacted_at": {
+          "name": "redacted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "redacted_by_member_id": {
+          "name": "redacted_by_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "redaction_reason": {
+          "name": "redaction_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "case_event_timeline_idx": {
+          "name": "case_event_timeline_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "case_event_school_fk": {
+          "name": "case_event_school_fk",
+          "tableFrom": "case_event",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "case_event_case_fk": {
+          "name": "case_event_case_fk",
+          "tableFrom": "case_event",
+          "tableTo": "case_file",
+          "columnsFrom": [
+            "school_id",
+            "case_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "case_event_actor_fk": {
+          "name": "case_event_actor_fk",
+          "tableFrom": "case_event",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "actor_member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "case_event_redacted_by_fk": {
+          "name": "case_event_redacted_by_fk",
+          "tableFrom": "case_event",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "redacted_by_member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "case_event_corrects_fk": {
+          "name": "case_event_corrects_fk",
+          "tableFrom": "case_event",
+          "tableTo": "case_event",
+          "columnsFrom": [
+            "school_id",
+            "corrects_event_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "case_event_school_scope_key": {
+          "name": "case_event_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "case_event_app_all": {
+          "name": "case_event_app_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id()",
+          "withCheck": "school_id = app_school_id()"
+        },
+        "case_event_app_open_insert": {
+          "name": "case_event_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_event_app_open_update": {
+          "name": "case_event_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_event_app_open_delete": {
+          "name": "case_event_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        },
+        "case_event_app_visible_select": {
+          "name": "case_event_app_visible_select",
+          "as": "RESTRICTIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "exists (select 1 from case_file c where c.school_id = case_event.school_id and c.id = case_event.case_id)"
+        },
+        "case_event_app_visible_insert": {
+          "name": "case_event_app_visible_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "exists (select 1 from case_file c where c.school_id = case_event.school_id and c.id = case_event.case_id)"
+        },
+        "case_event_app_visible_update": {
+          "name": "case_event_app_visible_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "exists (select 1 from case_file c where c.school_id = case_event.school_id and c.id = case_event.case_id)",
+          "withCheck": "exists (select 1 from case_file c where c.school_id = case_event.school_id and c.id = case_event.case_id)"
+        },
+        "case_event_app_visible_delete": {
+          "name": "case_event_app_visible_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "exists (select 1 from case_file c where c.school_id = case_event.school_id and c.id = case_event.case_id)"
+        }
+      },
+      "checkConstraints": {
+        "case_event_kind_valid": {
+          "name": "case_event_kind_valid",
+          "value": "kind in ('created', 'step_changed', 'closed', 'cancelled', 'reopened', 'title_changed', 'severity_changed', 'owner_changed', 'class_changed', 'due_set', 'due_changed', 'note_added', 'entry_added', 'section_saved', 'person_added', 'person_removed', 'audience_changed', 'entry_shared', 'entry_unshared')"
+        },
+        "case_event_actor_kind_valid": {
+          "name": "case_event_actor_kind_valid",
+          "value": "actor_kind in ('member', 'system')"
+        },
+        "case_event_actor_matches_kind": {
+          "name": "case_event_actor_matches_kind",
+          "value": "(actor_kind = 'member') = (actor_member_id is not null)"
+        },
+        "case_event_reason_length": {
+          "name": "case_event_reason_length",
+          "value": "reason is null or char_length(btrim(reason)) between 1 and 1000"
+        },
+        "case_event_redaction_reason_length": {
+          "name": "case_event_redaction_reason_length",
+          "value": "redaction_reason is null or char_length(btrim(redaction_reason)) between 1 and 1000"
+        },
+        "case_event_reason_required": {
+          "name": "case_event_reason_required",
+          "value": "not (kind in ('due_changed', 'reopened', 'cancelled')) or reason is not null or redacted_at is not null"
+        },
+        "case_event_redaction_complete": {
+          "name": "case_event_redaction_complete",
+          "value": "(redacted_at is null and redacted_by_member_id is null and redaction_reason is null) or (redacted_at is not null and redacted_by_member_id is not null and redaction_reason is not null and reason is null and (not (kind in ('created', 'title_changed', 'note_added', 'entry_added', 'section_saved')) or body is null))"
+        },
+        "case_event_body_object": {
+          "name": "case_event_body_object",
+          "value": "body is null or (jsonb_typeof(body) = 'object' and octet_length(body::text) <= 65536)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.case_file": {
+      "name": "case_file",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step": {
+          "name": "step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "severity": {
+          "name": "severity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "owner_member_id": {
+          "name": "owner_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "class_code": {
+          "name": "class_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "case_file_stage_due_idx": {
+          "name": "case_file_stage_due_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "stage",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "case_file_open_owner_idx": {
+          "name": "case_file_open_owner_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "stage in ('new', 'in_progress')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "case_file_school_fk": {
+          "name": "case_file_school_fk",
+          "tableFrom": "case_file",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "case_file_owner_fk": {
+          "name": "case_file_owner_fk",
+          "tableFrom": "case_file",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "owner_member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "case_file_class_fk": {
+          "name": "case_file_class_fk",
+          "tableFrom": "case_file",
+          "tableTo": "licence_class",
+          "columnsFrom": [
+            "class_code"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "case_file_school_scope_key": {
+          "name": "case_file_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        },
+        "case_file_number_unique": {
+          "name": "case_file_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "type",
+            "number"
+          ]
+        }
+      },
+      "policies": {
+        "case_file_app_all": {
+          "name": "case_file_app_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id()",
+          "withCheck": "school_id = app_school_id()"
+        },
+        "case_file_app_open_insert": {
+          "name": "case_file_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_file_app_open_update": {
+          "name": "case_file_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_file_app_open_delete": {
+          "name": "case_file_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        },
+        "case_file_app_visible_select": {
+          "name": "case_file_app_visible_select",
+          "as": "RESTRICTIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "app_case_visible(id, owner_member_id, audience, class_code)"
+        },
+        "case_file_app_visible_update": {
+          "name": "case_file_app_visible_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "app_case_visible(id, owner_member_id, audience, class_code)",
+          "withCheck": "app_case_visible(id, owner_member_id, audience, class_code)"
+        }
+      },
+      "checkConstraints": {
+        "case_file_type_valid": {
+          "name": "case_file_type_valid",
+          "value": "type in ('deviation')"
+        },
+        "case_file_stage_valid": {
+          "name": "case_file_stage_valid",
+          "value": "stage in ('new', 'in_progress', 'closed', 'cancelled')"
+        },
+        "case_file_severity_valid": {
+          "name": "case_file_severity_valid",
+          "value": "severity in ('low', 'medium', 'high', 'critical')"
+        },
+        "case_file_audience_valid": {
+          "name": "case_file_audience_valid",
+          "value": "audience in ('restricted', 'standard', 'team')"
+        },
+        "case_file_type_step": {
+          "name": "case_file_type_step",
+          "value": "(type, step, stage) in (('deviation', 'reported', 'new'), ('deviation', 'handling', 'in_progress'), ('deviation', 'closed', 'closed'), ('deviation', 'cancelled', 'cancelled'))"
+        },
+        "case_file_title_length": {
+          "name": "case_file_title_length",
+          "value": "char_length(btrim(title)) between 1 and 200"
+        },
+        "case_file_closed_at_matches_stage": {
+          "name": "case_file_closed_at_matches_stage",
+          "value": "(stage in ('closed', 'cancelled')) = (closed_at is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.case_person": {
+      "name": "case_person",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "case_person_member_idx": {
+          "name": "case_person_member_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "case_person_school_fk": {
+          "name": "case_person_school_fk",
+          "tableFrom": "case_person",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "case_person_case_fk": {
+          "name": "case_person_case_fk",
+          "tableFrom": "case_person",
+          "tableTo": "case_file",
+          "columnsFrom": [
+            "school_id",
+            "case_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "case_person_member_fk": {
+          "name": "case_person_member_fk",
+          "tableFrom": "case_person",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "case_person_school_scope_key": {
+          "name": "case_person_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        },
+        "case_person_unique": {
+          "name": "case_person_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "case_id",
+            "member_id",
+            "role"
+          ]
+        }
+      },
+      "policies": {
+        "case_person_app_all": {
+          "name": "case_person_app_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id()",
+          "withCheck": "school_id = app_school_id()"
+        },
+        "case_person_app_open_insert": {
+          "name": "case_person_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_person_app_open_update": {
+          "name": "case_person_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_person_app_open_delete": {
+          "name": "case_person_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        },
+        "case_person_app_visible_select": {
+          "name": "case_person_app_visible_select",
+          "as": "RESTRICTIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "exists (select 1 from case_file c where c.school_id = case_person.school_id and c.id = case_person.case_id)"
+        },
+        "case_person_app_visible_update": {
+          "name": "case_person_app_visible_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "exists (select 1 from case_file c where c.school_id = case_person.school_id and c.id = case_person.case_id)",
+          "withCheck": "exists (select 1 from case_file c where c.school_id = case_person.school_id and c.id = case_person.case_id)"
+        },
+        "case_person_app_visible_delete": {
+          "name": "case_person_app_visible_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "exists (select 1 from case_file c where c.school_id = case_person.school_id and c.id = case_person.case_id)"
+        }
+      },
+      "checkConstraints": {
+        "case_person_role_valid": {
+          "name": "case_person_role_valid",
+          "value": "role in ('reporter', 'affected', 'participant', 'observer', 'observed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.case_section": {
+      "name": "case_section",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "section_key": {
+          "name": "section_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "case_section_school_fk": {
+          "name": "case_section_school_fk",
+          "tableFrom": "case_section",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "case_section_case_fk": {
+          "name": "case_section_case_fk",
+          "tableFrom": "case_section",
+          "tableTo": "case_file",
+          "columnsFrom": [
+            "school_id",
+            "case_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "case_section_school_scope_key": {
+          "name": "case_section_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        },
+        "case_section_key_unique": {
+          "name": "case_section_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "case_id",
+            "section_key"
+          ]
+        }
+      },
+      "policies": {
+        "case_section_app_all": {
+          "name": "case_section_app_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id()",
+          "withCheck": "school_id = app_school_id()"
+        },
+        "case_section_app_open_insert": {
+          "name": "case_section_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_section_app_open_update": {
+          "name": "case_section_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "case_section_app_open_delete": {
+          "name": "case_section_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        },
+        "case_section_app_visible_select": {
+          "name": "case_section_app_visible_select",
+          "as": "RESTRICTIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "exists (select 1 from case_file c where c.school_id = case_section.school_id and c.id = case_section.case_id)"
+        },
+        "case_section_app_visible_insert": {
+          "name": "case_section_app_visible_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "exists (select 1 from case_file c where c.school_id = case_section.school_id and c.id = case_section.case_id)"
+        },
+        "case_section_app_visible_update": {
+          "name": "case_section_app_visible_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "exists (select 1 from case_file c where c.school_id = case_section.school_id and c.id = case_section.case_id)",
+          "withCheck": "exists (select 1 from case_file c where c.school_id = case_section.school_id and c.id = case_section.case_id)"
+        },
+        "case_section_app_visible_delete": {
+          "name": "case_section_app_visible_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "exists (select 1 from case_file c where c.school_id = case_section.school_id and c.id = case_section.case_id)"
+        }
+      },
+      "checkConstraints": {
+        "case_section_content_object": {
+          "name": "case_section_content_object",
+          "value": "jsonb_typeof(content) = 'object' and octet_length(content::text) <= 65536"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.class_offered": {
+      "name": "class_offered",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "class_code": {
+          "name": "class_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offered_from": {
+          "name": "offered_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tea_confirmed_on": {
+          "name": "tea_confirmed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_on": {
+          "name": "removed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removal_reason": {
+          "name": "removal_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "class_offered_current_unique": {
+          "name": "class_offered_current_unique",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "class_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "removed_on is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "class_offered_period_idx": {
+          "name": "class_offered_period_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "class_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "offered_from",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "class_offered_school_fk": {
+          "name": "class_offered_school_fk",
+          "tableFrom": "class_offered",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "class_offered_class_fk": {
+          "name": "class_offered_class_fk",
+          "tableFrom": "class_offered",
+          "tableTo": "licence_class",
+          "columnsFrom": [
+            "class_code"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "class_offered_school_scope_key": {
+          "name": "class_offered_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "class_offered_app_select": {
+          "name": "class_offered_app_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id()"
+        },
+        "class_offered_app_insert": {
+          "name": "class_offered_app_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "school_id = app_school_id() and app_actor_is_faglig_leder()"
+        },
+        "class_offered_app_update": {
+          "name": "class_offered_app_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id() and app_actor_is_faglig_leder()",
+          "withCheck": "school_id = app_school_id() and app_actor_is_faglig_leder()"
+        },
+        "class_offered_app_open_insert": {
+          "name": "class_offered_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "class_offered_app_open_update": {
+          "name": "class_offered_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "class_offered_app_open_delete": {
+          "name": "class_offered_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        },
+        "class_offered_app_current_update": {
+          "name": "class_offered_app_current_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "removed_on is null",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "class_offered_removal_matches": {
+          "name": "class_offered_removal_matches",
+          "value": "(removed_on is null) = (removal_reason is null)"
+        },
+        "class_offered_removal_reason_length": {
+          "name": "class_offered_removal_reason_length",
+          "value": "length(removal_reason) between 1 and 500"
+        },
+        "class_offered_removed_after_start": {
+          "name": "class_offered_removed_after_start",
+          "value": "removed_on is null or removed_on >= offered_from"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.deputy_area_assignment": {
+      "name": "deputy_area_assignment",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "area": {
+          "name": "area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assigned_on": {
+          "name": "assigned_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ended_on": {
+          "name": "ended_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "deputy_area_one_current": {
+          "name": "deputy_area_one_current",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "area",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "ended_on is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "deputy_area_current_member_idx": {
+          "name": "deputy_area_current_member_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "ended_on is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "deputy_area_assignment_school_fk": {
+          "name": "deputy_area_assignment_school_fk",
+          "tableFrom": "deputy_area_assignment",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "deputy_area_member_fk": {
+          "name": "deputy_area_member_fk",
+          "tableFrom": "deputy_area_assignment",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "deputy_area_assignment_school_scope_key": {
+          "name": "deputy_area_assignment_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "deputy_area_assignment_app_all": {
+          "name": "deputy_area_assignment_app_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id()",
+          "withCheck": "school_id = app_school_id()"
+        },
+        "deputy_area_assignment_app_open_insert": {
+          "name": "deputy_area_assignment_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "deputy_area_assignment_app_open_update": {
+          "name": "deputy_area_assignment_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "deputy_area_assignment_app_open_delete": {
+          "name": "deputy_area_assignment_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        }
+      },
+      "checkConstraints": {
+        "deputy_area_area_valid": {
+          "name": "deputy_area_area_valid",
+          "value": "area in ('mc', 'am146', 'tractor')"
+        },
+        "deputy_area_dates": {
+          "name": "deputy_area_dates",
+          "value": "ended_on is null or ended_on >= assigned_on"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.email_delivery": {
+      "name": "email_delivery",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "queued_at": {
+          "name": "queued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivered_at": {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "provider_message_id": {
+          "name": "provider_message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bounce_hard": {
+          "name": "bounce_hard",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "problem": {
+          "name": "problem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fail_reason": {
+          "name": "fail_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "email_delivery_provider_message_id_unique": {
+          "name": "email_delivery_provider_message_id_unique",
+          "columns": [
+            {
+              "expression": "provider_message_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "email_delivery_queued_at_idx": {
+          "name": "email_delivery_queued_at_idx",
+          "columns": [
+            {
+              "expression": "queued_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "email_delivery_user_id_idx": {
+          "name": "email_delivery_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "email_delivery_school_id_idx": {
+          "name": "email_delivery_school_id_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "email_delivery_school_id_school_id_fk": {
+          "name": "email_delivery_school_id_school_id_fk",
+          "tableFrom": "email_delivery",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "email_delivery_user_id_user_id_fk": {
+          "name": "email_delivery_user_id_user_id_fk",
+          "tableFrom": "email_delivery",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "email_delivery_app_insert": {
+          "name": "email_delivery_app_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "status = 'queued' and sent_at is null and delivered_at is null and provider_message_id is null and bounce_hard is null and problem is null and fail_reason is null"
+        },
+        "email_delivery_app_select": {
+          "name": "email_delivery_app_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id() and app_actor_is_faglig_leder()"
+        },
+        "email_delivery_platform_insert": {
+          "name": "email_delivery_platform_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "withCheck": "status = 'queued' and sent_at is null and delivered_at is null and provider_message_id is null and bounce_hard is null and problem is null and fail_reason is null"
+        },
+        "email_delivery_platform_select": {
+          "name": "email_delivery_platform_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true"
+        },
+        "email_delivery_platform_update": {
+          "name": "email_delivery_platform_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        },
+        "email_delivery_platform_delete": {
+          "name": "email_delivery_platform_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "email_delivery_template_valid": {
+          "name": "email_delivery_template_valid",
+          "value": "template in ('password_reset', 'leader_invite', 'member_invite')"
+        },
+        "email_delivery_status_valid": {
+          "name": "email_delivery_status_valid",
+          "value": "status in ('queued', 'sent', 'delivered', 'bounced', 'complained', 'failed')"
+        },
+        "email_delivery_fail_reason_valid": {
+          "name": "email_delivery_fail_reason_valid",
+          "value": "fail_reason is null or fail_reason in ('provider_rejected', 'attempts_exhausted', 'transport_disabled', 'invite_superseded')"
+        },
+        "email_delivery_failed_has_reason": {
+          "name": "email_delivery_failed_has_reason",
+          "value": "(status = 'failed') = (fail_reason is not null)"
+        },
+        "email_delivery_bounce_hard_on_bounce": {
+          "name": "email_delivery_bounce_hard_on_bounce",
+          "value": "bounce_hard is null or status = 'bounced'"
+        },
+        "email_delivery_sent_at_after_queue": {
+          "name": "email_delivery_sent_at_after_queue",
+          "value": "status = 'queued' or sent_at is not null or status = 'failed'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.licence_class": {
+      "name": "licence_class",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deputy_area": {
+          "name": "deputy_area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "licence_class_sort_order_unique": {
+          "name": "licence_class_sort_order_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "sort_order"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "licence_class_deputy_area_valid": {
+          "name": "licence_class_deputy_area_valid",
+          "value": "deputy_area in ('mc', 'am146', 'tractor')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.member": {
+      "name": "member",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "given_name": {
+          "name": "given_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "family_name": {
+          "name": "family_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invited_by_member_id": {
+          "name": "invited_by_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deactivated_at": {
+          "name": "deactivated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "anonymised_at": {
+          "name": "anonymised_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "member_one_per_account": {
+          "name": "member_one_per_account",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "user_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "member_one_faglig_leder": {
+          "name": "member_one_faglig_leder",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "role = 'faglig_leder' and status = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "member_one_faglig_leder_invite": {
+          "name": "member_one_faglig_leder_invite",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "role = 'faglig_leder' and status = 'invited'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "member_user_id_idx": {
+          "name": "member_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "member_school_fk": {
+          "name": "member_school_fk",
+          "tableFrom": "member",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "member_user_fk": {
+          "name": "member_user_fk",
+          "tableFrom": "member",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "member_invited_by_fk": {
+          "name": "member_invited_by_fk",
+          "tableFrom": "member",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "invited_by_member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "member_school_scope_key": {
+          "name": "member_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "member_app_select": {
+          "name": "member_app_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id() or (app_school_id() is null and user_id = app_user_id())"
+        },
+        "member_app_insert": {
+          "name": "member_app_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "school_id = app_school_id()"
+        },
+        "member_app_update": {
+          "name": "member_app_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id()",
+          "withCheck": "school_id = app_school_id()"
+        },
+        "member_app_open_insert": {
+          "name": "member_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "member_app_open_update": {
+          "name": "member_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "member_app_open_delete": {
+          "name": "member_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        },
+        "member_platform_select": {
+          "name": "member_platform_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true"
+        },
+        "member_platform_insert": {
+          "name": "member_platform_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "withCheck": "role = 'faglig_leder' and status in ('no_login', 'invited') and not school_has_active_faglig_leder(school_id) and not exists (select 1 from school s where s.id = member.school_id and s.status = 'closed') and exists (select 1 from school s where s.id = member.school_id and s.dpa_signed_on is not null) and invited_by_member_id is null"
+        },
+        "member_platform_update": {
+          "name": "member_platform_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "role = 'faglig_leder' and status in ('no_login', 'invited') and not school_has_active_faglig_leder(school_id) and not exists (select 1 from school s where s.id = member.school_id and s.status = 'closed') and exists (select 1 from school s where s.id = member.school_id and s.dpa_signed_on is not null)",
+          "withCheck": "role = 'faglig_leder' and status in ('no_login', 'invited') and not school_has_active_faglig_leder(school_id) and not exists (select 1 from school s where s.id = member.school_id and s.status = 'closed') and exists (select 1 from school s where s.id = member.school_id and s.dpa_signed_on is not null) and invited_by_member_id is null"
+        }
+      },
+      "checkConstraints": {
+        "member_role_valid": {
+          "name": "member_role_valid",
+          "value": "role in ('faglig_leder', 'deputy_lead', 'teacher', 'office')"
+        },
+        "member_status_valid": {
+          "name": "member_status_valid",
+          "value": "status in ('no_login', 'invited', 'active', 'deactivated')"
+        },
+        "member_login_matches_status": {
+          "name": "member_login_matches_status",
+          "value": "(status in ('invited', 'active') and user_id is not null) or (status = 'no_login' and user_id is null) or (status = 'deactivated' and (anonymised_at is null or user_id is null))"
+        },
+        "member_deactivated_at_matches_status": {
+          "name": "member_deactivated_at_matches_status",
+          "value": "(status = 'deactivated') = (deactivated_at is not null)"
+        },
+        "member_named_unless_anonymised": {
+          "name": "member_named_unless_anonymised",
+          "value": "(anonymised_at is null and given_name is not null and family_name is not null) or (anonymised_at is not null and given_name is null and family_name is null)"
+        },
+        "member_anonymised_is_deactivated": {
+          "name": "member_anonymised_is_deactivated",
+          "value": "anonymised_at is null or status = 'deactivated'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.member_event": {
+      "name": "member_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "actor_member_id": {
+          "name": "actor_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_role": {
+          "name": "from_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_role": {
+          "name": "to_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "member_event_member_idx": {
+          "name": "member_event_member_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "member_event_school_fk": {
+          "name": "member_event_school_fk",
+          "tableFrom": "member_event",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "member_event_actor_fk": {
+          "name": "member_event_actor_fk",
+          "tableFrom": "member_event",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "actor_member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "member_event_member_fk": {
+          "name": "member_event_member_fk",
+          "tableFrom": "member_event",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "member_event_school_scope_key": {
+          "name": "member_event_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "member_event_app_all": {
+          "name": "member_event_app_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id()",
+          "withCheck": "school_id = app_school_id()"
+        },
+        "member_event_app_open_insert": {
+          "name": "member_event_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "member_event_app_open_update": {
+          "name": "member_event_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "member_event_app_open_delete": {
+          "name": "member_event_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        },
+        "member_event_app_leader_select": {
+          "name": "member_event_app_leader_select",
+          "as": "RESTRICTIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "app_actor_is_faglig_leder()"
+        },
+        "member_event_app_leader_insert": {
+          "name": "member_event_app_leader_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "app_actor_is_faglig_leder() or (kind = 'invite_accepted' and actor_member_id = member_id and exists (select 1 from member m where m.school_id = member_event.school_id and m.id = member_event.member_id and m.user_id = app_user_id()))"
+        }
+      },
+      "checkConstraints": {
+        "member_event_kind_valid": {
+          "name": "member_event_kind_valid",
+          "value": "kind in ('member_invited', 'invite_resent', 'invite_withdrawn', 'invite_accepted', 'member_deactivated', 'member_reactivated', 'role_changed', 'password_reset_sent')"
+        },
+        "member_event_from_role_valid": {
+          "name": "member_event_from_role_valid",
+          "value": "from_role is null or from_role in ('faglig_leder', 'deputy_lead', 'teacher', 'office')"
+        },
+        "member_event_to_role_valid": {
+          "name": "member_event_to_role_valid",
+          "value": "to_role is null or to_role in ('faglig_leder', 'deputy_lead', 'teacher', 'office')"
+        },
+        "member_event_roles_by_kind": {
+          "name": "member_event_roles_by_kind",
+          "value": "(from_role is not null) = (kind = 'role_changed') and (to_role is not null) = (kind in ('role_changed', 'member_invited'))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.member_invite": {
+      "name": "member_invite",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivery_id": {
+          "name": "delivery_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "member_invite_one_per_member": {
+          "name": "member_invite_one_per_member",
+          "columns": [
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "member_invite_token_hash_unique": {
+          "name": "member_invite_token_hash_unique",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "token_hash is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "member_invite_delivery_id_unique": {
+          "name": "member_invite_delivery_id_unique",
+          "columns": [
+            {
+              "expression": "delivery_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "delivery_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "member_invite_school_fk": {
+          "name": "member_invite_school_fk",
+          "tableFrom": "member_invite",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "member_invite_member_fk": {
+          "name": "member_invite_member_fk",
+          "tableFrom": "member_invite",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "member_invite_school_scope_key": {
+          "name": "member_invite_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "member_invite_app_select": {
+          "name": "member_invite_app_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id() and (app_actor_is_faglig_leder() or exists (select 1 from member m where m.school_id = member_invite.school_id and m.id = member_invite.member_id and m.user_id = app_user_id()))"
+        },
+        "member_invite_app_delete": {
+          "name": "member_invite_app_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id() and (app_actor_is_faglig_leder() or exists (select 1 from member m where m.school_id = member_invite.school_id and m.id = member_invite.member_id and m.user_id = app_user_id()))"
+        },
+        "member_invite_app_insert": {
+          "name": "member_invite_app_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "school_id = app_school_id() and app_actor_is_faglig_leder() and exists (select 1 from member m where m.school_id = member_invite.school_id and m.id = member_invite.member_id and m.role <> 'faglig_leder' and m.status in ('invited', 'no_login'))"
+        },
+        "member_invite_app_update": {
+          "name": "member_invite_app_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id() and app_actor_is_faglig_leder() and exists (select 1 from member m where m.school_id = member_invite.school_id and m.id = member_invite.member_id and m.role <> 'faglig_leder' and m.status in ('invited', 'no_login'))",
+          "withCheck": "school_id = app_school_id() and app_actor_is_faglig_leder() and exists (select 1 from member m where m.school_id = member_invite.school_id and m.id = member_invite.member_id and m.role <> 'faglig_leder' and m.status in ('invited', 'no_login'))"
+        },
+        "member_invite_app_open_insert": {
+          "name": "member_invite_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "member_invite_app_open_update": {
+          "name": "member_invite_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "member_invite_app_open_delete": {
+          "name": "member_invite_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        },
+        "member_invite_platform_select": {
+          "name": "member_invite_platform_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true"
+        },
+        "member_invite_platform_insert": {
+          "name": "member_invite_platform_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "withCheck": "exists (select 1 from member m where m.school_id = member_invite.school_id and m.id = member_invite.member_id and m.role = 'faglig_leder' and m.status in ('invited', 'no_login')) and not school_has_active_faglig_leder(school_id) and not exists (select 1 from school s where s.id = member_invite.school_id and s.status = 'closed')"
+        },
+        "member_invite_platform_update": {
+          "name": "member_invite_platform_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "exists (select 1 from member m where m.school_id = member_invite.school_id and m.id = member_invite.member_id and m.role = 'faglig_leder' and m.status in ('invited', 'no_login')) and not school_has_active_faglig_leder(school_id) and not exists (select 1 from school s where s.id = member_invite.school_id and s.status = 'closed')",
+          "withCheck": "exists (select 1 from member m where m.school_id = member_invite.school_id and m.id = member_invite.member_id and m.role = 'faglig_leder' and m.status in ('invited', 'no_login')) and not school_has_active_faglig_leder(school_id) and not exists (select 1 from school s where s.id = member_invite.school_id and s.status = 'closed')"
+        }
+      },
+      "checkConstraints": {
+        "member_invite_live": {
+          "name": "member_invite_live",
+          "value": "(token_hash is null) = (expires_at is null)"
+        },
+        "member_invite_email_lower": {
+          "name": "member_invite_email_lower",
+          "value": "email = lower(email)"
+        },
+        "member_invite_token_hash_format": {
+          "name": "member_invite_token_hash_format",
+          "value": "token_hash ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.platform_event": {
+      "name": "platform_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "platform_event_created_at_idx": {
+          "name": "platform_event_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "platform_event_platform_select": {
+          "name": "platform_event_platform_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true"
+        },
+        "platform_event_platform_insert": {
+          "name": "platform_event_platform_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "platform_event_kind_valid": {
+          "name": "platform_event_kind_valid",
+          "value": "kind in ('admin_created', 'school_created', 'school_renamed', 'dpa_recorded', 'school_paused', 'school_resumed', 'school_closed', 'leader_invited', 'invite_resent', 'invite_withdrawn')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.rate_limit": {
+      "name": "rate_limit",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_request": {
+          "name": "last_request",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "rate_limit_key_unique": {
+          "name": "rate_limit_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.school": {
+      "name": "school",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "org_number": {
+          "name": "org_number",
+          "type": "char(9)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legal_name": {
+          "name": "legal_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approval_reference": {
+          "name": "approval_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visit_street": {
+          "name": "visit_street",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visit_postcode": {
+          "name": "visit_postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visit_city": {
+          "name": "visit_city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "postal_street": {
+          "name": "postal_street",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "postal_postcode": {
+          "name": "postal_postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "postal_city": {
+          "name": "postal_city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_name": {
+          "name": "contact_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_phone": {
+          "name": "contact_phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_email": {
+          "name": "contact_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dpa_signed_on": {
+          "name": "dpa_signed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dpa_version": {
+          "name": "dpa_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dpa_signed_by": {
+          "name": "dpa_signed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "school_slug_unique": {
+          "name": "school_slug_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "slug"
+          ]
+        }
+      },
+      "policies": {
+        "school_app_select": {
+          "name": "school_app_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "id = app_school_id() or (app_school_id() is null and exists (select 1 from member m where m.school_id = school.id and m.user_id = app_user_id() and m.status = 'active'))"
+        },
+        "school_app_update": {
+          "name": "school_app_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "id = app_school_id()",
+          "withCheck": "id = app_school_id()"
+        },
+        "school_platform_all": {
+          "name": "school_platform_all",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        },
+        "school_app_open_update": {
+          "name": "school_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "status <> 'closed'",
+          "withCheck": "true"
+        },
+        "school_platform_open_update": {
+          "name": "school_platform_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_platform"
+          ],
+          "using": "status <> 'closed'",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "school_slug_format": {
+          "name": "school_slug_format",
+          "value": "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(slug) between 3 and 48"
+        },
+        "school_org_number_valid": {
+          "name": "school_org_number_valid",
+          "value": "is_valid_org_number(org_number)"
+        },
+        "school_visit_postcode_format": {
+          "name": "school_visit_postcode_format",
+          "value": "visit_postcode ~ '^\\d{4}$'"
+        },
+        "school_postal_postcode_format": {
+          "name": "school_postal_postcode_format",
+          "value": "postal_postcode ~ '^\\d{4}$'"
+        },
+        "school_visit_address_complete": {
+          "name": "school_visit_address_complete",
+          "value": "(visit_street is null and visit_postcode is null and visit_city is null) or (visit_street is not null and visit_postcode is not null and visit_city is not null)"
+        },
+        "school_postal_address_complete": {
+          "name": "school_postal_address_complete",
+          "value": "(postal_street is null and postal_postcode is null and postal_city is null) or (postal_street is not null and postal_postcode is not null and postal_city is not null)"
+        },
+        "school_status_valid": {
+          "name": "school_status_valid",
+          "value": "status in ('active', 'suspended', 'closed')"
+        },
+        "school_closed_at_matches_status": {
+          "name": "school_closed_at_matches_status",
+          "value": "(closed_at is not null) = (status = 'closed')"
+        },
+        "school_dpa_complete": {
+          "name": "school_dpa_complete",
+          "value": "(dpa_signed_on is null) = (dpa_version is null) and (dpa_signed_on is null) = (dpa_signed_by is null)"
+        },
+        "school_dpa_lengths": {
+          "name": "school_dpa_lengths",
+          "value": "length(dpa_version) between 1 and 40 and length(dpa_signed_by) between 1 and 120"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.school_event": {
+      "name": "school_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "actor_member_id": {
+          "name": "actor_member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "school_event_school_idx": {
+          "name": "school_event_school_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "school_event_school_fk": {
+          "name": "school_event_school_fk",
+          "tableFrom": "school_event",
+          "tableTo": "school",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "school_event_actor_fk": {
+          "name": "school_event_actor_fk",
+          "tableFrom": "school_event",
+          "tableTo": "member",
+          "columnsFrom": [
+            "school_id",
+            "actor_member_id"
+          ],
+          "columnsTo": [
+            "school_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "school_event_school_scope_key": {
+          "name": "school_event_school_scope_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "school_event_app_select": {
+          "name": "school_event_app_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "school_id = app_school_id() and app_actor_is_faglig_leder()"
+        },
+        "school_event_app_insert": {
+          "name": "school_event_app_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "school_id = app_school_id() and app_actor_is_faglig_leder()"
+        },
+        "school_event_app_open_insert": {
+          "name": "school_event_app_open_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gront_lys_app"
+          ],
+          "withCheck": "not app_school_is_closed()"
+        },
+        "school_event_app_open_update": {
+          "name": "school_event_app_open_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()",
+          "withCheck": "not app_school_is_closed()"
+        },
+        "school_event_app_open_delete": {
+          "name": "school_event_app_open_delete",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "gront_lys_app"
+          ],
+          "using": "not app_school_is_closed()"
+        }
+      },
+      "checkConstraints": {
+        "school_event_kind_valid": {
+          "name": "school_event_kind_valid",
+          "value": "kind in ('legal_name_changed', 'org_number_changed', 'place_of_business_changed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.session": {
+      "name": "session",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "session_user_id_idx": {
+          "name": "session_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "session_user_id_user_id_fk": {
+          "name": "session_user_id_user_id_fk",
+          "tableFrom": "session",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "session_token_unique": {
+          "name": "session_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.system_admin": {
+      "name": "system_admin",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "system_admin_user_fk": {
+          "name": "system_admin_user_fk",
+          "tableFrom": "system_admin",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.user": {
+      "name": "user",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_school_id": {
+          "name": "last_school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "user_email_lower_unique": {
+          "name": "user_email_lower_unique",
+          "columns": [
+            {
+              "expression": "lower(\"email\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "user_last_school_fk": {
+          "name": "user_last_school_fk",
+          "tableFrom": "user",
+          "tableTo": "school",
+          "columnsFrom": [
+            "last_school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.verification": {
+      "name": "verification",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "verification_identifier_idx": {
+          "name": "verification_identifier_idx",
+          "columns": [
+            {
+              "expression": "identifier",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {
+    "public.platform_member": {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "anonymised_at": {
+          "name": "anonymised_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "definition": "select \"id\", \"school_id\", \"user_id\", \"role\", \"status\", \"anonymised_at\", \"created_at\" from \"member\"",
+      "name": "platform_member",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    },
+    "public.platform_user": {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "definition": "select \"id\", \"email\", \"email_verified\", \"created_at\" from \"user\"",
+      "name": "platform_user",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    }
+  },
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

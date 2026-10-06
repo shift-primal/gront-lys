@@ -50,6 +50,14 @@ export const school = pgTable(
     check('school_org_number_valid', sql`is_valid_org_number(org_number)`),
     check('school_visit_postcode_format', sql`visit_postcode ~ '^\\d{4}$'`),
     check('school_postal_postcode_format', sql`postal_postcode ~ '^\\d{4}$'`),
+    check(
+      'school_visit_address_complete',
+      sql`(visit_street is null and visit_postcode is null and visit_city is null) or (visit_street is not null and visit_postcode is not null and visit_city is not null)`,
+    ),
+    check(
+      'school_postal_address_complete',
+      sql`(postal_street is null and postal_postcode is null and postal_city is null) or (postal_street is not null and postal_postcode is not null and postal_city is not null)`,
+    ),
     check('school_status_valid', oneOf('status', schoolStatuses)),
     check(
       'school_closed_at_matches_status',

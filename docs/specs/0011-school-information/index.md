@@ -1,7 +1,7 @@
 # 0011. School information and teaching offer: one leader only page with a save per section, `class_offered` as spec 0002 designed it, and a small log of the changes Statens vegvesen must hear about
 
 **Date**: 2026-10-06
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

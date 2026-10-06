@@ -58,6 +58,7 @@ export const appendOnlyTriggerTables: readonly string[] = [
   'case_event',
   'member_event',
   'platform_event',
+  'school_event',
 ]
 
 // School tables the app role may delete from. Everything else is kept for the record.

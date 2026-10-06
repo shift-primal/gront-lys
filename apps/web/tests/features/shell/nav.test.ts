@@ -62,10 +62,12 @@ describe('navItems', () => {
 
   // Spec 0007, AC-8: Innboks and Meld avvik for every role, until Oversikt arrives with #29.
   // Spec 0010, AC-2: Personer, beside Innboks, for the faglig leder only.
-  it('shows Innboks and Meld avvik to every role, and Personer to the faglig leder', () => {
+  // Spec 0011, AC-1: Skolen after it, for the faglig leder only.
+  it('shows Innboks and Meld avvik to every role, and Personer and Skolen to the faglig leder', () => {
     expect(navFor('faglig_leder').map((item) => item.label())).toEqual([
       'Innboks',
       'Personer',
+      'Skolen',
       'Meld avvik',
     ])
     for (const role of ['deputy_lead', 'teacher', 'office'] as const) {

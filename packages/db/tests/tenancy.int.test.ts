@@ -669,20 +669,21 @@ describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
     )
   })
 
+  // The account is the faglig leder in b: only the leader updates the school (spec 0011, AC-15).
   it('bumps version on school as the app role, which has no grant on those columns (AC-11)', async () => {
     const before = await dbs.owner.query(
       'select version from school where id = $1',
-      [a.id],
+      [b.id],
     )
-    await withSchool(dbs.app.db, { userId: account, slug: a.slug }, (tx) =>
+    await withSchool(dbs.app.db, { userId: account, slug: b.slug }, (tx) =>
       tx
         .update(school)
         .set({ displayName: 'Nytt navn' })
-        .where(eq(school.id, a.id)),
+        .where(eq(school.id, b.id)),
     )
     const after = await dbs.owner.query(
       'select version from school where id = $1',
-      [a.id],
+      [b.id],
     )
 
     expect(after.rows[0].version).toBe(before.rows[0].version + 1)

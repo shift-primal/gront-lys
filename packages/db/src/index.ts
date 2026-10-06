@@ -134,6 +134,23 @@ export {
   withdrawLeaderInvite,
 } from './provisioning.ts'
 export {
+  type AddOfferedClassError,
+  addableClasses,
+  addOfferedClass,
+  type ClassWriteError,
+  listOfferedClasses,
+  type OfferedClass,
+  readSchoolInfo,
+  removeOfferedClass,
+  type SaveSchoolError,
+  type SchoolInfo,
+  savePostalAddress,
+  saveSchoolContact,
+  saveSchoolIdentity,
+  saveVisitAddress,
+  setClassTeaDate,
+} from './school-info.ts'
+export {
   accessActor,
   listMySchools,
   type MySchool,
