@@ -52,7 +52,7 @@ Log every section save with old and new values.
 
 ## Rationale
 
-The law asks for five things and spec 0002 already stores all of them, so the cheapest correct page is a set of forms over existing columns. Extra fields are easy to add later as nullable columns, while removing a field schools have filled is not; so they wait for a real need (the decision card in the thread lets Kasper pick otherwise). The class offer follows 0002's design exactly, because it was built for the two readers that matter (#18 derives readiness, #38 lists periods); the overlap check and the frozen removed row keep those periods trustworthy.
+The law asks for five things and spec 0002 already stores all of them, so the cheapest correct page is a set of forms over existing columns. Extra fields are easy to add later as nullable columns, while removing a field schools have filled is not; so they wait for a real need (Kasper chose this on 2026-10-06). The class offer follows 0002's design exactly, because it was built for the two readers that matter (#18 derives readiness, #38 lists periods); the overlap check and the frozen removed row keep those periods trustworthy.
 
 The log is shaped by #38's need, not by a wish for an audit trail: tof § 5-3 (6) wants notice of changes "at once", so #38 needs to know that and when the name, org number or place of business changed. Kinds and times, with no values, give that without keeping old personal data. Class changes need no event because each period is its own row.
 

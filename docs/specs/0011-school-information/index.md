@@ -149,7 +149,7 @@ Tracer Bullet: one thin thread through every layer first (core rule, migration, 
 **Negative / tradeoffs**:
 - One `version` for the whole school row: saving one section after another tab saved a different section answers `stale`, even though the fields do not overlap. Rare for one leader; the fix is a reload.
 - `school_event` holds no old values, so #38's letter can state the new value and the date, not "from X to Y". If Statens vegvesen wants the old value, #38 adds it.
-- No owner, website, billing or sub unit fields yet (decided below); a school that wants them has nowhere to put them.
+- No owner, website, billing or sub unit fields yet (Kasper chose the existing columns only, 2026-10-06); a school that wants them has nowhere to put them.
 - A class added by mistake cannot be deleted; it is removed with a reason ("Lagt til ved en feil"), and #38 will have to recognise that.
 
 **Neutral**:
@@ -158,7 +158,6 @@ Tracer Bullet: one thin thread through every layer first (core rule, migration, 
 
 ## Follow-up
 
-- [ ] Kasper: confirm the field set (decision card in the thread): only the existing columns (recommended), owner fields, or all of F-070's list.
 - [ ] #38: read `class_offered` periods and `school_event` for the change notice; decide whether a removal "lagt til ved en feil" is left off the letter.
 - [ ] #18: derive "ready" per class from `class_offered.tea_confirmed_on` plus cover; decide whether deputies get read access to this page (a `school.viewInfo` roles change).
 - [ ] Unconfirmed in the law (faglig leder agent, 2026-10-06): whether a new org number needs a new approval, and the notice deadline for name, org number and class changes. Worth asking Statens vegvesen before #38.
