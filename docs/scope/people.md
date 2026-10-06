@@ -15,7 +15,7 @@ code in `apps/web/src/features/school-info/`, `packages/core/src/tenancy/school-
   - [x] The other sections: both addresses and contact (AC-2, AC-5 to AC-9)
   - [x] Classes: list, add, seen in TEA, remove, earlier classes (AC-10 to AC-14)
   - [x] Prove it: Playwright and axe over the page and its dialogs (AC-1, AC-16)
-- [ ] Verify it: `/check verify school information and teaching offer`
+- [x] Verify it: `/check verify school information and teaching offer`
 - [ ] Test it: `/test school information and teaching offer`
 
 ### 16. Teacher list and teacher card
