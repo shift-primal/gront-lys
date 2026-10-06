@@ -60,6 +60,8 @@ The new database guard repeats spec 0010's reasoning: a bug in a server function
 
 ### Sub decisions
 
+Kasper confirmed the field set, who reads the page, class dates, the wrong class undo, the log's shape and the org number dialog on 2026-10-06; the rest are recommendations.
+
 | Decision | Pick | Why | Runner up |
 |---|---|---|---|
 | Field set | Existing columns only | covers the law, smallest form | add owner name and type |
