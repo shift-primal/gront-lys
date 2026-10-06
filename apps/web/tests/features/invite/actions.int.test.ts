@@ -1,4 +1,10 @@
-import { inviteLeader, inviteTokenHash, newInviteToken } from '@gront-lys/db'
+import {
+  inviteLeader,
+  inviteMember,
+  inviteTokenHash,
+  newInviteToken,
+  withSchool,
+} from '@gront-lys/db'
 import { verifyPassword } from 'better-auth/crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -247,6 +253,56 @@ describe.skipIf(!testEnv)('the invite page actions', () => {
       ok: false,
       error: 'invalid',
     })
+  })
+
+  // The accept locks the school row (lockLeaderContext) while the invitee is no leader. The guard
+  // on school updates is a trigger, not an UPDATE policy, so the lock still sees the row (spec
+  // 0011, AC-15).
+  it('accepts a teacher invite in a school that has an active faglig leder', async () => {
+    const school = await fx.school()
+    const leaderAccount = await fx.user()
+    const leader = await fx.member({
+      schoolId: school.id,
+      userId: leaderAccount,
+      role: 'faglig_leder',
+    })
+    const token = newInviteToken()
+    const email = `laerer-${crypto.randomUUID().slice(0, 8)}@example.no`
+    const invite = await withSchool(
+      dbs.app.db,
+      { userId: leaderAccount, slug: school.slug },
+      (tx) =>
+        inviteMember(tx, {
+          schoolId: school.id,
+          actorUserId: leaderAccount,
+          actorMemberId: leader,
+          givenName: 'Ola',
+          familyName: 'Nordmann',
+          email,
+          role: 'teacher',
+          delivery: { kind: 'link', tokenHash: inviteTokenHash(token) },
+          expiresAt: new Date('2026-10-11T10:00:00Z'),
+          now,
+        }),
+    )
+    expect(invite.ok && invite.value.ok).toBe(true)
+    const { rows } = await dbs.owner.query<{ id: string }>(
+      'select id from "user" where email = $1',
+      [email],
+    )
+    const userId = rows[0]?.id ?? ''
+    fx.adopt(userId)
+
+    const result = await accept(token, 'et-langt-laererpassord')
+    expect(result).toEqual({
+      ok: true,
+      value: { slug: school.slug, signedIn: true },
+    })
+    const member = await dbs.owner.query<{ status: string; role: string }>(
+      'select status, role from member where user_id = $1 and school_id = $2',
+      [userId, school.id],
+    )
+    expect(member.rows[0]).toEqual({ status: 'active', role: 'teacher' })
   })
 
   it('keeps the accept when the sign in after it fails', async () => {

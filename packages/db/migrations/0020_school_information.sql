@@ -93,8 +93,9 @@ CREATE TRIGGER school_event_append_only BEFORE UPDATE OR DELETE ON "school_event
 -- The app role updates `school` only as the school's active faglig leder (spec 0011, AC-15). A
 -- trigger, not a policy: a policy's USING also hides the row from `SELECT … FOR NO KEY UPDATE`,
 -- which the invitee's accept needs (lockLeaderContext) before they are the active leader. Like
--- member_app_guard it is SECURITY INVOKER, so the platform and owner roles are unaffected, and an
--- UPDATE that leaves every column alone (the touch trigger's version and updated_at) passes.
+-- member_app_guard it is SECURITY INVOKER, so the platform and owner roles are unaffected. Unlike
+-- it, there is no exception for an UPDATE that changes nothing: the app role's only UPDATE of
+-- school is the leader's section save, which skips the write when nothing changed.
 CREATE OR REPLACE FUNCTION school_app_guard() RETURNS trigger
   LANGUAGE plpgsql
   AS $$

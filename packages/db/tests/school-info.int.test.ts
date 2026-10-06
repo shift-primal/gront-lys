@@ -411,6 +411,24 @@ describe.skipIf(!testEnv)('school information (spec 0011)', () => {
       expect(log.ok && log.value.rows).toHaveLength(0)
     })
 
+    // RLS hides the other school's row before any trigger runs, so school_app_guard never fires.
+    it('matches zero rows, and raises nothing, on an update of another school', async () => {
+      const other = await fx.school()
+      for (const account of [teacherAccount, leaderAccount]) {
+        const result = await as(account, (tx) =>
+          tx.execute(
+            sql`update school set display_name = 'Nytt' where id = ${other.id}`,
+          ),
+        )
+        expect(result.ok && result.value.rowCount).toBe(0)
+      }
+      const { rows } = await dbs.owner.query(
+        'select display_name from school where id = $1',
+        [other.id],
+      )
+      expect(rows[0].display_name).not.toBe('Nytt')
+    })
+
     it('refuses a partly filled address on the table itself', async () => {
       await expect(
         dbs.owner.query(`update school set visit_street = 'x' where id = $1`, [
