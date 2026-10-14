@@ -19,7 +19,7 @@ if (!email || email.startsWith('-')) {
   process.exit(2)
 }
 
-const { db, pool } = createPooledDb(env.DATABASE_URL_UNPOOLED)
+const { db, pool } = createPooledDb(env.DATABASE_URL_UNPOOLED, { max: 1 })
 try {
   const result = await createAdmin(
     {

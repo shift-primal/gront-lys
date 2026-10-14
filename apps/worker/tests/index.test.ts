@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
     },
     assertRlsBound: vi.fn(),
     verifyConnection: vi.fn(),
+    waitForMigration: vi.fn(),
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     sentryClose: vi.fn(),
     runnerStop: vi.fn(async () => {}),
@@ -44,18 +45,21 @@ vi.mock('@gront-lys/config/logger', () => ({ createLogger: () => mocks.log }))
 vi.mock('@gront-lys/db', () => ({
   assertRlsBound: mocks.assertRlsBound,
   verifyConnection: mocks.verifyConnection,
+  waitForMigration: mocks.waitForMigration,
   createDirectPool: (url: string) => mocks.pool(url),
   createPooledDb: (url: string) => ({ db: {}, pool: mocks.pool(url) }),
   createPlatformDb: (url: string) => ({ db: {}, pool: mocks.pool(url) }),
 }))
 
-describe('worker boot (AC-9)', () => {
+// The first test imports the worker cold (Sentry, Graphile, Mailjet), which can pass 5 seconds on a busy machine.
+describe('worker boot (AC-9)', { timeout: 20_000 }, () => {
   beforeEach(() => {
     vi.resetModules()
     mocks.pools.length = 0
     vi.clearAllMocks()
     mocks.verifyConnection.mockResolvedValue(undefined)
     mocks.assertRlsBound.mockResolvedValue(undefined)
+    mocks.waitForMigration.mockResolvedValue(undefined)
     mocks.sentryClose.mockResolvedValue(true)
     mocks.run.mockResolvedValue({ stop: mocks.runnerStop })
   })
@@ -76,6 +80,14 @@ describe('worker boot (AC-9)', () => {
       expect(mocks.log.info).not.toHaveBeenCalled()
     },
   )
+
+  it('refuses to boot before its newest migration is applied (spec 0012, AC-11)', async () => {
+    mocks.waitForMigration.mockRejectedValue(new Error('not applied'))
+
+    await expect(import('../src/index.ts')).rejects.toThrow('not applied')
+    expect(mocks.waitForMigration.mock.calls[0]?.[0].url).toBe('direct-url')
+    expect(mocks.run).not.toHaveBeenCalled()
+  })
 
   it('checks the direct, app and platform connections, then both roles, before it is ready', async () => {
     vi.useFakeTimers()

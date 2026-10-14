@@ -9,6 +9,7 @@ import {
   createPlatformDb,
   createPooledDb,
   verifyConnection,
+  waitForMigration,
 } from '@gront-lys/db'
 import { Logger as GraphileLogger, run } from 'graphile-worker'
 import { mailjetTransport } from './email/mailjet.ts'
@@ -32,12 +33,20 @@ const concurrency = 2
 const pool = createDirectPool(env.DATABASE_URL_UNPOOLED, {
   max: concurrency + 2,
 })
-const app = createPooledDb(env.DATABASE_URL)
-const platform = createPlatformDb(env.DATABASE_URL_PLATFORM)
+const app = createPooledDb(env.DATABASE_URL, { max: 3 })
+const platform = createPlatformDb(env.DATABASE_URL_PLATFORM, { max: 2 })
 
 const onRetry = (attempt: number, err: unknown) =>
   log.warn({ attempt, err }, 'database not answering yet, retrying')
 await verifyConnection(pool, { onRetry })
+// Built from a newer commit than the database? Wait for web's pre deploy (spec 0012, AC-11).
+await waitForMigration(pool, {
+  onWait: (attempt, migration) =>
+    log.warn(
+      { attempt, migration },
+      'newest migration not applied yet, waiting',
+    ),
+})
 for (const [label, { pool: rolePool }] of [
   ['app', app],
   ['platform', platform],

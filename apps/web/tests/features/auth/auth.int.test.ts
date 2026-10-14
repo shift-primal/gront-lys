@@ -86,7 +86,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
           'content-type': 'application/json',
           origin,
           'user-agent': chrome,
-          'x-forwarded-for': init.ip ?? freshIp(),
+          'x-real-ip': init.ip ?? freshIp(),
           ...(init.cookie ? { cookie: init.cookie } : {}),
         },
         body: JSON.stringify(body),
@@ -344,7 +344,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
           'content-type': 'application/json',
           origin: 'https://evil.example',
           cookie,
-          'x-forwarded-for': freshIp(),
+          'x-real-ip': freshIp(),
         },
         body: '{}',
       }),
@@ -652,7 +652,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
           headers: {
             'content-type': 'application/json',
             origin,
-            'x-forwarded-for': freshIp(),
+            'x-real-ip': freshIp(),
           },
           body: JSON.stringify({
             token: 'finnes-ikke',

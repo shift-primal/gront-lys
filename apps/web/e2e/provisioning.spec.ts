@@ -154,7 +154,7 @@ test('an admin invites a leader by email, and the emailed link lands them in the
   const fresh = await browser.newContext({
     baseURL,
     locale: 'nb-NO',
-    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
   })
   const invitee = await fresh.newPage()
   await invitee.goto(link ?? '')
@@ -245,7 +245,7 @@ test('an admin resends and withdraws, and an existing account accepts after sign
   const fresh = await browser.newContext({
     baseURL,
     locale: 'nb-NO',
-    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
   })
   const invitee = await fresh.newPage()
   // Both links open in one tab, so the second changes only the fragment and reloads nothing.

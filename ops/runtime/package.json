@@ -1,0 +1,9 @@
+{
+  "name": "@gront-lys/runtime",
+  "private": true,
+  "description": "What the web and worker images need at runtime besides the bundle: varlock and its Bitwarden plugin, at the lockfile's versions (spec 0012, AC-8).",
+  "dependencies": {
+    "@varlock/bitwarden-plugin": "2.0.1",
+    "varlock": "1.21.0"
+  }
+}

@@ -1,0 +1,143 @@
+# Runbook: bootstrap staging or production
+
+This runbook sets up a Railway environment from nothing: the Neon branch, the Bitwarden project and machine account, the secrets, the Railway services, the domain, the first deploy, and then the demo data (staging) or the first admin (production). It ends with a table that checks the result against [spec 0012](../specs/0012-local-dev-railway-environments/index.md). You can rebuild either environment from this page alone.
+
+Everything here is a one time setup. After it, staging deploys itself from `main` once `Check` passes, and production deploys only when you move the `production` branch and press Deploy.
+
+`<env>` below is `staging` or `production`. Production is the same as staging except where a step says otherwise.
+
+## 0. What you need
+
+- The Neon project (Frankfurt) with its default branch `prod`.
+- A Bitwarden account with Secrets Manager. Note which region it lives in (bitwarden.com or bitwarden.eu): the plugin talks to bitwarden.com unless told otherwise, see step 2.
+- A Railway account with two factor sign in on. Anyone who can open a Railway environment can read its `BWS_ACCESS_TOKEN`, and with it every secret of that environment, so keep the team to yourself.
+- The Railway CLI on your machine (`railway login`), only for `railway ssh` in step 7.
+
+## 1. The Neon branch
+
+**Staging**, the first time (while `prod` holds no personal data):
+
+1. In the Neon console, create a branch `staging` from `prod` (a normal child, so it carries the migration history).
+2. Delete every row it copied from `prod` (accounts, sessions, events, any test schools) before the demo seed, on the owner connection in the SQL editor of `staging`. What `prod` holds changes over time, so list it first (`select count(*)` on `school`, `"user"`, `session`, `account_event`, `platform_event`) and delete those rows; the append only logs need `set app.purge = 'on'` in the same transaction. Check that `school` and `"user"` are both empty afterwards.
+3. Reset the owner role's password on `staging` (Roles, `gront_lys_owner`, Reset password). Keep it for step 3.
+4. Compute: suspend after 5 minutes idle (AC-15a).
+
+**Staging, rebuilt once `prod` holds real data** (never copy personal data, AC-16): create a schema only child of `prod`, then copy only the two migration history tables, `drizzle.__drizzle_migrations` and `graphile_worker.migrations`, with `pg_dump --data-only --table` from `prod` into it on the owner connections. They hold no personal data.
+
+**Production**: the branch `prod` already exists. Reset the owner role's password on it (step 1.3) and check that scale to zero is off (AC-15a): the worker's LISTEN connection needs a compute that stays up.
+
+## 2. The Bitwarden project and machine account
+
+1. Secrets Manager, Projects, New project: `gront-lys-<env>`.
+2. Machine accounts, New machine account: `gront-lys-<env>`, with **read** access to that one project only.
+3. Access tokens, New access token, no expiry. Copy it now; it is shown once. It goes into Railway in step 4 and nowhere else.
+4. If the account lives on bitwarden.eu, tell the plugin in `.env.schema` (a pull request):
+   ```
+   # @initBitwarden(accessToken=$BWS_ACCESS_TOKEN, apiUrl="https://api.bitwarden.eu", identityUrl="https://identity.bitwarden.eu")
+   ```
+
+## 3. The secrets
+
+Build the three connection strings from the Neon branch's **direct** host (no `-pooler`), each with `?sslmode=require` (AC-15):
+
+```
+postgres://gront_lys_app:<app password>@<direct host>/neondb?sslmode=require
+postgres://gront_lys_platform:<platform password>@<direct host>/neondb?sslmode=require
+postgres://gront_lys_owner:<owner password from step 1>@<direct host>/neondb?sslmode=require
+```
+
+Make the app and platform passwords up yourself, long and random (`openssl rand -base64 32 | tr -d '/+='`). You never set them in Neon: `db-setup` gives the roles the passwords in their strings on every deploy (AC-11a).
+
+Add each secret to the `gront-lys-<env>` project, then send Claude the ids (never the values):
+
+| Key | Staging | Production | Value |
+|---|---|---|---|
+| `DATABASE_URL` | x | x | the `gront_lys_app` string |
+| `DATABASE_URL_PLATFORM` | x | x | the `gront_lys_platform` string |
+| `DATABASE_URL_UNPOOLED` | x | x | the `gront_lys_owner` string |
+| `BETTER_AUTH_SECRET` | x | x | `openssl rand -base64 32` |
+| `DEMO_PASSWORD` | x | | 12 characters or more, not the public development one |
+| `MAILJET_API_KEY`, `MAILJET_API_SECRET`, `MAILJET_WEBHOOK_SECRET` | | once email is on | spec 0009 |
+
+The ids go into `.env.<env>` as `bitwarden("<id>")`, replacing the zero placeholders, in the same pull request as the domain (step 5) and the Sentry DSN (the web project's DSN from Sentry, Settings, Client Keys; staging and production share it).
+
+## 4. The Railway services
+
+1. Project `gront-lys` (create it once). Add the environment `<env>` in **EU West** (AC-21).
+2. Two services from the GitHub repo, `web` and `worker`. For each, Settings:
+   - Config as code, Railway config file: `apps/web/railway.json` or `apps/worker/railway.json`. That file sets the Dockerfile, the pre deploy command (web only: `varlock run -- node bin/db-setup.mjs`), the health check (web only: `/api/health`), and the restart policy (on failure, 5 retries).
+   - Root directory: empty (the Dockerfiles build from the repo root). Watch paths: none, so one commit deploys both (AC-12).
+   - Region: EU West. Replicas: 1.
+   - Source branch: `main` with **Wait for CI** on (staging), or `production` with automatic deploys **off** (production) (AC-14).
+3. Variables, exactly two per service (AC-10):
+   - `APP_ENV` = `<env>`
+   - `BWS_ACCESS_TOKEN` = the token from step 2
+4. Networking, web only: Generate Domain. Copy the `*.up.railway.app` name **before the first deploy**; it becomes `APP_URL` and `BETTER_AUTH_URL` in step 5. The worker has no public domain.
+
+## 5. The pull request with the real values
+
+One small pull request changes `.env.<env>`: `APP_URL` and `BETTER_AUTH_URL` (the generated domain), `SENTRY_DSN`, and each `bitwarden("<id>")`. Merge it. Staging deploys it once `Check` passes.
+
+**Production only**: create the `production` branch from a commit staging already runs, and protect it so it only moves forward (Settings, Branches, a rule for `production`: no force pushes, no deletions). From then on a release is:
+
+```bash
+git push origin <sha>:production   # a green commit staging already runs; fast forward only
+```
+
+then Deploy in Railway's `production` environment.
+
+## 6. First deploy
+
+Deploy (staging does this itself after the merge). Watch, in order:
+
+1. Web's pre deploy log: `migrations applied`, `graphile worker schema ready`, `role passwords set`. If it fails, the deploy stops and nothing else changes.
+2. Web: `web ready`, then the health check passes and the deploy goes live.
+3. Worker: `worker ready`. A worker that logs `newest migration not applied yet, waiting` is waiting for web's pre deploy and recovers on its own.
+
+A missing secret or a wrong token stops boot with a message naming the variable or Bitwarden, and Railway stops retrying after 5 restarts.
+
+## 7. Demo data (staging) or first admin (production)
+
+Both run inside the web container, so no staging or production secret ever touches your machine (AC-18):
+
+```bash
+railway ssh --environment <env> --service web
+```
+
+**Staging**, inside the container:
+
+```bash
+varlock run -- node bin/seed.mjs
+```
+
+It seeds the demo schools and accounts (`ola@example.no`, `kari@example.no`, `nils@example.no`) with `DEMO_PASSWORD`. It refuses production and any database that already holds schools it did not create. Running it again only sets the demo passwords again.
+
+**Production**, inside the container:
+
+```bash
+varlock run -- node bin/admin-create.mjs you@example.no
+```
+
+It asks for your name and a password without echo (spec 0008, AC-1). Until email is on, running it again for an existing admin replaces that admin's password.
+
+## 8. Domains, later
+
+Until the product domain exists, both environments use their Railway names (AC-22). When it does: add the custom domains in Railway (production: the bare name, staging: `staging.`), add the records Railway shows to Cloudflare, switch `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>`, put staging behind Cloudflare Access with a bypass for `/api/health` and `/api/email/events` (AC-23), switch Better Auth's IP header to `cf-connecting-ip` and run the spoof check again (AC-25).
+
+## Check it worked
+
+| Check | How | Criteria |
+|---|---|---|
+| The deploy ran `db-setup` once, in web's pre deploy | Web's deploy log shows the three `db-setup` lines; the worker's shows none | AC-11, AC-11a |
+| Health check gates traffic | Railway shows the web deploy healthy on `/api/health` | AC-13 |
+| Railway holds two variables per service | Each service's Variables tab lists only `APP_ENV` and `BWS_ACCESS_TOKEN` | AC-10 |
+| A bad secret stops boot | Delete one secret's value in Bitwarden, redeploy: the deploy fails naming it; put it back, redeploy | AC-6 |
+| A wrong token stops boot | Set `BWS_ACCESS_TOKEN` to a wrong value, redeploy: fails naming Bitwarden, stops after 5 restarts; set it back | AC-6 |
+| Role passwords come from Bitwarden | Change the app password inside `DATABASE_URL` in Bitwarden, redeploy: the app still connects | AC-11a |
+| Region | Both services and the environment show EU West | AC-21 |
+| Staging follows `main` after CI | A merge with `Check` red does not deploy; green does | AC-14 |
+| Production deploys by hand only | A merge to `main` leaves production alone; moving `production` and pressing Deploy releases that commit | AC-14 |
+| The client IP cannot be spoofed | Sign in wrongly 6 times with a different `x-forwarded-for` and `x-real-ip` on each try: the 6th is still throttled | AC-25 |
+| Sentry sees both sides | Throw a test error on the server and in the browser: both arrive tagged with `<env>` and the commit | AC-9 |
+| Staging has demo data only | `select email from "user";` on `staging` lists only the demo accounts | AC-16, AC-17 |
+| Email | Staging: `EMAIL_TRANSPORT=disabled` in `.env.staging`; production follows spec 0009 | AC-24 |

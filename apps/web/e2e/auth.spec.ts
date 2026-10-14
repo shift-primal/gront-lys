@@ -278,7 +278,7 @@ test('only the four allowed auth endpoints answer, and no body carries a session
   const account = await data.account()
   const api = await playwright.request.newContext({
     baseURL,
-    extraHTTPHeaders: { 'x-forwarded-for': freshIp(), origin: baseURL ?? '' },
+    extraHTTPHeaders: { 'x-real-ip': freshIp(), origin: baseURL ?? '' },
   })
   const signIn = await api.post('/api/auth/sign-in/email', {
     data: { email: account.email, password: account.password },

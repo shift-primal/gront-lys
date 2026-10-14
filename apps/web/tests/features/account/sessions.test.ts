@@ -180,7 +180,7 @@ describe('mySessions (spec 0006, AC-10)', () => {
 describe('endSession (AC-10, AC-11)', () => {
   it('ends one other session, recording the IP and browser that ended it', async () => {
     requestWith({
-      'x-forwarded-for': ' 203.0.113.7 ',
+      'x-real-ip': ' 203.0.113.7 ',
       'user-agent': safariOnMac,
     })
     fake.endAccountSessions.mockResolvedValue([other])
@@ -226,11 +226,21 @@ describe('endSession (AC-10, AC-11)', () => {
     )
   })
 
+  it('ignores x-forwarded-for, which the client controls (spec 0012, AC-25)', async () => {
+    requestWith({ 'x-forwarded-for': '203.0.113.7' })
+    fake.endAccountSessions.mockResolvedValue([other])
+
+    await endSession({ data: { sessionId: other } })
+
+    const [, recorded] = fake.endAccountSessions.mock.calls.at(-1) ?? []
+    expect(recorded.ipAddress).not.toBe('203.0.113.7')
+  })
+
   it.each([
     ['a list of addresses', '203.0.113.7, 10.0.0.1'],
     ['something that is not an address', 'not-an-ip'],
   ])('trusts no forwarded IP for %s', async (_case, header) => {
-    requestWith({ 'x-forwarded-for': header })
+    requestWith({ 'x-real-ip': header })
     fake.endAccountSessions.mockResolvedValue([other])
 
     await endSession({ data: { sessionId: other } })
@@ -261,7 +271,7 @@ describe('endSession (AC-10, AC-11)', () => {
 
 describe('endOtherSessions (AC-10)', () => {
   it('ends every session but the current one and says how many', async () => {
-    requestWith({ 'x-forwarded-for': '203.0.113.7', 'user-agent': safariOnMac })
+    requestWith({ 'x-real-ip': '203.0.113.7', 'user-agent': safariOnMac })
     fake.endAccountSessions.mockResolvedValue([
       other,
       '0199a1b2-0000-7000-8000-0000000000a3',

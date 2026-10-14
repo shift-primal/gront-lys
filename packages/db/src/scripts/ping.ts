@@ -11,8 +11,10 @@ import {
 const env = parseEnv(serverEnvSchema)
 const log = createLogger({ service: 'db', level: env.LOG_LEVEL })
 
-const { pool } = createPooledDb(env.DATABASE_URL)
-const { pool: platform } = createPlatformDb(env.DATABASE_URL_PLATFORM)
+const { pool } = createPooledDb(env.DATABASE_URL, { max: 1 })
+const { pool: platform } = createPlatformDb(env.DATABASE_URL_PLATFORM, {
+  max: 1,
+})
 const direct = createDirectPool(env.DATABASE_URL_UNPOOLED, { max: 1 })
 const onRetry = (attempt: number, err: unknown) =>
   log.warn({ attempt, err }, 'database not answering yet, retrying')

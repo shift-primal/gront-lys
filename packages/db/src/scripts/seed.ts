@@ -1,17 +1,24 @@
 import { parseEnv, serverEnvSchema } from '@gront-lys/config/env'
 import { createLogger } from '@gront-lys/config/logger'
 import { hashPassword } from 'better-auth/crypto'
+import { z } from 'zod'
 import { createDirectPool } from '../client.ts'
 
-// Dev data on the owner connection: two active schools, one suspended and one closed. Ola is
-// teacher in Nord and faglig leder in Sør, where Nils is invited as his successor. Kari left
-// Nord and is still the faglig leder of the closed Øst, which she can read. Per has no login.
-// Every account signs in with the dev password (spec 0006, AC-9), set again on every run.
+// Demo data on the owner connection, for development and staging (spec 0012, AC-17): two active
+// schools, one suspended and one closed. Ola is teacher in Nord and faglig leder in Sør, where
+// Nils is invited as his successor. Kari left Nord and is still the faglig leder of the closed
+// Øst, which she can read. Per has no login. Every account signs in with DEMO_PASSWORD, set again
+// on every run.
 const env = parseEnv(serverEnvSchema)
+const { DEMO_PASSWORD: demoPassword } = parseEnv(
+  z.object({ DEMO_PASSWORD: z.string().min(12) }),
+)
 const log = createLogger({ service: 'db', level: env.LOG_LEVEL })
 
 if (env.APP_ENV === 'production') {
-  log.error('db:seed refuses to run with APP_ENV=production')
+  log.error(
+    'the demo seed refuses to run with APP_ENV=production; production gets its first admin from admin-create',
+  )
   process.exit(1)
 }
 
@@ -26,11 +33,9 @@ async function id(text: string, values: unknown[]): Promise<string> {
 }
 
 const seedEmails = ['ola@example.no', 'kari@example.no', 'nils@example.no']
-const devPassword = 'passord-for-utvikling'
-
 // Better Auth's scrypt hash, the same as sign in checks. Creates or replaces the credential row.
-async function setDevPasswords(): Promise<void> {
-  const hash = await hashPassword(devPassword)
+async function setDemoPasswords(): Promise<void> {
+  const hash = await hashPassword(demoPassword)
   await client.query(
     `insert into auth_credential (user_id, account_id, provider_id, password)
      select id, id::text, 'credential', $2 from "user" where email = any ($1)
@@ -53,15 +58,15 @@ try {
        exists (select 1 from school where slug <> all ($1)) as others`,
     [seedSlugs],
   )
-  // Other schools first: the known dev password never lands on a branch that holds real ones.
+  // Other schools first: the demo password never lands on a database that holds real ones.
   if (rows[0]?.others) {
     log.error(
-      'db:seed refuses a database that already holds schools it did not create; point DATABASE_URL_UNPOOLED at a fresh dev branch',
+      'the demo seed refuses a database that already holds schools it did not create',
     )
     process.exitCode = 1
   } else if (rows[0]?.seeded) {
-    await setDevPasswords()
-    log.info('already seeded; dev passwords set')
+    await setDemoPasswords()
+    log.info('already seeded; demo passwords set')
   } else {
     await client.query('begin')
     const school = (slug: string, name: string, org: string, status: string) =>
@@ -69,7 +74,7 @@ try {
         `insert into school (slug, display_name, org_number, status, closed_at,
            dpa_signed_on, dpa_version, dpa_signed_by)
          values ($1, $2, $3, $4, case when $4 = 'closed' then now() end,
-           date '2026-09-01', 'dev', 'Dev Utvikler') returning id`,
+           date '2026-09-01', 'demo', 'Demo Bruker') returning id`,
         [slug, name, org, status],
       )
     const nord = await school(
@@ -136,9 +141,9 @@ try {
     await member(nord, null, 'Per', 'Hansen', 'teacher', 'no_login')
     await member(nord, kari, 'Kari', 'Nordmann', 'office', 'deactivated')
     await member(ost, kari, 'Kari', 'Nordmann', 'faglig_leder', 'active')
-    await setDevPasswords()
+    await setDemoPasswords()
     await client.query('commit')
-    log.info('seeded 4 schools, 3 accounts, 7 members, with dev passwords')
+    log.info('seeded 4 demo schools, 3 accounts, 7 members')
   }
 } catch (error) {
   await client.query('rollback')
