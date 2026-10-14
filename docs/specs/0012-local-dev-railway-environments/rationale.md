@@ -41,11 +41,11 @@ Move staging and production to Railway, but keep the Neon `dev` branch for local
 
 ### Option 3: Local development on Docker Postgres, Railway staging and production, Bitwarden per environment
 
-The model you asked for, adapted: development and CI on Postgres 18 in Docker with committed, harmless values; staging and production as two Railway environments built from one image; one Bitwarden project and read only machine account per deployed environment; no Turborepo.
+The model you asked for, adapted: development and CI on Postgres 18 in Docker with committed, harmless values; staging and production as two Railway environments built from the same Dockerfile and commit; one Bitwarden project and read only machine account per deployed environment; no Turborepo.
 
 **Pros**:
 - No secrets in development or CI; a fresh clone works with Docker alone.
-- A real staging that runs the exact image production will run.
+- A real staging that runs the same commit, Dockerfile and secrets path production will run.
 - No server to operate.
 - Each environment's secrets are separate, read at runtime, never copied.
 
@@ -72,16 +72,20 @@ Option 3 is the only one that fixes all four costs in Context at once. Option 1 
 
 Several parts of your model did not fit this project as written, and the spec adapts them:
 
-1. **Staging as a child of production** would copy production rows, which breaks "no real personal data outside production". Staging is a schema only child instead, as the `test` branch already is, filled by the demo seed. A Neon child also copies the parent's role passwords, so staging gets its own right after it is created.
+1. **Staging as a child of production** would copy production rows, which breaks "no real personal data outside production" once schools exist. A schema only child avoids that but carries no migration history (Drizzle and Graphile Worker record applied migrations as rows), so the first deploy would try to create every table again. Since `prod` holds no personal data today, staging is created once now as a normal child, with any copied rows deleted before the demo seed. A later rebuild uses a schema only child plus a copy of just the two history tables. A Neon child also copies the parent's role passwords, so staging gets its own right after it is created, and `db:setup` sets the app and platform ones from staging's own secrets.
+
+   The cross check also showed that **Railway cannot promote one image** from staging to production: each environment builds from git, and "Deploy latest commit" would build whatever `main` is at that moment. Production therefore follows a `production` branch that you move to a commit staging already runs. The runner up was building once in GitHub Actions and pulling that image in both environments; it is truer to "one image", but Railway would then need a registry credential, a second secret outside Bitwarden.
 2. **Direct connections only** is fine at this scale, but the three roles stay. All three use direct strings with small pools. The variable names stay (`DATABASE_URL_UNPOOLED` is still true, and renaming would touch many files for no gain).
-3. **Builds need no secrets**: the browser's Sentry DSN was baked into the bundle at build time. It now comes from the server at runtime, so one image serves both environments.
+3. **Builds need no secrets**: the browser's Sentry DSN was baked into the bundle at build time. It now comes from the server at runtime, so the build is the same for both environments.
 4. **Health checks on every public service**: only web is public. The worker has no port, so it gets a restart policy instead of a health check.
 5. **A base seed identical in staging and production** would be empty here: reference data is in migrations and the first admin comes from `admin:create`. The spec says so instead of inventing one.
 6. **`.env.local` for personal overrides**: varlock loads `.env.<env>` after `.env.local`, so `.env.local` cannot override `.env.development`. Personal overrides go in `.env.development.local` (`.env.local` stays git ignored for anything that applies to every environment).
 7. **Cloudflare Access on staging** needs a domain behind Cloudflare, which does not exist yet. Staging stays open on its Railway name (it holds only demo data) and gets Access, with a bypass for the Mailjet webhook and the health check, once the domain exists. The web app is also the API host, so the bypass is by path, not by host.
 8. **Railway's private network and binding to `::`** are not needed: web and worker talk only through Postgres.
 9. **One token per service**: each environment has one machine account, so every service in an environment holds the same token. A per service account would add three machine accounts for no gain in isolation, since every service reads the database secret anyway.
-10. **Helper scripts go.** The repo grew shell and Node scripts that rotate passwords, push secrets to GitHub and Coolify, and pick an environment by `--env` flag with your personal token. You asked for none of that: values live in varlock files and Railway, and Bitwarden holds the secrets. Rotation becomes a short runbook step. `admin-create` stays as one bundled command inside the image, because production has no other way to get its first system admin while email is off (spec 0008); `auth:set-password` goes, since the reset flow covers it. The runner up was keeping a personal write token on your machine for these scripts; you chose to keep production secrets off it.
+10. **Helper scripts go.** The repo grew shell and Node scripts that rotate passwords, push secrets to GitHub and Coolify, and pick an environment by `--env` flag with your personal token. You asked for none of that: values live in varlock files and Railway, and Bitwarden holds the secrets. The one setup command (`db:setup`) sets the app and platform role passwords from each environment's own connection strings, so rotating them is "change it in Bitwarden, redeploy"; only the owner password is reset in the Neon console. `admin-create` stays as one bundled command inside the image, because production has no other way to get its first system admin while email is off (spec 0008); `auth:set-password` goes, since the reset flow covers it. The runner up was keeping a personal write token on your machine for these scripts; you chose to keep production secrets off it.
+
+**A simpler alternative** was Railway's own per environment variables: put every value straight into Railway, with Bitwarden as a copy kept outside the runtime path. It drops varlock and the plugin from the image and makes Bitwarden's uptime irrelevant at runtime. It loses the property you asked for: one source of truth that nothing copies. Two copies drift, a rotation becomes two edits, and Railway would hold every secret instead of one token. Bitwarden at runtime keeps one home per value, and AC-6 makes a Bitwarden failure loud.
 
 The other choices follow from your answers: Amsterdam is the Railway region closest to Neon Frankfurt and keeps compute in the EU; CI on a Postgres container ends the shared test branch, and with it the reason for `kasper-pc`; staging email stays `disabled` until the sending domain exists; admin scripts run inside the container with `railway ssh`; previews are dropped in favour of staging; the nightly backup becomes a small Railway cron service that writes to a Hetzner bucket, so the copy still lives outside both Railway and Neon; the Hetzner server is shut down once production on Railway passes its checks.
 
