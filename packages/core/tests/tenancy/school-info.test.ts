@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addClassForm,
   canAddClass,
   canRemoveClass,
   canSetTeaDate,
@@ -153,6 +154,15 @@ describe('reportableChanges (AC-8)', () => {
 
 describe('class rules (AC-11, AC-12, AC-13)', () => {
   const today = '2026-10-06'
+
+  it('takes only real calendar days', () => {
+    const add = (offeredFrom: string) =>
+      addClassForm.safeParse({ classCode: 'B', offeredFrom }).success
+    expect(add('2028-02-29')).toBe(true)
+    expect(add('2026-02-29')).toBe(false)
+    expect(add('2026-02-31')).toBe(false)
+    expect(add('2026-13-01')).toBe(false)
+  })
 
   it('refuses a start after today', () => {
     expect(canAddClass([], '2026-10-07', today)).toEqual({
