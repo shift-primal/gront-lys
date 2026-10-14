@@ -142,10 +142,66 @@ jobs:
           name: playwright-results
           path: apps/web/test-results
 
+  # Both Dockerfiles build with no build arguments or secrets, and the images start (spec 0012,
+  # AC-8, AC-19): db-setup from the web image's bin, then web until /api/health answers and the
+  # worker until it is ready. Development's values come in from outside, as Railway's would.
+  images:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f apps/web/Dockerfile -t web .
+      - run: docker build -f apps/worker/Dockerfile -t worker .
+      - name: Create the owner role and databases
+        run: psql -v ON_ERROR_STOP=1 -f ops/postgres/init.sql
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '54329'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+      - name: Refuse to start without APP_ENV (AC-7a)
+        run: |
+          if docker run --rm --network host web; then
+            echo "web started with no APP_ENV"; exit 1
+          fi
+      - name: Run db-setup from the web image
+        run: >-
+          docker run --rm --network host --env-file .env.development
+          -e APP_ENV=development -e NODE_ENV=development
+          web varlock run -- node bin/db-setup.mjs
+      - name: Start web until /api/health answers
+        run: |
+          docker run -d --name web --network host --env-file .env.development \
+            -e APP_ENV=development -e NODE_ENV=development -e PORT=3000 web
+          for _ in $(seq 1 60); do
+            curl -sf http://127.0.0.1:3000/api/health && exit 0
+            sleep 1
+          done
+          docker logs web; exit 1
+      - name: Start the worker until it is ready
+        run: |
+          docker run -d --name worker --network host --env-file .env.development \
+            -e APP_ENV=development -e NODE_ENV=development worker
+          for _ in $(seq 1 60); do
+            docker logs worker 2>&1 | grep -q '"worker ready"' && exit 0
+            sleep 1
+          done
+          docker logs worker; exit 1
+
   # The one check branch protection requires. It passes when every job passed or was skipped
   # (a docs only change, a draft's e2e) and fails when any failed or was cancelled.
   check:
-    needs: [changes, verify, e2e]
+    needs: [changes, verify, e2e, images]
     if: always()
     runs-on: ubuntu-latest
     steps:

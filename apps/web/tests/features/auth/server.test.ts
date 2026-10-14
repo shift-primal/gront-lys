@@ -105,7 +105,7 @@ describe('serverContext (spec 0006)', () => {
 
     const context = serverContext()
 
-    expect(fake.createPooledDb).toHaveBeenCalledWith(pooled)
+    expect(fake.createPooledDb).toHaveBeenCalledWith(pooled, { max: 5 })
     expect(authDeps()).toMatchObject({
       db: fake.pooledDb,
       secret: env.BETTER_AUTH_SECRET,

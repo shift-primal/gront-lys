@@ -81,6 +81,11 @@ export {
 } from './jobs.ts'
 export { lockLeaderContext, memberColumns } from './member.ts'
 export {
+  migrationApplied,
+  newestMigration,
+  waitForMigration,
+} from './migration-check.ts'
+export {
   activeLeaderId,
   activeMembers,
   type ClassOption,

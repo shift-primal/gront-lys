@@ -1,6 +1,7 @@
 import { scrubSentry, sentryDataCollection } from '@gront-lys/config/sentry'
 import * as Sentry from '@sentry/tanstackstart-react'
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
+import { readClientConfig } from '#/features/shell/client-config'
 import { PageError } from '#/features/shell/page-error'
 import { routeTree } from './routeTree.gen'
 
@@ -14,11 +15,13 @@ export function getRouter() {
     defaultErrorComponent: PageError,
   })
 
-  if (!router.isServer && import.meta.env.VITE_SENTRY_DSN) {
+  // The server renders the DSN, environment and release into the page (spec 0012, AC-9).
+  const config = router.isServer ? undefined : readClientConfig(document)
+  if (config?.sentryDsn) {
     Sentry.init({
-      dsn: import.meta.env.VITE_SENTRY_DSN,
-      environment: import.meta.env.MODE,
-      release: import.meta.env.VITE_SENTRY_RELEASE,
+      dsn: config.sentryDsn,
+      environment: config.environment,
+      release: config.release,
       dataCollection: sentryDataCollection,
       tracesSampleRate: 0,
       beforeSend: scrubSentry,

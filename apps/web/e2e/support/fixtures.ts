@@ -57,7 +57,7 @@ export async function signedInContext(
   const context = await browser.newContext({
     baseURL,
     locale: 'nb-NO',
-    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
     ...options,
   })
   const page = await context.newPage()
@@ -77,7 +77,7 @@ async function storedSession(
   const baseURL = workerInfo.project.use.baseURL ?? ''
   const api = await playwright.request.newContext({
     baseURL,
-    extraHTTPHeaders: { 'x-forwarded-for': freshIp(), origin: baseURL },
+    extraHTTPHeaders: { 'x-real-ip': freshIp(), origin: baseURL },
   })
   const answer = await api.post('/api/auth/sign-in/email', {
     data: { email: account.email, password: account.password },
@@ -98,7 +98,7 @@ export const test = base.extend<
   // Each test's own browser context comes from its own IP.
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this pattern
   extraHTTPHeaders: async ({}, use) => {
-    await use({ 'x-forwarded-for': freshIp() })
+    await use({ 'x-real-ip': freshIp() })
   },
 
   // Rows a single test needs, removed when it ends.
@@ -167,7 +167,7 @@ export const test = base.extend<
           baseURL: workerInfo.project.use.baseURL,
           locale: 'nb-NO',
           storageState: leader.storageState,
-          extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+          extraHTTPHeaders: { 'x-real-ip': freshIp() },
         })
         const page = await context.newPage()
         await open(page, `/s/${school.slug}/meld-avvik`)

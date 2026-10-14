@@ -16,6 +16,11 @@ export const serverEnvSchema = z
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
       .default('info'),
+    // Railway's own: the deployed commit, Sentry's release (spec 0012, AC-9).
+    RAILWAY_GIT_COMMIT_SHA: z
+      .string()
+      .optional()
+      .transform((value) => value || undefined),
   })
   .superRefine((env, ctx) => {
     if (env.APP_ENV !== 'development' && !env.SENTRY_DSN) {

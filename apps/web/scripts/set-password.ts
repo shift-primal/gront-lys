@@ -19,7 +19,7 @@ if (!email || email.startsWith('-')) {
 }
 
 const password = await askHidden('Nytt passord: ')
-const { db, pool } = createPooledDb(env.DATABASE_URL)
+const { db, pool } = createPooledDb(env.DATABASE_URL, { max: 1 })
 try {
   const result = await setPassword(
     {

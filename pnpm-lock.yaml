@@ -266,6 +266,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.1.1
         version: 6.1.1(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -315,6 +318,15 @@ importers:
       typescript:
         specifier: 6.0.3
         version: 6.0.3
+
+  ops/runtime:
+    dependencies:
+      '@varlock/bitwarden-plugin':
+        specifier: 2.0.1
+        version: 2.0.1(varlock@1.21.0)
+      varlock:
+        specifier: 1.21.0
+        version: 1.21.0
 
   packages/config:
     dependencies:

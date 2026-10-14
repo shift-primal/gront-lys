@@ -6,13 +6,18 @@ import {
   Outlet,
   Scripts,
 } from '@tanstack/react-router'
+import {
+  CLIENT_CONFIG_ID,
+  getClientConfig,
+  serializeClientConfig,
+} from '#/features/shell/client-config'
 import { NotFound } from '#/features/shell/not-found'
 import { getTheme } from '#/features/shell/theme'
 import { UiStringsFromMessages } from '#/features/shell/ui-strings'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
-  beforeLoad: () => ({ theme: getTheme() }),
+  beforeLoad: () => ({ theme: getTheme(), clientConfig: getClientConfig() }),
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -28,11 +33,20 @@ export const Route = createRootRoute({
 
 // The theme is read in beforeLoad, so the server's first paint already has it (no flash).
 function RootDocument({ children }: { children: React.ReactNode }) {
-  const { theme } = Route.useRouteContext()
+  const { theme, clientConfig } = Route.useRouteContext()
   return (
     <html lang="nb" data-theme={theme}>
       <head>
         <HeadContent />
+        <script
+          id={CLIENT_CONFIG_ID}
+          type="application/json"
+          // Escaped JSON, never run (spec 0012, AC-9).
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: serializeClientConfig escapes it
+          dangerouslySetInnerHTML={{
+            __html: serializeClientConfig(clientConfig),
+          }}
+        />
       </head>
       <body>
         {children}

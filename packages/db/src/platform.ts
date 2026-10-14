@@ -3,8 +3,8 @@ import { createPooledDb, type Db } from './client.ts'
 import { school } from './schema/index.ts'
 
 // The platform role (DATABASE_URL_PLATFORM): school details and member counts, never names.
-export function createPlatformDb(url: string) {
-  return createPooledDb(url)
+export function createPlatformDb(url: string, options: { max?: number } = {}) {
+  return createPooledDb(url, options)
 }
 
 // Cron fan out: list ids here, then queue one job per school that runs through withSchoolJob.

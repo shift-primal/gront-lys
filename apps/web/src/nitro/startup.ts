@@ -19,8 +19,8 @@ import { applySecurityHeaders, securityHeaders } from './security-headers'
 
 async function checkDatabaseRoles(env: ServerEnv) {
   const pools = [
-    ['app', createPooledDb(env.DATABASE_URL).pool],
-    ['platform', createPlatformDb(env.DATABASE_URL_PLATFORM).pool],
+    ['app', createPooledDb(env.DATABASE_URL, { max: 1 }).pool],
+    ['platform', createPlatformDb(env.DATABASE_URL_PLATFORM, { max: 1 }).pool],
   ] as const
   try {
     for (const [label, pool] of pools) {
@@ -45,6 +45,7 @@ export default definePlugin((nitroApp) => {
     Sentry.init({
       dsn: env.SENTRY_DSN,
       environment: env.APP_ENV,
+      release: env.RAILWAY_GIT_COMMIT_SHA,
       dataCollection: sentryDataCollection,
       tracesSampleRate: 0,
       beforeSend: scrubSentry,
