@@ -111,7 +111,7 @@ Development runs only on your machine against Postgres in Docker with no secrets
 spec [0012](../specs/0012-local-dev-railway-environments/index.md) · from spec 0012 · replaces part of #1 and #49
 - [x] Design it (spec)
 - [ ] Build it: `/develop local development and Railway environments`
-  - [ ] Local development and CI on Docker Postgres (AC-1 to AC-7, AC-19, AC-20)
+  - [ ] Local development and CI on Docker Postgres, `db:setup`, Coolify frozen (AC-1 to AC-7a, AC-11a, AC-19, AC-20)
   - [ ] Images that run anywhere, bundled commands and the bootstrap runbook (AC-8 to AC-13, AC-15, AC-17, AC-18, AC-26)
   - [ ] Staging on Railway, checked (AC-14, AC-16, AC-21 to AC-25)
   - [ ] Production on Railway and the old setup retired (AC-10, AC-14, AC-28)
