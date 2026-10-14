@@ -8,14 +8,15 @@ The school, its teachers, their authorisations, and one clear answer to "is the 
 The school profile (F-070) in sections with one save each, and the classes the school offers (F-071) with each class's TEA confirmation date and removal reason.
 **Done when:** the faglig leder can edit legal details, contacts, and addresses section by section, add or remove an offered class, and record when it was seen on TEA.
 spec [0011](../specs/0011-school-information/index.md)
+code in `apps/web/src/features/school-info/`, `packages/core/src/tenancy/school-info.ts`, `packages/db/src/school-info.ts`
 - [x] Design it (spec): `/architect school information and teaching offer`
-- [ ] Build it: `/develop school information and teaching offer`
-  - [ ] Thin thread: core rules, migration 0020 (`class_offered`, `school_event`, the leader guard on `school`), `/s/<slug>/skole` with "Navn og godkjenning" end to end (AC-1 to AC-4, AC-7 to AC-9, AC-15)
-  - [ ] The other sections: both addresses and contact (AC-2, AC-5 to AC-9)
-  - [ ] Classes: list, add, seen in TEA, remove, earlier classes (AC-10 to AC-14)
-  - [ ] Prove it: Playwright and axe over the page and its dialogs (AC-1, AC-16)
-- [ ] Verify it: `/check verify school information and teaching offer`
-- [ ] Test it: `/test school information and teaching offer`
+- [x] Build it: `/develop school information and teaching offer`
+  - [x] Thin thread: core rules, migration 0020 (`class_offered`, `school_event`, the leader guard on `school`), `/s/<slug>/skole` with "Navn og godkjenning" end to end (AC-1 to AC-4, AC-7 to AC-9, AC-15)
+  - [x] The other sections: both addresses and contact (AC-2, AC-5 to AC-9)
+  - [x] Classes: list, add, seen in TEA, remove, earlier classes (AC-10 to AC-14)
+  - [x] Prove it: Playwright and axe over the page and its dialogs (AC-1, AC-16)
+- [x] Verify it: `/check verify school information and teaching offer`
+- [x] Test it: `/test school information and teaching offer`
 
 ### 16. Teacher list and teacher card · in-progress
 A searchable, filterable teacher list (F-030) and a teacher card split into sections (F-031): profile, status, health certificate date, employment dates, competences (F-035), and teaching toggles for TGK, TIM, and first aid (F-034). A teacher can edit their own contact details.

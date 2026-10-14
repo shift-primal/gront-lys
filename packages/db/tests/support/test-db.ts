@@ -15,6 +15,7 @@ const caseTables = [
   'case_file',
   'case_counter',
   'deputy_area_assignment',
+  'class_offered',
   // Invite links before members (spec 0008's purge order).
   'member_invite',
 ] as const
@@ -188,6 +189,12 @@ export async function purgeMemberEvents(
       `delete from member_event e where e.school_id = any ($1)
          or exists (select 1 from member m where m.user_id = any ($2)
            and m.school_id = e.school_id and m.id in (e.member_id, e.actor_member_id))`,
+      [schools, users],
+    )
+    await client.query(
+      `delete from school_event e where e.school_id = any ($1)
+         or exists (select 1 from member m where m.user_id = any ($2)
+           and m.school_id = e.school_id and m.id = e.actor_member_id)`,
       [schools, users],
     )
     await client.query('commit')

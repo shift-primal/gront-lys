@@ -308,6 +308,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       case_file: ['INSERT', 'SELECT', 'UPDATE'],
       case_person: ['DELETE', 'INSERT', 'SELECT'],
       case_section: ['INSERT', 'SELECT', 'UPDATE'],
+      // A removed class is never deleted; only three columns change (spec 0011).
+      class_offered: ['INSERT', 'SELECT', 'UPDATE'],
       deputy_area_assignment: ['INSERT', 'SELECT', 'UPDATE'],
       // Insert in the first state; the faglig leder reads the school's invite emails (spec 0010).
       // The worker moves rows on, on the platform role (spec 0009).
@@ -320,6 +322,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       member_invite: all,
       rate_limit: all,
       school: ['SELECT', 'UPDATE'],
+      // Append only, leader policies (spec 0011).
+      school_event: ['INSERT', 'SELECT'],
       session: all,
       user: all,
       verification: all,

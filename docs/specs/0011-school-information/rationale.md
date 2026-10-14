@@ -58,6 +58,18 @@ The log is shaped by #38's need, not by a wish for an audit trail: tof § 5-3 (6
 
 The new database guard repeats spec 0010's reasoning: a bug in a server function must not let a teacher rewrite the school's legal identity, so the database checks `app_actor_is_faglig_leder()` (built by 0010) on every school and class write.
 
+### Why the school guard is a trigger, not a policy (updated 2026-10-06, found while building)
+
+This spec first named a restrictive policy, `school_app_leader_update` (`FOR UPDATE … USING (app_actor_is_faglig_leder())`). The build showed it cannot work. Postgres checks an UPDATE policy's USING not only on UPDATE but also on `SELECT … FOR UPDATE` and `FOR NO KEY UPDATE`, and a row that fails it is simply not returned. `lockLeaderContext` (`packages/db/src/member.ts`) takes exactly that lock on the school row, and the invitee's accept (`packages/db/src/invite.ts`) calls it while the invitee is not yet an active leader: a teacher accepting, or the first leader accepting before any leader exists. Under the policy the lock would find no row and the accept would answer `not_found`.
+
+So the guard became `school_app_guard`, a `BEFORE UPDATE` row trigger built like spec 0010's `member_app_guard`: SECURITY INVOKER, it acts only when `current_user` is `gront_lys_app`, lets the active faglig leder through, and raises 42501 for anyone else. A SELECT fires no trigger, so the lock is unaffected; the platform and owner roles are unaffected. A side benefit: the policy would have made a non leader's versioned save match zero rows, which the edge would read as `stale`; the trigger fails loudly instead, which is what a bug that slipped past `schoolHandler` should do.
+
+The guard needs no "nothing changed" exception (`member_app_guard` lets an UPDATE through when it leaves the guarded member columns alone): the only app role UPDATE of `school` is the leader's section save, and the unchanged save writes nothing (AC-2).
+
+A restrictive policy split across its two clauses would also work: `FOR UPDATE TO gront_lys_app USING (true) WITH CHECK (app_actor_is_faglig_leder())`. USING passes, so the lock sees the row, and WITH CHECK raises 42501 on the write. It lost to the trigger for two reasons. First, its correctness hangs on that split: a reader who "tidies" it into `USING (app_actor_is_faglig_leder())` silently breaks every invitee's accept, and no error points at the cause. Second, the trigger matches `member_app_guard`, so both app role guards read the same way.
+
+The guard does not also check `OLD.id = app_school_id()`. The `school_app_update` policy (`USING (id = app_school_id())`) already limits the app role to its own school row before any trigger fires, so the check would add nothing.
+
 ### Sub decisions
 
 Kasper confirmed the field set, who reads the page, class dates, the wrong class undo, the log's shape and the org number dialog on 2026-10-06; the rest are recommendations.
@@ -78,3 +90,4 @@ Kasper confirmed the field set, who reads the page, class dates, the wrong class
 | TEA date | Settable, changeable and clearable while current | a leader can fix a typo | set once only |
 | Event kinds | Legal name, org number, place of business | the § 5-3 (6) changes; approval reference is Statens vegvesen's own data | log all sections |
 | Old values in the log | None | data minimisation; #38 states the new value | old and new values |
+| School guard mechanism | The `school_app_guard` trigger | an UPDATE policy's USING also hides the row from the invitee's `FOR NO KEY UPDATE` lock; a trigger does not fire on a SELECT | a restrictive policy `USING (true) WITH CHECK (app_actor_is_faglig_leder())` (works, but one "tidy up" of USING breaks every accept) |

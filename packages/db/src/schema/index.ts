@@ -13,6 +13,7 @@ export {
   casePerson,
   caseSection,
 } from './case.ts'
+export { classOffered } from './class-offered.ts'
 export { deputyAreaAssignment } from './deputy.ts'
 export { emailDelivery } from './email.ts'
 export { memberInvite } from './invite.ts'
@@ -22,4 +23,5 @@ export { platformEvent } from './platform-event.ts'
 export { licenceClass } from './reference.ts'
 export { appRole, platformRole } from './roles.ts'
 export { school } from './school.ts'
+export { schoolEvent } from './school-event.ts'
 export { schoolTable } from './tenant.ts'

@@ -1,11 +1,11 @@
 # 0011. School information and teaching offer: one leader only page with a save per section, `class_offered` as spec 0002 designed it, and a small log of the changes Statens vegvesen must hear about
 
 **Date**: 2026-10-06
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
-The faglig leder gets a "Skolen" page with five sections that each save on their own: name and approval, place of business, postal address, contact, and the classes the school offers. The school columns already exist (spec 0002), so the only new tables are `class_offered` (exactly as spec 0002 designed it, plus two small checks) and `school_event`, a tiny append only log of the changes the law says Statens vegvesen must hear about at once, which the change notice (#38) will read. No new school columns are added: the law asks only for the business name, org number, fixed place of business, the classes offered and an approved faglig leder, and those are all covered. The database now also refuses a school or class change from anyone but the active faglig leder.
+The faglig leder gets a "Skolen" page with five sections that each save on their own: name and approval, place of business, postal address, contact, and the classes the school offers. The school columns already exist (spec 0002), so the only new tables are `class_offered` (exactly as spec 0002 designed it, plus two small checks) and `school_event`, a tiny append only log of the changes the law says Statens vegvesen must hear about at once, which the change notice (#38) will read. No new school columns are added: the law asks only for the business name, org number, fixed place of business, the classes offered and an approved faglig leder, and those are all covered. The database now also refuses a school or class change from anyone but the active faglig leder (a trigger on `school`, so the row stays lockable for an invitee's accept, and policies on the new tables).
 
 ## Requirements
 
@@ -47,7 +47,7 @@ Reasoning, the legal basis, options compared and every sub decision with its run
 
 **Data model sketch**
 
-`school`: no new columns. Spec 0002's columns and checks stand (`display_name`, `legal_name`, `org_number`, `approval_reference`, `visit_*`, `postal_*`, `contact_*`, `version`). New: two table checks `school_visit_address_complete` and `school_postal_address_complete` (all three of street, postcode, city null, or all three not null), and the restrictive policy `school_app_leader_update` (`FOR UPDATE TO gront_lys_app USING (app_actor_is_faglig_leder())`).
+`school`: no new columns. Spec 0002's columns and checks stand (`display_name`, `legal_name`, `org_number`, `approval_reference`, `visit_*`, `postal_*`, `contact_*`, `version`). New: two table checks `school_visit_address_complete` and `school_postal_address_complete` (all three of street, postcode, city null, or all three not null), and the trigger `school_app_guard` (`BEFORE UPDATE ON school FOR EACH ROW`, SECURITY INVOKER like `member_app_guard`): when `current_user` is `gront_lys_app` and `app_actor_is_faglig_leder()` is false, it raises `insufficient_privilege` (42501); every other role passes untouched. It has no exception for an UPDATE that changes nothing, because no app role path issues one. It is a trigger, not a restrictive UPDATE policy, on purpose: Postgres applies an UPDATE policy's USING to `SELECT … FOR NO KEY UPDATE` too, so a leader only policy would hide the school row from `lockLeaderContext` whenever the caller is not yet the active leader, and the invitee's accept (`packages/db/src/invite.ts`, any role, the first leader's included) would answer `not_found`. The existing `school_app_update` policy (own school only) and the closed school rule stay as they are.
 
 `class_offered` (new, `schoolTable`, so `id`, `school_id`, standard columns and the touch trigger)
 
@@ -88,7 +88,7 @@ Relationships: `school` 1:N `class_offered` (`school_id`), `licence_class` 1:N `
 
 Saves use `UPDATE … WHERE id = school AND version = :version RETURNING version`; zero rows answers `stale` (the spec 0008 `renameSchool` pattern). Each section save first reads the row, compares, and returns the unchanged version without writing when nothing differs (AC-2).
 
-**Error mapping**: `class_offered_current_unique` (23505) → `already_offered`; `school_visit_address_complete`, `school_postal_address_complete` (23514) → `address_incomplete` (core checks first; this is the backstop); `school_org_number_valid` (23514) → `invalid_org_number`; a 42501 from the leader policies → throw (a bug: `schoolHandler` should have refused first).
+**Error mapping**: `class_offered_current_unique` (23505) → `already_offered`; `school_visit_address_complete`, `school_postal_address_complete` (23514) → `address_incomplete` (core checks first; this is the backstop); `school_org_number_valid` (23514) → `invalid_org_number`; a 42501 from the leader policies or from `school_app_guard` → throw (a bug: `schoolHandler` should have refused first; `mapConstraintError` already rethrows any code it does not map, so this needs no extra code). Because the school guard raises instead of filtering, a non leader's save can never match zero rows and be misread as `stale`.
 
 **Core** (`packages/core/src/tenancy/school-info.ts`, pure): the Zod schemas for each section (shared by browser and server, no words), `normalisePhone`, `reportableChanges(before, after)` → the `school_event` kinds of AC-8, `canAddClass(periods, offeredFrom, today)` → `Result<void, 'overlaps_previous' | 'in_future'>`, `canRemoveClass(row, removedOn, today)` → `Result<void, 'before_start' | 'in_future'>`, `schoolEventKinds`; the `school.viewInfo` key in `access/school.ts`.
 
@@ -115,7 +115,7 @@ Saves use `UPDATE … WHERE id = school AND version = :version RETURNING version
 - `school_event` is append only and holds ids and kinds only.
 - Readiness ("ready", "missing TEA") is never stored; #18 derives it from these rows.
 
-**Security model**: only the active faglig leder reads or edits the page (`school.viewInfo`, `school.editInfo`, both leader only; tof § 6-6 (1) h makes them the contact towards Statens vegvesen), backed by RLS and the AC-15 policies. Every member can read `class_offered` rows of their own school only. The contact name, phone and email may be a person's data (GDPR, the school is controller); they are never logged (the redacting logger), never put in `school_event`, and the system admin's existing platform view keeps showing school details as spec 0002 promised. Each write first takes the school lock with `lockLeaderContext` (as the people page does), so two class adds or two saves run one after the other.
+**Security model**: only the active faglig leder reads or edits the page (`school.viewInfo`, `school.editInfo`, both leader only; tof § 6-6 (1) h makes them the contact towards Statens vegvesen), backed by RLS, the AC-15 policies on `class_offered` and `school_event`, and the `school_app_guard` trigger on `school`. Every member can read `class_offered` rows of their own school only. The contact name, phone and email may be a person's data (GDPR, the school is controller); they are never logged (the redacting logger), never put in `school_event`, and the system admin's existing platform view keeps showing school details as spec 0002 promised. Each write first takes the school lock with `lockLeaderContext` (as the people page does), so two class adds or two saves run one after the other.
 
 **Configuration required**: none.
 
@@ -125,7 +125,7 @@ Saves use `UPDATE … WHERE id = school AND version = :version RETURNING version
 - Log: changing the place of business records one `place_of_business_changed`; changing the postal address, contact or display name records nothing; an unchanged save writes nothing; UPDATE and DELETE on `school_event` are refused; verifies **AC-2**, **AC-8**.
 - Stale (integration): two saves with the same version, the second answers `stale` and writes nothing; the same for two class writes on one row; verifies **AC-9**, **AC-14**.
 - Class rules (unit and integration): adding a class already current answers `already_offered`; adding it again dated before its last removal answers `overlaps_previous`; removing before `offered_from` or in the future is refused; a removed row cannot be updated on the app role; verifies **AC-11**, **AC-13**, **AC-15**.
-- Database guard (integration): as a teacher on the app role, an UPDATE of `school`, an INSERT or UPDATE of `class_offered`, and an INSERT or SELECT on `school_event` are refused; a SELECT of `class_offered` passes; as the leader all pass; verifies **AC-15**.
+- Database guard (integration): as a teacher on the app role, an UPDATE of `school`, an INSERT or UPDATE of `class_offered`, and an INSERT or SELECT on `school_event` are refused; a SELECT of `class_offered` passes; as the leader all pass; the platform and owner roles still update `school`; a teacher invited to a school that already has an active leader accepts through the real accept path, which takes `lockLeaderContext`'s `FOR NO KEY UPDATE` on the school row (the reason the guard is a trigger; a new case beside the leader accept in `apps/web/tests/features/invite/actions.int.test.ts`, which today only accepts a faglig leder invite); an app role UPDATE of another school matches zero rows and raises nothing; verifies **AC-15**.
 - Auth: a teacher, a deputy and an office person get not found on `/s/<slug>/skole` and on each server function; a closed school answers `read_only`; verifies **AC-1**.
 
 ## Build plan
@@ -133,7 +133,7 @@ Saves use `UPDATE … WHERE id = school AND version = :version RETURNING version
 Tracer Bullet: one thin thread through every layer first (core rule, migration, one section end to end), then thicken.
 
 1. Core: the section schemas, `normalisePhone`, `reportableChanges`, `canAddClass`, `canRemoveClass`, `schoolEventKinds`, the `school.viewInfo` key, with unit tests; satisfies **AC-3**, **AC-5**, **AC-6**, **AC-8**, **AC-11**, **AC-13**.
-2. Migration `0020_school_information`: `class_offered` and `school_event` with their checks, indexes, policies, grants and trigger; the two address checks and `school_app_leader_update` on `school`; the catalog lists and the purge; integration tests for every policy, grant and check. Run `pnpm db:migrate:test`; satisfies **AC-8**, **AC-15**.
+2. Migration `0020_school_information`: `class_offered` and `school_event` with their checks, indexes, policies, grants and trigger; the two address checks and the `school_app_guard` trigger on `school`; the catalog lists and the purge; integration tests for every policy, grant and check. Run `pnpm db:migrate:test`; satisfies **AC-8**, **AC-15**.
 3. Thin thread: `apps/web/src/features/school-info/`, `getSchoolInfo`, `saveSchoolIdentity` with the org number dialog and the event rows, the `/s/$schoolSlug/skole` route and the "Skolen" menu link for the leader; satisfies **AC-1**, **AC-2**, **AC-3**, **AC-4**, **AC-7**, **AC-8**, **AC-9**.
 4. The other three sections: both addresses (with "Samme som forretningssted") and contact; satisfies **AC-2**, **AC-5**, **AC-6**, **AC-7**, **AC-8**, **AC-9**.
 5. Classes: the list, "Vis tidligere klasser", and the add, TEA date and remove dialogs; satisfies **AC-10**, **AC-11**, **AC-12**, **AC-13**, **AC-14**.
@@ -155,10 +155,13 @@ Tracer Bullet: one thin thread through every layer first (core rule, migration, 
 **Neutral**:
 - One visiting address per school record; a school with a second place of business (tof § 5-3 (5)) is either noted outside the app or provisioned as a separate school sharing the org number, as 0002 allows.
 - Postal address, contact and approval reference changes are not logged.
+- The school guard is the project's second app role guard trigger (after `member_app_guard`): a guard that must not block a row lock lives in a trigger, not in an UPDATE policy. A future table that is locked with `FOR UPDATE` or `FOR NO KEY UPDATE` by someone who may not update it follows the same rule.
+- On the app role, `school` is written only by its active faglig leder, by design. A system write (a worker job, or a later #38 column such as "last notified") has no user in the transaction, so it goes through the platform or owner role, never the app role.
 
 ## Follow-up
 
 - [ ] #38: read `class_offered` periods and `school_event` for the change notice; decide whether a removal "lagt til ved en feil" is left off the letter.
 - [ ] #18: derive "ready" per class from `class_offered.tea_confirmed_on` plus cover; decide whether deputies get read access to this page (a `school.viewInfo` roles change).
 - [ ] Unconfirmed in the law (faglig leder agent, 2026-10-06): whether a new org number needs a new approval, and the notice deadline for name, org number and class changes. Worth asking Statens vegvesen before #38.
+- [x] Before `feat/school-information` merges: correct the comment above `school_app_guard()` in `packages/db/migrations/0020_school_information.sql`. It says an UPDATE that leaves every column alone passes (copied from `member_app_guard`), but the function rightly has no such exception. Comment only, no SQL change. In the same pass, add the two new database guard tests (a teacher's accept in a school with an active leader, and an UPDATE of another school matching zero rows).
 - [ ] Opening hours must be notified in writing (tof § 5-3 (3)); not in #15. Decide later whether Grønt Lys tracks them.

@@ -141,6 +141,13 @@
       "when": 1791198388084,
       "tag": "0019_member_invite_email",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1791294515975,
+      "tag": "0020_school_information",
+      "breakpoints": true
     }
   ]
 }

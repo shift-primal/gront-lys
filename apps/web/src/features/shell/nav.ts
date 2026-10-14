@@ -1,6 +1,6 @@
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
-import { Inbox, Plus, Users } from '@gront-lys/ui/icons'
+import { Inbox, Plus, School, Users } from '@gront-lys/ui/icons'
 
 const everyone: readonly MemberRole[] = [
   'faglig_leder',
@@ -14,7 +14,7 @@ const leaderOnly: readonly MemberRole[] = ['faglig_leder']
 // page, and never /styleguide (spec 0005, AC-4). A new page adds its entry here in the same change, with the roles
 // that see it:
 //
-//   Faglig leder:        Oversikt, Innboks, Personer, Årsplan, Lærere, Avvik og oppfølging, Rutiner, Rapporter og arkiv
+//   Faglig leder:        Oversikt, Innboks, Personer, Skolen, Årsplan, Lærere, Avvik og oppfølging, Rutiner, Rapporter og arkiv
 //   Faglig medansvarlig: Oversikt, Innboks, Årsplan, Lærere, Avvik og oppfølging, Rutiner
 //   Trafikklærer:        Innboks, Meld avvik, Min side
 //   Kontor:              Innboks, Meld avvik, Rutiner
@@ -35,6 +35,14 @@ export const navItems = [
     to: '/s/$schoolSlug/personer',
     label: () => m.nav_people(),
     icon: Users,
+    roles: leaderOnly,
+    counts: undefined,
+  },
+  {
+    // The faglig leder's school page (spec 0011, AC-1).
+    to: '/s/$schoolSlug/skole',
+    label: () => m.nav_school(),
+    icon: School,
     roles: leaderOnly,
     counts: undefined,
   },
