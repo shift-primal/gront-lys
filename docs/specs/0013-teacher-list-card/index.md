@@ -57,7 +57,7 @@ Reasoning, the legal basis, options compared and every sub decision with its run
 |---|---|---|---|
 | `member_id` | uuid | no | FK `(school_id, member_id) → member(school_id, id)` on delete restrict; `unique (school_id, member_id)` |
 | `mobile` | text | yes | normalised, `CHECK (mobile ~ '^\+?[0-9]{8,15}$')` |
-| `employment_status` | text | no | default `'active'`; `active`, `substitute`, `left` (one `as const` array in core, `CHECK` from it). Spec 0002's `sick_leave` is dropped (awaiting Kasper's answer, 2026-10-14) |
+| `employment_status` | text | no | default `'active'`; `active`, `substitute`, `left` (one `as const` array in core, `CHECK` from it). Spec 0002's `sick_leave` is dropped (Kasper, 2026-10-14) |
 | `employed_from` | date | yes | |
 | `employed_to` | date | yes | `CHECK (employed_to is null or employed_from is null or employed_to >= employed_from)`; `CHECK (employment_status <> 'left' or employed_to is not null)` |
 | `teacher_can_edit_contact` | boolean | no | default false |

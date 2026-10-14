@@ -58,9 +58,9 @@ Store TGK, TIM and first aid, and the health certificate, as competence rows.
 
 ## Rationale
 
-Option 1 follows what specs 0002 and 0004 already decided rather than reopening them: the health date in its own table that only the leader and the person read, the card open to the leader and to the person. The list is leader only because the domain research gives only the leader access to other teachers' cards, and a list of other teachers' mobiles and statuses is itself personal data the others do not need (awaiting Kasper's answer, 2026-10-14). Keeping it apart from the people page keeps each page about one job: access on one, the professional record on the other.
+Option 1 follows what specs 0002 and 0004 already decided rather than reopening them: the health date in its own table that only the leader and the person read, the card open to the leader and to the person. The list is leader only because the domain research gives only the leader access to other teachers' cards, and a list of other teachers' mobiles and statuses is itself personal data the others do not need (Kasper, 2026-10-14). Keeping it apart from the people page keeps each page about one job: access on one, the professional record on the other.
 
-The leader enters everything except the teacher's own mobile because the leader is the one who has checked the proof (tof § 6-6 (1) f), and a suggest and confirm flow is a workflow the first release does not need (awaiting Kasper's answer, 2026-10-14). `sick_leave` is dropped from the status because it is health adjacent and the law does not ask for it; F-036 plans absence periods properly later (awaiting Kasper's answer, 2026-10-14). The health date is deleted on leaving because nothing needs it afterwards and storage limitation favours it (awaiting Kasper's answer, 2026-10-14).
+The leader enters everything except the teacher's own mobile because the leader is the one who has checked the proof (tof § 6-6 (1) f), and a suggest and confirm flow is a workflow the first release does not need (Kasper, 2026-10-14). `sick_leave` is dropped from the status because it is health adjacent and the law does not ask for it; F-036 plans absence periods properly later (Kasper, 2026-10-14). The health date is deleted on leaving because nothing needs it afterwards and storage limitation favours it (Kasper, 2026-10-14).
 
 `member_event` takes the new kinds because the audit log and access requests read people's histories per person, and a leaving already writes `member_deactivated` there. The guard trigger mirrors `member_app_guard` from spec 0010, so the one self write (own mobile, only when allowed) is enforced by the database and not just the server function.
 
@@ -68,11 +68,11 @@ The leader enters everything except the teacher's own mobile because the leader 
 
 | Decision | Pick | Why | Runner up |
 |---|---|---|---|
-| Handover and leave flow | Split out into a new scope feature | A leadership change has its own rules (successor invite, no successor, § 5 approval) and deserves its own design (awaiting Kasper's answer, 2026-10-14) | Keep in #16 |
-| Who sees the list | Leader only; teachers and deputies get "Mitt lærerkort" (awaiting Kasper) | Spec 0004 and the domain research; least data shared | Leader and deputies |
-| Who records competences and health | Leader only (awaiting Kasper) | The leader checks the proof | Teacher suggests, leader confirms |
-| Status values | `active`, `substitute`, `left` (awaiting Kasper) | No legal need for sick leave; health adjacent | Keep spec 0002's four |
-| Health date on leaving | Deleted (awaiting Kasper) | Storage limitation | Kept until anonymisation |
+| Handover and leave flow | Split out into a new scope feature | A leadership change has its own rules (successor invite, no successor, § 5 approval) and deserves its own design (Kasper, 2026-10-14) | Keep in #16 |
+| Who sees the list | Leader only; teachers and deputies get "Mitt lærerkort" (Kasper) | Spec 0004 and the domain research; least data shared | Leader and deputies |
+| Who records competences and health | Leader only (Kasper) | The leader checks the proof | Teacher suggests, leader confirms |
+| Status values | `active`, `substitute`, `left` (Kasper) | No legal need for sick leave; health adjacent | Keep spec 0002's four |
+| Health date on leaving | Deleted (Kasper) | Storage limitation | Kept until anonymisation |
 | Routes | `/s/<slug>/laerere` and `/s/<slug>/laerere/<memberId>` | Bokmål paths like `/personer` and `/skole`; the member id is the card id since a profile row may not exist | A profile id in the path |
 | When a profile row appears | On the first save of a profile section | Most teachers start with nothing to record; no row means defaults | Created at invite |
 | Who has a card | `faglig_leder`, `deputy_lead`, `teacher` | Each is an approved teacher; office never (spec 0002) | Teachers only |
