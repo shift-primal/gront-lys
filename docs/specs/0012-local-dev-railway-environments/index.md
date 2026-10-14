@@ -43,10 +43,10 @@ Data
 - **AC-15** (database connections): every connection string is Neon's direct endpoint (no `-pooler` host) with `sslmode=require`. The three roles stay: `DATABASE_URL` (`gront_lys_app`), `DATABASE_URL_PLATFORM` (`gront_lys_platform`) and `DATABASE_URL_UNPOOLED` (`gront_lys_owner`). Pools: web app 5, web platform 2, worker owner 2, scripts 1.
 - **AC-16** (staging data): Neon branch `staging` is a schema only child of `prod`, with its own passwords for all three roles, set right after it is created. It never holds a copy of production rows.
 - **AC-17** (seeds): there is no base seed; migrations carry all reference data, and the first admin comes from `admin:create`. The demo seed (`db:seed`) stays idempotent, refuses `APP_ENV=production` with a clear message, and takes the demo accounts' password from `DEMO_PASSWORD` (`passord-for-utvikling` in `.env.development`, a Bitwarden secret in staging).
-- **AC-18** (admin scripts in the container): the web image carries bundled `migrate`, `seed`, `admin-create` and `set-password` scripts, so you run `admin:create` and `auth:set-password` (and the staging seed) inside the Railway container with `railway ssh`, under that environment's token. No staging or production secret is needed on your machine.
+- **AC-18** (no helper scripts): nothing in the repo copies, pushes or rotates secrets, and no command takes an `--env` flag. Every environment's values are set in exactly two places: the committed varlock files, and Railway's two variables per service (Bitwarden holds the secrets the files point to). `scripts/` keeps only `legal-library.py` (it builds docs, not environments). The web image carries three bundled commands, `migrate`, `seed` and `admin-create`, that read the environment they run in. You run `admin-create` (the first system admin, spec 0008 AC-1) and the staging seed inside the Railway container with `railway ssh`. `auth:set-password` is removed: a person who forgets a password uses the reset flow, and until email is on, `admin-create` already replaces an existing admin's password. No staging or production secret is needed on your machine.
 
 CI
-- **AC-19** (one required check): `check.yml` runs on every pull request and every push to `main` on `ubuntu-latest`, with a `postgres:18` service on `127.0.0.1:54329` set up like compose. It runs Biome, Oxlint, typecheck, both web and worker builds, Vitest (unit and integration) and the e2e suite, using the committed `.env.development` and no database secrets. A final job named `check` always runs and passes only if every job it needs passed or was skipped for a docs only change; branch protection on `main` requires that one job. A docs only change reports `check` as green.
+- **AC-19** (one required check): `check.yml` runs on every pull request and every push to `main` on `ubuntu-latest`, with a `postgres:18` service on `127.0.0.1:54329` set up like compose. It runs Biome, Oxlint, typecheck, both web and worker builds, Vitest (unit and integration) and the e2e suite, using the committed `.env.development`. The repo has no GitHub Actions secrets or variables at all. A final job named `check` always runs and passes only if every job it needs passed or was skipped for a docs only change; branch protection on `main` requires that one job. A docs only change reports `check` as green.
 - **AC-20** (no shared CI database): CI no longer touches the Neon `test` branch, the `neon-test-branch` concurrency group and the runner choice step are gone, and runs of different branches no longer wait on each other.
 
 Network, email and security
@@ -59,7 +59,7 @@ Network, email and security
 Operations
 - **AC-26** (runbook): `docs/runbooks/bootstrap-environment.md` lists the exact one time steps per environment (Neon branch and role passwords, the Bitwarden project and machine account, the secrets table, the Railway services with their variables and settings, domains, first deploy, seed, first admin) and ends with a "check it worked" table that maps to these criteria. Someone can rebuild staging or production from it alone.
 - **AC-27** (backups): before real school data, a `backup` Railway cron service in production runs nightly: `pg_dump` of `prod` on the owner connection, encrypted with `age` to a public key, uploaded to a separate Hetzner Object Storage bucket with a 35 day Object Lock. The runbook has a tested restore into a scratch Neon branch.
-- **AC-28** (old setup retired): `deploy.yml`, `scripts/coolify-env.sh`, `scripts/github-secrets/`, `scripts/rotate-db-passwords.sh` and their root scripts are removed; `rebuild-server.md` and `ci-runner.md` are removed; `secrets-manager.md` and `database-roles.md` describe the new layout. Spec 0001's replaced rows link here.
+- **AC-28** (old setup retired): `deploy.yml`, `scripts/coolify-env.sh`, `scripts/github-secrets/`, `scripts/rotate-db-passwords.sh`, `scripts/admin-create.sh`, `scripts/set-password.sh`, `apps/web/scripts/set-password.ts` and the root scripts `db:rotate`, `secrets:github`, `secrets:coolify` and `auth:set-password` are removed; `admin:create` loses its `--env` flag and its wrapper; `rebuild-server.md` and `ci-runner.md` are removed; `secrets-manager.md` and `database-roles.md` describe the new layout. Spec 0001's replaced rows link here.
 
 ## Decision
 
@@ -151,7 +151,7 @@ Web and worker talk only through Postgres (the Graphile Worker queue), so nothin
 - `DEMO_PASSWORD`: the demo accounts' password for `db:seed`.
 - `BACKUP_*`: the backup target and its keys (AC-27).
 - `TEST_DATABASE_URL*`: now plain local values in `.env.development`, not secrets.
-- Retired: `VITE_SENTRY_DSN`, `GIT_SHA`, the `DEV_`, `TEST_` and `PROD_` keys in the old `gront-lys` Bitwarden project, every GitHub Actions secret except `RUNNER_STATUS_TOKEN` (also retired), and the Coolify keys.
+- Retired: `VITE_SENTRY_DSN`, `GIT_SHA`, the `DEV_`, `TEST_` and `PROD_` keys in the old `gront-lys` Bitwarden project, every GitHub Actions secret and variable (including `RUNNER_STATUS_TOKEN` and `DEPLOY_ENABLED`), and the Coolify keys.
 
 **Critical test scenarios**
 - Fresh clone, Docker only, `pnpm dev`, sign in as a seeded account: verifies **AC-1**, **AC-2**, **AC-3**.
@@ -178,7 +178,7 @@ The project builds by Tracer Bullet. The thin thread here is "a commit goes from
 
 **Milestone 2: images that run anywhere (one PR)**
 7. Runtime Sentry config for the browser from the server, release from `RAILWAY_GIT_COMMIT_SHA`; drop the build args, satisfies **AC-9**
-8. Bundle `migrate`, `seed`, `admin-create` and `set-password` into the web image (esbuild, as the worker's `build.mjs` does); migrate uses Drizzle's `migrate()` plus the worker schema; seed reads `DEMO_PASSWORD`, satisfies **AC-11**, **AC-17**, **AC-18**
+8. Bundle `migrate`, `seed` and `admin-create` into the web image (esbuild, as the worker's `build.mjs` does); migrate uses Drizzle's `migrate()` plus the worker schema; seed reads `DEMO_PASSWORD`, satisfies **AC-11**, **AC-17**, **AC-18**
 9. Dockerfiles: varlock and the env files in the runtime stage, `varlock run --` start commands, no build args; `apps/web/railway.json` and `apps/worker/railway.json` (Dockerfile path, pre deploy, health check, restart policy, no watch paths), satisfies **AC-8**, **AC-12**, **AC-13**
 10. Pool sizes to AC-15's numbers; direct endpoints documented; `.env.staging` and `.env.production` with public values and placeholder `bitwarden("…")` references, satisfies **AC-15**, **AC-10**
 11. `docs/runbooks/bootstrap-environment.md` with the per environment steps and the check table, satisfies **AC-26**
@@ -190,7 +190,7 @@ The project builds by Tracer Bullet. The thin thread here is "a commit goes from
 
 **Milestone 4: production up and the old setup retired (one PR, plus your clicks)**
 15. Bitwarden `gront-lys-production`, rotate the `prod` role passwords into it, Railway `production` environment with automatic deploys off, first manual deploy, `admin:create` through `railway ssh`, check table, satisfies **AC-10**, **AC-14**, **AC-18**
-16. Remove `deploy.yml`, the Coolify, GitHub secrets and rotation scripts and their root scripts, `rebuild-server.md`, `ci-runner.md`; rewrite `secrets-manager.md` and `database-roles.md`; mark spec 0001's replaced rows; you turn on branch protection, shut down Coolify and the Hetzner server, and retire the old Bitwarden project, the Neon `dev` and `test` branches and the GitHub secrets yourself, satisfies **AC-28**
+16. Remove `deploy.yml`, every script AC-18 and AC-28 name and their root scripts (update spec 0006 AC-9 and spec 0008 AC-1 to match), `rebuild-server.md`, `ci-runner.md`; rewrite `secrets-manager.md` and `database-roles.md`; mark spec 0001's replaced rows; you turn on branch protection, shut down Coolify and the Hetzner server, and retire the old Bitwarden project, the Neon `dev` and `test` branches and the GitHub secrets yourself, satisfies **AC-28**
 
 **Milestone 5: backups (before real school data)**
 17. `ops/backup/Dockerfile` and `backup.sh`, the Hetzner bucket with Object Lock (your clicks), the `backup` cron service in production, a restore drill written into the runbook, satisfies **AC-27**
@@ -221,7 +221,8 @@ The project builds by Tracer Bullet. The thin thread here is "a commit goes from
 - Local Postgres is not Neon: no pooler, no scale to zero, no branching. A Neon specific problem now shows up first on staging.
 - No per PR previews; staging is the one shared place to try a change, so two branches cannot be tried on a real host at once.
 - Admin work in staging and production happens through `railway ssh`, which needs the Railway CLI and an account with access.
-- Password rotation loses its script: it becomes a runbook step (reset in Neon, update the Bitwarden secret, redeploy).
+- Password rotation and secret syncing lose their scripts: rotation becomes a runbook step (reset in Neon, update the Bitwarden secret, redeploy), and there is nothing to sync any more.
+- `auth:set-password` goes away, so a forgotten password needs the reset email; while email is off, only an admin's password can be reset (through `admin-create`).
 
 **Neutral**:
 - Spec 0001's Hosting, Code and CI, Environments, Secrets and Backups rows are replaced; the evidence storage row (Hetzner Object Storage) and the Umami row stay as written, decided again only if their features need it.
