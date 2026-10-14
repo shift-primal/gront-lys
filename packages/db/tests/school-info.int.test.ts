@@ -429,6 +429,22 @@ describe.skipIf(!testEnv)('school information (spec 0011)', () => {
       expect(rows[0].display_name).not.toBe('Nytt')
     })
 
+    // The guard is for the app role only: the admin rename (platform) and migrations (owner)
+    // still write the school row.
+    it('lets the platform and owner roles update the school', async () => {
+      const other = await fx.school()
+      const renamed = await dbs.platform.pool.query(
+        `update school set display_name = 'Fra plattformen' where id = $1`,
+        [other.id],
+      )
+      expect(renamed.rowCount).toBe(1)
+      const owned = await dbs.owner.query(
+        `update school set display_name = 'Fra eieren' where id = $1`,
+        [other.id],
+      )
+      expect(owned.rowCount).toBe(1)
+    })
+
     it('refuses a partly filled address on the table itself', async () => {
       await expect(
         dbs.owner.query(`update school set visit_street = 'x' where id = $1`, [

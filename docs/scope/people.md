@@ -16,7 +16,7 @@ code in `apps/web/src/features/school-info/`, `packages/core/src/tenancy/school-
   - [x] Classes: list, add, seen in TEA, remove, earlier classes (AC-10 to AC-14)
   - [x] Prove it: Playwright and axe over the page and its dialogs (AC-1, AC-16)
 - [x] Verify it: `/check verify school information and teaching offer`
-- [ ] Test it: `/test school information and teaching offer`
+- [x] Test it: `/test school information and teaching offer`
 
 ### 16. Teacher list and teacher card
 A searchable, filterable teacher list (F-030) and a teacher card split into sections (F-031): profile, status, health certificate date, employment dates, competences (F-035), and teaching toggles for TGK, TIM, and first aid (F-034). A teacher can edit their own contact details.

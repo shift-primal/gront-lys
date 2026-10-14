@@ -157,3 +157,126 @@ test('a changed organisasjonsnummer asks before it saves', async ({
   await expect(identity.getByText('923456783')).toBeVisible()
   await context.close()
 })
+
+// Spec 0011, AC-5 to AC-7 and AC-12: the notice hint on the two reportable sections, the
+// contact note, "Samme som forretningssted" copying the saved place of business, a contact
+// save, and "Fjern datoen" on a class already seen in TEA.
+test('the postal address copies the place of business, and a TEA date can be cleared', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const { context, page } = await schoolPage(browser, baseURL, leader, data)
+  const hint =
+    'Endringer i foretaksnavn, organisasjonsnummer eller forretningssted skal meldes skriftlig til Statens vegvesen straks (trafikkopplæringsforskriften § 5-3).'
+  await expect(
+    section(page, 'Navn og godkjenning').getByText(hint),
+  ).toBeVisible()
+  await expect(section(page, 'Forretningssted').getByText(hint)).toBeVisible()
+  await expect(section(page, 'Postadresse').getByText(hint)).toHaveCount(0)
+
+  const visit = section(page, 'Forretningssted')
+  await visit.getByRole('button', { name: 'Endre' }).click()
+  await visit.getByLabel('Adresse', { exact: true }).fill('Storgata 1')
+  await visit.getByLabel('Postnummer', { exact: true }).fill('0150')
+  await visit.getByLabel('Sted', { exact: true }).fill('Oslo')
+  await visit.getByRole('button', { name: 'Lagre' }).click()
+  await expect(visit.getByText('Storgata 1')).toBeVisible()
+
+  const postal = section(page, 'Postadresse')
+  await postal.getByRole('button', { name: 'Endre' }).click()
+  await postal
+    .getByRole('button', { name: 'Samme som forretningssted' })
+    .click()
+  await expect(postal.getByLabel('Adresse', { exact: true })).toHaveValue(
+    'Storgata 1',
+  )
+  await expect(postal.getByLabel('Postnummer', { exact: true })).toHaveValue(
+    '0150',
+  )
+  await postal.getByLabel('Adresse', { exact: true }).fill('Postboks 7')
+  await postal.getByRole('button', { name: 'Lagre' }).click()
+  await expect(postal.getByText('Postboks 7')).toBeVisible()
+  // Nothing is linked: the place of business keeps its own street.
+  await expect(visit.getByText('Storgata 1')).toBeVisible()
+
+  const contact = section(page, 'Kontakt')
+  await expect(
+    contact.getByText(
+      'Faglig leder er skolens kontaktperson mot Statens vegvesen (trafikkopplæringsforskriften § 6-6). Dette er skolens kontakt for alt annet.',
+    ),
+  ).toBeVisible()
+  await contact.getByRole('button', { name: 'Endre' }).click()
+  await contact.getByLabel('Telefon').fill('12')
+  await contact.getByRole('button', { name: 'Lagre' }).click()
+  await expect(contact.getByText('Ugyldig telefonnummer')).toBeVisible()
+  await contact.getByLabel('Telefon').fill('22 33 44 55')
+  await contact.getByLabel('E-post').fill('Post@Skolen.no')
+  await contact.getByRole('button', { name: 'Lagre' }).click()
+  await expect(contact.getByText('22334455')).toBeVisible()
+  await expect(contact.getByText('post@skolen.no')).toBeVisible()
+
+  const classes = section(page, 'Klasser skolen tilbyr')
+  await classes.getByRole('button', { name: 'Legg til klasse' }).click()
+  const add = page.getByRole('dialog', { name: 'Legg til klasse' })
+  await add.getByRole('combobox').selectOption('B')
+  await add.getByRole('button', { name: 'Legg til' }).click()
+  await classes.getByRole('button', { name: 'Sett i TEA for Klasse B' }).click()
+  const first = page.getByRole('dialog', { name: /Sett i TEA/ })
+  await expect(first.getByRole('button', { name: 'Fjern datoen' })).toHaveCount(
+    0,
+  )
+  await first.getByRole('button', { name: 'Lagre' }).click()
+  await expect(classes.getByText(/Sett i TEA \d/)).toBeVisible()
+
+  await classes.getByRole('button', { name: 'Sett i TEA for Klasse B' }).click()
+  await page
+    .getByRole('dialog', { name: /Sett i TEA/ })
+    .getByRole('button', { name: 'Fjern datoen' })
+    .click()
+  await expect(classes.getByText('Ikke bekreftet i TEA')).toBeVisible()
+  await context.close()
+})
+
+// Spec 0011, AC-1: the page and its menu link are for the active faglig leder only; a teacher
+// gets not found, and a closed school shows its leader the page with no edit buttons.
+test('a teacher gets not found, and a closed school is read only', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+  })
+  const page = await context.newPage()
+  // The worker's leader is a teacher in their second school.
+  const asTeacher = leader.schools[1]?.slug ?? ''
+  await open(page, `/s/${asTeacher}`)
+  await expect(page.getByRole('link', { name: 'Skolen' })).toHaveCount(0)
+  const answer = await page.goto(`/s/${asTeacher}/skole`)
+  expect(answer?.status()).toBe(404)
+  await expect(
+    page.getByRole('heading', { name: 'Fant ikke siden' }),
+  ).toBeVisible()
+
+  const closed = await data.school('closed')
+  await data.member({ schoolId: closed.id, userId: leader.userId })
+  await open(page, `/s/${closed.slug}/skole`)
+  await expect(
+    page.getByRole('heading', { name: 'Skolen', level: 1 }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Skolen er avsluttet.', { exact: false }),
+  ).toBeVisible()
+  await expect(page.getByText('910000004')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Endre' })).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Legg til klasse' }),
+  ).toHaveCount(0)
+  await context.close()
+})
