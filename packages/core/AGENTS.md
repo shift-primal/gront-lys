@@ -18,6 +18,7 @@ The functional core: business rules as pure functions over immutable data. The d
 | `src/tenancy/school-status.ts` | `schoolStatusChange` (pause and resume) and `canCloseSchool` (the slug typed in full); a closed school changes no more |
 | `src/tenancy/invite.ts` | `inviteState`, `inviteExpiresAt` (7 days), `leaderState` (a school's leader as invited, active or missing), `canInviteLeader` |
 | `src/tenancy/people.ts` | The people page rules ([spec 0010](../../docs/specs/0010-teacher-office-accounts/index.md)): `canInviteMember`, `memberActions` (what a row offers; nothing on your own row, a `faglig_leder` row, or in a closed school), `personState` (the status column), and `inviteMemberForm` |
+| `src/tenancy/school-info.ts` | The school page rules ([spec 0011](../../docs/specs/0011-school-information/index.md)): the section schemas, `normalisePhone`, `reportableChanges` (the `school_event` kinds), `canAddClass`, `canRemoveClass`, `canSetTeaDate` |
 | `src/tenancy/dpa.ts`, `src/tenancy/slug.ts` | `dpaComplete` (the agreement a school needs before an invite), `suggestSlug` (an address from a school's name) |
 | `src/platform/index.ts` | Admin area entry, exported as `@gront-lys/core/platform` ([spec 0008](../../docs/specs/0008-school-provisioning/index.md)): `platformActions`, `platformEventKinds`, and the admin form schemas (`createSchoolForm`, `dpaFields`, `inviteLeaderForm`, `renameSchoolForm`) |
 | `src/tenancy/validate.ts` | Slug and organisasjonsnummer (mod 11) checks and schemas |

@@ -4,7 +4,7 @@ The school, its teachers, their authorisations, and one clear answer to "is the 
 
 ## Slice 3: Readiness
 
-### 15. School information and teaching offer · in-progress
+### 15. School information and teaching offer · done
 The school profile (F-070) in sections with one save each, and the classes the school offers (F-071) with each class's TEA confirmation date and removal reason.
 **Done when:** the faglig leder can edit legal details, contacts, and addresses section by section, add or remove an offered class, and record when it was seen on TEA.
 spec [0011](../specs/0011-school-information/index.md)
