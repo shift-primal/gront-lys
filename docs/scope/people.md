@@ -30,6 +30,7 @@ Record and confirm each teacher's class authorisations (F-032): what was shown, 
 ### 18. Compliance readiness board · needs a decision · GA
 One computation of whether the school is lawfully set up (F-088), covering the school check (F-007) and class coverage (F-071): offered classes, faglig leder and deputy cover, confirmed authorisations, TEA confirmation, recertifications, health certificates, first aid, routines, and unreported changes. A grid of classes and people in green, yellow, or red, where every red cell links to the exact fix. A summary sits on top of the inbox.
 **Done when:** the board and the inbox summary always agree; each red cell names the rule it breaks and opens the field that fixes it; fixing it turns the cell green without a reload of the whole board.
+From spec 0011: derive "ready" per class from `class_offered.tea_confirmed_on` plus cover, and decide whether deputies may read the school page (a `school.viewInfo` roles change).
 - [ ] Design it (spec): `/architect compliance readiness board`
 
 ## Next
@@ -37,6 +38,7 @@ One computation of whether the school is lawfully set up (F-088), covering the s
 ### 38. Change notice to Statens vegvesen · needs a decision
 Collect reportable changes (teachers, offered classes, leader roles) as they happen and produce the letter to the road authority (F-072), then mark them as sent.
 **Done when:** every reportable change lands on the next letter on its own; the letter downloads as a PDF; marking it sent clears those changes from readiness.
+From spec 0011: read class periods from `class_offered` and other changes from `school_event`; decide whether a class removed as "Lagt til ved en feil" stays off the letter. Ask Statens vegvesen first whether a new org number needs a new approval, and the notice deadline for name, org number and class changes (the law does not say).
 - [ ] Design it (spec): `/architect change notice to Statens vegvesen`
 
 ### 40. Approvals matrix

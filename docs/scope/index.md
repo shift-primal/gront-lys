@@ -76,9 +76,9 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 ## Epics
 
 - [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets. 7 done.
-- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 3 done, 1 in progress, 4 planned.
+- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 4 done, 4 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
-- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup. 7 planned.
+- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup. 1 in progress, 6 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 7 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 5 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
