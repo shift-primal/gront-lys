@@ -37,7 +37,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 13 | [Audit log](access.md) | Slice 2 | planned |
 | 14 | [One login across schools](access.md) | Slice 2 | planned |
 | 15 | [School information and teaching offer](people.md) | Slice 3 | in-progress |
-| 16 | [Teacher list and teacher card](people.md) | Slice 3 | planned |
+| 16 | [Teacher list and teacher card](people.md) | Slice 3 | in-progress |
 | 17 | [Class authorisations and deputy areas](people.md) | Slice 3 | planned |
 | 18 | [Compliance readiness board](people.md) | Slice 3 | planned |
 | 19 | [General deviations](quality.md) | Slice 4 | planned |
@@ -72,13 +72,14 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 48 | [Report a problem](launch.md) | Next | planned |
 | 49 | [Secrets from Bitwarden Secrets Manager](foundations.md) | Foundation | done |
 | 50 | [Local development and Railway environments](foundations.md) | Foundation | in-progress |
+| 51 | [Faglig leder handover and leaving](people.md) | Next | planned |
 
 ## Epics
 
 - [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets. 7 done.
 - [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 4 done, 4 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
-- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup. 1 in progress, 6 planned.
+- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup, handover. 2 in progress, 6 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 7 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 5 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
