@@ -1,0 +1,23 @@
+# Local services for development and tests (spec 0012, AC-2). Only this machine can reach them.
+# Start with `docker compose up -d`; `docker compose down -v` wipes the data and starts over.
+services:
+  postgres:
+    # The major Neon `prod` runs: the migrations call uuidv7(), new in Postgres 18.
+    image: postgres:18
+    ports:
+      - 127.0.0.1:54329:5432
+    environment:
+      # The local superuser, used only by the init script below. The app never connects as it.
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/<major>, so mount the parent.
+      - postgres:/var/lib/postgresql
+      - ./ops/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  postgres:

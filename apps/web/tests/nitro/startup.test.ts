@@ -59,7 +59,7 @@ describe('web startup plugin (AC-9)', () => {
   let exit: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
-    vi.stubEnv('APP_ENV', 'local')
+    vi.stubEnv('APP_ENV', 'development')
     vi.stubEnv('APP_URL', 'http://localhost:3000')
     vi.stubEnv('DATABASE_URL', appUrl)
     vi.stubEnv('DATABASE_URL_PLATFORM', platformUrl)
@@ -86,7 +86,7 @@ describe('web startup plugin (AC-9)', () => {
 
     await vi.waitFor(() =>
       expect(mocks.log.info).toHaveBeenCalledWith(
-        { env: 'local' },
+        { env: 'development' },
         'web ready',
       ),
     )
@@ -117,7 +117,10 @@ describe('web startup plugin (AC-9)', () => {
 
     answer()
     await request
-    expect(mocks.log.info).toHaveBeenCalledWith({ env: 'local' }, 'web ready')
+    expect(mocks.log.info).toHaveBeenCalledWith(
+      { env: 'development' },
+      'web ready',
+    )
   })
 
   it('lets no held request through before a failed check exits', async () => {

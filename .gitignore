@@ -7,10 +7,14 @@ dist
 *.local
 *.tsbuildinfo
 
-# Secrets: only .env.schema is committed
+# Env files (spec 0012): the schema and the per environment files are committed; they hold no
+# secrets. Local overrides (.env.local, .env.*.local) and anything else stay out.
 .env
 .env.*
 !.env.schema
+!.env.development
+!.env.staging
+!.env.production
 
 test_creds.txt
 

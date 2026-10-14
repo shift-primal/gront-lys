@@ -53,7 +53,7 @@ export function createDirectPool(url: string, options: { max: number }) {
   )
 }
 
-// Dev and preview branches scale to zero, so the first connection may need a retry.
+// Staging's Neon branch scales to zero, so the first connection may need a retry.
 export async function verifyConnection(
   pool: pg.Pool,
   options: {

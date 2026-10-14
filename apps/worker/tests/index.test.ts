@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
     pools,
     pool,
     env: {
-      APP_ENV: 'local',
+      APP_ENV: 'development',
       APP_URL: 'http://localhost:3000',
       LOG_LEVEL: 'info',
       DATABASE_URL: 'app-url',
@@ -93,7 +93,7 @@ describe('worker boot (AC-9)', () => {
       ['platform-url', 'platform'],
     ])
     expect(mocks.log.info).toHaveBeenCalledWith(
-      { env: 'local', email: 'disabled' },
+      { env: 'development', email: 'disabled' },
       'worker ready',
     )
   })
