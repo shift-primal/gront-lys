@@ -71,6 +71,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 47 | [Guided school setup](people.md) | Next | planned |
 | 48 | [Report a problem](launch.md) | Next | planned |
 | 49 | [Secrets from Bitwarden Secrets Manager](foundations.md) | Foundation | done |
+| 50 | [Local development and Railway environments](foundations.md) | Foundation | in-progress |
 
 ## Epics
 
