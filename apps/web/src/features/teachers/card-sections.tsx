@@ -21,7 +21,7 @@ import { Select } from '@gront-lys/ui/select'
 import { Switch } from '@gront-lys/ui/switch'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { EditableSection } from '#/features/shell/editable-section'
 import type { TeacherCardView } from './actions'
@@ -70,9 +70,17 @@ function ReadCard({
   readonly title: string
   readonly children: ReactNode
 }) {
+  // A region named by its heading, as the editable `Section` is.
+  const titleId = useId()
   return (
-    <Card className="flex flex-col gap-4">
-      <h2 className="text-xl">{title}</h2>
+    <Card
+      role="region"
+      aria-labelledby={titleId}
+      className="flex flex-col gap-4"
+    >
+      <h2 id={titleId} className="text-xl">
+        {title}
+      </h2>
       {children}
     </Card>
   )

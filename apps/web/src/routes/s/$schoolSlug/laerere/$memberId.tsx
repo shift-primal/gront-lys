@@ -9,8 +9,8 @@ export const Route = createFileRoute('/s/$schoolSlug/laerere/$memberId')({
     if (!context.school) return undefined
     const answer = await getTeacherCard({
       data: { slug: params.schoolSlug, memberId: params.memberId },
-    }).catch(() => undefined)
-    if (!answer?.ok) throw notFound()
+    })
+    if (!answer.ok) throw notFound()
     return answer.value
   },
   component: TeacherCard,

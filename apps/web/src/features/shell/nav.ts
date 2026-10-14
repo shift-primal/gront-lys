@@ -23,8 +23,8 @@ const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 // that see it:
 //
 //   Faglig leder:        Oversikt, Innboks, Personer, Skolen, Årsplan, Lærere, Avvik og oppfølging, Rutiner, Rapporter og arkiv
-//   Faglig medansvarlig: Oversikt, Innboks, Årsplan, Lærere, Avvik og oppfølging, Rutiner
-//   Trafikklærer:        Innboks, Meld avvik, Min side
+//   Faglig medansvarlig: Oversikt, Innboks, Årsplan, Mitt lærerkort, Avvik og oppfølging, Rutiner
+//   Trafikklærer:        Innboks, Meld avvik, Mitt lærerkort, Min side
 //   Kontor:              Innboks, Meld avvik, Rutiner
 //
 // School pages live under /s/<slug>/ (spec 0006), so each item is a route path with `$schoolSlug`.

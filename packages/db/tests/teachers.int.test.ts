@@ -529,6 +529,29 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
       )
       expect(await change()).toEqual({ ok: true, value: undefined })
     })
+
+    it('is refused while a health date exists with no profile row', async () => {
+      const fresh = await newTeacher()
+      await asLeader((tx) =>
+        saveTeacherHealth(tx, {
+          ...byLeader(fresh),
+          version: undefined,
+          validUntil: '2027-06-30',
+          today,
+        }),
+      )
+      expect(
+        await asLeader((tx) =>
+          changeMemberRole(tx, {
+            schoolId: s.id,
+            actorMemberId: leader,
+            memberId: fresh,
+            to: 'office',
+            now,
+          }),
+        ),
+      ).toEqual({ ok: false, error: 'teacher_card_open' })
+    })
   })
 
   describe('competences (AC-11)', () => {
