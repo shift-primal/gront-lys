@@ -87,8 +87,8 @@ afterEach(() => {
 describe('serverContext (spec 0006)', () => {
   it.each([
     ['production', true],
-    ['preview', true],
-    ['local', false],
+    ['staging', true],
+    ['development', false],
   ] as const)(
     'sets Secure cookies for APP_ENV=%s to %s (AC-1)',
     async (appEnv, secure) => {

@@ -62,7 +62,7 @@ describe('parseEnv with serverEnvSchema', () => {
     expect(parseEnv(serverEnvSchema).LOG_LEVEL).toBe('debug')
   })
 
-  it.each(['production', 'preview'])(
+  it.each(['production', 'staging'])(
     'requires SENTRY_DSN when APP_ENV is %s',
     (appEnv) => {
       const error = errorOf({
@@ -71,26 +71,30 @@ describe('parseEnv with serverEnvSchema', () => {
         SENTRY_DSN: undefined,
       })
 
-      expect(error.message).toContain('SENTRY_DSN: required outside local')
+      expect(error.message).toContain(
+        'SENTRY_DSN: required outside development',
+      )
     },
   )
 
-  it('treats an empty SENTRY_DSN as missing outside local', () => {
+  it('treats an empty SENTRY_DSN as missing outside development', () => {
     const error = errorOf({ ...production, SENTRY_DSN: '' })
 
     expect(error.message).toContain('SENTRY_DSN')
   })
 
-  it('lets local run without Sentry, turning an empty DSN into undefined', () => {
-    const env = parse({ ...production, APP_ENV: 'local', SENTRY_DSN: '' })
+  it('lets development run without Sentry, turning an empty DSN into undefined', () => {
+    const env = parse({ ...production, APP_ENV: 'development', SENTRY_DSN: '' })
 
     expect(env.SENTRY_DSN).toBeUndefined()
   })
 
-  it('rejects the same URL for the pooled and direct connection', () => {
+  it('rejects the same URL for the app and owner connection', () => {
     const error = errorOf({ ...production, DATABASE_URL: direct })
 
-    expect(error.message).toContain('DATABASE_URL: must be the pooled endpoint')
+    expect(error.message).toContain(
+      'DATABASE_URL: must be the gront_lys_app role',
+    )
   })
 
   it.each([
@@ -116,7 +120,7 @@ describe('parseEnv with serverEnvSchema', () => {
   it('rejects an unknown APP_ENV and an unknown LOG_LEVEL', () => {
     const error = errorOf({
       ...production,
-      APP_ENV: 'staging',
+      APP_ENV: 'preview',
       LOG_LEVEL: 'loud',
     })
 
@@ -208,7 +212,7 @@ describe('emailEnvSchema (spec 0006, AC-15; spec 0009, AC-7)', () => {
   it('reads the sender as a name and an address for mailjet', () => {
     expect(
       parseEnv(emailEnvSchema, {
-        NODE_ENV: 'production',
+        APP_ENV: 'production',
         EMAIL_TRANSPORT: 'mailjet',
         EMAIL_FROM: 'Grønt Lys <ikke-svar@example.no>',
         MAILJET_API_KEY: 'k',
@@ -228,13 +232,13 @@ describe('emailEnvSchema (spec 0006, AC-15; spec 0009, AC-7)', () => {
   it('refuses outbox in production and accepts disabled there', () => {
     expect(() =>
       parseEnv(emailEnvSchema, {
-        NODE_ENV: 'production',
+        APP_ENV: 'production',
         EMAIL_TRANSPORT: 'outbox',
       }),
-    ).toThrow(/EMAIL_TRANSPORT: outbox is for dev and test/)
+    ).toThrow(/EMAIL_TRANSPORT: outbox is for development and tests/)
     expect(
       parseEnv(emailEnvSchema, {
-        NODE_ENV: 'production',
+        APP_ENV: 'production',
         EMAIL_TRANSPORT: 'disabled',
       }).EMAIL_TRANSPORT,
     ).toBe('disabled')

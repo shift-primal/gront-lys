@@ -36,20 +36,19 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/jobs.ts` | `queueEmail`: the `email_delivery` row and its `send_email` job in one transaction (through `app_queue_send_email`), `sendEmailPayloadSchema` and `emailFieldSchemas` (each template's own strict fields), `deleteFailedEmailJobs` |
 | `src/schema/email.ts`, `src/email-delivery.ts` | `email_delivery` (one row per email, no address or body) and its platform role writes: `readDeliveryStatus`, `markSent`, `markFailed`, `issueInviteForEmail`, `applyEvent`, `deleteOldDeliveries` ([spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
 | `src/invite-token.ts` | `newInviteToken`, `inviteTokenHash`, `inviteLink`: shared by web (a copied link) and the worker (an emailed one) |
-| `src/scripts/worker-schema.ts` | Installs or upgrades Graphile Worker's schema; `db:migrate` runs it after the Drizzle migrations |
+| `src/setup.ts`, `src/scripts/setup.ts` | `setupDatabase` (`pnpm db:setup`): Drizzle migrations, Graphile Worker's schema, then the app and platform role passwords from their connection strings. Dev, tests, CI and every deploy run it ([spec 0012](../../docs/specs/0012-local-dev-railway-environments/index.md)) |
 | `src/errors.ts` | `mapConstraintError`: unique, foreign key and check violations to a typed `ConstraintError` |
 | `src/scripts/seed.ts` | Dev seed; refuses production and any branch holding schools it did not create; gives every seeded account the dev password `passord-for-utvikling` |
 | `migrations/` | Generated SQL; commit every file, never edit an applied one |
-| `drizzle.config.ts` | Uses `DATABASE_URL_UNPOOLED` (or `TEST_DATABASE_URL_UNPOOLED` with `DB_TARGET=test`), injected by varlock through the root scripts |
+| `drizzle.config.ts` | Generate only; it needs no database |
 
 ## Commands
 
 ```bash
 pnpm db:generate    # SQL migration from the schema
-pnpm db:migrate     # apply on the direct connection, then Graphile Worker's schema (CI runs this before deploy)
-pnpm db:ping        # both Neon endpoints answer
-pnpm db:migrate:test # apply on the Neon `test` branch, which integration tests hit
-pnpm db:seed        # dev data on an empty dev branch
+pnpm db:setup       # migrations, worker schema and role passwords (pnpm dev runs it; idempotent)
+pnpm db:ping        # both endpoints answer
+pnpm db:seed        # dev data on an empty dev database
 ```
 
 ## Gotchas

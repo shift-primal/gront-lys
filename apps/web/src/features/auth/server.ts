@@ -62,7 +62,7 @@ export function serverContext(): ServerContext {
     db,
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
-    secureCookies: env.APP_ENV !== 'local',
+    secureCookies: env.APP_ENV !== 'development',
     logger,
     reportError: (error) => Sentry.captureException(error),
     reportWarning: (message) => Sentry.captureMessage(message, 'warning'),
