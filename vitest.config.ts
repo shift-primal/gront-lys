@@ -15,7 +15,7 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          // Hits the Neon `test` branch (TEST_DATABASE_URL*). Skipped locally when unset, fails in CI.
+          // Hits the test database (TEST_DATABASE_URL*, the compose Postgres). Skipped when unset, fails in CI.
           name: 'integration',
           include: ['{apps,packages}/*/tests/**/*.int.test.ts'],
           globalSetup: ['./vitest.integration.ts'],

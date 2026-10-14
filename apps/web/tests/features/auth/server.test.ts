@@ -87,8 +87,8 @@ afterEach(() => {
 describe('serverContext (spec 0006)', () => {
   it.each([
     ['production', true],
-    ['preview', true],
-    ['local', false],
+    ['staging', true],
+    ['development', false],
   ] as const)(
     'sets Secure cookies for APP_ENV=%s to %s (AC-1)',
     async (appEnv, secure) => {
@@ -105,7 +105,7 @@ describe('serverContext (spec 0006)', () => {
 
     const context = serverContext()
 
-    expect(fake.createPooledDb).toHaveBeenCalledWith(pooled)
+    expect(fake.createPooledDb).toHaveBeenCalledWith(pooled, { max: 5 })
     expect(authDeps()).toMatchObject({
       db: fake.pooledDb,
       secret: env.BETTER_AUTH_SECRET,

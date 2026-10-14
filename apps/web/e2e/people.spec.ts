@@ -28,7 +28,7 @@ async function leaderPage(
     baseURL,
     locale: 'nb-NO',
     storageState: leader.storageState,
-    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
     permissions: ['clipboard-read', 'clipboard-write'],
     ...(viewport ? { viewport } : {}),
   })
@@ -92,7 +92,7 @@ test('a faglig leder invites a teacher by email, and the teacher lands in the sc
   const fresh = await browser.newContext({
     baseURL,
     locale: 'nb-NO',
-    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
   })
   const invitee = await fresh.newPage()
   await invitee.goto(link ?? '')
@@ -182,7 +182,7 @@ test('a faglig leder changes a role, sends a reset, deactivates and activates ag
     baseURL,
     locale: 'nb-NO',
     storageState: leader.storageState,
-    extraHTTPHeaders: { 'x-forwarded-for': freshIp() },
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
   })
   const page = await context.newPage()
   await open(page, `/s/${school.slug}/personer`)

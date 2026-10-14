@@ -4,7 +4,7 @@ const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ })
 
 export const serverEnvSchema = z
   .object({
-    APP_ENV: z.enum(['local', 'preview', 'production']),
+    APP_ENV: z.enum(['development', 'staging', 'production']),
     APP_URL: z.url(),
     DATABASE_URL: postgresUrl,
     DATABASE_URL_PLATFORM: postgresUrl,
@@ -16,13 +16,18 @@ export const serverEnvSchema = z
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
       .default('info'),
+    // Railway's own: the deployed commit, Sentry's release (spec 0012, AC-9).
+    RAILWAY_GIT_COMMIT_SHA: z
+      .string()
+      .optional()
+      .transform((value) => value || undefined),
   })
   .superRefine((env, ctx) => {
-    if (env.APP_ENV !== 'local' && !env.SENTRY_DSN) {
+    if (env.APP_ENV !== 'development' && !env.SENTRY_DSN) {
       ctx.addIssue({
         code: 'custom',
         path: ['SENTRY_DSN'],
-        message: 'required outside local',
+        message: 'required outside development',
       })
     }
     if (env.DATABASE_URL === env.DATABASE_URL_UNPOOLED) {
@@ -30,7 +35,7 @@ export const serverEnvSchema = z
         code: 'custom',
         path: ['DATABASE_URL'],
         message:
-          'must be the pooled endpoint, not the same as DATABASE_URL_UNPOOLED',
+          'must be the gront_lys_app role, not the same as DATABASE_URL_UNPOOLED',
       })
     }
     if (
@@ -95,23 +100,23 @@ const emailFrom = z
     return { name: value.slice(0, at).trim(), email: value.slice(at + 1, -1) }
   })
 
-// The worker sends email (spec 0006; spec 0009, AC-7): to files in dev and test, nowhere in
-// PR previews and in production until the product domain exists, then through Mailjet.
-// Production refuses `outbox`, so a deploy never writes mail to disk; `mailjet` refuses to boot
-// without its sender and API pair.
+// The worker sends email (spec 0006; spec 0009, AC-7): to files in development and tests,
+// nowhere in staging and in production until the product domain exists, then through Mailjet.
+// Production refuses `outbox`, so a deploy never writes mail to disk (spec 0012, AC-7); `mailjet`
+// refuses to boot without its sender and API pair.
 export const emailEnvSchema = z
   .discriminatedUnion('EMAIL_TRANSPORT', [
     z.object({
-      NODE_ENV: z.string().optional(),
+      APP_ENV: z.string().optional(),
       EMAIL_TRANSPORT: z.literal('outbox'),
       OUTBOX_DIR: z.string().min(1).default('.outbox'),
     }),
     z.object({
-      NODE_ENV: z.string().optional(),
+      APP_ENV: z.string().optional(),
       EMAIL_TRANSPORT: z.literal('disabled'),
     }),
     z.object({
-      NODE_ENV: z.string().optional(),
+      APP_ENV: z.string().optional(),
       EMAIL_TRANSPORT: z.literal('mailjet'),
       EMAIL_FROM: emailFrom,
       MAILJET_API_KEY: z.string().min(1),
@@ -119,11 +124,11 @@ export const emailEnvSchema = z
     }),
   ])
   .superRefine((env, ctx) => {
-    if (env.NODE_ENV === 'production' && env.EMAIL_TRANSPORT === 'outbox') {
+    if (env.APP_ENV === 'production' && env.EMAIL_TRANSPORT === 'outbox') {
       ctx.addIssue({
         code: 'custom',
         path: ['EMAIL_TRANSPORT'],
-        message: 'outbox is for dev and test, not production',
+        message: 'outbox is for development and tests, not production',
       })
     }
   })
@@ -131,7 +136,7 @@ export const emailEnvSchema = z
 export type EmailEnv = z.infer<typeof emailEnvSchema>
 
 // The web app takes Mailjet's events (spec 0009, AC-6, AC-7): basic auth `mailjet:<secret>`.
-// Without the secret the route answers 404, so dev and previews take no events.
+// Without the secret the route answers 404, so development and staging take no events.
 export const emailEventsEnvSchema = z.object({
   MAILJET_WEBHOOK_SECRET: z
     .string()
@@ -144,7 +149,7 @@ export type EmailEventsEnv = z.infer<typeof emailEventsEnvSchema>
 
 // The web app only needs to know whether email is on at all, to show or disable the buttons
 // that queue one (spec 0010, AC-12). The worker owns the transport's own settings. Unset means
-// off, so a preview with no mail never offers them.
+// off, so an environment with no mail never offers them.
 export const emailOnEnvSchema = z.object({
   EMAIL_TRANSPORT: z
     .enum(['outbox', 'disabled', 'mailjet'])

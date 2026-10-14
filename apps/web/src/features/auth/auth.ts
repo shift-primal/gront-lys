@@ -423,12 +423,14 @@ function emailOf(body: unknown): string | undefined {
   return typeof email === 'string' && email.trim() !== '' ? email : undefined
 }
 
+// Railway's edge sets `x-real-ip` to the address it saw; the leftmost `x-forwarded-for` entry is
+// whatever the client sent (spec 0012, AC-25). Behind Cloudflare this becomes `cf-connecting-ip`.
 const ipOptions = {
-  advanced: { ipAddress: { ipAddressHeaders: ['x-forwarded-for'] } },
+  advanced: { ipAddress: { ipAddressHeaders: ['x-real-ip'] } },
 }
 
-// The IP and browser of a request, with Better Auth's own rule for the forwarded header (one
-// value only, else none), so events and sessions always agree.
+// The IP and browser of a request, with Better Auth's own rule for the IP header (one value
+// only, else none), so events and sessions always agree.
 export function requestFacts(
   source: Request | Headers | undefined,
   options: Parameters<typeof getIP>[1] | undefined,

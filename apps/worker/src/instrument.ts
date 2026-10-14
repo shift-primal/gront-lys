@@ -15,6 +15,7 @@ if (env.SENTRY_DSN) {
   Sentry.init({
     dsn: env.SENTRY_DSN,
     environment: env.APP_ENV,
+    release: env.RAILWAY_GIT_COMMIT_SHA,
     dataCollection: sentryDataCollection,
     tracesSampleRate: 0,
     beforeSend: scrubSentry,

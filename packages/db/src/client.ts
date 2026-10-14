@@ -28,13 +28,14 @@ function survivePoolErrors(pool: pg.Pool): pg.Pool {
   return pool
 }
 
-// Neon's PgBouncer runs in transaction mode: never give a query a `name` or
-// call `.prepare('name')` on this client, named statements break across connections.
-export function createPooledDb(url: string) {
+// Each process sizes its own pools (spec 0012, AC-15): web app 5 and platform 2, worker app 3,
+// commands 1. Tests keep the default. Never give a query a `name` or call `.prepare('name')`:
+// a connection string may still point at a transaction mode pooler.
+export function createPooledDb(url: string, options: { max?: number } = {}) {
   const pool = survivePoolErrors(
     new pg.Pool({
       connectionString: url,
-      max: 10,
+      max: options.max ?? 10,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
     }),
@@ -53,7 +54,7 @@ export function createDirectPool(url: string, options: { max: number }) {
   )
 }
 
-// Dev and preview branches scale to zero, so the first connection may need a retry.
+// Staging's Neon branch scales to zero, so the first connection may need a retry.
 export async function verifyConnection(
   pool: pg.Pool,
   options: {

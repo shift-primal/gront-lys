@@ -56,13 +56,15 @@ export function serverContext(): ServerContext {
     ...parseEnv(emailOnEnvSchema),
   }
   const logger = createLogger({ service: 'web', level: env.LOG_LEVEL })
-  const { db } = createPooledDb(env.DATABASE_URL)
-  const { db: platformDb } = createPlatformDb(env.DATABASE_URL_PLATFORM)
+  const { db } = createPooledDb(env.DATABASE_URL, { max: 5 })
+  const { db: platformDb } = createPlatformDb(env.DATABASE_URL_PLATFORM, {
+    max: 2,
+  })
   const auth = createAuth({
     db,
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
-    secureCookies: env.APP_ENV !== 'local',
+    secureCookies: env.APP_ENV !== 'development',
     logger,
     reportError: (error) => Sentry.captureException(error),
     reportWarning: (message) => Sentry.captureMessage(message, 'warning'),

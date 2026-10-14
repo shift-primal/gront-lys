@@ -10,9 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate && node --import tsx src/scripts/worker-schema.ts",
+    "db:setup": "node --import tsx src/scripts/setup.ts",
     "db:ping": "node --import tsx src/scripts/ping.ts",
-    "db:migrate:test": "DB_TARGET=test drizzle-kit migrate && DB_TARGET=test node --import tsx src/scripts/worker-schema.ts",
     "db:seed": "node --import tsx src/scripts/seed.ts"
   },
   "dependencies": {

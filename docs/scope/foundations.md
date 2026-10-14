@@ -104,3 +104,17 @@ Move every secret out of the password manager and into Bitwarden Secrets Manager
 spec [0001](../specs/0001-stack-architecture/index.md) · runbook [secrets manager](../runbooks/secrets-manager.md) · code in `.env.schema`, `scripts/`
 - [x] Build it: `/develop secrets from Bitwarden Secrets Manager` (PR #4)
 - [x] Review it (fresh model): `/check review #4`, approved with nits, see [the review](../reviews/2026-09-30-feat-secrets-manager.md)
+
+### 50. Local development and Railway environments · in-progress
+Development runs only on your machine against Postgres in Docker with no secrets; staging and production run on Railway from one image, each with its own Neon branch and its own read only Bitwarden token. CI needs no secrets. Coolify, the Hetzner server, the self hosted runner and the helper scripts go away.
+**Done when:** a fresh clone runs with Docker alone, staging deploys itself after CI on `main`, production deploys by hand from Railway, every check in the bootstrap runbook passes, and the old setup is removed.
+spec [0012](../specs/0012-local-dev-railway-environments/index.md) · from spec 0012 · replaces part of #1 and #49 · code in `docker-compose.yml`, `.env.*`, `packages/db/src/setup.ts`, `apps/*/Dockerfile`, `apps/*/railway.json`, `.github/workflows/check.yml`
+- [x] Design it (spec)
+- [ ] Build it: `/develop local development and Railway environments`
+  - [x] Local development and CI on Docker Postgres, `db:setup`, Coolify frozen (AC-1 to AC-7a, AC-11a, AC-19, AC-20)
+  - [x] Images that run anywhere, bundled commands and the bootstrap runbook (AC-8 to AC-13, AC-15, AC-17, AC-18, AC-26)
+  - [ ] Staging on Railway, checked (AC-14, AC-16, AC-21 to AC-25)
+  - [ ] Production on Railway and the old setup retired (AC-10, AC-14, AC-28)
+  - [ ] Nightly backups, before real school data (AC-27)
+- [ ] Verify it: `/check verify local development and Railway environments`
+- [ ] Test it: `/test local development and Railway environments`

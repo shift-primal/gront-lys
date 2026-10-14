@@ -66,7 +66,7 @@ describe.skipIf(!testEnv)('Better Auth when a side write fails', () => {
         headers: {
           'content-type': 'application/json',
           origin,
-          'x-forwarded-for': `203.0.113.${Math.floor(Math.random() * 250) + 1}`,
+          'x-real-ip': `203.0.113.${Math.floor(Math.random() * 250) + 1}`,
         },
         body: JSON.stringify(body),
       }),

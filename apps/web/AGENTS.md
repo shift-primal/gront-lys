@@ -69,7 +69,7 @@ pnpm admin:create <email>            # from root; --env test|prod, dev by defaul
 ## Gotchas
 
 - The web app reads `EMAIL_TRANSPORT` too (unset counts as `disabled`), only to disable the buttons that would queue an email; `scripts/coolify-env.sh` passes it to both apps.
-- Env is read from `process.env` at runtime. Only `VITE_` prefixed vars reach the browser, and they are baked in at build time (see `VITE_SENTRY_DSN` in CI).
+- Env is read from `process.env` at runtime. Nothing reaches the browser at build time: the root route renders the runtime values it needs (the Sentry DSN, environment and release) as a JSON script tag (`features/shell/client-config.ts`, spec 0012 AC-9).
 - Route files need a default export or `Route` export as TanStack demands; this is an allowed exception to named exports only.
 - A package that `@gront-lys/ui` imports and that pulls in CommonJS calling `require('react')` (like `@base-ui/react`) must also be a dependency here. Otherwise Vite inlines it in the SSR build, leaves a runtime `require('react')`, and the production server loads a second React and answers 500 on every page (dev still works). `e2e/prod.spec.ts` checks for it.
 - Vite shows every server error as an overlay on every open page, even a client that hung up mid request, and the overlay blocks clicks. So the e2e dev server runs with `ERROR_OVERLAY=off`. Locally Playwright reuses a `pnpm dev` already on the e2e port, overlay and all, so give e2e its own `E2E_PORT` when one is running.

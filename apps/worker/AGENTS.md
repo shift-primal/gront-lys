@@ -36,10 +36,10 @@ pnpm --filter worker build
 ## Gotchas
 
 - `src/index.ts` opts out of Biome's import sorting (the `biome-ignore-all` line) so `instrument.ts` stays first. Keep that line.
-- Keep shutdown graceful: close pools and flush Sentry before exiting, or Coolify restarts lose in flight work.
+- Keep shutdown graceful: close pools and flush Sentry before exiting, or Railway restarts lose in flight work. The image starts `varlock run -- node`, and varlock passes SIGTERM on.
 - Give Graphile's logger only its message, never its metadata: that can hold a job's payload, such as an email address.
 - Graphile cron has no time zones; schedules are in UTC.
-- The worker never migrates Graphile's schema on boot. `pnpm db:migrate` installs it (`packages/db/src/scripts/worker-schema.ts`).
+- The worker never migrates. `db:setup` (web's Railway pre deploy, `pnpm dev`) applies the migrations and Graphile's schema; at boot the worker waits for the newest migration it was built with (`waitForMigration`, spec 0012 AC-11).
 - The Docker build compiles Paraglide before bundling, since emails use its messages.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

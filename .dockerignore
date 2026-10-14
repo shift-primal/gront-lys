@@ -4,11 +4,18 @@
 **/.tanstack
 **/dist
 **/src/paraglide
+apps/web/bin
+# Only the schema and the deployed environments' files go in (spec 0012, AC-8); development's
+# values and every *.local override stay out.
 .env
 .env.*
+!.env.schema
+!.env.staging
+!.env.production
 .git
 .github
 .claude
 docs
 test_creds.txt
 **/.outbox
+**/test-results

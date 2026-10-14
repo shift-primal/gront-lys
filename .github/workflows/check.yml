@@ -1,10 +1,11 @@
 name: Check
 
-# Pushes to main, and each pull request once: a branch with an open PR used to run twice, and the
-# two runs then shared the Neon test branch at the same time.
+# One required check, `check`, on every pull request and every push to main and production
+# (spec 0012, AC-19). Everything runs on GitHub's runners against a Postgres 18 container set up
+# like docker-compose.yml, with the committed .env.development: no secrets and no shared database.
 on:
   push:
-    branches: [main]
+    branches: [main, production]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -17,10 +18,10 @@ permissions:
   contents: read
 
 jobs:
-  # A push to an open PR skips both jobs when only docs (docs/, any .md) changed since this
+  # A push to an open PR skips verify and e2e when only docs (docs/, any .md) changed since this
   # branch's last passing run. Comparing with the last pass, not the previous push, means a docs
-  # push that cancels a running code check still runs it. Main, a new or reopened PR, one marked
-  # ready, and no earlier pass (or one rewritten away) always run in full.
+  # push that cancels a running code check still runs it. Main, production, a new or reopened PR,
+  # one marked ready, and no earlier pass (or one rewritten away) always run in full.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -28,7 +29,6 @@ jobs:
       actions: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
-      runner: ${{ steps.runner.outputs.runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,33 +53,21 @@ jobs:
           else
             echo code=true >> "$GITHUB_OUTPUT"
           fi
-      # `check` and `e2e` run on the self hosted runner when it is online, since it sits much closer
-      # to the Neon test branch in Frankfurt, and on GitHub's runner otherwise. A queued job never
-      # falls back by itself, so this asks first; any failure picks GitHub (docs/runbooks/ci-runner.md).
-      - id: runner
-        env:
-          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
-        run: |
-          online="$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" \
-            --jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "kasper-pc"))] | length' \
-            2>/dev/null || echo 0)"
-          if [ "$online" -gt 0 ] 2>/dev/null; then
-            echo "The self hosted runner is online; check and e2e run there"
-            echo 'runner=["self-hosted","kasper-pc"]' >> "$GITHUB_OUTPUT"
-          else
-            echo "No self hosted runner online; check and e2e run on GitHub"
-            echo 'runner="ubuntu-latest"' >> "$GITHUB_OUTPUT"
-          fi
 
-  check:
+  verify:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ fromJSON(needs.changes.outputs.runner) }}
-    # Every job that touches the one Neon test branch waits its turn: an e2e run's worker would
-    # otherwise take the send_email jobs another run's integration tests are checking.
-    concurrency:
-      group: neon-test-branch
-      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # The container's superuser, for the init script only. A CI value, like .env.development.
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -88,45 +76,42 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # A service container starts before checkout, so the init script runs here instead.
+      - name: Create the owner role and databases
+        run: psql -v ON_ERROR_STOP=1 -f ops/postgres/init.sql
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '54329'
+          PGUSER: postgres
+          PGPASSWORD: postgres
       - run: pnpm exec biome ci .
       - run: pnpm exec oxlint
       - run: pnpm typecheck
-      - name: Migrate the Neon test branch
-        run: pnpm --filter @gront-lys/db db:migrate:test
-        env:
-          TEST_DATABASE_URL_UNPOOLED: ${{ secrets.TEST_DATABASE_URL_UNPOOLED }}
-      # Plain vitest: CI gets TEST_DATABASE_URL* from secrets, not Bitwarden via varlock.
-      - run: pnpm exec vitest run
-        env:
-          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-          TEST_DATABASE_URL_PLATFORM: ${{ secrets.TEST_DATABASE_URL_PLATFORM }}
-          TEST_DATABASE_URL_UNPOOLED: ${{ secrets.TEST_DATABASE_URL_UNPOOLED }}
+      - run: pnpm build
+      # Unit and integration tests; the integration setup runs db:setup on the test database.
+      - run: pnpm test
 
-  # Playwright with axe against the real app (spec 0005, AC-13). Needs the test branch migrated by `check`.
-  # Skipped while a PR is a draft; marking it ready for review runs it.
+  # Playwright with axe against the real app (spec 0005, AC-13). Skipped while a PR is a draft;
+  # marking it ready for review runs it.
   e2e:
-    needs: [changes, check]
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ${{ fromJSON(needs.changes.outputs.runner) }}
-    concurrency:
-      group: neon-test-branch
-      cancel-in-progress: false
+    needs: changes
+    if: >-
+      needs.changes.outputs.code == 'true' &&
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 15
     env:
-      APP_ENV: local
-      # Not 3000 and 3100, so a dev server on the self hosted machine can keep running.
-      E2E_PORT: '3200'
-      E2E_PROD_PORT: '3300'
-      APP_URL: http://localhost:3200
-      DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-      DATABASE_URL_PLATFORM: ${{ secrets.TEST_DATABASE_URL_PLATFORM }}
-      DATABASE_URL_UNPOOLED: ${{ secrets.TEST_DATABASE_URL_UNPOOLED }}
-      BETTER_AUTH_URL: http://localhost:3200
-      # The worker writes the reset email here, and auth.spec.ts reads it (spec 0006).
-      EMAIL_TRANSPORT: outbox
+      # Also start the built server for the production smoke test.
       E2E_PROD: '1'
     steps:
-      # A throwaway secret for this run's servers only: it signs cookies nobody keeps.
-      - run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -134,19 +119,99 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Create the owner role and databases
+        run: psql -v ON_ERROR_STOP=1 -f ops/postgres/init.sql
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '54329'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+      - run: pnpm db:setup
       - run: pnpm i18n:compile
       - run: pnpm --filter web build
-      # The self hosted runner keeps its browser between runs, and cannot install system packages.
       - name: Cache Playwright browsers
-        if: runner.environment == 'github-hosted'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
-      - run: pnpm --filter web e2e
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-results
           path: apps/web/test-results
+
+  # Both Dockerfiles build with no build arguments or secrets, and the images start (spec 0012,
+  # AC-8, AC-19): db-setup from the web image's bin, then web until /api/health answers and the
+  # worker until it is ready. Development's values come in from outside, as Railway's would.
+  images:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f apps/web/Dockerfile -t web .
+      - run: docker build -f apps/worker/Dockerfile -t worker .
+      - name: Create the owner role and databases
+        run: psql -v ON_ERROR_STOP=1 -f ops/postgres/init.sql
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '54329'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+      - name: Refuse to start without APP_ENV (AC-7a)
+        run: |
+          if docker run --rm --network host web; then
+            echo "web started with no APP_ENV"; exit 1
+          fi
+      - name: Run db-setup from the web image
+        run: >-
+          docker run --rm --network host --env-file .env.development
+          -e APP_ENV=development -e NODE_ENV=development
+          web varlock run -- node bin/db-setup.mjs
+      - name: Start web until /api/health answers
+        run: |
+          docker run -d --name web --network host --env-file .env.development \
+            -e APP_ENV=development -e NODE_ENV=development -e PORT=3000 web
+          for _ in $(seq 1 60); do
+            curl -sf http://127.0.0.1:3000/api/health && exit 0
+            sleep 1
+          done
+          docker logs web; exit 1
+      - name: Start the worker until it is ready
+        run: |
+          docker run -d --name worker --network host --env-file .env.development \
+            -e APP_ENV=development -e NODE_ENV=development worker
+          for _ in $(seq 1 60); do
+            docker logs worker 2>&1 | grep -q '"worker ready"' && exit 0
+            sleep 1
+          done
+          docker logs worker; exit 1
+
+  # The one check branch protection requires. It passes when every job passed or was skipped
+  # (a docs only change, a draft's e2e) and fails when any failed or was cancelled.
+  check:
+    needs: [changes, verify, e2e, images]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *) echo "A required job ended as $result"; exit 1 ;;
+            esac
+          done
