@@ -25,6 +25,10 @@ const caseTables = [
   'case_file',
   'case_counter',
   'deputy_area_assignment',
+  // The teacher card (spec 0013).
+  'teacher_competence',
+  'teacher_health',
+  'teacher_profile',
   // Invite links before members (spec 0008's purge order).
   'member_invite',
 ] as const

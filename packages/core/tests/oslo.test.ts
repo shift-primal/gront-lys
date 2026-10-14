@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, osloDay, osloWhen } from '../src/oslo.ts'
+import { addDays, addMonths, osloDay, osloWhen } from '../src/oslo.ts'
 
 describe('osloWhen (spec 0007)', () => {
   const now = new Date('2026-10-03T10:00:00Z')
@@ -34,5 +34,15 @@ describe('osloWhen (spec 0007)', () => {
     expect(addDays('2026-10-25', -1)).toBe('2026-10-24')
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
     expect(osloDay(new Date('2026-10-25T23:30:00Z'))).toBe('2026-10-26')
+  })
+})
+
+describe('addMonths (spec 0013, AC-7)', () => {
+  it('moves by calendar months and clamps to the month end', () => {
+    expect(addMonths('2026-10-14', 6)).toBe('2027-04-14')
+    expect(addMonths('2026-08-31', 6)).toBe('2027-02-28')
+    expect(addMonths('2027-08-31', 6)).toBe('2028-02-29')
+    expect(addMonths('2026-01-31', -2)).toBe('2025-11-30')
+    expect(addMonths('2024-02-29', 240)).toBe('2044-02-29')
   })
 })

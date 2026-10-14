@@ -156,6 +156,26 @@ export {
   setClassTeaDate,
 } from './school-info.ts'
 export {
+  addTeacherCompetence,
+  type CardTarget,
+  type CardWriteError,
+  type CompetenceError,
+  type CompetenceRow,
+  competenceMemberId,
+  findCardMember,
+  listTeachers,
+  readTeacherCard,
+  removeTeacherCompetence,
+  saveTeacherCompetence,
+  saveTeacherContact,
+  saveTeacherEmployment,
+  saveTeacherHealth,
+  saveTeacherTeaching,
+  type TeacherCard,
+  type TeacherRow,
+  teacherPageSize,
+} from './teachers.ts'
+export {
   accessActor,
   listMySchools,
   type MySchool,

@@ -57,3 +57,19 @@ export function osloWhen(at: Date, now: Date): OsloWhen {
     day,
   }
 }
+
+// A YYYY-MM-DD date moved by whole calendar months. A day past the target month's end is clamped
+// to its last day, so 31 August plus 6 months is 28 (or 29) February (spec 0013, AC-7).
+export function addMonths(day: string, months: number): string {
+  const [year, month, date] = day.split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ]
+  const first = new Date(Date.UTC(year, month - 1 + months, 1))
+  const last = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate()
+  first.setUTCDate(Math.min(date, last))
+  return first.toISOString().slice(0, 10)
+}

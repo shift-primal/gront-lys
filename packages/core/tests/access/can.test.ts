@@ -93,6 +93,14 @@ describe('school actions (AC-2)', () => {
     expect(can(office, { ...own, targetMemberId: officeId }).ok).toBe(false)
   })
 
+  it('lets a teacher or deputy edit their own contact only (spec 0013)', () => {
+    const own = { kind: 'school', key: 'teacher.editOwnContact' } as const
+    expect(can(teacher, { ...own, targetMemberId: teacherId }).ok).toBe(true)
+    expect(can(teacher, { ...own, targetMemberId: otherId }).ok).toBe(false)
+    expect(can(office, { ...own, targetMemberId: officeId }).ok).toBe(false)
+    expect(can(leader, { ...own, targetMemberId: teacherId }).ok).toBe(false)
+  })
+
   it('lets anyone view their own health certificate', () => {
     const health = { kind: 'school', key: 'teacher.viewHealth' } as const
     expect(can(office, { ...health, targetMemberId: officeId }).ok).toBe(true)
