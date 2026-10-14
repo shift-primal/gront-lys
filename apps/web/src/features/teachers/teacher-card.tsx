@@ -1,0 +1,93 @@
+import { m } from '@gront-lys/i18n/messages'
+import { Badge } from '@gront-lys/ui/badge'
+import { Card } from '@gront-lys/ui/card'
+import { DescriptionList } from '@gront-lys/ui/description-list'
+import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { PageHeader } from '@gront-lys/ui/page-header'
+import { Link } from '@tanstack/react-router'
+import { roleWord } from '#/features/people/words'
+import type { TeacherCardView } from './actions'
+import {
+  ContactSection,
+  EmploymentSection,
+  HealthSection,
+  TeachingSection,
+} from './card-sections'
+import { CompetenceSection } from './competences'
+import { HealthDate } from './health-date'
+import { periodText, statusWord } from './words'
+
+// /s/<slug>/laerere/<memberId> and /s/<slug>/mitt-laererkort (spec 0013, AC-4, AC-5): who the
+// person is, then one section at a time. The health date shows only to the leader and the
+// person (AC-7).
+export function TeacherCardPage({
+  schoolSlug,
+  card,
+}: {
+  readonly schoolSlug: string
+  readonly card: TeacherCardView
+}) {
+  const status = statusWord(card.status)
+  return (
+    <div className="flex flex-col gap-6">
+      {card.canList ? (
+        <Link
+          to="/s/$schoolSlug/laerere"
+          params={{ schoolSlug }}
+          className="self-start text-text underline underline-offset-2 visited:text-text"
+        >
+          {m.teachers_card_back()}
+        </Link>
+      ) : null}
+      <PageHeader title={card.name} lead={roleWord(card.role)} />
+      {card.deactivated ? (
+        <InlineStatus tone="info">{m.teachers_card_deactivated()}</InlineStatus>
+      ) : null}
+      {card.reactivated ? (
+        <InlineStatus tone="warning">
+          {m.teachers_card_reactivated()}
+        </InlineStatus>
+      ) : null}
+      <Card className="flex flex-col gap-4">
+        <DescriptionList
+          items={[
+            {
+              term: m.teachers_field_email(),
+              detail: card.email ?? m.teachers_no_email(),
+            },
+            {
+              term: m.teachers_field_mobile(),
+              detail: card.profile.mobile ?? m.teachers_not_filled(),
+            },
+            {
+              term: m.teachers_field_status(),
+              detail: <Badge tone={status.tone}>{status.text}</Badge>,
+            },
+            {
+              term: m.teachers_field_period(),
+              detail: periodText(
+                card.profile.employedFrom,
+                card.profile.employedTo,
+              ),
+            },
+            ...(card.showHealth
+              ? [
+                  {
+                    term: m.teachers_field_health(),
+                    detail: <HealthDate card={card} />,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </Card>
+      <ContactSection schoolSlug={schoolSlug} card={card} />
+      <EmploymentSection schoolSlug={schoolSlug} card={card} />
+      {card.showHealth ? (
+        <HealthSection schoolSlug={schoolSlug} card={card} />
+      ) : null}
+      <TeachingSection schoolSlug={schoolSlug} card={card} />
+      <CompetenceSection schoolSlug={schoolSlug} card={card} />
+    </div>
+  )
+}

@@ -28,6 +28,7 @@ export {
   latestCardDay,
   noProfile,
   profileChanges,
+  type RemoveCompetenceForm,
   removeCompetenceForm,
   type SaveCompetenceForm,
   saveCompetenceForm,

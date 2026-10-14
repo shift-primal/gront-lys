@@ -29,8 +29,11 @@ import { Route as ApiEmailEventsRouteImport } from './routes/api/email/events'
 import { Route as SSchoolSlugIndexRouteImport } from './routes/s/$schoolSlug/index'
 import { Route as SSchoolSlugInnboksRouteImport } from './routes/s/$schoolSlug/innboks'
 import { Route as SSchoolSlugMeldAvvikRouteImport } from './routes/s/$schoolSlug/meld-avvik'
+import { Route as SSchoolSlugMittLaererkortRouteImport } from './routes/s/$schoolSlug/mitt-laererkort'
 import { Route as SSchoolSlugPersonerRouteImport } from './routes/s/$schoolSlug/personer'
 import { Route as SSchoolSlugSkoleRouteImport } from './routes/s/$schoolSlug/skole'
+import { Route as SSchoolSlugLaerereIndexRouteImport } from './routes/s/$schoolSlug/laerere/index'
+import { Route as SSchoolSlugLaerereMemberIdRouteImport } from './routes/s/$schoolSlug/laerere/$memberId'
 import { Route as SSchoolSlugSakReferenceRouteImport } from './routes/s/$schoolSlug/sak/$reference'
 
 const IndexRoute = IndexRouteImport.update({
@@ -133,6 +136,12 @@ const SSchoolSlugMeldAvvikRoute = SSchoolSlugMeldAvvikRouteImport.update({
   path: '/meld-avvik',
   getParentRoute: () => SSchoolSlugRouteRoute,
 } as any)
+const SSchoolSlugMittLaererkortRoute =
+  SSchoolSlugMittLaererkortRouteImport.update({
+    id: '/mitt-laererkort',
+    path: '/mitt-laererkort',
+    getParentRoute: () => SSchoolSlugRouteRoute,
+  } as any)
 const SSchoolSlugPersonerRoute = SSchoolSlugPersonerRouteImport.update({
   id: '/personer',
   path: '/personer',
@@ -143,6 +152,17 @@ const SSchoolSlugSkoleRoute = SSchoolSlugSkoleRouteImport.update({
   path: '/skole',
   getParentRoute: () => SSchoolSlugRouteRoute,
 } as any)
+const SSchoolSlugLaerereIndexRoute = SSchoolSlugLaerereIndexRouteImport.update({
+  id: '/laerere/',
+  path: '/laerere/',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
+const SSchoolSlugLaerereMemberIdRoute =
+  SSchoolSlugLaerereMemberIdRouteImport.update({
+    id: '/laerere/$memberId',
+    path: '/laerere/$memberId',
+    getParentRoute: () => SSchoolSlugRouteRoute,
+  } as any)
 const SSchoolSlugSakReferenceRoute = SSchoolSlugSakReferenceRouteImport.update({
   id: '/sak/$reference',
   path: '/sak/$reference',
@@ -169,10 +189,13 @@ export interface FileRoutesByFullPath {
   '/api/email/events': typeof ApiEmailEventsRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
+  '/s/$schoolSlug/mitt-laererkort': typeof SSchoolSlugMittLaererkortRoute
   '/s/$schoolSlug/personer': typeof SSchoolSlugPersonerRoute
   '/s/$schoolSlug/skole': typeof SSchoolSlugSkoleRoute
   '/s/$schoolSlug/': typeof SSchoolSlugIndexRoute
+  '/s/$schoolSlug/laerere/$memberId': typeof SSchoolSlugLaerereMemberIdRoute
   '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
+  '/s/$schoolSlug/laerere/': typeof SSchoolSlugLaerereIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -192,10 +215,13 @@ export interface FileRoutesByTo {
   '/api/email/events': typeof ApiEmailEventsRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
+  '/s/$schoolSlug/mitt-laererkort': typeof SSchoolSlugMittLaererkortRoute
   '/s/$schoolSlug/personer': typeof SSchoolSlugPersonerRoute
   '/s/$schoolSlug/skole': typeof SSchoolSlugSkoleRoute
   '/s/$schoolSlug': typeof SSchoolSlugIndexRoute
+  '/s/$schoolSlug/laerere/$memberId': typeof SSchoolSlugLaerereMemberIdRoute
   '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
+  '/s/$schoolSlug/laerere': typeof SSchoolSlugLaerereIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -218,10 +244,13 @@ export interface FileRoutesById {
   '/api/email/events': typeof ApiEmailEventsRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
+  '/s/$schoolSlug/mitt-laererkort': typeof SSchoolSlugMittLaererkortRoute
   '/s/$schoolSlug/personer': typeof SSchoolSlugPersonerRoute
   '/s/$schoolSlug/skole': typeof SSchoolSlugSkoleRoute
   '/s/$schoolSlug/': typeof SSchoolSlugIndexRoute
+  '/s/$schoolSlug/laerere/$memberId': typeof SSchoolSlugLaerereMemberIdRoute
   '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
+  '/s/$schoolSlug/laerere/': typeof SSchoolSlugLaerereIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -245,10 +274,13 @@ export interface FileRouteTypes {
     | '/api/email/events'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/meld-avvik'
+    | '/s/$schoolSlug/mitt-laererkort'
     | '/s/$schoolSlug/personer'
     | '/s/$schoolSlug/skole'
     | '/s/$schoolSlug/'
+    | '/s/$schoolSlug/laerere/$memberId'
     | '/s/$schoolSlug/sak/$reference'
+    | '/s/$schoolSlug/laerere/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -268,10 +300,13 @@ export interface FileRouteTypes {
     | '/api/email/events'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/meld-avvik'
+    | '/s/$schoolSlug/mitt-laererkort'
     | '/s/$schoolSlug/personer'
     | '/s/$schoolSlug/skole'
     | '/s/$schoolSlug'
+    | '/s/$schoolSlug/laerere/$memberId'
     | '/s/$schoolSlug/sak/$reference'
+    | '/s/$schoolSlug/laerere'
   id:
     | '__root__'
     | '/'
@@ -293,10 +328,13 @@ export interface FileRouteTypes {
     | '/api/email/events'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/meld-avvik'
+    | '/s/$schoolSlug/mitt-laererkort'
     | '/s/$schoolSlug/personer'
     | '/s/$schoolSlug/skole'
     | '/s/$schoolSlug/'
+    | '/s/$schoolSlug/laerere/$memberId'
     | '/s/$schoolSlug/sak/$reference'
+    | '/s/$schoolSlug/laerere/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -458,6 +496,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSchoolSlugMeldAvvikRouteImport
       parentRoute: typeof SSchoolSlugRouteRoute
     }
+    '/s/$schoolSlug/mitt-laererkort': {
+      id: '/s/$schoolSlug/mitt-laererkort'
+      path: '/mitt-laererkort'
+      fullPath: '/s/$schoolSlug/mitt-laererkort'
+      preLoaderRoute: typeof SSchoolSlugMittLaererkortRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
     '/s/$schoolSlug/personer': {
       id: '/s/$schoolSlug/personer'
       path: '/personer'
@@ -470,6 +515,20 @@ declare module '@tanstack/react-router' {
       path: '/skole'
       fullPath: '/s/$schoolSlug/skole'
       preLoaderRoute: typeof SSchoolSlugSkoleRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/laerere/': {
+      id: '/s/$schoolSlug/laerere/'
+      path: '/laerere'
+      fullPath: '/s/$schoolSlug/laerere/'
+      preLoaderRoute: typeof SSchoolSlugLaerereIndexRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/laerere/$memberId': {
+      id: '/s/$schoolSlug/laerere/$memberId'
+      path: '/laerere/$memberId'
+      fullPath: '/s/$schoolSlug/laerere/$memberId'
+      preLoaderRoute: typeof SSchoolSlugLaerereMemberIdRouteImport
       parentRoute: typeof SSchoolSlugRouteRoute
     }
     '/s/$schoolSlug/sak/$reference': {
@@ -501,19 +560,25 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 interface SSchoolSlugRouteRouteChildren {
   SSchoolSlugInnboksRoute: typeof SSchoolSlugInnboksRoute
   SSchoolSlugMeldAvvikRoute: typeof SSchoolSlugMeldAvvikRoute
+  SSchoolSlugMittLaererkortRoute: typeof SSchoolSlugMittLaererkortRoute
   SSchoolSlugPersonerRoute: typeof SSchoolSlugPersonerRoute
   SSchoolSlugSkoleRoute: typeof SSchoolSlugSkoleRoute
   SSchoolSlugIndexRoute: typeof SSchoolSlugIndexRoute
+  SSchoolSlugLaerereMemberIdRoute: typeof SSchoolSlugLaerereMemberIdRoute
   SSchoolSlugSakReferenceRoute: typeof SSchoolSlugSakReferenceRoute
+  SSchoolSlugLaerereIndexRoute: typeof SSchoolSlugLaerereIndexRoute
 }
 
 const SSchoolSlugRouteRouteChildren: SSchoolSlugRouteRouteChildren = {
   SSchoolSlugInnboksRoute: SSchoolSlugInnboksRoute,
   SSchoolSlugMeldAvvikRoute: SSchoolSlugMeldAvvikRoute,
+  SSchoolSlugMittLaererkortRoute: SSchoolSlugMittLaererkortRoute,
   SSchoolSlugPersonerRoute: SSchoolSlugPersonerRoute,
   SSchoolSlugSkoleRoute: SSchoolSlugSkoleRoute,
   SSchoolSlugIndexRoute: SSchoolSlugIndexRoute,
+  SSchoolSlugLaerereMemberIdRoute: SSchoolSlugLaerereMemberIdRoute,
   SSchoolSlugSakReferenceRoute: SSchoolSlugSakReferenceRoute,
+  SSchoolSlugLaerereIndexRoute: SSchoolSlugLaerereIndexRoute,
 }
 
 const SSchoolSlugRouteRouteWithChildren =

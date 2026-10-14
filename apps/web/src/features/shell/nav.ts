@@ -1,6 +1,13 @@
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
-import { Inbox, Plus, School, Users } from '@gront-lys/ui/icons'
+import {
+  GraduationCap,
+  IdCard,
+  Inbox,
+  Plus,
+  School,
+  Users,
+} from '@gront-lys/ui/icons'
 
 const everyone: readonly MemberRole[] = [
   'faglig_leder',
@@ -9,6 +16,7 @@ const everyone: readonly MemberRole[] = [
   'office',
 ]
 const leaderOnly: readonly MemberRole[] = ['faglig_leder']
+const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 
 // The one navigation list, in the order of the design. It holds only routes that exist, so no item leads to a dead
 // page, and never /styleguide (spec 0005, AC-4). A new page adds its entry here in the same change, with the roles
@@ -44,6 +52,22 @@ export const navItems = [
     label: () => m.nav_school(),
     icon: School,
     roles: leaderOnly,
+    counts: undefined,
+  },
+  {
+    // The faglig leder's teacher list (spec 0013, AC-1).
+    to: '/s/$schoolSlug/laerere',
+    label: () => m.nav_teachers(),
+    icon: GraduationCap,
+    roles: leaderOnly,
+    counts: undefined,
+  },
+  {
+    // A teacher's or deputy's own card (spec 0013, AC-1).
+    to: '/s/$schoolSlug/mitt-laererkort',
+    label: () => m.nav_my_card(),
+    icon: IdCard,
+    roles: ownCard,
     counts: undefined,
   },
   {

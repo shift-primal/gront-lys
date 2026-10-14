@@ -85,12 +85,21 @@ export function e2eData() {
       readonly schoolId: string
       readonly userId: string
       readonly role?: Role
-    }): Promise<void> {
-      await pool.query(
+      readonly givenName?: string
+      readonly familyName?: string
+    }): Promise<string> {
+      const row = await one<{ id: string }>(
         `insert into member (school_id, user_id, given_name, family_name, role, status)
-         values ($1, $2, 'E2E', 'Testesen', $3, 'active')`,
-        [input.schoolId, input.userId, input.role ?? 'faglig_leder'],
+         values ($1, $2, $3, $4, $5, 'active') returning id`,
+        [
+          input.schoolId,
+          input.userId,
+          input.givenName ?? 'E2E',
+          input.familyName ?? 'Testesen',
+          input.role ?? 'faglig_leder',
+        ],
       )
+      return row.id
     },
 
     // A school or account the app made during the test, removed with the rest.

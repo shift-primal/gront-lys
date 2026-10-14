@@ -63,19 +63,25 @@ describe('navItems', () => {
   // Spec 0007, AC-8: Innboks and Meld avvik for every role, until Oversikt arrives with #29.
   // Spec 0010, AC-2: Personer, beside Innboks, for the faglig leder only.
   // Spec 0011, AC-1: Skolen after it, for the faglig leder only.
-  it('shows Innboks and Meld avvik to every role, and Personer and Skolen to the faglig leder', () => {
+  it('shows Innboks and Meld avvik to every role, Personer, Skolen and Lærere to the faglig leder, and Mitt lærerkort to teachers and deputies', () => {
     expect(navFor('faglig_leder').map((item) => item.label())).toEqual([
       'Innboks',
       'Personer',
       'Skolen',
+      'Lærere',
       'Meld avvik',
     ])
-    for (const role of ['deputy_lead', 'teacher', 'office'] as const) {
+    for (const role of ['deputy_lead', 'teacher'] as const) {
       expect(navFor(role).map((item) => item.label())).toEqual([
         'Innboks',
+        'Mitt lærerkort',
         'Meld avvik',
       ])
     }
+    expect(navFor('office').map((item) => item.label())).toEqual([
+      'Innboks',
+      'Meld avvik',
+    ])
   })
 
   // Spec 0007, AC-7: only Innboks carries the count, and its words count right.

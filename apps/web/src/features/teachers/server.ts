@@ -1,0 +1,131 @@
+import {
+  addCompetenceForm,
+  removeCompetenceForm,
+  saveCompetenceForm,
+  teacherContactForm,
+  teacherEmploymentForm,
+  teacherHealthForm,
+  teacherListStatusSchema,
+  teacherTeachingForm,
+} from '@gront-lys/core/people'
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { schoolHandler, schoolInput } from '#/features/access/school-fn'
+import {
+  addTeacherCompetenceAction,
+  getMyTeacherCardAction,
+  getTeacherCardAction,
+  listTeachersAction,
+  removeTeacherCompetenceAction,
+  saveTeacherCompetenceAction,
+  saveTeacherContactAction,
+  saveTeacherEmploymentAction,
+  saveTeacherHealthAction,
+  saveTeacherTeachingAction,
+} from './actions'
+
+// The teacher list and card's server functions (spec 0013). The list and every write but the
+// contact are the active faglig leder's; a card opens for the leader and for its own teacher or
+// deputy. Everyone else gets `not_found`, as if the page did not exist (AC-1). A closed school
+// answers `read_only` to every write, from `can`.
+
+const hide = { hideForbidden: true } as const
+
+export const listTeachers = createServerFn({ method: 'GET' })
+  .validator(
+    schoolInput(
+      z.object({
+        q: z.string().trim().max(100).optional(),
+        status: teacherListStatusSchema,
+        page: z.int().min(1),
+      }),
+    ),
+  )
+  .handler(
+    schoolHandler('teacher.list', (ctx) => listTeachersAction(ctx), hide),
+  )
+
+export const getTeacherCard = createServerFn({ method: 'GET' })
+  .validator(schoolInput(z.object({ memberId: z.uuid() })))
+  .handler(
+    schoolHandler('teacher.viewCard', (ctx) => getTeacherCardAction(ctx), {
+      ...hide,
+      target: (data) => data.memberId,
+    }),
+  )
+
+// "Mitt lærerkort": the own card, whose id the server knows. Every member may ask; office gets
+// `not_found`.
+export const getMyTeacherCard = createServerFn({ method: 'GET' })
+  .validator(schoolInput(z.object({})))
+  .handler(
+    schoolHandler('school.open', (ctx) => getMyTeacherCardAction(ctx), hide),
+  )
+
+// The card's gate first (leader or own card), then the write key inside the action.
+export const saveTeacherContact = createServerFn({ method: 'POST' })
+  .validator(schoolInput(teacherContactForm))
+  .handler(
+    schoolHandler('teacher.viewCard', (ctx) => saveTeacherContactAction(ctx), {
+      ...hide,
+      target: (data) => data.memberId,
+    }),
+  )
+
+export const saveTeacherEmployment = createServerFn({ method: 'POST' })
+  .validator(schoolInput(teacherEmploymentForm))
+  .handler(
+    schoolHandler(
+      'teacher.editCard',
+      (ctx) => saveTeacherEmploymentAction(ctx),
+      { ...hide, target: (data) => data.memberId },
+    ),
+  )
+
+export const saveTeacherHealth = createServerFn({ method: 'POST' })
+  .validator(schoolInput(teacherHealthForm))
+  .handler(
+    schoolHandler('teacher.editCard', (ctx) => saveTeacherHealthAction(ctx), {
+      ...hide,
+      target: (data) => data.memberId,
+    }),
+  )
+
+export const saveTeacherTeaching = createServerFn({ method: 'POST' })
+  .validator(schoolInput(teacherTeachingForm))
+  .handler(
+    schoolHandler('teacher.editCard', (ctx) => saveTeacherTeachingAction(ctx), {
+      ...hide,
+      target: (data) => data.memberId,
+    }),
+  )
+
+export const addTeacherCompetence = createServerFn({ method: 'POST' })
+  .validator(schoolInput(addCompetenceForm))
+  .handler(
+    schoolHandler(
+      'teacher.editCard',
+      (ctx) => addTeacherCompetenceAction(ctx),
+      { ...hide, target: (data) => data.memberId },
+    ),
+  )
+
+export const saveTeacherCompetence = createServerFn({ method: 'POST' })
+  .validator(schoolInput(saveCompetenceForm))
+  .handler(
+    schoolHandler(
+      'teacher.editCard',
+      (ctx) => saveTeacherCompetenceAction(ctx),
+      hide,
+    ),
+  )
+
+export const removeTeacherCompetence = createServerFn({ method: 'POST' })
+  .validator(schoolInput(removeCompetenceForm))
+  .handler(
+    schoolHandler(
+      'teacher.editCard',
+      (ctx) => removeTeacherCompetenceAction(ctx),
+      hide,
+    ),
+  )

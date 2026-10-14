@@ -213,6 +213,7 @@ export type TeacherTeachingForm = z.infer<typeof teacherTeachingForm>
 export type TeacherCompetenceFields = z.infer<typeof teacherCompetenceFields>
 export type AddCompetenceForm = z.infer<typeof addCompetenceForm>
 export type SaveCompetenceForm = z.infer<typeof saveCompetenceForm>
+export type RemoveCompetenceForm = z.infer<typeof removeCompetenceForm>
 export type TeacherListSearch = z.infer<typeof teacherListSearch>
 
 // The `teacher_profile` values, `undefined` for null. No row reads as `noProfile` (AC-2).
