@@ -1,0 +1,97 @@
+import { competenceKinds } from '@gront-lys/core/people'
+import { describe, expect, it } from 'vitest'
+import { teachingMarkers } from '../../../src/features/teachers/teacher-list.tsx'
+import {
+  healthWord,
+  kindWord,
+  periodText,
+  refusalText,
+  statusWord,
+  teacherFieldError,
+} from '../../../src/features/teachers/words.ts'
+
+// Spec 0013: the words the list and card show, never a code.
+describe('teacher words', () => {
+  it('says the employment status in bokmål (AC-2)', () => {
+    expect(statusWord('active').text).toBe('Aktiv')
+    expect(statusWord('substitute').text).toBe('Vikar')
+    expect(statusWord('left').text).toBe('Sluttet')
+  })
+
+  it('says Utløpt or Utløper snart beside a health date (AC-7)', () => {
+    expect(healthWord('expired')?.text).toBe('Utløpt')
+    expect(healthWord('expiring')?.text).toBe('Utløper snart')
+    expect(healthWord(undefined)).toBeUndefined()
+  })
+
+  it('words the employment period, or Ikke registrert (AC-4)', () => {
+    expect(periodText('2020-08-01', undefined)).toBe('Fra 1. august 2020')
+    expect(periodText('2020-08-01', '2026-10-14')).toBe(
+      'Fra 1. august 2020 til 14. oktober 2026',
+    )
+    expect(periodText(undefined, undefined)).toBe('Ikke registrert')
+  })
+
+  it('has a word for every competence kind (AC-11)', () => {
+    for (const kind of competenceKinds) {
+      expect(kindWord(kind)).not.toMatch(/_/)
+    }
+    expect(kindWord('first_aid_instructor')).toBe(
+      'Instruktørgodkjenning i førstehjelp (Norsk Førstehjelpsråd)',
+    )
+  })
+
+  it('turns the refusals into the spec words', () => {
+    expect(refusalText('stale')).toBe(
+      'Noen andre har endret lærerkortet mens du skrev. Last inn siden på nytt.',
+    )
+    expect(refusalText('read_only')).toBe(
+      'Skolen er avsluttet. Ingenting kan endres.',
+    )
+    expect(refusalText('deputy_areas_open')).toBe(
+      'Avslutt ansvarsområdene først',
+    )
+    expect(refusalText('not_allowed')).toBe('Dette kan du ikke gjøre her.')
+  })
+
+  it('maps field issues to their words (AC-6, AC-8, AC-17)', () => {
+    expect(
+      teacherFieldError('employedTo', [
+        { code: 'custom', message: 'end_required' },
+      ]),
+    ).toBe('Fyll ut når personen sluttet')
+    expect(
+      teacherFieldError('employedTo', [
+        { code: 'custom', message: 'end_before_start' },
+      ]),
+    ).toBe('Sluttdatoen kan ikke være før startdatoen')
+    expect(teacherFieldError('mobile', [{ code: 'invalid_format' }])).toBe(
+      'Ugyldig telefonnummer',
+    )
+    expect(teacherFieldError('validFrom', [{ code: 'custom' }])).toBe(
+      'Ugyldig dato',
+    )
+    expect(teacherFieldError('mobile', [])).toBeUndefined()
+  })
+
+  it('marks the teaching switches that are on, and a missing first aid approval (AC-2, AC-10)', () => {
+    const none = {
+      tgk: false,
+      tim: false,
+      firstAid: false,
+      firstAidMissing: false,
+    }
+    expect(teachingMarkers(none)).toEqual([])
+    expect(
+      teachingMarkers({
+        tgk: true,
+        tim: true,
+        firstAid: true,
+        firstAidMissing: true,
+      }).map((marker) => marker.text),
+    ).toEqual(['TGK', 'TIM', 'Førstehjelp (mangler godkjenning)'])
+    expect(
+      teachingMarkers({ ...none, firstAid: true }).map((marker) => marker.text),
+    ).toEqual(['Førstehjelp'])
+  })
+})

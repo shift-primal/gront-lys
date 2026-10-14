@@ -21,7 +21,6 @@ import {
   teacherContactForm,
   teacherEmploymentForm,
   teacherHealthForm,
-  teacherListSearch,
 } from '../../src/people/teacher.ts'
 
 const today = '2026-10-14'
@@ -221,16 +220,6 @@ describe('the section forms (AC-6, AC-8, AC-13)', () => {
     expect(teacherHealthForm.parse({ memberId, version: 1 })).toEqual({
       memberId,
       version: 1,
-    })
-  })
-
-  it('falls back to the defaults for odd search params (AC-3)', () => {
-    expect(
-      teacherListSearch.parse({ q: '  ola ', status: 'nope', page: 0 }),
-    ).toEqual({
-      q: 'ola',
-      status: undefined,
-      page: undefined,
     })
   })
 })

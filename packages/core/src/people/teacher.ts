@@ -198,13 +198,6 @@ export const saveCompetenceForm = z
   .superRefine(competenceIsWhole)
 export const removeCompetenceForm = z.object({ id: z.uuid(), version })
 
-// The list's search params (AC-3): the URL holds them, so anything odd falls back to the default.
-export const teacherListSearch = z.object({
-  q: z.string().trim().max(100).optional().catch(undefined),
-  status: teacherListStatusSchema.optional().catch(undefined),
-  page: z.int().min(1).optional().catch(undefined),
-})
-
 export type TeacherContactForm = z.infer<typeof teacherContactForm>
 export type TeacherEmploymentFields = z.infer<typeof teacherEmploymentFields>
 export type TeacherEmploymentForm = z.infer<typeof teacherEmploymentForm>
@@ -214,7 +207,6 @@ export type TeacherCompetenceFields = z.infer<typeof teacherCompetenceFields>
 export type AddCompetenceForm = z.infer<typeof addCompetenceForm>
 export type SaveCompetenceForm = z.infer<typeof saveCompetenceForm>
 export type RemoveCompetenceForm = z.infer<typeof removeCompetenceForm>
-export type TeacherListSearch = z.infer<typeof teacherListSearch>
 
 // The `teacher_profile` values, `undefined` for null. No row reads as `noProfile` (AC-2).
 export type TeacherProfile = {
