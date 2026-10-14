@@ -9,7 +9,7 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 ## 0. What you need
 
 - The Neon project (Frankfurt) with its default branch `prod`.
-- A Bitwarden account with Secrets Manager. Grønt Lys's secrets live in their own account, kept apart from your other work. Note which region that account lives in (bitwarden.com or bitwarden.eu): the plugin talks to bitwarden.com unless told otherwise, see step 2.
+- A Bitwarden account with Secrets Manager. Note which region it lives in (bitwarden.com or bitwarden.eu): the plugin talks to bitwarden.com unless told otherwise, see step 2.
 - A Railway account with two factor sign in on. Anyone who can open a Railway environment can read its `BWS_ACCESS_TOKEN`, and with it every secret of that environment, so keep the team to yourself.
 - The Railway CLI on your machine (`railway login`), only for `railway ssh` in step 7.
 
