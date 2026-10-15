@@ -1,7 +1,7 @@
 # 0001. Stack and architecture for Faglig leder
 
 **Date**: 2026-09-25
-**Status**: Accepted
+**Status**: Accepted (hosting, CI, environments and secrets replaced by [spec 0012](../0012-local-dev-railway-environments/index.md))
 
 ## Summary
 
@@ -48,10 +48,10 @@ Scope boundaries: the data model and tenancy (spec for scope feature #3), the pe
 | Error monitoring | Sentry, EU data region, free tier, in web (browser and server) and worker; Sentry Crons and an uptime check | Catches errors in all three places; keeps watching when the VPS itself is down | scaffold (DSN optional locally) |
 | Logging | `pino` JSON logs to stdout, collected by Coolify | Structured, cheap, no extra service | scaffold |
 | Usage stats | Umami, self hosted on Coolify with its own Postgres container | Cookieless, so no banner; stats never touch the customer database | #36 |
-| Hosting | Coolify (self hosted on the same VPS) on one Hetzner VPS in Nuremberg or Falkenstein, about 4 vCPU and 8 GB RAM | A few milliseconds from Neon Frankfurt; one bill; Coolify handles TLS, env vars and deploys | scaffold |
-| Code and CI | GitHub, GitHub Actions; images pushed to GHCR (GitHub's container registry) | Production runs the exact image CI tested; builds do not load the live server | scaffold |
-| Environments | Local (your own Neon branch), a preview per pull request (its own Neon branch from a fake data base branch), production | Every change meets a real database before production, without real personal data outside production | scaffold (local, prod); previews after #2 |
-| Secrets | Bitwarden Secrets Manager is the one home for every secret: Varlock reads it locally (a committed `.env.schema` names every variable and fetches the secret ones when a command starts), and scripts push copies into Coolify env vars (production, and previews once they exist) and GitHub Actions secrets (CI); validated by a Zod schema at startup | No secret sits in a plain file on your disk, no master password prompt blocks hooks or scripts, and the schema documents every variable in one place; a missing variable still stops the process at boot, not at first use | scaffold; Varlock during #3; Secrets Manager on 2026-09-30 |
+| Hosting | **Replaced by [spec 0012](../0012-local-dev-railway-environments/index.md).** Coolify (self hosted on the same VPS) on one Hetzner VPS in Nuremberg or Falkenstein, about 4 vCPU and 8 GB RAM | A few milliseconds from Neon Frankfurt; one bill; Coolify handles TLS, env vars and deploys | scaffold |
+| Code and CI | **Replaced by [spec 0012](../0012-local-dev-railway-environments/index.md).** GitHub, GitHub Actions; images pushed to GHCR (GitHub's container registry) | Production runs the exact image CI tested; builds do not load the live server | scaffold |
+| Environments | **Replaced by [spec 0012](../0012-local-dev-railway-environments/index.md).** Local (your own Neon branch), a preview per pull request (its own Neon branch from a fake data base branch), production | Every change meets a real database before production, without real personal data outside production | scaffold (local, prod); previews after #2 |
+| Secrets | **Replaced by [spec 0012](../0012-local-dev-railway-environments/index.md).** Bitwarden Secrets Manager is the one home for every secret: Varlock reads it locally (a committed `.env.schema` names every variable and fetches the secret ones when a command starts), and scripts push copies into Coolify env vars (production, and previews once they exist) and GitHub Actions secrets (CI); validated by a Zod schema at startup | No secret sits in a plain file on your disk, no master password prompt blocks hooks or scripts, and the schema documents every variable in one place; a missing variable still stops the process at boot, not at first use | scaffold; Varlock during #3; Secrets Manager on 2026-09-30 |
 | Backups | Neon point in time restore plus a nightly `pg_dump`, encrypted with `age`, stored in a separate Hetzner bucket with a 35 day Object Lock | A copy you control even if Neon itself fails; the server holds only the public key | before real school data |
 
 ## Runtime shape
@@ -118,11 +118,11 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 
 **Migrations and deploys**:
 - `drizzle-kit generate` writes SQL migration files that are committed and reviewed.
-- Deploy order in the GitHub Actions workflow on `main`: build and push the web and worker images to GHCR, run migrations against `DATABASE_URL_UNPOOLED`, then call Coolify's deploy webhook for both apps.
-- Each step fails fast: if the image build or the migration exits with an error, the workflow stops and neither Coolify webhook is called.
+- **Replaced by [spec 0012](../0012-local-dev-railway-environments/index.md).** Deploy order in the GitHub Actions workflow on `main`: build and push the web and worker images to GHCR, run migrations against `DATABASE_URL_UNPOOLED`, then call Coolify's deploy webhook for both apps.
+- **Replaced by [spec 0012](../0012-local-dev-railway-environments/index.md).** Each step fails fast: if the image build or the migration exits with an error, the workflow stops and neither Coolify webhook is called.
 - Migrations must be backward compatible with the previous release (expand, then contract in a later release), because the old containers keep serving for a few seconds after the migration.
-- Previews use Coolify's pull request previews, built on the VPS from the branch, against a Neon branch created by a GitHub Action from a `preview-base` branch that holds schema plus fake data only. At most two previews run at once. A second workflow deletes the PR's Neon branch when the PR is closed or merged.
-- Coolify memory limits: web 1 GB, worker 2 GB (Chromium), each preview 768 MB.
+- **Replaced by [spec 0012](../0012-local-dev-railway-environments/index.md).** Previews use Coolify's pull request previews, built on the VPS from the branch, against a Neon branch created by a GitHub Action from a `preview-base` branch that holds schema plus fake data only. At most two previews run at once. A second workflow deletes the PR's Neon branch when the PR is closed or merged.
+- **Replaced by [spec 0012](../0012-local-dev-railway-environments/index.md).** Coolify memory limits: web 1 GB, worker 2 GB (Chromium), each preview 768 MB.
 
 **Security baseline**:
 - Sessions: Better Auth database sessions, cookies `httpOnly`, `Secure`, `SameSite=Lax`. Better Auth's built in rate limiter uses database storage.
@@ -137,7 +137,7 @@ What `/develop` builds against. Each item is a rule the scaffold and later featu
 
 **Domains** (names to be picked, see Follow-up): the landing, privacy and terms pages and the app are served by the same `apps/web` (public routes are server rendered for SEO; everything else sits behind sign in). Umami gets its own subdomain.
 
-**Secrets** (Varlock + Bitwarden Secrets Manager, setup in [the runbook](../../runbooks/secrets-manager.md)):
+**Secrets** (Varlock + Bitwarden Secrets Manager, setup in [the runbook](../../runbooks/secrets-manager.md)). **Replaced by [spec 0012](../0012-local-dev-railway-environments/index.md).** The layout, the keyring token, the copies in CI and Coolify, and `db:rotate` below are history:
 - Layout: one Secrets Manager project, `gront-lys`, read and written by one machine account (a non human login with its own access token), also `gront-lys`. Each key is the env var name with the environment as a prefix: `DEV_`, `TEST_` or `PROD_` (so `DEV_DATABASE_URL` becomes `DATABASE_URL` locally). Deploy keys (`COOLIFY_TOKEN`, `COOLIFY_WEBHOOK_WEB`, `COOLIFY_WEBHOOK_WORKER`, `COOLIFY_CLI_TOKEN`) carry no prefix.
 - One time setup per machine: install the `bws` CLI and store the machine account's access token in the login keyring under `service bws account gront-lys`. Nothing else asks for a password, so Git hooks, editor test runners and scripts run without a prompt.
 - The committed `.env.schema` lists every variable. It loads `@varlock/bitwarden-plugin` with the token from `secret-tool lookup service bws account gront-lys`, and each secret value is `bitwarden("<secret id>")` with its key in a comment above it (the plugin looks secrets up by id only). No `.env` or `.env.example` files.

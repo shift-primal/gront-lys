@@ -10,8 +10,9 @@ export type SetPasswordError =
   | 'too_long'
   | 'breached'
 
-// `pnpm auth:set-password <email>` (spec 0006, AC-9): the AC-8 rules, then a new credential,
-// every session ended and `password_set` recorded. An unknown email changes nothing.
+// Sets a password the way spec 0006, AC-9 describes: the AC-8 rules, then a new credential,
+// every session ended and `password_set` recorded. An unknown email changes nothing. Its
+// command, `auth:set-password`, was removed by spec 0012 (AC-18); nothing calls this yet.
 export async function setPassword(
   deps: {
     readonly db: Db

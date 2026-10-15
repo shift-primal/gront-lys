@@ -10,7 +10,7 @@ Decided in [spec 0001](docs/specs/0001-stack-architecture/index.md); it wins ove
 - **Framework**: TanStack Start (React 19, server functions, Nitro node output), plus a separate worker process
 - **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino, shadcn style components on Base UI with Tailwind v4 (`packages/ui`), Better Auth, Graphile Worker, TanStack Form, Mailjet (`node-mailjet`) with React Email templates ([spec 0009](docs/specs/0009-transactional-email/index.md)). Later: TanStack Query
 - **Package manager**: pnpm 12 workspaces (no task runner; root scripts use `--filter`)
-- **Hosting**: two Docker images (web, worker) on Coolify on one Hetzner VPS; GitHub Actions pushes to GHCR
+- **Hosting**: two Docker images (web, worker) on Railway (EU West), `staging` and `production` environments, on Neon Postgres, with secrets in Bitwarden Secrets Manager ([spec 0012](docs/specs/0012-local-dev-railway-environments/index.md))
 
 ## Build approach
 
@@ -20,26 +20,23 @@ Decided in [spec 0001](docs/specs/0001-stack-architecture/index.md); it wins ove
 
 ```bash
 pnpm install                     # install
+docker compose up -d             # local Postgres for dev and tests (down -v wipes it)
 pnpm dev                         # web on :3000 plus the worker (compiles i18n first)
 pnpm build                       # production build of web and worker
 pnpm typecheck                   # strict typecheck of every package
-pnpm db:generate && pnpm db:migrate   # new migration from the Drizzle schema, then apply
+pnpm db:generate && pnpm db:setup     # new migration from the Drizzle schema, then apply it and set role passwords
 pnpm lint                        # Biome check, then Oxlint for @shadcn/lint (lint:fix and format write Biome fixes)
 pnpm test                        # Vitest once (test:watch to keep it running)
 pnpm e2e                         # Playwright and axe against the dev server (Chromium)
-pnpm db:rotate test|dev|prod       # new DB role passwords, saved in Secrets Manager
-pnpm secrets:github              # push GitHub Actions secrets from Secrets Manager
-pnpm secrets:coolify             # sync prod env into both Coolify apps, redeploy
 pnpm legal:refresh               # rebuild the Lovdata law text in docs/legal/
 pnpm email:preview               # React Email preview of every template on :3002
 pnpm email:colors                # regenerate email colours from the UI tokens
-pnpm auth:set-password <email>   # set a password (--env dev|test|prod), ends its sessions
-pnpm admin:create <email>        # make a system admin, creating the account if needed (--env dev|test|prod)
+pnpm admin:create <email>        # make a system admin locally, creating the account if needed (staging and production: bin/admin-create.mjs in the container)
 ```
 
 ## Specs
 
-Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`. Ops runbooks (rebuilding the server, Coolify setup, the self hosted CI runner) live in `docs/runbooks/`.
+Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`. Ops runbooks (bootstrapping a Railway environment, secrets, database roles, the first admin, Mailjet) live in `docs/runbooks/`.
 
 ## Rules
 
@@ -47,7 +44,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives i
 - Side effects (db, email, jobs, time, randomness) stay at the edges: server functions and worker tasks. Pass `now` and ids in, don't read them inside core.
 - Errors: expected failures in core return a typed result (`{ ok: true, value } | { ok: false, error }`); only the unexpected throws. Server functions map results to user facing responses at the edge. Boot errors (bad env) throw and stop the process.
 - Every server function validates input with a Zod schema and runs the permission check before touching data: `.validator(schoolInput(…))` and `.handler(schoolHandler(…))` ([spec 0004](docs/specs/0004-permission-model/index.md)), or outside a school `.validator(accountInput(…))` and `.handler(accountHandler(…))` ([spec 0006](docs/specs/0006-sign-in-sessions/index.md)), or the admin and invite pairs of [spec 0008](docs/specs/0008-school-provisioning/index.md); a CI test enforces it. Env is validated at boot via `@gront-lys/config/env`.
-- Local env comes from Bitwarden Secrets Manager through varlock: `.env.schema` is the only env file, and root scripts wrap `varlock run --`. The machine account token lives in the login keyring (`secret-tool lookup service bws account gront-lys`); keys are prefixed `DEV_`, `TEST_`, `PROD_` ([runbook](docs/runbooks/secrets-manager.md)). CI and Coolify set env directly, so workflows call package scripts, not the wrapped root ones.
+- Env comes through varlock: `.env.schema` declares every variable, and `APP_ENV` picks `.env.development`, `.env.staging` or `.env.production`. Local dev and CI read the committed `.env.development`, which holds no secrets; root scripts wrap `varlock run --`. Staging and production read the `bitwarden()` references in their file through `BWS_ACCESS_TOKEN`, set in Railway next to `APP_ENV` and nowhere else ([runbook](docs/runbooks/bootstrap-environment.md), [secrets](docs/runbooks/secrets-manager.md)).
 - Folder by feature: group by domain (cases, people, planning, quality, evidence), not by layer.
 - Named exports only. Default exports only where a tool demands one (route files, `*.config.ts`, `server.ts`, Nitro plugins).
 - Prefer `undefined` over `null` in app code; `null` stays at the database boundary.
@@ -64,9 +61,9 @@ Chosen by /audit; `/develop tooling` installs exactly this.
 - **Lint + format**: Biome, one root `biome.json`. Match the scaffold style: single quotes, no semicolons, 2 space indent.
 - **Design system lint**: [`@shadcn/lint`](https://github.com/shadcn-ui/lint) through Oxlint, root `.oxlintrc.json`. Oxlint's own rules are off (Biome lints); it only runs the `shadcn/*` rules, with components recognized from `@gront-lys/ui`. On: `no-raw-colors`, `no-unknown-classes`, `require-static-classes`, `no-inline-styles` and `no-arbitrary-values` (the last two off for `packages/email`, since mail apps need inline styles and pixel values). A dynamic value goes through a CSS custom property: `style={{ '--share': … }}` with `w-(--share)`. `no-restyle` gives each component a contract: `Card` may arrange its content (layout, `gap-*`, `max-w-*`), `Field` and `InlineStatus` may cap their width, `Skeleton` may set its size, `Button` may take `w-full` and margin; everything else (padding, colour, shape, type) belongs in `packages/ui` as a variant ([rules](https://github.com/shadcn-ui/lint/blob/main/README.md#rules)). After UI changes, run `pnpm lint` and fix every error.
 - **Pre-commit** (Lefthook): Biome and Oxlint on staged files, then `pnpm typecheck`.
-- **Tests**: Vitest for unit and integration (integration hits a Neon test branch), Playwright for a few end to end flows. Mirrored layout: `<pkg>/tests/` mirrors `<pkg>/src/`, e.g. `packages/core/tests/cases/deadline.test.ts` for `src/cases/deadline.ts`.
-- **Integration tests**: named `*.int.test.ts`, run in their own Vitest project against the Neon `test` branch (`TEST_DATABASE_URL*`), one file at a time. Skipped with a warning locally when those vars are unset, failing in CI. Run `pnpm db:migrate:test` after adding a migration.
-- **CI**: a `check` workflow on every push and PR (Biome, Oxlint, typecheck, tests); `deploy.yml` runs only after `check` passes on `main`. Its `check` and `e2e` jobs run on the self hosted `kasper-pc` runner when it is online, else on GitHub's ([runbook](docs/runbooks/ci-runner.md)).
+- **Tests**: Vitest for unit and integration (integration hits Postgres in Docker), Playwright for a few end to end flows. Mirrored layout: `<pkg>/tests/` mirrors `<pkg>/src/`, e.g. `packages/core/tests/cases/deadline.test.ts` for `src/cases/deadline.ts`.
+- **Integration tests**: named `*.int.test.ts`, run in their own Vitest project against the `gront_lys_test` database in the compose Postgres (`docker compose up -d`; `TEST_DATABASE_URL*` in `.env.development`), one file at a time. Their setup runs `db:setup` on that database first, so new migrations apply on their own. Skipped with a warning locally when those vars are unset, failing in CI.
+- **CI**: one `check` workflow on every PR and every push to `main` and `production` (Biome, Oxlint, typecheck, build, tests, e2e, and both Docker images built and started), on GitHub's runners with a Postgres 18 service container and `.env.development`: no secrets. Its `check` job is the one required check. Railway deploys staging from `main` once `Check` passes (Wait for CI); production deploys by hand from the `production` branch.
 
 ## Git
 

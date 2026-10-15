@@ -44,6 +44,7 @@ A faglig leder signs in with email and password, stays signed in for 7 days whil
   - It creates or replaces the account's `credential` row, ends every session of the account, and records `password_set`.
   - An unknown email exits with an error and changes nothing.
   - `pnpm db:seed` gives every seeded account the dev password `passord-for-utvikling`, hashed the same way. It refuses to run against production.
+  - *Note:* [spec 0012](../0012-local-dev-railway-environments/index.md) (AC-18) removed `auth:set-password`. A person who forgets a password uses the reset flow; until email is on, `admin-create` (spec 0008, AC-1) replaces an existing admin's password. The demo seed now takes its password from `DEMO_PASSWORD`.
 - **AC-10**: `/konto` lists the account's sessions that have not expired:
   - Each row shows browser and operating system, IP address ("Ukjent" when there is none), when it started, and when it was last active (at most 5 minutes stale).
   - The current session is marked, and the list is ordered by last active, newest first.
@@ -362,7 +363,7 @@ Tracer Bullet: the first task is one real thread from the sign in form to an ope
 - Graphile Worker and TanStack Form are set up once, with a real first use, so #8 and later forms copy a working pattern.
 
 **Negative / tradeoffs**:
-- In production, password reset sends nothing until the product domain exists and `EMAIL_TRANSPORT` becomes `mailjet` (spec 0009). Until then you set passwords with `pnpm auth:set-password`.
+- In production, password reset sends nothing until the product domain exists and `EMAIL_TRANSPORT` becomes `mailjet` (spec 0009). Until then you set passwords with `pnpm auth:set-password`. (*Note:* [spec 0012](../0012-local-dev-railway-environments/index.md) removed that command; until then `admin-create` replaces an admin's password, and anyone else waits for the reset flow.)
 - Writing an `account_event` row is not in the same transaction as Better Auth's own write. If the event insert fails, the sign in still stands and the failure goes to Sentry. The record can have a rare gap; refusing a sign in because logging failed would be worse.
 - The throttle still has a residual lockout path:
   - A stranger cannot lock a leader out from the leader's own network.

@@ -1,8 +1,8 @@
 # Runbook: going live with Mailjet email
 
-Production sends no email until you follow this runbook: `PROD_EMAIL_TRANSPORT` is `disabled`, so a reset sends nothing and an invite by email ends "E-post er slått av. Kopier en lenke i stedet." ([spec 0009](../specs/0009-transactional-email/index.md), AC-7). Once you own the product domain, these steps switch on real email through Mailjet. Do them in order: Mailjet refuses mail from a domain it has not verified, and DMARC quarantines mail whose DKIM does not pass.
+Production sends no email until you follow this runbook: `EMAIL_TRANSPORT` is `disabled` in `.env.production`, so a reset sends nothing and an invite by email ends "E-post er slått av. Kopier en lenke i stedet." ([spec 0009](../specs/0009-transactional-email/index.md), AC-7). Once you own the product domain, these steps switch on real email through Mailjet. Do them in order: Mailjet refuses mail from a domain it has not verified, and DMARC quarantines mail whose DKIM does not pass.
 
-You need a machine with `bws`, `secret-tool`, `jq`, `curl`, `dig`, `openssl` and the `coolify` CLI set up ([Secrets Manager runbook](secrets-manager.md), [rebuild server, step 4](rebuild-server.md#4-two-apps-in-project-grontlys-environment-production)). Below, `<domain>` is the product domain you send from and `<app host>` is the host of `PROD_APP_URL` (today `grontlys.haugestol.com`).
+You need `curl`, `dig` and `openssl` on your machine, and access to the `production-gront-lys` project in Bitwarden Secrets Manager ([Secrets Manager runbook](secrets-manager.md)). Below, `<domain>` is the product domain you send from and `<app host>` is the host of `APP_URL` in `.env.production`.
 
 ## 1. The Mailjet account and the data processing agreement
 
@@ -47,7 +47,7 @@ The worker already turns open and click tracking off on every message (AC-4), so
 
 ## 4. The secrets
 
-Make the API key and a webhook secret, and store everything in the Secrets Manager project `gront-lys` with the `PROD_` prefix ([Add a secret](secrets-manager.md#add-a-secret), steps 1 and 2 only: the Coolify sync finds secrets by key, so `.env.schema` needs no change).
+Make the API key and a webhook secret, and store the secret values in the Secrets Manager project `production-gront-lys` ([Add a secret](secrets-manager.md#add-a-secret)).
 
 1. In Mailjet, open **Account**, **API Key Management**, and copy the main API key and its secret key.
 2. Make the webhook secret on your machine. It must be 32 characters or more (the web app refuses to boot with less), and hex keeps it safe inside a URL:
@@ -56,39 +56,28 @@ Make the API key and a webhook secret, and store everything in the Secrets Manag
    openssl rand -hex 32
    ```
 
-3. Store these keys:
+3. Store these:
 
-   | Key | Value | Goes to |
+   | Key | Value | Where |
    |---|---|---|
-   | `PROD_EMAIL_FROM` | `Grønt Lys <ikke-svar@<domain>>` (exactly this shape; anything else stops the worker at boot) | worker |
-   | `PROD_MAILJET_API_KEY` | the API key | worker |
-   | `PROD_MAILJET_API_SECRET` | the secret key | worker |
-   | `PROD_MAILJET_WEBHOOK_SECRET` | the hex string from step 2 | web |
+   | `MAILJET_API_KEY` | the API key | Bitwarden |
+   | `MAILJET_API_SECRET` | the secret key | Bitwarden |
+   | `MAILJET_WEBHOOK_SECRET` | the hex string from step 2 | Bitwarden |
+   | `EMAIL_FROM` | `Grønt Lys <ikke-svar@<domain>>` (exactly this shape; anything else stops the worker at boot) | `.env.production`, not a secret |
 
-   Do not change `PROD_EMAIL_TRANSPORT` yet; that is step 6.
+   Note each Bitwarden secret's id for step 6. Do not change `EMAIL_TRANSPORT` yet; that is step 6.
 
 ## 5. The event callback
 
 Mailjet tells us what happened to each email by calling `POST https://<app host>/api/email/events`. It signs nothing, so the URL carries basic auth with the webhook secret: user `mailjet`, password the secret. The route answers 404 until the web app has the secret (step 6), so set the callback now and expect it to start working after the deploy.
 
-Set one callback for each of the four events the app reads (`sent`, `bounce`, `blocked`, `spam`) with Mailjet's API. It reads every value from Secrets Manager and prints only the ids, never the URL:
+Set one callback for each of the four events the app reads (`sent`, `bounce`, `blocked`, `spam`) in Mailjet under **Account**, **Event tracking**, each with this URL and Version 2 (grouped events):
 
-```bash
-export BWS_ACCESS_TOKEN="$(secret-tool lookup service bws account gront-lys)"
-project_id="$(bws project list -o json | jq -r '.[] | select(.name == "gront-lys") | .id')"
-secrets="$(bws secret list "$project_id" -o json)"
-get() { jq -r --arg k "$1" '.[] | select(.key == $k) | .value' <<<"$secrets"; }
-auth="$(get PROD_MAILJET_API_KEY):$(get PROD_MAILJET_API_SECRET)"
-url="https://mailjet:$(get PROD_MAILJET_WEBHOOK_SECRET)@$(get PROD_APP_URL | sed 's#^https://##; s#/$##')/api/email/events"
-for event in sent bounce blocked spam; do
-  jq -n --arg e "$event" --arg u "$url" '{EventType: $e, Url: $u, Version: 2}' |
-    curl -sS --fail-with-body -u "$auth" -H 'content-type: application/json' -d @- \
-      https://api.mailjet.com/v3/REST/eventcallbackurl |
-    jq -c '.Data[] | {ID, EventType, Version}'
-done
+```
+https://mailjet:<webhook secret>@<app host>/api/email/events
 ```
 
-`curl -u` puts the API pair on the command line for that one call, the same trade off as [`coolify context add`](rebuild-server.md#4-two-apps-in-project-grontlys-environment-production): fine on a machine only you use. A callback that already exists for an event answers an error; list them with `curl -sS -u "$auth" https://api.mailjet.com/v3/REST/eventcallbackurl | jq -c '.Data[] | {ID, EventType, Version}'` and change one with `PUT …/eventcallbackurl/<ID>`.
+Copy the secret straight from Bitwarden into the field; do not paste the full URL into a terminal, chat or note. An event that already has a callback can be edited in place on the same page.
 
 Leave `open`, `click` and `unsub` without a callback: the route ignores them, and tracking is off anyway. You can also see and edit the callbacks in Mailjet under **Account**, **Event tracking**.
 
@@ -101,15 +90,9 @@ What the app expects from Mailjet, checked against its docs while building (spec
 
 ## 6. Switch production to Mailjet
 
-1. Set `PROD_EMAIL_TRANSPORT` to `mailjet` in Secrets Manager.
-2. Sync and redeploy both apps:
-
-   ```bash
-   pnpm secrets:coolify
-   ```
-
-   With the transport on `mailjet`, the script also sends `EMAIL_FROM`, `MAILJET_API_KEY` and `MAILJET_API_SECRET` to the worker and `MAILJET_WEBHOOK_SECRET` to the web app, and stops before syncing anything if one is missing.
-3. Check that both apps came up. A missing or malformed value stops the app at boot with `Invalid environment:` in its Coolify log, naming the key.
+1. One pull request changes `.env.production`: `EMAIL_TRANSPORT=mailjet`, `EMAIL_FROM`, and `MAILJET_API_KEY`, `MAILJET_API_SECRET` and `MAILJET_WEBHOOK_SECRET` as `bitwarden("<id>")` with the ids from step 4. Merge it.
+2. Release it to production ([bootstrap runbook](bootstrap-environment.md), step 5): move the `production` branch to that commit and press Deploy in Railway.
+3. Check that both services came up. A missing or malformed value stops the service at boot with `Invalid environment:` in its Railway log, naming the key.
 4. Check that the events route is live and guarded. A request with no password must answer 401 (a 404 means the web app has no secret):
 
    ```bash
@@ -128,7 +111,7 @@ from email_delivery order by queued_at desc limit 5;
 1. **Gmail.** Sign out, ask for a password reset for your own admin account (use a Gmail address, or one that forwards to Gmail). Expect the email in the inbox, not spam, within a minute. In Gmail, **Show original** must say `SPF: PASS`, `DKIM: PASS` with domain `<domain>`, and `DMARC: PASS`. The row goes `sent`, then `delivered` once Mailjet's `sent` event arrives. That event proves the callback, the basic auth and the `MessageID` match together.
 2. **Outlook and the admin status words.** Create a test school in `/admin` (for example "Testskole e-post", with any agreement date) and invite a leader at an Outlook or Hotmail address you own with **Send invitasjon på e-post**. Expect the email in the Outlook inbox, not junk, naming the school; the school page shows "E-post sendt", then "E-post levert". Do not accept it.
 3. **A bounce.** Mailjet has no bounce test address, so use a mailbox that does not exist: on the test school, **Trekk tilbake**, then invite again with **Send invitasjon på e-post** to a made up address on a domain that rejects unknown mailboxes (for example `ingen-slik-person-<random>@gmail.com`). Expect the row to end `bounced` with `bounce_hard` true and a `problem` code, and the school page to show "E-posten kom ikke fram". Then **Trekk tilbake**, and **Avslutt skolen** on the test school. Closing is final, so it stays in the list as "Avsluttet". Each invite also made an account with no password for its address (spec 0008). Nobody can sign in to one; they stay until #44 brings account deletion.
-4. **Privacy.** In Coolify's logs for both apps around these checks, the email lines carry delivery ids, templates and codes only: no `@`, no subject, no link. In Sentry, nothing new from these checks (a bounce sends no Sentry event).
+4. **Privacy.** In Railway's logs for both services around these checks, the email lines carry delivery ids, templates and codes only: no `@`, no subject, no link. In Sentry, nothing new from these checks (a bounce sends no Sentry event).
 
 Tick each step in verify.md as it passes.
 
@@ -141,9 +124,9 @@ Tick each step in verify.md as it passes.
 
 ## Change a secret
 
-- **Webhook secret leaked or due for a change:** make a new one (step 4), store it, run `pnpm secrets:coolify`, then update the four callbacks with the new URL (`PUT https://api.mailjet.com/v3/REST/eventcallbackurl/<ID>` with `{"Url": …}`). Between the deploy and the update Mailjet gets 401 and keeps retrying, so nothing is lost if you finish within 24 hours. A leaked secret lets someone mislabel delivery rows, never send mail or read data.
-- **API key:** make a new key in Mailjet, store both halves, run `pnpm secrets:coolify`, then delete the old key in Mailjet.
+- **Webhook secret leaked or due for a change:** make a new one (step 4), replace its value in Bitwarden, redeploy production in Railway, then update the four callbacks with the new URL (step 5). Between the deploy and the update Mailjet gets 401 and keeps retrying, so nothing is lost if you finish within 24 hours. A leaked secret lets someone mislabel delivery rows, never send mail or read data.
+- **API key:** make a new key in Mailjet, replace both halves in Bitwarden, redeploy production in Railway, then delete the old key in Mailjet.
 
 ## Turn email off again
 
-Set `PROD_EMAIL_TRANSPORT` to `disabled` and run `pnpm secrets:coolify`. New emails end `failed` with `transport_disabled` and the admin pages say to copy a link instead. The Mailjet keys stay in Coolify, unused; the events route keeps taking late events for mail already sent.
+Set `EMAIL_TRANSPORT` back to `disabled` in `.env.production` and release it. New emails end `failed` with `transport_disabled` and the admin pages say to copy a link instead. The Mailjet keys stay in Bitwarden, unused; the events route keeps taking late events for mail already sent.

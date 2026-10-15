@@ -10,7 +10,7 @@ import {
 import type { BreachAnswer } from '../../../src/features/auth/breach.ts'
 import { setPassword } from '../../../src/features/auth/set-password.ts'
 
-// Spec 0006, AC-9: `pnpm auth:set-password` applies the reset rules, replaces the credential,
+// Spec 0006, AC-9: `setPassword` applies the reset rules, replaces the credential,
 // ends every session and records `password_set`; an unknown email changes nothing.
 describe.skipIf(!testEnv)('setPassword', () => {
   let dbs: TestDbs

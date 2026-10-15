@@ -282,7 +282,7 @@ export async function markEmailVerified(db: Db, userId: string): Promise<void> {
   await db.update(user).set({ emailVerified: true }).where(eq(user.id, userId))
 }
 
-// `pnpm auth:set-password` (spec 0006, AC-9): creates or replaces the account's `credential`
+// Spec 0006, AC-9 (admin-create and `setPassword`): creates or replaces the account's `credential`
 // row, ends every session of the account, and records `password_set`, in one transaction.
 // Returns how many sessions ended.
 

@@ -31,8 +31,7 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/features/school/` | `openSchool` for the `/s/$schoolSlug` layout and the paused notice; the school index redirects to `innboks` until Oversikt (#29) arrives |
 | `src/features/inbox/` | `/s/$schoolSlug/innboks` and the nav count (`myInbox`, `myInboxCount`); `words.ts` turns core's groups, badges and reasons into Paraglide words ([spec 0007](../../docs/specs/0007-core-loop-inbox/index.md)) |
 | `src/features/cases/` | `/meld-avvik` (report) and `/sak/$reference` (case page); `server.ts` (`reportDeviation`, `caseByReference`, `olderCaseLines` ("Vis eldre"), `moveCase`, `updateCaseFields`, `reportOptions`), `labels.ts` (type, step and section words), `case-words.ts` (timeline lines, moves, refused writes), `form-errors.ts` (a Zod issue as words) |
-| `scripts/set-password.ts` | `auth:set-password`: sets an account's password, ends its sessions, records `password_set` |
-| `scripts/admin-create.ts` | `admin:create`: finds or creates an account, sets its password and makes it a system admin |
+| `scripts/admin-create.ts` | `admin:create`: finds or creates an account, sets its password and makes it a system admin; `build-bin.mjs` bundles it with `db-setup` and `seed` into `bin/` for the image |
 | `src/features/shell/` | App shell: sidebar (collapsible), top bar, phone tab bar and drawer, nav, theme cookie and menu, focus on route change, `UiStrings` filled from Paraglide |
 | `src/features/styleguide/`, `src/routes/styleguide.tsx` | `/styleguide`: every `@gront-lys/ui` component in use, which the e2e and axe checks drive |
 | `src/styles.css` | Imports `@gront-lys/ui/base.css` and points Tailwind's `@source` at `packages/ui/src` |
@@ -47,8 +46,7 @@ pnpm dev:web                         # from root: compiles i18n, then vite dev o
 pnpm --filter web typecheck          # generates routes, then tsc
 pnpm --filter web build
 pnpm e2e                             # from root: compiles i18n, then Playwright through varlock
-pnpm auth:set-password <email>       # from root; --env test|prod, dev by default
-pnpm admin:create <email>            # from root; --env test|prod, dev by default
+pnpm admin:create <email>            # from root, local only; staging and production run bin/admin-create.mjs in the container
 ```
 
 ## Conventions
@@ -70,7 +68,7 @@ pnpm admin:create <email>            # from root; --env test|prod, dev by defaul
 
 ## Gotchas
 
-- The web app reads `EMAIL_TRANSPORT` too (unset counts as `disabled`), only to disable the buttons that would queue an email; `scripts/coolify-env.sh` passes it to both apps.
+- The web app reads `EMAIL_TRANSPORT` too (unset counts as `disabled`), only to disable the buttons that would queue an email; both apps read it from the same `.env.<env>` file.
 - Env is read from `process.env` at runtime. Nothing reaches the browser at build time: the root route renders the runtime values it needs (the Sentry DSN, environment and release) as a JSON script tag (`features/shell/client-config.ts`, spec 0012 AC-9).
 - Route files need a default export or `Route` export as TanStack demands; this is an allowed exception to named exports only.
 - A package that `@gront-lys/ui` imports and that pulls in CommonJS calling `require('react')` (like `@base-ui/react`) must also be a dependency here. Otherwise Vite inlines it in the SSR build, leaves a runtime `require('react')`, and the production server loads a second React and answers 500 on every page (dev still works). `e2e/prod.spec.ts` checks for it.

@@ -4,13 +4,12 @@ Compliance cockpit for the faglig leder at Norwegian driving schools. Stack and 
 
 ## Run it locally
 
-You need Node 24+, pnpm 12, and the Bitwarden Secrets Manager CLI (`bws`) with a machine account token, set up once as in [the Secrets Manager runbook](docs/runbooks/secrets-manager.md). Secrets come from Secrets Manager through [varlock](https://varlock.dev): `.env.schema` lists every variable.
+You need Node 24+, pnpm 12 and Docker. No secrets: [varlock](https://varlock.dev) reads the committed `.env.development`, which only works against the local Postgres, and `.env.schema` lists every variable.
 
 ```sh
 pnpm install
-pnpm db:ping           # both Neon endpoints answer
-pnpm db:migrate
-pnpm dev               # web on http://localhost:3000 plus the worker
+docker compose up -d   # local Postgres on 127.0.0.1:54329
+pnpm dev               # migrations and role passwords, then web on http://localhost:3000 plus the worker
 ```
 
 Every other command (tests, lint, e2e, secrets, migrations) is listed in [AGENTS.md](AGENTS.md#commands).
@@ -34,7 +33,7 @@ Every other command (tests, lint, e2e, secrets, migrations) is listed in [AGENTS
 | [docs/scope](docs/scope/index.md) | What to build, in which slice, and the backlog |
 | [docs/specs](docs/specs/) | One spec per feature: decisions, acceptance criteria, verify steps |
 | [design.md](design.md), [docs/design](docs/design/screens.md) | The design system rules, and the screens from the 2026-10 design |
-| [docs/runbooks](docs/runbooks/) | Server rebuild, Coolify, database roles, secrets, the CI runner |
+| [docs/runbooks](docs/runbooks/) | Setting up staging or production on Railway, secrets, database roles, the first admin, Mailjet |
 | [docs/legal](docs/legal/index.md) | The law the product rests on, copied from Lovdata (`pnpm legal:refresh`) |
 | [docs/domain-research](docs/domain-research/index.md) | The research the scope was planned from (feature ids like F-085) |
 | [docs/reviews](docs/reviews/) | Code and legal reviews, one file per review |

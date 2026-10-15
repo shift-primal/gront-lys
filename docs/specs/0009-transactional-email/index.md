@@ -197,7 +197,7 @@ Duplicate or late events are harmless: a repeated move is refused, `delivered` n
   - `EMAIL_TRANSPORT`: adds `mailjet`. Production keeps `disabled` until the domain exists. Previews run with `NODE_ENV=production`, so they cannot use `outbox` and stay `disabled`.
   - With `mailjet`, required: `EMAIL_FROM` (`Grønt Lys <ikke-svar@<product domain>>`), `MAILJET_API_KEY`, `MAILJET_API_SECRET`.
 - Web, in a new `emailEventsEnvSchema` parsed only by the web app: `MAILJET_WEBHOOK_SECRET` (optional, at least 32 characters; the route answers 404 without it).
-- `.env.schema` gains the keys (dev keeps `outbox` and no webhook secret). `pnpm secrets:coolify` sends the API pair and `EMAIL_FROM` to the worker app only, and the webhook secret to the web app only. The SES variables in spec 0001 are never added.
+- `.env.schema` gains the keys (dev keeps `outbox` and no webhook secret). `pnpm secrets:coolify` sends the API pair and `EMAIL_FROM` to the worker app only, and the webhook secret to the web app only. The SES variables in spec 0001 are never added. (*Note:* [spec 0012](../0012-local-dev-railway-environments/index.md) removed `secrets:coolify`; the keys are now `bitwarden()` references in `.env.production`, see the [Mailjet runbook](../../runbooks/email-mailjet.md).)
 - The origin check compares links to the worker's `APP_URL`, while the reset link is built from the web's `BETTER_AUTH_URL`. They must be the same origin in every environment, as today (spec 0006).
 
 **Critical test scenarios**:
