@@ -19,6 +19,7 @@ The functional core: business rules as pure functions over immutable data. The d
 | `src/tenancy/invite.ts` | `inviteState`, `inviteExpiresAt` (7 days), `leaderState` (a school's leader as invited, active or missing), `canInviteLeader` |
 | `src/tenancy/people.ts` | The people page rules ([spec 0010](../../docs/specs/0010-teacher-office-accounts/index.md)): `canInviteMember`, `memberActions` (what a row offers; nothing on your own row, a `faglig_leder` row, or in a closed school), `personState` (the status column), and `inviteMemberForm` |
 | `src/tenancy/school-info.ts` | The school page rules ([spec 0011](../../docs/specs/0011-school-information/index.md)): the section schemas, `normalisePhone`, `reportableChanges` (the `school_event` kinds), `canAddClass`, `canRemoveClass`, `canSetTeaDate` |
+| `src/people/index.ts`, `src/people/teacher.ts` | Teacher card rules, exported as `@gront-lys/core/people` ([spec 0013](../../docs/specs/0013-teacher-list-card/index.md)): the section schemas and forms, `healthWarning` (expired, or within 6 calendar months), `firstAidMissing`, `sortCompetences`, `editableSections` (who edits what), `employmentChange` (leaving needs an end date, never the leader's own card), `profileChanges` (the `member_event` kinds) |
 | `src/tenancy/dpa.ts`, `src/tenancy/slug.ts` | `dpaComplete` (the agreement a school needs before an invite), `suggestSlug` (an address from a school's name) |
 | `src/platform/index.ts` | Admin area entry, exported as `@gront-lys/core/platform` ([spec 0008](../../docs/specs/0008-school-provisioning/index.md)): `platformActions`, `platformEventKinds`, and the admin form schemas (`createSchoolForm`, `dpaFields`, `inviteLeaderForm`, `renameSchoolForm`) |
 | `src/tenancy/validate.ts` | Slug and organisasjonsnummer (mod 11) checks and schemas |
@@ -46,7 +47,7 @@ The functional core: business rules as pure functions over immutable data. The d
 | `src/email/index.ts` | Email entry, exported as `@gront-lys/core/email` ([spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
 | `src/email/values.ts` | Email templates, delivery statuses and fail reasons; they generate the `email_delivery` CHECKs |
 | `src/email/delivery.ts` | `parseMailjetEvent` (one Mailjet event to a `DeliveryEvent`, codes only) and `applyDeliveryEvent`: the move rule for a delivery row, so a late or repeated event never moves it back |
-| `src/oslo.ts` | `osloDay`: the calendar date in Europe/Oslo, shared by retention and due dates; `addDays`; `osloWhen` (today, yesterday or a date, for the UI to word). Exported as `@gront-lys/core/oslo` |
+| `src/oslo.ts` | `osloDay`: the calendar date in Europe/Oslo, shared by retention and due dates; `addDays`; `addMonths` (clamped to the month's last day); `osloWhen` (today, yesterday or a date, for the UI to word). Exported as `@gront-lys/core/oslo` |
 
 ## Commands
 
