@@ -17,9 +17,23 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 
 **Staging**, the first time (while `prod` holds no personal data):
 
-1. In the Neon console, create a branch `staging` from `prod` (a normal child, so it carries the migration history).
-2. Delete every row it copied from `prod` (accounts, sessions, events, any test schools) before the demo seed, on the owner connection in the SQL editor of `staging`. What `prod` holds changes over time, so list it first (`select count(*)` on `school`, `"user"`, `session`, `account_event`, `platform_event`) and delete those rows; the append only logs need `set app.purge = 'on'` in the same transaction. Check that `school` and `"user"` are both empty afterwards.
-3. Reset the owner role's password on `staging` (Roles, `gront_lys_owner`, Reset password). Keep it for step 3.
+1. In the Neon console, create a branch `staging` from `prod` with **Branch data and schema** (so it carries the migration history) and **Auto-delete: Never** (the form defaults to deleting it after a day).
+2. Empty it on the owner connection in the SQL editor of `staging` (check the branch picker says `staging`). This truncates every table `prod` had, whatever its migration level, and keeps the `licence_class` reference rows and the migration history (the `drizzle` schema); `truncate` passes the append only guards:
+   ```sql
+   do $$
+   declare t text;
+   begin
+     select string_agg(format('%I.%I', schemaname, tablename), ', ') into t
+     from pg_tables
+     where (schemaname = 'public' and tablename <> 'licence_class')
+        or (schemaname = 'graphile_worker' and tablename in ('_private_jobs', '_private_job_queues'));
+     execute 'truncate ' || t || ' cascade';
+   end $$;
+
+   select (select count(*) from school) as schools, (select count(*) from "user") as users;
+   ```
+   Both counts must be 0.
+3. Reset the owner role's password on `staging` (Roles, `gront_lys_owner`, Reset password). Then copy the whole owner string from **Connect** (role `gront_lys_owner`, database `gront_lys`, pooling off) for step 3; a password typed or copied before a second reset fails with `password authentication failed for user 'gront_lys_owner'`.
 4. Compute: suspend after 5 minutes idle (AC-15a).
 
 **Staging, rebuilt once `prod` holds real data** (never copy personal data, AC-16): create a schema only child of `prod`, then copy only the two migration history tables, `drizzle.__drizzle_migrations` and `graphile_worker.migrations`, with `pg_dump --data-only --table` from `prod` into it on the owner connections. They hold no personal data.
@@ -29,8 +43,8 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 ## 2. The Bitwarden project and machine account
 
 1. Secrets Manager, Projects, New project: `<env>-gront-lys`.
-2. Machine accounts, New machine account: `<env>-gront-lys`, with **read** access to that one project only.
-3. Access tokens, New access token, no expiry. Copy it now; it is shown once. It goes into Railway in step 4 and nowhere else.
+2. Machine accounts, New machine account: `<env>-gront-lys`. On its **Projects** tab, add `<env>-gront-lys` with **Can read**, and nothing else. Without it, every secret fails with `Secret "<id>" not found` (Bitwarden answers 404, not 403, for a secret the account cannot see).
+3. Access tokens, New access token, no expiry. Copy it now; it is shown once. It goes into Railway in step 4, the same value on both services, and nowhere else.
 4. If the account lives on bitwarden.eu, tell the plugin in `.env.schema` (a pull request):
    ```
    # @initBitwarden(accessToken=$BWS_ACCESS_TOKEN, apiUrl="https://api.bitwarden.eu", identityUrl="https://identity.bitwarden.eu")
@@ -38,12 +52,12 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 
 ## 3. The secrets
 
-Build the three connection strings from the Neon branch's **direct** host (no `-pooler`), each with `?sslmode=require` (AC-15):
+Build the three connection strings from the Neon branch's **direct** host (no `-pooler`), each with `?sslmode=verify-full` (AC-15):
 
 ```
-postgres://gront_lys_app:<app password>@<direct host>/gront_lys?sslmode=require
-postgres://gront_lys_platform:<platform password>@<direct host>/gront_lys?sslmode=require
-postgres://gront_lys_owner:<owner password from step 1>@<direct host>/gront_lys?sslmode=require
+postgres://gront_lys_app:<app password>@<direct host>/gront_lys?sslmode=verify-full
+postgres://gront_lys_platform:<platform password>@<direct host>/gront_lys?sslmode=verify-full
+postgres://gront_lys_owner:<owner password from step 1>@<direct host>/gront_lys?sslmode=verify-full
 ```
 
 Make the app and platform passwords up yourself, long and random (`openssl rand -base64 32 | tr -d '/+='`). You never set them in Neon: `db-setup` gives the roles the passwords in their strings on every deploy (AC-11a).
@@ -105,21 +119,19 @@ A missing secret or a wrong token stops boot with a message naming the variable 
 
 ## 7. Demo data (staging) or first admin (production)
 
-Both run inside the web container, so no staging or production secret ever touches your machine (AC-18):
+Both run inside the web container, so no staging or production secret ever touches your machine (AC-18).
+
+**Staging**: run the seed as a one off pre deploy. In web's Settings, set the pre deploy command to
 
 ```bash
-railway ssh --environment <env> --service web
+sh -c "varlock run -- node bin/db-setup.mjs && varlock run -- node bin/seed.mjs"
 ```
 
-**Staging**, inside the container:
-
-```bash
-varlock run -- node bin/seed.mjs
-```
+press Deploy, wait until web is online, then set it back to `varlock run -- node bin/db-setup.mjs` and Deploy again.
 
 It seeds the demo schools and accounts (`ola@example.no`, `kari@example.no`, `nils@example.no`) with `DEMO_PASSWORD`. It refuses production and any database that already holds schools it did not create. Running it again only sets the demo passwords again.
 
-**Production**, inside the container:
+**Production** needs a terminal, since it asks for a password. Open one with `railway ssh --environment production --service web`, logged in to this Railway account with an SSH key registered to it (Railway ties each key to one account, so a key already used by another account lands you there; make a separate key with `ssh-keygen -t ed25519 -f ~/.ssh/railway_gront_lys`). Inside the container:
 
 ```bash
 varlock run -- node bin/admin-create.mjs you@example.no
