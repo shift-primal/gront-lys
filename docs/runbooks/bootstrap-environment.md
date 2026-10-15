@@ -28,8 +28,8 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 
 ## 2. The Bitwarden project and machine account
 
-1. Secrets Manager, Projects, New project: `gront-lys-<env>`.
-2. Machine accounts, New machine account: `gront-lys-<env>`, with **read** access to that one project only.
+1. Secrets Manager, Projects, New project: `<env>-gront-lys`.
+2. Machine accounts, New machine account: `<env>-gront-lys`, with **read** access to that one project only.
 3. Access tokens, New access token, no expiry. Copy it now; it is shown once. It goes into Railway in step 4 and nowhere else.
 4. If the account lives on bitwarden.eu, tell the plugin in `.env.schema` (a pull request):
    ```
@@ -41,14 +41,14 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 Build the three connection strings from the Neon branch's **direct** host (no `-pooler`), each with `?sslmode=require` (AC-15):
 
 ```
-postgres://gront_lys_app:<app password>@<direct host>/neondb?sslmode=require
-postgres://gront_lys_platform:<platform password>@<direct host>/neondb?sslmode=require
-postgres://gront_lys_owner:<owner password from step 1>@<direct host>/neondb?sslmode=require
+postgres://gront_lys_app:<app password>@<direct host>/gront_lys?sslmode=require
+postgres://gront_lys_platform:<platform password>@<direct host>/gront_lys?sslmode=require
+postgres://gront_lys_owner:<owner password from step 1>@<direct host>/gront_lys?sslmode=require
 ```
 
 Make the app and platform passwords up yourself, long and random (`openssl rand -base64 32 | tr -d '/+='`). You never set them in Neon: `db-setup` gives the roles the passwords in their strings on every deploy (AC-11a).
 
-Add each secret to the `gront-lys-<env>` project, then send Claude the ids (never the values):
+Add each secret to the `<env>-gront-lys` project, then send Claude the ids (never the values):
 
 | Key | Staging | Production | Value |
 |---|---|---|---|
@@ -64,10 +64,17 @@ The ids go into `.env.<env>` as `bitwarden("<id>")`, replacing the zero placehol
 ## 4. The Railway services
 
 1. Project `gront-lys` (create it once). Add the environment `<env>` in **EU West** (AC-21).
-2. Two services from the GitHub repo, `web` and `worker`. For each, Settings:
-   - Config as code, Railway config file: `apps/web/railway.json` or `apps/worker/railway.json`. That file sets the Dockerfile, the pre deploy command (web only: `varlock run -- node bin/db-setup.mjs`), the health check (web only: `/api/health`), and the restart policy (on failure, 5 retries).
+2. Two services from the GitHub repo, `web` and `worker`. Railway's Config as Code (`railway.json`) is deprecated and new services cannot use it, so set these in each service's Settings and press **Deploy** on the banner to apply them:
+
+   | Setting | `web` | `worker` |
+   |---|---|---|
+   | Dockerfile path (Build) | `apps/web/Dockerfile` | `apps/worker/Dockerfile` |
+   | Pre deploy command (Deploy) | `varlock run -- node bin/db-setup.mjs` | none |
+   | Health check path, timeout | `/api/health`, 120 | none |
+   | Restart policy | On failure, 5 retries | On failure, 5 retries |
+   | Region, replicas | EU West, 1 | EU West, 1 |
+
    - Root directory: empty (the Dockerfiles build from the repo root). Watch paths: none, so one commit deploys both (AC-12).
-   - Region: EU West. Replicas: 1.
    - Source branch: `main` with **Wait for CI** on (staging), or `production` with automatic deploys **off** (production) (AC-14).
 3. Variables, exactly two per service (AC-10):
    - `APP_ENV` = `<env>`

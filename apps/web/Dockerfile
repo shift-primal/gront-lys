@@ -24,5 +24,5 @@ COPY --from=build --chown=node:node /repo/apps/web/.output ./.output
 COPY --from=build --chown=node:node /repo/apps/web/bin ./bin
 COPY --from=build --chown=node:node /repo/packages/db/migrations ./migrations
 USER node
-# Railway sets PORT and runs the health check (apps/web/railway.json). varlock passes SIGTERM on.
+# Railway sets PORT and runs the health check (set on the Railway service, docs/runbooks/bootstrap-environment.md). varlock passes SIGTERM on.
 CMD ["varlock", "run", "--", "node", "--enable-source-maps", ".output/server/index.mjs"]
