@@ -64,10 +64,17 @@ The ids go into `.env.<env>` as `bitwarden("<id>")`, replacing the zero placehol
 ## 4. The Railway services
 
 1. Project `gront-lys` (create it once). Add the environment `<env>` in **EU West** (AC-21).
-2. Two services from the GitHub repo, `web` and `worker`. For each, Settings:
-   - Config as code, Railway config file: `apps/web/railway.json` or `apps/worker/railway.json`. That file sets the Dockerfile, the pre deploy command (web only: `varlock run -- node bin/db-setup.mjs`), the health check (web only: `/api/health`), and the restart policy (on failure, 5 retries).
+2. Two services from the GitHub repo, `web` and `worker`. Railway's Config as Code (`railway.json`) is deprecated and new services cannot use it, so set these in each service's Settings and press **Deploy** on the banner to apply them:
+
+   | Setting | `web` | `worker` |
+   |---|---|---|
+   | Dockerfile path (Build) | `apps/web/Dockerfile` | `apps/worker/Dockerfile` |
+   | Pre deploy command (Deploy) | `varlock run -- node bin/db-setup.mjs` | none |
+   | Health check path, timeout | `/api/health`, 120 | none |
+   | Restart policy | On failure, 5 retries | On failure, 5 retries |
+   | Region, replicas | EU West, 1 | EU West, 1 |
+
    - Root directory: empty (the Dockerfiles build from the repo root). Watch paths: none, so one commit deploys both (AC-12).
-   - Region: EU West. Replicas: 1.
    - Source branch: `main` with **Wait for CI** on (staging), or `production` with automatic deploys **off** (production) (AC-14).
 3. Variables, exactly two per service (AC-10):
    - `APP_ENV` = `<env>`
