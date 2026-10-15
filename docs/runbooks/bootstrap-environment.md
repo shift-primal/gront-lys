@@ -33,7 +33,7 @@ Everything here is a one time setup. After it, staging deploys itself from `main
    select (select count(*) from school) as schools, (select count(*) from "user") as users;
    ```
    Both counts must be 0.
-3. Reset the owner role's password on `staging` (Roles, `gront_lys_owner`, Reset password). Then copy the whole owner string from **Connect** (role `gront_lys_owner`, database `gront_lys`, pooling off) for step 3; a password typed or copied before a second reset fails with `password authentication failed for user 'gront_lys_owner'`.
+3. Reset the owner role's password on `staging` (Roles, `gront_lys_owner`, Reset password). Then copy the whole owner string from **Connect** (role `gront_lys_owner`, database `gront_lys`, pooling off) for step 3, and change its `sslmode=require&channel_binding=require` ending to `sslmode=verify-full`; a password typed or copied before a second reset fails with `password authentication failed for user 'gront_lys_owner'`.
 4. Compute: suspend after 5 minutes idle (AC-15a).
 
 **Staging, rebuilt once `production` holds real data** (never copy personal data, AC-16): create a schema only child of `production`, then copy only the two migration history tables, `drizzle.__drizzle_migrations` and `graphile_worker.migrations`, with `pg_dump --data-only --table` from `production` into it on the owner connections. They hold no personal data.
@@ -89,6 +89,7 @@ The ids go into `.env.<env>` as `bitwarden("<id>")`, replacing the zero placehol
    | Region, replicas | EU West, 1 | EU West, 1 |
 
    - Root directory: empty (the Dockerfiles build from the repo root). Watch paths: none, so one commit deploys both (AC-12).
+   - Duplicating `staging` into `production` copies these settings as they are, so check the pre deploy command is not still the one off seed line from step 7 (production has no `DEMO_PASSWORD`, so that deploy fails).
    - Source branch: `main` with **Wait for CI** on (staging), or `production` with automatic deploys **off** (production) (AC-14).
 3. Variables, exactly two per service (AC-10):
    - `APP_ENV` = `<env>`
@@ -131,13 +132,26 @@ press Deploy, wait until web is online, then set it back to `varlock run -- node
 
 It seeds the demo schools and accounts (`ola@example.no`, `kari@example.no`, `nils@example.no`) with `DEMO_PASSWORD`. It refuses production and any database that already holds schools it did not create. Running it again only sets the demo passwords again.
 
-**Production** needs a terminal, since it asks for a password. Open one with `railway ssh --environment production --service web`, logged in to this Railway account with an SSH key registered to it (Railway ties each key to one account, so a key already used by another account lands you there; make a separate key with `ssh-keygen -t ed25519 -f ~/.ssh/railway_gront_lys`). Inside the container:
+**Production** needs a terminal, since it asks for a password. Railway ties each SSH key to one Railway account, and `railway ssh` lands in whichever account the key belongs to (the title bar shows it). So:
+
+1. `railway whoami` must show this Railway account. If it shows another, `railway logout`, then `railway login --browserless` and open the link in a browser signed in to this account.
+2. Make a key that no other Railway account has seen, and register it while logged in here:
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/railway_gront_lys_<you> -C gront-lys-railway
+   railway ssh keys add --key ~/.ssh/railway_gront_lys_<you>.pub
+   ```
+3. `railway link` (project `gront-lys`, environment `production`, service `web`), then connect with only that key, keeping the SSH agent's other keys out:
+   ```bash
+   SSH_AUTH_SOCK= railway ssh -i ~/.ssh/railway_gront_lys_<you>
+   ```
+
+Inside the container:
 
 ```bash
 varlock run -- node bin/admin-create.mjs you@example.no
 ```
 
-It asks for your name and a password without echo (spec 0008, AC-1). It refuses an account that already is a system admin and changes nothing. Until email is on, a forgotten admin password has no reset path, so keep it in your password manager.
+It asks for your name and a password without echo (spec 0008, AC-1). It refuses an account that already is a system admin and changes nothing. A Neon branch carried over from an earlier setup may already hold your admin; then just sign in with its old password. Until email is on, a forgotten admin password has no reset path of its own, so keep it in your password manager. If it is lost anyway, take the admin flag off on the owner connection, `delete from system_admin where user_id = (select id from "user" where lower(email) = '<email>');`, then run `admin-create` again: it asks to replace the password, sets the new one, and makes the account an admin again in one transaction.
 
 ## 8. Domains, later
 
