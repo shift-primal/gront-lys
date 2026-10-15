@@ -63,6 +63,23 @@ describe('memberActions (AC-5, AC-9 to AC-13)', () => {
     ])
   })
 
+  it('offers the two factor reset only when the account has it on (spec 0014, AC-11)', () => {
+    expect(
+      memberActions(
+        target('active', { twoFactorEnabled: true }),
+        actor,
+        'active',
+      ),
+    ).toEqual(['changeRole', 'sendReset', 'resetTwoFactor', 'deactivate'])
+    expect(
+      memberActions(
+        target('deactivated', { twoFactorEnabled: true }),
+        actor,
+        'active',
+      ),
+    ).toEqual(['reactivate'])
+  })
+
   it('offers role change and deactivate on a no_login member', () => {
     expect(memberActions(target('no_login'), actor, 'active')).toEqual([
       'changeRole',

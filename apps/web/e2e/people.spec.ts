@@ -1,7 +1,15 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Browser, Page } from '@playwright/test'
+import { wrongCode } from '../tests/support/totp'
 import type { E2eData } from './support/db'
-import { expect, freshIp, type Leader, open, test } from './support/fixtures'
+import {
+  appCode,
+  expect,
+  freshIp,
+  type Leader,
+  open,
+  test,
+} from './support/fixtures'
 import { emailTo } from './support/outbox'
 
 async function noAxeViolations(page: Page) {
@@ -163,7 +171,9 @@ test('a faglig leder copies a new link and withdraws an invite on a phone', asyn
 })
 
 // Running people (AC-9 to AC-12): the role change, the reset email to the person's own address,
-// then deactivate and "Vis deaktiverte" with "Aktiver igjen".
+// then deactivate and "Vis deaktiverte" with "Aktiver igjen". The session was last confirmed 11
+// minutes ago, so the role change first asks "Bekreft at det er deg" with the code from the app;
+// the actions after it run without asking again (spec 0014, AC-7, AC-8).
 test('a faglig leder changes a role, sends a reset, deactivates and activates again', async ({
   browser,
   baseURL,
@@ -195,7 +205,19 @@ test('a faglig leder changes a role, sends a reset, deactivates and activates ag
   })
   await roleDialog.getByLabel('Rolle').selectOption({ label: 'Kontor' })
   await noAxeViolations(page)
+  await data.confirmSessions(leader.userId, 11)
   await roleDialog.getByRole('button', { name: 'Endre rolle' }).click()
+  const stepUp = page.getByRole('dialog', { name: 'Bekreft at det er deg' })
+  const codeField = stepUp.getByLabel(
+    'Kode fra appen eller gjenopprettingskode',
+  )
+  await expect(codeField).toBeVisible()
+  await noAxeViolations(page)
+  await codeField.fill(wrongCode(appCode(leader) ?? ''))
+  await stepUp.getByRole('button', { name: 'Bekreft' }).click()
+  await expect(stepUp.getByText('Koden stemmer ikke')).toBeVisible()
+  await codeField.fill(appCode(leader) ?? '')
+  await stepUp.getByRole('button', { name: 'Bekreft' }).click()
   await expect(page.getByText('Rollen er endret')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Kontor' })).toBeVisible()
 

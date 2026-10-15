@@ -186,10 +186,10 @@ describe('resolveSession (AC-4, AC-17)', () => {
 
     await expect(context.resolveSession()).resolves.toBeUndefined()
     await expect(context.account.resolveSession()).resolves.toBeUndefined()
-    await expect(context.school.resolveUserId()).resolves.toBeUndefined()
+    await expect(context.school.resolveSession()).resolves.toBeUndefined()
   })
 
-  it('gives school functions the signed in user id from the same lookup (AC-13)', async () => {
+  it('gives school functions the signed in account and session from the same lookup (AC-13)', async () => {
     const serverContext = await freshContext()
     fake.getSession.mockResolvedValue({
       user: { id: 'user-1' },
@@ -198,7 +198,10 @@ describe('resolveSession (AC-4, AC-17)', () => {
 
     const context = serverContext()
 
-    await expect(context.school.resolveUserId()).resolves.toBe('user-1')
+    await expect(context.school.resolveSession()).resolves.toEqual({
+      userId: 'user-1',
+      sessionId: 'session-1',
+    })
     expect(context.school.db).toBe(fake.pooledDb)
     expect(context.account.db).toBe(fake.pooledDb)
   })

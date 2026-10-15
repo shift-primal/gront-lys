@@ -77,8 +77,6 @@ export function serverContext(): ServerContext {
       : undefined
   }
 
-  const resolveUserId = async () => (await resolveSession())?.userId
-
   built = {
     env,
     logger,
@@ -86,9 +84,9 @@ export function serverContext(): ServerContext {
     platformDb,
     auth,
     resolveSession,
-    school: { db, logger, resolveUserId },
+    school: { db, logger, resolveSession },
     account: { db, resolveSession },
-    platform: { db: platformDb, logger, resolveUserId },
+    platform: { db: platformDb, logger, resolveSession },
     invite: {
       db,
       resolveSession,

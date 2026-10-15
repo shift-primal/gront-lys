@@ -25,6 +25,7 @@ import {
   setSchoolStatusAction,
   withdrawLeaderInviteAction,
 } from '../../../src/features/admin/actions.ts'
+import { signedInAs } from '../../support/signed-in'
 
 // Spec 0008, AC-4 to AC-9, AC-14, AC-15: the admin bodies, driven through the platform pair as a system admin.
 describe.skipIf(!testEnv)('the admin actions', () => {
@@ -53,7 +54,7 @@ describe.skipIf(!testEnv)('the admin actions', () => {
     return runPlatformAction(
       {
         db: dbs.platform.db,
-        resolveUserId: async () => adminId,
+        resolveSession: async () => signedInAs(adminId),
         logger: { warn: () => {} },
         now: () => now,
       },

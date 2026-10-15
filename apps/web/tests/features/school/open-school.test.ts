@@ -1,6 +1,7 @@
 import type { Db, SchoolScope, Tx } from '@gront-lys/db'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { configureSchoolFns } from '../../../src/features/access/school-fn.ts'
+import { signedInAs } from '../../support/signed-in'
 
 vi.mock('@tanstack/react-start', () => import('../../support/start.ts'))
 
@@ -76,7 +77,7 @@ beforeEach(() => {
   warn.mockClear()
   configureSchoolFns({
     db,
-    resolveUserId: async () => signedInUserId,
+    resolveSession: async () => signedInAs(signedInUserId),
     logger: { warn },
   })
 })
@@ -185,13 +186,13 @@ describe('openSchool (spec 0006, AC-13)', () => {
   })
 
   it('refuses a slug that is not valid before it looks up the session', async () => {
-    const resolveUserId = vi.fn(async () => userId)
-    configureSchoolFns({ db, resolveUserId, logger: { warn } })
+    const resolveSession = vi.fn(async () => signedInAs(userId))
+    configureSchoolFns({ db, resolveSession, logger: { warn } })
 
     await expect(
       openSchool({ data: { slug: 'Ikke gyldig!' } }),
     ).rejects.toThrow()
-    expect(resolveUserId).not.toHaveBeenCalled()
+    expect(resolveSession).not.toHaveBeenCalled()
     expect(fake.withSchool).not.toHaveBeenCalled()
   })
 })

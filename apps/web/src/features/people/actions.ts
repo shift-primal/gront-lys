@@ -13,8 +13,10 @@ import {
   deactivateMember,
   inviteMember,
   listPeople,
+  type RequestFacts,
   reactivateMember,
   resendMemberInvite,
+  resetMemberTwoFactor,
   sendMemberReset,
   withdrawMemberInvite,
 } from '@gront-lys/db'
@@ -37,6 +39,8 @@ export type Person = {
   readonly name: string
   readonly role: InviteMemberForm['role'] | 'faglig_leder'
   readonly state: PersonState
+  // The quiet "To-trinns på" tag (spec 0014, AC-11).
+  readonly twoFactorEnabled: boolean
   readonly actions: readonly PersonAction[]
 }
 
@@ -64,6 +68,7 @@ export async function listPeopleAction(
       row.inviteEmail,
       now,
     ),
+    twoFactorEnabled: row.twoFactorEnabled,
     actions: memberActions(row, scope.memberId, schoolStatus),
   }))
   return ok({
@@ -208,5 +213,29 @@ export async function sendMemberResetAction(
     now: deps.now ?? new Date(),
     countEmail: deps.countEmail,
     send: deps.send,
+  })
+}
+
+export type TwoFactorResetDeps = {
+  readonly now?: Date
+  // Whether this deployment sends email at all; off still resets, with no notice.
+  readonly emailEnabled: boolean
+  readonly newDeliveryId: () => string
+  readonly facts: RequestFacts
+}
+
+// "Tilbakestill to-trinns" (spec 0014, AC-11): the person's two factor goes, every session of
+// theirs ends, and the notice goes to their own address.
+export async function resetMemberTwoFactorAction(
+  { tx, scope, data }: Ctx<{ memberId: string }>,
+  deps: TwoFactorResetDeps,
+) {
+  return resetMemberTwoFactor(tx, {
+    schoolId: scope.schoolId,
+    actorMemberId: scope.memberId,
+    memberId: data.memberId,
+    now: deps.now ?? new Date(),
+    noticeDeliveryId: deps.emailEnabled ? deps.newDeliveryId() : undefined,
+    facts: deps.facts,
   })
 }

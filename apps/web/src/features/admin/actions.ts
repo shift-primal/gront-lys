@@ -12,10 +12,12 @@ import {
   createSchool,
   inviteLeader,
   listSchoolsForAdmin,
+  type RequestFacts,
   readSchoolForAdmin,
   recordDpa,
   renameSchool,
   resendLeaderInvite,
+  resetLeaderTwoFactor,
   setSchoolStatus,
   withdrawLeaderInvite,
 } from '@gront-lys/db'
@@ -197,4 +199,31 @@ export async function closeSchoolAction({
     confirmSlug: data.confirmSlug,
     now,
   })
+}
+
+export type LeaderResetDeps = {
+  // Whether this deployment sends email at all; off still resets, with no notice.
+  readonly emailEnabled: boolean
+  readonly newDeliveryId: () => string
+  readonly facts: RequestFacts
+  // Better Auth's own reset email, to the leader's own address (spec 0006).
+  readonly sendReset: (email: string) => Promise<void>
+}
+
+// "Tilbakestill to-trinns" on the school's active faglig leder (spec 0014, AC-12), after support
+// checked who the person is by phone. The admin never sees the address the reset goes to.
+export async function resetLeaderTwoFactorAction(
+  { tx, userId, data, now }: Ctx<{ schoolId: string }>,
+  deps: LeaderResetDeps,
+) {
+  const reset = await resetLeaderTwoFactor(tx, {
+    actorUserId: userId,
+    schoolId: data.schoolId,
+    now,
+    noticeDeliveryId: deps.emailEnabled ? deps.newDeliveryId() : undefined,
+    facts: deps.facts,
+  })
+  if (!reset.ok) return reset
+  await deps.sendReset(reset.value.email)
+  return ok()
 }

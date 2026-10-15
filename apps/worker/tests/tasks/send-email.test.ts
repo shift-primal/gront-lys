@@ -97,6 +97,21 @@ describe('send_email (spec 0009, AC-1, AC-3, AC-7)', () => {
     expect(issueInviteForEmail).not.toHaveBeenCalled()
   })
 
+  it('sends the two factor notice with a link to sign in on the app (spec 0014, AC-15)', async () => {
+    const send = sentOk()
+    await task(send)({
+      deliveryId,
+      to: 'ola@example.no',
+      template: 'two_factor_reset',
+      fields: {},
+    })
+    const mail = send.mock.calls[0]?.[0] ?? {}
+    expect(mail.subject).toBe('To-trinns innlogging er slått av')
+    expect(mail.text).toContain(`${appUrl}/logg-inn`)
+    expect(issueInviteForEmail).not.toHaveBeenCalled()
+    expect(markSent).toHaveBeenCalledOnce()
+  })
+
   it('passes the provider message id on to the row', async () => {
     await task(async () => ({ kind: 'sent', providerMessageId: '42' }))(reset)
     expect(markSent).toHaveBeenCalledWith('platform', {

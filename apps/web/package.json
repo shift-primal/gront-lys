@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@base-ui/react": "1.8.0",
+    "@better-auth/utils": "0.4.2",
     "@gront-lys/config": "workspace:*",
     "@gront-lys/core": "workspace:*",
     "@gront-lys/db": "workspace:*",

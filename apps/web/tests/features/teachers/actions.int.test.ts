@@ -19,6 +19,7 @@ import {
   saveTeacherHealthAction,
   saveTeacherTeachingAction,
 } from '../../../src/features/teachers/actions.ts'
+import { signedInAs } from '../../support/signed-in'
 
 // Spec 0013 through the school handler: who may list and open a card (AC-1), what a card shows
 // to whom (AC-4, AC-7), the self contact rule (AC-6), and a closed school answering `read_only`.
@@ -73,7 +74,7 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
 
   const deps = (userId: string): SchoolDeps => ({
     db: dbs.app.db,
-    resolveUserId: async () => userId,
+    resolveSession: async () => signedInAs(userId),
     logger: { warn: () => {} },
   })
 

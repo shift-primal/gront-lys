@@ -42,7 +42,22 @@ describe('leaderState (AC-4)', () => {
         'active',
         now,
       ),
-    ).toEqual({ kind: 'active', email: 'leder@example.no' })
+    ).toEqual({
+      kind: 'active',
+      memberId: 'm-1',
+      email: 'leder@example.no',
+      twoFactorEnabled: false,
+    })
+  })
+
+  it('says whether the active leader has two factor on (spec 0014, AC-12)', () => {
+    expect(
+      leaderState(
+        [row({ status: 'active', memberId: 'm-2', twoFactorEnabled: true })],
+        'suspended',
+        now,
+      ),
+    ).toMatchObject({ kind: 'active', memberId: 'm-2', twoFactorEnabled: true })
   })
 
   it('shows a waiting invite with its expiry, or that the link expired', () => {

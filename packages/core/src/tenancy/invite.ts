@@ -34,10 +34,18 @@ export type LeaderRow = {
   readonly inviteExpiresAt: Date | undefined
   // The delivery `member_invite.delivery_id` names, while that row still exists.
   readonly inviteEmail?: InviteEmail
+  // Whether the account has two factor on (spec 0014, AC-12).
+  readonly twoFactorEnabled?: boolean
 }
 
 export type LeaderState =
-  | { readonly kind: 'active'; readonly email: string | undefined }
+  | {
+      readonly kind: 'active'
+      readonly memberId: string
+      readonly email: string | undefined
+      // Shown on the school page beside "Tilbakestill to-trinns" (spec 0014, AC-12).
+      readonly twoFactorEnabled: boolean
+    }
   | {
       readonly kind: 'invited'
       // The waiting member, for "Send ny lenke" and "Trekk tilbake" (AC-9).
@@ -61,7 +69,14 @@ export function leaderState(
   now: Date,
 ): LeaderState {
   const active = leaders.find((l) => l.status === 'active')
-  if (active) return { kind: 'active', email: active.email }
+  if (active) {
+    return {
+      kind: 'active',
+      memberId: active.memberId,
+      email: active.email,
+      twoFactorEnabled: active.twoFactorEnabled ?? false,
+    }
+  }
   const invited = leaders.find((l) => l.status === 'invited')
   if (!invited) return { kind: 'none' }
   const expiry =

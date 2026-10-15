@@ -5,6 +5,7 @@ import {
   type SignedIn,
 } from '../../../src/features/access/account-fn.ts'
 import { configurePlatformFns } from '../../../src/features/access/platform-fn.ts'
+import { signedInAs } from '../../support/signed-in'
 
 vi.mock('@tanstack/react-start', () => import('../../support/start.ts'))
 
@@ -71,7 +72,7 @@ beforeEach(() => {
   configureAccountFns({ db, resolveSession: async () => signedIn })
   configurePlatformFns({
     db: platformDb,
-    resolveUserId: async () => signedIn?.userId,
+    resolveSession: async () => signedInAs(signedIn?.userId),
     logger: { warn: () => {} },
   })
 })

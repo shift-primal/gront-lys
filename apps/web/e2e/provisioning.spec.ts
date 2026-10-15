@@ -314,6 +314,9 @@ test('an admin renames, pauses, resumes and closes a school', async ({
   const account = await data.account()
   await data.member({ schoolId: school.id, userId: account.userId })
   const asLeader = await signedInContext(browser, baseURL ?? '', account)
+  // Pause, resume and close step up (spec 0014, AC-8); the worker's session may be older than
+  // ten minutes by now, so it counts as just confirmed.
+  await data.confirmSessions(admin.userId)
 
   const asAdmin = await browser.newContext({
     baseURL,

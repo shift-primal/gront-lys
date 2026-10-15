@@ -17,6 +17,7 @@ import {
   recordDpaAction,
   renameSchoolAction,
   resendLeaderInviteAction,
+  resetLeaderTwoFactorAction,
   setSchoolStatusAction,
   withdrawLeaderInviteAction,
 } from './actions'
@@ -101,11 +102,19 @@ export const renameSchool = createServerFn({ method: 'POST' })
 // The spec's `setSchoolStatus`, as two functions so each logs its own action.
 export const pauseSchool = createServerFn({ method: 'POST' })
   .validator(platformInput(z.object({ schoolId: z.uuid() })))
-  .handler(platformHandler('school.pause', setSchoolStatusAction('suspended')))
+  .handler(
+    platformHandler('school.pause', setSchoolStatusAction('suspended'), {
+      stepUp: true,
+    }),
+  )
 
 export const resumeSchool = createServerFn({ method: 'POST' })
   .validator(platformInput(z.object({ schoolId: z.uuid() })))
-  .handler(platformHandler('school.resume', setSchoolStatusAction('active')))
+  .handler(
+    platformHandler('school.resume', setSchoolStatusAction('active'), {
+      stepUp: true,
+    }),
+  )
 
 export const closeSchool = createServerFn({ method: 'POST' })
   .validator(
@@ -113,4 +122,19 @@ export const closeSchool = createServerFn({ method: 'POST' })
       z.object({ schoolId: z.uuid(), confirmSlug: z.string().max(100) }),
     ),
   )
-  .handler(platformHandler('school.close', closeSchoolAction))
+  .handler(platformHandler('school.close', closeSchoolAction, { stepUp: true }))
+
+// Support's two factor reset of the school's leader (spec 0014, AC-12), behind step up.
+export const resetLeaderTwoFactor = createServerFn({ method: 'POST' })
+  .validator(platformInput(z.object({ schoolId: z.uuid() })))
+  .handler(
+    platformHandler(
+      'leader.resetTwoFactor',
+      async (ctx) =>
+        resetLeaderTwoFactorAction(
+          ctx,
+          (await import('./leader-reset')).leaderResetDeps(),
+        ),
+      { stepUp: true },
+    ),
+  )

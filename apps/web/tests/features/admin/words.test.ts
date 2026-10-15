@@ -24,7 +24,14 @@ describe('schoolStatusWord (AC-4)', () => {
 
 describe('leaderWords (AC-4)', () => {
   it('shows an active leader with the email', () => {
-    expect(leaderWords({ kind: 'active', email: 'kari@example.no' })).toEqual({
+    expect(
+      leaderWords({
+        kind: 'active',
+        memberId: 'm-1',
+        email: 'kari@example.no',
+        twoFactorEnabled: true,
+      }),
+    ).toEqual({
       label: 'Aktiv',
       email: 'kari@example.no',
       detail: undefined,

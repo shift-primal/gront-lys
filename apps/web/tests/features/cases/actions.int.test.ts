@@ -25,6 +25,7 @@ import {
   myInboxAction,
   myInboxCountAction,
 } from '../../../src/features/inbox/actions.ts'
+import { signedInAs } from '../../support/signed-in'
 
 // Spec 0007 on the app role, under RLS: the report, the inbox, the case page and the moves.
 describe.skipIf(!testEnv)('the core loop on the app role', () => {
@@ -69,7 +70,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
   function deps(userId: string): SchoolDeps {
     return {
       db: dbs.app.db,
-      resolveUserId: async () => userId,
+      resolveSession: async () => signedInAs(userId),
       logger: { warn: () => {} },
     }
   }

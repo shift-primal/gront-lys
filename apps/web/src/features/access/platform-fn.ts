@@ -6,6 +6,8 @@ import {
   twoFactorEnabled,
 } from '@gront-lys/db'
 import type { z } from 'zod'
+import type { SignedIn } from './account-fn'
+import { type StepUpRefusal, stepUpPending } from './step-up-gate'
 import {
   type TwoFactorSetupRefusal,
   twoFactorSetupRefusal,
@@ -28,12 +30,13 @@ export type PlatformRefusal =
       readonly error: 'not_found'
     }
   | TwoFactorSetupRefusal
+  | StepUpRefusal
 
 export type PlatformDeps = {
   // The platform role connection (DATABASE_URL_PLATFORM).
   readonly db: Db
-  // The signed in account, from the Better Auth session (spec 0006).
-  readonly resolveUserId: () => Promise<string | undefined>
+  // The signed in account and its session, from Better Auth (spec 0006).
+  readonly resolveSession: () => Promise<SignedIn | undefined>
   readonly logger: {
     warn: (fields: Record<string, unknown>, message: string) => void
   }
@@ -62,12 +65,15 @@ export async function runPlatformAction<D, T>(
   input: {
     readonly action: PlatformAction
     readonly data: D
+    // A sensitive action: the session must be confirmed in the last 10 minutes (spec 0014, AC-8).
+    readonly stepUp?: boolean
     readonly handler: (ctx: PlatformHandlerContext<D>) => Promise<T>
   },
 ): Promise<T | PlatformRefusal> {
-  const userId = await deps.resolveUserId()
+  const signedIn = await deps.resolveSession()
   // Signed out is no refused permission: no warn line, like the school pair.
-  if (!userId) return notFound
+  if (!signedIn) return notFound
+  const { userId, sessionId } = signedIn
   const now = deps.now?.() ?? new Date()
   return deps.db.transaction(async (tx): Promise<T | PlatformRefusal> => {
     if (!(await isSystemAdmin(tx, { userId }))) {
@@ -93,6 +99,10 @@ export async function runPlatformAction<D, T>(
       )
       return twoFactorSetupRefusal
     }
+    if (input.stepUp) {
+      const pending = await stepUpPending(tx, { sessionId, userId, now })
+      if (pending) return pending
+    }
     return input.handler({ tx, userId, data: input.data, now })
   })
 }
@@ -114,7 +124,13 @@ export async function platformDeps(): Promise<PlatformDeps> {
 export function platformHandler<D, T>(
   action: PlatformAction,
   handler: (ctx: PlatformHandlerContext<D>) => Promise<T>,
+  options: { readonly stepUp?: boolean } = {},
 ) {
   return async ({ data }: { data: D }): Promise<T | PlatformRefusal> =>
-    runPlatformAction(await platformDeps(), { action, data, handler })
+    runPlatformAction(await platformDeps(), {
+      action,
+      data,
+      stepUp: options.stepUp,
+      handler,
+    })
 }

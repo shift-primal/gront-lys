@@ -194,6 +194,12 @@ export const accountEvent = pgTable(
       to: platformRole,
       using: sql`true`,
     }),
+    // Support's two factor reset records on the account it concerns (spec 0014, AC-12).
+    pgPolicy('account_event_platform_insert', {
+      for: 'insert',
+      to: platformRole,
+      withCheck: sql`true`,
+    }),
     pgPolicy('account_event_platform_update', {
       for: 'update',
       to: platformRole,

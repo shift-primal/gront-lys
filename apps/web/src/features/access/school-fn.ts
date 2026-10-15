@@ -13,6 +13,8 @@ import {
   withSchool,
 } from '@gront-lys/db'
 import type { z } from 'zod'
+import type { SignedIn } from './account-fn'
+import { type StepUpRefusal, stepUpPending } from './step-up-gate'
 import {
   type TwoFactorSetupRefusal,
   twoFactorSetupPending,
@@ -34,14 +36,17 @@ export type SchoolRefusal =
       readonly error: 'not_found' | 'paused' | AccessError
     }
   | TwoFactorSetupRefusal
+  | StepUpRefusal
 
 export type SchoolDeps = {
   readonly db: Db
-  // The signed in account, from the Better Auth session (spec 0006). None answers `not_found`.
-  readonly resolveUserId: () => Promise<string | undefined>
+  // The signed in account and its session, from Better Auth (spec 0006). None answers
+  // `not_found`.
+  readonly resolveSession: () => Promise<SignedIn | undefined>
   readonly logger: {
     warn: (fields: Record<string, unknown>, message: string) => void
   }
+  readonly now?: () => Date
 }
 
 export type SchoolHandlerContext<D> = {
@@ -90,6 +95,8 @@ export async function runSchoolAction<D extends SchoolData, T>(
     // Answer `forbidden` as `not_found`, for features whose very existence is the leader's
     // (spec 0010, AC-2). The log line still says `forbidden`.
     readonly hideForbidden?: boolean
+    // A sensitive action: the session must be confirmed in the last 10 minutes (spec 0014, AC-8).
+    readonly stepUp?: boolean
     readonly handler: (ctx: SchoolHandlerContext<D>) => Promise<T>
   },
 ): Promise<T | SchoolRefusal> {
@@ -109,10 +116,11 @@ export async function runSchoolAction<D extends SchoolData, T>(
       'permission_denied',
     )
 
-  const userId = await deps.resolveUserId()
+  const signedIn = await deps.resolveSession()
   // Signed out is not a refused permission: no warn line, so bots hitting school pages do not
   // fill the log.
-  if (!userId) return { ok: false, error: 'not_found' }
+  if (!signedIn) return { ok: false, error: 'not_found' }
+  const { userId, sessionId } = signedIn
   const opened = await withSchool(
     deps.db,
     { userId, slug: input.data.slug },
@@ -134,6 +142,15 @@ export async function runSchoolAction<D extends SchoolData, T>(
         return input.hideForbidden && allowed.error === 'forbidden'
           ? { ok: false, error: 'not_found' }
           : allowed
+      }
+      // Asked only of someone allowed to act, so the question never reveals the action.
+      if (input.stepUp) {
+        const pending = await stepUpPending(tx, {
+          sessionId,
+          userId,
+          now: deps.now?.() ?? new Date(),
+        })
+        if (pending) return pending
       }
       const result = await input.handler({
         tx,
@@ -167,6 +184,7 @@ export function schoolHandler<D extends SchoolData, T>(
   options: {
     readonly target?: (data: D) => string | undefined
     readonly hideForbidden?: boolean
+    readonly stepUp?: boolean
   } = {},
 ) {
   return async ({ data }: { data: D }): Promise<T | SchoolRefusal> => {
@@ -178,6 +196,7 @@ export function schoolHandler<D extends SchoolData, T>(
       data,
       targetId: options.target?.(data),
       hideForbidden: options.hideForbidden,
+      stepUp: options.stepUp,
       handler,
     })
   }

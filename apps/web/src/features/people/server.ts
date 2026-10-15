@@ -9,6 +9,7 @@ import {
   listPeopleAction,
   reactivateMemberAction,
   resendMemberInviteAction,
+  resetMemberTwoFactorAction,
   sendMemberResetAction,
   withdrawMemberInviteAction,
 } from './actions'
@@ -83,6 +84,7 @@ export const deactivateMember = createServerFn({ method: 'POST' })
   .handler(
     schoolHandler('member.deactivate', (ctx) => deactivateMemberAction(ctx), {
       hideForbidden: true,
+      stepUp: true,
       target: (data) => data.memberId,
     }),
   )
@@ -92,6 +94,7 @@ export const reactivateMember = createServerFn({ method: 'POST' })
   .handler(
     schoolHandler('member.reactivate', (ctx) => reactivateMemberAction(ctx), {
       hideForbidden: true,
+      stepUp: true,
       target: (data) => data.memberId,
     }),
   )
@@ -101,6 +104,7 @@ export const changeMemberRole = createServerFn({ method: 'POST' })
   .handler(
     schoolHandler('member.changeRole', (ctx) => changeMemberRoleAction(ctx), {
       hideForbidden: true,
+      stepUp: true,
       target: (data) => data.memberId,
     }),
   )
@@ -112,6 +116,22 @@ export const sendMemberReset = createServerFn({ method: 'POST' })
       'member.resetAccess',
       async (ctx) =>
         sendMemberResetAction(ctx, (await import('./reset')).resetDeps()),
-      { hideForbidden: true, target: (data) => data.memberId },
+      { hideForbidden: true, stepUp: true, target: (data) => data.memberId },
+    ),
+  )
+
+// "Tilbakestill to-trinns" (spec 0014, AC-11), behind step up. A reset is part of
+// `member.resetAccess` (spec 0004: "reset passwords and two factor").
+export const resetMemberTwoFactor = createServerFn({ method: 'POST' })
+  .validator(schoolInput(member))
+  .handler(
+    schoolHandler(
+      'member.resetAccess',
+      async (ctx) =>
+        resetMemberTwoFactorAction(
+          ctx,
+          (await import('./two-factor-reset')).twoFactorResetDeps(),
+        ),
+      { hideForbidden: true, stepUp: true, target: (data) => data.memberId },
     ),
   )

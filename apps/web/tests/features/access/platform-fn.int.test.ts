@@ -7,6 +7,7 @@ import {
   testEnv,
 } from '../../../../../packages/db/tests/support/test-db.ts'
 import { runPlatformAction } from '../../../src/features/access/platform-fn.ts'
+import { signedInAs } from '../../support/signed-in'
 
 // Spec 0008, AC-2, AC-3: the platform pair answers `not_found` to anyone without a
 // `system_admin` row, signed in or not, and runs an admin's work on the platform role.
@@ -28,7 +29,7 @@ describe.skipIf(!testEnv)('runPlatformAction', () => {
   function deps(userId: string | undefined) {
     return {
       db: dbs.platform.db,
-      resolveUserId: async () => userId,
+      resolveSession: async () => signedInAs(userId),
       logger: {
         warn: (fields: Record<string, unknown>) => warnings.push(fields),
       },

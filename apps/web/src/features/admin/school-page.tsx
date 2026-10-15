@@ -16,6 +16,7 @@ import { type FormEvent, useId, useState } from 'react'
 import { OnceLink } from '#/features/invite/once-link'
 import { DpaInputs } from './dpa-fields'
 import { checkWith, type DpaValues, dpaErrors } from './form-words'
+import { LeaderTwoFactor } from './leader-two-factor'
 import { LeaderLine } from './school-list'
 import { RenameSection, StatusSection } from './school-running'
 import {
@@ -211,6 +212,7 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
         {m.leader_title()}
       </h2>
       <LeaderLine words={leaderWords(school.leader)} />
+      <LeaderTwoFactor school={school} />
       {keptOldName ? (
         <InlineStatus tone="info" className="max-w-text">
           {m.leader_kept_old_name()}

@@ -3,7 +3,10 @@ import { type ThrottleKind, throttleKeyPrefixes } from '@gront-lys/core/auth'
 
 export type ThrottleKeys = Readonly<
   Record<
-    Exclude<ThrottleKind, 'invite_ip' | 'member_invite' | 'member_reset'>,
+    Exclude<
+      ThrottleKind,
+      'invite_ip' | 'member_invite' | 'member_reset' | 'step_up'
+    >,
     string
   >
 >
@@ -38,5 +41,17 @@ export function inviteThrottleKey(secret: string) {
   return (ip: string | undefined): string =>
     `${throttleKeyPrefixes.invite_ip}${createHmac('sha256', key)
       .update(ip ?? 'unknown')
+      .digest('base64url')}`
+}
+
+// A session's step up count (spec 0014, AC-7): a keyed hash of the session id, from the same
+// secret through HKDF with its own info, so the key names no session.
+export function stepUpThrottleKey(secret: string) {
+  const key = Buffer.from(
+    hkdfSync('sha256', secret, '', 'step-up-throttle', 32),
+  )
+  return (sessionId: string): string =>
+    `${throttleKeyPrefixes.step_up}${createHmac('sha256', key)
+      .update(sessionId)
       .digest('base64url')}`
 }

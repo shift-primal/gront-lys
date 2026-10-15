@@ -33,6 +33,7 @@ import {
   withdrawMemberInviteAction,
 } from '../../../src/features/people/actions.ts'
 import { resetEmailFull } from '../../../src/features/people/reset.ts'
+import { signedInAs } from '../../support/signed-in'
 
 // Spec 0010 on the app role: the people page, the invite by email or copied link, resend and
 // withdraw, the daily email limit, and the accept that records `invite_accepted` (AC-1 to AC-8,
@@ -83,7 +84,7 @@ describe.skipIf(!testEnv)('the people page actions', () => {
   function deps(userId: string): SchoolDeps {
     return {
       db: dbs.app.db,
-      resolveUserId: async () => userId,
+      resolveSession: async () => signedInAs(userId),
       logger: { warn: () => {} },
     }
   }

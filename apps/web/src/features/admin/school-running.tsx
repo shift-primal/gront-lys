@@ -9,6 +9,7 @@ import { Input } from '@gront-lys/ui/input'
 import { toast } from '@gront-lys/ui/toast'
 import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useId, useState } from 'react'
+import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
 import { checkDisplayName } from './form-words'
 import { closeSchool, pauseSchool, renameSchool, resumeSchool } from './server'
 import { changedText, refusalText } from './words'
@@ -92,7 +93,8 @@ const statusLead = {
 } as const
 
 // "Sett på pause", "Gjenoppta" and "Avslutt skolen" (AC-14). Closing is final, so it asks for the
-// school's address typed in full; the server checks it again.
+// school's address typed in full; the server checks it again. All three ask "Bekreft at det er
+// deg" on a session not confirmed in the last 10 minutes (spec 0014, AC-8).
 export function StatusSection({ school }: { readonly school: AdminSchool }) {
   const router = useRouter()
   const headingId = useId()
@@ -103,6 +105,7 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
   const [closeFailure, setCloseFailure] = useState<string | undefined>()
   const closed = school.status === 'closed'
   const matches = typed.trim() === school.slug
+  const stepUp = useStepUp()
 
   async function toggle() {
     setBusy('status')
@@ -110,9 +113,10 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
     try {
       const pausing = school.status === 'active'
       const data = { schoolId: school.id }
-      const answer = pausing
-        ? await pauseSchool({ data })
-        : await resumeSchool({ data })
+      const answer = await stepUp.withStepUp(() =>
+        pausing ? pauseSchool({ data }) : resumeSchool({ data }),
+      )
+      if (answer === stepUpCancelled) return
       if (!answer.ok) {
         const changed = changedText(answer.error)
         setFailure(changed ?? refusalText(answer.error))
@@ -134,9 +138,10 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
     setBusy('close')
     setCloseFailure(undefined)
     try {
-      const answer = await closeSchool({
-        data: { schoolId: school.id, confirmSlug: typed },
-      })
+      const answer = await stepUp.withStepUp(() =>
+        closeSchool({ data: { schoolId: school.id, confirmSlug: typed } }),
+      )
+      if (answer === stepUpCancelled) return
       if (!answer.ok) {
         const changed = changedText(answer.error)
         setCloseFailure(changed ?? refusalText(answer.error))
@@ -222,7 +227,9 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
                 onChange={(e) => setTyped(e.target.value)}
               />
             </Field>
+            {confirming ? stepUp.dialog : null}
           </Dialog>
+          {confirming ? null : stepUp.dialog}
         </>
       )}
     </section>
