@@ -80,21 +80,31 @@ Step up as our own timestamp, rather than Better Auth's `freshAge`, is the call 
 
 | Decision | Pick | Why | Runner up |
 |---|---|---|---|
-| Who must use two factor | System admin and any account that is an active faglig leder anywhere; offered to everyone else (Kasper to confirm on the card, 2026-10-15) | These accounts can change roles, reset access and see everything; teachers without a phone are a real case | Required for everyone |
+| Who must use two factor | System admin and any account that is an active faglig leder anywhere; offered to everyone else (Kasper chose this, 2026-10-15) | These accounts can change roles, reset access and see everything; teachers without a phone are a real case | Required for everyone |
 | What a step up asks | The password, or the authenticator code when two factor is on | The code proves the phone is here; the password alone is weaker when it is the factor an attacker likely has | Always the password |
 | Step up window | 10 minutes per session | Long enough for a batch of people changes, short enough for an unlocked PC | 5 minutes |
-| Which actions step up | People: role change, deactivate, reactivate, reset email, two factor reset; own email change; admin: pause, resume, close, leader two factor reset (Kasper to confirm on the card) | Every action that can hand over or lock someone out of access; daily case work stays smooth | Only account changes and resets |
-| Remembered browsers | 30 days, skipping the code and the per email throttle (Kasper to confirm on the card) | Better Auth's default; closes spec 0006's last lockout path; unticked by default for shared PCs | 7 days |
-| Leader's lost phone | Recovery codes first, then the system admin in `/admin` after a phone check (Kasper to confirm on the card) | A school has one leader; support with a log line and an email is the honest path | Recovery codes only, else a container command |
+| Which actions step up | People: role change, deactivate, reactivate, reset email, two factor reset; own email change; admin: pause, resume, close, leader two factor reset (Kasper chose this, 2026-10-15) | Every action that can hand over or lock someone out of access; daily case work stays smooth | Only account changes and resets |
+| Remembered browsers | 30 days, skipping the code and the per email throttle (Kasper chose this, 2026-10-15) | Better Auth's default; closes spec 0006's last lockout path; unticked by default for shared PCs | 7 days |
+| Leader's lost phone | Recovery codes first, then the system admin in `/admin` after a phone check (Kasper chose this, 2026-10-15) | A school has one leader; support with a log line and an email is the honest path | Recovery codes only, else a container command |
 | Leader reset scope | Only for accounts that are not a system admin or an active faglig leder anywhere | A leader of school A must not weaken the login of school B's leader; the reset alone hands over nothing (no password), but it removes a factor | No limit |
 | Session on reset | End all the person's sessions | A lost phone may mean a lost device with a live session | Keep sessions |
-| Email change flow | Better Auth's: approve from the old address when verified, then confirm the new one | Nobody with only a stolen session can move the login; the scope asks for confirming the new address first | Confirm the new address only, notify the old |
+| Email change flow | Approve from the old address when verified, then confirm the new one, in our own `email_change` table | Nobody with only a stolen session can move the login; Better Auth's own flow signs in whoever opens the last link and its tokens cannot be revoked (cross check) | Better Auth's flow with the minted session deleted afterwards |
 | Email taken | Answer the same as free, refuse only when the last link is used | The form must not reveal who has an account | Refuse at once |
 | QR encoder | `uqr` (one small dependency free package, returns a grid we draw as SVG rects) | Fits the design lint (no raw colours) and both themes; nothing renders HTML strings | `qrcode` (larger, renders its own SVG or canvas) |
 | Where enable and disable run | Better Auth's own endpoints, exposed | They already check the password and return the setup data; wrapping them adds a hop and no rule | Server functions calling `auth.api` |
-| Where email change runs | Our server functions calling `auth.api` | It needs step up and the disabled email check, and its link is a GET Better Auth would serve to the world | Expose `/change-email` and `/verify-email` |
-| Recording `sign_in` | In the endpoint `after` hooks | The `session.create` database hook also fires for the session the plugin deletes before the code step | Keep the database hook and delete the extra row |
+| Where email change runs | Our server functions and table | It needs step up, the disabled email check, single use links and no session on the link | Expose `/change-email` and `/verify-email` |
+| Recording `sign_in` | In a small plugin after `twoFactor()` (Better Auth runs `hooks.after` before plugin hooks) | The `session.create` database hook also fires for the session the plugin deletes before the code step | Keep the database hook and delete the extra row |
 | Lockout | Better Auth's: 10 wrong codes, 15 minutes, per account | Guessing a six digit code needs the password first; per account stops a botnet | Our own throttle keys |
+
+## Cross check (2026-10-15)
+
+A different model read the draft against Better Auth 1.7.7's source and found 20 items; the full list with fixes is in the project's `specs/0014-cross-check.md`. The ones that changed the design:
+- A password alone could turn off the second factor or swap in a new app; those actions now also need a code step up, and minted sessions keep the old `confirmed_at`.
+- `verify-totp` with a session skips the plugin's lockout; it is now refused once two factor is on.
+- Better Auth's email change signs in whoever opens the last link and its JWT links cannot be revoked; email change is now our own single use flow.
+- A support reset left the password standing; it now also forces a password reset to the leader's own mailbox.
+- Our `hooks.after` runs before the plugin's, so the sign in logic moved into a small plugin placed after it.
+- Step up failures no longer count toward the sign in lockout (a stolen session could lock the owner out); recovery codes work in step up.
 
 ## References
 
