@@ -12,7 +12,7 @@ docker compose up -d   # local Postgres on 127.0.0.1:54329
 pnpm dev               # migrations and role passwords, then web on http://localhost:3000 plus the worker
 ```
 
-Every other command (tests, lint, e2e, secrets, migrations) is listed in [AGENTS.md](AGENTS.md#commands).
+Every other command (tests, lint, e2e, migrations, the first admin) is listed in [AGENTS.md](AGENTS.md#commands).
 
 ## Layout
 
