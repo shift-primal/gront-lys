@@ -29,7 +29,7 @@ It asks for your name (only when the account is new), then a password without ec
 ## 3. Sign in, and the live `x-forwarded-for` check
 
 1. Open `/logg-inn` on production's `APP_URL` (in `.env.production`) and sign in. With no school, you land on `/admin` (spec 0008, AC-16), and the account menu shows "Administrasjon".
-2. Run the spoof check from the [bootstrap runbook](bootstrap-environment.md#check-it-worked) (AC-25) with your new account: sign in through `curl` with `x-forwarded-for: 203.0.113.77`, then in the Neon SQL editor on `prod`:
+2. Run the spoof check from the [bootstrap runbook](bootstrap-environment.md#check-it-worked) (AC-25) with your new account: sign in through `curl` with `x-forwarded-for: 203.0.113.77`, then in the Neon SQL editor on `production`:
 
    ```sql
    select ip_address from session order by created_at desc limit 1;

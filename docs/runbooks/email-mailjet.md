@@ -101,7 +101,7 @@ What the app expects from Mailjet, checked against its docs while building (spec
 
 ## 7. The live checks
 
-These are the checks spec 0009 owes until real mail flows ([verify.md](../specs/0009-transactional-email/verify.md), *Live*). Each status shows in the Neon SQL editor on `prod`:
+These are the checks spec 0009 owes until real mail flows ([verify.md](../specs/0009-transactional-email/verify.md), *Live*). Each status shows in the Neon SQL editor on `production`:
 
 ```sql
 select template, status, fail_reason, bounce_hard, problem, sent_at, delivered_at
