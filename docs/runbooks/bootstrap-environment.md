@@ -41,9 +41,9 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 Build the three connection strings from the Neon branch's **direct** host (no `-pooler`), each with `?sslmode=require` (AC-15):
 
 ```
-postgres://gront_lys_app:<app password>@<direct host>/neondb?sslmode=require
-postgres://gront_lys_platform:<platform password>@<direct host>/neondb?sslmode=require
-postgres://gront_lys_owner:<owner password from step 1>@<direct host>/neondb?sslmode=require
+postgres://gront_lys_app:<app password>@<direct host>/gront_lys?sslmode=require
+postgres://gront_lys_platform:<platform password>@<direct host>/gront_lys?sslmode=require
+postgres://gront_lys_owner:<owner password from step 1>@<direct host>/gront_lys?sslmode=require
 ```
 
 Make the app and platform passwords up yourself, long and random (`openssl rand -base64 32 | tr -d '/+='`). You never set them in Neon: `db-setup` gives the roles the passwords in their strings on every deploy (AC-11a).
