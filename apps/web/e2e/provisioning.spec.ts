@@ -92,7 +92,8 @@ test('an admin creates a school, invites its leader, and the leader lands in it'
   await invitee
     .getByRole('button', { name: 'Godta og lagre passordet' })
     .click()
-  await invitee.waitForURL(`**/s/fjordbyen-trafikkskole-${run}/**`)
+  // A new faglig leder sets up two factor before the school opens (spec 0014, AC-4).
+  await invitee.waitForURL('**/konto/to-trinn')
   await data.adoptUserByEmail(email)
 
   // The used link is not valid any more.
@@ -163,7 +164,8 @@ test('an admin invites a leader by email, and the emailed link lands them in the
   await invitee
     .getByRole('button', { name: 'Godta og lagre passordet' })
     .click()
-  await invitee.waitForURL(`**/s/${school.slug}/**`)
+  // A new faglig leder sets up two factor before the school opens (spec 0014, AC-4).
+  await invitee.waitForURL('**/konto/to-trinn')
   expect(await data.emailVerified(email)).toBe(true)
   await fresh.close()
 })
@@ -262,7 +264,8 @@ test('an admin resends and withdraws, and an existing account accepts after sign
   await expect(invitee.getByRole('button', { name: 'Godta' })).toBeVisible()
   await noAxeViolations(invitee)
   await invitee.getByRole('button', { name: 'Godta' }).click()
-  await invitee.waitForURL(`**/s/${school.slug}/**`)
+  // A new faglig leder sets up two factor before the school opens (spec 0014, AC-4).
+  await invitee.waitForURL('**/konto/to-trinn')
   await fresh.close()
 })
 

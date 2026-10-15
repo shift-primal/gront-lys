@@ -6,7 +6,7 @@ import {
 } from '../../src/platform/values.ts'
 
 describe('platform values (spec 0008)', () => {
-  it('records exactly the ten admin event kinds (AC-15)', () => {
+  it('records exactly the eleven admin event kinds (AC-15, spec 0014 AC-12)', () => {
     expect([...platformEventKinds].sort()).toEqual(
       [
         'admin_created',
@@ -19,6 +19,7 @@ describe('platform values (spec 0008)', () => {
         'school_paused',
         'school_renamed',
         'school_resumed',
+        'two_factor_reset',
       ].sort(),
     )
     expect(platformEventKindSchema.safeParse('school_deleted').success).toBe(
@@ -27,7 +28,7 @@ describe('platform values (spec 0008)', () => {
   })
 
   it('declares one platform action per admin function family (AC-3)', () => {
-    expect(platformActions).toHaveLength(10)
+    expect(platformActions).toHaveLength(11)
     expect(new Set(platformActions).size).toBe(platformActions.length)
   })
 })

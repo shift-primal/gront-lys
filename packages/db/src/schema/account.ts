@@ -23,6 +23,8 @@ export const user = pgTable(
     emailVerified: boolean('email_verified').notNull().default(false),
     image: text('image'),
     lastSchoolId: uuid('last_school_id'),
+    // Better Auth's two factor flag: on once the first code passed (spec 0014, AC-1).
+    twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -20,13 +20,25 @@ export {
   windowIsOver,
 } from './throttle.ts'
 export {
+  canResetTwoFactor,
+  stepUpFresh,
+  type TwoFactorResetRefusal,
+  type TwoFactorResetTarget,
+  twoFactorRequired,
+} from './two-factor.ts'
+export {
   type AccountEventKind,
   accountEventKindSchema,
   accountEventKinds,
+  codeStepSeconds,
+  type EmailChangeStep,
+  emailChangeSteps,
   maxPasswordLength,
   minPasswordLength,
   type SignInFailedReason,
   sessionExpiresInSeconds,
   sessionUpdateAgeSeconds,
   signInFailedReasons,
+  stepUpWindowMs,
+  trustedBrowserDays,
 } from './values.ts'

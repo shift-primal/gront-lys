@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  enableTwoFactor,
   requestPasswordReset,
   resetPassword,
   signInWithEmail,
   signOut,
+  verifyBackupCode,
+  verifyTotp,
 } from '../../../src/features/auth/client.ts'
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -49,7 +52,7 @@ describe('signInWithEmail (spec 0006, AC-1, AC-17)', () => {
       password: 'passord-for-utvikling',
     })
 
-    expect(result).toEqual({ ok: true })
+    expect(result).toEqual({ ok: true, codeStep: false })
     const { path, init, body } = sent()
     expect(path).toBe('/api/auth/sign-in/email')
     expect(init).toMatchObject({
@@ -227,5 +230,76 @@ describe('the client as a whole (AC-17)', () => {
       '/api/auth/sign-in/email',
       '/api/auth/sign-out',
     ])
+  })
+})
+
+describe('two factor (spec 0014, AC-1, AC-3)', () => {
+  it('reads Better Auth’s code step answer to a correct password', async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, { twoFactorRedirect: true, twoFactorMethods: ['totp'] }),
+    )
+
+    await expect(
+      signInWithEmail({ email: 'ola@example.no', password: 'x' }),
+    ).resolves.toEqual({ ok: true, codeStep: true })
+  })
+
+  it('posts the app code, or a recovery code, to its own path', async () => {
+    fetchMock.mockResolvedValue(answer(200, { ok: true }))
+    await expect(verifyTotp({ code: '123456' })).resolves.toEqual({ ok: true })
+    expect(sent()).toMatchObject({
+      path: '/api/auth/two-factor/verify-totp',
+      body: { code: '123456' },
+    })
+
+    fetchMock.mockClear()
+    await verifyBackupCode({ code: 'abcde-fghij' })
+    expect(sent()).toMatchObject({
+      path: '/api/auth/two-factor/verify-backup-code',
+      body: { code: 'abcde-fghij' },
+    })
+  })
+
+  it('hands back Better Auth’s code for a wrong code', async () => {
+    fetchMock.mockResolvedValue(
+      answer(401, { code: 'INVALID_CODE', message: 'Invalid code' }),
+    )
+
+    await expect(verifyTotp({ code: '000000' })).resolves.toEqual({
+      ok: false,
+      status: 401,
+      code: 'INVALID_CODE',
+      retryAfterSeconds: undefined,
+    })
+  })
+
+  it('starts the setup with the password and returns the link and the ten codes', async () => {
+    const backupCodes = Array.from({ length: 10 }, (_, i) => `kode${i}-abcde`)
+    fetchMock.mockResolvedValue(
+      answer(200, {
+        method: 'totp',
+        totpURI: 'otpauth://totp/x?secret=ABC',
+        backupCodes,
+      }),
+    )
+
+    await expect(enableTwoFactor('passord')).resolves.toEqual({
+      ok: true,
+      totpURI: 'otpauth://totp/x?secret=ABC',
+      backupCodes,
+    })
+    expect(sent()).toMatchObject({
+      path: '/api/auth/two-factor/enable',
+      body: { password: 'passord' },
+    })
+  })
+
+  it('treats a setup answer without a link or codes as a failure', async () => {
+    fetchMock.mockResolvedValue(answer(200, { method: 'totp' }))
+
+    await expect(enableTwoFactor('passord')).resolves.toEqual({
+      ok: false,
+      status: 500,
+    })
   })
 })

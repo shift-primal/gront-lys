@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  codeFailureMessage,
   emailSchema,
   firstError,
+  setupFailureMessage,
   signInFailureMessage,
   signInNotice,
 } from '../../../src/features/auth/messages.ts'
@@ -110,5 +112,70 @@ describe('firstError', () => {
   it('returns undefined when there are no errors', () => {
     expect(firstError([])).toBeUndefined()
     expect(firstError([undefined, { code: 'custom' }])).toBeUndefined()
+  })
+})
+
+describe('codeFailureMessage (spec 0014, AC-3)', () => {
+  const fail = (status: number, code?: string) =>
+    ({ ok: false, status, code }) as const
+
+  it('asks again on a wrong code, keeping the step', () => {
+    expect(codeFailureMessage(fail(401, 'INVALID_CODE'), 'app')).toEqual({
+      text: 'Koden stemmer ikke. Sjekk at klokken på telefonen er riktig.',
+      restart: false,
+    })
+    expect(
+      codeFailureMessage(fail(401, 'INVALID_BACKUP_CODE'), 'recovery'),
+    ).toEqual({
+      text: 'Koden stemmer ikke, eller den er brukt før.',
+      restart: false,
+    })
+  })
+
+  it('sends the person back to the password when the step expired or took five wrong codes', () => {
+    expect(
+      codeFailureMessage(fail(401, 'INVALID_TWO_FACTOR_COOKIE'), 'app'),
+    ).toEqual({
+      text: 'Innloggingen tok for lang tid. Start på nytt.',
+      restart: true,
+    })
+    expect(
+      codeFailureMessage(
+        fail(400, 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE'),
+        'app',
+      ),
+    ).toEqual({
+      text: 'For mange feil koder. Logg inn på nytt.',
+      restart: true,
+    })
+  })
+
+  it('names the 15 minute lock, and the minutes left when the rate limit refuses', () => {
+    expect(
+      codeFailureMessage(fail(429, 'ACCOUNT_TEMPORARILY_LOCKED'), 'app').text,
+    ).toBe('For mange feil koder. Prøv igjen om 15 minutter.')
+    expect(
+      codeFailureMessage(
+        { ok: false, status: 429, retryAfterSeconds: 60 },
+        'recovery',
+      ).text,
+    ).toBe('For mange forsøk. Prøv igjen om 1 minutt.')
+  })
+
+  it('falls back to a plain retry line for anything else', () => {
+    expect(codeFailureMessage(fail(500), 'app').text).toBe(
+      'Noe gikk galt. Prøv igjen om litt.',
+    )
+  })
+})
+
+describe('setupFailureMessage (spec 0014, AC-1)', () => {
+  it('says "Feil passord" for a wrong password, and a retry line for anything else', () => {
+    expect(
+      setupFailureMessage({ ok: false, status: 400, code: 'INVALID_PASSWORD' }),
+    ).toBe('Feil passord')
+    expect(setupFailureMessage({ ok: false, status: 500 })).toBe(
+      'Noe gikk galt. Prøv igjen om litt.',
+    )
   })
 })

@@ -12,6 +12,8 @@ export const platformEventKinds = [
   'leader_invited',
   'invite_resent',
   'invite_withdrawn',
+  // Support turned off a leader's two factor (spec 0014, AC-12).
+  'two_factor_reset',
 ] as const
 
 export type PlatformEventKind = (typeof platformEventKinds)[number]
@@ -31,6 +33,7 @@ export const platformActions = [
   'leader.invite',
   'leader.resend',
   'leader.withdraw',
+  'leader.resetTwoFactor',
 ] as const
 
 export type PlatformAction = (typeof platformActions)[number]

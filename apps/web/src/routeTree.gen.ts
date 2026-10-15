@@ -14,13 +14,14 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as GlemtPassordRouteImport } from './routes/glemt-passord'
 import { Route as IngenSkoleRouteImport } from './routes/ingen-skole'
 import { Route as InvitasjonRouteImport } from './routes/invitasjon'
-import { Route as KontoRouteImport } from './routes/konto'
 import { Route as LoggInnRouteImport } from './routes/logg-inn'
 import { Route as StyleguideRouteImport } from './routes/styleguide'
 import { Route as TilbakestillPassordRouteImport } from './routes/tilbakestill-passord'
 import { Route as VelgSkoleRouteImport } from './routes/velg-skole'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as KontoIndexRouteImport } from './routes/konto/index'
+import { Route as KontoToTrinnRouteImport } from './routes/konto/to-trinn'
 import { Route as SSchoolSlugRouteRouteImport } from './routes/s/$schoolSlug/route'
 import { Route as AdminSkolerSchoolIdRouteImport } from './routes/admin/skoler/$schoolId'
 import { Route as AdminSkolerNyRouteImport } from './routes/admin/skoler/ny'
@@ -61,11 +62,6 @@ const InvitasjonRoute = InvitasjonRouteImport.update({
   path: '/invitasjon',
   getParentRoute: () => rootRouteImport,
 } as any)
-const KontoRoute = KontoRouteImport.update({
-  id: '/konto',
-  path: '/konto',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LoggInnRoute = LoggInnRouteImport.update({
   id: '/logg-inn',
   path: '/logg-inn',
@@ -94,6 +90,16 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KontoIndexRoute = KontoIndexRouteImport.update({
+  id: '/konto/',
+  path: '/konto/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KontoToTrinnRoute = KontoToTrinnRouteImport.update({
+  id: '/konto/to-trinn',
+  path: '/konto/to-trinn',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SSchoolSlugRouteRoute = SSchoolSlugRouteRouteImport.update({
@@ -175,14 +181,15 @@ export interface FileRoutesByFullPath {
   '/glemt-passord': typeof GlemtPassordRoute
   '/ingen-skole': typeof IngenSkoleRoute
   '/invitasjon': typeof InvitasjonRoute
-  '/konto': typeof KontoRoute
   '/logg-inn': typeof LoggInnRoute
   '/styleguide': typeof StyleguideRoute
   '/tilbakestill-passord': typeof TilbakestillPassordRoute
   '/velg-skole': typeof VelgSkoleRoute
   '/s/$schoolSlug': typeof SSchoolSlugRouteRouteWithChildren
   '/api/health': typeof ApiHealthRoute
+  '/konto/to-trinn': typeof KontoToTrinnRoute
   '/admin/': typeof AdminIndexRoute
+  '/konto/': typeof KontoIndexRoute
   '/admin/skoler/$schoolId': typeof AdminSkolerSchoolIdRoute
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -202,13 +209,14 @@ export interface FileRoutesByTo {
   '/glemt-passord': typeof GlemtPassordRoute
   '/ingen-skole': typeof IngenSkoleRoute
   '/invitasjon': typeof InvitasjonRoute
-  '/konto': typeof KontoRoute
   '/logg-inn': typeof LoggInnRoute
   '/styleguide': typeof StyleguideRoute
   '/tilbakestill-passord': typeof TilbakestillPassordRoute
   '/velg-skole': typeof VelgSkoleRoute
   '/api/health': typeof ApiHealthRoute
+  '/konto/to-trinn': typeof KontoToTrinnRoute
   '/admin': typeof AdminIndexRoute
+  '/konto': typeof KontoIndexRoute
   '/admin/skoler/$schoolId': typeof AdminSkolerSchoolIdRoute
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -230,14 +238,15 @@ export interface FileRoutesById {
   '/glemt-passord': typeof GlemtPassordRoute
   '/ingen-skole': typeof IngenSkoleRoute
   '/invitasjon': typeof InvitasjonRoute
-  '/konto': typeof KontoRoute
   '/logg-inn': typeof LoggInnRoute
   '/styleguide': typeof StyleguideRoute
   '/tilbakestill-passord': typeof TilbakestillPassordRoute
   '/velg-skole': typeof VelgSkoleRoute
   '/s/$schoolSlug': typeof SSchoolSlugRouteRouteWithChildren
   '/api/health': typeof ApiHealthRoute
+  '/konto/to-trinn': typeof KontoToTrinnRoute
   '/admin/': typeof AdminIndexRoute
+  '/konto/': typeof KontoIndexRoute
   '/admin/skoler/$schoolId': typeof AdminSkolerSchoolIdRoute
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -260,14 +269,15 @@ export interface FileRouteTypes {
     | '/glemt-passord'
     | '/ingen-skole'
     | '/invitasjon'
-    | '/konto'
     | '/logg-inn'
     | '/styleguide'
     | '/tilbakestill-passord'
     | '/velg-skole'
     | '/s/$schoolSlug'
     | '/api/health'
+    | '/konto/to-trinn'
     | '/admin/'
+    | '/konto/'
     | '/admin/skoler/$schoolId'
     | '/admin/skoler/ny'
     | '/api/auth/$'
@@ -287,13 +297,14 @@ export interface FileRouteTypes {
     | '/glemt-passord'
     | '/ingen-skole'
     | '/invitasjon'
-    | '/konto'
     | '/logg-inn'
     | '/styleguide'
     | '/tilbakestill-passord'
     | '/velg-skole'
     | '/api/health'
+    | '/konto/to-trinn'
     | '/admin'
+    | '/konto'
     | '/admin/skoler/$schoolId'
     | '/admin/skoler/ny'
     | '/api/auth/$'
@@ -314,14 +325,15 @@ export interface FileRouteTypes {
     | '/glemt-passord'
     | '/ingen-skole'
     | '/invitasjon'
-    | '/konto'
     | '/logg-inn'
     | '/styleguide'
     | '/tilbakestill-passord'
     | '/velg-skole'
     | '/s/$schoolSlug'
     | '/api/health'
+    | '/konto/to-trinn'
     | '/admin/'
+    | '/konto/'
     | '/admin/skoler/$schoolId'
     | '/admin/skoler/ny'
     | '/api/auth/$'
@@ -343,13 +355,14 @@ export interface RootRouteChildren {
   GlemtPassordRoute: typeof GlemtPassordRoute
   IngenSkoleRoute: typeof IngenSkoleRoute
   InvitasjonRoute: typeof InvitasjonRoute
-  KontoRoute: typeof KontoRoute
   LoggInnRoute: typeof LoggInnRoute
   StyleguideRoute: typeof StyleguideRoute
   TilbakestillPassordRoute: typeof TilbakestillPassordRoute
   VelgSkoleRoute: typeof VelgSkoleRoute
   SSchoolSlugRouteRoute: typeof SSchoolSlugRouteRouteWithChildren
   ApiHealthRoute: typeof ApiHealthRoute
+  KontoToTrinnRoute: typeof KontoToTrinnRoute
+  KontoIndexRoute: typeof KontoIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiEmailEventsRoute: typeof ApiEmailEventsRoute
 }
@@ -389,13 +402,6 @@ declare module '@tanstack/react-router' {
       path: '/invitasjon'
       fullPath: '/invitasjon'
       preLoaderRoute: typeof InvitasjonRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/konto': {
-      id: '/konto'
-      path: '/konto'
-      fullPath: '/konto'
-      preLoaderRoute: typeof KontoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/logg-inn': {
@@ -438,6 +444,20 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/konto/': {
+      id: '/konto/'
+      path: '/konto'
+      fullPath: '/konto/'
+      preLoaderRoute: typeof KontoIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/konto/to-trinn': {
+      id: '/konto/to-trinn'
+      path: '/konto/to-trinn'
+      fullPath: '/konto/to-trinn'
+      preLoaderRoute: typeof KontoToTrinnRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/s/$schoolSlug': {
@@ -590,13 +610,14 @@ const rootRouteChildren: RootRouteChildren = {
   GlemtPassordRoute: GlemtPassordRoute,
   IngenSkoleRoute: IngenSkoleRoute,
   InvitasjonRoute: InvitasjonRoute,
-  KontoRoute: KontoRoute,
   LoggInnRoute: LoggInnRoute,
   StyleguideRoute: StyleguideRoute,
   TilbakestillPassordRoute: TilbakestillPassordRoute,
   VelgSkoleRoute: VelgSkoleRoute,
   SSchoolSlugRouteRoute: SSchoolSlugRouteRouteWithChildren,
   ApiHealthRoute: ApiHealthRoute,
+  KontoToTrinnRoute: KontoToTrinnRoute,
+  KontoIndexRoute: KontoIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiEmailEventsRoute: ApiEmailEventsRoute,
 }

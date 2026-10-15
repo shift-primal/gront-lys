@@ -1,25 +1,36 @@
-// Browser side calls to the four allowed `/api/auth/*` endpoints (spec 0006, AC-17). Plain
-// fetch: the session lives in the httpOnly cookie, so nothing here ever sees a token.
+// Browser side calls to the allowed `/api/auth/*` endpoints (spec 0006 AC-17, spec 0014 AC-16).
+// Plain fetch: the session lives in the httpOnly cookie, so nothing here ever sees a token.
 
 const json = { 'content-type': 'application/json' }
 
-export type AuthAnswer =
-  | { readonly ok: true }
-  | {
-      readonly ok: false
-      readonly status: number
-      readonly code?: string
-      readonly retryAfterSeconds?: number
-    }
+export type AuthFailure = {
+  readonly ok: false
+  readonly status: number
+  readonly code?: string
+  readonly retryAfterSeconds?: number
+}
+
+export type AuthAnswer = { readonly ok: true } | AuthFailure
 
 async function post(path: string, body: unknown): Promise<AuthAnswer> {
+  const answer = await postFor(path, body)
+  return answer.ok ? { ok: true } : answer
+}
+
+// The same, keeping the answer's body for the few endpoints whose body the page needs.
+async function postFor(
+  path: string,
+  body: unknown,
+): Promise<{ readonly ok: true; readonly body: unknown } | AuthFailure> {
   const response = await fetch(`/api/auth${path}`, {
     method: 'POST',
     headers: json,
     credentials: 'same-origin',
     body: JSON.stringify(body),
   })
-  if (response.ok) return { ok: true }
+  if (response.ok) {
+    return { ok: true, body: await response.json().catch(() => undefined) }
+  }
   const parsed = (await response.json().catch(() => undefined)) as
     | { code?: unknown; retryAfterSeconds?: unknown }
     | undefined
@@ -37,11 +48,56 @@ async function post(path: string, body: unknown): Promise<AuthAnswer> {
   }
 }
 
-export function signInWithEmail(input: {
+// A correct password on an account with two factor makes no session yet: the answer asks for
+// the code step instead (spec 0014, AC-3).
+export async function signInWithEmail(input: {
   readonly email: string
   readonly password: string
+}): Promise<{ readonly ok: true; readonly codeStep: boolean } | AuthFailure> {
+  const answer = await postFor('/sign-in/email', input)
+  if (!answer.ok) return answer
+  const body = answer.body as { twoFactorRedirect?: unknown } | undefined
+  return { ok: true, codeStep: body?.twoFactorRedirect === true }
+}
+
+// The code step of a sign in, or the first code of the setup (spec 0014, AC-1, AC-3).
+export function verifyTotp(input: {
+  readonly code: string
+  readonly trustDevice?: boolean
 }): Promise<AuthAnswer> {
-  return post('/sign-in/email', input)
+  return post('/two-factor/verify-totp', input)
+}
+
+// A recovery code in place of the app's code; each works once (AC-2, AC-3).
+export function verifyBackupCode(input: {
+  readonly code: string
+  readonly trustDevice?: boolean
+}): Promise<AuthAnswer> {
+  return post('/two-factor/verify-backup-code', input)
+}
+
+export type TwoFactorSetup = {
+  readonly totpURI: string
+  readonly backupCodes: readonly string[]
+}
+
+// Starts the setup with the password (AC-1): the secret as an `otpauth://` link and the ten
+// recovery codes. Two factor stays off until the first code passes.
+export async function enableTwoFactor(
+  password: string,
+): Promise<({ readonly ok: true } & TwoFactorSetup) | AuthFailure> {
+  const answer = await postFor('/two-factor/enable', { password })
+  if (!answer.ok) return answer
+  const body = answer.body as
+    | { totpURI?: unknown; backupCodes?: unknown }
+    | undefined
+  const codes = Array.isArray(body?.backupCodes)
+    ? body.backupCodes.filter((c): c is string => typeof c === 'string')
+    : []
+  if (typeof body?.totpURI !== 'string' || codes.length === 0) {
+    return { ok: false, status: 500 }
+  }
+  return { ok: true, totpURI: body.totpURI, backupCodes: codes }
 }
 
 export function requestPasswordReset(email: string): Promise<AuthAnswer> {

@@ -2,8 +2,10 @@ export { platformUser, systemAdmin, user } from './account.ts'
 export {
   accountEvent,
   authCredential,
+  emailChange,
   rateLimit,
   session,
+  twoFactor,
   verification,
 } from './auth.ts'
 export {

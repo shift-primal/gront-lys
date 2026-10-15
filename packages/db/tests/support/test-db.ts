@@ -108,6 +108,9 @@ export function createFixture(owner: pg.Pool) {
       anonymised?: boolean
       invitedByMemberId?: string
       deactivatedAt?: Date
+      // An active faglig leder's account has two factor on, as spec 0014 AC-4 requires; false
+      // leaves it off, for the tests of that rule.
+      twoFactor?: boolean
     }): Promise<string> {
       const status = input.anonymised
         ? 'deactivated'
@@ -128,7 +131,28 @@ export function createFixture(owner: pg.Pool) {
           input.anonymised ? new Date() : null,
         ],
       )
+      if (
+        input.userId &&
+        !input.anonymised &&
+        (input.twoFactor ?? input.role === 'faglig_leder')
+      ) {
+        await owner.query(
+          'update "user" set two_factor_enabled = true where id = $1',
+          [input.userId],
+        )
+      }
       return row.id
+    },
+
+    // A system admin, with two factor on unless `twoFactor: false` (spec 0014, AC-4).
+    async admin(userId: string, options: { twoFactor?: boolean } = {}) {
+      await owner.query('insert into system_admin (user_id) values ($1)', [
+        userId,
+      ])
+      await owner.query(
+        'update "user" set two_factor_enabled = $2 where id = $1',
+        [userId, options.twoFactor ?? true],
+      )
     },
 
     // Removes an account the code under test created, along with the fixture's own.

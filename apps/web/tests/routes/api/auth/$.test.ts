@@ -33,13 +33,16 @@ beforeEach(() => {
   authHandler.mockClear()
 })
 
-describe('/api/auth/$ allow list (spec 0006, AC-17)', () => {
-  it('lets through exactly sign in, sign out, reset request and reset', () => {
+describe('/api/auth/$ allow list (spec 0006 AC-17, spec 0014 AC-16)', () => {
+  it('lets through exactly sign in, sign out, reset request and reset, plus the two factor setup and code step', () => {
     expect([...allowedAuthPaths].sort()).toEqual([
       '/request-password-reset',
       '/reset-password',
       '/sign-in/email',
       '/sign-out',
+      '/two-factor/enable',
+      '/two-factor/verify-backup-code',
+      '/two-factor/verify-totp',
     ])
   })
 
@@ -48,6 +51,9 @@ describe('/api/auth/$ allow list (spec 0006, AC-17)', () => {
     '/sign-out',
     '/request-password-reset',
     '/reset-password',
+    '/two-factor/enable',
+    '/two-factor/verify-totp',
+    '/two-factor/verify-backup-code',
   ])('hands POST %s to Better Auth and returns its answer', async (path) => {
     const response = await call('POST', path)
 
@@ -70,6 +76,12 @@ describe('/api/auth/$ allow list (spec 0006, AC-17)', () => {
     '/delete-user',
     '/sign-up/email',
     '/send-verification-email',
+    '/verify-email',
+    '/two-factor/disable',
+    '/two-factor/generate-backup-codes',
+    '/two-factor/get-totp-uri',
+    '/two-factor/send-otp',
+    '/two-factor/verify-otp',
     '/ok',
     '',
   ])('answers 404 to POST %s without reaching Better Auth', async (path) => {

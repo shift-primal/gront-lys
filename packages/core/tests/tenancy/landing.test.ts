@@ -112,4 +112,22 @@ describe('landingTarget', () => {
       }),
     ).toEqual({ kind: 'school', slug: paused.slug })
   })
+
+  it('sends an account that must set up two factor there before anything else (spec 0014, AC-4)', () => {
+    expect(
+      landingTarget({
+        lastSchoolId: 'id-a',
+        schools: [a],
+        isSystemAdmin: true,
+        twoFactorSetupPending: true,
+      }),
+    ).toEqual({ kind: 'two_factor_setup' })
+    expect(
+      landingTarget({
+        lastSchoolId: 'id-a',
+        schools: [a],
+        twoFactorSetupPending: false,
+      }),
+    ).toEqual({ kind: 'school', slug: a.slug })
+  })
 })

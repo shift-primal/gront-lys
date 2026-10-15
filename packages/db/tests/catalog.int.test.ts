@@ -311,6 +311,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       // A removed class is never deleted; only three columns change (spec 0011).
       class_offered: ['INSERT', 'SELECT', 'UPDATE'],
       deputy_area_assignment: ['INSERT', 'SELECT', 'UPDATE'],
+      // A pending email change of the signed in account (spec 0014).
+      email_change: all,
       // Insert in the first state; the faglig leder reads the school's invite emails (spec 0010).
       // The worker moves rows on, on the platform role (spec 0009).
       email_delivery: ['INSERT', 'SELECT'],
@@ -329,6 +331,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       teacher_competence: all,
       teacher_health: all,
       teacher_profile: all,
+      // Better Auth's two factor row (spec 0014).
+      two_factor: all,
       user: all,
       verification: all,
     })

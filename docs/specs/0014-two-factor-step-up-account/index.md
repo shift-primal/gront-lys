@@ -1,7 +1,7 @@
 # 0014. Two factor, step up, and account settings: Better Auth's two factor plugin with recovery codes, a ten minute confirmation before sensitive actions, and password and email changes on /konto
 
 **Date**: 2026-10-15
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

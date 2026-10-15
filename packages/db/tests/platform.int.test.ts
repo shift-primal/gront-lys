@@ -185,7 +185,7 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
     expect(ids).not.toContain(closed.id)
   })
 
-  it('reaches only school, member, member_invite, user, system_admin, licence_class, account_event, platform_event and email_delivery, with exactly these privileges', async () => {
+  it('reaches only school, member, member_invite, user, system_admin, licence_class, account_event, platform_event, email_delivery and the account tables of a two factor reset, with exactly these privileges', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       privileges: string[]
@@ -211,6 +211,9 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
     expect(reachable).toEqual({
       // auth_cleanup clears IP and browser and deletes old rows (spec 0006, AC-12).
       account_event: ['DELETE', 'SELECT', 'UPDATE'],
+      // Support's leader two factor reset (spec 0014, AC-12): removes the password, ends the
+      // sessions and remembered browsers, and turns two factor off. Account tables only.
+      auth_credential: ['SELECT', 'UPDATE'],
       // Queues invites, moves rows on send and events, deletes after 90 days (spec 0009).
       email_delivery: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
@@ -222,8 +225,11 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       platform_member: ['SELECT'],
       platform_user: ['SELECT'],
       school: ['INSERT', 'SELECT', 'UPDATE'],
+      session: ['DELETE', 'SELECT'],
       system_admin: ['SELECT'],
-      user: ['INSERT', 'SELECT'],
+      two_factor: ['DELETE', 'SELECT'],
+      user: ['INSERT', 'SELECT', 'UPDATE'],
+      verification: ['DELETE', 'SELECT'],
     })
   })
 

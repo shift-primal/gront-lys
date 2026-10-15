@@ -1,15 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto'
 import {
+  codeStepSeconds,
   maxPasswordLength,
   minPasswordLength,
   sessionExpiresInSeconds,
   sessionUpdateAgeSeconds,
   throttleVerdict,
   throttleWindowsMs,
+  trustedBrowserDays,
 } from '@gront-lys/core/auth'
 import {
   type AccountEventInput,
   clearThrottle,
+  confirmSession,
   countThrottle,
   type Db,
   deleteResetTokensForEmail,
@@ -22,10 +25,11 @@ import {
   authCredential,
   rateLimit,
   session,
+  twoFactor as twoFactorTable,
   user,
   verification,
 } from '@gront-lys/db/schema'
-import { betterAuth } from 'better-auth'
+import { type BetterAuthPlugin, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import {
   APIError,
@@ -34,6 +38,7 @@ import {
   getSessionFromCtx,
   isAPIError,
 } from 'better-auth/api'
+import { twoFactor } from 'better-auth/plugins/two-factor'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { type BreachAnswer, checkBreached } from './breach'
 import { type ThrottleHasher, throttleHasher } from './throttle-keys'
@@ -59,13 +64,27 @@ export type AuthDeps = {
   readonly runInBackground?: (work: Promise<void>) => void
 }
 
-// The four Better Auth endpoints the app answers (AC-17); the `/api/auth/$` route 404s the rest.
+// The Better Auth endpoints the app answers (spec 0006 AC-17, spec 0014 AC-16); the
+// `/api/auth/$` route 404s the rest. Turning two factor off, new recovery codes and changing the
+// password join once their step up guards exist (spec 0014, milestone 3).
 export const allowedAuthPaths: readonly string[] = [
   '/sign-in/email',
   '/sign-out',
   '/request-password-reset',
   '/reset-password',
+  '/two-factor/enable',
+  '/two-factor/verify-totp',
+  '/two-factor/verify-backup-code',
 ]
+
+// The code step's two paths: with a two factor cookie they finish a sign in, with a session they
+// finish the setup (spec 0014, AC-1, AC-3).
+const codePaths: readonly string[] = [
+  '/two-factor/verify-totp',
+  '/two-factor/verify-backup-code',
+]
+
+export type TwoFactorAlreadyOn = { readonly code: 'TWO_FACTOR_ALREADY_ON' }
 
 export type EmailThrottled = {
   readonly code: 'EMAIL_THROTTLED'
@@ -253,40 +272,181 @@ export function createAuth(deps: AuthDeps) {
     }
   })
 
-  const after = createAuthMiddleware(async (ctx) => {
-    if (ctx.path !== '/sign-in/email') return
-    const email = emailOf(ctx.body)
-    if (!email) return
-    const facts = requestFacts(ctx.request ?? ctx.headers, ctx.context.options)
-    const returned = ctx.context.returned
-    if (isAPIError(returned)) {
-      if (returned.statusCode === 401) {
-        // Off the response path: only a real account gets a row, and that must not show in timing.
-        later('sign_in_failed_record_failed', () =>
-          recordForEmail(email, {
-            kind: 'sign_in_failed',
-            reason: 'wrong_password',
-            ...facts,
-          }),
-        )
-      }
-      return
-    }
-    // Success clears both counts for the email (AC-3). The body loses the session token: it
-    // reaches the browser only as the httpOnly cookie (AC-17).
+  // A real session reached the browser (spec 0006 AC-1, spec 0014 AC-13): one `sign_in` row,
+  // the session counts as confirmed (AC-7), and both throttle counts for the email clear (AC-3).
+  async function signedIn(
+    created: { session: { id: string; userId: string } },
+    email: string,
+    facts: RequestFacts,
+  ): Promise<void> {
+    await record([
+      {
+        userId: created.session.userId,
+        kind: 'sign_in',
+        sessionId: created.session.id,
+        ...facts,
+      },
+    ])
     const keys = keysFor(email, facts.ipAddress)
     try {
+      await confirmSession(deps.db, {
+        sessionId: created.session.id,
+        at: new Date(now()),
+      })
       await clearThrottle(deps.db, [keys.email_ip, keys.email])
     } catch (error) {
-      // A failed clear never turns a good sign in into a 500 (spec 0006, tradeoffs).
+      // A failed write never turns a good sign in into a 500 (spec 0006, tradeoffs); an
+      // unconfirmed session only asks for a step up sooner.
       deps.logger.error(
-        { event: 'clear_throttle_failed' },
-        'clear_throttle_failed',
+        { event: 'sign_in_after_failed' },
+        'sign_in_after_failed',
       )
       deps.reportError(error)
     }
-    return ctx.json({ ok: true })
-  })
+  }
+
+  // What the before hook saw on a code path, for its after hook: whether a session came with the
+  // request (the setup) and, without one, whose code step the two factor cookie names.
+  const seen = new WeakMap<object, { signedIn: boolean; codeUserId?: string }>()
+
+  // Our sign in after logic, as a plugin listed after `twoFactor()`: Better Auth runs `hooks.after`
+  // before plugin hooks, and only here is the plugin's answer (a session or the code step) final.
+  const signInSteps = {
+    id: 'gront-lys-sign-in',
+    hooks: {
+      before: [
+        {
+          matcher: (context) => codePaths.includes(context.path ?? ''),
+          handler: createAuthMiddleware(async (ctx) => {
+            const current = await getSessionFromCtx(ctx)
+            // With a session these paths serve only the pending setup; the plugin does not lock
+            // them out, so a stolen session could guess codes forever (spec 0014, cross check).
+            if (current?.user.twoFactorEnabled) {
+              const body: TwoFactorAlreadyOn = { code: 'TWO_FACTOR_ALREADY_ON' }
+              throw new APIError('FORBIDDEN', { ...body, message: body.code })
+            }
+            let codeUserId: string | undefined
+            if (!current) {
+              const cookie = ctx.context.createAuthCookie('two_factor')
+              const identifier = await ctx.getSignedCookie(
+                cookie.name,
+                ctx.context.secret,
+              )
+              if (identifier) {
+                const found =
+                  await ctx.context.internalAdapter.findVerificationValue(
+                    identifier,
+                  )
+                codeUserId = found?.value
+              }
+            }
+            const key = ctx.request ?? ctx.headers
+            if (key) seen.set(key, { signedIn: current !== null, codeUserId })
+          }),
+        },
+      ],
+      after: [
+        {
+          matcher: (context) =>
+            context.path === '/sign-in/email' ||
+            codePaths.includes(context.path ?? ''),
+          handler: createAuthMiddleware(async (ctx) => {
+            const facts = requestFacts(
+              ctx.request ?? ctx.headers,
+              ctx.context.options,
+            )
+            const returned = ctx.context.returned
+            const created = ctx.context.newSession
+
+            if (ctx.path === '/sign-in/email') {
+              const email = emailOf(ctx.body)
+              if (!email) return
+              if (isAPIError(returned)) {
+                if (returned.statusCode === 401) {
+                  // Off the response path: only a real account gets a row, and that must not show
+                  // in timing.
+                  later('sign_in_failed_record_failed', () =>
+                    recordForEmail(email, {
+                      kind: 'sign_in_failed',
+                      reason: 'wrong_password',
+                      ...facts,
+                    }),
+                  )
+                }
+                return
+              }
+              // No session: the plugin answered with the code step, which the browser reads.
+              if (!created) return
+              await signedIn(created, email, facts)
+              // The body loses the session token: it reaches the browser only as the httpOnly
+              // cookie (spec 0006, AC-17).
+              return ctx.json({ ok: true })
+            }
+
+            const key = ctx.request ?? ctx.headers
+            const before = key ? seen.get(key) : undefined
+            if (before?.signedIn) {
+              // The setup's code (AC-1). Better Auth swapped the session for a new one, which
+              // keeps the old `confirmed_at` (AC-7); it is no sign in.
+              if (isAPIError(returned)) return
+              if (created && ctx.path === '/two-factor/verify-totp') {
+                await record([
+                  {
+                    userId: created.session.userId,
+                    kind: 'two_factor_enabled',
+                    sessionId: created.session.id,
+                    ...facts,
+                  },
+                ])
+              }
+              return ctx.json({ ok: true })
+            }
+
+            // The sign in code step (AC-3).
+            if (isAPIError(returned)) {
+              const code = (returned.body as { code?: unknown } | undefined)
+                ?.code
+              const userId = before?.codeUserId
+              if (!userId) return
+              if (code === 'INVALID_CODE' || code === 'INVALID_BACKUP_CODE') {
+                await record([
+                  {
+                    userId,
+                    kind: 'sign_in_failed',
+                    reason: 'wrong_code',
+                    ...facts,
+                  },
+                ])
+              } else if (code === 'ACCOUNT_TEMPORARILY_LOCKED') {
+                await record([
+                  {
+                    userId,
+                    kind: 'sign_in_failed',
+                    reason: 'code_locked',
+                    ...facts,
+                  },
+                ])
+              }
+              return
+            }
+            if (!created) return
+            if (ctx.path === '/two-factor/verify-backup-code') {
+              await record([
+                {
+                  userId: created.session.userId,
+                  kind: 'backup_code_used',
+                  sessionId: created.session.id,
+                  ...facts,
+                },
+              ])
+            }
+            await signedIn(created, created.user.email, facts)
+            return ctx.json({ ok: true })
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin
 
   return betterAuth({
     appName: 'Grønt Lys',
@@ -301,6 +461,7 @@ export function createAuth(deps: AuthDeps) {
         auth_credential: authCredential,
         verification,
         rateLimit,
+        two_factor: twoFactorTable,
       },
     }),
     user: {
@@ -364,6 +525,11 @@ export function createAuth(deps: AuthDeps) {
       expiresIn: sessionExpiresInSeconds,
       updateAge: sessionUpdateAgeSeconds,
       cookieCache: { enabled: false },
+      // The last sign in or step up (spec 0014, AC-7). A field Better Auth knows, so a session it
+      // mints in place of another (the setup, a password change) copies the old value.
+      additionalFields: {
+        confirmedAt: { type: 'date', required: false, input: false },
+      },
     },
     rateLimit: {
       enabled: true,
@@ -372,6 +538,10 @@ export function createAuth(deps: AuthDeps) {
         '/sign-in/email': { window: 60, max: 5 },
         '/request-password-reset': { window: 60, max: 3 },
         '/reset-password': { window: 60, max: 5 },
+        // On top of the plugin's own 3 per 10 seconds on every `/two-factor/*` path (spec 0014).
+        '/two-factor/enable': { window: 60, max: 5 },
+        '/two-factor/verify-totp': { window: 60, max: 5 },
+        '/two-factor/verify-backup-code': { window: 60, max: 5 },
         // Never matches a request. Better Auth prunes `rate_limit` rows older than its longest
         // window, so this keeps our day long school invite windows (spec 0010, AC-16), hour long
         // reset windows and 15 minute sign in windows alive.
@@ -392,26 +562,24 @@ export function createAuth(deps: AuthDeps) {
       log: (level, message) =>
         deps.logger[level]({ source: 'better-auth' }, message),
     },
-    hooks: { before, after },
-    databaseHooks: {
-      session: {
-        create: {
-          after: async (created) => {
-            await record([
-              {
-                userId: created.userId,
-                kind: 'sign_in',
-                sessionId: created.id,
-                ipAddress: created.ipAddress ?? undefined,
-                userAgent: created.userAgent ?? undefined,
-              },
-            ])
-          },
-        },
-      },
-    },
-    // Last, so a cookie set while reading a session (the sliding refresh) reaches the browser.
-    plugins: [tanstackStartCookies()],
+    // `sign_in` is recorded by `signInSteps`, not a `session.create` database hook, which also
+    // fires for the session the plugin deletes before the code step (spec 0014, AC-13).
+    hooks: { before },
+    plugins: [
+      twoFactor({
+        issuer: 'Grønt Lys',
+        twoFactorTable: 'two_factor',
+        totpOptions: { digits: 6, period: 30 },
+        backupCodeOptions: { amount: 10, storeBackupCodes: 'encrypted' },
+        trustDeviceMaxAge: trustedBrowserDays * 24 * 60 * 60,
+        twoFactorCookieMaxAge: codeStepSeconds,
+        accountLockout: { maxFailedAttempts: 10, durationSeconds: 15 * 60 },
+      }),
+      // After `twoFactor()`, whose answer it reads (a test pins the order).
+      signInSteps,
+      // Last, so a cookie set while reading a session (the sliding refresh) reaches the browser.
+      tanstackStartCookies(),
+    ],
   })
 }
 

@@ -1,7 +1,12 @@
-import { accountEventKinds, signInFailedReasons } from '@gront-lys/core/auth'
+import {
+  accountEventKinds,
+  emailChangeSteps,
+  signInFailedReasons,
+} from '@gront-lys/core/auth'
 import { sql } from 'drizzle-orm'
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -42,6 +47,9 @@ export const session = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
+    // The last completed sign in or step up on this session (spec 0014, AC-7). Null until the
+    // first one; a step up protected action wants it under 10 minutes old.
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     ...timestamps(),
   },
   (t) => [index('session_user_id_idx').on(t.userId)],
@@ -92,6 +100,47 @@ export const verification = pgTable(
     ...timestamps(),
   },
   (t) => [index('verification_identifier_idx').on(t.identifier)],
+)
+
+// Better Auth's `twoFactor` model (spec 0014): one row per account, the TOTP secret and the ten
+// recovery codes both encrypted with the Better Auth secret. `verified` turns true when the first
+// code passes; the lockout columns are Better Auth's own (AC-3).
+export const twoFactor = pgTable('two_factor', {
+  id: authId(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' })
+    .unique('two_factor_user_unique'),
+  secret: text('secret').notNull(),
+  backupCodes: text('backup_codes').notNull(),
+  verified: boolean('verified').notNull().default(false),
+  failedVerificationCount: integer('failed_verification_count')
+    .notNull()
+    .default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  ...timestamps(),
+})
+
+// A pending change of login email (spec 0014, AC-10): one per account, the link's token stored
+// only as its SHA-256. `approve_old` waits for the old address, `confirm_new` for the new one.
+export const emailChange = pgTable(
+  'email_change',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    newEmail: text('new_email').notNull(),
+    step: text('step', { enum: emailChangeSteps }).notNull(),
+    tokenHash: text('token_hash').notNull().unique('email_change_token_unique'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    check('email_change_step_valid', oneOf('step', emailChangeSteps)),
+    index('email_change_expires_at_idx').on(t.expiresAt),
+  ],
 )
 
 // Better Auth's IP limits plus our own throttle keys (`signin-email-ip:`, `signin-email:`,

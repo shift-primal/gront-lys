@@ -14,7 +14,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from '@gront-lys/ui/table'
-import { useRouter } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { browserName, osName } from './labels'
 import { endOtherSessions, endSession } from './sessions'
@@ -45,12 +45,15 @@ function deviceLine(row: SessionRow): string {
 
 type Outcome = { readonly tone: StatusTone; readonly text: string }
 
-// /konto, "Aktive økter": where the account is signed in, with a way to end any other session
-// at once (spec 0006, AC-10). The current one ends through "Logg ut" in the account menu.
+// /konto: two factor's state with the way to its page (spec 0014, AC-5), and "Aktive økter":
+// where the account is signed in, with a way to end any other session at once (spec 0006,
+// AC-10). The current one ends through "Logg ut" in the account menu.
 export function AccountPage({
   sessions,
+  twoFactorOn,
 }: {
   readonly sessions: readonly SessionRow[]
+  readonly twoFactorOn: boolean
 }) {
   const router = useRouter()
   const [outcome, setOutcome] = useState<Outcome | undefined>()
@@ -98,6 +101,27 @@ export function AccountPage({
   return (
     <>
       <PageHeader title={m.account_title()} lead={m.account_lead()} />
+      <Card className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-xl font-semibold">{m.two_factor_title()}</h2>
+          <p className="mt-1 text-text-muted">{m.two_factor_lead()}</p>
+        </div>
+        <p className="flex flex-wrap items-center gap-2">
+          {m.account_two_factor_state()}
+          <Badge tone={twoFactorOn ? 'ok' : 'neutral'}>
+            {twoFactorOn
+              ? m.account_two_factor_on()
+              : m.account_two_factor_off()}
+          </Badge>
+        </p>
+        <p>
+          <Link to="/konto/to-trinn">
+            {twoFactorOn
+              ? m.account_two_factor_manage()
+              : m.account_two_factor_set_up()}
+          </Link>
+        </p>
+      </Card>
       <Card className="flex flex-col gap-4">
         <div>
           <h2 className="text-xl font-semibold">{m.sessions_title()}</h2>

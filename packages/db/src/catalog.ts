@@ -34,6 +34,9 @@ export const tablesWithoutRls: readonly string[] = [
   'auth_credential',
   'verification',
   'rate_limit',
+  // Spec 0014: Better Auth's two factor rows and our pending email changes, global like `user`.
+  'two_factor',
+  'email_change',
 ]
 
 // Global append only logs: the app inserts with no context set (Better Auth's hooks run before

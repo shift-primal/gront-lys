@@ -26,6 +26,7 @@ const fake = vi.hoisted(() => {
     ),
     readSchoolName: vi.fn(),
     rememberLastSchool: vi.fn(async () => {}),
+    accountSecurityFacts: vi.fn(),
   }
 })
 vi.mock('@gront-lys/db', async (importOriginal) => ({
@@ -33,6 +34,7 @@ vi.mock('@gront-lys/db', async (importOriginal) => ({
   withSchool: fake.withSchool,
   readSchoolName: fake.readSchoolName,
   rememberLastSchool: fake.rememberLastSchool,
+  accountSecurityFacts: fake.accountSecurityFacts,
 }))
 vi.mock('../../../src/features/auth/server.ts', () => ({
   serverContext: () => ({ db: fake.ownDb }),
@@ -66,6 +68,11 @@ beforeEach(() => {
   fake.withSchool.mockClear()
   fake.readSchoolName.mockReset().mockResolvedValue('Trafikkskole Sør')
   fake.rememberLastSchool.mockClear()
+  fake.accountSecurityFacts.mockReset().mockResolvedValue({
+    isSystemAdmin: false,
+    leaderSchoolCount: 1,
+    twoFactorEnabled: true,
+  })
   warn.mockClear()
   configureSchoolFns({
     db,
