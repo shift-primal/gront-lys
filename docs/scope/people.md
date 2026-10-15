@@ -18,7 +18,7 @@ code in `apps/web/src/features/school-info/`, `packages/core/src/tenancy/school-
 - [x] Verify it: `/check verify school information and teaching offer`
 - [x] Test it: `/test school information and teaching offer`
 
-### 16. Teacher list and teacher card · in-progress
+### 16. Teacher list and teacher card · done
 A searchable, filterable teacher list (F-030) and a teacher card split into sections (F-031): profile, status, health certificate date, employment dates, competences (F-035), and teaching toggles for TGK, TIM, and first aid (F-034). A teacher can edit their own contact details.
 **Done when:** the faglig leder can find a teacher and edit each section on its own; a teacher sees and edits only their own card; the card has no inline form walls.
 spec [0013](../specs/0013-teacher-list-card/index.md)
