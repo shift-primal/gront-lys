@@ -151,7 +151,7 @@ Inside the container:
 varlock run -- node bin/admin-create.mjs you@example.no
 ```
 
-It asks for your name and a password without echo (spec 0008, AC-1). It refuses an account that already is a system admin and changes nothing. A Neon branch carried over from an earlier setup may already hold your admin; then just sign in with its old password. Until email is on, a forgotten admin password has no reset path, so keep it in your password manager.
+It asks for your name and a password without echo (spec 0008, AC-1). It refuses an account that already is a system admin and changes nothing. A Neon branch carried over from an earlier setup may already hold your admin; then just sign in with its old password. Until email is on, a forgotten admin password has no reset path of its own, so keep it in your password manager. If it is lost anyway, take the admin flag off on the owner connection, `delete from system_admin where user_id = (select id from "user" where lower(email) = '<email>');`, then run `admin-create` again: it asks to replace the password, sets the new one, and makes the account an admin again in one transaction.
 
 ## 8. Domains, later
 
