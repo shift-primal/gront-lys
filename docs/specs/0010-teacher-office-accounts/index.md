@@ -216,7 +216,7 @@ Tracer Bullet: milestone 1 is one thin, real thread from the leader's page to a 
 - #13 gets a ready log of every people change, and #38 can start the Statens vegvesen notice from `invite_accepted` and `member_deactivated`.
 
 **Negative / tradeoffs**:
-- Until the email domain is live, the reset button is disabled on production and invites go by copied link, so a locked out person needs you to run `pnpm auth:set-password`.
+- Until the email domain is live, the reset button is disabled on production and invites go by copied link, so a locked out person needs you to run `pnpm auth:set-password`. (*Note:* [spec 0012](../0012-local-dev-railway-environments/index.md) removed that command: a forgotten password goes through the reset flow, so a locked out person waits for email to be on.)
 - A leader who creates an account through a copied link knows its password until the real person resets it; they can use it only in their own school, where they already see everything.
 - `member_app_guard` and the new `member_invite` policies make every future feature that writes `member` or `member_invite` on the app role (#16 handover, #44) extend them on purpose. That is the point, but it is friction.
 - The faglig leder's own leaving, handover and successor invites are not here; they stay with #16 and spec 0002's handover rules.

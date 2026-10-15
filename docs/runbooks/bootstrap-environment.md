@@ -8,17 +8,17 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 
 ## 0. What you need
 
-- The Neon project (Frankfurt) with its default branch `prod`.
+- The Neon project (Frankfurt) with its default branch `production` (renamed from `prod`; a rename keeps the host, so connection strings do not change).
 - A Bitwarden account with Secrets Manager. Note which region it lives in (bitwarden.com or bitwarden.eu): the plugin talks to bitwarden.com unless told otherwise, see step 2.
 - A Railway account with two factor sign in on. Anyone who can open a Railway environment can read its `BWS_ACCESS_TOKEN`, and with it every secret of that environment, so keep the team to yourself.
 - The Railway CLI on your machine (`railway login`), only for `railway ssh` in step 7.
 
 ## 1. The Neon branch
 
-**Staging**, the first time (while `prod` holds no personal data):
+**Staging**, the first time (while `production` holds no personal data):
 
-1. In the Neon console, create a branch `staging` from `prod` with **Branch data and schema** (so it carries the migration history) and **Auto-delete: Never** (the form defaults to deleting it after a day).
-2. Empty it on the owner connection in the SQL editor of `staging` (check the branch picker says `staging`). This truncates every table `prod` had, whatever its migration level, and keeps the `licence_class` reference rows and the migration history (the `drizzle` schema); `truncate` passes the append only guards:
+1. In the Neon console, create a branch `staging` from `production` with **Branch data and schema** (so it carries the migration history) and **Auto-delete: Never** (the form defaults to deleting it after a day).
+2. Empty it on the owner connection in the SQL editor of `staging` (check the branch picker says `staging`). This truncates every table `production` had, whatever its migration level, and keeps the `licence_class` reference rows and the migration history (the `drizzle` schema); `truncate` passes the append only guards:
    ```sql
    do $$
    declare t text;
@@ -36,9 +36,9 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 3. Reset the owner role's password on `staging` (Roles, `gront_lys_owner`, Reset password). Then copy the whole owner string from **Connect** (role `gront_lys_owner`, database `gront_lys`, pooling off) for step 3; a password typed or copied before a second reset fails with `password authentication failed for user 'gront_lys_owner'`.
 4. Compute: suspend after 5 minutes idle (AC-15a).
 
-**Staging, rebuilt once `prod` holds real data** (never copy personal data, AC-16): create a schema only child of `prod`, then copy only the two migration history tables, `drizzle.__drizzle_migrations` and `graphile_worker.migrations`, with `pg_dump --data-only --table` from `prod` into it on the owner connections. They hold no personal data.
+**Staging, rebuilt once `production` holds real data** (never copy personal data, AC-16): create a schema only child of `production`, then copy only the two migration history tables, `drizzle.__drizzle_migrations` and `graphile_worker.migrations`, with `pg_dump --data-only --table` from `production` into it on the owner connections. They hold no personal data.
 
-**Production**: the branch `prod` already exists. Reset the owner role's password on it (step 1.3) and check that scale to zero is off (AC-15a): the worker's LISTEN connection needs a compute that stays up.
+**Production**: the Neon branch `production` already exists. Reset the owner role's password on it (step 1.3) and check that scale to zero is off (AC-15a): the worker's LISTEN connection needs a compute that stays up.
 
 ## 2. The Bitwarden project and machine account
 
@@ -137,7 +137,7 @@ It seeds the demo schools and accounts (`ola@example.no`, `kari@example.no`, `ni
 varlock run -- node bin/admin-create.mjs you@example.no
 ```
 
-It asks for your name and a password without echo (spec 0008, AC-1). Until email is on, running it again for an existing admin replaces that admin's password.
+It asks for your name and a password without echo (spec 0008, AC-1). It refuses an account that already is a system admin and changes nothing. Until email is on, a forgotten admin password has no reset path, so keep it in your password manager.
 
 ## 8. Domains, later
 

@@ -12,7 +12,7 @@ import {
 
 // `pnpm admin:create` (spec 0008, AC-1), on the owner connection: only the owner writes
 // `system_admin`. Finds the account by email or creates it, sets its password the way
-// `auth:set-password` does (ending every session), adds the admin row and records
+// `replacePassword` does (ending every session), adds the admin row and records
 // `password_set` and `admin_created`, all in one transaction.
 
 export type AdminAccount =

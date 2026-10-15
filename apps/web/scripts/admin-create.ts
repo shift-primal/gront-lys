@@ -1,7 +1,8 @@
-// `pnpm admin:create <email> [--env dev|test|prod]` (spec 0008, AC-1). Makes the account a system
-// admin, creating it first when no account has that email. Asks for the name (new accounts only)
-// and a password without echoing it. Runs on the owner connection (DATABASE_URL_UNPOOLED), the
-// only role that writes `system_admin`; the root script picks the branch.
+// `pnpm admin:create <email>` locally, or `varlock run -- node bin/admin-create.mjs <email>` inside
+// the web container on staging and production (spec 0008, AC-1; spec 0012, AC-18). Makes the
+// account a system admin, creating it first when no account has that email. Asks for the name (new
+// accounts only) and a password without echoing it. Runs on the owner connection
+// (DATABASE_URL_UNPOOLED), the only role that writes `system_admin`, of the environment it runs in.
 import { parseEnv } from '@gront-lys/config/env'
 import { createLogger } from '@gront-lys/config/logger'
 import { createPooledDb } from '@gront-lys/db'
@@ -15,7 +16,9 @@ const env = parseEnv(z.object({ DATABASE_URL_UNPOOLED: z.url() }))
 
 const email = process.argv[2]
 if (!email || email.startsWith('-')) {
-  console.error('Usage: pnpm admin:create <email> [--env dev|test|prod]')
+  console.error(
+    'Usage: pnpm admin:create <email> (in the container: node bin/admin-create.mjs <email>)',
+  )
   process.exit(2)
 }
 

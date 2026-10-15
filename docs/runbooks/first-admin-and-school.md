@@ -1,45 +1,35 @@
 # Runbook: first admin and first school in production
 
-Production starts with no accounts: `db:seed` refuses it, and `auth:set-password` only changes an account that already exists. This runbook gets your own system admin account into production, runs the two live checks spec 0006 still owes, and then onboards the first school ([spec 0008](../specs/0008-school-provisioning/index.md)). Do it once, after a deploy that carries migration `0016_school_provisioning` (the deploy workflow migrates before it redeploys).
+Production starts with no accounts: `db:seed` refuses it, and there is no command that sets a password on its own. This runbook gets your own system admin account into production, runs the two live checks spec 0006 still owes, and then onboards the first school ([spec 0008](../specs/0008-school-provisioning/index.md)). Do it once, after the first production deploy ([bootstrap runbook](bootstrap-environment.md)).
 
-## 1. The owner connection string
+## 1. Open a shell in the web container
 
-`pnpm admin:create --env prod` reads `PROD_DATABASE_URL_UNPOOLED` (the owner connection, the only role that writes `system_admin`) from Secrets Manager by key. Check that it is there, printing only the key names:
+`admin-create` runs inside the web container, on the owner connection (`DATABASE_URL_UNPOOLED`, the only role that writes `system_admin`) of the environment it runs in. No production secret ever touches your machine ([spec 0012](../specs/0012-local-dev-railway-environments/index.md), AC-18).
 
 ```bash
-export BWS_ACCESS_TOKEN="$(secret-tool lookup service bws account gront-lys)"
-project_id="$(bws project list -o json | jq -r '.[] | select(.name == "gront-lys") | .id')"
-bws secret list "$project_id" -o json | jq -r '.[].key' | grep -x PROD_DATABASE_URL_UNPOOLED
+railway ssh --environment production --service web
 ```
 
-No line back means it is missing. Build the owner string for the `prod` branch ([database roles runbook](database-roles.md#3-build-the-connection-strings), the direct host, not the pooler), then add it as `PROD_DATABASE_URL_UNPOOLED` ([Add a secret](secrets-manager.md#add-a-secret), steps 1 and 2 only: the script finds it by key, so `.env.schema` needs no change).
+Locally, against the compose Postgres, the same command is `pnpm admin:create <email>`.
 
 ## 2. Your admin account, and the live breach check
 
-Run this from your own machine (it needs `bws`, `secret-tool` and `jq`):
+Inside the container:
 
 ```bash
-pnpm admin:create you@example.no --env prod
+varlock run -- node bin/admin-create.mjs you@example.no
 ```
 
-It asks for a typed `y` before it touches production, then your name (only when the account is new), then a password without echo.
+It asks for your name (only when the account is new), then a password without echo.
 
-1. **First run, the owed breach check** (spec 0006, AC-8): type `password1234` as the password. Expect `That password is in the Have I Been Pwned breach list. Nothing changed.` This calls the same `checkBreached` as the server, against the live Pwned Passwords API. Tick the breach part of the reset step in [spec 0006's verify.md](../specs/0006-sign-in-sessions/verify.md).
+1. **First run, the owed breach check** (spec 0006, AC-8): type `password1234` as the password. Expect `That password is in the Have I Been Pwned breach list. Nothing changed.` This calls the same `checkBreached` as the server, against the live Pwned Passwords API, from inside the container, so it also shows the server reaches the API. Tick the breach part of the reset step in [spec 0006's verify.md](../specs/0006-sign-in-sessions/verify.md).
 2. **Second run, for real:** a long, unique password (12 to 128 characters) you keep in your password manager. Until two factor ships (#12), this password alone guards the admin area. Expect `Account created and made a system admin.` For an account that already exists, it first says `Passordet til denne kontoen blir erstattet` and asks for `y`.
 3. Running it a third time answers `That account is already a system admin. Nothing changed.`
 
-You may want to check that the web container reaches the API too, since the server accepts a password with only a Sentry warning when the check times out. In Coolify, open a terminal on `gront-lys-web` and run:
-
-```bash
-node -e "fetch('https://api.pwnedpasswords.com/range/5BAA6').then(r => console.log(r.status))"
-```
-
-`200` means the server's own breach check works.
-
 ## 3. Sign in, and the live `x-forwarded-for` check
 
-1. Open `https://grontlys.haugestol.com/logg-inn` and sign in. With no school, you land on `/admin` (spec 0008, AC-16), and the account menu shows "Administrasjon".
-2. Run the Traefik check from [rebuild server, step 6](rebuild-server.md#6-deploy-and-check) with your new account: sign in through `curl` with `x-forwarded-for: 203.0.113.77`, then in the Neon SQL editor on `prod`:
+1. Open `/logg-inn` on production's `APP_URL` (in `.env.production`) and sign in. With no school, you land on `/admin` (spec 0008, AC-16), and the account menu shows "Administrasjon".
+2. Run the spoof check from the [bootstrap runbook](bootstrap-environment.md#check-it-worked) (AC-25) with your new account: sign in through `curl` with `x-forwarded-for: 203.0.113.77`, then in the Neon SQL editor on `production`:
 
    ```sql
    select ip_address from session order by created_at desc limit 1;
