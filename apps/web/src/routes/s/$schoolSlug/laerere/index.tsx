@@ -1,0 +1,48 @@
+import { teacherListStatusSchema } from '@gront-lys/core/people'
+import { createFileRoute, notFound } from '@tanstack/react-router'
+import { z } from 'zod'
+import { listTeachers } from '#/features/teachers/server'
+import { TeacherListPage } from '#/features/teachers/teacher-list'
+
+// Search, filter and page live in the URL, so a reload or the back button keeps them (AC-3).
+const search = z.object({
+  sok: z.string().trim().max(100).optional().catch(undefined),
+  status: teacherListStatusSchema.optional().catch(undefined),
+  side: z.coerce.number().int().min(1).optional().catch(undefined),
+})
+
+// The faglig leder's teacher list (spec 0013). Anyone else gets the not found page (AC-1).
+export const Route = createFileRoute('/s/$schoolSlug/laerere/')({
+  validateSearch: search,
+  loaderDeps: ({ search: { sok, status, side } }) => ({
+    q: sok || undefined,
+    status: status ?? 'current',
+    page: side ?? 1,
+  }),
+  loader: async ({ params, context, deps }) => {
+    // A paused school shows its notice from the layout; there is nothing to load.
+    if (!context.school) return undefined
+    const answer = await listTeachers({
+      data: { slug: params.schoolSlug, ...deps },
+    })
+    if (!answer.ok) throw notFound()
+    return { ...answer.value, q: deps.q, status: deps.status }
+  },
+  component: Teachers,
+})
+
+function Teachers() {
+  const data = Route.useLoaderData()
+  const { schoolSlug } = Route.useParams()
+  if (!data) return null
+  return (
+    <TeacherListPage
+      schoolSlug={schoolSlug}
+      rows={data.rows}
+      page={data.page}
+      pageCount={data.pageCount}
+      q={data.q}
+      status={data.status}
+    />
+  )
+}

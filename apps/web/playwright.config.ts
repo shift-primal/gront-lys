@@ -18,7 +18,7 @@ export default defineConfig({
     {
       name: 'dev',
       testMatch:
-        /(?:a11y|auth|shell|forms|overlays|patterns|preferences|core-loop|case-editing|provisioning|people|school-info)\.spec\.ts/,
+        /(?:a11y|auth|shell|forms|overlays|patterns|preferences|core-loop|case-editing|provisioning|people|school-info|teachers)\.spec\.ts/,
       use: { browserName: 'chromium' },
     },
     ...(withProd

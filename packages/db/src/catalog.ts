@@ -62,10 +62,14 @@ export const appendOnlyTriggerTables: readonly string[] = [
 ]
 
 // School tables the app role may delete from. Everything else is kept for the record.
-// `member_invite`: accepting a link deletes it (spec 0008).
+// `member_invite`: accepting a link deletes it (spec 0008). The teacher card tables: the leader
+// removes a health date or a competence typed by mistake (spec 0013); policies keep it leader only.
 export const tablesAppMayDelete: readonly string[] = [
   'case_person',
   'member_invite',
+  'teacher_competence',
+  'teacher_health',
+  'teacher_profile',
 ]
 
 // The timeline takes one kind of UPDATE, a redaction, and the trigger narrows it further.

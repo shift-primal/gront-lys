@@ -24,4 +24,9 @@ export { licenceClass } from './reference.ts'
 export { appRole, platformRole } from './roles.ts'
 export { school } from './school.ts'
 export { schoolEvent } from './school-event.ts'
+export {
+  teacherCompetence,
+  teacherHealth,
+  teacherProfile,
+} from './teacher.ts'
 export { schoolTable } from './tenant.ts'

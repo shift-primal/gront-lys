@@ -34,6 +34,8 @@ import {
   memberEvent,
   memberInvite,
   school,
+  teacherHealth,
+  teacherProfile,
   user,
 } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
@@ -651,10 +653,14 @@ export function reactivateMember(
   }))
 }
 
-export type ChangeRoleError = MemberTargetError | 'deputy_areas_open'
+export type ChangeRoleError =
+  | MemberTargetError
+  | 'deputy_areas_open'
+  | 'teacher_card_open'
 
 // "Endre rolle" (AC-11) between teacher, deputy and office, refused while the member still holds
-// a deputy area. The areas are read under the lock, so a refused change never half writes.
+// a deputy area, and to office while their teacher card is not `left` (spec 0013, AC-14). Both
+// are read under the lock, so a refused change never half writes.
 export async function changeMemberRole(
   tx: Tx,
   input: {
@@ -679,6 +685,25 @@ export async function changeMemberRole(
   // The role it already has: nothing to change, so nothing to refuse or record.
   if (locked.value.target.role === input.to) return ok()
   if ((open?.n ?? 0) > 0) return err('deputy_areas_open')
+  if (input.to === 'office') {
+    const [card] = await tx
+      .select({ n: count() })
+      .from(teacherProfile)
+      .where(
+        and(
+          eq(teacherProfile.memberId, input.memberId),
+          ne(teacherProfile.employmentStatus, 'left'),
+        ),
+      )
+    if ((card?.n ?? 0) > 0) return err('teacher_card_open')
+    // A health date with no profile row (the member counts as "Aktiv") is open too: only
+    // leaving through the card deletes it, and an office member's would sit out of reach.
+    const [health] = await tx
+      .select({ n: count() })
+      .from(teacherHealth)
+      .where(eq(teacherHealth.memberId, input.memberId))
+    if ((health?.n ?? 0) > 0) return err('teacher_card_open')
+  }
   return changeMember(
     tx,
     { ...input, action: 'changeRole' },

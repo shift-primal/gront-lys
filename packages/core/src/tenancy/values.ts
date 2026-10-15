@@ -26,6 +26,16 @@ export const memberEventKinds = [
   'member_reactivated',
   'role_changed',
   'password_reset_sent',
+  // The teacher card (spec 0013, AC-12): ids and kinds only, never the values.
+  'contact_changed',
+  'contact_permission_changed',
+  'health_changed',
+  'health_removed',
+  'employment_changed',
+  'teaching_changed',
+  'competence_added',
+  'competence_changed',
+  'competence_removed',
 ] as const
 export const schoolStatuses = ['active', 'suspended', 'closed'] as const
 export const deputyAreas = ['mc', 'am146', 'tractor'] as const

@@ -325,12 +325,16 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       // Append only, leader policies (spec 0011).
       school_event: ['INSERT', 'SELECT'],
       session: all,
+      // The leader writes and deletes; the person reads, and updates their own mobile (spec 0013).
+      teacher_competence: all,
+      teacher_health: all,
+      teacher_profile: all,
       user: all,
       verification: all,
     })
   })
 
-  it('gives the app role DELETE or TRUNCATE on no school table but case_person and member_invite (members are never hard deleted)', async () => {
+  it('gives the app role DELETE or TRUNCATE on no school table but case_person, member_invite and the teacher card (members are never hard deleted)', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       canDelete: boolean
@@ -351,6 +355,9 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     expect(rows.filter((r) => r.canDelete).map((r) => r.table)).toEqual([
       'case_person',
       'member_invite',
+      'teacher_competence',
+      'teacher_health',
+      'teacher_profile',
     ])
   })
 

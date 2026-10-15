@@ -148,6 +148,13 @@
       "when": 1791294515975,
       "tag": "0020_school_information",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1792018708270,
+      "tag": "0021_teacher_card",
+      "breakpoints": true
     }
   ]
 }

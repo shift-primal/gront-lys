@@ -1,0 +1,127 @@
+import type { CompetenceKind, EmploymentStatus } from '@gront-lys/core/people'
+import { m } from '@gront-lys/i18n/messages'
+import type { BadgeTone } from '@gront-lys/ui/badge'
+import type { SectionSaveResult } from '@gront-lys/ui/section'
+import { fieldMessage } from '#/features/cases/form-errors'
+import { dayText } from '#/features/cases/labels'
+
+// The teacher list and card's words (spec 0013): statuses, warnings, kinds, dates and refusals in
+// bokmål, never a code. Dates are YYYY-MM-DD days and show as nb-NO with the year.
+
+export function day(value: string): string {
+  return dayText(value, true)
+}
+
+const statusWords: Readonly<Record<EmploymentStatus, () => string>> = {
+  active: m.teachers_status_active,
+  substitute: m.teachers_status_substitute,
+  left: m.teachers_status_left,
+}
+
+const statusTones: Readonly<Record<EmploymentStatus, BadgeTone>> = {
+  active: 'ok',
+  substitute: 'info',
+  left: 'neutral',
+}
+
+export function statusWord(status: EmploymentStatus): {
+  readonly text: string
+  readonly tone: BadgeTone
+} {
+  return { text: statusWords[status](), tone: statusTones[status] }
+}
+
+// "Utløpt" or "Utløper snart" beside a health date (AC-7).
+export function healthWord(
+  warning: 'expired' | 'expiring' | undefined,
+): { readonly text: string; readonly tone: BadgeTone } | undefined {
+  if (warning === 'expired') {
+    return { text: m.teachers_health_expired(), tone: 'danger' }
+  }
+  if (warning === 'expiring') {
+    return { text: m.teachers_health_expiring(), tone: 'warning' }
+  }
+  return undefined
+}
+
+// "Fra …", "Fra … til …", or "Ikke registrert" (AC-4).
+export function periodText(
+  from: string | undefined,
+  to: string | undefined,
+): string {
+  if (from && to)
+    return m.teachers_period_both({ from: day(from), to: day(to) })
+  if (from) return m.teachers_period_from({ from: day(from) })
+  if (to) return m.teachers_period_to({ to: day(to) })
+  return m.teachers_period_none()
+}
+
+const kindWords: Readonly<Record<CompetenceKind, () => string>> = {
+  teacher_training: m.teachers_kind_teacher_training,
+  class_extension: m.teachers_kind_class_extension,
+  continuing_education: m.teachers_kind_continuing_education,
+  faglig_leder_training: m.teachers_kind_faglig_leder_training,
+  safety_course_instructor: m.teachers_kind_safety_course_instructor,
+  first_aid_instructor: m.teachers_kind_first_aid_instructor,
+  be_b96: m.teachers_kind_be_b96,
+  load_securing: m.teachers_kind_load_securing,
+  other: m.teachers_kind_other,
+}
+
+export function kindWord(kind: CompetenceKind): string {
+  return kindWords[kind]()
+}
+
+const refusals: Readonly<Record<string, () => string>> = {
+  stale: m.teachers_error_stale,
+  read_only: m.teachers_error_read_only,
+  not_allowed: m.teachers_error_not_allowed,
+  deputy_areas_open: m.teachers_error_deputy_areas_open,
+  member_deactivated: m.teachers_error_member_deactivated,
+  end_required: m.teachers_error_end_required,
+  end_before_start: m.teachers_error_end_before_start,
+  invalid_date: m.teachers_error_invalid_date,
+  in_future: m.teachers_error_in_future,
+}
+
+// A refusal the server answered, as words; anything unknown gets the plain retry line.
+export function refusalText(error: string): string {
+  return (refusals[error] ?? m.admin_failed)()
+}
+
+// A field's first issue: the custom codes from core's refinements, then the shared words.
+export function teacherFieldError(
+  name: string,
+  errors: readonly unknown[],
+): string | undefined {
+  const issue = errors.find(
+    (e): e is { code?: unknown; message?: unknown } =>
+      typeof e === 'object' && e !== null,
+  )
+  if (!issue) return undefined
+  if (issue.code === 'custom' && typeof issue.message === 'string') {
+    const words = refusals[issue.message]
+    if (words) return words()
+  }
+  if (name === 'mobile') return m.teachers_error_mobile()
+  if (
+    issue.code !== 'too_big' &&
+    issue.code !== 'too_small' &&
+    /^(employed|valid)/.test(name)
+  ) {
+    return m.teachers_error_invalid_date()
+  }
+  return fieldMessage(errors)
+}
+
+type Answer =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly error: string }
+
+// A save's answer as the `Section` wants it: done, or the words of the refusal.
+export function sectionResult(answer: Answer | undefined): SectionSaveResult {
+  if (!answer) return { ok: false, kind: 'error', message: m.admin_failed() }
+  return answer.ok
+    ? { ok: true }
+    : { ok: false, kind: 'error', message: refusalText(answer.error) }
+}

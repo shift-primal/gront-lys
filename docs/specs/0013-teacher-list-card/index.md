@@ -1,7 +1,7 @@
 # 0013. Teacher list and teacher card: a leader only list, one card per teacher with a save per section, spec 0002's profile and health tables, a competence table, and every change in `member_event`
 
 **Date**: 2026-10-14
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

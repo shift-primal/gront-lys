@@ -61,6 +61,7 @@ const refusals: Readonly<Record<string, () => string>> = {
   invalid_transition: m.people_error_invalid_transition,
   not_allowed: m.people_error_not_allowed,
   deputy_areas_open: m.people_error_deputy_areas_open,
+  teacher_card_open: m.people_error_teacher_card_open,
   throttled: m.people_error_throttled,
   email_disabled: m.people_error_email_disabled,
 }

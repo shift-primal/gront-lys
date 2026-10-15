@@ -57,12 +57,13 @@ export const memberEvent = schoolTable(
         to: appRole,
         using: sql`app_actor_is_faglig_leder()`,
       }),
-      // The leader records their changes; the invitee records only their own accept.
+      // The leader records their changes; the invitee records only their own accept, and a
+      // teacher only their own mobile change (spec 0013, AC-15).
       pgPolicy('member_event_app_leader_insert', {
         as: 'restrictive',
         for: 'insert',
         to: appRole,
-        withCheck: sql`app_actor_is_faglig_leder() or (kind = 'invite_accepted' and actor_member_id = member_id and exists (select 1 from member m where m.school_id = member_event.school_id and m.id = member_event.member_id and m.user_id = app_user_id()))`,
+        withCheck: sql`app_actor_is_faglig_leder() or (kind in ('invite_accepted', 'contact_changed') and actor_member_id = member_id and exists (select 1 from member m where m.school_id = member_event.school_id and m.id = member_event.member_id and m.user_id = app_user_id()))`,
       }),
     ],
   },

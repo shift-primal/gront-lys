@@ -23,13 +23,13 @@ A searchable, filterable teacher list (F-030) and a teacher card split into sect
 **Done when:** the faglig leder can find a teacher and edit each section on its own; a teacher sees and edits only their own card; the card has no inline form walls.
 spec [0013](../specs/0013-teacher-list-card/index.md)
 - [x] Design it (spec): `/architect teacher list and teacher card`
-- [ ] Build it: `/develop teacher list and teacher card`
-  - [ ] Thin thread: core rules, migration 0021 (`teacher_profile`, `teacher_health`, `teacher_competence`, the guards, new `member_event` kinds), the list and the card with "Kontakt" end to end (AC-1 to AC-6, AC-12, AC-13, AC-15)
-  - [ ] Employment, health certificate and teaching sections, leaving, the office refusal (AC-7 to AC-10, AC-12 to AC-14)
-  - [ ] Competences: list and dialogs, the first aid warning (AC-10 to AC-13)
-  - [ ] Prove it: Playwright and axe over the list, the card, its dialogs and the self path (AC-1, AC-16)
-- [ ] Verify it: `/check verify teacher list and teacher card`
-- [ ] Test it: `/test teacher list and teacher card`
+- [x] Build it: `/develop teacher list and teacher card`
+  - [x] Thin thread: core rules, migration 0021 (`teacher_profile`, `teacher_health`, `teacher_competence`, the guards, new `member_event` kinds), the list and the card with "Kontakt" end to end (AC-1 to AC-6, AC-12, AC-13, AC-15)
+  - [x] Employment, health certificate and teaching sections, leaving, the office refusal (AC-7 to AC-10, AC-12 to AC-14)
+  - [x] Competences: list and dialogs, the first aid warning (AC-10 to AC-13)
+  - [x] Prove it: Playwright and axe over the list, the card, its dialogs and the self path (AC-1, AC-16)
+- [x] Verify it: `/check verify teacher list and teacher card`
+- [x] Test it: `/test teacher list and teacher card`
 
 ### 17. Class authorisations and deputy areas · needs a decision
 Record and confirm each teacher's class authorisations (F-032): what was shown, date checked, valid until, confirmed by. Assign deputy lead areas, at most one per area (F-033). The lifecycle is waiting for confirmation → active → historical.
