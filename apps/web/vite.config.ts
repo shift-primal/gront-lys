@@ -11,6 +11,21 @@ export default defineConfig({
   // Vite sends every server error to every open page as an overlay, so a request one e2e test
   // drops mid body would block the clicks of an unrelated test. The e2e server turns it off.
   server: { hmr: { overlay: process.env.ERROR_OVERLAY !== 'off' } },
+  // The dev scan finds `@better-auth/utils/otp` but not the subpaths it imports itself, so a cold
+  // dev server bundled them on the first page view and reloaded that page mid test. Naming them
+  // here bundles them up front.
+  optimizeDeps: {
+    include: [
+      '@better-auth/utils',
+      '@better-auth/utils/base64',
+      '@better-auth/utils/binary',
+      '@better-auth/utils/hash',
+      '@better-auth/utils/hmac',
+      '@better-auth/utils/otp',
+      '@better-auth/utils/password',
+      '@better-auth/utils/random',
+    ],
+  },
   build: {
     rolldownOptions: {
       onwarn(warning, warn) {
