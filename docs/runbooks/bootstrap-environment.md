@@ -28,8 +28,8 @@ Everything here is a one time setup. After it, staging deploys itself from `main
 
 ## 2. The Bitwarden project and machine account
 
-1. Secrets Manager, Projects, New project: `gront-lys-<env>`.
-2. Machine accounts, New machine account: `gront-lys-<env>`, with **read** access to that one project only.
+1. Secrets Manager, Projects, New project: `<env>-gront-lys`.
+2. Machine accounts, New machine account: `<env>-gront-lys`, with **read** access to that one project only.
 3. Access tokens, New access token, no expiry. Copy it now; it is shown once. It goes into Railway in step 4 and nowhere else.
 4. If the account lives on bitwarden.eu, tell the plugin in `.env.schema` (a pull request):
    ```
@@ -48,7 +48,7 @@ postgres://gront_lys_owner:<owner password from step 1>@<direct host>/gront_lys?
 
 Make the app and platform passwords up yourself, long and random (`openssl rand -base64 32 | tr -d '/+='`). You never set them in Neon: `db-setup` gives the roles the passwords in their strings on every deploy (AC-11a).
 
-Add each secret to the `gront-lys-<env>` project, then send Claude the ids (never the values):
+Add each secret to the `<env>-gront-lys` project, then send Claude the ids (never the values):
 
 | Key | Staging | Production | Value |
 |---|---|---|---|
