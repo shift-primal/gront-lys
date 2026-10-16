@@ -183,6 +183,13 @@
       "when": 1792169731396,
       "tag": "0025_review_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792177310560,
+      "tag": "0026_code_step_locked",
+      "breakpoints": true
     }
   ]
 }

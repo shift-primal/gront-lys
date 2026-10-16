@@ -130,6 +130,31 @@ describe('throttleVerdict (spec 0006, AC-3)', () => {
     ).toEqual({ refused: true, retryAfterSeconds: 10 * 60, first: true })
   })
 
+  it('allows ten wrong codes per account and IP in 15 minutes, and 20 an hour per account (spec 0014, AC-3)', () => {
+    expect(throttleWindowsMs.code_ip).toBe(15 * minute)
+    expect(throttleWindowsMs.code).toBe(60 * minute)
+    expect(
+      throttleVerdict('code_ip', { count: 10, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'code_ip',
+        { count: 11, windowStart: start },
+        start + minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 14 * 60, first: true })
+    expect(
+      throttleVerdict('code', { count: 20, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'code',
+        { count: 22, windowStart: start },
+        start + 45 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 15 * 60, first: false })
+  })
+
   it('never answers less than a second to wait', () => {
     expect(
       throttleVerdict(

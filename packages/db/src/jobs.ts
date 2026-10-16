@@ -29,6 +29,9 @@ export const emailFieldSchemas = {
   // The approval names no new address.
   email_change_approve: z.strictObject({ link: httpLink }),
   email_change_confirm: z.strictObject({ link: httpLink }),
+  // The code step locked (spec 0014, AC-3, AC-15): no fields. Its button leads to
+  // /glemt-passord, which the worker builds from the app's own URL.
+  code_step_locked: z.strictObject({}),
 } as const
 
 const payloadBase = { deliveryId: z.uuid(), to: z.email() }
@@ -63,6 +66,11 @@ export const sendEmailPayloadSchema = z.discriminatedUnion('template', [
     ...payloadBase,
     template: z.literal('email_change_confirm'),
     fields: emailFieldSchemas.email_change_confirm,
+  }),
+  z.object({
+    ...payloadBase,
+    template: z.literal('code_step_locked'),
+    fields: emailFieldSchemas.code_step_locked,
   }),
 ])
 
