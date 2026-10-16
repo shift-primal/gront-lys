@@ -42,7 +42,7 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/invite-token.ts` | `newInviteToken`, `inviteTokenHash`, `inviteLink`: shared by web (a copied link) and the worker (an emailed one) |
 | `src/setup.ts`, `src/scripts/setup.ts` | `setupDatabase` (`pnpm db:setup`): Drizzle migrations, Graphile Worker's schema, then the app and platform role passwords from their connection strings. Dev, tests, CI and every deploy run it ([spec 0012](../../docs/specs/0012-local-dev-railway-environments/index.md)) |
 | `src/errors.ts` | `mapConstraintError`: unique, foreign key and check violations to a typed `ConstraintError` |
-| `src/scripts/seed.ts` | Dev seed; refuses production and any branch holding schools it did not create; gives every seeded account the dev password `passord-for-utvikling` |
+| `src/scripts/seed.ts`, `src/seed/` | The demo seed for development and staging ([spec 0017](../../docs/specs/0017-demo-seed.md)): `demo-data.ts` holds the demo as plain values (add a feature's demo rows there), `seed-demo.ts` fills in only what is missing on every run, `demo-key.ts` makes the shared two factor key from `DEMO_PASSWORD`. Refuses production and any branch holding schools it did not create; every demo account signs in with `DEMO_PASSWORD` |
 | `migrations/` | Generated SQL; commit every file, never edit an applied one |
 | `drizzle.config.ts` | Generate only; it needs no database |
 
@@ -52,13 +52,14 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 pnpm db:generate    # SQL migration from the schema
 pnpm db:setup       # migrations, worker schema and role passwords (pnpm dev runs it; idempotent)
 pnpm db:ping        # both endpoints answer
-pnpm db:seed        # dev data on an empty dev database
+pnpm db:seed        # fill in the demo data (adds only what is missing; safe to run again)
 ```
 
 ## Gotchas
 
 - Pooled client (`DATABASE_URL`, Neon PgBouncer in transaction mode): never give a query a `name` or call `.prepare('name')`. Named statements break across connections.
 - Direct connection (`DATABASE_URL_UNPOOLED`) is only for Graphile Worker, the web LISTEN connection, migrations, the seed, and backups.
+- The owner connection bypasses RLS, and helpers like `activeLeaderId` rely on RLS to pick the school, so the seed writes cases on the app role through `withSchool` and the case helpers, never on the owner.
 - Writes others should see call `pg_notify('school_events', ...)` inside the same transaction, with ids and a kind only, never names or text.
 - Tenancy is shared tables plus Postgres RLS ([spec 0002](../../docs/specs/0002-data-model-tenancy/index.md)). RLS reads `app.user_id` and `app.school_id`, set transaction locally by the `src/tenancy.ts` helpers only; never use a session `SET`.
 - A closed school opens only for its active faglig leder, and `withSchool` then runs `set transaction read only`, so every write fails with `25006`. The database refuses those writes on every path too: each school table carries restrictive `_app_open_*` policies calling `app_school_is_closed()` (migration 0008, the open school rule), and the catalog guard fails CI when a school table lacks them.
