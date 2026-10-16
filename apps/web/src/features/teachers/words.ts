@@ -191,16 +191,3 @@ const authorisationRefusals: Readonly<Record<string, () => string>> = {
 export function authorisationRefusalText(error: string): string {
   return (authorisationRefusals[error] ?? (() => refusalText(error)))()
 }
-
-// A dialog field's first issue (the dialogs' schemas only raise custom codes).
-export function authorisationFieldError(
-  errors: readonly unknown[],
-): string | undefined {
-  const issue = errors.find(
-    (e): e is { message?: unknown } => typeof e === 'object' && e !== null,
-  )
-  if (!issue) return undefined
-  return typeof issue.message === 'string'
-    ? authorisationRefusalText(issue.message)
-    : m.form_error_invalid()
-}

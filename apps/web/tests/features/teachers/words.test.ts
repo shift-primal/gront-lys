@@ -2,7 +2,6 @@ import { competenceKinds } from '@gront-lys/core/people'
 import { describe, expect, it } from 'vitest'
 import { teachingMarkers } from '../../../src/features/teachers/teacher-list.tsx'
 import {
-  authorisationFieldError,
   authorisationRefusalText,
   authorisationStateWord,
   healthWord,
@@ -123,9 +122,8 @@ describe('teacher words', () => {
       'Datoen kan ikke være frem i tid',
     )
     expect(authorisationRefusalText('stale')).toMatch(/Noen andre/)
-    expect(authorisationFieldError([{ message: 'before_check_date' }])).toBe(
+    expect(authorisationRefusalText('before_check_date')).toBe(
       'Godkjenningen må gjelde på kontrolldatoen',
     )
-    expect(authorisationFieldError([])).toBeUndefined()
   })
 })

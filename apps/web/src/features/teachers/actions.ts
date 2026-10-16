@@ -144,6 +144,7 @@ function authorisationsView(
   rows: readonly AuthorisationRow[],
   classes: readonly { readonly code: string; readonly label: string }[],
   today: string,
+  left: boolean,
 ): AuthorisationsView {
   const views: AuthorisationView[] = rows.map((row) => {
     const latest = latestCheck(row.checks)
@@ -170,7 +171,10 @@ function authorisationsView(
   return {
     current,
     history,
-    addable: authorisableClasses(classes).filter((c) => !held.has(c.code)),
+    // A leaver gets no new class (the add refuses it), so the card offers none.
+    addable: left
+      ? []
+      : authorisableClasses(classes).filter((c) => !held.has(c.code)),
   }
 }
 
@@ -243,7 +247,12 @@ async function cardFor(
       today,
     ),
     competences: sortCompetences(card.competences, today),
-    authorisations: authorisationsView(authorisations, classes, today),
+    authorisations: authorisationsView(
+      authorisations,
+      classes,
+      today,
+      card.profile.employmentStatus === 'left',
+    ),
     editable: editableSections(actor, card.member, card.profile, readOnly),
     isSelf: card.member.id === scope.memberId,
     canList: can(actor, { kind: 'school', key: 'teacher.list' }).ok,

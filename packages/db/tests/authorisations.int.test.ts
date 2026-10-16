@@ -305,6 +305,17 @@ describe.skipIf(!testEnv)('class authorisations (spec 0015)', () => {
       expect(await checks(t.id)).toHaveLength(1)
     })
 
+    it('lets only one of two confirms of the same version through', async () => {
+      const { t, id } = await waiting()
+      const both = await Promise.all([
+        confirm(t.id, id, 1),
+        confirm(t.id, id, 1),
+      ])
+      expect(both.map((r) => r.ok).sort()).toEqual([false, true])
+      expect(both.find((r) => !r.ok)).toEqual({ ok: false, error: 'stale' })
+      expect(await checks(t.id)).toHaveLength(1)
+    })
+
     it('answers ended on an ended row and keeps "Annen dokumentasjon" with its note', async () => {
       const { t, id } = await waiting()
       expect(
@@ -448,6 +459,57 @@ describe.skipIf(!testEnv)('class authorisations (spec 0015)', () => {
         `update deputy_area_assignment set ended_on = '2026-10-16' where member_id = $1`,
         [teacher],
       )
+    })
+
+    it('names only the acting member as the one who confirmed', async () => {
+      expect(
+        await stateAs(
+          leaderAccount,
+          sql`insert into class_authorisation_check (school_id, authorisation_id, shown,
+                checked_on, valid_until, confirmed_by_member_id, confirmed_at)
+              values (${s.id}, ${authorisationId}, 'svv', '2026-10-01', '2028-12-31',
+                ${teacher}, now())`,
+        ),
+      ).toBe('23514')
+      expect(
+        await stateAs(
+          leaderAccount,
+          sql`insert into deputy_area_assignment (school_id, area, member_id, assigned_on,
+                practice_confirmed_by_member_id)
+              values (${s.id}, 'am146', ${teacher}, '2026-10-16', ${teacher})`,
+        ),
+      ).toBe('23514')
+    })
+
+    it('keeps an ended authorisation ended, on every role', async () => {
+      const t = await newTeacher()
+      const added = await asLeader((tx) =>
+        addAuthorisations(tx, {
+          ...byLeader(t.id),
+          classes: [{ code: 'S', validUntil: undefined }],
+          check: undefined,
+        }),
+      )
+      if (!added.ok) throw new Error(added.error)
+      const [id] = added.value.ids
+      await dbs.owner.query(
+        `update class_authorisation set ended_on = '2026-10-10' where id = $1`,
+        [id],
+      )
+      expect(
+        await stateAs(
+          leaderAccount,
+          sql`update class_authorisation set ended_on = null where id = ${id}`,
+        ),
+      ).toBe('23514')
+      expect(
+        await sqlState(
+          dbs.owner.query(
+            `update class_authorisation set ended_on = '2026-10-12' where id = $1`,
+            [id],
+          ),
+        ),
+      ).toBe('23514')
     })
 
     it('refuses to change or delete a check on every role unless the owner purges', async () => {

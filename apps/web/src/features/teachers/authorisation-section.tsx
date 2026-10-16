@@ -21,7 +21,7 @@ import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import { Radio, RadioGroup } from '@gront-lys/ui/radio-group'
 import { useRouter } from '@tanstack/react-router'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useId, useState } from 'react'
 import type { z } from 'zod'
 import type { AuthorisationView, TeacherCardView } from './actions'
 import { addAuthorisations, confirmAuthorisation } from './authorisations'
@@ -307,7 +307,12 @@ function ValidUntilInput({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <Field label={label} required error={error}>
+      <Field
+        label={label}
+        hint={m.teachers_auth_valid_until_hint()}
+        required
+        error={error}
+      >
         <Input
           type="date"
           name={name}
@@ -395,10 +400,12 @@ function AddDialog({
     validUntil: {},
     attested: false,
   })
-  // The first "Gyldig til" typed, which every other ticked class shows until its own is typed.
-  const [firstDate, setFirstDate] = useState('')
+  // The class whose "Gyldig til" was typed first: every other ticked class shows its current
+  // value until its own is typed. The code, not the value, so a half typed date never sticks.
+  const [firstCode, setFirstCode] = useState<string | undefined>()
   const [ownDates, setOwnDates] = useState<ReadonlySet<string>>(new Set())
   const [errors, setErrors] = useState<Errors>({})
+  const classesErrorId = useId()
   const change = (next: Partial<AddAuthorisationsFields>) =>
     setValues((v) => ({ ...v, ...next }))
   type Code = AddAuthorisationsFields['classes'][number]
@@ -410,12 +417,14 @@ function AddDialog({
       classes: codes.filter((c) => (c === code ? on : v.classes.includes(c))),
     }))
   const setDate = (code: Code, value: string) => {
-    if (!firstDate) setFirstDate(value)
+    setFirstCode((first) => first ?? code)
     setOwnDates((own) => new Set(own).add(code))
     change({ validUntil: { ...values.validUntil, [code]: value } })
   }
   const dateOf = (code: Code) =>
-    ownDates.has(code) ? (values.validUntil[code] ?? '') : firstDate
+    (ownDates.has(code) ? values.validUntil[code] : undefined) ??
+    (firstCode ? values.validUntil[firstCode] : undefined) ??
+    ''
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const filled = {
@@ -448,9 +457,15 @@ function AddDialog({
         className="flex flex-col gap-5"
         onSubmit={submit}
       >
-        <fieldset className="flex flex-col gap-2">
+        <fieldset
+          className="flex flex-col gap-2"
+          aria-describedby={errors.classes ? classesErrorId : undefined}
+        >
           <legend className="mb-1 font-medium">
             {m.teachers_auth_field_classes()}
+            <span className="ml-2 text-sm font-normal text-text-muted">
+              {m.ui_required()}
+            </span>
           </legend>
           <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
             {codes.map((code) => (
@@ -464,7 +479,9 @@ function AddDialog({
               </Field>
             ))}
           </div>
-          <InlineStatus tone="danger">{errors.classes}</InlineStatus>
+          <div id={classesErrorId}>
+            <InlineStatus tone="danger">{errors.classes}</InlineStatus>
+          </div>
         </fieldset>
         <Field layout="group" label={m.teachers_auth_field_when()} required>
           <RadioGroup
@@ -488,9 +505,6 @@ function AddDialog({
             />
             {values.classes.length > 0 ? (
               <div className="flex flex-col gap-3">
-                <p className="text-sm text-text-muted">
-                  {m.teachers_auth_valid_until_hint()}
-                </p>
                 {values.classes.map((code) => (
                   <ValidUntilInput
                     key={code}
@@ -574,9 +588,6 @@ function ConfirmDialog({
           today={today}
           onChange={change}
         />
-        <p className="text-sm text-text-muted">
-          {m.teachers_auth_valid_until_hint()}
-        </p>
         <ValidUntilInput
           name="validUntil"
           label={m.teachers_auth_field_valid_until()}

@@ -110,3 +110,47 @@ CREATE TRIGGER class_authorisation_check_append_only BEFORE UPDATE OR DELETE ON 
 -- An office member never holds a class authorisation (spec 0002, AC-14), on every role.
 CREATE TRIGGER teacher_record_role_check BEFORE INSERT OR UPDATE ON "class_authorisation"
   FOR EACH ROW EXECUTE FUNCTION teacher_record_role_check();
+--> statement-breakpoint
+-- Ended is final (AC-5): an end date, once set, never changes, on every role.
+CREATE OR REPLACE FUNCTION class_authorisation_ended_final() RETURNS trigger
+  LANGUAGE plpgsql
+  AS $$
+BEGIN
+  IF OLD.ended_on IS NOT NULL AND NEW.ended_on IS DISTINCT FROM OLD.ended_on THEN
+    RAISE EXCEPTION 'class_authorisation_ended_final: an ended authorisation stays ended'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'class_authorisation_ended_final',
+        TABLE = 'class_authorisation';
+  END IF;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER class_authorisation_ended_final BEFORE UPDATE ON "class_authorisation"
+  FOR EACH ROW EXECUTE FUNCTION class_authorisation_ended_final();
+--> statement-breakpoint
+-- On the app role, the member named as having confirmed a check (AC-4) or the deputy practice
+-- (AC-10) is the acting member, never someone else. SECURITY INVOKER, so current_user is the
+-- caller; the owner (seed, tests) is not checked.
+CREATE OR REPLACE FUNCTION app_confirmer_is_actor() RETURNS trigger
+  LANGUAGE plpgsql
+  AS $$
+DECLARE
+  confirmer uuid := to_jsonb(NEW) ->> TG_ARGV[0];
+BEGIN
+  IF current_user = 'gront_lys_app' AND confirmer IS NOT NULL AND NOT EXISTS (
+    select 1 from member m
+    where m.school_id = NEW.school_id and m.id = confirmer and m.user_id = app_user_id()
+  ) THEN
+    RAISE EXCEPTION 'app_confirmer_is_actor: the confirmer must be the acting member'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'app_confirmer_is_actor',
+        TABLE = TG_TABLE_NAME;
+  END IF;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER class_authorisation_check_confirmer BEFORE INSERT ON "class_authorisation_check"
+  FOR EACH ROW EXECUTE FUNCTION app_confirmer_is_actor('confirmed_by_member_id');
+--> statement-breakpoint
+CREATE TRIGGER deputy_area_practice_confirmer BEFORE INSERT ON "deputy_area_assignment"
+  FOR EACH ROW EXECUTE FUNCTION app_confirmer_is_actor('practice_confirmed_by_member_id');
