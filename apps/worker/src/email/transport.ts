@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import type { EmailTemplate } from '@gront-lys/core/email'
 
@@ -62,9 +62,14 @@ export function outboxTransport(input: {
       const stamp = input.now().toISOString().replaceAll(':', '-')
       const stem = join(input.dir, `${stamp}-${input.id()}`)
       await writeFile(`${stem}.html`, message.html, { flag: 'wx' })
-      await writeFile(`${stem}.json`, `${JSON.stringify(message, null, 2)}\n`, {
-        flag: 'wx',
-      })
+      // Written under another name, then renamed: a reader polling for `.json` files never
+      // sees one half written.
+      await writeFile(
+        `${stem}.json.part`,
+        `${JSON.stringify(message, null, 2)}\n`,
+        { flag: 'wx' },
+      )
+      await rename(`${stem}.json.part`, `${stem}.json`)
       return { kind: 'sent' }
     },
   }
