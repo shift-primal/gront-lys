@@ -35,7 +35,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 11 | [Teacher and office accounts](access.md) | Slice 2 | done |
 | 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | in-progress |
 | 13 | [Audit log](access.md) | Slice 2 | planned |
-| 14 | [One login across schools](access.md) | Slice 2 | planned |
+| 14 | [One login across schools](access.md) | Slice 2 | in-progress |
 | 15 | [School information and teaching offer](people.md) | Slice 3 | done |
 | 16 | [Teacher list and teacher card](people.md) | Slice 3 | done |
 | 17 | [Class authorisations and deputy areas](people.md) | Slice 3 | planned |

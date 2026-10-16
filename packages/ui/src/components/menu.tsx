@@ -78,15 +78,23 @@ export function MenuItem({
 
 export const MenuRadioGroup = BaseMenu.RadioGroup
 
+// `closeOnClick` for a choice that also navigates, like the school switcher; a setting such as the
+// theme keeps the menu open so the change shows behind it.
 export function MenuRadioItem({
   value,
+  closeOnClick = false,
   children,
 }: {
   readonly value: string
+  readonly closeOnClick?: boolean
   readonly children: ReactNode
 }) {
   return (
-    <BaseMenu.RadioItem value={value} className={itemStyles}>
+    <BaseMenu.RadioItem
+      value={value}
+      closeOnClick={closeOnClick}
+      className={itemStyles}
+    >
       <span className="inline-flex size-5 items-center justify-center">
         <BaseMenu.RadioItemIndicator>
           <Icon icon={Check} size="sm" />
@@ -95,4 +103,17 @@ export function MenuRadioItem({
       {children}
     </BaseMenu.RadioItem>
   )
+}
+
+// The visible name of a group, read out as the group's label (a radio group names itself from it).
+export function MenuGroupLabel({ children }: { readonly children: ReactNode }) {
+  return (
+    <BaseMenu.GroupLabel className="px-3 pt-2 pb-1 text-sm text-text-muted">
+      {children}
+    </BaseMenu.GroupLabel>
+  )
+}
+
+export function MenuSeparator() {
+  return <BaseMenu.Separator className="my-1 h-px bg-border" />
 }

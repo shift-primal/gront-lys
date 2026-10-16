@@ -89,10 +89,12 @@ A school wide, append only log of who did what and when (F-067), kept five years
 **Carried in from #7 (spec 0006):** the viewer shows `account_event`, and "opened the school" joins the school log (spec 0002).
 - [ ] Design it (spec): `/architect audit log`
 
-### 14. One login across schools
+### 14. One login across schools · in-progress
 A person with memberships in several schools switches between them from the account menu (F-080). The data model spec already decides the separation; this is the switcher and the rules around it.
 **Done when:** a person in two schools can switch without signing in again; the header always shows which school you are in; notifications and the inbox are per school.
-- [ ] Build it: `/develop one login across schools`
+- [x] Build it: `/develop one login across schools` (no spec of its own: specs 0002 and 0006 decide the separation, `listMySchools` and `/velg-skole`; code in `apps/web/src/features/shell/account-menu.tsx` and `app-shell.tsx`)
+- [ ] Verify it: `/check verify one login across schools`
+- [ ] Test it: `/test one login across schools`
 
 ## Next
 
