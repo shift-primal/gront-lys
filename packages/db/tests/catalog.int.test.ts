@@ -308,6 +308,10 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       case_file: ['INSERT', 'SELECT', 'UPDATE'],
       case_person: ['DELETE', 'INSERT', 'SELECT'],
       case_section: ['INSERT', 'SELECT', 'UPDATE'],
+      // The leader ends an authorisation, or deletes one still waiting; checks are only inserted
+      // (spec 0015).
+      class_authorisation: all,
+      class_authorisation_check: ['INSERT', 'SELECT'],
       // A removed class is never deleted; only three columns change (spec 0011).
       class_offered: ['INSERT', 'SELECT', 'UPDATE'],
       deputy_area_assignment: ['INSERT', 'SELECT', 'UPDATE'],
@@ -338,7 +342,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     })
   })
 
-  it('gives the app role DELETE or TRUNCATE on no school table but case_person, member_invite and the teacher card (members are never hard deleted)', async () => {
+  it('gives the app role DELETE or TRUNCATE on no school table but case_person, member_invite, a waiting class authorisation and the teacher card (members are never hard deleted)', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       canDelete: boolean
@@ -358,6 +362,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     )
     expect(rows.filter((r) => r.canDelete).map((r) => r.table)).toEqual([
       'case_person',
+      'class_authorisation',
       'member_invite',
       'teacher_competence',
       'teacher_health',

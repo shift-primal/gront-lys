@@ -350,7 +350,7 @@ type Locked = { readonly target: CardTarget }
 
 // The school lock, then the card's person under it (AC-1). A deactivated member's card is read
 // only (AC-4).
-async function lockCard(
+export async function lockCard(
   tx: Tx,
   input: CardWrite,
 ): Promise<Result<Locked, 'not_found' | 'member_deactivated'>> {

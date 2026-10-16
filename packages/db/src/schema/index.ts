@@ -9,6 +9,10 @@ export {
   verification,
 } from './auth.ts'
 export {
+  classAuthorisation,
+  classAuthorisationCheck,
+} from './authorisation.ts'
+export {
   caseCounter,
   caseEvent,
   caseFile,

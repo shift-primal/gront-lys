@@ -31,6 +31,16 @@ export {
   twoFactorEnabled,
 } from './auth.ts'
 export {
+  type AddAuthorisationsError,
+  type AuthorisationCheckRow,
+  type AuthorisationRow,
+  addAuthorisations,
+  authorisationMemberId,
+  type ConfirmAuthorisationError,
+  confirmAuthorisation,
+  readAuthorisations,
+} from './authorisations.ts'
+export {
   type AccessFacts,
   areaOf,
   type CaseActionInput,
