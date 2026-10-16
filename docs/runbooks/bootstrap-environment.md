@@ -155,31 +155,31 @@ It asks for your name and a password without echo (spec 0008, AC-1). It refuses 
 
 ## 8. Domains
 
-Today production runs on `grontlys.haugestol.com` and staging on `staging.grontlys.haugestol.com` (AC-22). The domain lives in only two places: `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>` (plus `EMAIL_FROM` and Mailjet's callback once email is on, [email runbook](email-mailjet.md)), and the records below. Moving to another domain later is these same steps with the new names.
+Today production runs on `grontlys.haugestol.com` and staging on `staging-grontlys.haugestol.com` (AC-22). The domain lives in only two places: `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>` (plus `EMAIL_FROM` and Mailjet's callback once email is on, [email runbook](email-mailjet.md)), and the records below. Moving to another domain later is these same steps with the new names.
 
 Production's record is **DNS only** (not proxied by Cloudflare), so its client IP stays Railway's `x-real-ip`. Staging's record is **proxied**, so it can sit behind Cloudflare Access (AC-23), and `.env.staging` sets `CLIENT_IP_HEADER=cf-connecting-ip` (AC-25): behind the proxy, `x-real-ip` is Cloudflare's own address. Production stays unproxied on purpose. Railway cannot limit its edge to Cloudflare, so anyone can reach a proxied service straight through Railway's edge and set their own `cf-connecting-ip`, which would let them dodge the sign in throttle. Staging accepts that gap because it holds demo data only (AC-16).
 
-Proxying staging needs the whole `haugestol.com` zone on Cloudflare (the free plan cannot proxy a single subdomain whose zone lives elsewhere). If the zone is elsewhere and you would rather not move it, add staging's records as plain DNS too, set `CLIENT_IP_HEADER` back to `x-real-ip` in `.env.staging`, and skip steps 6 and 7 below: staging then stays open, as it was on its Railway name.
+Staging's name is one level under the zone (`staging-grontlys`, not `staging.grontlys`) on purpose: Cloudflare's free certificate covers `*.haugestol.com` only one level deep, so a proxied two level name would fail TLS. Proxying staging needs the whole `haugestol.com` zone on Cloudflare (the free plan cannot proxy a single subdomain whose zone lives elsewhere). If the zone is elsewhere and you would rather not move it, add staging's records as plain DNS too, set `CLIENT_IP_HEADER` back to `x-real-ip` in `.env.staging`, and skip steps 6 and 7 below: staging then stays open, as it was on its Railway name.
 
 Do staging first, then production. For each environment:
 
-1. **Railway.** On the web service: Settings, Networking, **Custom Domain**, enter the name (`grontlys.haugestol.com` or `staging.grontlys.haugestol.com`) and keep the port Railway suggests (the one the service listens on). Railway shows a `CNAME` record (the name pointing at a `*.up.railway.app` target) and may show a `TXT` record named `_railway-verify.<name>`.
+1. **Railway.** On the web service: Settings, Networking, **Custom Domain**, enter the name (`grontlys.haugestol.com` or `staging-grontlys.haugestol.com`) and keep the port Railway suggests (the one the service listens on). Railway shows a `CNAME` record (the name pointing at a `*.up.railway.app` target) and may show a `TXT` record named `_railway-verify.<name>`.
 2. **DNS.** Add exactly those records in the `haugestol.com` zone:
 
    | Type | Name (in the `haugestol.com` zone) | Value | Cloudflare proxy |
    |---|---|---|---|
    | `CNAME` | `grontlys` | the target Railway shows for production | off (DNS only, grey cloud) |
-   | `CNAME` | `staging.grontlys` | the target Railway shows for staging | on (proxied, orange cloud) |
-   | `TXT` | `_railway-verify.grontlys` (and `_railway-verify.staging.grontlys`) | the value Railway shows, if it shows one | n/a |
+   | `CNAME` | `staging-grontlys` | the target Railway shows for staging | on (proxied, orange cloud) |
+   | `TXT` | `_railway-verify.grontlys` (and `_railway-verify.staging-grontlys`) | the value Railway shows, if it shows one | n/a |
 
-   With the proxy on, Cloudflare's SSL/TLS mode must be **Full** (Flexible loops redirects against Railway's https). If other sites in the zone need another mode, set Full for `staging.grontlys.haugestol.com` alone with a Configuration Rule.
+   With the proxy on, Cloudflare's SSL/TLS mode must be **Full** (Flexible loops redirects against Railway's https). If other sites in the zone need another mode, set Full for `staging-grontlys.haugestol.com` alone with a Configuration Rule.
 3. **Wait for the certificate.** Railway shows the domain as verified with a certificate (a few minutes, sometimes up to an hour). Then `curl -s -o /dev/null -w '%{http_code}\n' https://<name>/api/health` answers `200`.
 4. **Switch the env file and release.** One pull request sets `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>` (and `CLIENT_IP_HEADER` for a proxied environment). Merge it only once step 3 passes for staging: staging deploys it after `Check`, and from then on its Railway name fails Better Auth's origin check, on purpose. Production changes only when you release it ([step 5](#5-the-pull-request-with-the-real-values): move `production`, press Deploy), so do steps 1 to 3 for production before the next release.
 5. **Remove the Railway name.** On the web service, delete the generated `*.up.railway.app` domain. On staging do it right away, or the Railway name skips Cloudflare Access. On production, once the new name has worked for a day; nothing links to the old name, and it can no longer sign anyone in.
 6. **Cloudflare Access (staging only, AC-23).** In Cloudflare Zero Trust (the free plan covers 50 people): Access, Applications, **Add an application**, Self hosted:
-   - Application `Grønt Lys staging`, domain `staging.grontlys.haugestol.com`, a policy **Allow** with **Emails** set to you and your testers, login method one time PIN.
-   - A second application, `Grønt Lys staging bypass`, with two domains, `staging.grontlys.haugestol.com/api/health` and `staging.grontlys.haugestol.com/api/email/events`, and one policy with action **Bypass** and **Everyone**. The more specific path wins, so health checks and Mailjet's callback get through.
-   - Check: `curl -s -o /dev/null -w '%{http_code}\n' https://staging.grontlys.haugestol.com/` answers `302` (to `cloudflareaccess.com`), and `/api/health` answers `200`.
+   - Application `Grønt Lys staging`, domain `staging-grontlys.haugestol.com`, a policy **Allow** with **Emails** set to you and your testers, login method one time PIN.
+   - A second application, `Grønt Lys staging bypass`, with two domains, `staging-grontlys.haugestol.com/api/health` and `staging-grontlys.haugestol.com/api/email/events`, and one policy with action **Bypass** and **Everyone**. The more specific path wins, so health checks and Mailjet's callback get through.
+   - Check: `curl -s -o /dev/null -w '%{http_code}\n' https://staging-grontlys.haugestol.com/` answers `302` (to `cloudflareaccess.com`), and `/api/health` answers `200`.
 7. **The client IP check again (AC-25).** Run the spoof check from the table below against the new name. On staging, add `cf-connecting-ip` to the headers you vary (Cloudflare overwrites it, so the 6th try must still be throttled), and get through Access with a service token: Access, Service credentials, create one, add a **Service Auth** policy with it to the staging application, and send its `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers. Delete the token afterwards.
 
 ## Check it worked
