@@ -92,6 +92,15 @@ describe.skipIf(!testEnv)(
     }
 
     // A live session of the account, last confirmed at `confirmedAt` (or never).
+    // A change of email someone started and has not finished; a reset ends it too.
+    async function pendingEmailChange(userId: string) {
+      await dbs.owner.query(
+        `insert into email_change (user_id, new_email, step, token_hash, expires_at)
+       values ($1, $2, 'confirm_new', $3, now() + interval '1 hour')`,
+        [userId, `ny-${randomUUID()}@example.no`, randomUUID()],
+      )
+    }
+
     async function session(
       userId: string,
       confirmedAt?: Date,
@@ -316,6 +325,7 @@ describe.skipIf(!testEnv)(
        values ('trust-device-' || gen_random_uuid(), $1, now() + interval '30 days')`,
         [person.id],
       )
+      await pendingEmailChange(person.id)
       const listed = await runSchoolAction(asLeader(leader.id, leaderSession), {
         action: 'member.list',
         hideForbidden: true,
@@ -350,6 +360,7 @@ describe.skipIf(!testEnv)(
          (select count(*)::int from two_factor where user_id = $1) as factors,
          (select count(*)::int from session where user_id = $1) as sessions,
          (select count(*)::int from verification where value = $1::text) as browsers,
+         (select count(*)::int from email_change where user_id = $1) as email_changes,
          (select template from email_delivery where id = $2) as notice,
          (select kind from member_event where member_id = $3 order by created_at desc limit 1) as member_event,
          (select actor_member_id from member_event where member_id = $3 order by created_at desc limit 1) as actor`,
@@ -360,6 +371,7 @@ describe.skipIf(!testEnv)(
         factors: 0,
         sessions: 0,
         browsers: 0,
+        email_changes: 0,
         notice: 'two_factor_reset',
         member_event: 'two_factor_reset',
         actor: leaderMember,
@@ -483,6 +495,7 @@ describe.skipIf(!testEnv)(
       it('steps up first, then turns two factor and the password off and sends the reset email to the leader', async () => {
         const { school, leader, leaderMember } = await schoolWithLeader()
         await session(leader.id, now)
+        await pendingEmailChange(leader.id)
         const stale = await asAdmin(undefined)
         const sent: string[] = []
         expect(
@@ -507,6 +520,7 @@ describe.skipIf(!testEnv)(
            (select count(*)::int from two_factor where user_id = $1) as factors,
            (select count(*)::int from session where user_id = $1) as sessions,
            (select password from auth_credential where user_id = $1) as password,
+           (select count(*)::int from email_change where user_id = $1) as email_changes,
            (select kind from platform_event where member_id = $2 order by created_at desc limit 1) as platform_event`,
           [leader.id, leaderMember],
         )
@@ -515,6 +529,7 @@ describe.skipIf(!testEnv)(
           factors: 0,
           sessions: 0,
           password: null,
+          email_changes: 0,
           platform_event: 'two_factor_reset',
         })
         expect(await events(leader.id)).toEqual(['two_factor_reset'])

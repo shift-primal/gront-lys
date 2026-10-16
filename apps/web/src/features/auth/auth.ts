@@ -13,6 +13,7 @@ import {
 } from '@gront-lys/core/auth'
 import {
   type AccountEventInput,
+  cancelEmailChange,
   clearThrottle,
   confirmSession,
   countThrottle,
@@ -630,6 +631,11 @@ export function createAuth(deps: AuthDeps) {
               ) {
                 await forgetTrustedBrowsers(deps.db, { userId: before.userId })
               }
+              // A new password ends a pending email change too, so a link someone started
+              // from a session that is now signed out stops working (spec 0014, AC-10).
+              if (ctx.path === '/change-password') {
+                await cancelEmailChange(deps.db, { userId: before.userId })
+              }
             } catch (error) {
               deps.logger.error(
                 { event: 'password_path_after_failed' },
@@ -717,10 +723,11 @@ export function createAuth(deps: AuthDeps) {
         })
       },
       // A completed reset proves the mailbox (spec 0010, AC-12), whichever reset it was, and
-      // forgets every remembered browser (spec 0014, AC-6).
+      // forgets every remembered browser and any pending email change (spec 0014, AC-6, AC-10).
       onPasswordReset: async ({ user: account }, request) => {
         await markEmailVerified(deps.db, account.id)
         await forgetTrustedBrowsers(deps.db, { userId: account.id })
+        await cancelEmailChange(deps.db, { userId: account.id })
         await record([
           {
             userId: account.id,
