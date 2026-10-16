@@ -78,9 +78,10 @@ spec [0014](../specs/0014-two-factor-step-up-account/index.md) · code in `apps/
   - [x] Step up and the resets: `confirmStepUp`, `stepUp` on the people and admin actions, the leader and support two factor resets, the `two_factor_reset` email (AC-7, AC-8, AC-11, AC-12, AC-13, AC-15)
   - [x] Account settings: change password, change email with `email_change`, remembered browsers, turn off and set up again (AC-5, AC-6, AC-9, AC-10, AC-13, AC-15)
   - [x] Prove it: Playwright and axe over every new page and dialog, the runbook for a locked out admin (AC-12, AC-17)
+  - [x] Review follow ups: the code step counts per account and IP with the `code_step_locked` email, other sessions end when two factor turns on (migration 0026, milestone 5)
 - [ ] Verify it: `/check verify two factor, step up, and account settings`
 - [x] Test it: `/test two factor, step up, and account settings`
-- [x] Review it (fresh model): `/check review two factor, step up, and account settings`, changes requested, see [the review](../reviews/2026-10-16-feat-two-factor-step-up-account.md); the major and three minors are fixed
+- [x] Review it (fresh model): `/check review two factor, step up, and account settings`, changes requested, see [the review](../reviews/2026-10-16-feat-two-factor-step-up-account.md); all six findings are fixed (PRs #52, #55, #69)
 - [x] Document it: `/document two factor, step up, and account settings`, see the [changelog](../../CHANGELOG.md)
 
 ### 13. Audit log · in-progress · GA
