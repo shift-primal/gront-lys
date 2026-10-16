@@ -50,6 +50,9 @@ export function DeputySection({
       {deputy.noArea ? (
         <InlineStatus tone="info">{m.teachers_deputy_no_area()}</InlineStatus>
       ) : null}
+      {deputy.areas.length === 0 ? (
+        <p className="text-text-muted">{m.teachers_deputy_none()}</p>
+      ) : null}
       <ul className="flex flex-col gap-3">
         {deputy.areas.map((area) => (
           <li key={area.area}>

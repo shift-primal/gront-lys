@@ -98,12 +98,20 @@ describe.skipIf(!testEnv)('the deputy area actions', () => {
     })
 
   it('shows the areas, why Tildel is off, and Tildel to the leader only (AC-8, AC-9)', async () => {
-    for (const user of [leaderUser, teacherUser]) {
+    // The person reads only their own areas, here none (AC-1).
+    const own = await open(teacherUser)
+    if (!own.ok) throw new Error(own.error)
+    expect(own.value.deputy).toMatchObject({
+      shown: true,
+      canAssign: false,
+      areas: [],
+    })
+    for (const user of [leaderUser]) {
       const card = await open(user)
       if (!card.ok) throw new Error(card.error)
       const { deputy } = card.value
       expect(deputy.shown).toBe(true)
-      expect(deputy.canAssign).toBe(user === leaderUser)
+      expect(deputy.canAssign).toBe(true)
       expect(
         deputy.areas.map((a) => [a.area, a.eligibility, a.held, a.holder]),
       ).toEqual([

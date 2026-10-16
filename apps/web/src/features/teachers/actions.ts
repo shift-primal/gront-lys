@@ -299,10 +299,13 @@ function deputyView(
       member.status === 'active' &&
       (member.role === 'teacher' || member.role === 'deputy_lead') &&
       card.profile.employmentStatus !== 'left',
-    areas,
+    // The card's own teacher or deputy sees only their own areas, never another holder (AC-1).
+    areas: leader ? areas : areas.filter((a) => a.held !== undefined),
     history: section.history,
     noArea:
-      member.role === 'deputy_lead' && areas.every((a) => a.held === undefined),
+      leader &&
+      member.role === 'deputy_lead' &&
+      areas.every((a) => a.held === undefined),
   }
 }
 
