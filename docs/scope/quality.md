@@ -18,10 +18,17 @@ The general deviation case type thickened from the Slice 1 thread (F-050, F-051,
 - [ ] Verify it: `/check verify general deviations`
 - [ ] Test it: `/test general deviations`
 
-### 20. TEA deviations · needs a decision
+### 20. TEA deviations · in-progress
 Training registered wrong in the road authority's systems (F-047, F-048, F-049): report with a pseudonymous student reference, then a step view that shows only the current step's fields (triage, correction, authority notified or not reportable, verification in TEA, final report). The four day reporting rule shows as a "days left" chip on the list and in the inbox.
 **Done when:** a teacher can report a TEA error and gets a receipt but no access to handling; the faglig leder moves it step by step with only that step's fields shown; the days left chip is correct and turns red when late.
-- [ ] Design it (spec): `/architect tea deviations`
+**Spec:** [0021](../specs/0021-tea-deviations/index.md)
+- [x] Design it (spec): `/architect tea deviations`
+- [ ] Build it: `/develop tea deviations`
+  - [ ] Thin thread: type, derived deadline, step-locked sections, report form and receipt (AC-1 to AC-5, AC-8, AC-14)
+  - [ ] Handling: steps, late flags, faglig leder verifies and closes, final report (AC-6, AC-7, AC-9)
+  - [ ] List and inbox (AC-10 to AC-13)
+- [ ] Verify it: `/check verify tea deviations`
+- [ ] Test it: `/test tea deviations`
 
 ## Next
 
