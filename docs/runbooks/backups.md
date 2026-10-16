@@ -54,7 +54,7 @@ age-keygen -o gront-lys-backup.key   # prints "Public key: age1…"
 
 ### 4. The secrets
 
-In the `production-gront-lys` Bitwarden project, create two secrets, `BACKUP_ACCESS_KEY` and `BACKUP_SECRET_KEY`, with the keys from step 1, and copy each one's id ([secrets runbook](secrets-manager.md)).
+In the `production-gront-lys` Bitwarden project, create two secrets, `BACKUP_ACCESS_KEY` and `BACKUP_SECRET_KEY`, with the keys from step 1, and copy each one's id ([secrets runbook](secrets-manager.md)). The web and worker services read the same project and `.env.production`, so they resolve these two as well, though nothing in them uses them. That is why the key's Hetzner project holds this bucket only: at worst a leaked key could add objects there, never read a dump (they need your private key) or delete one (the lock).
 
 ### 5. The pull request with the values
 
@@ -85,14 +85,14 @@ In the `gront-lys` project, `production` environment only, add a service `backup
 
 The start command is the image's own (`varlock run -- /backup.sh`). Deploy it. A cron service has nothing to watch until its time comes, so for the first run set the schedule to a few minutes from now, watch the run, then set it back to `0 2 * * *`.
 
-A good run logs two lines and exits 0:
+This first run is also the check that the bucket accepts the upload: Object Lock refuses one without a Content-MD5, which rclone sends but the stand in bucket in CI does not ask for. A good run logs two lines and exits 0:
 
 ```
 backup dumped: 123456 bytes
 backup uploaded: production/2026/10/gront_lys-20261017T020000Z.dump.age, 98765 bytes
 ```
 
-A missing variable, a wrong key or an unreachable bucket logs `backup failed: …` or the tool's own error and exits non zero, and Railway marks that run failed. Check that your Railway notification settings email you about failed runs, so a failed night reaches you; until the monthly backup check arrives in the inbox (F-018), glance at the service's runs now and then.
+A missing variable, a wrong key or an unreachable bucket logs `backup failed: …` or the tool's own error and exits non zero, and Railway marks that run failed. Check that your Railway notification settings email you about failed runs, so a failed night reaches you; until the monthly backup check arrives in the inbox (F-018), look once a month that the newest object in the bucket is from last night, since a cron that never starts reports no failure.
 
 ### 7. The record of processing
 
@@ -105,7 +105,7 @@ The dump is a processing activity of its own. Until Grønt Lys has its records o
 | Data | Everything in the production database: the schools' and their people's data |
 | Where | Hetzner Online GmbH, Object Storage in Germany (EU); no transfer outside the EEA |
 | Kept | 35 days, then deleted by the bucket's expiry rule |
-| Security | Encrypted with age before it leaves Railway; only the product owner holds the private key; Object Lock in compliance mode against deletion; a key that reaches only this bucket |
+| Security | Encrypted with age before it leaves Railway; only the product owner holds the private key; Object Lock in compliance mode against deletion; an S3 key whose Hetzner project holds only this bucket |
 
 Hetzner joins the processor list in the privacy page and the processing agreement, next to Railway and Neon.
 
@@ -124,10 +124,11 @@ Run it once after setup, then every quarter (spec 0001), and after any change to
      /work/gront_lys-<stamp>.dump.age /work/gront-lys-backup.key
    ```
    It decrypts, restores in one transaction (all or nothing), and prints the rows per table.
-6. **Compare**: in Neon's SQL editor on `restore-drill`, database `gront_lys`, role `gront_lys_owner`, run [`ops/backup/counts.sql`](../../ops/backup/counts.sql). The counts should match what the restore printed, give or take the rows written since 02:00.
+6. **Compare**: in Neon's SQL editor on `restore-drill`, role `gront_lys_owner`, run [`ops/backup/counts.sql`](../../ops/backup/counts.sql) on database `gront_lys` (the branch's copy of production, the source side). The counts should match what the restore printed for `restore_drill`, give or take the rows written since 02:00.
+   If the restore stops on an error (it runs as `gront_lys_owner`, not a superuser, so an extension or grant Neon keeps for itself can do that), nothing is half restored: note the statement, and fix `restore.sh` before calling the drill passed.
 7. **Clean up**: delete the `restore-drill` branch in Neon, delete the key file and the dump from your machine (`rm`, then empty the trash), `unset RESTORE_DATABASE_URL`. Note the date and the result below.
 
-If the database is ever really lost, the same steps restore into a fresh Neon branch's `gront_lys` database instead; then point the three connection strings in Bitwarden at that branch (the [database roles runbook](database-roles.md) sets the role passwords) and redeploy.
+If the database is ever really lost, restore into a fresh, empty `gront_lys` database the same way, but create the roles first: the dump grants to `gront_lys_app` and `gront_lys_platform`, and a restore that names a missing role stops. On a Neon branch made from a surviving branch they already exist; on a new project, create them in Neon (Roles, New role) before step 5. Then point the three connection strings in Bitwarden at the new database and redeploy; `db-setup` sets the role passwords ([database roles runbook](database-roles.md)).
 
 | Drill | Dump | Result |
 |---|---|---|

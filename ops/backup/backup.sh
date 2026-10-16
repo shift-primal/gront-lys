@@ -34,11 +34,14 @@ export RCLONE_CONFIG_BUCKET_ENDPOINT="$BACKUP_ENDPOINT"
 export RCLONE_CONFIG_BUCKET_REGION="$region"
 export RCLONE_CONFIG_BUCKET_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY"
 export RCLONE_CONFIG_BUCKET_SECRET_ACCESS_KEY="$BACKUP_SECRET_KEY"
-# The key cannot create buckets, and Object Lock wants an MD5 on every upload, which rclone sends.
+# The key cannot create buckets. Object Lock refuses an upload without a Content-MD5; rclone sends
+# one on a single part upload (checked with --dump headers), so every dump below S3's 5 GiB single
+# upload limit goes up in one part.
 export RCLONE_S3_NO_CHECK_BUCKET=true
+export RCLONE_S3_UPLOAD_CUTOFF=5G
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-key="${APP_ENV:-unknown}/$(date -u +%Y/%m)/gront_lys-$stamp.dump.age"
+key="${APP_ENV:-unknown}/${stamp:0:4}/${stamp:4:2}/gront_lys-$stamp.dump.age"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
