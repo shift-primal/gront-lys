@@ -555,6 +555,12 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
         'update "user" set email_verified = false where id = $1',
         [account.id],
       )
+      // A change of email in progress ends with the reset (spec 0014, AC-10).
+      await dbs.owner.query(
+        `insert into email_change (user_id, new_email, step, token_hash, expires_at)
+         values ($1, $2, 'confirm_new', $3, now() + interval '1 hour')`,
+        [account.id, `ny-${account.id}@example.no`, `hash-${account.id}`],
+      )
       await post('/request-password-reset', { email: account.email })
       const token = tokenOf(
         (await jobsFor(account.email))[0]?.payload.fields.link ?? '',
@@ -587,6 +593,11 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
           return rows[0]?.email_verified
         })
         .toBe(true)
+      const { rows: pending } = await dbs.owner.query(
+        'select 1 from email_change where user_id = $1',
+        [account.id],
+      )
+      expect(pending).toHaveLength(0)
       const again = await post('/reset-password', {
         token,
         newPassword: 'et-annet-nytt-passord',

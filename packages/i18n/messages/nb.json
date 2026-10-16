@@ -368,6 +368,8 @@
   "account_email_sent_new": "Vi har sendt en e-post til {email}. Bekreft den nye adressen der innen én time.",
   "account_email_same": "Dette er allerede e-postadressen din.",
   "account_email_disabled": "E-post er ikke slått på ennå",
+  "account_email_throttled": "Du har bedt om bytte av e-post mange ganger. Prøv igjen om {minutes} minutter.",
+  "account_email_throttled_one": "Du har bedt om bytte av e-post mange ganger. Prøv igjen om 1 minutt.",
   "confirm_email_title": "Bekreft e-post",
   "confirm_email_busy": "Sjekker lenken …",
   "confirm_email_check_new_title": "Sjekk innboksen til den nye adressen",

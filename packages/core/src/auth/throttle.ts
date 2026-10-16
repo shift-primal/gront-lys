@@ -4,6 +4,7 @@
 // a school's invite emails share one count per school (spec 0010, AC-16). A session's step up
 // answers share one count per session (spec 0014, AC-7), and the password asked by turning two
 // factor on or off, new recovery codes and a password change one count per account (cross check).
+// An account's email change requests share one count too, since each sends an email.
 export const throttleKinds = [
   'email_ip',
   'email',
@@ -13,6 +14,7 @@ export const throttleKinds = [
   'member_reset',
   'step_up',
   'password_check',
+  'email_change',
 ] as const
 
 export type ThrottleKind = (typeof throttleKinds)[number]
@@ -29,6 +31,7 @@ export const throttleWindowsMs: Readonly<Record<ThrottleKind, number>> = {
   member_reset: 15 * minute,
   step_up: 15 * minute,
   password_check: 15 * minute,
+  email_change: 60 * minute,
 }
 
 // Attempts allowed per window before the next one is refused.
@@ -41,11 +44,13 @@ export const throttleLimits: Readonly<Record<ThrottleKind, number>> = {
   member_reset: 1,
   step_up: 5,
   password_check: 5,
+  email_change: 3,
 }
 
 // The `rate_limit.key` prefix of each kind, followed by a keyed hash (never a plain email or IP),
 // or for `member_invite` the school id and for `member_reset` the member id. `step_up` takes a
-// keyed hash of the session id, `password_check` one of the account id.
+// keyed hash of the session id, `password_check` one of the account id, and `email_change` the
+// account id itself.
 export const throttleKeyPrefixes: Readonly<Record<ThrottleKind, string>> = {
   email_ip: 'signin-email-ip:',
   email: 'signin-email:',
@@ -55,6 +60,7 @@ export const throttleKeyPrefixes: Readonly<Record<ThrottleKind, string>> = {
   member_reset: 'member_reset:',
   step_up: 'stepup:',
   password_check: 'pwcheck:',
+  email_change: 'email_change:',
 }
 
 export type ThrottleCount = {

@@ -1,3 +1,4 @@
+import { retryMinutes } from '@gront-lys/core/auth'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
@@ -59,7 +60,7 @@ export function EmailSection({ state }: { readonly state: EmailState }) {
         await router.invalidate()
         return
       }
-      setOutcome({ tone: 'danger', text: emailChangeFailure(answer.error) })
+      setOutcome({ tone: 'danger', text: emailChangeFailure(answer) })
     },
   })
 
@@ -152,8 +153,17 @@ export function EmailSection({ state }: { readonly state: EmailState }) {
   )
 }
 
-function emailChangeFailure(error: string): string {
-  switch (error) {
+function emailChangeFailure(answer: {
+  readonly error: string
+  readonly retryAfterSeconds?: number
+}): string {
+  switch (answer.error) {
+    case 'throttled': {
+      const minutes = retryMinutes(answer.retryAfterSeconds ?? 60)
+      return minutes === 1
+        ? m.account_email_throttled_one()
+        : m.account_email_throttled({ minutes })
+    }
     case 'same_email':
       return m.account_email_same()
     case 'email_disabled':
