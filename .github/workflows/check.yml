@@ -24,12 +24,12 @@ permissions:
 jobs:
   # Skips verify, e2e and images when only docs and agent files changed: docs/, any .md but
   # design.md (a test reads it), .claude/, .agents/ and dependabot.yml. .gitignore and JSON stay
-  # code, since Biome reads the one and lints the other. It compares with a commit whose check
-  # passed: a push to a PR with that branch's last pass, a new PR with where it left its base
-  # branch if that passed, and a push to main or production with that branch's last pass. Comparing with a pass, not the previous push, means a
-  # docs push that cancels a running code check still runs it. A reopened PR, one marked ready, a
-  # manual run, and no earlier pass (or one rewritten away) always run in full. A draft's run counts
-  # as no pass, since it ran nothing.
+  # code, since Biome reads the one and lints the other. A PR skips when its own changes (from where
+  # it left its base branch) are only docs; main's own push run checks the code it starts from. A
+  # push to a PR with code also skips when only docs changed since that branch's last passing
+  # check. A push to main or production compares with that branch's last pass, so a docs push that
+  # cancelled a running code check still runs it. A manual run, or no earlier pass, runs in full.
+  # A draft's run counts as no pass, since it ran nothing.
   changes:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
@@ -62,24 +62,29 @@ jobs:
                 if [ "$ran" != 0 ]; then echo "$sha"; break; fi
               done
           }
+          # --no-renames lists both sides of a move, so code moved into docs/ still counts.
+          docs_only() {
+            [ -n "$1" ] && git merge-base --is-ancestor "$1" "$AFTER" 2>/dev/null || return 1
+            changed="$(git diff --no-renames --name-only "$1" "$AFTER" 2>/dev/null)" || return 1
+            [ -n "$changed" ] &&
+              ! printf '%s\n' "$changed" | grep -qvE '^docs/|\.md$|^\.claude/|^\.agents/|^\.github/dependabot\.yml$' &&
+              ! printf '%s\n' "$changed" | grep -qx 'design.md'
+          }
           # A failed lookup leaves base empty, so the check runs in full.
           base=""
-          case "$EVENT/$ACTION" in
-            pull_request/synchronize)
-              base="$(last_pass "branch=$BRANCH&event=pull_request" || true)" ;;
-            pull_request/opened)
-              # The base branch's own push run at the fork point.
+          case "$EVENT" in
+            pull_request)
               fork="$(git merge-base "$BASE" "$AFTER" 2>/dev/null || true)"
-              [ -n "$fork" ] && base="$(last_pass "head_sha=$fork&event=push" || true)" ;;
-            push/*)
+              if docs_only "$fork"; then
+                base="$fork"
+              elif [ "$ACTION" = synchronize ]; then
+                base="$(last_pass "branch=$BRANCH&event=pull_request" || true)"
+              fi ;;
+            push)
               base="$(last_pass "branch=$BRANCH&event=push" || true)" ;;
           esac
-          # --no-renames lists both sides of a move, so code moved into docs/ still counts.
-          changed="$(git diff --no-renames --name-only "$base" "$AFTER" 2>/dev/null || true)"
-          if [ -n "$base" ] && [ -n "$changed" ] && git merge-base --is-ancestor "$base" "$AFTER" 2>/dev/null &&
-            ! printf '%s\n' "$changed" | grep -qvE '^docs/|\.md$|^\.claude/|^\.agents/|^\.github/dependabot\.yml$' &&
-            ! printf '%s\n' "$changed" | grep -qx 'design.md'; then
-            echo "Only docs changed since the passing check on $base; skipping"
+          if docs_only "$base"; then
+            echo "Only docs changed since $base; skipping"
             echo code=false >> "$GITHUB_OUTPUT"
           else
             echo code=true >> "$GITHUB_OUTPUT"

@@ -69,7 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The email events route checks its secret in constant time before reading the body, refuses a body over 256 KB, and changes a row only when the event's ids match it. Logs and Sentry events from sending and from the route carry delivery ids, templates and codes only, never an address.
 - The app role may only insert a delivery row in its first, queued state, and cannot read, change or delete one. Only the platform role reads and updates them.
 
-- The code step allows 5 tries per challenge and locks the code step for 15 minutes after 10 wrong codes. Step up allows 5 tries per session in 15 minutes and never touches the sign in lockout. A remembered browser counts only for the account it was remembered for.
+- The code step allows 5 tries per challenge. Wrong codes count per account and IP (10 in 15 minutes) and per account (20 an hour), and the owner gets an email the first time the account count refuses. Turning two factor on ends every other session. Step up allows 5 tries per session in 15 minutes and never touches the sign in lockout. A remembered browser counts only for the account it was remembered for.
 - An email change ends when you change or reset your password, or when your two factor is reset. An account may ask for an email change 3 times an hour. The platform role may remove a password but never set one (a database trigger), so a leaked platform connection cannot take over an account.
 - Two factor secrets and recovery codes are stored encrypted. Email change links are stored only as their SHA-256 hash.
 
