@@ -36,9 +36,9 @@ function formOf(base: CaseFieldsBase): CaseFieldsForm {
   }
 }
 
-// "Ansvar og frist" (spec 0007, AC-9, AC-12, AC-13; the category from spec 0018, AC-1): one save for the section, sending only the
-// fields that differ from what the person started from. After a stale answer that start stays,
-// so saving again never undoes what the other person changed.
+// "Ansvar og frist" (spec 0007, AC-9, AC-12, AC-13; the category from spec 0018, AC-1): one save
+// for the section, sending only the fields that differ from what the person started from. After a
+// stale answer that start stays, so saving again never undoes what the other person changed.
 export function FactsSection({
   page,
   schoolSlug,

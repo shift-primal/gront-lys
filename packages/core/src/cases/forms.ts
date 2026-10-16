@@ -44,21 +44,14 @@ function requiredChoice<const T extends readonly [string, ...string[]]>(
 const classCodeSchema = z.string().min(1).max(20)
 const categoryKeySchema = z.string().min(1).max(40)
 
-// A date after today, Europe/Oslo, as the server's clock gives it (spec 0018, AC-3). The server
-// checks again in core; this only shows the message before a request is sent.
-function refuseFuture(today: string) {
-  return (
-    value: { readonly occurredOn?: string },
-    ctx: z.RefinementCtx,
-  ): void => {
-    if (value.occurredOn !== undefined && value.occurredOn > today) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['occurredOn'],
-        message: 'date_in_future',
-      })
-    }
-  }
+// "Når skjedde det?" refusing a date after today, Europe/Oslo, as the server's clock gives it
+// (spec 0018, AC-3). The server checks again in core; this only shows the message before a
+// request is sent. A field check, not an object refinement, so it shows with the other fields'
+// errors instead of only once they all pass.
+function occurredOnUntil(today: string) {
+  return optional(
+    z.iso.date().refine((day) => day <= today, { message: 'date_in_future' }),
+  )
 }
 
 // What the reporter tells about a deviation beyond its title (spec 0018, AC-3, AC-4), shared by
@@ -83,7 +76,7 @@ export const reportDeviationForm = z.object({
 
 // The browser's report form: also refuses a date after `today` (from `reportOptions`).
 export function reportDeviationFormFor(today: string) {
-  return reportDeviationForm.superRefine(refuseFuture(today))
+  return reportDeviationForm.extend({ occurredOn: occurredOnUntil(today) })
 }
 
 // The note a step move may carry, and the reason cancel and reopen need.
@@ -100,7 +93,7 @@ export const descriptionForm = z.object({
 })
 
 export function descriptionFormFor(today: string) {
-  return descriptionForm.superRefine(refuseFuture(today))
+  return descriptionForm.extend({ occurredOn: occurredOnUntil(today) })
 }
 
 // "Ansvar og frist": a due date that was set needs a reason to move or clear (AC-12).

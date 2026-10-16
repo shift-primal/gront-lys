@@ -235,6 +235,21 @@ describe('the report form’s deviation fields (spec 0018, AC-3)', () => {
     expect(
       form.safeParse({ ...report, occurredOn: '2026-10-03' }).success,
     ).toBe(true)
+    expect(form.safeParse({ ...report, occurredOn: '' }).success).toBe(true)
+  })
+
+  it('shows a date after today together with the other fields’ errors', () => {
+    const result = reportDeviationFormFor('2026-10-03').safeParse({
+      ...report,
+      title: '',
+      occurredOn: '2026-10-04',
+    })
+    expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual(
+      expect.arrayContaining([
+        ['title', expect.any(String)],
+        ['occurredOn', 'date_in_future'],
+      ]),
+    )
   })
 })
 

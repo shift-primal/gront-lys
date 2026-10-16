@@ -79,7 +79,9 @@ export const saveDeviationSection = createServerFn({ method: 'POST' })
       z.object({
         caseId: z.uuid(),
         seenEventId: z.uuid().optional(),
-        key: z.string().min(1).max(40),
+        // The deviation's document sections (spec 0018, API surface); core refuses one the type
+        // does not declare yet.
+        key: z.enum(['description', 'parties', 'assessment', 'conclusion']),
         content: z.record(z.string(), z.unknown()),
         expectedSectionVersion: z.number().int().nonnegative().optional(),
       }),
