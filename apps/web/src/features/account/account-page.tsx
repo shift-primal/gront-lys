@@ -16,7 +16,9 @@ import {
 } from '@gront-lys/ui/table'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { EmailSection, type EmailState } from './email-section'
 import { browserName, osName } from './labels'
+import { PasswordSection } from './password-section'
 import { endOtherSessions, endSession } from './sessions'
 
 export type SessionRow = {
@@ -45,15 +47,18 @@ function deviceLine(row: SessionRow): string {
 
 type Outcome = { readonly tone: StatusTone; readonly text: string }
 
-// /konto: two factor's state with the way to its page (spec 0014, AC-5), and "Aktive økter":
-// where the account is signed in, with a way to end any other session at once (spec 0006,
-// AC-10). The current one ends through "Logg ut" in the account menu.
+// /konto: "Passord" and "E-post" (spec 0014, AC-9, AC-10), two factor's state with the way to
+// its page (AC-5), and "Aktive økter": where the account is signed in, with a way to end any
+// other session at once (spec 0006, AC-10). The current one ends through "Logg ut" in the
+// account menu.
 export function AccountPage({
   sessions,
   twoFactorOn,
+  email,
 }: {
   readonly sessions: readonly SessionRow[]
   readonly twoFactorOn: boolean
+  readonly email: EmailState
 }) {
   const router = useRouter()
   const [outcome, setOutcome] = useState<Outcome | undefined>()
@@ -101,6 +106,8 @@ export function AccountPage({
   return (
     <>
       <PageHeader title={m.account_title()} lead={m.account_lead()} />
+      <PasswordSection />
+      <EmailSection state={email} />
       <Card className="flex flex-col gap-4">
         <div>
           <h2 className="text-xl font-semibold">{m.two_factor_title()}</h2>

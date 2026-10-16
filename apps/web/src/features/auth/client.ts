@@ -8,6 +8,10 @@ export type AuthFailure = {
   readonly status: number
   readonly code?: string
   readonly retryAfterSeconds?: number
+  // Set on a call that needs "Bekreft at det er deg" first (spec 0014, AC-5, AC-9), the shape
+  // `withStepUp` reads.
+  readonly error?: 'step_up_required'
+  readonly twoFactor?: boolean
 }
 
 export type AuthAnswer = { readonly ok: true } | AuthFailure
@@ -32,13 +36,20 @@ async function postFor(
     return { ok: true, body: await response.json().catch(() => undefined) }
   }
   const parsed = (await response.json().catch(() => undefined)) as
-    | { code?: unknown; retryAfterSeconds?: unknown }
+    | { code?: unknown; retryAfterSeconds?: unknown; twoFactor?: unknown }
     | undefined
   const header = Number(response.headers.get('x-retry-after'))
+  const code = typeof parsed?.code === 'string' ? parsed.code : undefined
   return {
     ok: false,
     status: response.status,
-    code: typeof parsed?.code === 'string' ? parsed.code : undefined,
+    code,
+    ...(code === 'STEP_UP_REQUIRED'
+      ? {
+          error: 'step_up_required' as const,
+          twoFactor: parsed?.twoFactor === true,
+        }
+      : {}),
     retryAfterSeconds:
       typeof parsed?.retryAfterSeconds === 'number'
         ? parsed.retryAfterSeconds
@@ -98,6 +109,38 @@ export async function enableTwoFactor(
     return { ok: false, status: 500 }
   }
   return { ok: true, totpURI: body.totpURI, backupCodes: codes }
+}
+
+// Turns two factor off with the password (AC-5); on an account with it on, after a code step up.
+export function disableTwoFactor(password: string): Promise<AuthAnswer> {
+  return post('/two-factor/disable', { password })
+}
+
+// Ten new recovery codes in place of the old ones, shown once (AC-2).
+export async function generateBackupCodes(
+  password: string,
+): Promise<
+  { readonly ok: true; readonly backupCodes: readonly string[] } | AuthFailure
+> {
+  const answer = await postFor('/two-factor/generate-backup-codes', {
+    password,
+  })
+  if (!answer.ok) return answer
+  const body = answer.body as { backupCodes?: unknown } | undefined
+  const codes = Array.isArray(body?.backupCodes)
+    ? body.backupCodes.filter((c): c is string => typeof c === 'string')
+    : []
+  return codes.length === 0
+    ? { ok: false, status: 500 }
+    : { ok: true, backupCodes: codes }
+}
+
+// "Bytt passord" (AC-9). The server ends every other session whatever is sent here.
+export function changePassword(input: {
+  readonly currentPassword: string
+  readonly newPassword: string
+}): Promise<AuthAnswer> {
+  return post('/change-password', { ...input, revokeOtherSessions: true })
 }
 
 export function requestPasswordReset(email: string): Promise<AuthAnswer> {

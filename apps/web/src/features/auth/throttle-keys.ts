@@ -5,7 +5,11 @@ export type ThrottleKeys = Readonly<
   Record<
     Exclude<
       ThrottleKind,
-      'invite_ip' | 'member_invite' | 'member_reset' | 'step_up'
+      | 'invite_ip'
+      | 'member_invite'
+      | 'member_reset'
+      | 'step_up'
+      | 'password_check'
     >,
     string
   >
@@ -53,5 +57,18 @@ export function stepUpThrottleKey(secret: string) {
   return (sessionId: string): string =>
     `${throttleKeyPrefixes.step_up}${createHmac('sha256', key)
       .update(sessionId)
+      .digest('base64url')}`
+}
+
+// An account's password checks outside sign in (spec 0014, cross check): turning two factor on or
+// off, new recovery codes and a password change share one count, keyed by a hash of the account
+// id, so a stolen session cannot guess the password from many IPs.
+export function passwordCheckThrottleKey(secret: string) {
+  const key = Buffer.from(
+    hkdfSync('sha256', secret, '', 'password-check-throttle', 32),
+  )
+  return (userId: string): string =>
+    `${throttleKeyPrefixes.password_check}${createHmac('sha256', key)
+      .update(userId)
       .digest('base64url')}`
 }

@@ -112,6 +112,28 @@ describe('send_email (spec 0009, AC-1, AC-3, AC-7)', () => {
     expect(markSent).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    ['email_change_approve', 'Godkjenn bytte av e-post'],
+    ['email_change_confirm', 'Bekreft ny e-post'],
+  ] as const)(
+    'sends %s with the link it carries (spec 0014, AC-10)',
+    async (template, subject) => {
+      const send = sentOk()
+      const link = `${appUrl}/bekreft-epost?token=${'c'.repeat(43)}`
+      await task(send)({
+        deliveryId,
+        to: 'ola@example.no',
+        template,
+        fields: { link },
+      })
+      const mail = send.mock.calls[0]?.[0] ?? {}
+      expect(mail.subject).toBe(subject)
+      expect(mail.text).toContain(link)
+      expect(issueInviteForEmail).not.toHaveBeenCalled()
+      expect(markSent).toHaveBeenCalledOnce()
+    },
+  )
+
   it('passes the provider message id on to the row', async () => {
     await task(async () => ({ kind: 'sent', providerMessageId: '42' }))(reset)
     expect(markSent).toHaveBeenCalledWith('platform', {

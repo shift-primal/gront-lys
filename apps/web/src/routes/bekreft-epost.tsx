@@ -1,0 +1,34 @@
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import { z } from 'zod'
+import { ConfirmEmailPage } from '#/features/account/confirm-email-page'
+import { PageFrame } from '#/features/shell/page-frame'
+
+const search = z.object({ token: z.string().optional().catch(undefined) })
+
+// An email change link (spec 0014, AC-10). Like the reset link, its token stays out of logs and
+// referrers: the page is served with `Referrer-Policy: no-referrer`, and the token leaves the
+// address bar as soon as it is read.
+export const Route = createFileRoute('/bekreft-epost')({
+  validateSearch: search,
+  headers: () => ({ 'Referrer-Policy': 'no-referrer' }),
+  head: () => ({ meta: [{ name: 'referrer', content: 'no-referrer' }] }),
+  component: ConfirmEmail,
+})
+
+function ConfirmEmail() {
+  const router = useRouter()
+  const { token: fromUrl } = Route.useSearch()
+  const [token] = useState(fromUrl)
+
+  useEffect(() => {
+    if (!fromUrl) return
+    void router.navigate({ to: '/bekreft-epost', search: {}, replace: true })
+  }, [fromUrl, router])
+
+  return (
+    <PageFrame>
+      <ConfirmEmailPage token={token} />
+    </PageFrame>
+  )
+}

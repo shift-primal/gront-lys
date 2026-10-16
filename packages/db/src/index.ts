@@ -56,6 +56,15 @@ export {
   verifyConnection,
 } from './client.ts'
 export {
+  accountEmail,
+  cancelEmailChange,
+  emailChangeLink,
+  type PendingEmailChange,
+  pendingEmailChange,
+  requestEmailChange,
+  useEmailChangeLink,
+} from './email-change.ts'
+export {
   applyEvent,
   deleteOldDeliveries,
   issueInviteForEmail,

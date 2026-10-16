@@ -6,6 +6,14 @@ export {
   type OperatingSystem,
   operatingSystems,
 } from './browser.ts'
+export {
+  type EmailLinkOutcome,
+  emailChangeForm,
+  emailChangeLinkMs,
+  emailChangeStart,
+  emailLinkStep,
+  newEmailSchema,
+} from './email-change.ts'
 export { safeReturnPath } from './return-path.ts'
 export {
   retryMinutes,
