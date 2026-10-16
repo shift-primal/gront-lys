@@ -38,6 +38,13 @@ export const memberEventKinds = [
   'competence_removed',
   // A leader turned off a member's two factor (spec 0014, AC-11).
   'two_factor_reset',
+  // Class authorisations and deputy areas (spec 0015, AC-13): no class or area, ids only.
+  'authorisation_added',
+  'authorisation_confirmed',
+  'authorisation_ended',
+  'authorisation_removed',
+  'deputy_area_assigned',
+  'deputy_area_ended',
 ] as const
 export const schoolStatuses = ['active', 'suspended', 'closed'] as const
 export const deputyAreas = ['mc', 'am146', 'tractor'] as const

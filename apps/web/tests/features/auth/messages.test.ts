@@ -150,10 +150,19 @@ describe('codeFailureMessage (spec 0014, AC-3)', () => {
     })
   })
 
-  it('names the 15 minute lock, and the minutes left when the rate limit refuses', () => {
+  it('names the minutes left on the code lock, and when the rate limit refuses', () => {
     expect(
-      codeFailureMessage(fail(429, 'ACCOUNT_TEMPORARILY_LOCKED'), 'app').text,
-    ).toBe('For mange feil koder. Prøv igjen om 15 minutter.')
+      codeFailureMessage(
+        { ok: false, status: 429, code: 'CODE_LOCKED', retryAfterSeconds: 840 },
+        'app',
+      ).text,
+    ).toBe('For mange feil koder. Prøv igjen om 14 minutter.')
+    expect(
+      codeFailureMessage(
+        { ok: false, status: 429, code: 'CODE_LOCKED', retryAfterSeconds: 30 },
+        'app',
+      ).text,
+    ).toBe('For mange feil koder. Prøv igjen om 1 minutt.')
     expect(
       codeFailureMessage(
         { ok: false, status: 429, retryAfterSeconds: 60 },

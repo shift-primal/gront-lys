@@ -2,8 +2,9 @@
 // (AC-7). Every key counts in a fixed window that starts at its first attempt; a later attempt
 // never moves the start. The invite page's calls share one count per IP (spec 0008, AC-10), and
 // a school's invite emails share one count per school (spec 0010, AC-16). A session's step up
-// answers share one count per session (spec 0014, AC-7), and the password asked by turning two
-// factor on or off, new recovery codes and a password change one count per account (cross check).
+// answers share one count per session (spec 0014, AC-7), and so do the password tries of turning
+// two factor on or off, new recovery codes and a password change (review). Wrong codes at the
+// sign in code step count per account and IP, and more loosely per account (AC-3), like sign in.
 // An account's email change requests share one count too, since each sends an email.
 export const throttleKinds = [
   'email_ip',
@@ -15,6 +16,8 @@ export const throttleKinds = [
   'step_up',
   'password_check',
   'email_change',
+  'code_ip',
+  'code',
 ] as const
 
 export type ThrottleKind = (typeof throttleKinds)[number]
@@ -32,6 +35,8 @@ export const throttleWindowsMs: Readonly<Record<ThrottleKind, number>> = {
   step_up: 15 * minute,
   password_check: 15 * minute,
   email_change: 60 * minute,
+  code_ip: 15 * minute,
+  code: 60 * minute,
 }
 
 // Attempts allowed per window before the next one is refused.
@@ -45,12 +50,15 @@ export const throttleLimits: Readonly<Record<ThrottleKind, number>> = {
   step_up: 5,
   password_check: 5,
   email_change: 3,
+  code_ip: 10,
+  code: 20,
 }
 
 // The `rate_limit.key` prefix of each kind, followed by a keyed hash (never a plain email or IP),
 // or for `member_invite` the school id and for `member_reset` the member id. `step_up` takes a
-// keyed hash of the session id, `password_check` one of the account id, and `email_change` the
-// account id itself.
+// keyed hash of the session id, `password_check` one of the session id too, `email_change` the
+// account id itself, `code_ip` a keyed hash of the account id and IP, and `code` one of the
+// account id.
 export const throttleKeyPrefixes: Readonly<Record<ThrottleKind, string>> = {
   email_ip: 'signin-email-ip:',
   email: 'signin-email:',
@@ -61,6 +69,8 @@ export const throttleKeyPrefixes: Readonly<Record<ThrottleKind, string>> = {
   step_up: 'stepup:',
   password_check: 'pwcheck:',
   email_change: 'email_change:',
+  code_ip: 'code-ip:',
+  code: 'code:',
 }
 
 export type ThrottleCount = {

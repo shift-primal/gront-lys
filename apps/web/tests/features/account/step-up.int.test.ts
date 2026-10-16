@@ -315,6 +315,23 @@ describe.skipIf(!testEnv)(
       ])
     })
 
+    it('takes one recovery code once when two sessions send it at the same moment (AC-2, AC-7)', async () => {
+      const user = await account()
+      const [first] = user.codes
+      if (!first) throw new Error('no code')
+      const sessions = await Promise.all([session(user.id), session(user.id)])
+      const answers = await Promise.all(
+        sessions.map((id) => confirm(user.id, id, { code: first })),
+      )
+      expect(answers.filter((a) => a.ok)).toHaveLength(1)
+      expect(answers.filter((a) => !a.ok)).toEqual([
+        { ok: false, error: 'wrong_code' },
+      ])
+      expect(
+        (await events(user.id)).filter((k) => k === 'backup_code_used'),
+      ).toHaveLength(1)
+    })
+
     it('resets a teacher’s two factor: off, sessions and remembered browsers gone, both events and the notice (AC-11, AC-13, AC-15)', async () => {
       const { school, leader, leaderMember, person, personMember } =
         await schoolWithLeader()

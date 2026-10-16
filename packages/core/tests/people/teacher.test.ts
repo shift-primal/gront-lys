@@ -228,7 +228,7 @@ describe('editableSections (AC-4 to AC-11)', () => {
   it('lets the leader edit every section of a live card', () => {
     expect(
       Object.values(editableSections(leader, teacher, noProfile, false)),
-    ).toEqual([true, true, true, true, true])
+    ).toEqual([true, true, true, true, true, true])
   })
 
   it('edits nothing in a closed school or on a deactivated member', () => {
@@ -254,6 +254,7 @@ describe('editableSections (AC-4 to AC-11)', () => {
       health: false,
       teaching: false,
       competences: false,
+      authorisations: false,
     })
     expect(
       editableSections({ memberId: 'x', role: 'teacher' }, teacher, on, false)

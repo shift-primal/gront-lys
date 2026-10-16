@@ -3,11 +3,15 @@ name: Check
 # One required check, `check`, on every pull request and every push to main and production
 # (spec 0012, AC-19). Everything runs on GitHub's runners against a Postgres 18 container set up
 # like docker-compose.yml, with the committed .env.development: no secrets and no shared database.
+# A draft PR runs nothing, to save billed minutes: every job is skipped, so `check` reads as passed,
+# which is safe because GitHub refuses to merge a draft. Marking it ready for review runs it in full,
+# and so does every later push while it stays ready. Turning it back into a draft cancels a running
+# check (same concurrency group).
 on:
   push:
     branches: [main, production]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 concurrency:
@@ -18,13 +22,16 @@ permissions:
   contents: read
 
 jobs:
-  # Skips verify, e2e and images when only docs (docs/, any .md but design.md, which a test
-  # reads) changed since a commit whose check passed: a push to a PR compares with that branch's
-  # last pass, a new PR with where it left its base branch if that passed, and a push to main or
-  # production with that branch's last pass. Comparing with a pass, not the previous push, means a
-  # docs push that cancels a running code check still runs it. A reopened PR, one marked ready, a
-  # manual run, and no earlier pass (or one rewritten away) always run in full.
+  # Skips verify, e2e and images when only docs and agent files changed: docs/, any .md but
+  # design.md (a test reads it), .claude/, .agents/ and dependabot.yml. .gitignore and JSON stay
+  # code, since Biome reads the one and lints the other. A PR skips when its own changes (from where
+  # it left its base branch) are only docs; main's own push run checks the code it starts from. A
+  # push to a PR with code also skips when only docs changed since that branch's last passing
+  # check. A push to main or production compares with that branch's last pass, so a docs push that
+  # cancelled a running code check still runs it. A manual run, or no earlier pass, runs in full.
+  # A draft's run counts as no pass, since it ran nothing.
   changes:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -46,25 +53,38 @@ jobs:
           AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           runs="repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs"
-          passed='.workflow_runs[0].head_sha // empty'
+          # The newest of these successful runs whose `changes` job ran (a draft's run skipped it).
+          last_pass() {
+            gh api "$runs?$1&status=success&per_page=10" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' |
+              while read -r id sha; do
+                ran="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+                  --jq '[.jobs[] | select(.name == "changes" and .conclusion == "success")] | length')"
+                if [ "$ran" != 0 ]; then echo "$sha"; break; fi
+              done
+          }
+          # --no-renames lists both sides of a move, so code moved into docs/ still counts.
+          docs_only() {
+            [ -n "$1" ] && git merge-base --is-ancestor "$1" "$AFTER" 2>/dev/null || return 1
+            changed="$(git diff --no-renames --name-only "$1" "$AFTER" 2>/dev/null)" || return 1
+            [ -n "$changed" ] &&
+              ! printf '%s\n' "$changed" | grep -qvE '^docs/|\.md$|^\.claude/|^\.agents/|^\.github/dependabot\.yml$' &&
+              ! printf '%s\n' "$changed" | grep -qx 'design.md'
+          }
           # A failed lookup leaves base empty, so the check runs in full.
           base=""
-          case "$EVENT/$ACTION" in
-            pull_request/synchronize)
-              base="$(gh api "$runs?branch=$BRANCH&event=pull_request&status=success&per_page=1" --jq "$passed" || true)" ;;
-            pull_request/opened)
-              # The base branch's own push run at the fork point: a draft PR's run there skipped e2e.
+          case "$EVENT" in
+            pull_request)
               fork="$(git merge-base "$BASE" "$AFTER" 2>/dev/null || true)"
-              [ -n "$fork" ] && base="$(gh api "$runs?head_sha=$fork&event=push&status=success&per_page=1" --jq "$passed" || true)" ;;
-            push/*)
-              base="$(gh api "$runs?branch=$BRANCH&event=push&status=success&per_page=1" --jq "$passed" || true)" ;;
+              if docs_only "$fork"; then
+                base="$fork"
+              elif [ "$ACTION" = synchronize ]; then
+                base="$(last_pass "branch=$BRANCH&event=pull_request" || true)"
+              fi ;;
+            push)
+              base="$(last_pass "branch=$BRANCH&event=push" || true)" ;;
           esac
-          # --no-renames lists both sides of a move, so code moved into docs/ still counts.
-          changed="$(git diff --no-renames --name-only "$base" "$AFTER" 2>/dev/null || true)"
-          if [ -n "$base" ] && [ -n "$changed" ] && git merge-base --is-ancestor "$base" "$AFTER" 2>/dev/null &&
-            ! printf '%s\n' "$changed" | grep -qvE '^docs/|\.md$' &&
-            ! printf '%s\n' "$changed" | grep -qx 'design.md'; then
-            echo "Only docs changed since the passing check on $base; skipping"
+          if docs_only "$base"; then
+            echo "Only docs changed since $base; skipping"
             echo code=false >> "$GITHUB_OUTPUT"
           else
             echo code=true >> "$GITHUB_OUTPUT"
@@ -108,13 +128,10 @@ jobs:
       # Unit and integration tests; the integration setup runs db:setup on the test database.
       - run: pnpm test
 
-  # Playwright with axe against the real app (spec 0005, AC-13). Skipped while a PR is a draft;
-  # marking it ready for review runs it.
+  # Playwright with axe against the real app (spec 0005, AC-13).
   e2e:
     needs: changes
-    if: >-
-      needs.changes.outputs.code == 'true' &&
-      (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -163,6 +180,7 @@ jobs:
   # Both Dockerfiles build with no build arguments or secrets, and the images start (spec 0012,
   # AC-8, AC-19): db-setup from the web image's bin, then web until /api/health answers and the
   # worker until it is ready. Development's values come in from outside, as Railway's would.
+  # Last, the backup image's round trip (AC-27).
   images:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -216,12 +234,19 @@ jobs:
             sleep 1
           done
           docker logs worker; exit 1
+      # The backup image dumps, encrypts and uploads to a stand in bucket, and the dump restores
+      # whole into a fresh database (AC-27).
+      - run: docker build -f ops/backup/Dockerfile -t backup .
+      - name: Back up and restore through the backup image
+        run: bash ops/backup/smoke.sh
 
   # The one check branch protection requires. It passes when every job passed or was skipped
-  # (a docs only change, a draft's e2e) and fails when any failed or was cancelled.
+  # (a docs only change) and fails when any failed or was cancelled. On a draft it is skipped
+  # too, which GitHub reports as passed; drafts cannot merge, and marking one ready starts a run
+  # whose `check` is pending until it finishes, so a ready PR is never green before its run.
   check:
     needs: [changes, verify, e2e, images]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

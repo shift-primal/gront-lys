@@ -23,4 +23,7 @@ export const previewData = {
   email_change_confirm: {
     link: `${previewAppUrl}/bekreft-epost?token=eksempel-token-789`,
   },
+  code_step_locked: {
+    link: `${previewAppUrl}/glemt-passord`,
+  },
 } as const

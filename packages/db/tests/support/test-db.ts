@@ -15,6 +15,8 @@ const caseTables = [
   'case_file',
   'case_counter',
   'deputy_area_assignment',
+  // Class authorisations (spec 0015): the checks go first in purgeMemberEvents.
+  'class_authorisation',
   // The teacher card (spec 0013).
   'teacher_competence',
   'teacher_health',
@@ -217,6 +219,15 @@ export async function purgeMemberEvents(
       `delete from member_event e where e.school_id = any ($1)
          or exists (select 1 from member m where m.user_id = any ($2)
            and m.school_id = e.school_id and m.id in (e.member_id, e.actor_member_id))`,
+      [schools, users],
+    )
+    await client.query(
+      `delete from class_authorisation_check c where c.school_id = any ($1)
+         or exists (select 1 from member m where m.user_id = any ($2)
+           and m.school_id = c.school_id and m.id = c.confirmed_by_member_id)
+         or exists (select 1 from class_authorisation a join member m
+           on m.school_id = a.school_id and m.id = a.member_id
+           where m.user_id = any ($2) and a.school_id = c.school_id and a.id = c.authorisation_id)`,
       [schools, users],
     )
     await client.query(

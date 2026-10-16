@@ -14,12 +14,14 @@ import {
 } from '@gront-lys/core/auth'
 import {
   type AccountEventInput,
+  accountEmail,
   cancelEmailChange,
   clearThrottle,
   confirmSession,
   countThrottle,
   type Db,
   deleteResetTokensForEmail,
+  endAccountSessions,
   findUserIdByEmail,
   forgetTrustedBrowsers,
   markEmailVerified,
@@ -47,6 +49,7 @@ import { twoFactor } from 'better-auth/plugins/two-factor'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { type BreachAnswer, checkBreached } from './breach'
 import {
+  codeThrottleKeys,
   passwordCheckThrottleKey,
   type ThrottleHasher,
   throttleHasher,
@@ -117,6 +120,12 @@ const codePaths: readonly string[] = [
 ]
 
 export type TwoFactorAlreadyOn = { readonly code: 'TWO_FACTOR_ALREADY_ON' }
+
+// The code step's own lock (AC-3): one IP's or every IP's wrong codes for this account.
+export type CodeLocked = {
+  readonly code: 'CODE_LOCKED'
+  readonly retryAfterSeconds: number
+}
 
 export type EmailThrottled = {
   readonly code: 'EMAIL_THROTTLED'
@@ -230,9 +239,49 @@ export function createAuth(deps: AuthDeps) {
     )
   }
 
-  // The password paths' per account count (cross check), counted before Better Auth checks the
+  // The password paths' per session count (review), counted before Better Auth checks the
   // password and cleared when it passes, so only wrong ones add up.
   const passwordCheckKey = passwordCheckThrottleKey(deps.secret)
+
+  // The code step's two counts (spec 0014, AC-3).
+  const codeKeysFor = codeThrottleKeys(deps.secret)
+
+  // Counts a code attempt before the plugin checks it, like `countSignIn`: the account wide key
+  // counts only attempts the account and IP key let through, so one IP adds at most 10 to it per
+  // window and cannot lock the owner's own IP out. Cleared when a code passes.
+  async function countCode(userId: string, ip: string | undefined) {
+    const keys = codeKeysFor(userId, ip)
+    const at = now()
+    const count = async (kind: 'code_ip' | 'code') =>
+      throttleVerdict(
+        kind,
+        await countThrottle(deps.db, {
+          key: keys[kind],
+          windowMs: throttleWindowsMs[kind],
+          now: at,
+        }),
+        at,
+      )
+    const byIp = await count('code_ip')
+    if (byIp.refused) return [byIp]
+    return [byIp, await count('code')]
+  }
+
+  // The first refusal in a window warns the owner (AC-3, AC-15): someone has the password.
+  async function codeLocked(userId: string, facts: RequestFacts) {
+    const email = await accountEmail(deps.db, { userId })
+    await record([
+      { userId, kind: 'sign_in_failed', reason: 'code_locked', ...facts },
+    ])
+    if (!email) return
+    await queueEmail(deps.db, {
+      deliveryId: randomUUID(),
+      to: email,
+      template: 'code_step_locked',
+      fields: {},
+      userId,
+    })
+  }
 
   // What the before hook saw on a password path, for its after hook.
   const passwordSeen = new WeakMap<
@@ -365,7 +414,7 @@ export function createAuth(deps: AuthDeps) {
         const body: StepUpNeeded = { code: 'STEP_UP_REQUIRED', twoFactor: true }
         throw new APIError('FORBIDDEN', { ...body, message: body.code })
       }
-      const key = passwordCheckKey(current.user.id)
+      const key = passwordCheckKey(current.session.id)
       const at = now()
       const verdict = throttleVerdict(
         'password_check',
@@ -475,6 +524,18 @@ export function createAuth(deps: AuthDeps) {
         {
           matcher: (context) => codePaths.includes(context.path ?? ''),
           handler: createAuthMiddleware(async (ctx) => {
+            // The plugin's `disableSession` spends a recovery code and answers with the account
+            // but makes no session, which our after hook would let through untouched. Our pages
+            // never send it, so it is refused (review).
+            if (
+              (ctx.body as { disableSession?: unknown } | undefined)
+                ?.disableSession
+            ) {
+              throw new APIError('BAD_REQUEST', {
+                code: 'DISABLE_SESSION_NOT_ALLOWED',
+                message: 'DISABLE_SESSION_NOT_ALLOWED',
+              })
+            }
             const current = await getSessionFromCtx(ctx)
             // With a session these paths serve only the pending setup; the plugin does not lock
             // them out, so a stolen session could guess codes forever (spec 0014, cross check).
@@ -495,6 +556,32 @@ export function createAuth(deps: AuthDeps) {
                     identifier,
                   )
                 codeUserId = found?.value
+              }
+              if (codeUserId) {
+                const facts = requestFacts(
+                  ctx.request ?? ctx.headers,
+                  ctx.context.options,
+                )
+                const verdicts = await countCode(codeUserId, facts.ipAddress)
+                const refusals = verdicts.flatMap((v) => (v.refused ? [v] : []))
+                if (refusals.length > 0) {
+                  if (refusals.some((v) => v.first)) {
+                    const userId = codeUserId
+                    later('code_locked_record_failed', () =>
+                      codeLocked(userId, facts),
+                    )
+                  }
+                  const body: CodeLocked = {
+                    code: 'CODE_LOCKED',
+                    retryAfterSeconds: Math.max(
+                      ...refusals.map((v) => v.retryAfterSeconds),
+                    ),
+                  }
+                  throw new APIError('TOO_MANY_REQUESTS', {
+                    ...body,
+                    message: body.code,
+                  })
+                }
               }
             }
             const key = ctx.request ?? ctx.headers
@@ -555,6 +642,15 @@ export function createAuth(deps: AuthDeps) {
                     ...facts,
                   },
                 ])
+                // Every session made before had only the password behind it (AC-1, review).
+                await deps.db.transaction((tx) =>
+                  endAccountSessions(tx, {
+                    userId: created.session.userId,
+                    currentSessionId: created.session.id,
+                    ipAddress: facts.ipAddress,
+                    userAgent: facts.userAgent,
+                  }),
+                )
               }
               return ctx.json({ ok: true })
             }
@@ -574,19 +670,16 @@ export function createAuth(deps: AuthDeps) {
                     ...facts,
                   },
                 ])
-              } else if (code === 'ACCOUNT_TEMPORARILY_LOCKED') {
-                await record([
-                  {
-                    userId,
-                    kind: 'sign_in_failed',
-                    reason: 'code_locked',
-                    ...facts,
-                  },
-                ])
               }
               return
             }
             if (!created) return
+            const ip = requestFacts(
+              ctx.request ?? ctx.headers,
+              ctx.context.options,
+            ).ipAddress
+            const codeKeys = codeKeysFor(created.session.userId, ip)
+            await clearThrottle(deps.db, [codeKeys.code_ip, codeKeys.code])
             if (ctx.path === '/two-factor/verify-backup-code') {
               await record([
                 {
@@ -634,8 +727,13 @@ export function createAuth(deps: AuthDeps) {
               }
               // A new password ends a pending email change too, so a link someone started
               // from a session that is now signed out stops working (spec 0014, AC-10).
+              // It also lifts the code step's account wide lock (AC-3): the old password that
+              // let someone reach the code step no longer works.
               if (ctx.path === '/change-password') {
                 await cancelEmailChange(deps.db, { userId: before.userId })
+                await clearThrottle(deps.db, [
+                  codeKeysFor(before.userId, undefined).code,
+                ])
               }
             } catch (error) {
               deps.logger.error(
@@ -729,6 +827,7 @@ export function createAuth(deps: AuthDeps) {
         await markEmailVerified(deps.db, account.id)
         await forgetTrustedBrowsers(deps.db, { userId: account.id })
         await cancelEmailChange(deps.db, { userId: account.id })
+        await clearThrottle(deps.db, [codeKeysFor(account.id, undefined).code])
         await record([
           {
             userId: account.id,
@@ -791,7 +890,8 @@ export function createAuth(deps: AuthDeps) {
         backupCodeOptions: { amount: 10, storeBackupCodes: 'encrypted' },
         trustDeviceMaxAge: trustedBrowserDays * 24 * 60 * 60,
         twoFactorCookieMaxAge: codeStepSeconds,
-        accountLockout: { maxFailedAttempts: 10, durationSeconds: 15 * 60 },
+        // Our own two counts replace the plugin's per account lock (AC-3, `countCode`).
+        accountLockout: { enabled: false },
       }),
       // After `twoFactor()`, whose answer it reads (a test pins the order).
       signInSteps,

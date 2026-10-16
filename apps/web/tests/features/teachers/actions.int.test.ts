@@ -180,6 +180,7 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
       health: false,
       teaching: false,
       competences: false,
+      authorisations: false,
     })
     const teaching = await runSchoolAction(deps(teacherUser), {
       action: 'teacher.editCard',

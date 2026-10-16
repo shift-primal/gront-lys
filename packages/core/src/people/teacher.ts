@@ -65,7 +65,7 @@ const optionalText = (max: number) =>
 const version = z.int().min(1)
 
 // A real calendar day from 1950 on: Date rolls 2026-02-31 over to March, so it must round trip.
-const day = z
+export const cardDaySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => {
@@ -77,6 +77,7 @@ const day = z
   })
   .refine((value) => value >= earliestCardDay)
 
+const day = cardDaySchema
 const optionalDay = day.optional().or(z.literal('').transform(() => undefined))
 
 // "Kontakt" (AC-6). `mobile` is always sent, and empty clears it; `canEditContact` only by the
@@ -316,6 +317,8 @@ export type CardSection =
   | 'health'
   | 'teaching'
   | 'competences'
+  // "Klassegodkjenninger" (spec 0015, AC-1): the leader only.
+  | 'authorisations'
 
 export type CardEditable = Readonly<Record<CardSection, boolean>>
 
@@ -325,6 +328,7 @@ const nothingEditable: CardEditable = {
   health: false,
   teaching: false,
   competences: false,
+  authorisations: false,
 }
 
 // Who may press "Endre" on which section (AC-4 to AC-11). A closed school or a deactivated
@@ -344,6 +348,7 @@ export function editableSections(
       health: true,
       teaching: true,
       competences: true,
+      authorisations: true,
     }
   }
   const self =

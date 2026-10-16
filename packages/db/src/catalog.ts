@@ -59,6 +59,7 @@ export const platformLogTables: readonly string[] = ['platform_event']
 // Tables whose `<table>_append_only` trigger must exist: it binds every role, the owner included.
 export const appendOnlyTriggerTables: readonly string[] = [
   'case_event',
+  'class_authorisation_check',
   'member_event',
   'platform_event',
   'school_event',
@@ -66,9 +67,11 @@ export const appendOnlyTriggerTables: readonly string[] = [
 
 // School tables the app role may delete from. Everything else is kept for the record.
 // `member_invite`: accepting a link deletes it (spec 0008). The teacher card tables: the leader
-// removes a health date or a competence typed by mistake (spec 0013); policies keep it leader only.
+// removes a health date or a competence typed by mistake (spec 0013), and a class authorisation
+// still waiting for its first check (spec 0015); policies keep it leader only.
 export const tablesAppMayDelete: readonly string[] = [
   'case_person',
+  'class_authorisation',
   'member_invite',
   'teacher_competence',
   'teacher_health',

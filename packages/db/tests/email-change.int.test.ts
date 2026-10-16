@@ -223,6 +223,37 @@ describe.skipIf(!testEnv)('email change (spec 0014, AC-10)', () => {
     expect(await open(second.token)).toMatchObject({ ok: true })
   })
 
+  it('changes the email once when the same link opens twice at the same moment', async () => {
+    const person = await account(false)
+    const target = newAddress()
+    const { token } = await request(person.id, target)
+    const opened = await Promise.all([open(token), open(token)])
+    expect(opened).toContainEqual({ ok: true, value: { next: 'changed' } })
+    expect(opened).toContainEqual({ ok: false, error: 'invalid_link' })
+    expect((await userRow(person.id))?.email).toBe(target)
+    expect(
+      (await kinds(person.id)).filter((k) => k === 'email_changed'),
+    ).toHaveLength(1)
+  })
+
+  it('gives one address to one account when two take it at the same moment', async () => {
+    const [one, two] = await Promise.all([account(false), account(false)])
+    const target = newAddress()
+    const links = await Promise.all([
+      request(one.id, target),
+      request(two.id, target),
+    ])
+    const opened = await Promise.all(links.map((l) => open(l.token)))
+    expect(opened).toContainEqual({ ok: true, value: { next: 'changed' } })
+    expect(opened).toContainEqual({ ok: false, error: 'email_taken' })
+    const emails = [
+      (await userRow(one.id))?.email,
+      (await userRow(two.id))?.email,
+    ]
+    expect(emails.filter((e) => e === target)).toHaveLength(1)
+    expect(emails).toContain(emails[0] === target ? two.email : one.email)
+  })
+
   it('stops a link after its hour, and "Avbryt" stops it at once', async () => {
     const person = await account(false)
     const hourAgo = new Date(Date.now() - 61 * 60 * 1000)

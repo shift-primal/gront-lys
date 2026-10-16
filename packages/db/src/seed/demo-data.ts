@@ -1,0 +1,535 @@
+import type { Severity } from '@gront-lys/core/cases'
+import type { CompetenceKind, EmploymentStatus } from '@gront-lys/core/people'
+import type {
+  MemberRole,
+  MemberStatus,
+  SchoolStatus,
+} from '@gront-lys/core/tenancy'
+
+// The demo the seed fills in (spec 0017): plain values, every person made up, every address
+// `@example.no`. Dates are days or months counted from the day the seed first runs. The first
+// four schools and Ola, Kari, Nils and Per are spec 0012's edge cases; keep their story as is.
+
+export type DemoAddress = {
+  readonly street: string
+  readonly postcode: string
+  readonly city: string
+}
+
+export type DemoSchool = {
+  readonly slug: string
+  readonly name: string
+  readonly orgNumber: string
+  readonly status: SchoolStatus
+  readonly info?: {
+    readonly legalName: string
+    readonly approvalReference: string
+    readonly visit: DemoAddress
+    readonly postal: DemoAddress
+    readonly contactName: string
+    readonly contactPhone: string
+    readonly contactEmail: string
+  }
+}
+
+export type DemoAccount = {
+  readonly email: string
+  readonly name: string
+  readonly systemAdmin?: boolean
+}
+
+export type DemoMember = {
+  readonly school: string
+  // No email: a person without login, found by school and name.
+  readonly email?: string
+  readonly givenName: string
+  readonly familyName: string
+  readonly role: MemberRole
+  readonly status: MemberStatus
+  // The email of the member in the same school who sent the invite.
+  readonly invitedBy?: string
+}
+
+export type DemoClass = {
+  readonly school: string
+  readonly classCode: string
+  readonly offeredFromDays: number
+  readonly teaConfirmedDays?: number
+}
+
+export type DemoCompetence = {
+  readonly kind: CompetenceKind
+  readonly description?: string
+  readonly issuer?: string
+  readonly validFromDays: number
+  readonly validToDays?: number
+}
+
+export type DemoCard = {
+  readonly school: string
+  // Email, or "Given Family" for a person without login.
+  readonly person: string
+  readonly mobile?: string
+  readonly employmentStatus: EmploymentStatus
+  readonly employedFromDays: number
+  readonly teachesTgk?: boolean
+  readonly teachesTim?: boolean
+  readonly teachesFirstAid?: boolean
+  // Months from today the health certificate is valid to; negative has ended.
+  readonly healthMonths?: number
+  readonly competences: readonly DemoCompetence[]
+}
+
+export type DemoCase = {
+  // Turned into the case's fixed id, so a second run finds it.
+  readonly key: string
+  readonly school: string
+  readonly reporter: string
+  readonly title: string
+  readonly text: string
+  readonly severity?: Severity
+  readonly classCode?: string
+  readonly dueDays?: number
+  readonly finalStep: 'reported' | 'handling' | 'closed'
+  // Written by the faglig leder with the move.
+  readonly note?: string
+}
+
+const year = 365
+
+export const demoSchools: readonly DemoSchool[] = [
+  {
+    slug: 'trafikkskole-nord',
+    name: 'Trafikkskole Nord',
+    orgNumber: '910000004',
+    status: 'active',
+    info: {
+      legalName: 'Trafikkskole Nord AS',
+      approvalReference: 'SVV 2019/104512',
+      visit: { street: 'Storgata 41', postcode: '9008', city: 'Tromsø' },
+      postal: { street: 'Postboks 512', postcode: '9255', city: 'Tromsø' },
+      contactName: 'Line Strand',
+      contactPhone: '+4777000101',
+      contactEmail: 'post.nord@example.no',
+    },
+  },
+  {
+    slug: 'trafikkskole-sor',
+    name: 'Trafikkskole Sør',
+    orgNumber: '910000020',
+    status: 'active',
+    info: {
+      legalName: 'Trafikkskole Sør AS',
+      approvalReference: 'SVV 2016/88310',
+      visit: {
+        street: 'Markens gate 18',
+        postcode: '4611',
+        city: 'Kristiansand',
+      },
+      postal: {
+        street: 'Markens gate 18',
+        postcode: '4611',
+        city: 'Kristiansand',
+      },
+      contactName: 'Ola Nordmann',
+      contactPhone: '+4738000202',
+      contactEmail: 'post.sor@example.no',
+    },
+  },
+  {
+    slug: 'trafikkskole-vest',
+    name: 'Trafikkskole Vest',
+    orgNumber: '910000012',
+    status: 'suspended',
+  },
+  {
+    slug: 'trafikkskole-ost',
+    name: 'Trafikkskole Øst',
+    orgNumber: '910000039',
+    status: 'closed',
+  },
+  {
+    slug: 'trafikkskole-midt',
+    name: 'Trafikkskole Midt',
+    orgNumber: '910000047',
+    status: 'active',
+    info: {
+      legalName: 'Midt Trafikkopplæring AS',
+      approvalReference: 'SVV 2021/30077',
+      visit: {
+        street: 'Kongens gate 7',
+        postcode: '7011',
+        city: 'Trondheim',
+      },
+      postal: {
+        street: 'Postboks 77 Sentrum',
+        postcode: '7401',
+        city: 'Trondheim',
+      },
+      contactName: 'Erik Lunde',
+      contactPhone: '+4773000303',
+      contactEmail: 'post.midt@example.no',
+    },
+  },
+  // No faglig leder yet, so the admin can show the leader invite live.
+  {
+    slug: 'trafikkskole-fjord',
+    name: 'Trafikkskole Fjord',
+    orgNumber: '910000055',
+    status: 'active',
+  },
+]
+
+export const demoAccounts: readonly DemoAccount[] = [
+  { email: 'admin@example.no', name: 'Ingrid Solberg', systemAdmin: true },
+  { email: 'drift@example.no', name: 'Henrik Dahl', systemAdmin: true },
+  { email: 'ola@example.no', name: 'Ola Nordmann' },
+  { email: 'kari@example.no', name: 'Kari Nordmann' },
+  { email: 'nils@example.no', name: 'Nils Berg' },
+  { email: 'silje@example.no', name: 'Silje Hauge' },
+  { email: 'anders@example.no', name: 'Anders Lie' },
+  { email: 'maria@example.no', name: 'Maria Bakke' },
+  { email: 'line@example.no', name: 'Line Strand' },
+  { email: 'emma@example.no', name: 'Emma Johansen' },
+  { email: 'erik@example.no', name: 'Erik Lunde' },
+  { email: 'ida@example.no', name: 'Ida Larsen' },
+]
+
+// In order: an inviter comes before the members it invited.
+export const demoMembers: readonly DemoMember[] = [
+  // Spec 0012's edge cases.
+  m('trafikkskole-nord', 'ola@example.no', 'Ola Nordmann', 'teacher'),
+  m('trafikkskole-sor', 'ola@example.no', 'Ola Nordmann', 'faglig_leder'),
+  {
+    ...m('trafikkskole-sor', 'nils@example.no', 'Nils Berg', 'faglig_leder'),
+    status: 'invited',
+    invitedBy: 'ola@example.no',
+  },
+  m('trafikkskole-vest', 'ola@example.no', 'Ola Nordmann', 'teacher'),
+  m('trafikkskole-nord', undefined, 'Per Hansen', 'teacher'),
+  {
+    ...m('trafikkskole-nord', 'kari@example.no', 'Kari Nordmann', 'office'),
+    status: 'deactivated',
+  },
+  m('trafikkskole-ost', 'kari@example.no', 'Kari Nordmann', 'faglig_leder'),
+  // The demo.
+  m('trafikkskole-nord', 'silje@example.no', 'Silje Hauge', 'faglig_leder'),
+  m('trafikkskole-nord', 'anders@example.no', 'Anders Lie', 'teacher'),
+  m('trafikkskole-nord', 'maria@example.no', 'Maria Bakke', 'teacher'),
+  m('trafikkskole-nord', 'line@example.no', 'Line Strand', 'office'),
+  m('trafikkskole-sor', 'emma@example.no', 'Emma Johansen', 'teacher'),
+  m('trafikkskole-sor', undefined, 'Tor Eriksen', 'teacher'),
+  m('trafikkskole-midt', 'erik@example.no', 'Erik Lunde', 'faglig_leder'),
+  m('trafikkskole-midt', 'ida@example.no', 'Ida Larsen', 'teacher'),
+  m('trafikkskole-midt', undefined, 'Sander Berg', 'teacher'),
+]
+
+function m(
+  school: string,
+  email: string | undefined,
+  name: string,
+  role: MemberRole,
+): DemoMember {
+  const [givenName = '', familyName = ''] = name.split(' ')
+  return {
+    school,
+    email,
+    givenName,
+    familyName,
+    role,
+    status: email ? 'active' : 'no_login',
+  }
+}
+
+export const demoClasses: readonly DemoClass[] = [
+  c('trafikkskole-nord', 'B', -6 * year, -6 * year + 14),
+  c('trafikkskole-nord', 'B78', -4 * year, -4 * year + 10),
+  c('trafikkskole-nord', 'BE', -3 * year, -3 * year + 21),
+  c('trafikkskole-nord', 'A', -2 * year, -2 * year + 30),
+  // Not yet seen in TEA, so the page shows "Ikke bekreftet i TEA".
+  c('trafikkskole-nord', 'C1', -20),
+  c('trafikkskole-sor', 'B', -9 * year, -9 * year + 7),
+  c('trafikkskole-sor', 'B96', -5 * year, -5 * year + 12),
+  c('trafikkskole-sor', 'A2', -1 * year, -1 * year + 9),
+  c('trafikkskole-midt', 'B', -4 * year, -4 * year + 5),
+  c('trafikkskole-midt', 'BE', -2 * year, -2 * year + 18),
+  c('trafikkskole-midt', 'C', -1 * year, -1 * year + 25),
+]
+
+function c(
+  school: string,
+  classCode: string,
+  offeredFromDays: number,
+  teaConfirmedDays?: number,
+): DemoClass {
+  return { school, classCode, offeredFromDays, teaConfirmedDays }
+}
+
+// Teaching first aid needs this, or the card warns "mangler godkjenning".
+const firstAidInstructor: DemoCompetence = {
+  kind: 'first_aid_instructor',
+  description: 'Instruktør i førstehjelp',
+  issuer: 'Norsk Folkehjelp',
+  validFromDays: -2 * year,
+  validToDays: 2 * year,
+}
+
+const teacherTraining = (years: number): DemoCompetence => ({
+  kind: 'teacher_training',
+  description: 'Trafikklærerutdanning',
+  issuer: 'Nord universitet',
+  validFromDays: -years * year,
+})
+
+export const demoCards: readonly DemoCard[] = [
+  {
+    school: 'trafikkskole-nord',
+    person: 'silje@example.no',
+    mobile: '+4791000001',
+    employmentStatus: 'active',
+    employedFromDays: -8 * year,
+    teachesTgk: true,
+    teachesFirstAid: true,
+    healthMonths: 30,
+    competences: [
+      firstAidInstructor,
+      teacherTraining(12),
+      {
+        kind: 'faglig_leder_training',
+        description: 'Kurs for faglig leder',
+        issuer: 'Statens vegvesen',
+        validFromDays: -7 * year,
+      },
+    ],
+  },
+  {
+    school: 'trafikkskole-nord',
+    person: 'ola@example.no',
+    mobile: '+4791000002',
+    employmentStatus: 'active',
+    employedFromDays: -5 * year,
+    teachesTim: true,
+    teachesFirstAid: true,
+    healthMonths: 40,
+    competences: [firstAidInstructor, teacherTraining(6)],
+  },
+  // The health certificate ends within six months: the card warns.
+  {
+    school: 'trafikkskole-nord',
+    person: 'anders@example.no',
+    mobile: '+4791000003',
+    employmentStatus: 'active',
+    employedFromDays: -3 * year,
+    teachesTgk: true,
+    teachesFirstAid: true,
+    healthMonths: 3,
+    competences: [
+      firstAidInstructor,
+      teacherTraining(4),
+      {
+        kind: 'class_extension',
+        description: 'Utvidelse til klasse A',
+        issuer: 'Nord universitet',
+        validFromDays: -2 * year,
+      },
+    ],
+  },
+  // A substitute whose health certificate has ended and who has no first aid.
+  {
+    school: 'trafikkskole-nord',
+    person: 'maria@example.no',
+    mobile: '+4791000004',
+    employmentStatus: 'substitute',
+    employedFromDays: -1 * year,
+    healthMonths: -1,
+    competences: [teacherTraining(2)],
+  },
+  // Teaches first aid without the instructor competence: the card warns.
+  {
+    school: 'trafikkskole-nord',
+    person: 'Per Hansen',
+    employmentStatus: 'active',
+    employedFromDays: -10 * year,
+    teachesFirstAid: true,
+    healthMonths: 18,
+    competences: [
+      teacherTraining(15),
+      {
+        kind: 'load_securing',
+        description: 'Lastsikring for klasse C og CE',
+        issuer: 'Statens vegvesen',
+        validFromDays: -4 * year,
+        validToDays: 1 * year,
+      },
+    ],
+  },
+  {
+    school: 'trafikkskole-sor',
+    person: 'ola@example.no',
+    mobile: '+4791000002',
+    employmentStatus: 'active',
+    employedFromDays: -9 * year,
+    teachesTgk: true,
+    teachesFirstAid: true,
+    healthMonths: 40,
+    competences: [firstAidInstructor, teacherTraining(6)],
+  },
+  {
+    school: 'trafikkskole-sor',
+    person: 'emma@example.no',
+    mobile: '+4791000005',
+    employmentStatus: 'active',
+    employedFromDays: -2 * year,
+    teachesTim: true,
+    teachesFirstAid: true,
+    healthMonths: 24,
+    competences: [
+      firstAidInstructor,
+      teacherTraining(3),
+      {
+        kind: 'be_b96',
+        description: 'Opplæring for BE og B96',
+        issuer: 'Trafikkskolenes Landsforbund',
+        validFromDays: -1 * year,
+      },
+    ],
+  },
+  {
+    school: 'trafikkskole-sor',
+    person: 'Tor Eriksen',
+    employmentStatus: 'active',
+    employedFromDays: -6 * year,
+    healthMonths: 12,
+    competences: [teacherTraining(7)],
+  },
+  {
+    school: 'trafikkskole-midt',
+    person: 'erik@example.no',
+    mobile: '+4791000006',
+    employmentStatus: 'active',
+    employedFromDays: -4 * year,
+    teachesTgk: true,
+    teachesFirstAid: true,
+    healthMonths: 28,
+    competences: [
+      firstAidInstructor,
+      teacherTraining(10),
+      {
+        kind: 'faglig_leder_training',
+        description: 'Kurs for faglig leder',
+        issuer: 'Statens vegvesen',
+        validFromDays: -4 * year,
+      },
+    ],
+  },
+  {
+    school: 'trafikkskole-midt',
+    person: 'ida@example.no',
+    mobile: '+4791000007',
+    employmentStatus: 'active',
+    employedFromDays: -1 * year,
+    teachesFirstAid: true,
+    healthMonths: 20,
+    competences: [firstAidInstructor, teacherTraining(1)],
+  },
+  {
+    school: 'trafikkskole-midt',
+    person: 'Sander Berg',
+    employmentStatus: 'substitute',
+    employedFromDays: -200,
+    healthMonths: 9,
+    competences: [teacherTraining(5)],
+  },
+]
+
+// Nord fills every inbox group; Sør and Midt get one open case each.
+export const demoCases: readonly DemoCase[] = [
+  {
+    key: 'nord-rodt-lys',
+    school: 'trafikkskole-nord',
+    reporter: 'anders@example.no',
+    title: 'Elev kjørte mot rødt lys i Storgata',
+    text: 'Under kjøretime i Storgata kjørte eleven over stopplinjen på rødt lys. Jeg bremset med dobbeltpedalen. Ingen skader. Vi tok en prat etterpå og la inn mer kryssøving neste time.',
+    severity: 'high',
+    classCode: 'B',
+    dueDays: 3,
+    finalStep: 'reported',
+  },
+  {
+    key: 'nord-sjekkliste-bane',
+    school: 'trafikkskole-nord',
+    reporter: 'ola@example.no',
+    title: 'Sjekklisten før sikkerhetskurs på bane manglet',
+    text: 'Sjekklisten for bil og utstyr før sikkerhetskurs på bane var ikke fylt ut. Kurset ble gjennomført, men vi må sikre at listen brukes hver gang.',
+    severity: 'medium',
+    classCode: 'B',
+    dueDays: -5,
+    finalStep: 'handling',
+    note: 'Ny sjekkliste er laget. Tar den opp på neste lærermøte.',
+  },
+  {
+    key: 'nord-dobbeltpedal',
+    school: 'trafikkskole-nord',
+    reporter: 'maria@example.no',
+    title: 'Slakk bremsepedal på dobbeltpedal i bil 3',
+    text: 'Dobbeltpedalen på passasjersiden i bil 3 føles slakk og tar sent. Bilen er satt bort til den er sjekket.',
+    severity: 'critical',
+    dueDays: 20,
+    finalStep: 'handling',
+    note: 'Bilen er bestilt inn på verksted.',
+  },
+  {
+    key: 'nord-tea-registrering',
+    school: 'trafikkskole-nord',
+    reporter: 'line@example.no',
+    title: 'Gjennomført obligatorisk kurs ble ikke registrert i TEA i tide',
+    text: 'Et gjennomført trinn 2 kurs ble registrert i TEA etter fem dager i stedet for innen fire. Registreringen er nå på plass.',
+    severity: 'low',
+    finalStep: 'closed',
+    note: 'Rutinen for registrering er gjennomgått med kontoret.',
+  },
+  {
+    key: 'nord-timeplan-tgk',
+    school: 'trafikkskole-nord',
+    reporter: 'silje@example.no',
+    title: 'Dobbeltbooket klasserom til trafikalt grunnkurs',
+    text: 'To grupper på trafikalt grunnkurs var satt opp i samme rom samme kveld. Den ene gruppen ble flyttet.',
+    finalStep: 'reported',
+  },
+  {
+    key: 'sor-mc-utstyr',
+    school: 'trafikkskole-sor',
+    reporter: 'emma@example.no',
+    title: 'Elev møtte uten godkjent MC hjelm',
+    text: 'Eleven møtte til kjøretime på klasse A2 med en hjelm uten godkjenningsmerke. Timen ble flyttet til eleven hadde godkjent utstyr.',
+    severity: 'medium',
+    classCode: 'A2',
+    dueDays: 10,
+    finalStep: 'reported',
+  },
+  {
+    key: 'midt-glatt-ovingsbane',
+    school: 'trafikkskole-midt',
+    reporter: 'ida@example.no',
+    title: 'Glatt underlag på øvingsplassen',
+    text: 'Øvingsplassen var islagt ved oppstart av morgentimene og var ikke strødd. Vi ventet med manøvrering til det var strødd.',
+    severity: 'medium',
+    dueDays: 7,
+    finalStep: 'handling',
+    note: 'Avtale om strøing før klokken sju er på plass.',
+  },
+]
+
+// The accounts spec 0014 AC-4 holds to two factor: system admins and active faglige ledere.
+export function needsTwoFactor(email: string): boolean {
+  const account = demoAccounts.find((a) => a.email === email)
+  return (
+    account?.systemAdmin === true ||
+    demoMembers.some(
+      (member) =>
+        member.email === email &&
+        member.role === 'faglig_leder' &&
+        member.status === 'active',
+    )
+  )
+}

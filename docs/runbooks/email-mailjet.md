@@ -93,7 +93,7 @@ What the app expects from Mailjet, checked against its docs while building (spec
 ## 6. Switch production to Mailjet
 
 1. One pull request changes `.env.production`: `EMAIL_TRANSPORT=mailjet`, `EMAIL_FROM`, and `MAILJET_API_KEY`, `MAILJET_API_SECRET` and `MAILJET_WEBHOOK_SECRET` as `bitwarden("<id>")` with the ids from step 4. Merge it.
-2. Release it to production ([bootstrap runbook](bootstrap-environment.md), step 5): move the `production` branch to that commit and press Deploy in Railway.
+2. Release it to production ([bootstrap runbook](bootstrap-environment.md), step 5): run the Promote workflow for that commit.
 3. Check that both services came up. A missing or malformed value stops the service at boot with `Invalid environment:` in its Railway log, naming the key.
 4. Check that the events route is live and guarded. A request with no password must answer 401 (a 404 means the web app has no secret):
 
