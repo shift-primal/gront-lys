@@ -52,6 +52,20 @@ describe('throttleVerdict (spec 0006, AC-3)', () => {
     ).toEqual({ refused: true, retryAfterSeconds: 30 * 60, first: true })
   })
 
+  it('caps email change requests at 3 an hour per account (spec 0014, AC-10)', () => {
+    expect(throttleWindowsMs.email_change).toBe(60 * minute)
+    expect(
+      throttleVerdict('email_change', { count: 3, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'email_change',
+        { count: 4, windowStart: start },
+        start + 15 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 45 * 60, first: true })
+  })
+
   it("caps a school's invite emails at 50 a day (spec 0010, AC-16)", () => {
     expect(throttleWindowsMs.member_invite).toBe(24 * 60 * minute)
     expect(
