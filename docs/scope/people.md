@@ -36,13 +36,13 @@ Record and confirm each teacher's class authorisations (F-032): what was shown, 
 **Done when:** a faglig leder can confirm an authorisation in a small focused dialog; it turns historical when its date passes; assigning a deputy area asks for step up and refuses a second holder for the same area.
 spec [0015](../specs/0015-class-authorisations-deputy-areas/index.md). Build after #12 (one migration in flight at a time). Code in `packages/core/src/people/authorisation.ts` and `deputy.ts`, `packages/db/src/authorisations.ts`, `apps/web/src/features/teachers/`.
 - [x] Design it (spec): `/architect class authorisations and deputy areas`
-- [ ] Build it: `/develop class authorisations and deputy areas`
+- [x] Build it: `/develop class authorisations and deputy areas`
   - [x] Thin thread: core rules, the migration (two tables, the append only check log, the deputy column, leader only policies), "Klassegodkjenninger" with add and confirm end to end (AC-1 to AC-4, AC-6, AC-13 to AC-15, AC-17)
   - [x] History, end and remove, "Vis kontroller" (AC-5, AC-7, AC-13, AC-14)
   - [x] Deputy areas: eligibility, assign and end with step up, takeover, the role following the areas, the people page changes (AC-8 to AC-11, AC-13 to AC-15)
   - [x] Teacher list "Klasser" and "Klasse" filter, then prove it: Playwright and axe (AC-1, AC-12, AC-16)
-- [ ] Verify it: `/check verify class authorisations and deputy areas`
-- [ ] Test it: `/test class authorisations and deputy areas`
+- [x] Verify it: `/check verify class authorisations and deputy areas`
+- [x] Test it: `/test class authorisations and deputy areas`
 
 ### 18. Compliance readiness board · needs a decision · GA
 One computation of whether the school is lawfully set up (F-088), covering the school check (F-007) and class coverage (F-071): offered classes, faglig leder and deputy cover, confirmed authorisations, TEA confirmation, recertifications, health certificates, first aid, routines, and unreported changes. A grid of classes and people in green, yellow, or red, where every red cell links to the exact fix. A summary sits on top of the inbox.
