@@ -71,7 +71,7 @@ Chosen by /audit; `/develop tooling` installs exactly this.
 - integration: on
 - branch prefix: feat/
 - commit: per-milestone
-- pull requests: open as a draft and keep it a draft until lint, typecheck and the tests pass locally (`pnpm test`, plus `pnpm e2e` for UI changes), then mark it ready for review. CI minutes are billed, so batch fixes into one push while ready instead of pushing each one.
+- pull requests: CI minutes are billed, so keep PRs few and whole, still one per milestone. Open it as a draft and keep it a draft while working; fold the milestone's docs, review fixes and its `/sync` into the same PR instead of separate ones. Mark it ready for review exactly once, when it is done and lint, typecheck and the tests pass locally (`pnpm test`, plus `pnpm e2e` for UI changes). After that, batch any fixes into one push.
 
 ## Agent skills
 

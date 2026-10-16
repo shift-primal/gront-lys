@@ -33,7 +33,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 9 | [Transactional email](access.md) | Slice 2 | done |
 | 10 | [School provisioning](access.md) | Slice 2 | done |
 | 11 | [Teacher and office accounts](access.md) | Slice 2 | done |
-| 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | in-progress |
+| 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | done |
 | 13 | [Audit log](access.md) | Slice 2 | in-progress |
 | 14 | [One login across schools](access.md) | Slice 2 | done |
 | 15 | [School information and teaching offer](people.md) | Slice 3 | done |
@@ -73,11 +73,11 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 49 | [Secrets from Bitwarden Secrets Manager](foundations.md) | Foundation | done |
 | 50 | [Local development and Railway environments](foundations.md) | Foundation | in-progress |
 | 51 | [Faglig leder handover and leaving](people.md) | Next | planned |
-| 52 | [Demo data for development and staging](foundations.md) | Foundation | in-progress |
+| 52 | [Demo data for development and staging](foundations.md) | Foundation | done |
 
 ## Epics
 
-- [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets, demo data. 7 done.
+- [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets, demo data. 8 done.
 - [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 4 done, 4 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup, handover. 2 in progress, 6 planned.
