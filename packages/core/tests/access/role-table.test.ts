@@ -287,6 +287,74 @@ describe('the role table (AC-17)', () => {
     expect(allowed(office, category, reported)).toBe(false)
   })
 
+  it('Write and read a deviation’s statements, parties, assessment and conclusion: leader, deputy in own area, owner; never the reporter or the affected teacher (spec 0018, AC-15)', () => {
+    const onCase = target('deviation', {
+      people: [person('office', 'reporter'), person('teacher', 'affected')],
+    })
+    const ownedByTeacher = target('deviation', {
+      ownerMemberId: ids.teacher,
+      area: 'tractor',
+    })
+    for (const section of ['parties', 'assessment', 'conclusion'] as const) {
+      const save = { key: 'saveSection', section } as const
+      expect(allowed(fl, save, onCase), section).toBe(true)
+      expect(allowed(deputy, save, onCase), section).toBe(true)
+      expect(allowed(teacher, save, ownedByTeacher), section).toBe(true)
+      expect(
+        allowed(deputy, save, target('deviation', { area: 'tractor' })),
+        section,
+      ).toBe(false)
+      expect(allowed(teacher, save, onCase), section).toBe(false)
+      expect(allowed(office, save, onCase), section).toBe(false)
+      expect(reads(fl, onCase, section), section).toBe(true)
+      expect(reads(teacher, ownedByTeacher, section), section).toBe(true)
+      expect(reads(teacher, onCase, section), section).toBe(false)
+      expect(reads(office, onCase, section), section).toBe(false)
+    }
+    const add = { key: 'addEntry', section: 'statements' } as const
+    expect(allowed(fl, add, onCase)).toBe(true)
+    expect(allowed(teacher, add, ownedByTeacher)).toBe(true)
+    expect(allowed(teacher, add, onCase)).toBe(false)
+    expect(allowed(office, add, onCase)).toBe(false)
+    // The affected teacher reads only what is shared with them, never the whole section.
+    expect(reads(teacher, onCase, 'statements')).toBe(false)
+    expect(reads(teacher, onCase, 'description')).toBe(false)
+    expect(reads(office, onCase, 'description')).toBe(true)
+  })
+
+  it('Share a deviation’s facts and statements: leaders only, not the owner (spec 0018, AC-7)', () => {
+    const ownedByTeacher = target('deviation', { ownerMemberId: ids.teacher })
+    for (const section of ['facts', 'statements'] as const) {
+      const share = { key: 'shareEntry', section } as const
+      expect(allowed(fl, share, ownedByTeacher), section).toBe(true)
+      expect(allowed(deputy, share, ownedByTeacher), section).toBe(true)
+      expect(allowed(teacher, share, ownedByTeacher), section).toBe(false)
+      expect(allowed(office, share, ownedByTeacher), section).toBe(false)
+    }
+  })
+
+  it('Add or remove the affected teacher: leaders and the owner (spec 0018, AC-5)', () => {
+    const onCase = target('deviation', {
+      people: [person('teacher', 'reporter'), person('office', 'affected')],
+    })
+    const ownedByTeacher = target('deviation', {
+      ownerMemberId: ids.teacher,
+      area: 'tractor',
+    })
+    for (const key of ['addPerson', 'removePerson'] as const) {
+      expect(allowed(fl, { key }, onCase), key).toBe(true)
+      expect(allowed(deputy, { key }, onCase), key).toBe(true)
+      expect(allowed(teacher, { key }, ownedByTeacher), key).toBe(true)
+      // Reporting or being affected is not enough.
+      expect(allowed(teacher, { key }, onCase), key).toBe(false)
+      expect(allowed(office, { key }, onCase), key).toBe(false)
+      expect(
+        allowed(deputy, { key }, target('deviation', { area: 'tractor' })),
+        key,
+      ).toBe(false)
+    }
+  })
+
   it('Create every meeting type: leader and deputy yes, teacher no, office only non sensitive', () => {
     expect(creates(fl, 'meeting')).toBe(true)
     expect(creates(deputy, 'meeting')).toBe(true)

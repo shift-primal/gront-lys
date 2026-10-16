@@ -1,4 +1,11 @@
-import type { DeviationFoundBy, Severity } from '@gront-lys/core/cases'
+import type {
+  CasePersonRole,
+  DeviationFinding,
+  DeviationFoundBy,
+  DeviationOutcome,
+  DeviationPartyRole,
+  Severity,
+} from '@gront-lys/core/cases'
 import { osloWhen } from '@gront-lys/core/oslo'
 import { m } from '@gront-lys/i18n/messages'
 
@@ -19,6 +26,64 @@ export const stepLabels: Readonly<Record<string, () => string>> = {
 export const sectionLabels: Readonly<Record<string, () => string>> = {
   'deviation.description': () => m.case_section_deviation_description(),
   'deviation.facts': () => m.case_section_deviation_facts(),
+  'deviation.statements': () => m.case_section_deviation_statements(),
+  'deviation.parties': () => m.case_section_deviation_parties(),
+  'deviation.assessment': () => m.case_section_deviation_assessment(),
+  'deviation.conclusion': () => m.case_section_deviation_conclusion(),
+}
+
+// Who a party is, and who gave a statement (spec 0018, AC-7, AC-8).
+export const partyRoleLabels: Readonly<
+  Record<DeviationPartyRole, () => string>
+> = {
+  affected_teacher: () => m.deviation_party_affected_teacher(),
+  other_teacher: () => m.deviation_party_other_teacher(),
+  student: () => m.deviation_party_student(),
+  office: () => m.deviation_party_office(),
+  other: () => m.deviation_party_other(),
+}
+
+// What the leader found (AC-9) and how the case ended (AC-10).
+export const findingLabels: Readonly<Record<DeviationFinding, () => string>> = {
+  deviation: () => m.deviation_finding_deviation(),
+  guidance_need: () => m.deviation_finding_guidance_need(),
+  complaint: () => m.deviation_finding_complaint(),
+  misunderstanding: () => m.deviation_finding_misunderstanding(),
+  other: () => m.deviation_finding_other(),
+}
+
+export const outcomeLabels: Readonly<Record<DeviationOutcome, () => string>> = {
+  confirmed: () => m.deviation_outcome_confirmed(),
+  partly_confirmed: () => m.deviation_outcome_partly_confirmed(),
+  not_confirmed: () => m.deviation_outcome_not_confirmed(),
+  reclassified: () => m.deviation_outcome_reclassified(),
+}
+
+// A person's place on a case in "Personer" (spec 0018, AC-5).
+export function personRoleLabel(role: CasePersonRole): string {
+  switch (role) {
+    case 'reporter':
+      return m.case_person_role_reporter()
+    case 'affected':
+      return m.case_person_role_affected()
+    default:
+      return m.case_person_role_other()
+  }
+}
+
+// The words of a timeline line for an entries section: "La til et faktum" (spec 0018, AC-7).
+export const entryAddedLabels: Readonly<Record<string, () => string>> = {
+  'deviation.facts': () => m.case_event_entry_added_facts(),
+  'deviation.statements': () => m.case_event_entry_added_statements(),
+}
+
+// The words of a timeline line for a saved document section. The description keeps its words
+// from spec 0007.
+export const sectionSavedLabels: Readonly<Record<string, () => string>> = {
+  'deviation.description': () => m.case_event_section_saved(),
+  'deviation.parties': () => m.case_event_section_saved_parties(),
+  'deviation.assessment': () => m.case_event_section_saved_assessment(),
+  'deviation.conclusion': () => m.case_event_section_saved_conclusion(),
 }
 
 // Keyed `<type>.<category>` (spec 0018, AC-2).

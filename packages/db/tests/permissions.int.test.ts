@@ -286,7 +286,14 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
     expect(affected.sections).toEqual([])
     expect(affected.allowed).toEqual({
       case: [],
-      sections: { description: [], facts: [] },
+      sections: {
+        description: [],
+        facts: [],
+        statements: [],
+        parties: [],
+        assessment: [],
+        conclusion: [],
+      },
     })
 
     const reporter = await view('reporter', caseId)
@@ -748,7 +755,14 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
     )
     expect(r.ok && r.value.ok && r.value.value.allowed).toEqual({
       case: [],
-      sections: { description: [], facts: [] },
+      sections: {
+        description: [],
+        facts: [],
+        statements: [],
+        parties: [],
+        assessment: [],
+        conclusion: [],
+      },
     })
     // Every write answers read_only before any query that would lock (review finding).
     const eventId = await newestEventId(caseId)

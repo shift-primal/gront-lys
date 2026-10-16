@@ -33,6 +33,10 @@ export type CaseView = {
   readonly case: CaseRow
   readonly area: DeputyArea | undefined
   readonly sections: readonly CaseSection[]
+  // Every section key of the type the actor reads, saved yet or not (spec 0018, AC-15).
+  readonly readsSections: readonly string[]
+  // The entries sections whose shared entries the actor reads as a `shareTo` person.
+  readonly sharedSections: readonly string[]
   readonly people: readonly CasePerson[]
   readonly events: readonly ViewEvent[]
   // What `can` allows right now, so the UI offers exactly what would succeed.
@@ -128,6 +132,10 @@ export function caseView(
     case: state.case,
     area: state.area,
     sections: state.sections.filter((s) => readsSection(s.key)),
+    readsSections: Object.keys(def.sections).filter(readsSection),
+    sharedSections: Object.keys(def.sections).filter(
+      (key) => !readsSection(key) && sharedToMe(key),
+    ),
     people: readsPeople
       ? state.people
       : state.people.filter((p) => p.memberId === me),

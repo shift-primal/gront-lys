@@ -88,6 +88,21 @@ export async function memberStatus(
   return row
 }
 
+// The status of each id that is a member of this school (RLS), for the members "Parter" names
+// (spec 0018, AC-8). Another school's member is missing, the same as no member.
+export async function memberStatuses(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<Readonly<Record<string, { status: MemberStatus }>>> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return {}
+  const rows = await tx
+    .select({ id: member.id, status: member.status })
+    .from(member)
+    .where(inArray(member.id, unique))
+  return Object.fromEntries(rows.map((r) => [r.id, { status: r.status }]))
+}
+
 export type ClassOption = { readonly code: string; readonly label: string }
 
 // The licence classes, in their own order.

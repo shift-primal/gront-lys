@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseContext, CaseState } from '../../src/cases/case.ts'
 import {
+  addAffectedPerson,
+  affectedSuggestion,
   deviationReport,
   moveWithNote,
+  partyMemberIds,
   saveDeviationDocument,
 } from '../../src/cases/flows.ts'
 
@@ -425,5 +428,247 @@ describe('saveDeviationDocument (spec 0018, AC-4)', () => {
       text: 'X',
       vehicle: 'Bil 3',
     })
+  })
+})
+
+describe('saveDeviationDocument for "Parter" (spec 0018, AC-8)', () => {
+  const colleague = '0199a1b2-0000-7000-8000-00000000000c'
+  const gone = '0199a1b2-0000-7000-8000-00000000000d'
+  const handling = state('handling', 'in_progress')
+  const content = {
+    parties: [
+      { role: 'other_teacher', memberId: colleague },
+      { role: 'affected_teacher', memberId: gone },
+      { role: 'student', label: 'E-4821' },
+    ],
+  }
+
+  it('saves parties whose members are active or deactivated, anonymised included', () => {
+    const result = saveDeviationDocument(
+      handling,
+      {
+        key: 'parties',
+        content,
+        partyMembers: {
+          [colleague]: { status: 'active' },
+          [gone]: { status: 'deactivated' },
+        },
+      },
+      ctx,
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.section).toEqual({
+      key: 'parties',
+      content,
+      expectedVersion: undefined,
+    })
+    // A party is never a person on the case.
+    expect(result.value.addPeople).toBeUndefined()
+  })
+
+  it('answers member_not_found for a member the edge did not find, or one only invited', () => {
+    expect(
+      saveDeviationDocument(
+        handling,
+        {
+          key: 'parties',
+          content,
+          partyMembers: { [colleague]: { status: 'active' } },
+        },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'member_not_found' })
+    expect(
+      saveDeviationDocument(
+        handling,
+        {
+          key: 'parties',
+          content,
+          partyMembers: {
+            [colleague]: { status: 'invited' },
+            [gone]: { status: 'deactivated' },
+          },
+        },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'member_not_found' })
+  })
+
+  it('answers invalid_content for a label on a member party or a member on a student', () => {
+    for (const party of [
+      { role: 'other_teacher', label: 'Kari' },
+      { role: 'student', memberId: colleague },
+    ]) {
+      expect(
+        saveDeviationDocument(
+          handling,
+          { key: 'parties', content: { parties: [party] }, partyMembers: {} },
+          ctx,
+        ),
+      ).toEqual({ ok: false, error: 'invalid_content' })
+    }
+  })
+
+  it('saves the assessment and the conclusion through the same path', () => {
+    expect(
+      saveDeviationDocument(
+        handling,
+        {
+          key: 'assessment',
+          content: {
+            text: 'Rutinen ble ikke fulgt',
+            finding: 'deviation',
+            immediateAction: true,
+          },
+        },
+        ctx,
+      ).ok,
+    ).toBe(true)
+    expect(
+      saveDeviationDocument(
+        handling,
+        { key: 'conclusion', content: { text: 'Ferdig', outcome: 'x' } },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'invalid_content' })
+    // An entries section never saves as a document.
+    expect(
+      saveDeviationDocument(
+        handling,
+        { key: 'statements', content: { text: 'x', givenBy: 'office' } },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'wrong_section_kind' })
+  })
+})
+
+describe('partyMemberIds', () => {
+  it('reads the member ids of any shape, and nothing from content that is no list', () => {
+    expect(
+      partyMemberIds({
+        parties: [
+          { role: 'office', memberId: 'a' },
+          { role: 'student', label: 'E-1' },
+          null,
+          { memberId: 3 },
+        ],
+      }),
+    ).toEqual(['a'])
+    expect(partyMemberIds(undefined)).toEqual([])
+    expect(partyMemberIds({ parties: 'x' })).toEqual([])
+  })
+})
+
+describe('addAffectedPerson (spec 0018, AC-5)', () => {
+  const colleague = '0199a1b2-0000-7000-8000-00000000000c'
+  const reported = state('reported', 'new')
+
+  it('adds an active teaching member as affected, with its event', () => {
+    const result = addAffectedPerson(
+      reported,
+      {
+        memberId: colleague,
+        member: { status: 'active', role: 'deputy_lead' },
+      },
+      ctx,
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.addPeople).toEqual([
+      { memberId: colleague, role: 'affected' },
+    ])
+    expect(result.value.events).toMatchObject([
+      {
+        kind: 'person_added',
+        body: { memberId: colleague, role: 'affected' },
+      },
+    ])
+  })
+
+  it('lets the reporter be affected too', () => {
+    const result = addAffectedPerson(
+      reported,
+      { memberId: teacher, member: { status: 'active', role: 'teacher' } },
+      ctx,
+    )
+    expect(result.ok && result.value.addPeople).toEqual([
+      { memberId: teacher, role: 'affected' },
+    ])
+  })
+
+  it('refuses a deactivated member, an office member and none, as member_not_found', () => {
+    for (const member of [
+      { status: 'deactivated', role: 'teacher' },
+      { status: 'active', role: 'office' },
+      undefined,
+    ] as const) {
+      expect(
+        addAffectedPerson(reported, { memberId: colleague, member }, ctx),
+      ).toEqual({ ok: false, error: 'member_not_found' })
+    }
+  })
+
+  it('writes nothing when the member is already affected', () => {
+    const already: CaseState = {
+      ...reported,
+      people: [...reported.people, { memberId: colleague, role: 'affected' }],
+    }
+    expect(
+      addAffectedPerson(
+        already,
+        { memberId: colleague, member: { status: 'active', role: 'teacher' } },
+        ctx,
+      ),
+    ).toEqual({ ok: true, value: { events: [] } })
+  })
+})
+
+describe('affectedSuggestion (spec 0018, AC-5)', () => {
+  const colleague = '0199a1b2-0000-7000-8000-00000000000c'
+  const description = { text: 'X', suggestedAffectedMemberId: colleague }
+
+  it('offers an active suggested member who is not yet affected', () => {
+    expect(
+      affectedSuggestion({
+        description,
+        people: [{ memberId: teacher, role: 'reporter' }],
+        suggested: { status: 'active' },
+      }),
+    ).toBe(colleague)
+  })
+
+  it('offers nothing once added, for a member who left, or with no suggestion', () => {
+    expect(
+      affectedSuggestion({
+        description,
+        people: [{ memberId: colleague, role: 'affected' }],
+        suggested: { status: 'active' },
+      }),
+    ).toBeUndefined()
+    expect(
+      affectedSuggestion({
+        description,
+        people: [],
+        suggested: { status: 'deactivated' },
+      }),
+    ).toBeUndefined()
+    expect(
+      affectedSuggestion({
+        description: { text: 'X' },
+        people: [],
+        suggested: { status: 'active' },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('still offers a member who is on the case in another role', () => {
+    expect(
+      affectedSuggestion({
+        description,
+        people: [{ memberId: colleague, role: 'reporter' }],
+        suggested: { status: 'active' },
+      }),
+    ).toBe(colleague)
   })
 })

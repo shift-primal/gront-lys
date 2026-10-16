@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
+  assessmentForm,
   caseFieldsChange,
   caseFieldsDiff,
   caseFieldsForm,
   caseFieldsFormFor,
+  conclusionForm,
   descriptionForm,
   descriptionFormFor,
   dueNeedsReason,
+  factEntryForm,
   moveCaseForm,
+  partiesContent,
+  partiesForm,
   reportDeviationForm,
   reportDeviationFormFor,
+  statementEntryForm,
 } from '../../src/cases/forms.ts'
 
 const id = '0199a1b2-0000-7000-8000-000000000001'
@@ -301,5 +307,103 @@ describe('the category on "Ansvar og frist" (spec 0018, AC-1)', () => {
       category: null,
     })
     expect(caseFieldsChange.safeParse({ category: '' }).success).toBe(false)
+  })
+})
+
+describe('the entry forms (spec 0018, AC-7)', () => {
+  const id = '0199a1b2-0000-7000-8000-000000000009'
+
+  it('takes a fact with its share choice, and a statement only with who gave it', () => {
+    expect(
+      factEntryForm.parse({ id, text: ' Kom for sent ', share: true }),
+    ).toEqual({ id, text: 'Kom for sent', share: true })
+    const missing = statementEntryForm.safeParse({
+      id,
+      text: 'Sa nei',
+      givenBy: '',
+      share: false,
+    })
+    expect(missing.success).toBe(false)
+    expect(missing.error?.issues[0]).toMatchObject({
+      path: ['givenBy'],
+      message: 'required',
+    })
+    expect(
+      statementEntryForm.parse({
+        id,
+        text: 'Sa nei',
+        givenBy: 'affected_teacher',
+        share: false,
+      }).givenBy,
+    ).toBe('affected_teacher')
+  })
+})
+
+describe('partiesForm (spec 0018, AC-8)', () => {
+  const member = '0199a1b2-0000-7000-8000-00000000000b'
+
+  it('keeps the member or the label the role uses, and drops the other', () => {
+    const value = partiesForm.parse({
+      parties: [
+        { role: 'other_teacher', memberId: member, label: 'ignored' },
+        { role: 'student', memberId: member, label: ' E-4821 ' },
+      ],
+    })
+    expect(partiesContent(value)).toEqual({
+      parties: [
+        { role: 'other_teacher', memberId: member },
+        { role: 'student', label: 'E-4821' },
+      ],
+    })
+  })
+
+  it('asks for the member or the label the role needs, and the role itself', () => {
+    const result = partiesForm.safeParse({
+      parties: [
+        { role: 'office', memberId: '', label: '' },
+        { role: 'other', memberId: '', label: ' ' },
+        { role: '', memberId: '', label: '' },
+      ],
+    })
+    expect(result.success).toBe(false)
+    expect(
+      result.error?.issues.map((i) => [i.path.join('.'), i.message]),
+    ).toEqual([
+      ['parties.0.memberId', 'required'],
+      ['parties.1.label', 'required'],
+      ['parties.2.role', 'required'],
+    ])
+  })
+
+  it('takes at most 20 rows', () => {
+    const row = { role: 'student', memberId: '', label: 'E-1' }
+    expect(
+      partiesForm.safeParse({ parties: Array(21).fill(row) }).success,
+    ).toBe(false)
+  })
+})
+
+describe('assessmentForm and conclusionForm (spec 0018, AC-9, AC-10)', () => {
+  it('needs the text and a finding or an outcome', () => {
+    expect(
+      assessmentForm.parse({
+        text: 'Vurdert',
+        finding: 'complaint',
+        immediateAction: true,
+      }),
+    ).toEqual({ text: 'Vurdert', finding: 'complaint', immediateAction: true })
+    expect(
+      assessmentForm.safeParse({
+        text: 'Vurdert',
+        finding: '',
+        immediateAction: false,
+      }).error?.issues[0]?.message,
+    ).toBe('required')
+    expect(
+      conclusionForm.safeParse({ text: '', outcome: 'confirmed' }).success,
+    ).toBe(false)
+    expect(
+      conclusionForm.parse({ text: 'Ferdig', outcome: 'reclassified' }),
+    ).toEqual({ text: 'Ferdig', outcome: 'reclassified' })
   })
 })

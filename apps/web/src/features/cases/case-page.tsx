@@ -8,13 +8,22 @@ import type { CasePageData } from './actions'
 import { CaseHistory } from './case-history'
 import { caseBadgeWord, nextStepLine } from './case-words'
 import { DescriptionSection } from './description-section'
+import { EntriesSection } from './entries-section'
 import { FactsSection } from './facts-section'
 import { typeLabel } from './labels'
 import { MoreMenu } from './more-menu'
 import { MoveButton } from './move-dialog'
+import { PeopleSection } from './people-section'
+import {
+  AssessmentSection,
+  ConclusionSection,
+  PartiesSection,
+} from './work-sections'
 
 // /s/<slug>/sak/AVV-<n> (spec 0007, AC-9 to AC-14): the case as `readCase` lets the viewer see
-// it, and exactly the moves and edits `offeredActions` lists.
+// it, and exactly the moves and edits `offeredActions` lists. The sections in the order of spec
+// 0018: "Hva det gjelder", "Fakta", "Uttalelser", "Parter", "Vurdering", "Konklusjon", then
+// "Historikk"; a section the viewer cannot read is left out.
 export function CasePage({
   page,
   schoolSlug,
@@ -50,6 +59,35 @@ export function CasePage({
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <DescriptionSection page={page} schoolSlug={schoolSlug} />
+          {page.entrySections.map((section) => (
+            <EntriesSection
+              key={section.key}
+              page={page}
+              schoolSlug={schoolSlug}
+              section={section}
+            />
+          ))}
+          {page.parties ? (
+            <PartiesSection
+              page={page}
+              schoolSlug={schoolSlug}
+              doc={page.parties}
+            />
+          ) : null}
+          {page.assessment ? (
+            <AssessmentSection
+              page={page}
+              schoolSlug={schoolSlug}
+              doc={page.assessment}
+            />
+          ) : null}
+          {page.conclusion ? (
+            <ConclusionSection
+              page={page}
+              schoolSlug={schoolSlug}
+              doc={page.conclusion}
+            />
+          ) : null}
           <CaseHistory
             key={page.seenEventId ?? 'none'}
             page={page}
@@ -74,6 +112,7 @@ export function CasePage({
             </div>
           </Card>
           <FactsSection page={page} schoolSlug={schoolSlug} />
+          <PeopleSection page={page} schoolSlug={schoolSlug} />
         </div>
       </div>
     </div>

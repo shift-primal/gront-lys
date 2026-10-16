@@ -1,11 +1,23 @@
-import { caseTypes, deviationFoundBy } from '@gront-lys/core/cases'
+import {
+  caseTypes,
+  deviationFindings,
+  deviationFoundBy,
+  deviationOutcomes,
+  deviationPartyRoles,
+} from '@gront-lys/core/cases'
 import { describe, expect, it } from 'vitest'
 import {
   categoryLabel,
   categoryLabels,
   dayText,
+  entryAddedLabels,
+  findingLabels,
   foundByLabels,
+  outcomeLabels,
+  partyRoleLabels,
+  personRoleLabel,
   sectionLabels,
+  sectionSavedLabels,
   stepLabels,
   typeLabels,
   whenText,
@@ -34,6 +46,37 @@ describe('case labels', () => {
     }
     expect(categoryLabel('deviation', undefined)).toBe('Ikke satt')
     expect(categoryLabel('deviation', 'near_miss')).toBe('Nestenulykke')
+  })
+})
+
+describe('the words of the deviation sections (spec 0018, AC-5, AC-7 to AC-10)', () => {
+  it('names every party role, finding and outcome', () => {
+    for (const key of deviationPartyRoles) {
+      expect(partyRoleLabels[key](), key).not.toBe('')
+    }
+    for (const key of deviationFindings) {
+      expect(findingLabels[key](), key).not.toBe('')
+    }
+    for (const key of deviationOutcomes) {
+      expect(outcomeLabels[key](), key).not.toBe('')
+    }
+    expect(partyRoleLabels.affected_teacher()).toBe('Berørt lærer')
+    expect(outcomeLabels.partly_confirmed()).toBe('Delvis bekreftet')
+  })
+
+  it('words a timeline line for every entries and document section of every type', () => {
+    for (const def of Object.values(caseTypes)) {
+      for (const [key, section] of Object.entries(def.sections)) {
+        const words =
+          section.kind === 'entries' ? entryAddedLabels : sectionSavedLabels
+        expect(words[`${def.key}.${key}`], key).toBeDefined()
+      }
+    }
+  })
+
+  it('names the places a person has on a case', () => {
+    expect(personRoleLabel('affected')).toBe('Berørt lærer')
+    expect(personRoleLabel('reporter')).toBe('Meldte saken')
   })
 })
 
