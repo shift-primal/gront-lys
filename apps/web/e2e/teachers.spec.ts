@@ -220,6 +220,49 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
     page.getByRole('button', { name: 'Bekreft Klasse A2 på nytt' }),
   ).toBeVisible()
   await noAxeViolations(page)
+
+  // History, "Avslutt", "Fjern" and "Vis kontroller" (AC-5, AC-7).
+  await page
+    .getByRole('button', { name: 'Vis kontroller for Klasse A2' })
+    .click()
+  const checks = page.getByRole('dialog', { name: 'Kontroller av Klasse A2' })
+  await expect(
+    checks.getByText('Vist: annen dokumentasjon: Attest fra Sverige'),
+  ).toBeVisible()
+  await noAxeViolations(page)
+  await checks.getByRole('button', { name: 'Lukk' }).last().click()
+  await expect(checks).toBeHidden()
+
+  await page.getByRole('button', { name: 'Avslutt Klasse BE' }).click()
+  const end = page.getByRole('dialog', {
+    name: 'Avslutte godkjenningen for Klasse BE?',
+  })
+  await expect(end.getByLabel(/^Avsluttet dato/)).not.toHaveValue('')
+  await noAxeViolations(page)
+  await end.getByRole('button', { name: 'Avslutt' }).click()
+  await expect(end).toBeHidden()
+  await expect(
+    page.getByRole('heading', { name: 'Historikk', level: 3 }),
+  ).toBeVisible()
+  await expect(page.getByText(/^Avsluttet /)).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Avslutt Klasse BE' }),
+  ).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Legg til klasser' }).click()
+  await add.getByLabel('Klasse C1', { exact: true }).check()
+  await add.getByLabel('Kontroller senere').check()
+  await add.getByRole('button', { name: 'Lagre' }).click()
+  await expect(add).toBeHidden()
+  await expect(
+    page.getByRole('button', { name: 'Fjern Klasse A2' }),
+  ).toHaveCount(0)
+  await page.getByRole('button', { name: 'Fjern Klasse C1' }).click()
+  const remove = page.getByRole('dialog', { name: 'Fjerne Klasse C1?' })
+  await remove.getByRole('button', { name: 'Fjern' }).click()
+  await expect(remove).toBeHidden()
+  await expect(page.getByText('Venter på kontroll')).toHaveCount(0)
+  await noAxeViolations(page)
   await context.close()
 })
 
