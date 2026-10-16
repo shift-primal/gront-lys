@@ -119,12 +119,12 @@ spec [0012](../specs/0012-local-dev-railway-environments/index.md) · from spec 
 - [ ] Verify it: `/check verify local development and Railway environments`
 - [ ] Test it: `/test local development and Railway environments`
 
-### 52. Demo data for development and staging · in-progress
+### 52. Demo data for development and staging · done
 One command fills development and staging with a product that looks lived in, so you can demo every built page and every role without clicking data in first: admins, faglige ledere, teachers and office staff, filled in schools and classes, teacher cards with a few warnings, and cases in every inbox group. Safe to run again; it only adds what is missing.
 **Done when:** `pnpm db:seed` (and `bin/seed.mjs` on staging) gives the full demo on an empty database and on one seeded by the old script, a second run adds nothing, and production is still refused.
 spec [0017](../specs/0017-demo-seed.md) · grows spec 0012's AC-17 seed · code in `packages/db/src/seed/`, `packages/db/src/scripts/seed.ts`
 - [x] Design it (spec)
 - [x] Build it: `/develop demo data for development and staging` (PR #65)
   - [x] The fill in seed with admins, people, schools, classes, cards, two factor and cases (AC-1 to AC-11)
-- [ ] Verify it: `/check verify demo data for development and staging`
+- [x] Verify it: `/check verify demo data for development and staging` (run by hand in the app, confirmed by Kasper 2026-10-16)
 - [x] Test it: `/test demo data for development and staging`
