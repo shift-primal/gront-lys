@@ -99,7 +99,7 @@ spec [0016](../specs/0016-audit-log/index.md) · build after #12 (one migration 
 - [ ] Review it (fresh model): `/check review audit log`
 - [ ] Document it: `/document audit log`
 
-### 14. One login across schools · in-progress
+### 14. One login across schools · done
 A person with memberships in several schools switches between them from the account menu (F-080). The data model spec already decides the separation; this is the switcher and the rules around it.
 **Done when:** a person in two schools can switch without signing in again; the header always shows which school you are in; notifications and the inbox are per school.
 - [x] Build it: `/develop one login across schools` (no spec of its own: specs 0002 and 0006 decide the separation, `listMySchools` and `/velg-skole`; code in `apps/web/src/features/shell/account-menu.tsx` and `app-shell.tsx`). The inbox is per school; notifications do not exist yet and come per school with #30
