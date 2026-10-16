@@ -39,6 +39,8 @@
   --color-backdrop: var(--c-backdrop);
   --color-nav-current-bg: var(--c-nav-current-bg);
   --color-mark: var(--c-mark);
+  --color-qr-ink: var(--c-qr-ink);
+  --color-qr-paper: var(--c-qr-paper);
 
   --font-sans: var(--font-body);
 

@@ -9,7 +9,14 @@ import {
   type PlaywrightWorkerArgs,
   type WorkerInfo,
 } from '@playwright/test'
-import { type E2eAccount, type E2eData, type E2eSchool, e2eData } from './db'
+import { totpCode } from '../../tests/support/totp'
+import {
+  type E2eAccount,
+  type E2eData,
+  type E2eSchool,
+  e2eData,
+  totpKeyOf,
+} from './db'
 
 export { expect }
 
@@ -41,9 +48,25 @@ export async function open(page: Page, path: string) {
   await page.waitForLoadState('networkidle')
 }
 
+// The code an authenticator app shows now for an account given two factor here (spec 0014).
+export function appCode(account: E2eAccount): string | undefined {
+  const key = totpKeyOf(account.userId)
+  return key ? totpCode(Buffer.from(key, 'utf8')) : undefined
+}
+
+// An account with two factor also passes the code step, as a person with the app would.
 export async function signInWithForm(page: Page, account: E2eAccount) {
   await page.getByLabel('E-post').fill(account.email)
   await page.getByLabel('Passord', { exact: true }).fill(account.password)
+  await page.getByRole('button', { name: 'Logg inn' }).click()
+  const code = appCode(account)
+  if (!code) return
+  // A wrong password stays on the password step with its message.
+  const field = page.getByLabel('Kode fra appen')
+  const refused = page.getByRole('alert').filter({ hasText: /\S/ })
+  await expect(field.or(refused)).toBeVisible()
+  if (await refused.isVisible()) return
+  await field.fill(code)
   await page.getByRole('button', { name: 'Logg inn' }).click()
 }
 
@@ -83,6 +106,13 @@ async function storedSession(
     data: { email: account.email, password: account.password },
   })
   expect(answer.status(), `${name} sign in`).toBe(200)
+  const code = appCode(account)
+  if (code) {
+    const verified = await api.post('/api/auth/two-factor/verify-totp', {
+      data: { code },
+    })
+    expect(verified.status(), `${name} code step`).toBe(200)
+  }
   const dir = join(workerInfo.project.outputDir, '.auth')
   mkdirSync(dir, { recursive: true })
   const storageState = join(dir, `${name}-${workerInfo.workerIndex}.json`)

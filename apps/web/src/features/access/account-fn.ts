@@ -1,19 +1,29 @@
 import { type Db, type Tx, withAccount } from '@gront-lys/db'
 import type { z } from 'zod'
+import {
+  type TwoFactorSetupRefusal,
+  twoFactorSetupPending,
+  twoFactorSetupRefusal,
+} from './two-factor-gate'
 
 // Server functions that run outside a school (the landing target, the school list, the session
 // list) are built as (spec 0006, AC-14):
 //
 //   export const fn = createServerFn({ method: 'GET' })
 //     .validator(accountInput(z.object({ … })))
-//     .handler(accountHandler(async ({ tx, userId, sessionId, data }) => …))
+//     .handler(accountHandler(async ({ tx, userId, sessionId, data }) => …, { requiresTwoFactor: true }))
 //
 // The handler runs inside `withAccount`, so RLS sees only the signed in account's own rows.
+// `requiresTwoFactor` is required: true answers `two_factor_setup_required` to an account that
+// must use two factor and has not set it up (spec 0014, AC-4). Only what such an account needs
+// to get there says false: /konto, the setup, the landing target and sign out.
 
-export type AccountRefusal = {
-  readonly ok: false
-  readonly error: 'unauthenticated'
-}
+export type AccountRefusal =
+  | {
+      readonly ok: false
+      readonly error: 'unauthenticated'
+    }
+  | TwoFactorSetupRefusal
 
 export type SignedIn = {
   readonly userId: string
@@ -44,13 +54,24 @@ export async function runAccountAction<D, T>(
   deps: AccountDeps,
   input: {
     readonly data: D
+    readonly requiresTwoFactor: boolean
     readonly handler: (ctx: AccountHandlerContext<D>) => Promise<T>
   },
 ): Promise<T | AccountRefusal> {
   const signedIn = await deps.resolveSession()
   if (!signedIn) return { ok: false, error: 'unauthenticated' }
-  return withAccount(deps.db, { userId: signedIn.userId }, (tx) =>
-    input.handler({ tx, ...signedIn, data: input.data }),
+  return withAccount(
+    deps.db,
+    { userId: signedIn.userId },
+    async (tx): Promise<T | AccountRefusal> => {
+      if (
+        input.requiresTwoFactor &&
+        (await twoFactorSetupPending(tx, signedIn.userId))
+      ) {
+        return twoFactorSetupRefusal
+      }
+      return input.handler({ tx, ...signedIn, data: input.data })
+    },
   )
 }
 
@@ -63,11 +84,16 @@ export function configureAccountFns(deps: AccountDeps | undefined): void {
 
 export function accountHandler<D, T>(
   handler: (ctx: AccountHandlerContext<D>) => Promise<T>,
+  options: { readonly requiresTwoFactor: boolean },
 ) {
   return async ({ data }: { data: D }): Promise<T | AccountRefusal> => {
     const deps =
       configured ??
       (await import('#/features/auth/server')).serverContext().account
-    return runAccountAction(deps, { data, handler })
+    return runAccountAction(deps, {
+      data,
+      handler,
+      requiresTwoFactor: options.requiresTwoFactor,
+    })
   }
 }

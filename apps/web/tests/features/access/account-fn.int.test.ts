@@ -34,6 +34,7 @@ describe.skipIf(!testEnv)('runAccountAction on the app role', () => {
       { db: dbs.app.db, resolveSession: async () => undefined },
       {
         data: {},
+        requiresTwoFactor: false,
         handler: async () => {
           ran = true
           return { ok: true as const }
@@ -56,6 +57,7 @@ describe.skipIf(!testEnv)('runAccountAction on the app role', () => {
       { db: dbs.app.db, resolveSession: async () => ({ userId, sessionId }) },
       {
         data: { n: 1 },
+        requiresTwoFactor: false,
         handler: async ({ tx, data, ...who }) => {
           const { rows } = await tx.execute<{ id: string }>(
             'select app_user_id()::text as id',
@@ -78,6 +80,68 @@ describe.skipIf(!testEnv)('runAccountAction on the app role', () => {
       context: userId,
       schools: [school.id],
     })
+  })
+  it('answers two_factor_setup_required only where the function asks for two factor (spec 0014, AC-4)', async () => {
+    const userId = await fx.user()
+    const school = await fx.school()
+    await fx.member({
+      schoolId: school.id,
+      userId,
+      role: 'faglig_leder',
+      twoFactor: false,
+    })
+    const deps = {
+      db: dbs.app.db,
+      resolveSession: async () => ({
+        userId,
+        sessionId: '0199a1b2-0000-7000-8000-000000000043',
+      }),
+    }
+    const run = (requiresTwoFactor: boolean) =>
+      runAccountAction(deps, {
+        data: {},
+        requiresTwoFactor,
+        handler: async () => ({ ok: true as const }),
+      })
+
+    expect(await run(true)).toEqual({
+      ok: false,
+      error: 'two_factor_setup_required',
+    })
+    expect(await run(false)).toEqual({ ok: true })
+
+    await dbs.owner.query(
+      'update "user" set two_factor_enabled = true where id = $1',
+      [userId],
+    )
+    expect(await run(true)).toEqual({ ok: true })
+  })
+
+  it('lets a deactivated leader through: only an active faglig leder needs two factor (spec 0014, AC-4)', async () => {
+    const userId = await fx.user()
+    const school = await fx.school()
+    await fx.member({
+      schoolId: school.id,
+      userId,
+      role: 'faglig_leder',
+      status: 'deactivated',
+      twoFactor: false,
+    })
+    const result = await runAccountAction(
+      {
+        db: dbs.app.db,
+        resolveSession: async () => ({
+          userId,
+          sessionId: '0199a1b2-0000-7000-8000-000000000044',
+        }),
+      },
+      {
+        data: {},
+        requiresTwoFactor: true,
+        handler: async () => ({ ok: true as const }),
+      },
+    )
+    expect(result).toEqual({ ok: true })
   })
 })
 

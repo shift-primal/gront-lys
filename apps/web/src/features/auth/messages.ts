@@ -1,9 +1,9 @@
 import { retryMinutes } from '@gront-lys/core/auth'
 import { m } from '@gront-lys/i18n/messages'
 import { z } from 'zod'
-import type { AuthAnswer } from './client'
+import type { AuthFailure } from './client'
 
-type Failure = Extract<AuthAnswer, { ok: false }>
+type Failure = AuthFailure
 
 // One message for a wrong password and an unknown email (AC-2), the minutes left when the
 // throttle or the IP limit refuses (AC-3), and a plain retry line for anything else.
@@ -15,6 +15,42 @@ export function signInFailureMessage(answer: Failure): string {
       : m.sign_in_throttled({ minutes })
   }
   if (answer.status === 401 || answer.status === 400) return m.sign_in_failed()
+  return m.sign_in_error()
+}
+
+// The code step's answers (spec 0014, AC-3). `restart` sends the person back to the password:
+// the step expired, or it took five wrong codes and Better Auth ended it.
+export function codeFailureMessage(
+  answer: Failure,
+  kind: 'app' | 'recovery',
+): { readonly text: string; readonly restart: boolean } {
+  switch (answer.code) {
+    case 'INVALID_CODE':
+      return { text: m.two_factor_code_wrong(), restart: false }
+    case 'INVALID_BACKUP_CODE':
+      return { text: m.two_factor_recovery_wrong(), restart: false }
+    case 'INVALID_TWO_FACTOR_COOKIE':
+      return { text: m.two_factor_code_expired(), restart: true }
+    case 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE':
+      return { text: m.two_factor_code_too_many(), restart: true }
+    case 'ACCOUNT_TEMPORARILY_LOCKED':
+      return { text: m.two_factor_code_locked(), restart: false }
+  }
+  if (answer.status === 429) {
+    return { text: signInFailureMessage(answer), restart: false }
+  }
+  if (answer.status === 401 || answer.status === 400) {
+    const text =
+      kind === 'app' ? m.two_factor_code_wrong() : m.two_factor_recovery_wrong()
+    return { text, restart: false }
+  }
+  return { text: m.sign_in_error(), restart: false }
+}
+
+// The setup's password step (AC-1): Better Auth answers a wrong password with INVALID_PASSWORD.
+export function setupFailureMessage(answer: Failure): string {
+  if (answer.code === 'INVALID_PASSWORD') return m.two_factor_password_wrong()
+  if (answer.status === 429) return signInFailureMessage(answer)
   return m.sign_in_error()
 }
 

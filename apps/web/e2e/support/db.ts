@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { createDirectPool } from '@gront-lys/db'
-import { hashPassword } from 'better-auth/crypto'
+import { hashPassword, symmetricEncrypt } from 'better-auth/crypto'
 
 // Rows the e2e run needs, written straight to the database on the owner connection
 // (DATABASE_URL_UNPOOLED, the same branch the dev server uses) and removed again after.
@@ -17,6 +17,14 @@ export type E2eSchool = {
 }
 
 type SchoolStatus = 'active' | 'suspended' | 'closed'
+
+// The authenticator key of each account given two factor here, so signing in can pass the code
+// step as a person with the app would (spec 0014). Per worker process, like the rows.
+const totpKeys = new Map<string, string>()
+
+export function totpKeyOf(userId: string): string | undefined {
+  return totpKeys.get(userId)
+}
 
 const caseTables = [
   'case_event',
@@ -46,6 +54,33 @@ export function e2eData() {
   async function one<T>(text: string, values: unknown[]): Promise<T> {
     const { rows } = await pool.query(text, values)
     return rows[0] as T
+  }
+
+  // Two factor on, as if set up through /konto/to-trinn: the key and ten recovery codes stored
+  // encrypted with the Better Auth secret, as the plugin stores them.
+  async function enrollTwoFactor(userId: string): Promise<void> {
+    if (totpKeys.has(userId)) return
+    const secret = process.env.BETTER_AUTH_SECRET
+    if (!secret) throw new Error('e2e needs BETTER_AUTH_SECRET')
+    const key = randomBytes(16).toString('hex')
+    const codes = Array.from(
+      { length: 10 },
+      () => `${randomUUID().slice(0, 5)}-${randomUUID().slice(0, 5)}`,
+    )
+    await pool.query(
+      `insert into two_factor (user_id, secret, backup_codes, verified)
+       values ($1, $2, $3, true)`,
+      [
+        userId,
+        await symmetricEncrypt({ key: secret, data: key }),
+        await symmetricEncrypt({ key: secret, data: JSON.stringify(codes) }),
+      ],
+    )
+    await pool.query(
+      'update "user" set two_factor_enabled = true where id = $1',
+      [userId],
+    )
+    totpKeys.set(userId, key)
   }
 
   return {
@@ -87,6 +122,9 @@ export function e2eData() {
       readonly role?: Role
       readonly givenName?: string
       readonly familyName?: string
+      // An active faglig leder gets two factor, as spec 0014 AC-4 requires; false leaves it
+      // off, for the setup's own test.
+      readonly twoFactor?: boolean
     }): Promise<string> {
       const row = await one<{ id: string }>(
         `insert into member (school_id, user_id, given_name, family_name, role, status)
@@ -99,6 +137,12 @@ export function e2eData() {
           input.role ?? 'faglig_leder',
         ],
       )
+      if (
+        input.twoFactor ??
+        (input.role ?? 'faglig_leder') === 'faglig_leder'
+      ) {
+        await enrollTwoFactor(input.userId)
+      }
       return row.id
     },
 
@@ -129,6 +173,7 @@ export function e2eData() {
       await pool.query('insert into system_admin (user_id) values ($1)', [
         userId,
       ])
+      await enrollTwoFactor(userId)
     },
 
     async sessionCount(userId: string): Promise<number> {

@@ -5,10 +5,13 @@ export {
 } from './admin.ts'
 export {
   type AccountEventInput,
+  type AccountSecurityFacts,
   type AccountSession,
   type AuthCleanupCounts,
+  accountSecurityFacts,
   cleanupAuth,
   clearThrottle,
+  confirmSession,
   countThrottle,
   deleteResetTokensForEmail,
   endAccountSessions,
@@ -18,6 +21,8 @@ export {
   readThrottle,
   recordAccountEvents,
   replacePassword,
+  sessionConfirmedAt,
+  twoFactorEnabled,
 } from './auth.ts'
 export {
   type AccessFacts,

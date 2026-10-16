@@ -37,9 +37,7 @@ describe.skipIf(!testEnv)('the admin actions', () => {
     dbs = connectTestDbs()
     fx = createFixture(dbs.owner)
     adminId = await fx.user()
-    await dbs.owner.query('insert into system_admin (user_id) values ($1)', [
-      adminId,
-    ])
+    await fx.admin(adminId)
   })
 
   afterAll(async () => {

@@ -10,6 +10,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { z } from 'zod'
 import { signInWithEmail } from './client'
+import { CodeStep } from './code-step'
 import {
   emailSchema,
   firstError,
@@ -18,7 +19,8 @@ import {
 } from './messages'
 
 // /logg-inn (spec 0006, AC-1, AC-2, AC-3, AC-16). On success the browser holds only the
-// httpOnly cookie, and the page goes to the safe `til` path or to the landing target.
+// httpOnly cookie, and the page goes to the safe `til` path or to the landing target. An account
+// with two factor gets the code step on the same page first (spec 0014, AC-3).
 export function SignInPage({
   til,
   melding,
@@ -31,6 +33,7 @@ export function SignInPage({
 }) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
+  const [codeStep, setCodeStep] = useState(false)
   const notice = signInNotice(melding)
   const schema = useMemo(
     () =>
@@ -54,9 +57,30 @@ export function SignInPage({
         setFailure(signInFailureMessage(answer))
         return
       }
-      await router.navigate({ href: til ?? '/', replace: true })
+      if (answer.codeStep) {
+        setCodeStep(true)
+        return
+      }
+      await land()
     },
   })
+
+  async function land() {
+    await router.navigate({ href: til ?? '/', replace: true })
+  }
+
+  if (codeStep) {
+    return (
+      <CodeStep
+        onSignedIn={land}
+        onRestart={(message) => {
+          form.setFieldValue('password', '')
+          setFailure(message)
+          setCodeStep(false)
+        }}
+      />
+    )
+  }
 
   return (
     <>

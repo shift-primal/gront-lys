@@ -44,6 +44,9 @@
   --c-nav-current-bg: #e3f5ee;
   /* The dot in the brand mark: white on teal in both themes. */
   --c-mark: #ffffff;
+  /* A QR code stays dark on light in both themes, so every authenticator app can scan it. */
+  --c-qr-ink: #17201d;
+  --c-qr-paper: #ffffff;
 
   /* Type */
   --font-body: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
@@ -158,6 +161,8 @@
     --c-backdrop: #000000b3;
     --c-nav-current-bg: #173a30;
     --c-mark: #ffffff;
+    --c-qr-ink: #17201d;
+    --c-qr-paper: #ffffff;
     --sh-popover: 0 4px 12px #00000099;
     --sh-dialog: 0 12px 32px #000000b3;
   }
@@ -198,6 +203,8 @@
   --c-backdrop: #000000b3;
   --c-nav-current-bg: #173a30;
   --c-mark: #ffffff;
+  --c-qr-ink: #17201d;
+  --c-qr-paper: #ffffff;
   --sh-popover: 0 4px 12px #00000099;
   --sh-dialog: 0 12px 32px #000000b3;
 }

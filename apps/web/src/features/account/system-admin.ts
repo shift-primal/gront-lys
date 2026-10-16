@@ -10,8 +10,11 @@ import { platformDeps } from '#/features/access/platform-fn'
 export const amISystemAdmin = createServerFn({ method: 'GET' })
   .validator(accountInput(z.object({})))
   .handler(
-    accountHandler(async ({ userId }) => ({
-      ok: true as const,
-      value: await isSystemAdmin((await platformDeps()).db, { userId }),
-    })),
+    accountHandler(
+      async ({ userId }) => ({
+        ok: true as const,
+        value: await isSystemAdmin((await platformDeps()).db, { userId }),
+      }),
+      { requiresTwoFactor: false },
+    ),
   )

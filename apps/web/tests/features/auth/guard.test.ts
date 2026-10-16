@@ -26,6 +26,10 @@ describe('landingHref (spec 0006, AC-1)', () => {
   it('sends a system admin with no school to /admin (spec 0008, AC-16)', () => {
     expect(landingHref({ kind: 'admin' })).toBe('/admin')
   })
+
+  it('sends an account that must set up two factor to its setup (spec 0014, AC-4)', () => {
+    expect(landingHref({ kind: 'two_factor_setup' })).toBe('/konto/to-trinn')
+  })
 })
 
 describe('returnPath (AC-5)', () => {

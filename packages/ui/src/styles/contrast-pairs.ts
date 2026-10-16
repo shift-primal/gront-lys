@@ -9,6 +9,7 @@ export type ContrastPair = {
 
 export const contrastPairs: readonly ContrastPair[] = [
   { fg: 'text', bg: 'bg', min: 4.5, use: 'body text on the page' },
+  { fg: 'qr-ink', bg: 'qr-paper', min: 4.5, use: 'a QR code, both themes' },
   { fg: 'text', bg: 'surface', min: 4.5, use: 'body text on a card' },
   { fg: 'text-muted', bg: 'bg', min: 4.5, use: 'muted text on the page' },
   { fg: 'text-muted', bg: 'surface', min: 4.5, use: 'muted text on a card' },

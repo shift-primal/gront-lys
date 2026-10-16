@@ -13,6 +13,11 @@ import {
   withSchool,
 } from '@gront-lys/db'
 import type { z } from 'zod'
+import {
+  type TwoFactorSetupRefusal,
+  twoFactorSetupPending,
+  twoFactorSetupRefusal,
+} from './two-factor-gate'
 
 // Every school server function is built as (spec 0004, AC-1):
 //
@@ -23,10 +28,12 @@ import type { z } from 'zod'
 // The Start compiler needs `createServerFn` assigned at module top level, so the wrapper is the
 // validator and the handler rather than a factory. A test fails CI when a chain lacks either.
 
-export type SchoolRefusal = {
-  readonly ok: false
-  readonly error: 'not_found' | 'paused' | AccessError
-}
+export type SchoolRefusal =
+  | {
+      readonly ok: false
+      readonly error: 'not_found' | 'paused' | AccessError
+    }
+  | TwoFactorSetupRefusal
 
 export type SchoolDeps = {
   readonly db: Db
@@ -110,6 +117,12 @@ export async function runSchoolAction<D extends SchoolData, T>(
     deps.db,
     { userId, slug: input.data.slug },
     async (tx, scope): Promise<T | SchoolRefusal> => {
+      // Before the permission check: an account that must use two factor reaches nothing in a
+      // school until it is on (spec 0014, AC-4).
+      if (await twoFactorSetupPending(tx, userId)) {
+        denied(twoFactorSetupRefusal.error, scope)
+        return twoFactorSetupRefusal
+      }
       const actor = accessActor(scope)
       const allowed = can(actor, {
         kind: 'school',

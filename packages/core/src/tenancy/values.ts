@@ -36,6 +36,8 @@ export const memberEventKinds = [
   'competence_added',
   'competence_changed',
   'competence_removed',
+  // A leader turned off a member's two factor (spec 0014, AC-11).
+  'two_factor_reset',
 ] as const
 export const schoolStatuses = ['active', 'suspended', 'closed'] as const
 export const deputyAreas = ['mc', 'am146', 'tractor'] as const

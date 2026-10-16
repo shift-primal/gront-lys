@@ -1,6 +1,15 @@
 import type { PlatformAction } from '@gront-lys/core/platform'
-import { type Db, isSystemAdmin, type Tx } from '@gront-lys/db'
+import {
+  type Db,
+  isSystemAdmin,
+  type Tx,
+  twoFactorEnabled,
+} from '@gront-lys/db'
 import type { z } from 'zod'
+import {
+  type TwoFactorSetupRefusal,
+  twoFactorSetupRefusal,
+} from './two-factor-gate'
 
 // Every admin server function is built as (spec 0008, AC-3):
 //
@@ -13,10 +22,12 @@ import type { z } from 'zod'
 // policies cap what even a bug here can do. Anyone else gets `not_found`, signed in or not, the
 // same answer as an unknown page (AC-2).
 
-export type PlatformRefusal = {
-  readonly ok: false
-  readonly error: 'not_found'
-}
+export type PlatformRefusal =
+  | {
+      readonly ok: false
+      readonly error: 'not_found'
+    }
+  | TwoFactorSetupRefusal
 
 export type PlatformDeps = {
   // The platform role connection (DATABASE_URL_PLATFORM).
@@ -44,7 +55,7 @@ export function platformInput<Shape extends z.ZodRawShape>(
   return schema
 }
 
-const notFound: PlatformRefusal = { ok: false, error: 'not_found' }
+const notFound = { ok: false, error: 'not_found' } as const
 
 export async function runPlatformAction<D, T>(
   deps: PlatformDeps,
@@ -69,6 +80,18 @@ export async function runPlatformAction<D, T>(
         'permission_denied',
       )
       return notFound
+    }
+    // A system admin always needs two factor (spec 0014, AC-4).
+    if (!(await twoFactorEnabled(tx, { userId }))) {
+      deps.logger.warn(
+        {
+          event: 'permission_denied',
+          action: input.action,
+          answer: twoFactorSetupRefusal.error,
+        },
+        'permission_denied',
+      )
+      return twoFactorSetupRefusal
     }
     return input.handler({ tx, userId, data: input.data, now })
   })

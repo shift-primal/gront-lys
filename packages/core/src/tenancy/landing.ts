@@ -6,6 +6,8 @@ export type LandingTarget =
   | { readonly kind: 'no_school' }
   // A system admin with no school to open lands in the admin area (spec 0008, AC-16).
   | { readonly kind: 'admin' }
+  // An account that must use two factor and has not set it up goes there first (spec 0014, AC-4).
+  | { readonly kind: 'two_factor_setup' }
 
 type Candidate = {
   readonly schoolId: string
@@ -26,12 +28,15 @@ function pick(
 
 // Schools with full access come first. Only when there are none does the same order run over
 // the ones that can still be opened: paused (suspended) or read only (closed).
-// With no school at all, a system admin gets the admin area instead of "no school".
+// With no school at all, a system admin gets the admin area instead of "no school". Missing two
+// factor setup that the account's roles require comes before all of it.
 export function landingTarget(input: {
   readonly lastSchoolId: string | undefined
   readonly schools: readonly Candidate[]
   readonly isSystemAdmin?: boolean
+  readonly twoFactorSetupPending?: boolean
 }): LandingTarget {
+  if (input.twoFactorSetupPending) return { kind: 'two_factor_setup' }
   const full = input.schools.filter((s) => s.access === 'full')
   const limited = input.schools.filter((s) => s.access !== 'full')
   return (

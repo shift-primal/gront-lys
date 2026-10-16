@@ -78,14 +78,24 @@ describe.skipIf(!testEnv)('runPlatformAction', () => {
 
   it('runs a system admin’s handler on the platform role', async () => {
     const userId = await fx.user()
-    await dbs.owner.query('insert into system_admin (user_id) values ($1)', [
-      userId,
-    ])
+    await fx.admin(userId)
     const { result, ran } = await run(userId)
     expect(ran).toBe(true)
     expect(result).toMatchObject({
       ok: true,
       value: { role: 'gront_lys_platform', who: userId, data: { n: 1 } },
+    })
+  })
+  it('answers two_factor_setup_required to a system admin without two factor, running nothing (spec 0014, AC-4)', async () => {
+    const userId = await fx.user()
+    await fx.admin(userId, { twoFactor: false })
+    const { result, ran } = await run(userId)
+    expect(result).toEqual({ ok: false, error: 'two_factor_setup_required' })
+    expect(ran).toBe(false)
+    expect(warnings.at(-1)).toEqual({
+      event: 'permission_denied',
+      action: 'school.list',
+      answer: 'two_factor_setup_required',
     })
   })
 })

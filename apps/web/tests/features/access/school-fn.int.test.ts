@@ -127,6 +127,58 @@ describe.skipIf(!testEnv)('runSchoolAction on the app role', () => {
     })
   })
 
+  it('answers two_factor_setup_required to a faglig leder without two factor, before the permission check (spec 0014, AC-4)', async () => {
+    const own = await fx.school()
+    const userId = await fx.user()
+    const member = await fx.member({
+      schoolId: own.id,
+      userId,
+      role: 'faglig_leder',
+      twoFactor: false,
+    })
+    const { d, lines } = deps(userId)
+    let ran = false
+    const result = await runSchoolAction(d, {
+      action: 'member.invite',
+      data: { slug: own.slug },
+      handler: async () => {
+        ran = true
+        return { ok: true as const }
+      },
+    })
+    expect(result).toEqual({ ok: false, error: 'two_factor_setup_required' })
+    expect(ran).toBe(false)
+    expect(lines[0]).toMatchObject({
+      answer: 'two_factor_setup_required',
+      memberId: member,
+    })
+  })
+
+  it('holds a teacher here whose account leads another school without two factor, and lets a plain teacher through (spec 0014, AC-4)', async () => {
+    const userId = await fx.user()
+    await fx.member({ schoolId: school.id, userId })
+    const other = await fx.school('suspended')
+    await fx.member({
+      schoolId: other.id,
+      userId,
+      role: 'faglig_leder',
+      twoFactor: false,
+    })
+    const held = await runSchoolAction(deps(userId).d, {
+      action: 'case.read',
+      data: { slug: school.slug },
+      handler: async () => ({ ok: true as const }),
+    })
+    expect(held).toEqual({ ok: false, error: 'two_factor_setup_required' })
+
+    const plain = await runSchoolAction(deps(teacherUser).d, {
+      action: 'case.read',
+      data: { slug: school.slug },
+      handler: async () => ({ ok: true as const }),
+    })
+    expect(plain).toEqual({ ok: true })
+  })
+
   it('logs a refusal the handler returns, such as a hidden case', async () => {
     const { d, lines } = deps(teacherUser)
     const result = await runSchoolAction(d, {

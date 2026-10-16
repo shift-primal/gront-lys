@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => {
     readLastSchoolId: vi.fn(),
     readMySchools: vi.fn(),
     isSystemAdmin: vi.fn(),
+    accountSecurityFacts: vi.fn(),
   }
 })
 vi.mock('@gront-lys/db', async (importOriginal) => ({
@@ -27,6 +28,7 @@ vi.mock('@gront-lys/db', async (importOriginal) => ({
   readLastSchoolId: fake.readLastSchoolId,
   readMySchools: fake.readMySchools,
   isSystemAdmin: fake.isSystemAdmin,
+  accountSecurityFacts: fake.accountSecurityFacts,
 }))
 
 const { accountLanding, mySchools } = await import(
@@ -61,6 +63,11 @@ beforeEach(() => {
   fake.readLastSchoolId.mockReset().mockResolvedValue(undefined)
   fake.readMySchools.mockReset().mockResolvedValue([])
   fake.isSystemAdmin.mockReset().mockResolvedValue(false)
+  fake.accountSecurityFacts.mockReset().mockResolvedValue({
+    isSystemAdmin: false,
+    leaderSchoolCount: 0,
+    twoFactorEnabled: false,
+  })
   configureAccountFns({ db, resolveSession: async () => signedIn })
   configurePlatformFns({
     db: platformDb,
@@ -143,6 +150,35 @@ describe('accountLanding (spec 0006, AC-1)', () => {
     expect(fake.readMySchools).toHaveBeenCalledWith(tx, { userId })
   })
 
+  it('sends a leader without two factor to the setup first, whatever school they have (spec 0014, AC-4)', async () => {
+    fake.readMySchools.mockResolvedValue([school('sor')])
+    fake.accountSecurityFacts.mockResolvedValue({
+      isSystemAdmin: false,
+      leaderSchoolCount: 1,
+      twoFactorEnabled: false,
+    })
+
+    await expect(accountLanding({ data: {} })).resolves.toEqual({
+      ok: true,
+      value: { kind: 'two_factor_setup' },
+    })
+    expect(fake.accountSecurityFacts).toHaveBeenCalledWith(tx, { userId })
+  })
+
+  it('lets a leader with two factor on land as before (spec 0014, AC-4)', async () => {
+    fake.readMySchools.mockResolvedValue([school('sor')])
+    fake.accountSecurityFacts.mockResolvedValue({
+      isSystemAdmin: true,
+      leaderSchoolCount: 1,
+      twoFactorEnabled: true,
+    })
+
+    await expect(accountLanding({ data: {} })).resolves.toEqual({
+      ok: true,
+      value: { kind: 'school', slug: 'sor' },
+    })
+  })
+
   it('answers unauthenticated when signed out, so the caller sends them to /logg-inn (AC-5)', async () => {
     signedIn = undefined
 
@@ -207,6 +243,20 @@ describe('mySchools (AC-16)', () => {
       'role',
       'slug',
     ])
+  })
+
+  it('answers two_factor_setup_required to a system admin without two factor, reading no school (spec 0014, AC-4)', async () => {
+    fake.accountSecurityFacts.mockResolvedValue({
+      isSystemAdmin: true,
+      leaderSchoolCount: 0,
+      twoFactorEnabled: false,
+    })
+
+    await expect(mySchools({ data: {} })).resolves.toEqual({
+      ok: false,
+      error: 'two_factor_setup_required',
+    })
+    expect(fake.readMySchools).not.toHaveBeenCalled()
   })
 
   it('answers unauthenticated when signed out (AC-14)', async () => {

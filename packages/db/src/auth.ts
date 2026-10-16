@@ -313,3 +313,67 @@ export async function replacePassword(
     return ended.length
   })
 }
+
+export type AccountSecurityFacts = {
+  readonly isSystemAdmin: boolean
+  readonly leaderSchoolCount: number
+  readonly twoFactorEnabled: boolean
+}
+
+// What the two factor rule needs about the signed in account (spec 0014, AC-4). Runs inside
+// `withAccount` or `withSchool`: the admin row and the leader count come from a definer function
+// that reads only the context's own account, since RLS hides other schools' members.
+export async function accountSecurityFacts(
+  tx: Tx,
+  input: { readonly userId: string },
+): Promise<AccountSecurityFacts> {
+  const result = await tx.execute<{
+    is_system_admin: boolean
+    leader_school_count: number
+    two_factor_enabled: boolean | null
+  }>(
+    sql`select s.is_system_admin, s.leader_school_count,
+          (select two_factor_enabled from "user" where id = ${input.userId}) as two_factor_enabled
+        from app_my_account_security() s`,
+  )
+  const row = result.rows[0]
+  return {
+    isSystemAdmin: row?.is_system_admin ?? false,
+    leaderSchoolCount: row?.leader_school_count ?? 0,
+    twoFactorEnabled: row?.two_factor_enabled ?? false,
+  }
+}
+
+// The same flag on the platform role, for the admin area: a system admin always needs it.
+export async function twoFactorEnabled(
+  platform: Pick<Tx, 'select'>,
+  input: { readonly userId: string },
+): Promise<boolean> {
+  const [row] = await platform
+    .select({ on: user.twoFactorEnabled })
+    .from(user)
+    .where(eq(user.id, input.userId))
+  return row?.on ?? false
+}
+
+// A completed sign in or step up confirms the session (spec 0014, AC-7).
+export async function confirmSession(
+  db: Db,
+  input: { readonly sessionId: string; readonly at: Date },
+): Promise<void> {
+  await db
+    .update(session)
+    .set({ confirmedAt: input.at })
+    .where(eq(session.id, input.sessionId))
+}
+
+export async function sessionConfirmedAt(
+  db: Db,
+  input: { readonly sessionId: string },
+): Promise<Date | undefined> {
+  const [row] = await db
+    .select({ at: session.confirmedAt })
+    .from(session)
+    .where(eq(session.id, input.sessionId))
+  return row?.at ?? undefined
+}
