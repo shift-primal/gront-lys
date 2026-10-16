@@ -1,0 +1,69 @@
+name: Staging smoke
+
+# After Railway deploys a commit to staging, a short signed out Playwright run against it
+# (apps/web/e2e/staging.spec.ts): the new commit is live, the sign in page renders with no errors
+# and passes axe, and an unknown email gets the refusal, which proves the database answers. No
+# secrets (spec 0012). Promoting a commit to production can require this run's success on its sha.
+#
+# Railway reports each finished deploy as a GitHub deployment status, which starts this run. It is
+# not a push workflow, so Railway's Wait for CI never waits on it. Web and worker both report, so
+# one run per commit survives the job's concurrency group.
+run-name: Staging smoke ${{ github.event.deployment.sha || github.sha }}
+
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+      contains(github.event.deployment.environment, 'staging'))
+    # On the job, not the workflow: the skipped runs for other statuses must not cancel this one.
+    concurrency:
+      group: staging-smoke-${{ github.event.deployment.sha || github.sha }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SMOKE_URL: https://web-staging-df87.up.railway.app
+      SMOKE_COMMIT: ${{ github.event.deployment.sha || github.sha }}
+    steps:
+      - name: Deployment
+        env:
+          ENVIRONMENT: ${{ github.event.deployment.environment }}
+        run: echo "Environment '${ENVIRONMENT:-manual run}', commit $SMOKE_COMMIT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SMOKE_COMMIT }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps chromium
+      # The worker's deploy can report before web's, and a manual run may race a deploy.
+      - name: Wait until staging serves this commit
+        run: |
+          for _ in $(seq 1 60); do
+            served="$(curl -sf "$SMOKE_URL/api/health" | jq -r '.commit // empty' || true)"
+            [ "$served" = "$SMOKE_COMMIT" ] && exit 0
+            sleep 5
+          done
+          echo "Staging serves '${served:-nothing}', not $SMOKE_COMMIT"; exit 1
+      - run: pnpm --filter web e2e:staging
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: staging-smoke-results
+          path: apps/web/test-results
