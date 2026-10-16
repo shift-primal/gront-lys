@@ -106,6 +106,14 @@ A different model read the draft against Better Auth 1.7.7's source and found 20
 - Our `hooks.after` runs before the plugin's, so the sign in logic moved into a small plugin placed after it.
 - Step up failures no longer count toward the sign in lockout (a stolen session could lock the owner out); recovery codes work in step up.
 
+## Review follow ups (2026-10-16)
+
+The fresh model review found that anyone with the password could keep the owner's code step locked: the plugin's lockout counted per account, from any IP. Kasper chose to fix it. The counts now follow spec 0006's sign in throttle: one per account and IP (10 in 15 minutes) and a looser one per account (20 an hour) that ignores codes the IP count already refused. A wrong code from an attacker's IP then no longer locks the owner's own IP, and the account wide count still caps guessing at about 480 codes a day across many IPs. Runner up: scoping the lock to one code step only, which lets a guesser restart a code step with the password as often as they like. The `code_step_locked` email turns a lock into a warning that the password is known.
+
+The password check count moved from per account to per session for the same reason: a stolen session could use up the owner's tries. A session cannot be made without the password (and the code), so a per session count still stops guessing through one stolen session.
+
+Turning two factor on now ends the other sessions, since that is the moment a leader's account is meant to become safe, and a session made before it had only the password behind it.
+
 ## References
 
 **Project sources**:

@@ -187,8 +187,15 @@
     {
       "idx": 26,
       "version": "7",
-      "when": 1792178517992,
-      "tag": "0026_class_authorisations",
+      "when": 1792177310560,
+      "tag": "0026_code_step_locked",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1792179973455,
+      "tag": "0027_class_authorisations",
       "breakpoints": true
     }
   ]

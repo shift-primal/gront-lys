@@ -122,15 +122,16 @@ A missing secret or a wrong token stops boot with a message naming the variable 
 
 Both run inside the web container, so no staging or production secret ever touches your machine (AC-18).
 
-**Staging**: run the seed as a one off pre deploy. In web's Settings, set the pre deploy command to
+**Staging**: run the demo seed ([spec 0017](../specs/0017-demo-seed.md)) in a terminal in the web container, set up as in the production steps below (`railway ssh`), but with `--environment staging`:
 
 ```bash
-sh -c "varlock run -- node bin/db-setup.mjs && varlock run -- node bin/seed.mjs"
+railway ssh --environment staging --service web
+varlock run -- node bin/seed.mjs
 ```
 
-press Deploy, wait until web is online, then set it back to `varlock run -- node bin/db-setup.mjs` and Deploy again.
+It fills in the demo: six schools (Nord, Sør and Midt filled in, Fjord waiting for its leader, Vest paused, Øst closed), the admins `admin@example.no` and `drift@example.no`, the faglige ledere `silje@`, `ola@`, `erik@` and `kari@`, teachers, office staff, teacher cards and deviation cases, all on `@example.no` with `DEMO_PASSWORD`. The admins and leaders get two factor with one demo key, and the seed prints its `otpauth://` link in the terminal: add it to your authenticator app once (paste it, or type the `secret` part). It refuses production and any database that already holds schools it did not create. Run it again whenever you like: it adds only what is missing and sets the demo passwords again, and leaves what you changed while demoing alone.
 
-It seeds the demo schools and accounts (`ola@example.no`, `kari@example.no`, `nils@example.no`) with `DEMO_PASSWORD`. It refuses production and any database that already holds schools it did not create. Running it again only sets the demo passwords again.
+Without a terminal, the one off pre deploy works too: set web's pre deploy command to `sh -c "varlock run -- node bin/db-setup.mjs && varlock run -- node bin/seed.mjs"`, press Deploy, wait until web is online, then set it back to `varlock run -- node bin/db-setup.mjs` and Deploy again. The key is then not printed, since it would land in the deploy log; run the seed once from a terminal later to see it (that run changes nothing else). Leave the seed out of the standing pre deploy command: a school made by hand on staging would make every deploy fail on the guard.
 
 **Production** needs a terminal, since it asks for a password. Railway ties each SSH key to one Railway account, and `railway ssh` lands in whichever account the key belongs to (the title bar shows it). So:
 
