@@ -2,7 +2,7 @@
 
 This runbook sets up a Railway environment from nothing: the Neon branch, the Bitwarden project and machine account, the secrets, the Railway services, the domain, the first deploy, and then the demo data (staging) or the first admin (production). It ends with a table that checks the result against [spec 0012](../specs/0012-local-dev-railway-environments/index.md). You can rebuild either environment from this page alone.
 
-Everything here is a one time setup. After it, staging deploys itself from `main` once `Check` passes, and production deploys only when you move the `production` branch and press Deploy.
+Everything here is a one time setup. After it, staging deploys itself from `main` once `Check` passes, and production deploys only when you run the Promote workflow and press Deploy.
 
 `<env>` below is `staging` or `production`. Production is the same as staging except where a step says otherwise.
 
@@ -100,13 +100,14 @@ The ids go into `.env.<env>` as `bitwarden("<id>")`, replacing the zero placehol
 
 One small pull request changes `.env.<env>`: `APP_URL` and `BETTER_AUTH_URL` (the generated domain), `SENTRY_DSN`, and each `bitwarden("<id>")`. Merge it. Staging deploys it once `Check` passes.
 
-**Production only**: create the `production` branch from a commit staging already runs, and protect it so it only moves forward (Settings, Branches, a rule for `production`: no force pushes, no deletions). From then on a release is:
+**Production only**: create the `production` branch from a commit staging already runs. From then on a release is two steps:
 
-```bash
-git push origin <sha>:production   # a green commit staging already runs; fast forward only
-```
+1. GitHub, Actions, **Promote**, Run workflow (from `main`). Leave the commit empty to release the head of `main`, or give the sha of an earlier commit on `main`. It moves `production` forward to that commit only if the commit is on `main`, is ahead of `production`, and every workflow in its `REQUIRED_WORKFLOWS` (today `check.yml`) has a passing run on it. Otherwise it fails and says which rule stopped it. Its summary lists the commits released.
+2. Deploy in Railway's `production` environment.
 
-then Deploy in Railway's `production` environment.
+Staging deploys every green commit on `main`, so a green commit on `main` is one staging already runs (or ran, for an earlier one). The run uses only its own Actions token; the repo still holds no secrets. By hand, `git push origin <sha>:production` does the same move without the checks.
+
+Branch rules on a private repo need GitHub Pro (or Team), so on the Free plan nothing on GitHub's side stops a force push to `production` or `main`; the Promote workflow only ever moves `production` forward.
 
 ## 6. First deploy
 
@@ -169,7 +170,7 @@ Until the product domain exists, both environments use their Railway names (AC-2
 | Role passwords come from Bitwarden | Change the app password inside `DATABASE_URL` in Bitwarden, redeploy: the app still connects | AC-11a |
 | Region | Both services and the environment show EU West | AC-21 |
 | Staging follows `main` after CI | A merge with `Check` red does not deploy; green does | AC-14 |
-| Production deploys by hand only | A merge to `main` leaves production alone; moving `production` and pressing Deploy releases that commit | AC-14 |
+| Production deploys by hand only | A merge to `main` leaves production alone; running Promote and pressing Deploy releases that commit | AC-14 |
 | The client IP cannot be spoofed | Sign in wrongly 6 times with a different `x-forwarded-for` and `x-real-ip` on each try: the 6th is still throttled | AC-25 |
 | Sentry sees both sides | Throw a test error on the server and in the browser: both arrive tagged with `<env>` and the commit | AC-9 |
 | Staging has demo data only | `select email from "user";` on `staging` lists only the demo accounts | AC-16, AC-17 |
