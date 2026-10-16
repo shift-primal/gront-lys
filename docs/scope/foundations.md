@@ -124,7 +124,7 @@ One command fills development and staging with a product that looks lived in, so
 **Done when:** `pnpm db:seed` (and `bin/seed.mjs` on staging) gives the full demo on an empty database and on one seeded by the old script, a second run adds nothing, and production is still refused.
 spec [0017](../specs/0017-demo-seed.md) · grows spec 0012's AC-17 seed · code in `packages/db/src/seed/`, `packages/db/src/scripts/seed.ts`
 - [x] Design it (spec)
-- [ ] Build it: `/develop demo data for development and staging`
+- [x] Build it: `/develop demo data for development and staging` (PR #65)
   - [x] The fill in seed with admins, people, schools, classes, cards, two factor and cases (AC-1 to AC-11)
 - [ ] Verify it: `/check verify demo data for development and staging`
-- [ ] Test it: `/test demo data for development and staging`
+- [x] Test it: `/test demo data for development and staging`
