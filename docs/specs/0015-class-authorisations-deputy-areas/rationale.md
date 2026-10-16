@@ -76,3 +76,7 @@ Sub decisions made here, each with its runner up:
 ## Options not taken for the deputy model
 
 Per class deputies (five values) and several holders per area were both offered on the card and declined; they would rework `licence_class.deputy_area`, `app_case_visible` and the unique key from spec 0004 for no legal gain.
+
+## Cross check (2026-10-16)
+
+A different model read the draft against the code and specs 0002, 0004, 0010, 0013 and 0014 and found 20 points; Kasper chose to apply every recommended fix. The ones that changed the design: "Deaktiver" is refused while a person holds an area and only `active` members can get one (so the role flip never meets a member `memberTransition` refuses); the role follows the areas through a new core action `areaRole`, while `changeRole` no longer targets `deputy_lead`; a confirm bumps the authorisation's version; expired rows stay current, renewable and endable; the check log gets the project's append only trigger with the `app.purge` exception, and its note may be null so anonymising can clear it; "Gyldig til" is per class when adding several; and an authorisation of a deactivated or `left` member does not count as active. Declined: dropping "Fjern" (a typo should not leave a permanent ended line) and decoupling the role from the areas (Kasper chose linked).
