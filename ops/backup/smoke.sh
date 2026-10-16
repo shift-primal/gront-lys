@@ -15,8 +15,9 @@ cleanup() {
   docker rm -f backup-smoke-s3 >/dev/null 2>&1 || true
   psql -d "$owner/gront_lys" -c 'drop table if exists backup_smoke' >/dev/null 2>&1 || true
   psql -d postgres -c 'drop database if exists gront_lys_restore' >/dev/null 2>&1 || true
-  docker run --rm -v "$work:/work" backup rm -rf /work/s3 >/dev/null 2>&1 || true
-  rm -rf "$work"
+  # rclone's server wrote the bucket as root, so root removes it.
+  docker run --rm --user 0 -v "$work:/work" backup rm -rf /work/s3 >/dev/null 2>&1 || true
+  rm -rf "$work" || true
 }
 trap cleanup EXIT
 
