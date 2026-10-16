@@ -3,6 +3,7 @@ import {
   expect,
   open,
   schoolHome,
+  signedInContext,
   schoolTest as test,
 } from './support/fixtures'
 
@@ -58,14 +59,14 @@ test('on a phone the top bar shows the school under the page title', async ({
   page,
   leader,
 }) => {
+  const [first] = leader.schools
+  if (!first) throw new Error('the leader fixture has a school')
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, schoolHome(leader))
   const banner = page.getByRole('banner')
   await expect(banner).toContainText('Innboks')
   await expect(
-    banner
-      .getByText(leader.schools[0]?.name ?? 'missing', { exact: true })
-      .filter({ visible: true }),
+    banner.getByText(first.name, { exact: true }).filter({ visible: true }),
   ).toBeVisible()
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
@@ -88,4 +89,49 @@ test('the inbox is per school: a case in one school is not in the other', async 
   await page.getByRole('menuitemradio', { name: first.name }).click()
   await expect(page).toHaveURL(new RegExp(`/s/${first.slug}/innboks$`))
   await expect(page.getByRole('main')).not.toContainText('Glemte speilkontroll')
+})
+
+test('a person in one school gets no switcher', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  const school = await data.school()
+  const account = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: account.userId,
+    role: 'teacher',
+  })
+  const one = await signedInContext(browser, baseURL ?? '', account)
+  await expect(one.page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
+  await one.page.getByRole('button', { name: 'Konto' }).click()
+  await expect(one.page.getByRole('menuitem', { name: 'Konto' })).toBeVisible()
+  await expect(one.page.getByRole('group', { name: 'Bytt skole' })).toHaveCount(
+    0,
+  )
+  await one.context.close()
+})
+
+test('outside a school the menu lists the schools as links, a closed one marked Nedlagt, kun lesing', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  const running = await data.school()
+  const closed = await data.school('closed')
+  const account = await data.account()
+  await data.member({ schoolId: running.id, userId: account.userId })
+  await data.member({ schoolId: closed.id, userId: account.userId })
+  const both = await signedInContext(browser, baseURL ?? '', account)
+  await open(both.page, '/konto')
+  await both.page.getByRole('button', { name: 'Konto' }).click()
+  const schools = both.page.getByRole('group', { name: 'Bytt skole' })
+  await expect(schools.getByRole('menuitemradio')).toHaveCount(0)
+  await expect(
+    schools.getByRole('menuitem', { name: closed.name }),
+  ).toContainText('Nedlagt, kun lesing')
+  await schools.getByRole('menuitem', { name: running.name }).click()
+  await expect(both.page).toHaveURL(new RegExp(`/s/${running.slug}/innboks$`))
+  await both.context.close()
 })

@@ -50,6 +50,7 @@ export function useInAppShell(): boolean {
 
 // The top bar always names the open school (scope #14): from 1024px with the role beside it, below
 // that under the page title. The school switcher sits in the account menu.
+//
 // From 1024px a left sidebar holds the brand and the navigation, and can collapse to icons. Below it a bottom tab
 // bar holds the first nav items and Meny, which opens the whole menu as a bottom sheet. The top bar is the one
 // `header`; one `main`; one `nav` named Hovedmeny in view at a time (spec 0005, AC-4).

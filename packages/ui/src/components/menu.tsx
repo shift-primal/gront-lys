@@ -105,7 +105,10 @@ export function MenuRadioItem({
   )
 }
 
-// The visible name of a group, read out as the group's label (a radio group names itself from it).
+export const MenuGroup = BaseMenu.Group
+
+// The visible name of a group, read out as its label. It must sit inside the `MenuGroup` or
+// `MenuRadioGroup` it names, which picks it up by context.
 export function MenuGroupLabel({ children }: { readonly children: ReactNode }) {
   return (
     <BaseMenu.GroupLabel className="px-3 pt-2 pb-1 text-sm text-text-muted">
