@@ -1,7 +1,7 @@
 # 0019. Follow ups: a follow up case type with a named controller, case links, and "create a follow up" from another case
 
 **Date**: 2026-10-16
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 

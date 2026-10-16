@@ -42,7 +42,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 18 | [Compliance readiness board](people.md) | Slice 3 | planned |
 | 19 | [General deviations](quality.md) | Slice 4 | planned |
 | 20 | [TEA deviations](quality.md) | Slice 4 | planned |
-| 21 | [Follow ups](planning.md) | Slice 4 | planned |
+| 21 | [Follow ups](planning.md) | Slice 4 | in-progress |
 | 22 | [Meetings](planning.md) | Slice 4 | planned |
 | 23 | [Annual plan](planning.md) | Slice 5 | planned |
 | 24 | [Plan executions](planning.md) | Slice 5 | planned |
