@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   authEnvSchema,
+  clientIpEnvSchema,
   EnvError,
   emailEnvSchema,
   emailEventsEnvSchema,
@@ -166,7 +167,23 @@ describe('authEnvSchema (spec 0006)', () => {
     ).toEqual({
       BETTER_AUTH_SECRET: secret,
       BETTER_AUTH_URL: 'http://localhost:3000',
+      CLIENT_IP_HEADER: 'x-real-ip',
     })
+  })
+
+  it('reads the client IP from x-real-ip unless told cf-connecting-ip (spec 0012, AC-25)', () => {
+    const header = (CLIENT_IP_HEADER?: string) =>
+      parseEnv(clientIpEnvSchema, { CLIENT_IP_HEADER }).CLIENT_IP_HEADER
+    expect(header(undefined)).toBe('x-real-ip')
+    expect(header('cf-connecting-ip')).toBe('cf-connecting-ip')
+    expect(() => header('x-forwarded-for')).toThrow(/CLIENT_IP_HEADER/)
+    expect(() =>
+      parseEnv(authEnvSchema, {
+        BETTER_AUTH_SECRET: secret,
+        BETTER_AUTH_URL: 'https://app.example.no',
+        CLIENT_IP_HEADER: 'x-forwarded-for',
+      }),
+    ).toThrow(/CLIENT_IP_HEADER/)
   })
 
   it('accepts https anywhere, and plain http only on localhost', () => {

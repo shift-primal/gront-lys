@@ -1,5 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { createHMAC } from '@better-auth/utils/hmac'
+import { clientIpEnvSchema, parseEnv } from '@gront-lys/config/env'
 import {
   codeStepSeconds,
   maxPasswordLength,
@@ -769,7 +770,7 @@ export function createAuth(deps: AuthDeps) {
       // Explicit, so the tests run the real origin and CSRF check too (Better Auth skips it when
       // NODE_ENV is test unless told otherwise).
       disableOriginCheck: false,
-      ipAddress: ipOptions.advanced.ipAddress,
+      ipAddress: ipOptions().advanced.ipAddress,
       useSecureCookies: deps.secureCookies,
       database: { generateId: false },
     },
@@ -834,9 +835,21 @@ function emailOf(body: unknown): string | undefined {
 }
 
 // Railway's edge sets `x-real-ip` to the address it saw; the leftmost `x-forwarded-for` entry is
-// whatever the client sent (spec 0012, AC-25). Behind Cloudflare this becomes `cf-connecting-ip`.
-const ipOptions = {
-  advanced: { ipAddress: { ipAddressHeaders: ['x-real-ip'] } },
+// whatever the client sent (spec 0012, AC-25). An environment behind Cloudflare's proxy reads
+// `cf-connecting-ip` instead (CLIENT_IP_HEADER), checked at boot with the rest of the auth env.
+let ipOptionsMemo:
+  | { advanced: { ipAddress: { ipAddressHeaders: string[] } } }
+  | undefined
+
+function ipOptions() {
+  ipOptionsMemo ??= {
+    advanced: {
+      ipAddress: {
+        ipAddressHeaders: [parseEnv(clientIpEnvSchema).CLIENT_IP_HEADER],
+      },
+    },
+  }
+  return ipOptionsMemo
 }
 
 // The IP and browser of a request, with Better Auth's own rule for the IP header (one value
@@ -848,7 +861,7 @@ export function requestFacts(
   if (!source) return {}
   const headers = source instanceof Headers ? source : source.headers
   return {
-    ipAddress: getIP(source, options ?? ipOptions) ?? undefined,
+    ipAddress: getIP(source, options ?? ipOptions()) ?? undefined,
     userAgent: headers.get('user-agent') ?? undefined,
   }
 }
