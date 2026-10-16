@@ -256,3 +256,4 @@ The project builds by Tracer Bullet. The thin thread here is "a commit goes from
 - [ ] Upload browser source maps to Sentry per release, so browser stack traces map back to the source.
 - [ ] Decide Umami's home when #36 comes up (it was planned on Coolify).
 - [ ] Spec 0006's other owed live checks run against Railway now.
+- [ ] Kasper: once staging is behind Cloudflare Access, create the `github-staging-smoke` service token and its two GitHub secrets ([runbook](../../runbooks/bootstrap-environment.md#8-domains-later)). This is a deliberate exception to "no GitHub secrets" (2026-10-16): the token only reaches staging's demo data.

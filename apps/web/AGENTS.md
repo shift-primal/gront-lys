@@ -35,7 +35,7 @@ TanStack Start 1.168 + TanStack Router 1.170, React 19.3, Vite 8 with Nitro 3 (b
 | `src/features/shell/` | App shell: sidebar (collapsible), top bar (always names the open school, with the role from 1024px), phone tab bar and drawer, nav, theme cookie and menu, the account menu with the school switcher ("Bytt skole", from `mySchools`, asked on mount and on each open, only for two or more schools), focus on route change, `UiStrings` filled from Paraglide |
 | `src/features/styleguide/`, `src/routes/styleguide.tsx` | `/styleguide`: every `@gront-lys/ui` component in use, which the e2e and axe checks drive |
 | `src/styles.css` | Imports `@gront-lys/ui/base.css` and points Tailwind's `@source` at `packages/ui/src` |
-| `e2e/`, `playwright.config.ts` | Playwright plus axe, Chromium only, against `vite dev` on `E2E_PORT` (3000 by default) with the error overlay off; `E2E_PROD=1` also runs `prod.spec.ts` on the built server at `E2E_PROD_PORT` (3100 by default) |
+| `e2e/`, `playwright.config.ts` | Playwright plus axe, Chromium only, against `vite dev` on `E2E_PORT` (3000 by default) with the error overlay off; `E2E_PROD=1` also runs `prod.spec.ts` on the built server at `E2E_PROD_PORT` (3100 by default); `playwright.staging.config.ts` runs only `staging.spec.ts`, signed out, against `SMOKE_URL` (`pnpm --filter web e2e:staging`, CI's staging smoke after each staging deploy) |
 | `vite.config.ts` | Plugins; local env comes from varlock through the root `pnpm dev`; `ERROR_OVERLAY=off` turns off Vite's error overlay (the e2e server sets it) |
 | `Dockerfile` | Built from the repo root: `docker build -f apps/web/Dockerfile .` |
 
