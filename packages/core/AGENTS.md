@@ -43,7 +43,9 @@ The functional core: business rules as pure functions over immutable data. The d
 | `src/auth/throttle.ts` | Throttle kinds, windows, limits and key prefixes, `throttleVerdict`, `retryMinutes`: fixed windows a refused attempt never moves |
 | `src/auth/return-path.ts` | `safeReturnPath`: the only check a `til` return path passes |
 | `src/auth/browser.ts` | `browserLabel`: browser and operating system from a user agent, for the session list |
-| `src/auth/values.ts` | Account event kinds, sign in failure reasons, password length and session lifetimes |
+| `src/auth/values.ts` | Account event kinds, sign in failure reasons, password length and session lifetimes, the step up window and remembered browser days |
+| `src/auth/two-factor.ts` | `twoFactorRequired` (leaders and system admins), `stepUpFresh`, `canResetTwoFactor`: who may reset whose two factor ([spec 0014](../../docs/specs/0014-two-factor-step-up-account/index.md)) |
+| `src/auth/email-change.ts` | `emailChangeForm`, `emailChangeStart` (which address gets the first link), `emailLinkStep`: the email change flow's rules |
 | `src/email/index.ts` | Email entry, exported as `@gront-lys/core/email` ([spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
 | `src/email/values.ts` | Email templates, delivery statuses and fail reasons; they generate the `email_delivery` CHECKs |
 | `src/email/delivery.ts` | `parseMailjetEvent` (one Mailjet event to a `DeliveryEvent`, codes only) and `applyDeliveryEvent`: the move rule for a delivery row, so a late or repeated event never moves it back |

@@ -10,6 +10,7 @@ export type ThrottleKeys = Readonly<
       | 'member_reset'
       | 'step_up'
       | 'password_check'
+      | 'email_change'
     >,
     string
   >
