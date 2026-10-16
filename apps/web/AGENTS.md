@@ -69,6 +69,7 @@ pnpm admin:create <email>            # from root, local only; staging and produc
 
 ## Gotchas
 
+- The client IP (sign in throttle, account events, sessions) comes from one header, `CLIENT_IP_HEADER`: Railway's `x-real-ip` by default, `cf-connecting-ip` on staging behind Cloudflare. Never add `x-forwarded-for`; its leftmost entry is whatever the client sent (spec 0012, AC-25).
 - The web app reads `EMAIL_TRANSPORT` too (unset counts as `disabled`), only to disable the buttons that would queue an email; both apps read it from the same `.env.<env>` file.
 - Env is read from `process.env` at runtime. Nothing reaches the browser at build time: the root route renders the runtime values it needs (the Sentry DSN, environment and release) as a JSON script tag (`features/shell/client-config.ts`, spec 0012 AC-9).
 - Route files need a default export or `Route` export as TanStack demands; this is an allowed exception to named exports only.

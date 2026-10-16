@@ -76,7 +76,20 @@ export function parseEnv<T extends z.ZodType>(
 // Plain http only on the local machine: cookies and reset links assume https everywhere else.
 const localHosts: readonly string[] = ['localhost', '127.0.0.1', '[::1]']
 
+// The request header that carries the client IP for the sign in throttle and the account events
+// (spec 0012, AC-25). Railway's edge sets `x-real-ip`; behind Cloudflare's proxy that is
+// Cloudflare's own address and the client is in `cf-connecting-ip`. Set per environment, by
+// whether its domain is proxied by Cloudflare (docs/runbooks/bootstrap-environment.md, step 8).
+export const clientIpEnvSchema = z.object({
+  CLIENT_IP_HEADER: z
+    .enum(['x-real-ip', 'cf-connecting-ip'])
+    .default('x-real-ip'),
+})
+
+export type ClientIpEnv = z.infer<typeof clientIpEnvSchema>
+
 export const authEnvSchema = z.object({
+  ...clientIpEnvSchema.shape,
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }).refine(
     (url) => {

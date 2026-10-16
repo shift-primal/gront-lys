@@ -57,7 +57,7 @@ Network, email and security
 - **AC-22** (domains): until the product domain exists, staging and production use Railway's generated `*.up.railway.app` names. Each is generated in Railway before that environment's first deploy and committed into `.env.staging` or `.env.production` as `APP_URL` and `BETTER_AUTH_URL`. When the domain exists, production gets the bare names and staging gets `staging.` names, added in Railway and then Cloudflare as the runbook describes, and the env files switch to them (the Railway names then fail Better Auth's origin check, on purpose).
 - **AC-23** (staging access): staging stays open while it is on a Railway name and holds only demo data. Once it is behind Cloudflare, it sits behind Cloudflare Access with a bypass for `/api/health` and `/api/email/events`.
 - **AC-24** (email): staging runs `EMAIL_TRANSPORT=disabled`. Production follows spec 0009: `disabled` until the sending domain exists, then `mailjet`.
-- **AC-25** (client IP): Better Auth reads the client IP from `x-real-ip`, which Railway's edge sets (the leftmost `x-forwarded-for` entry can be spoofed). On staging, a request with a spoofed `x-forwarded-for` or `x-real-ip` does not change the IP the sign in throttle counts (the spec 0006 live check, now against Railway). When Cloudflare goes in front, the header becomes `cf-connecting-ip` and the check runs again.
+- **AC-25** (client IP): Better Auth reads the client IP from `x-real-ip`, which Railway's edge sets (the leftmost `x-forwarded-for` entry can be spoofed). On staging, a request with a spoofed `x-forwarded-for` or `x-real-ip` does not change the IP the sign in throttle counts (the spec 0006 live check, now against Railway). When Cloudflare goes in front, the header becomes `cf-connecting-ip` and the check runs again. *Note (2026-10-16):* the product domain is `grontlys.haugestol.com` (staging `staging-grontlys.haugestol.com`). Only staging is proxied by Cloudflare: Railway cannot limit its edge to Cloudflare, so a proxied service can be reached directly with a forged `cf-connecting-ip`. Production stays DNS only on `x-real-ip`. `CLIENT_IP_HEADER` (default `x-real-ip`, `cf-connecting-ip` in `.env.staging`) picks the header per environment.
 
 Operations
 - **AC-26** (runbook): `docs/runbooks/bootstrap-environment.md` lists the exact one time steps per environment (Neon branch, owner password and compute settings, the Bitwarden project and machine account, the secrets table, the Railway services with their variables and settings, domains, first deploy, seed, first admin) and ends with a "check it worked" table that maps to these criteria. Someone can rebuild staging or production from it alone.
@@ -251,7 +251,7 @@ The project builds by Tracer Bullet. The thin thread here is "a commit goes from
 ## Follow-up
 
 - [ ] Kasper: create the Bitwarden projects, machine accounts and secrets (Milestones 3 and 4) and send back the uuids.
-- [ ] Kasper: buy the product domain; then add Cloudflare, the `staging.` names and Cloudflare Access (AC-22, AC-23), and repeat the client IP check (AC-25).
+- [ ] Kasper: buy the product domain (`grontlys.haugestol.com` for now, 2026-10-16); then add Cloudflare, the `staging.` names and Cloudflare Access (AC-22, AC-23), and repeat the client IP check (AC-25).
 - [ ] Update the privacy page and processing agreement vendor list: Railway in, Hetzner compute out.
 - [ ] Upload browser source maps to Sentry per release, so browser stack traces map back to the source.
 - [ ] Decide Umami's home when #36 comes up (it was planned on Coolify).
