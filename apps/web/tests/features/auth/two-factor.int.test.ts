@@ -7,6 +7,7 @@ import {
   testEnv,
 } from '../../../../../packages/db/tests/support/test-db.ts'
 import { type Auth, createAuth } from '../../../src/features/auth/auth.ts'
+import { codeThrottleKeys } from '../../../src/features/auth/throttle-keys.ts'
 import { totpFor, wrongCode } from '../../support/totp.ts'
 
 const origin = 'http://localhost:3000'
@@ -58,7 +59,7 @@ describe.skipIf(!testEnv)('two factor through Better Auth (spec 0014)', () => {
     return `203.0.113.${(ipCounter % 250) + 1}`
   }
 
-  function post(path: string, body: unknown, cookie?: string) {
+  function post(path: string, body: unknown, cookie?: string, ip?: string) {
     return auth.handler(
       new Request(`${origin}/api/auth${path}`, {
         method: 'POST',
@@ -66,7 +67,7 @@ describe.skipIf(!testEnv)('two factor through Better Auth (spec 0014)', () => {
           'content-type': 'application/json',
           origin,
           'user-agent': 'vitest',
-          'x-real-ip': freshIp(),
+          'x-real-ip': ip ?? freshIp(),
           ...(cookie ? { cookie } : {}),
         },
         body: JSON.stringify(body),
@@ -250,6 +251,66 @@ describe.skipIf(!testEnv)('two factor through Better Auth (spec 0014)', () => {
     for (const code of setup.backupCodes) expect(everything).not.toContain(code)
   })
 
+  it('refuses the plugin’s disableSession flag on both code paths, spending no recovery code (review)', async () => {
+    const { account, setup } = await enrolled()
+    const cookie = await passwordStep(account)
+    for (const [path, code] of [
+      ['/two-factor/verify-totp', totpFor(setup.totpURI)],
+      ['/two-factor/verify-backup-code', setup.backupCodes[0]],
+    ] as const) {
+      const response = await post(path, { code, disableSession: true }, cookie)
+      expect(response.status, path).toBe(400)
+      expect(await response.json()).toMatchObject({
+        code: 'DISABLE_SESSION_NOT_ALLOWED',
+      })
+    }
+    // The recovery code is still unused: it signs in now.
+    const used = await post(
+      '/two-factor/verify-backup-code',
+      { code: setup.backupCodes[0] },
+      cookie,
+    )
+    expect(used.status).toBe(200)
+  })
+
+  it('ends every other session when two factor turns on, and keeps the one that set it up (AC-1, review)', async () => {
+    const account = await fx.account()
+    const signIn = async () =>
+      cookiesOf(
+        await post('/sign-in/email', {
+          email: account.email,
+          password: account.password,
+        }),
+      )
+    const other = await signIn()
+    const cookie = await signIn()
+    const enabled = await post(
+      '/two-factor/enable',
+      { password: account.password },
+      cookie,
+    )
+    const setup = (await enabled.json()) as { totpURI: string }
+    const right = await post(
+      '/two-factor/verify-totp',
+      { code: totpFor(setup.totpURI) },
+      cookie,
+    )
+    expect(right.status).toBe(200)
+
+    const left = await sessions(account.id)
+    expect(left).toHaveLength(1)
+    const kept = await auth.api.getSession({
+      headers: new Headers({ cookie: cookiesOf(right) }),
+    })
+    expect(kept?.session.id).toBe(left[0]?.id)
+    expect(
+      await auth.api.getSession({ headers: new Headers({ cookie: other }) }),
+    ).toBeNull()
+    expect((await events(account.id)).map((e) => e.kind)).toContain(
+      'session_revoked',
+    )
+  })
+
   it('refuses the code paths with a session once two factor is on, so a stolen session cannot guess codes (AC-5, AC-7)', async () => {
     const { setup, cookie } = await enrolled()
 
@@ -327,7 +388,33 @@ describe.skipIf(!testEnv)('two factor through Better Auth (spec 0014)', () => {
     expect(await again.json()).toMatchObject({ code: 'INVALID_BACKUP_CODE' })
   })
 
-  it('ends a code step after five wrong codes, and locks the account’s code step after ten in a row (AC-3, AC-13)', async () => {
+  // A code count that already holds `count` attempts, as if they had just been made.
+  async function seedCodeCount(key: string, count: number) {
+    await dbs.owner.query(
+      `insert into rate_limit (key, count, last_request) values ($1, $2, $3)
+         on conflict (key) do update set count = $2, last_request = $3`,
+      [key, count, Date.now()],
+    )
+  }
+
+  async function codeCount(key: string) {
+    const { rows } = await dbs.owner.query<{ count: number }>(
+      'select count from rate_limit where key = $1',
+      [key],
+    )
+    return rows[0]?.count
+  }
+
+  async function lockEmails(userId: string) {
+    await settle()
+    const { rows } = await dbs.owner.query(
+      `select 1 from email_delivery where user_id = $1 and template = 'code_step_locked'`,
+      [userId],
+    )
+    return rows.length
+  }
+
+  it('ends a code step after five wrong codes, and ten wrong codes from many IPs never lock the owner out (AC-3, AC-13)', async () => {
     const { account, setup } = await enrolled()
     const before = (await events(account.id)).length
     const wrong = () => wrongCode(totpFor(setup.totpURI))
@@ -354,29 +441,79 @@ describe.skipIf(!testEnv)('two factor through Better Auth (spec 0014)', () => {
       }
     }
 
-    // Ten wrong codes in a row: even the right one is refused for 15 minutes.
-    const locked = await post(
+    // Better Auth's own per account lock is off: the right code still works, and clears the count.
+    const keys = codeThrottleKeys(secret)(account.id, undefined)
+    expect(await codeCount(keys.code)).toBe(11)
+    const right = await post(
       '/two-factor/verify-totp',
       { code: totpFor(setup.totpURI) },
       await passwordStep(account),
     )
-    expect(locked.status).toBe(429)
-    expect(await locked.json()).toMatchObject({
-      code: 'ACCOUNT_TEMPORARILY_LOCKED',
-    })
-    const { rows } = await dbs.owner.query<{ until: Date }>(
-      'select locked_until as until from two_factor where user_id = $1',
-      [account.id],
-    )
-    const minutes = ((rows[0]?.until.getTime() ?? 0) - Date.now()) / 60_000
-    expect(minutes).toBeGreaterThan(14)
-    expect(minutes).toBeLessThanOrEqual(15)
+    expect(right.status).toBe(200)
+    expect(await codeCount(keys.code)).toBeUndefined()
 
     const reasons = (await events(account.id))
       .slice(before)
       .map((e) => e.reason)
     expect(reasons.filter((r) => r === 'wrong_code')).toHaveLength(10)
-    expect(reasons.at(-1)).toBe('code_locked')
+    expect(reasons).not.toContain('code_locked')
+  })
+
+  it('locks the code step for one IP after ten wrong codes, while the owner’s IP still signs in (AC-3)', async () => {
+    const { account, setup } = await enrolled()
+    const keysFor = codeThrottleKeys(secret)
+    await seedCodeCount(keysFor(account.id, '198.51.100.7').code_ip, 10)
+
+    const locked = await post(
+      '/two-factor/verify-totp',
+      { code: totpFor(setup.totpURI) },
+      await passwordStep(account),
+      '198.51.100.7',
+    )
+    expect(locked.status).toBe(429)
+    const body = (await locked.json()) as {
+      code: string
+      retryAfterSeconds: number
+    }
+    expect(body.code).toBe('CODE_LOCKED')
+    expect(body.retryAfterSeconds).toBeGreaterThan(14 * 60)
+    expect(body.retryAfterSeconds).toBeLessThanOrEqual(15 * 60)
+    // The refused attempt did not reach the account wide count.
+    expect(await codeCount(keysFor(account.id, undefined).code)).toBeUndefined()
+    expect(await lockEmails(account.id)).toBe(1)
+
+    const owner = await post(
+      '/two-factor/verify-totp',
+      { code: totpFor(setup.totpURI) },
+      await passwordStep(account),
+      '198.51.100.8',
+    )
+    expect(owner.status).toBe(200)
+  })
+
+  it('locks the code step everywhere after twenty, records code_locked and emails the owner once (AC-3, AC-13, AC-15)', async () => {
+    const { account, setup } = await enrolled()
+    const before = (await events(account.id)).length
+    await seedCodeCount(
+      codeThrottleKeys(secret)(account.id, undefined).code,
+      20,
+    )
+
+    for (let i = 0; i < 2; i++) {
+      const locked = await post(
+        '/two-factor/verify-totp',
+        { code: totpFor(setup.totpURI) },
+        await passwordStep(account),
+      )
+      expect(locked.status).toBe(429)
+      expect(await locked.json()).toMatchObject({ code: 'CODE_LOCKED' })
+    }
+    const reasons = (await events(account.id))
+      .slice(before)
+      .map((e) => e.reason)
+    expect(reasons.filter((r) => r === 'code_locked')).toHaveLength(1)
+    expect(await lockEmails(account.id)).toBe(1)
+    // Only the setup's own session; the locked code steps made none.
     expect(await sessions(account.id)).toHaveLength(1)
   })
 

@@ -112,6 +112,21 @@ describe('send_email (spec 0009, AC-1, AC-3, AC-7)', () => {
     expect(markSent).toHaveBeenCalledOnce()
   })
 
+  it('sends the code step lock alert with a link to change the password (spec 0014, AC-3, AC-15)', async () => {
+    const send = sentOk()
+    await task(send)({
+      deliveryId,
+      to: 'ola@example.no',
+      template: 'code_step_locked',
+      fields: {},
+    })
+    const mail = send.mock.calls[0]?.[0] ?? {}
+    expect(mail.subject).toBe('Mange feil koder ved innlogging')
+    expect(mail.text).toContain(`${appUrl}/glemt-passord`)
+    expect(issueInviteForEmail).not.toHaveBeenCalled()
+    expect(markSent).toHaveBeenCalledOnce()
+  })
+
   it.each([
     ['email_change_approve', 'Godkjenn bytte av e-post'],
     ['email_change_confirm', 'Bekreft ny e-post'],
