@@ -155,7 +155,7 @@ It asks for your name and a password without echo (spec 0008, AC-1). It refuses 
 
 ## 8. Domains, later
 
-Until the product domain exists, both environments use their Railway names (AC-22). When it does: add the custom domains in Railway (production: the bare name, staging: `staging.`), add the records Railway shows to Cloudflare, switch `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>`, put staging behind Cloudflare Access with a bypass for `/api/health` and `/api/email/events` (AC-23), switch Better Auth's IP header to `cf-connecting-ip` and run the spoof check again (AC-25). The staging smoke run (`.github/workflows/staging-smoke.yml`) visits signed out pages and `/api/auth`, so give it a Cloudflare Access service token or bypass too, and change `SMOKE_URL` there.
+Until the product domain exists, both environments use their Railway names (AC-22). When it does: add the custom domains in Railway (production: the bare name, staging: `staging.`), add the records Railway shows to Cloudflare, switch `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>`, put staging behind Cloudflare Access with a bypass for `/api/health` and `/api/email/events` (AC-23), switch Better Auth's IP header to `cf-connecting-ip` and run the spoof check again (AC-25). The staging smoke run (`.github/workflows/staging-smoke.yml`) visits signed out pages and `/api/auth`, so give it a Cloudflare Access service token or bypass too. It reads its URL from `APP_URL` in `.env.staging`.
 
 ## Check it worked
 
