@@ -64,6 +64,7 @@ Chosen by /audit; `/develop tooling` installs exactly this.
 - **Tests**: Vitest for unit and integration (integration hits Postgres in Docker), Playwright for a few end to end flows. Mirrored layout: `<pkg>/tests/` mirrors `<pkg>/src/`, e.g. `packages/core/tests/cases/deadline.test.ts` for `src/cases/deadline.ts`.
 - **Integration tests**: named `*.int.test.ts`, run in their own Vitest project against the `gront_lys_test` database in the compose Postgres (`docker compose up -d`; `TEST_DATABASE_URL*` in `.env.development`), one file at a time. Their setup runs `db:setup` on that database first, so new migrations apply on their own. Skipped with a warning locally when those vars are unset, failing in CI.
 - **CI**: one `check` workflow on every PR and every push to `main` and `production` (Biome, Oxlint, typecheck, build, tests, e2e, and both Docker images built and started), on GitHub's runners with a Postgres 18 service container and `.env.development`: no secrets. Its `check` job is the one required check. Railway deploys staging from `main` once `Check` passes (Wait for CI); production deploys by hand from the `production` branch.
+- **Dependency updates**: Dependabot (`.github/dependabot.yml`), Mondays: one grouped PR for npm minor and patch, one for npm majors, one for GitHub Actions, skipping releases under 3 days old. Docker base images stay on their major tags by hand.
 
 ## Git
 
