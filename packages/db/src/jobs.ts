@@ -25,6 +25,10 @@ export const emailFieldSchemas = {
   // The notice that two factor was turned off (spec 0014, AC-15): no fields, no names. Its
   // button leads to the sign in page, which the worker builds from the app's own URL.
   two_factor_reset: z.strictObject({}),
+  // Changing the sign in email (spec 0014, AC-10): the link to /bekreft-epost, nothing else.
+  // The approval names no new address.
+  email_change_approve: z.strictObject({ link: httpLink }),
+  email_change_confirm: z.strictObject({ link: httpLink }),
 } as const
 
 const payloadBase = { deliveryId: z.uuid(), to: z.email() }
@@ -49,6 +53,16 @@ export const sendEmailPayloadSchema = z.discriminatedUnion('template', [
     ...payloadBase,
     template: z.literal('two_factor_reset'),
     fields: emailFieldSchemas.two_factor_reset,
+  }),
+  z.object({
+    ...payloadBase,
+    template: z.literal('email_change_approve'),
+    fields: emailFieldSchemas.email_change_approve,
+  }),
+  z.object({
+    ...payloadBase,
+    template: z.literal('email_change_confirm'),
+    fields: emailFieldSchemas.email_change_confirm,
   }),
 ])
 

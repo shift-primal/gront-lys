@@ -23,11 +23,18 @@ const pairs: readonly {
     handler: 'inviteHandler',
     onlyIn: 'features/invite/',
   },
+  // The email change links run before any session (spec 0014, AC-10).
+  {
+    input: 'emailLinkInput',
+    handler: 'emailLinkHandler',
+    onlyIn: 'features/account/email-link.ts',
+  },
 ]
 
 const missing =
   'server function without one of the pairs .validator(schoolInput(…)) and .handler(schoolHandler(…)), accountInput and accountHandler, platformInput and platformHandler, or inviteInput and inviteHandler'
-const misplaced = 'the invite pair is allowed only in features/invite/'
+const misplaced =
+  'the invite pair is allowed only in features/invite/, the email link pair only in features/account/email-link.ts'
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -73,6 +80,7 @@ const stepUpFunctions: Readonly<Record<string, readonly string[]>> = {
     'sendMemberReset',
     'resetMemberTwoFactor',
   ],
+  'features/account/email-change.ts': ['requestEmailChange'],
   'features/admin/server.ts': [
     'pauseSchool',
     'resumeSchool',

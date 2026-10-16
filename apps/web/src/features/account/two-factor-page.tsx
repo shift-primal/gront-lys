@@ -14,7 +14,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { encode } from 'uqr'
 import { z } from 'zod'
 import {
+  disableTwoFactor,
   enableTwoFactor,
+  generateBackupCodes,
   type TwoFactorSetup,
   verifyTotp,
 } from '#/features/auth/client'
@@ -23,22 +25,40 @@ import {
   firstError,
   setupFailureMessage,
 } from '#/features/auth/messages'
+import { PasswordDialog } from './password-dialog'
+import { forgetBrowsers } from './two-factor'
 
 export type TwoFactorState = {
   readonly enabled: boolean
   readonly required: boolean
   readonly unusedCodes: number | undefined
+  readonly trustedBrowsers: number
 }
 
 // /konto/to-trinn (spec 0014, AC-1, AC-2, AC-4): the password, then the QR code with its key as
 // text and the first code, then the ten recovery codes once. Leaving before the code leaves two
-// factor off. An account whose roles require it sees why it is here.
+// factor off. An account whose roles require it sees why it is here. Once it is on: new codes,
+// the remembered browsers, and "Slå av" or, for a required account, "Sett opp på nytt" (AC-5,
+// AC-6).
 export function TwoFactorPage({ state }: { readonly state: TwoFactorState }) {
   const [setup, setSetup] = useState<TwoFactorSetup | undefined>()
   const [codes, setCodes] = useState<readonly string[] | undefined>()
 
-  if (codes) return <RecoveryCodes codes={codes} />
-  if (state.enabled) return <TurnedOn unusedCodes={state.unusedCodes} />
+  if (codes) {
+    return (
+      <RecoveryCodes
+        codes={codes}
+        doneTo={state.enabled ? '/konto/to-trinn' : '/'}
+        // After new codes the page shows its on state again; after the setup it moves on.
+        onDone={() => {
+          if (state.enabled) setCodes(undefined)
+        }}
+      />
+    )
+  }
+  if (state.enabled) {
+    return <TurnedOn state={state} onNewCodes={setCodes} />
+  }
   return (
     <>
       <PageHeader title={m.two_factor_title()} lead={m.two_factor_lead()} />
@@ -58,20 +78,140 @@ export function TwoFactorPage({ state }: { readonly state: TwoFactorState }) {
 }
 
 function TurnedOn({
-  unusedCodes,
+  state,
+  onNewCodes,
 }: {
-  readonly unusedCodes: number | undefined
+  readonly state: TwoFactorState
+  readonly onNewCodes: (codes: readonly string[]) => void
 }) {
+  const router = useRouter()
+  const [asking, setAsking] = useState<'codes' | 'off' | undefined>()
+  const [forgetting, setForgetting] = useState(false)
+  const [forgotten, setForgotten] = useState<string | undefined>()
+
+  async function forget() {
+    setForgetting(true)
+    const answer = await forgetBrowsers({ data: {} })
+    setForgotten(
+      answer.ok ? m.two_factor_browsers_forgotten() : m.admin_failed(),
+    )
+    await router.invalidate()
+    setForgetting(false)
+  }
+
   return (
     <>
       <PageHeader title={m.two_factor_title()} lead={m.two_factor_lead()} />
       <InlineStatus tone="ok">{m.two_factor_state_on()}</InlineStatus>
-      {unusedCodes === undefined ? null : <p>{unusedCodesText(unusedCodes)}</p>}
+      <Card className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-xl font-semibold">
+            {m.two_factor_codes_new_title()}
+          </h2>
+          <p className="mt-1 text-text-muted">
+            {m.two_factor_codes_new_lead()}
+          </p>
+        </div>
+        {state.unusedCodes === undefined ? null : (
+          <p>{unusedCodesText(state.unusedCodes)}</p>
+        )}
+        <div>
+          <Button variant="secondary" onClick={() => setAsking('codes')}>
+            {m.two_factor_codes_new()}
+          </Button>
+        </div>
+      </Card>
+      <Card className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-xl font-semibold">
+            {m.two_factor_browsers_title()}
+          </h2>
+          <p className="mt-1 text-text-muted">{m.two_factor_browsers_lead()}</p>
+        </div>
+        <p>{browsersText(state.trustedBrowsers)}</p>
+        <InlineStatus tone="ok">{forgotten}</InlineStatus>
+        {state.trustedBrowsers > 0 ? (
+          <div>
+            <Button
+              variant="secondary"
+              disabled={forgetting}
+              onClick={() => void forget()}
+            >
+              {m.two_factor_browsers_forget()}
+            </Button>
+          </div>
+        ) : null}
+      </Card>
+      <Card className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-xl font-semibold">
+            {state.required
+              ? m.two_factor_redo_title()
+              : m.two_factor_off_title()}
+          </h2>
+          <p className="mt-1 text-text-muted">
+            {state.required
+              ? m.two_factor_redo_lead()
+              : m.two_factor_off_lead()}
+          </p>
+        </div>
+        <div>
+          <Button
+            variant={state.required ? 'secondary' : 'danger'}
+            onClick={() => setAsking('off')}
+          >
+            {state.required ? m.two_factor_redo() : m.two_factor_off()}
+          </Button>
+        </div>
+      </Card>
       <p>
         <Link to="/konto">{m.account_back()}</Link>
       </p>
+      <PasswordDialog
+        open={asking === 'codes'}
+        onOpenChange={(open) => setAsking(open ? 'codes' : undefined)}
+        title={m.two_factor_codes_new_confirm_title()}
+        text={m.two_factor_codes_new_confirm_text()}
+        submit={m.two_factor_codes_new()}
+        busy={m.two_factor_codes_new_busy()}
+        run={generateBackupCodes}
+        onDone={(answer) => {
+          setAsking(undefined)
+          onNewCodes(answer.backupCodes)
+        }}
+      />
+      <PasswordDialog
+        open={asking === 'off'}
+        onOpenChange={(open) => setAsking(open ? 'off' : undefined)}
+        title={
+          state.required
+            ? m.two_factor_redo_confirm_title()
+            : m.two_factor_off_confirm_title()
+        }
+        text={
+          state.required
+            ? m.two_factor_redo_confirm_text()
+            : m.two_factor_off_confirm_text()
+        }
+        submit={state.required ? m.two_factor_redo() : m.two_factor_off()}
+        busy={m.two_factor_off_busy()}
+        danger={!state.required}
+        run={disableTwoFactor}
+        onDone={async () => {
+          setAsking(undefined)
+          if (!state.required) toast({ title: m.two_factor_off_done() })
+          // The page reloads as off: the setup, which a required account cannot leave (AC-4).
+          await router.invalidate()
+        }}
+      />
     </>
   )
+}
+
+function browsersText(count: number): string {
+  if (count === 0) return m.two_factor_browsers_none()
+  if (count === 1) return m.two_factor_browsers_one()
+  return m.two_factor_browsers_many({ count })
 }
 
 function unusedCodesText(count: number): string {
@@ -255,8 +395,17 @@ function ScanStep({
   )
 }
 
-// The ten recovery codes, shown once (AC-2): copy, download, and a tick before moving on.
-function RecoveryCodes({ codes }: { readonly codes: readonly string[] }) {
+// The ten recovery codes, shown once (AC-2): copy, download, and a tick before moving on. After
+// the setup "Fortsett" goes on into the app; after new codes, back to this page.
+function RecoveryCodes({
+  codes,
+  doneTo,
+  onDone,
+}: {
+  readonly codes: readonly string[]
+  readonly doneTo: string
+  readonly onDone: () => void
+}) {
   const router = useRouter()
   const [saved, setSaved] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
@@ -332,7 +481,10 @@ function RecoveryCodes({ codes }: { readonly codes: readonly string[] }) {
         <div>
           <Button
             disabled={!saved}
-            onClick={() => void router.navigate({ href: '/', replace: true })}
+            onClick={() => {
+              onDone()
+              void router.navigate({ href: doneTo, replace: true })
+            }}
           >
             {m.two_factor_codes_done()}
           </Button>

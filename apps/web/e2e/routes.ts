@@ -7,6 +7,7 @@ export const routes = [
   { path: '/glemt-passord' },
   { path: '/tilbakestill-passord' },
   { path: '/invitasjon' },
+  { path: '/bekreft-epost' },
   { path: '/styleguide' },
   { path: '/velg-skole', signedIn: true },
   { path: '/ingen-skole', signedIn: true },

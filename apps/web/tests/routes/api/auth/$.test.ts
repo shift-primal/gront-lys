@@ -34,13 +34,16 @@ beforeEach(() => {
 })
 
 describe('/api/auth/$ allow list (spec 0006 AC-17, spec 0014 AC-16)', () => {
-  it('lets through exactly sign in, sign out, reset request and reset, plus the two factor setup and code step', () => {
+  it('lets through exactly the ten: sign in, sign out, reset request and reset, the two factor paths and the password change', () => {
     expect([...allowedAuthPaths].sort()).toEqual([
+      '/change-password',
       '/request-password-reset',
       '/reset-password',
       '/sign-in/email',
       '/sign-out',
+      '/two-factor/disable',
       '/two-factor/enable',
+      '/two-factor/generate-backup-codes',
       '/two-factor/verify-backup-code',
       '/two-factor/verify-totp',
     ])
@@ -54,6 +57,9 @@ describe('/api/auth/$ allow list (spec 0006 AC-17, spec 0014 AC-16)', () => {
     '/two-factor/enable',
     '/two-factor/verify-totp',
     '/two-factor/verify-backup-code',
+    '/two-factor/disable',
+    '/two-factor/generate-backup-codes',
+    '/change-password',
   ])('hands POST %s to Better Auth and returns its answer', async (path) => {
     const response = await call('POST', path)
 
@@ -71,15 +77,13 @@ describe('/api/auth/$ allow list (spec 0006 AC-17, spec 0014 AC-16)', () => {
     '/revoke-sessions',
     '/revoke-other-sessions',
     '/update-user',
-    '/change-password',
     '/change-email',
     '/delete-user',
     '/sign-up/email',
     '/send-verification-email',
     '/verify-email',
-    '/two-factor/disable',
-    '/two-factor/generate-backup-codes',
     '/two-factor/get-totp-uri',
+    '/two-factor/view-backup-codes',
     '/two-factor/send-otp',
     '/two-factor/verify-otp',
     '/ok',

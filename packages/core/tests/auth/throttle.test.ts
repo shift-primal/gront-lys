@@ -98,6 +98,24 @@ describe('throttleVerdict (spec 0006, AC-3)', () => {
     ).toEqual({ refused: true, retryAfterSeconds: 12 * 60, first: true })
   })
 
+  it('allows five password checks per account in 15 minutes (spec 0014, cross check)', () => {
+    expect(throttleWindowsMs.password_check).toBe(15 * minute)
+    expect(
+      throttleVerdict(
+        'password_check',
+        { count: 5, windowStart: start },
+        start,
+      ),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'password_check',
+        { count: 6, windowStart: start },
+        start + 5 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 10 * 60, first: true })
+  })
+
   it('never answers less than a second to wait', () => {
     expect(
       throttleVerdict(

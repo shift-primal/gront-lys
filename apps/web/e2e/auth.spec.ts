@@ -196,9 +196,9 @@ test('ending another session from Konto signs that browser out on its next reque
     .getByRole('button', { name: /^Logg ut økten i/ })
     .first()
     .click()
-  await expect(mine.page.getByRole('status')).toContainText(
-    'Økten er logget ut.',
-  )
+  await expect(
+    mine.page.getByRole('status').filter({ hasText: 'Økten er logget ut.' }),
+  ).toBeVisible()
   await expect(table.getByRole('row')).toHaveCount(3)
 
   await mine.page
@@ -208,9 +208,9 @@ test('ending another session from Konto signs that browser out on its next reque
     name: 'Logge ut av alle andre økter?',
   })
   await dialog.getByRole('button', { name: 'Logg ut alle andre' }).click()
-  await expect(mine.page.getByRole('status')).toContainText(
-    'Økten er logget ut.',
-  )
+  await expect(
+    mine.page.getByRole('status').filter({ hasText: 'Økten er logget ut.' }),
+  ).toBeVisible()
   await expect(table.getByRole('row')).toHaveCount(2)
   await expect(
     mine.page.getByText('Kontoen er bare logget inn her.'),
@@ -270,7 +270,7 @@ test('two schools land on the picker, none on Ingen skole, a paused school says 
   await alone.context.close()
 })
 
-test('only the four allowed auth endpoints answer, and no body carries a session token (AC-17)', async ({
+test('only the allowed auth endpoints answer, and no body carries a session token (AC-17)', async ({
   playwright,
   baseURL,
   data,
@@ -294,7 +294,7 @@ test('only the four allowed auth endpoints answer, and no body carries a session
     expect((await api.get(path)).status(), path).toBe(404)
   }
   for (const path of [
-    '/api/auth/change-password',
+    '/api/auth/change-email',
     '/api/auth/sign-up/email',
     '/api/auth/revoke-session',
     '/api/auth/update-user',

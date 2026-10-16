@@ -170,3 +170,30 @@ function rgb(hex: string): string {
   )
   return `rgb(${r},${g},${b})`
 }
+
+describe('renderEmail for an email change (spec 0014, AC-10, AC-15)', () => {
+  const change = `${appUrl}/bekreft-epost?token=${'c'.repeat(43)}`
+
+  it('asks the old address to approve, with the link and no new address', async () => {
+    const mail = await renderEmail(
+      { template: 'email_change_approve', fields: { link: change } },
+      { appUrl },
+    )
+    expect(mail.subject).toBe('Godkjenn bytte av e-post')
+    expect(mail.text).toContain(change)
+    expect(mail.text).toContain('Godkjenn bytte')
+    expect(mail.text).not.toMatch(/@/)
+    expect(mail.html.split(`href="${change}"`)).toHaveLength(3)
+  })
+
+  it('asks the new address to confirm, with the link', async () => {
+    const mail = await renderEmail(
+      { template: 'email_change_confirm', fields: { link: change } },
+      { appUrl },
+    )
+    expect(mail.subject).toBe('Bekreft ny e-post')
+    expect(mail.text).toContain(change)
+    expect(mail.text).toContain('innen én time')
+    expect(mail.html.split(`href="${change}"`)).toHaveLength(3)
+  })
+})

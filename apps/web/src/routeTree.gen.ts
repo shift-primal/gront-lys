@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
+import { Route as BekreftEpostRouteImport } from './routes/bekreft-epost'
 import { Route as GlemtPassordRouteImport } from './routes/glemt-passord'
 import { Route as IngenSkoleRouteImport } from './routes/ingen-skole'
 import { Route as InvitasjonRouteImport } from './routes/invitasjon'
@@ -45,6 +46,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRouteRoute = AdminRouteRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BekreftEpostRoute = BekreftEpostRouteImport.update({
+  id: '/bekreft-epost',
+  path: '/bekreft-epost',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GlemtPassordRoute = GlemtPassordRouteImport.update({
@@ -178,6 +184,7 @@ const SSchoolSlugSakReferenceRoute = SSchoolSlugSakReferenceRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
+  '/bekreft-epost': typeof BekreftEpostRoute
   '/glemt-passord': typeof GlemtPassordRoute
   '/ingen-skole': typeof IngenSkoleRoute
   '/invitasjon': typeof InvitasjonRoute
@@ -206,6 +213,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bekreft-epost': typeof BekreftEpostRoute
   '/glemt-passord': typeof GlemtPassordRoute
   '/ingen-skole': typeof IngenSkoleRoute
   '/invitasjon': typeof InvitasjonRoute
@@ -235,6 +243,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
+  '/bekreft-epost': typeof BekreftEpostRoute
   '/glemt-passord': typeof GlemtPassordRoute
   '/ingen-skole': typeof IngenSkoleRoute
   '/invitasjon': typeof InvitasjonRoute
@@ -266,6 +275,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/bekreft-epost'
     | '/glemt-passord'
     | '/ingen-skole'
     | '/invitasjon'
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/bekreft-epost'
     | '/glemt-passord'
     | '/ingen-skole'
     | '/invitasjon'
@@ -322,6 +333,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/bekreft-epost'
     | '/glemt-passord'
     | '/ingen-skole'
     | '/invitasjon'
@@ -352,6 +364,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
+  BekreftEpostRoute: typeof BekreftEpostRoute
   GlemtPassordRoute: typeof GlemtPassordRoute
   IngenSkoleRoute: typeof IngenSkoleRoute
   InvitasjonRoute: typeof InvitasjonRoute
@@ -381,6 +394,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bekreft-epost': {
+      id: '/bekreft-epost'
+      path: '/bekreft-epost'
+      fullPath: '/bekreft-epost'
+      preLoaderRoute: typeof BekreftEpostRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/glemt-passord': {
@@ -607,6 +627,7 @@ const SSchoolSlugRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRouteRoute: AdminRouteRouteWithChildren,
+  BekreftEpostRoute: BekreftEpostRoute,
   GlemtPassordRoute: GlemtPassordRoute,
   IngenSkoleRoute: IngenSkoleRoute,
   InvitasjonRoute: InvitasjonRoute,

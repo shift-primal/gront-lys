@@ -8,6 +8,9 @@ export const emailTemplates = [
   'member_invite',
   // Spec 0014, AC-15: the notice that a leader or support turned two factor off.
   'two_factor_reset',
+  // Spec 0014, AC-10, AC-15: changing the sign in email, to the old address, then the new one.
+  'email_change_approve',
+  'email_change_confirm',
 ] as const
 
 export type EmailTemplate = (typeof emailTemplates)[number]

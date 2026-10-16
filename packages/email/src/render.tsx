@@ -3,6 +3,8 @@
 import { m } from '@gront-lys/i18n/messages'
 import { render } from '@react-email/render'
 import type { ReactElement } from 'react'
+import { EmailChangeApproveEmail } from './templates/email-change-approve.tsx'
+import { EmailChangeConfirmEmail } from './templates/email-change-confirm.tsx'
 import { LeaderInviteEmail } from './templates/leader-invite.tsx'
 import {
   MemberInviteEmail,
@@ -34,6 +36,10 @@ export type EmailPayload =
   | {
       readonly template: 'two_factor_reset'
       readonly fields: Readonly<Record<string, never>>
+    }
+  | {
+      readonly template: 'email_change_approve' | 'email_change_confirm'
+      readonly fields: { readonly link: string }
     }
 
 export type RenderOptions = {
@@ -116,5 +122,25 @@ function compose(
         ),
       }
     }
+    case 'email_change_approve':
+      return {
+        subject: m.email_change_approve_subject({}, locale),
+        element: (
+          <EmailChangeApproveEmail
+            appUrl={options.appUrl}
+            link={payload.fields.link}
+          />
+        ),
+      }
+    case 'email_change_confirm':
+      return {
+        subject: m.email_change_confirm_subject({}, locale),
+        element: (
+          <EmailChangeConfirmEmail
+            appUrl={options.appUrl}
+            link={payload.fields.link}
+          />
+        ),
+      }
   }
 }
