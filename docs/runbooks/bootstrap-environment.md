@@ -106,7 +106,7 @@ GitHub, Actions, **Promote**, Run workflow (from `main`). Leave the commit empty
 
 Staging deploys every green commit on `main`, so a green commit on `main` is one staging already runs (or ran, for an earlier one). The run uses only its own Actions token; the repo still holds no secrets. By hand, `git push origin <sha>:production` does the same move without the checks, and deploys too, so use the workflow.
 
-Branch rules on a private repo need GitHub Pro (or Team), so on the Free plan nothing on GitHub's side stops a force push to `production` or `main`; the Promote workflow only ever moves `production` forward.
+The ruleset `protect main and production` (Settings, Rules; it needs GitHub Pro on a private repo) blocks deletion and force pushes on both branches and requires the `check` status check. Do not add "Require a pull request" to `production`: the Promote push would be refused. A fast forward to a commit whose `check` passed needs no bypass entry.
 
 ## 6. First deploy
 
