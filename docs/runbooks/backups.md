@@ -55,11 +55,11 @@ BACKUP_ACCESS_KEY=bitwarden("<id>")
 BACKUP_SECRET_KEY=bitwarden("<id>")
 ```
 
-Merge it, then move the `production` branch to it as for any release.
+Merge it, then release it to production with the Promote workflow, as for any release ([bootstrap runbook](bootstrap-environment.md)).
 
 ### 6. The Railway service
 
-In the `gront-lys` project, `production` environment only, add a service `backup` from the GitHub repo, following the `production` branch with automatic deploys off, like web and worker:
+In the `gront-lys` project, `production` environment only, add a service `backup` from the GitHub repo, following the `production` branch with automatic deploys on and Wait for CI off, like web and worker (Promote has already checked CI):
 
 | Setting | Value |
 |---|---|
