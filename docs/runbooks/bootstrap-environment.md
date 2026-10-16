@@ -102,7 +102,7 @@ One small pull request changes `.env.<env>`: `APP_URL` and `BETTER_AUTH_URL` (th
 
 **Production only**: create the `production` branch from a commit staging already runs. From then on a release is one step:
 
-GitHub, Actions, **Promote**, Run workflow (from `main`). Leave the commit empty to release the head of `main`, or give the sha of an earlier commit on `main`. It moves `production` forward to that commit only if the commit is on `main`, is ahead of `production`, and every workflow in its `REQUIRED_WORKFLOWS` (today `check.yml`) has a passing run on it. Otherwise it fails and says which rule stopped it. Its summary lists the commits released, and Railway deploys the moved branch.
+GitHub, Actions, **Promote**, Run workflow (from `main`). Leave the commit empty to release the head of `main`, or give the sha of an earlier commit on `main`. It moves `production` forward to that commit only if the commit is on `main`, is ahead of `production`, and every workflow in its `REQUIRED_WORKFLOWS` (today `check.yml` and `staging-smoke.yml`, so staging must have deployed and smoke tested the commit) has a passing run on it. Otherwise it fails and says which rule stopped it. Its summary lists the commits released, and Railway deploys the moved branch.
 
 Staging deploys every green commit on `main`, so a green commit on `main` is one staging already runs (or ran, for an earlier one). The run uses only its own Actions token; the repo still holds no secrets. By hand, `git push origin <sha>:production` does the same move without the checks, and deploys too, so use the workflow.
 
