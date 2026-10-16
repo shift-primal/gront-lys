@@ -93,7 +93,7 @@ From the faglig leder agent, quoting [docs/legal](../../legal/). Law and judgeme
 
   The type declares `stepMovers: { verifying: ['faglig_leder'] }`, so only the faglig leder verifies, closes or sends back. A deputy lead for the area (a leader of the case, spec 0004) does every step before that. Cancel ("Ikke en TEA-feil" or another reason) and reopen are for leaders, as in spec 0003, except that cancel at `verifying`, and reopen of a case closed or cancelled from `verifying`, are for the faglig leder only.
 
-  `reopenStep` may be a pure function of the case state; for this type it returns `reported` when the case was cancelled at `reported`, else `correcting`.
+  `reopenStep` may be a pure function of the case state; for this type it returns `reported` when the case was cancelled at `reported`, `investigating` when no `investigation` was ever saved, else `correcting`.
 - **AC-8** (faglig leder audience): `CaseAudience` gains `faglig_leder`: the school's active faglig leder only, never a deputy, whatever the area or audience. `validateCaseType` accepts it in section readers and writers and in `stepMovers`. The spec 0004 role matrix tests it, and a registry test checks that `tea_deviation` passes `validateCaseType`.
 - **AC-9** (final report): an entries section `finalReport` `{ text (1 to 4000) }`, "Sluttrapport", for the faglig leder only. Readers `leader`, `owner`, `faglig_leder`; writer `faglig_leder`. It is written at `verifying` and `closed`. The registry gains the section flag `writableWhenFrozen`, honoured in `sectionOf`, `offeredActions` and `canChange`; `finalReport` sets it, so it can be written on a closed case. A new server function `addTeaEntry` adds the entry. `shareTo` widens to `'affected' | 'reporter'`, and `finalReport` declares `shareTo: 'reporter'`, so the faglig leder can share single entries with the reporter, as facts are shared with the affected teacher in spec 0018. `validateCaseType` checks that the share role is one of the type's person roles.
 - **AC-10** (list): a page "TEA-avvik" at `/s/<slug>/tea-avvik`, in the main navigation for every role, using `listCases` (newest first by number, 50 per page, "Vis flere").
@@ -154,7 +154,7 @@ One migration, values only: no new table or column.
 | Field | `tea_deviation` |
 |---|---|
 | steps | `reported` (new: `investigating`), `investigating` (`correcting`), `correcting` (`notifying`), `notifying` (`verifying`), `verifying` (`closed`, `correcting`), `closed`, `cancelled` |
-| `initialStep`, `reopenStep` | `reported`; `reported` when cancelled at `reported`, else `correcting` |
+| `initialStep`, `reopenStep` | `reported`; `reported` when cancelled at `reported`, `investigating` with no `investigation` saved, else `correcting` |
 | `reasonRequired` | `[{ from: 'verifying', to: 'correcting' }]` |
 | `sectionRequired`, `sectionRequiredSinceEntry` | AC-7; `true` |
 | `stepMovers` | `{ verifying: ['faglig_leder'] }` |
@@ -179,6 +179,7 @@ reported ─► investigating ─► correcting ─► notifying ─► verifyin
                                   └──── send back (reason) ──┘                 (faglig leder only)
 any open step ──cancel (reason, leader; faglig leder only at verifying)──► cancelled
 cancelled at reported ──reopen (reason, leader)──► reported
+cancelled with no investigation saved ──reopen (reason, leader)──► investigating
 other cancelled, closed ──reopen (reason, leader; faglig leder only from verifying)──► correcting
 ```
 
