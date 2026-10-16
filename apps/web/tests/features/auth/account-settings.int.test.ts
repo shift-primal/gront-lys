@@ -8,7 +8,10 @@ import {
   testEnv,
 } from '../../../../../packages/db/tests/support/test-db.ts'
 import { type Auth, createAuth } from '../../../src/features/auth/auth.ts'
-import { throttleHasher } from '../../../src/features/auth/throttle-keys.ts'
+import {
+  codeThrottleKeys,
+  throttleHasher,
+} from '../../../src/features/auth/throttle-keys.ts'
 import { totpFor } from '../../support/totp.ts'
 
 const origin = 'http://localhost:3000'
@@ -175,6 +178,17 @@ describe.skipIf(!testEnv)(
       const cookie = await signIn(account)
       await rememberRow(account.id)
       const [, confirmed] = await sessions(account.id)
+      await dbs.owner.query(
+        `insert into email_change (user_id, new_email, step, token_hash, expires_at)
+         values ($1, $2, 'confirm_new', $3, now() + interval '1 hour')`,
+        [account.id, `ny-${account.id}@example.no`, `hash-${account.id}`],
+      )
+      // Wrong codes counted against the account end with the password (spec 0014, AC-3).
+      const codeKey = codeThrottleKeys(secret)(account.id, undefined).code
+      await dbs.owner.query(
+        'insert into rate_limit (key, count, last_request) values ($1, 15, $2)',
+        [codeKey, Date.now()],
+      )
 
       const wrong = await post(
         '/change-password',
@@ -207,8 +221,23 @@ describe.skipIf(!testEnv)(
         confirmed?.confirmed_at?.getTime(),
       )
       expect(await rememberedCount(account.id)).toBe(0)
+      // A change of email in progress ends too (spec 0014, AC-10).
+      const { rows: pending } = await dbs.owner.query(
+        'select 1 from email_change where user_id = $1',
+        [account.id],
+      )
+      expect(pending).toHaveLength(0)
       expect((await post('/sign-out', {}, other)).status).toBe(200)
       expect(await kinds(account.id)).toContain('password_changed')
+      await expect
+        .poll(async () => {
+          const { rows } = await dbs.owner.query(
+            'select 1 from rate_limit where key = $1',
+            [codeKey],
+          )
+          return rows.length
+        })
+        .toBe(0)
 
       const again = await post('/sign-in/email', {
         email: account.email,
@@ -238,8 +267,9 @@ describe.skipIf(!testEnv)(
       expect(await sessions(account.id)).toHaveLength(1)
     })
 
-    it('stops the password checks of an account after five wrong passwords in 15 minutes, from any IP (cross check)', async () => {
+    it('stops a session’s password checks after five wrong passwords in 15 minutes, from any IP, and leaves the owner’s other session alone (review)', async () => {
       const account = await fx.account()
+      const owner = await signIn(account)
       const cookie = await signIn(account)
       for (let i = 0; i < 5; i += 1) {
         const wrong = await post(
@@ -256,6 +286,13 @@ describe.skipIf(!testEnv)(
       )
       expect(refused.status).toBe(429)
       expect(await refused.json()).toMatchObject({ code: 'PASSWORD_THROTTLED' })
+
+      const own = await post(
+        '/two-factor/enable',
+        { password: account.password },
+        owner,
+      )
+      expect(own.status).toBe(200)
     })
 
     it('clears the count once a password passes', async () => {

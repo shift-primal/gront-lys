@@ -3,6 +3,7 @@
 import { m } from '@gront-lys/i18n/messages'
 import { render } from '@react-email/render'
 import type { ReactElement } from 'react'
+import { CodeStepLockedEmail } from './templates/code-step-locked.tsx'
 import { EmailChangeApproveEmail } from './templates/email-change-approve.tsx'
 import { EmailChangeConfirmEmail } from './templates/email-change-confirm.tsx'
 import { LeaderInviteEmail } from './templates/leader-invite.tsx'
@@ -34,7 +35,7 @@ export type EmailPayload =
       }
     }
   | {
-      readonly template: 'two_factor_reset'
+      readonly template: 'two_factor_reset' | 'code_step_locked'
       readonly fields: Readonly<Record<string, never>>
     }
   | {
@@ -119,6 +120,16 @@ function compose(
         subject: m.email_two_factor_reset_subject({}, locale),
         element: (
           <TwoFactorResetEmail appUrl={options.appUrl} link={options.link} />
+        ),
+      }
+    }
+    case 'code_step_locked': {
+      if (!options.link)
+        throw new Error('renderEmail: code_step_locked needs a link')
+      return {
+        subject: m.email_code_step_locked_subject({}, locale),
+        element: (
+          <CodeStepLockedEmail appUrl={options.appUrl} link={options.link} />
         ),
       }
     }

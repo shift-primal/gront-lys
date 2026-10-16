@@ -10,6 +10,9 @@ export type ThrottleKeys = Readonly<
       | 'member_reset'
       | 'step_up'
       | 'password_check'
+      | 'email_change'
+      | 'code_ip'
+      | 'code'
     >,
     string
   >
@@ -60,15 +63,30 @@ export function stepUpThrottleKey(secret: string) {
       .digest('base64url')}`
 }
 
-// An account's password checks outside sign in (spec 0014, cross check): turning two factor on or
-// off, new recovery codes and a password change share one count, keyed by a hash of the account
-// id, so a stolen session cannot guess the password from many IPs.
+// A session's password checks outside sign in (spec 0014, review): turning two factor on or off,
+// new recovery codes and a password change share one count, keyed by a hash of the session id,
+// so a stolen session can neither guess the password nor use up the owner's own tries.
 export function passwordCheckThrottleKey(secret: string) {
   const key = Buffer.from(
     hkdfSync('sha256', secret, '', 'password-check-throttle', 32),
   )
-  return (userId: string): string =>
+  return (sessionId: string): string =>
     `${throttleKeyPrefixes.password_check}${createHmac('sha256', key)
-      .update(userId)
+      .update(sessionId)
       .digest('base64url')}`
+}
+
+// The sign in code step's two counts (spec 0014, AC-3): per account and IP, and per account from
+// every IP. Keyed hashes from the same secret through HKDF with their own info, never an IP or id.
+export function codeThrottleKeys(secret: string) {
+  const key = Buffer.from(hkdfSync('sha256', secret, '', 'code-throttle', 32))
+  const hash = (value: string) =>
+    createHmac('sha256', key).update(value).digest('base64url')
+  return (
+    userId: string,
+    ip: string | undefined,
+  ): { readonly code_ip: string; readonly code: string } => ({
+    code_ip: `${throttleKeyPrefixes.code_ip}${hash(`${userId}:${ip ?? 'unknown'}`)}`,
+    code: `${throttleKeyPrefixes.code}${hash(userId)}`,
+  })
 }

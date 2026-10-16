@@ -80,8 +80,8 @@ spec [0014](../specs/0014-two-factor-step-up-account/index.md) · code in `apps/
   - [x] Prove it: Playwright and axe over every new page and dialog, the runbook for a locked out admin (AC-12, AC-17)
 - [ ] Verify it: `/check verify two factor, step up, and account settings`
 - [x] Test it: `/test two factor, step up, and account settings`
-- [x] Review it (fresh model): `/check review two factor, step up, and account settings`, changes requested, see [the review](../reviews/2026-10-16-feat-two-factor-step-up-account.md); the major is fixed, the minors wait on a decision
-- [ ] Document it: `/document two factor, step up, and account settings`
+- [x] Review it (fresh model): `/check review two factor, step up, and account settings`, changes requested, see [the review](../reviews/2026-10-16-feat-two-factor-step-up-account.md); the major and three minors are fixed
+- [x] Document it: `/document two factor, step up, and account settings`, see the [changelog](../../CHANGELOG.md)
 
 ### 13. Audit log · in-progress · GA
 A school wide, append only log of who did what and when (F-067), kept five years, searchable and filterable. Events start recording from Slice 1; this feature adds the viewer and the retention rules.
