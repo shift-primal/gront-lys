@@ -1,8 +1,14 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { emailChangeForm } from '@gront-lys/core/auth'
+import {
+  emailChangeForm,
+  throttleKeyPrefixes,
+  throttleVerdict,
+  throttleWindowsMs,
+} from '@gront-lys/core/auth'
 import {
   accountEmail,
   cancelEmailChange as cancelChange,
+  countThrottle,
   pendingEmailChange,
   requestEmailChange as requestChange,
 } from '@gront-lys/db'
@@ -45,7 +51,8 @@ export const myEmailChange = createServerFn({ method: 'GET' })
     ),
   )
 
-// A taken address answers the same as a free one; the last link checks it (AC-10).
+// A taken address answers the same as a free one; the last link checks it (AC-10). Each request
+// sends an email, so an account gets 3 an hour, whatever the address.
 export const requestEmailChange = createServerFn({ method: 'POST' })
   .validator(accountInput(emailChangeForm))
   .handler(
@@ -55,13 +62,30 @@ export const requestEmailChange = createServerFn({ method: 'POST' })
         if (!emailEnabled) {
           return { ok: false as const, error: 'email_disabled' as const }
         }
+        const now = new Date()
+        const verdict = throttleVerdict(
+          'email_change',
+          await countThrottle(tx, {
+            key: `${throttleKeyPrefixes.email_change}${userId}`,
+            windowMs: throttleWindowsMs.email_change,
+            now: now.getTime(),
+          }),
+          now.getTime(),
+        )
+        if (verdict.refused) {
+          return {
+            ok: false as const,
+            error: 'throttled' as const,
+            retryAfterSeconds: verdict.retryAfterSeconds,
+          }
+        }
         return requestChange(tx, {
           userId,
           newEmail: data.newEmail,
           token: randomBytes(32).toString('base64url'),
           deliveryId: randomUUID(),
           baseURL,
-          now: new Date(),
+          now,
           sessionId,
           facts: requestFacts(getRequest(), undefined),
         })

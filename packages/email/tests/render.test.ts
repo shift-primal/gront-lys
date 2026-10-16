@@ -160,6 +160,32 @@ describe('renderEmail for the two factor notice (spec 0014, AC-15)', () => {
   })
 })
 
+describe('renderEmail for the code step lock alert (spec 0014, AC-3, AC-15)', () => {
+  const forgot = `${appUrl}/glemt-passord`
+
+  it('warns the owner, names no one, and leads to changing the password', async () => {
+    const mail = await renderEmail(
+      { template: 'code_step_locked', fields: {} },
+      { appUrl, link: forgot },
+    )
+    expect(mail.subject).toBe('Mange feil koder ved innlogging')
+    expect(mail.text).toContain(
+      'Noen skrev riktig passord til kontoen din, men feil kode mange ganger.',
+    )
+    expect(mail.text).toContain('Var det ikke deg, bytt passordet ditt nå.')
+    expect(mail.text).toContain('Bytt passord')
+    expect(mail.text).toContain(forgot)
+    expect(mail.text).not.toMatch(/@/)
+    expect(mail.html.split(`href="${forgot}"`)).toHaveLength(3)
+  })
+
+  it('refuses to render without a link', async () => {
+    await expect(
+      renderEmail({ template: 'code_step_locked', fields: {} }, { appUrl }),
+    ).rejects.toThrow('code_step_locked needs a link')
+  })
+})
+
 function text(plain: string): string[] {
   return plain.trim().split('\n')
 }

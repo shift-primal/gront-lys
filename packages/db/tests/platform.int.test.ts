@@ -215,6 +215,8 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       // Support's leader two factor reset (spec 0014, AC-12): removes the password, ends the
       // sessions and remembered browsers, and turns two factor off. Account tables only.
       auth_credential: ['SELECT', 'UPDATE'],
+      // Support's leader reset also ends a pending email change (spec 0014, AC-12).
+      email_change: ['DELETE', 'SELECT'],
       // Queues invites, moves rows on send and events, deletes after 90 days (spec 0009).
       email_delivery: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       licence_class: ['SELECT'],
@@ -232,6 +234,27 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
       user: ['INSERT', 'SELECT', 'UPDATE'],
       verification: ['DELETE', 'SELECT'],
     })
+  })
+
+  it('may only remove a password, never set one (spec 0014, AC-12)', async () => {
+    const person = await fx.account()
+    expect(
+      await sqlState(
+        dbs.platform.pool.query(
+          `update auth_credential set password = 'hash' where user_id = $1`,
+          [person.id],
+        ),
+      ),
+    ).toBe('42501')
+    await dbs.platform.pool.query(
+      'update auth_credential set password = null where user_id = $1',
+      [person.id],
+    )
+    const { rows } = await dbs.owner.query(
+      'select password from auth_credential where user_id = $1',
+      [person.id],
+    )
+    expect(rows).toEqual([{ password: null }])
   })
 
   it('cannot rename a member, only change its status and login', async () => {

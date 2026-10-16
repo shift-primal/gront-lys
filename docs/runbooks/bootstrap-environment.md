@@ -2,7 +2,7 @@
 
 This runbook sets up a Railway environment from nothing: the Neon branch, the Bitwarden project and machine account, the secrets, the Railway services, the domain, the first deploy, and then the demo data (staging) or the first admin (production). It ends with a table that checks the result against [spec 0012](../specs/0012-local-dev-railway-environments/index.md). You can rebuild either environment from this page alone.
 
-Everything here is a one time setup. After it, staging deploys itself from `main` once `Check` passes, and production deploys only when you move the `production` branch and press Deploy.
+Everything here is a one time setup. After it, staging deploys itself from `main` once `Check` passes, and production deploys only when you run the Promote workflow.
 
 `<env>` below is `staging` or `production`. Production is the same as staging except where a step says otherwise.
 
@@ -90,7 +90,7 @@ The ids go into `.env.<env>` as `bitwarden("<id>")`, replacing the zero placehol
 
    - Root directory: empty (the Dockerfiles build from the repo root). Watch paths: none, so one commit deploys both (AC-12).
    - Duplicating `staging` into `production` copies these settings as they are, so check the pre deploy command is not still the one off seed line from step 7 (production has no `DEMO_PASSWORD`, so that deploy fails).
-   - Source branch: `main` with **Wait for CI** on (staging), or `production` with automatic deploys **off** (production) (AC-14).
+   - Source branch: `main` with **Wait for CI** on (staging), or `production` with automatic deploys **on** and Wait for CI **off** (production) (AC-14). Production's push comes from the Promote workflow, which already checked CI, and a push by the Actions token starts no workflow for Railway to wait for.
 3. Variables, exactly two per service (AC-10):
    - `APP_ENV` = `<env>`
    - `BWS_ACCESS_TOKEN` = the token from step 2
@@ -100,13 +100,13 @@ The ids go into `.env.<env>` as `bitwarden("<id>")`, replacing the zero placehol
 
 One small pull request changes `.env.<env>`: `APP_URL` and `BETTER_AUTH_URL` (the generated domain), `SENTRY_DSN`, and each `bitwarden("<id>")`. Merge it. Staging deploys it once `Check` passes.
 
-**Production only**: create the `production` branch from a commit staging already runs, and protect it so it only moves forward (Settings, Branches, a rule for `production`: no force pushes, no deletions). From then on a release is:
+**Production only**: create the `production` branch from a commit staging already runs. From then on a release is one step:
 
-```bash
-git push origin <sha>:production   # a green commit staging already runs; fast forward only
-```
+GitHub, Actions, **Promote**, Run workflow (from `main`). Leave the commit empty to release the head of `main`, or give the sha of an earlier commit on `main`. It moves `production` forward to that commit only if the commit is on `main`, is ahead of `production`, and every workflow in its `REQUIRED_WORKFLOWS` (today `check.yml`) has a passing run on it. Otherwise it fails and says which rule stopped it. Its summary lists the commits released, and Railway deploys the moved branch.
 
-then Deploy in Railway's `production` environment.
+Staging deploys every green commit on `main`, so a green commit on `main` is one staging already runs (or ran, for an earlier one). The run uses only its own Actions token; the repo still holds no secrets. By hand, `git push origin <sha>:production` does the same move without the checks, and deploys too, so use the workflow.
+
+The ruleset `protect main and production` (Settings, Rules; it needs GitHub Pro on a private repo) blocks deletion and force pushes on both branches and requires the `check` status check. Do not add "Require a pull request" to `production`: the Promote push would be refused. A fast forward to a commit whose `check` passed needs no bypass entry.
 
 ## 6. First deploy
 
@@ -122,15 +122,16 @@ A missing secret or a wrong token stops boot with a message naming the variable 
 
 Both run inside the web container, so no staging or production secret ever touches your machine (AC-18).
 
-**Staging**: run the seed as a one off pre deploy. In web's Settings, set the pre deploy command to
+**Staging**: run the demo seed ([spec 0017](../specs/0017-demo-seed.md)) in a terminal in the web container, set up as in the production steps below (`railway ssh`), but with `--environment staging`:
 
 ```bash
-sh -c "varlock run -- node bin/db-setup.mjs && varlock run -- node bin/seed.mjs"
+railway ssh --environment staging --service web
+varlock run -- node bin/seed.mjs
 ```
 
-press Deploy, wait until web is online, then set it back to `varlock run -- node bin/db-setup.mjs` and Deploy again.
+It fills in the demo: six schools (Nord, Sør and Midt filled in, Fjord waiting for its leader, Vest paused, Øst closed), the admins `admin@example.no` and `drift@example.no`, the faglige ledere `silje@`, `ola@`, `erik@` and `kari@`, teachers, office staff, teacher cards and deviation cases, all on `@example.no` with `DEMO_PASSWORD`. The admins and leaders get two factor with one demo key, and the seed prints its `otpauth://` link in the terminal: add it to your authenticator app once (paste it, or type the `secret` part). It refuses production and any database that already holds schools it did not create. Run it again whenever you like: it adds only what is missing and sets the demo passwords again, and leaves what you changed while demoing alone.
 
-It seeds the demo schools and accounts (`ola@example.no`, `kari@example.no`, `nils@example.no`) with `DEMO_PASSWORD`. It refuses production and any database that already holds schools it did not create. Running it again only sets the demo passwords again.
+Without a terminal, the one off pre deploy works too: set web's pre deploy command to `sh -c "varlock run -- node bin/db-setup.mjs && varlock run -- node bin/seed.mjs"`, press Deploy, wait until web is online, then set it back to `varlock run -- node bin/db-setup.mjs` and Deploy again. The key is then not printed, since it would land in the deploy log; run the seed once from a terminal later to see it (that run changes nothing else). Leave the seed out of the standing pre deploy command: a school made by hand on staging would make every deploy fail on the guard.
 
 **Production** needs a terminal, since it asks for a password. Railway ties each SSH key to one Railway account, and `railway ssh` lands in whichever account the key belongs to (the title bar shows it). So:
 
@@ -169,7 +170,7 @@ Until the product domain exists, both environments use their Railway names (AC-2
 | Role passwords come from Bitwarden | Change the app password inside `DATABASE_URL` in Bitwarden, redeploy: the app still connects | AC-11a |
 | Region | Both services and the environment show EU West | AC-21 |
 | Staging follows `main` after CI | A merge with `Check` red does not deploy; green does | AC-14 |
-| Production deploys by hand only | A merge to `main` leaves production alone; moving `production` and pressing Deploy releases that commit | AC-14 |
+| Production deploys by hand only | A merge to `main` leaves production alone; running Promote releases that commit | AC-14 |
 | The client IP cannot be spoofed | Sign in wrongly 6 times with a different `x-forwarded-for` and `x-real-ip` on each try: the 6th is still throttled | AC-25 |
 | Sentry sees both sides | Throw a test error on the server and in the browser: both arrive tagged with `<env>` and the commit | AC-9 |
 | Staging has demo data only | `select email from "user";` on `staging` lists only the demo accounts | AC-16, AC-17 |

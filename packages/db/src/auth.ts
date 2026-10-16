@@ -431,8 +431,9 @@ export async function forgetTrustedBrowsers(
 }
 
 // Turns an account's two factor off for a reset (AC-11, AC-12): the secret and recovery codes,
-// the flag, every remembered browser and code step in progress, and every session. Runs on the
-// caller's role (app for a leader, platform for support), whose grants cover exactly these.
+// the flag, every remembered browser and code step in progress, every session, and a pending
+// email change. Runs on the caller's role (app for a leader, platform for support), whose grants
+// cover exactly these.
 // Returns whether two factor was on.
 export async function resetTwoFactor(
   tx: Pick<Tx, 'select' | 'update' | 'delete'>,
@@ -459,6 +460,8 @@ export async function resetTwoFactor(
       ),
     )
   await tx.delete(session).where(eq(session.userId, input.userId))
+  // A pending email change goes too: it was started from a session that no longer exists.
+  await tx.delete(emailChange).where(eq(emailChange.userId, input.userId))
   return flag?.on ?? false
 }
 

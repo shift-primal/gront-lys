@@ -66,7 +66,7 @@ spec [0010](../specs/0010-teacher-office-accounts/index.md) · code in `apps/web
 - [x] Verify it: `/check verify teacher and office accounts`, all 17 criteria in the running app
 - [x] Test it: `/test teacher and office accounts`, the gaps [the review](../reviews/2026-10-05-feat-member-running.md) found (paging and Norwegian order, races, the cross school case, `email_verified` on reset)
 
-### 12. Two factor, step up, and account settings · in-progress · GA
+### 12. Two factor, step up, and account settings · done · GA
 Two factor with an authenticator app and recovery codes (F-077), step up confirmation before sensitive actions (F-079), and changing your own password and email (F-076).
 **Done when:** a user can turn on two factor and recover access with a code; sensitive actions (role changes, resets, deletions) ask for a fresh confirmation; changing email confirms the new address first.
 **Carried in from #7 (spec 0006):** two factor is required for the system admin; changing password and email on `/konto` goes through new allowed endpoints with the breach check and their own `account_event` kinds; trusted devices skip the email throttle, which closes the last lockout path.
@@ -78,10 +78,11 @@ spec [0014](../specs/0014-two-factor-step-up-account/index.md) · code in `apps/
   - [x] Step up and the resets: `confirmStepUp`, `stepUp` on the people and admin actions, the leader and support two factor resets, the `two_factor_reset` email (AC-7, AC-8, AC-11, AC-12, AC-13, AC-15)
   - [x] Account settings: change password, change email with `email_change`, remembered browsers, turn off and set up again (AC-5, AC-6, AC-9, AC-10, AC-13, AC-15)
   - [x] Prove it: Playwright and axe over every new page and dialog, the runbook for a locked out admin (AC-12, AC-17)
-- [ ] Verify it: `/check verify two factor, step up, and account settings`
+  - [x] Review follow ups: the code step counts per account and IP with the `code_step_locked` email, other sessions end when two factor turns on (migration 0026, milestone 5)
+- [x] Verify it: `/check verify two factor, step up, and account settings`, plus the breach check on staging (a leaked password refused on `/konto`, 2026-10-16)
 - [x] Test it: `/test two factor, step up, and account settings`
-- [x] Review it (fresh model): `/check review two factor, step up, and account settings`, changes requested, see [the review](../reviews/2026-10-16-feat-two-factor-step-up-account.md); the major is fixed, the minors wait on a decision
-- [ ] Document it: `/document two factor, step up, and account settings`
+- [x] Review it (fresh model): `/check review two factor, step up, and account settings`, changes requested, see [the review](../reviews/2026-10-16-feat-two-factor-step-up-account.md); all six findings are fixed (PRs #52, #55, #69)
+- [x] Document it: `/document two factor, step up, and account settings`, see the [changelog](../../CHANGELOG.md)
 
 ### 13. Audit log · in-progress · GA
 A school wide, append only log of who did what and when (F-067), kept five years, searchable and filterable. Events start recording from Slice 1; this feature adds the viewer and the retention rules.
