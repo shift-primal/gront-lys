@@ -31,10 +31,18 @@ spec [0013](../specs/0013-teacher-list-card/index.md)
 - [x] Verify it: `/check verify teacher list and teacher card`
 - [x] Test it: `/test teacher list and teacher card`
 
-### 17. Class authorisations and deputy areas · needs a decision
+### 17. Class authorisations and deputy areas · in-progress
 Record and confirm each teacher's class authorisations (F-032): what was shown, date checked, valid until, confirmed by. Assign deputy lead areas, at most one per area (F-033). The lifecycle is waiting for confirmation → active → historical.
 **Done when:** a faglig leder can confirm an authorisation in a small focused dialog; it turns historical when its date passes; assigning a deputy area asks for step up and refuses a second holder for the same area.
-- [ ] Design it (spec): `/architect class authorisations and deputy areas`
+spec [0015](../specs/0015-class-authorisations-deputy-areas/index.md). Build after #12 (one migration in flight at a time).
+- [x] Design it (spec): `/architect class authorisations and deputy areas`
+- [ ] Build it: `/develop class authorisations and deputy areas`
+  - [ ] Thin thread: core rules, the migration (two tables, the append only check log, the deputy column, leader only policies), "Klassegodkjenninger" with add and confirm end to end (AC-1 to AC-4, AC-6, AC-13 to AC-15, AC-17)
+  - [ ] History, end and remove, "Vis kontroller" (AC-5, AC-7, AC-13, AC-14)
+  - [ ] Deputy areas: eligibility, assign and end with step up, takeover, the role following the areas, the people page changes (AC-8 to AC-11, AC-13 to AC-15)
+  - [ ] Teacher list "Klasser" and "Klasse" filter, then prove it: Playwright and axe (AC-1, AC-12, AC-16)
+- [ ] Verify it: `/check verify class authorisations and deputy areas`
+- [ ] Test it: `/test class authorisations and deputy areas`
 
 ### 18. Compliance readiness board · needs a decision · GA
 One computation of whether the school is lawfully set up (F-088), covering the school check (F-007) and class coverage (F-071): offered classes, faglig leder and deputy cover, confirmed authorisations, TEA confirmation, recertifications, health certificates, first aid, routines, and unreported changes. A grid of classes and people in green, yellow, or red, where every red cell links to the exact fix. A summary sits on top of the inbox.
@@ -63,5 +71,5 @@ A guided path for a new school (F-089): school information → classes offered �
 ### 51. Faglig leder handover and leaving · needs a decision
 Hand the faglig leder role to a successor or leave with no successor (spec 0002's `handover` and `noSuccessor` rules), with the successor invite, the warning that the successor must be approved as faglig leder (trafikklærerforskriften § 5), and naming any waiting leader invite the handover withdraws. Parked on #16 by specs 0002 and 0010; split out by spec 0013.
 **Done when:** the active faglig leder can hand over to an invited successor or an existing teacher in one confirmed step, or leave with an explicit "no successor" choice; the old leader stays a teacher; every step is in `member_event`.
-From spec 0013.
+From spec 0013. From spec 0015: a successor who is `deputy_lead` has their areas ended in the handover write (or it is refused with `deputy_areas_open`), since a faglig leder holds no area.
 - [ ] Design it (spec): `/architect faglig leder handover and leaving`

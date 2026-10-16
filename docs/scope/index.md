@@ -38,7 +38,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 14 | [One login across schools](access.md) | Slice 2 | in-progress |
 | 15 | [School information and teaching offer](people.md) | Slice 3 | done |
 | 16 | [Teacher list and teacher card](people.md) | Slice 3 | done |
-| 17 | [Class authorisations and deputy areas](people.md) | Slice 3 | planned |
+| 17 | [Class authorisations and deputy areas](people.md) | Slice 3 | in-progress |
 | 18 | [Compliance readiness board](people.md) | Slice 3 | planned |
 | 19 | [General deviations](quality.md) | Slice 4 | planned |
 | 20 | [TEA deviations](quality.md) | Slice 4 | planned |
