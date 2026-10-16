@@ -12,7 +12,10 @@ import {
   storedResetIdentifier,
 } from '../../../src/features/auth/auth.ts'
 import type { BreachAnswer } from '../../../src/features/auth/breach.ts'
-import { throttleHasher } from '../../../src/features/auth/throttle-keys.ts'
+import {
+  codeThrottleKeys,
+  throttleHasher,
+} from '../../../src/features/auth/throttle-keys.ts'
 
 const origin = 'http://localhost:3000'
 const secret = 'test-secret-that-is-at-least-32-characters'
@@ -561,6 +564,12 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
          values ($1, $2, 'confirm_new', $3, now() + interval '1 hour')`,
         [account.id, `ny-${account.id}@example.no`, `hash-${account.id}`],
       )
+      // Wrong codes counted against the account end with the password (spec 0014, AC-3).
+      const codeKey = codeThrottleKeys(secret)(account.id, undefined).code
+      await dbs.owner.query(
+        'insert into rate_limit (key, count, last_request) values ($1, 15, $2)',
+        [codeKey, Date.now()],
+      )
       await post('/request-password-reset', { email: account.email })
       const token = tokenOf(
         (await jobsFor(account.email))[0]?.payload.fields.link ?? '',
@@ -598,6 +607,15 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
         [account.id],
       )
       expect(pending).toHaveLength(0)
+      await expect
+        .poll(async () => {
+          const { rows } = await dbs.owner.query(
+            'select 1 from rate_limit where key = $1',
+            [codeKey],
+          )
+          return rows.length
+        })
+        .toBe(0)
       const again = await post('/reset-password', {
         token,
         newPassword: 'et-annet-nytt-passord',

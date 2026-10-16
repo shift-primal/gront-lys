@@ -1,0 +1,144 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { demoAccounts } from '../../src/seed/demo-data.ts'
+import { demoSlugs, seedDemo } from '../../src/seed/seed-demo.ts'
+import {
+  connectTestDbs,
+  createFixture,
+  type Fixture,
+  type TestDbs,
+  testEnv,
+} from '../support/test-db.ts'
+
+const demoPassword = 'passord-for-utvikling'
+
+describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
+  let dbs: TestDbs
+  let fx: Fixture
+
+  beforeAll(() => {
+    dbs = connectTestDbs()
+    fx = createFixture(dbs.owner)
+  })
+
+  afterAll(async () => {
+    // Everything the seed made goes the way the fixture's own rows go.
+    const { rows: schools } = await dbs.owner.query<{ id: string }>(
+      'select id from school where slug = any ($1)',
+      [demoSlugs],
+    )
+    for (const { id } of schools) fx.adoptSchool(id)
+    const { rows: users } = await dbs.owner.query<{ id: string }>(
+      'select id from "user" where email = any ($1)',
+      [demoAccounts.map((a) => a.email)],
+    )
+    for (const { id } of users) fx.adopt(id)
+    await fx?.cleanup()
+    await dbs?.end()
+  })
+
+  function seed() {
+    if (!testEnv) throw new Error('no test database')
+    return seedDemo({
+      ownerUrl: testEnv.TEST_DATABASE_URL_UNPOOLED,
+      appUrl: testEnv.TEST_DATABASE_URL,
+      demoPassword,
+      authSecret: 'en-hemmelighet-bare-for-tester-0123456789',
+      now: new Date(),
+    })
+  }
+
+  async function counts() {
+    const { rows } = await dbs.owner.query<Record<string, number>>(
+      `select
+         (select count(*)::int from school where slug = any ($1)) as schools,
+         (select count(*)::int from member m join school s on s.id = m.school_id
+           where s.slug = any ($1)) as members,
+         (select count(*)::int from system_admin a join "user" u on u.id = a.user_id
+           where u.email like '%@example.no') as admins,
+         (select count(*)::int from case_file c join school s on s.id = c.school_id
+           where s.slug = any ($1)) as cases,
+         (select count(*)::int from case_event e join school s on s.id = e.school_id
+           where s.slug = any ($1)) as events,
+         (select count(*)::int from teacher_profile t join school s on s.id = t.school_id
+           where s.slug = any ($1)) as cards,
+         (select count(*)::int from two_factor f join "user" u on u.id = f.user_id
+           where u.email = any ($2)) as two_factor`,
+      [demoSlugs, demoAccounts.map((a) => a.email)],
+    )
+    return rows[0]
+  }
+
+  it('refuses a database holding a school it did not make, writing nothing (AC-1)', async () => {
+    const other = await fx.school()
+    expect(await seed()).toEqual({ ok: false, error: 'foreign_schools' })
+    expect((await counts())?.schools).toBe(0)
+    await dbs.owner.query('delete from school where id = $1', [other.id])
+  })
+
+  it('fills in the demo, and a second run adds nothing (AC-2, AC-4 to AC-10)', async () => {
+    const first = await seed()
+    if (!first.ok) throw new Error(first.error)
+    expect(first.value.added).toMatchObject({
+      schools: 6,
+      'system admins': 2,
+      cases: 7,
+      'two factor': 6,
+    })
+    const after = await counts()
+    expect(after).toEqual({
+      schools: 6,
+      members: 16,
+      admins: 2,
+      cases: 7,
+      events: 28,
+      cards: 11,
+      two_factor: 6,
+    })
+
+    const second = await seed()
+    if (!second.ok) throw new Error(second.error)
+    expect(Object.values(second.value.added).every((n) => n === 0)).toBe(true)
+    expect(await counts()).toEqual(after)
+  })
+
+  it('fills only blank school details, keeping a change made while demoing (AC-2)', async () => {
+    await dbs.owner.query(
+      `update school set contact_name = 'Endret i demo', legal_name = null
+       where slug = 'trafikkskole-nord'`,
+    )
+    const again = await seed()
+    if (!again.ok) throw new Error(again.error)
+    const { rows } = await dbs.owner.query(
+      `select contact_name, legal_name from school where slug = 'trafikkskole-nord'`,
+    )
+    expect(rows[0]).toEqual({
+      contact_name: 'Endret i demo',
+      legal_name: 'Trafikkskole Nord AS',
+    })
+  })
+
+  it('lands Nord cases in every inbox group, written as their reporters (AC-9)', async () => {
+    const { rows } = await dbs.owner.query<{
+      step: string
+      overdue: boolean
+      reporter: string
+    }>(
+      `select c.step, c.due_on < current_date as overdue, u.email as reporter
+       from case_file c
+       join school s on s.id = c.school_id
+       join case_person p on p.case_id = c.id and p.role = 'reporter'
+       join member m on m.id = p.member_id
+       join "user" u on u.id = m.user_id
+       where s.slug = 'trafikkskole-nord' order by c.number`,
+    )
+    expect(rows.map((r) => r.step)).toEqual([
+      'reported',
+      'handling',
+      'handling',
+      'closed',
+      'reported',
+    ])
+    expect(rows[1]?.overdue).toBe(true)
+    expect(rows[0]?.reporter).toBe('anders@example.no')
+  })
+})

@@ -33,8 +33,14 @@ export function codeFailureMessage(
       return { text: m.two_factor_code_expired(), restart: true }
     case 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE':
       return { text: m.two_factor_code_too_many(), restart: true }
-    case 'ACCOUNT_TEMPORARILY_LOCKED':
-      return { text: m.two_factor_code_locked(), restart: false }
+    case 'CODE_LOCKED': {
+      const minutes = retryMinutes(answer.retryAfterSeconds ?? 60)
+      const text =
+        minutes === 1
+          ? m.two_factor_code_locked_one()
+          : m.two_factor_code_locked({ minutes })
+      return { text, restart: false }
+    }
   }
   if (answer.status === 429) {
     return { text: signInFailureMessage(answer), restart: false }
