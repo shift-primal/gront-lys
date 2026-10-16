@@ -40,14 +40,14 @@ The forces:
 
 Kasper's picks (2026-10-16), with the runner up in brackets:
 
-- **Calendar days, with the training day as day 0** [working days]. This is the safest reading per the faglig leder agent. It is not confirmed with Statens vegvesen, so it is marked as judgement in the help text and kept in one function.
+- **Calendar days, with the training day as day 0** [working days]. This is a cautious (early) reading per the faglig leder agent, with no roll-over for weekends or holidays. It is not confirmed with Statens vegvesen, so it is marked as judgement in the help text and kept in one function.
 - **The school's elevnummer** [the TSK number, or free text]. It is the minimal reference the school already holds (§ 5-5 (2)), and the field takes digits only, so a name cannot go in.
 - **The faglig leder verifies and closes, and a deputy for the area may do the rest** [any leader of the case closes]. This follows § 6-6 (1) k: the duty stays with the faglig leder, while the work may be delegated.
 
 Decided in the spec, with the runner up in brackets:
 
 - The error type is the case category [its own field], so the shared filter from 0018 works.
-- The title is built by the server [typed], so no name ends up in a title everyone sees.
+- The title is built by the edge from the error type, class and training date, and cannot be edited [typed, or with the elevnummer], so no student reference ends up in a title everyone sees.
 - "Not reportable" is recorded as the leader's judgement with a reason [as a legal outcome], because the law sets no notify duty.
 - `reportTiming` is computed and stored on the server [computed on read], per F-048's "computes and stores", and `unknown` when there is no report date [guessing].
 - "Ikke en TEA-feil" ends in cancel with a reason [a close], since there was nothing to close.
@@ -56,4 +56,15 @@ Decided in the spec, with the runner up in brackets:
 
 ## Cross check
 
-Pending.
+Another model checked the spec against the code, specs 0018 to 0020, the legal notes and F-047 to F-049. Every recommended fix was applied; the full notes are in the project files at `specs/0021-cross-check.md`. The design-level changes:
+
+- The title is "<feiltype>, <klasse>, <opplæringsdato>", built by the edge and not editable, so the elevnummer lives only in `report`.
+- The error type lives only in `category`, and `derivedDue({ category, sections })` re-derives the due date on section, category and field changes. A new `derived` field rule stops anyone typing the due date or the title.
+- The deadline applies only where the training is still unreported: never on `duplicate`, always on `not_registered` and `wrong_student`. A backfill shows "Etterregistrering", not a red chip.
+- A move needs the left step's section saved since the case last entered that step, so an old save cannot carry a move after send-back or reopen. A case cancelled at triage reopens to `reported`.
+- The late flags come from a `deriveSection` hook in core; the client cannot send them.
+- The final report is the faglig leder's alone, written on a closed case through a new `writableWhenFrozen` section flag.
+- Step, close, cancel and reopen reasons show only to `notesReaders`, so the reporter sees "Begrunnelse skjult".
+- A case at `verifying` is in the faglig leder's inbox as "Til kontroll", and only the faglig leder cancels or reopens there.
+- The elevnummer takes 1 to 9 digits, so a fødselsnummer cannot go in; the list's teacher and date filters are for leaders only, so they cannot leak hidden values.
+- No active faglig leder means the report is refused (`no_owner`), never owned by the reporter.
