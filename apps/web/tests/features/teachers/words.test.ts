@@ -2,10 +2,14 @@ import { competenceKinds } from '@gront-lys/core/people'
 import { describe, expect, it } from 'vitest'
 import { teachingMarkers } from '../../../src/features/teachers/teacher-list.tsx'
 import {
+  authorisationFieldError,
+  authorisationRefusalText,
+  authorisationStateWord,
   healthWord,
   kindWord,
   periodText,
   refusalText,
+  shownText,
   statusWord,
   teacherFieldError,
 } from '../../../src/features/teachers/words.ts'
@@ -93,5 +97,35 @@ describe('teacher words', () => {
     expect(
       teachingMarkers({ ...none, firstAid: true }).map((marker) => marker.text),
     ).toEqual(['Førstehjelp'])
+  })
+
+  it('words every class authorisation state (spec 0015, AC-2, AC-6)', () => {
+    expect(authorisationStateWord('waiting', undefined).text).toBe(
+      'Venter på kontroll',
+    )
+    expect(authorisationStateWord('expired', undefined)).toEqual({
+      text: 'Utløpt',
+      tone: 'danger',
+    })
+    expect(authorisationStateWord('expiring', undefined).text).toBe(
+      'Utløper snart',
+    )
+    expect(authorisationStateWord('valid', undefined).tone).toBe('ok')
+    expect(authorisationStateWord('ended', '2026-10-16').text).toBe(
+      'Avsluttet 16. oktober 2026',
+    )
+  })
+
+  it('words what was shown and the dialogs’ issues (spec 0015, AC-4)', () => {
+    expect(shownText('svv', undefined)).toBe('sett hos Statens vegvesen (TSK)')
+    expect(shownText('other', 'Attest')).toBe('annen dokumentasjon: Attest')
+    expect(authorisationRefusalText('in_future')).toBe(
+      'Datoen kan ikke være frem i tid',
+    )
+    expect(authorisationRefusalText('stale')).toMatch(/Noen andre/)
+    expect(authorisationFieldError([{ message: 'before_check_date' }])).toBe(
+      'Godkjenningen må gjelde på kontrolldatoen',
+    )
+    expect(authorisationFieldError([])).toBeUndefined()
   })
 })

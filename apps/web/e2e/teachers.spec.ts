@@ -128,6 +128,101 @@ test('a faglig leder keeps a teacher card on a phone', async ({
   await context.close()
 })
 
+// Spec 0015, the thin thread (AC-2 to AC-4, AC-16): the leader adds two classes checked now and
+// one to check later, confirms it, and every state shows, on a phone.
+test('a faglig leder records and confirms class authorisations on a phone', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const school = await data.school()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  const teacher = await data.account()
+  const memberId = await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Ola',
+    familyName: 'Lærer',
+  })
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/laerere/${memberId}`)
+  await expect(
+    page.getByRole('heading', { name: 'Klassegodkjenninger', level: 2 }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Ingen klassegodkjenninger registrert.'),
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: 'Legg til klasser' }).click()
+  const add = page.getByRole('dialog', { name: 'Legg til klasser' })
+  await add.getByRole('button', { name: 'Lagre' }).click()
+  await expect(add.getByText('Velg minst én klasse')).toBeVisible()
+  await expect(add.getByLabel('Klasse B med kode 78 (automat)')).toHaveCount(0)
+  await add.getByLabel('Klasse B', { exact: true }).check()
+  await add.getByLabel('Klasse BE', { exact: true }).check()
+  await add.getByLabel('Sett hos Statens vegvesen (TSK)').check()
+  const until = `${new Date().getUTCFullYear() + 3}-12-31`
+  await add.getByLabel(/^Gyldig til, Klasse B(?!E)/).fill(until)
+  await expect(add.getByLabel(/^Gyldig til, Klasse BE/)).toHaveValue(until)
+  await add.getByRole('button', { name: 'Lagre' }).click()
+  await expect(add.getByText('Du må bekrefte kontrollen')).toBeVisible()
+  await add
+    .getByLabel(
+      'Jeg har kontrollert at godkjenningen gjelder for klassen og godkjenningsperioden',
+    )
+    .check()
+  await noAxeViolations(page)
+  await add.getByRole('button', { name: 'Lagre' }).click()
+  await expect(add).toBeHidden()
+  await expect(page.getByText('Gyldig', { exact: true })).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'Legg til klasser' }).click()
+  await add.getByLabel('Klasse A2', { exact: true }).check()
+  await add.getByLabel('Kontroller senere').check()
+  await add.getByRole('button', { name: 'Lagre' }).click()
+  await expect(add).toBeHidden()
+  await expect(page.getByText('Venter på kontroll')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Bekreft Klasse A2' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Bekreft Klasse A2' })
+  await confirm.getByLabel('Annen dokumentasjon').check()
+  await confirm.getByLabel('Beskriv dokumentasjonen').fill('Attest fra Sverige')
+  await confirm
+    .getByLabel('Gyldig til')
+    .fill(`${new Date().getUTCFullYear() + 2}-06-30`)
+  await expect(
+    confirm.getByText(
+      'Godkjenningsperioder slutter vanligvis 31. desember. Sjekk datoen.',
+    ),
+  ).toBeVisible()
+  await confirm
+    .getByLabel(
+      'Jeg har kontrollert at godkjenningen gjelder for klassen og godkjenningsperioden',
+    )
+    .check()
+  await noAxeViolations(page)
+  await confirm.getByRole('button', { name: 'Lagre' }).click()
+  await expect(confirm).toBeHidden()
+  await expect(page.getByText('Venter på kontroll')).toHaveCount(0)
+  await expect(
+    page.getByText(/annen dokumentasjon: Attest fra Sverige/),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Bekreft Klasse A2 på nytt' }),
+  ).toBeVisible()
+  await noAxeViolations(page)
+  await context.close()
+})
+
 // The self path (AC-1, AC-4, AC-6): the teacher sees their own card through "Mitt lærerkort",
 // with no "Endre" until the leader allows the contact, then changes their mobile. The list is not
 // theirs to open.

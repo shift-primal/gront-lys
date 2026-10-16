@@ -7,6 +7,7 @@ import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
 import { roleWord } from '#/features/people/words'
 import type { TeacherCardView } from './actions'
+import { AuthorisationSection } from './authorisation-section'
 import {
   ContactSection,
   EmploymentSection,
@@ -87,6 +88,7 @@ export function TeacherCardPage({
         <HealthSection schoolSlug={schoolSlug} card={card} />
       ) : null}
       <TeachingSection schoolSlug={schoolSlug} card={card} />
+      <AuthorisationSection schoolSlug={schoolSlug} card={card} />
       <CompetenceSection schoolSlug={schoolSlug} card={card} />
     </div>
   )

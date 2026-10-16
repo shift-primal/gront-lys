@@ -1,4 +1,9 @@
-import type { CompetenceKind, EmploymentStatus } from '@gront-lys/core/people'
+import type {
+  AuthorisationShown,
+  AuthorisationState,
+  CompetenceKind,
+  EmploymentStatus,
+} from '@gront-lys/core/people'
 import { m } from '@gront-lys/i18n/messages'
 import type { BadgeTone } from '@gront-lys/ui/badge'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
@@ -124,4 +129,78 @@ export function sectionResult(answer: Answer | undefined): SectionSaveResult {
   return answer.ok
     ? { ok: true }
     : { ok: false, kind: 'error', message: refusalText(answer.error) }
+}
+
+// Class authorisations (spec 0015, AC-2, AC-6): the state as a badge.
+const authorisationTones: Readonly<Record<AuthorisationState, BadgeTone>> = {
+  waiting: 'info',
+  expired: 'danger',
+  expiring: 'warning',
+  valid: 'ok',
+  ended: 'neutral',
+}
+
+export function authorisationStateWord(
+  state: AuthorisationState,
+  endedOn: string | undefined,
+): { readonly text: string; readonly tone: BadgeTone } {
+  const text = {
+    waiting: m.teachers_auth_state_waiting,
+    expired: m.teachers_auth_state_expired,
+    expiring: m.teachers_auth_state_expiring,
+    valid: m.teachers_auth_state_valid,
+    ended: () =>
+      m.teachers_auth_state_ended({ date: endedOn ? day(endedOn) : '' }),
+  }[state]()
+  return { text, tone: authorisationTones[state] }
+}
+
+// "Hva ble vist" as a choice in the dialog (AC-4).
+export const shownChoices: Readonly<Record<AuthorisationShown, () => string>> =
+  {
+    svv: m.teachers_auth_shown_svv,
+    teacher_document: m.teachers_auth_shown_teacher_document,
+    other: m.teachers_auth_shown_other,
+  }
+
+// "Hva ble vist" inside the line "Kontrollert … av …, …" (AC-2).
+export function shownText(
+  shown: AuthorisationShown,
+  note: string | undefined,
+): string {
+  if (shown === 'svv') return m.teachers_auth_shown_svv_text()
+  if (shown === 'teacher_document') {
+    return m.teachers_auth_shown_teacher_document_text()
+  }
+  return m.teachers_auth_shown_other_text({ note: note ?? '' })
+}
+
+const authorisationRefusals: Readonly<Record<string, () => string>> = {
+  ended: m.teachers_auth_error_ended,
+  in_future: m.teachers_auth_error_in_future,
+  before_check_date: m.teachers_auth_error_before_check_date,
+  invalid_date: m.teachers_error_invalid_date,
+  classes_required: m.teachers_auth_error_classes_required,
+  attest_required: m.teachers_auth_error_attest_required,
+  note_required: m.form_error_required,
+  required: m.form_error_required,
+  too_long: () => m.form_error_too_long({ max: 200 }),
+}
+
+// A refusal the authorisation writes answered, as words.
+export function authorisationRefusalText(error: string): string {
+  return (authorisationRefusals[error] ?? (() => refusalText(error)))()
+}
+
+// A dialog field's first issue (the dialogs' schemas only raise custom codes).
+export function authorisationFieldError(
+  errors: readonly unknown[],
+): string | undefined {
+  const issue = errors.find(
+    (e): e is { message?: unknown } => typeof e === 'object' && e !== null,
+  )
+  if (!issue) return undefined
+  return typeof issue.message === 'string'
+    ? authorisationRefusalText(issue.message)
+    : m.form_error_invalid()
 }

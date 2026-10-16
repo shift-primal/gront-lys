@@ -34,10 +34,10 @@ spec [0013](../specs/0013-teacher-list-card/index.md)
 ### 17. Class authorisations and deputy areas · in-progress
 Record and confirm each teacher's class authorisations (F-032): what was shown, date checked, valid until, confirmed by. Assign deputy lead areas, at most one per area (F-033). The lifecycle is waiting for confirmation → active → historical.
 **Done when:** a faglig leder can confirm an authorisation in a small focused dialog; it turns historical when its date passes; assigning a deputy area asks for step up and refuses a second holder for the same area.
-spec [0015](../specs/0015-class-authorisations-deputy-areas/index.md). Build after #12 (one migration in flight at a time).
+spec [0015](../specs/0015-class-authorisations-deputy-areas/index.md). Build after #12 (one migration in flight at a time). Code in `packages/core/src/people/authorisation.ts` and `deputy.ts`, `packages/db/src/authorisations.ts`, `apps/web/src/features/teachers/`.
 - [x] Design it (spec): `/architect class authorisations and deputy areas`
 - [ ] Build it: `/develop class authorisations and deputy areas`
-  - [ ] Thin thread: core rules, the migration (two tables, the append only check log, the deputy column, leader only policies), "Klassegodkjenninger" with add and confirm end to end (AC-1 to AC-4, AC-6, AC-13 to AC-15, AC-17)
+  - [x] Thin thread: core rules, the migration (two tables, the append only check log, the deputy column, leader only policies), "Klassegodkjenninger" with add and confirm end to end (AC-1 to AC-4, AC-6, AC-13 to AC-15, AC-17)
   - [ ] History, end and remove, "Vis kontroller" (AC-5, AC-7, AC-13, AC-14)
   - [ ] Deputy areas: eligibility, assign and end with step up, takeover, the role following the areas, the people page changes (AC-8 to AC-11, AC-13 to AC-15)
   - [ ] Teacher list "Klasser" and "Klasse" filter, then prove it: Playwright and axe (AC-1, AC-12, AC-16)

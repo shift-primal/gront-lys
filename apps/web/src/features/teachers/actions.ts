@@ -2,14 +2,20 @@ import { can } from '@gront-lys/core/access'
 import { osloDay } from '@gront-lys/core/oslo'
 import {
   type AddCompetenceForm,
+  type AuthorisationShown,
+  type AuthorisationState,
+  authorisableClasses,
+  authorisationState,
   type CardEditable,
   type EmploymentStatus,
   editableSections,
   firstAidMissing,
   healthWarning,
+  latestCheck,
   type RemoveCompetenceForm,
   type SaveCompetenceForm,
   shownEmploymentStatus,
+  sortAuthorisations,
   sortCompetences,
   type TeacherContactForm,
   type TeacherEmploymentForm,
@@ -21,10 +27,13 @@ import {
 import { err, ok } from '@gront-lys/core/result'
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import {
+  type AuthorisationRow,
   addTeacherCompetence,
   type CompetenceRow,
   competenceMemberId,
+  licenceClasses,
   listTeachers,
+  readAuthorisations,
   readTeacherCard,
   removeTeacherCompetence,
   saveTeacherCompetence,
@@ -102,6 +111,69 @@ export async function listTeachersAction(
   return ok({ rows, page: listed.page, pageCount: listed.pageCount, today })
 }
 
+// One class authorisation as the card shows it (spec 0015, AC-2): its state worked out in core,
+// and the latest check. `confirmedBy` is undefined for an anonymised confirmer ("Navn fjernet").
+export type AuthorisationView = {
+  readonly id: string
+  readonly version: number
+  readonly classCode: string
+  readonly classLabel: string
+  readonly sortOrder: number
+  readonly state: AuthorisationState
+  readonly endedOn: string | undefined
+  readonly checkCount: number
+  readonly latest:
+    | {
+        readonly shown: AuthorisationShown
+        readonly shownNote: string | undefined
+        readonly checkedOn: string
+        readonly validUntil: string
+        readonly confirmedBy: string | undefined
+      }
+    | undefined
+}
+
+export type AuthorisationsView = {
+  readonly current: readonly AuthorisationView[]
+  readonly history: readonly AuthorisationView[]
+  // "Legg til klasser" (AC-3): every class but B78 with no current row, in class order.
+  readonly addable: readonly { readonly code: string; readonly label: string }[]
+}
+
+function authorisationsView(
+  rows: readonly AuthorisationRow[],
+  classes: readonly { readonly code: string; readonly label: string }[],
+  today: string,
+): AuthorisationsView {
+  const views: AuthorisationView[] = rows.map((row) => {
+    const latest = latestCheck(row.checks)
+    return {
+      id: row.id,
+      version: row.version,
+      classCode: row.classCode,
+      classLabel: row.classLabel,
+      sortOrder: row.sortOrder,
+      state: authorisationState(row, row.checks, today),
+      endedOn: row.endedOn,
+      checkCount: row.checks.length,
+      latest: latest && {
+        shown: latest.shown,
+        shownNote: latest.shownNote,
+        checkedOn: latest.checkedOn,
+        validUntil: latest.validUntil,
+        confirmedBy: latest.confirmedBy && nameOf(latest.confirmedBy),
+      },
+    }
+  })
+  const { current, history } = sortAuthorisations(views, (v) => v.endedOn)
+  const held = new Set(current.map((v) => v.classCode))
+  return {
+    current,
+    history,
+    addable: authorisableClasses(classes).filter((c) => !held.has(c.code)),
+  }
+}
+
 export type TeacherCardView = {
   readonly memberId: string
   readonly name: string
@@ -123,6 +195,7 @@ export type TeacherCardView = {
     readonly current: readonly CompetenceRow[]
     readonly expired: readonly CompetenceRow[]
   }
+  readonly authorisations: AuthorisationsView
   readonly editable: CardEditable
   readonly isSelf: boolean
   // Whether the "Tilbake til lærere" link leads anywhere (`teacher.list`).
@@ -144,6 +217,10 @@ async function cardFor(
   }).ok
   const card = await readTeacherCard(tx, { memberId, withHealth: showHealth })
   if (!card) return err('not_found')
+  const [authorisations, classes] = await Promise.all([
+    readAuthorisations(tx, card.member.id),
+    licenceClasses(tx),
+  ])
   const readOnly = scope.access === 'read_only'
   const view: TeacherCardView = {
     memberId: card.member.id,
@@ -166,6 +243,7 @@ async function cardFor(
       today,
     ),
     competences: sortCompetences(card.competences, today),
+    authorisations: authorisationsView(authorisations, classes, today),
     editable: editableSections(actor, card.member, card.profile, readOnly),
     isSelf: card.member.id === scope.memberId,
     canList: can(actor, { kind: 'school', key: 'teacher.list' }).ok,
