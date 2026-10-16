@@ -79,7 +79,7 @@ spec [0014](../specs/0014-two-factor-step-up-account/index.md) · code in `apps/
   - [x] Account settings: change password, change email with `email_change`, remembered browsers, turn off and set up again (AC-5, AC-6, AC-9, AC-10, AC-13, AC-15)
   - [x] Prove it: Playwright and axe over every new page and dialog, the runbook for a locked out admin (AC-12, AC-17)
 - [ ] Verify it: `/check verify two factor, step up, and account settings`
-- [ ] Test it: `/test two factor, step up, and account settings`
+- [x] Test it: `/test two factor, step up, and account settings`
 - [ ] Review it (fresh model): `/check review two factor, step up, and account settings`
 - [ ] Document it: `/document two factor, step up, and account settings`
 
