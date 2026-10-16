@@ -24,10 +24,10 @@
     "zod": "4.6.5"
   },
   "devDependencies": {
-    "@types/node": "24.13.6",
+    "@types/node": "26.6.5",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11",
     "tsx": "4.23.15",
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   }
 }

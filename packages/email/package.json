@@ -21,8 +21,8 @@
     "@gront-lys/config": "workspace:*",
     "@gront-lys/ui": "workspace:*",
     "@react-email/ui": "6.11.0",
-    "@types/node": "24.13.6",
+    "@types/node": "26.6.5",
     "@types/react": "19.3.0",
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   }
 }
