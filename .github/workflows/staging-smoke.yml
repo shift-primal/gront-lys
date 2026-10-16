@@ -6,13 +6,16 @@ name: Staging smoke
 # secrets are the Cloudflare Access service token for staging; without them it runs as if staging
 # had no Access in front. Promoting a commit to production can require this run's success on its sha.
 #
-# Railway reports each finished deploy as a GitHub deployment status, which starts this run. It is
-# not a push workflow, so Railway's Wait for CI never waits on it. Web and worker both report, so
-# one run per commit survives the job's concurrency group.
-run-name: Staging smoke ${{ github.event.deployment.sha || github.sha }}
+# Railway posts a commit status per service when a deploy finishes (context "<project> - web",
+# description "Success - <domain>"), and web's success on staging starts this run. Its GitHub
+# deployment statuses can't be relied on: on the first deploy only the waiting one arrived. A status
+# run always runs on main's head, so it only smoke tests a deploy of that head (an older deploy is
+# superseded anyway), and its sha is what Promote looks up. Railway's Wait for CI is already over
+# when this starts, so it never waits on it.
+run-name: Staging smoke ${{ github.sha }}
 
 on:
-  deployment_status:
+  status:
   workflow_dispatch:
 
 permissions:
@@ -22,23 +25,23 @@ jobs:
   smoke:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.deployment_status.state == 'success' &&
-      contains(github.event.deployment.environment, 'staging'))
+      (github.event.state == 'success' && endsWith(github.event.context, ' - web') &&
+      contains(github.event.description, 'staging') && github.event.sha == github.sha)
     # On the job, not the workflow: the skipped runs for other statuses must not cancel this one.
     concurrency:
-      group: staging-smoke-${{ github.event.deployment.sha || github.sha }}
+      group: staging-smoke-${{ github.sha }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SMOKE_COMMIT: ${{ github.event.deployment.sha || github.sha }}
+      SMOKE_COMMIT: ${{ github.sha }}
       CF_ACCESS_CLIENT_ID: ${{ secrets.STAGING_ACCESS_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.STAGING_ACCESS_CLIENT_SECRET }}
     steps:
       - name: Deployment
         env:
-          ENVIRONMENT: ${{ github.event.deployment.environment }}
-        run: echo "Environment '${ENVIRONMENT:-manual run}', commit $SMOKE_COMMIT"
+          STATUS: ${{ github.event.context }} ${{ github.event.description }}
+        run: echo "Status '${STATUS:-manual run}', commit $SMOKE_COMMIT"
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.SMOKE_COMMIT }}
