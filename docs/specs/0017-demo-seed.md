@@ -1,7 +1,7 @@
 # 0017. Demo seed: a filled in product to show, grown from the existing seed, safe to run again on a database it already seeded
 
 **Date**: 2026-10-16
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
