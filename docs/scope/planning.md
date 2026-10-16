@@ -4,15 +4,33 @@ Follow ups, meetings, and the year's legally required guidance and control. Back
 
 ## Slice 4: Cases
 
-### 21. Follow ups
+### 21. Follow ups · in-progress
 Follow ups (tiltak) as a case type (F-027, F-028, F-029): owner, deadline, priority, affected teachers, subtasks, and deadline changes that need a reason. Can be created from a deviation's conclusion or a meeting decision.
 **Done when:** a follow up can be created standalone or from another case (linked on its own), worked through its statuses, and closed; changing the deadline asks for a reason; the list filters by owner, status, and due date.
+**Spec:** [0019](../specs/0019-follow-ups/index.md)
+- [x] Design it (spec): `/architect follow ups`
 - [ ] Build it: `/develop follow ups`
+  - [ ] Thin thread: type, controller role, `step` on `CaseTarget`, `stepMovers`, create, case page, list default (AC-1, AC-2, AC-5, AC-12, AC-13)
+  - [ ] Sections: description, subtasks, progress (AC-3, AC-4)
+  - [ ] Control and inbox (AC-6 to AC-8)
+  - [ ] Case links and create from a deviation (AC-9 to AC-11)
+  - [ ] Full list with filters and presets (AC-12)
+- [ ] Verify it: `/check verify follow ups`
+- [ ] Test it: `/test follow ups`
 
-### 22. Meetings
+### 22. Meetings · in-progress
 Meetings as a case type (F-023 to F-026): participants, type, agenda points, decisions that can spawn follow ups, minutes, a private leader note, read receipts, and close, move, or cancel with a reason.
 **Done when:** a meeting can be planned, held, and closed; a decision can create a linked follow up; teachers and office staff never see the private note; participants can confirm they read the minutes.
+**Spec:** [0020](../specs/0020-meetings/index.md)
+- [x] Design it (spec): `/architect meetings`
 - [ ] Build it: `/develop meetings`
+  - [ ] Thin thread: type, creator ownership, office limits, create form, list (AC-1 to AC-3, AC-14, AC-15)
+  - [ ] Sections: agenda, decisions, minutes, leader note (AC-4 to AC-6)
+  - [ ] Dates and closing: move, open decisions, one follow up per decision (AC-7 to AC-10)
+  - [ ] Read receipts and inbox (AC-11, AC-12)
+  - [ ] Escalate a deviation and the full list (AC-13, AC-14)
+- [ ] Verify it: `/check verify meetings`
+- [ ] Test it: `/test meetings`
 
 ## Slice 5: The year's guidance and control
 
