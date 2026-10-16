@@ -52,6 +52,20 @@ describe('throttleVerdict (spec 0006, AC-3)', () => {
     ).toEqual({ refused: true, retryAfterSeconds: 30 * 60, first: true })
   })
 
+  it('caps email change requests at 3 an hour per account (spec 0014, AC-10)', () => {
+    expect(throttleWindowsMs.email_change).toBe(60 * minute)
+    expect(
+      throttleVerdict('email_change', { count: 3, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'email_change',
+        { count: 4, windowStart: start },
+        start + 15 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 45 * 60, first: true })
+  })
+
   it("caps a school's invite emails at 50 a day (spec 0010, AC-16)", () => {
     expect(throttleWindowsMs.member_invite).toBe(24 * 60 * minute)
     expect(
@@ -96,6 +110,49 @@ describe('throttleVerdict (spec 0006, AC-3)', () => {
         start + 3 * minute,
       ),
     ).toEqual({ refused: true, retryAfterSeconds: 12 * 60, first: true })
+  })
+
+  it('allows five password checks per account in 15 minutes (spec 0014, cross check)', () => {
+    expect(throttleWindowsMs.password_check).toBe(15 * minute)
+    expect(
+      throttleVerdict(
+        'password_check',
+        { count: 5, windowStart: start },
+        start,
+      ),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'password_check',
+        { count: 6, windowStart: start },
+        start + 5 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 10 * 60, first: true })
+  })
+
+  it('allows ten wrong codes per account and IP in 15 minutes, and 20 an hour per account (spec 0014, AC-3)', () => {
+    expect(throttleWindowsMs.code_ip).toBe(15 * minute)
+    expect(throttleWindowsMs.code).toBe(60 * minute)
+    expect(
+      throttleVerdict('code_ip', { count: 10, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'code_ip',
+        { count: 11, windowStart: start },
+        start + minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 14 * 60, first: true })
+    expect(
+      throttleVerdict('code', { count: 20, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'code',
+        { count: 22, windowStart: start },
+        start + 45 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 15 * 60, first: false })
   })
 
   it('never answers less than a second to wait', () => {

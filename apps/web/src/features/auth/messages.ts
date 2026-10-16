@@ -33,8 +33,14 @@ export function codeFailureMessage(
       return { text: m.two_factor_code_expired(), restart: true }
     case 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE':
       return { text: m.two_factor_code_too_many(), restart: true }
-    case 'ACCOUNT_TEMPORARILY_LOCKED':
-      return { text: m.two_factor_code_locked(), restart: false }
+    case 'CODE_LOCKED': {
+      const minutes = retryMinutes(answer.retryAfterSeconds ?? 60)
+      const text =
+        minutes === 1
+          ? m.two_factor_code_locked_one()
+          : m.two_factor_code_locked({ minutes })
+      return { text, restart: false }
+    }
   }
   if (answer.status === 429) {
     return { text: signInFailureMessage(answer), restart: false }
@@ -47,11 +53,26 @@ export function codeFailureMessage(
   return { text: m.sign_in_error(), restart: false }
 }
 
-// The setup's password step (AC-1): Better Auth answers a wrong password with INVALID_PASSWORD.
+// A password asked on a signed in session (spec 0014, AC-1, AC-5, AC-9): Better Auth answers a
+// wrong one with INVALID_PASSWORD, and five wrong ones in 15 minutes stop the account's checks.
 export function setupFailureMessage(answer: Failure): string {
   if (answer.code === 'INVALID_PASSWORD') return m.two_factor_password_wrong()
+  if (answer.code === 'PASSWORD_THROTTLED') {
+    const minutes = retryMinutes(answer.retryAfterSeconds ?? 60)
+    return minutes === 1
+      ? m.password_check_throttled_one()
+      : m.password_check_throttled({ minutes })
+  }
   if (answer.status === 429) return signInFailureMessage(answer)
   return m.sign_in_error()
+}
+
+// "Bytt passord" (AC-9): the new password's own refusals, then the password check's.
+export function changePasswordFailureMessage(answer: Failure): string {
+  if (answer.code === 'PASSWORD_BREACHED') return m.reset_breached()
+  if (answer.code === 'PASSWORD_TOO_SHORT') return m.reset_too_short()
+  if (answer.code === 'PASSWORD_TOO_LONG') return m.reset_too_long()
+  return setupFailureMessage(answer)
 }
 
 // Only the known values map to a notice; anything else shows nothing (spec 0006, spec 0008

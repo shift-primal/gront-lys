@@ -25,7 +25,8 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/people.ts` | Names and choices a page shows: `memberNames`, `activeMembers`, `memberStatus`, `licenceClasses`, `activeLeaderId` (who owns a new case by default) |
 | `src/schema/deputy.ts` | `deputy_area_assignment`: who holds each deputy area, with history |
 | `src/schema/auth.ts` | Better Auth's tables (`session`, `auth_credential`, `verification`, `rate_limit`) and `account_event` ([spec 0006](../../docs/specs/0006-sign-in-sessions/index.md)) |
-| `src/auth.ts` | Auth persistence: the atomic throttle counts (`countThrottle`, `clearThrottle`, and `readThrottle`, which only reads), `markEmailVerified` (a completed reset proves the mailbox), `recordAccountEvents`, `deleteResetTokens`, `listAccountSessions`, `endAccountSessions`, `replacePassword`, `cleanupAuth` (also clears invite links expired over 30 days) |
+| `src/auth.ts` | Auth persistence: the atomic throttle counts (`countThrottle`, `clearThrottle`, and `readThrottle`, which only reads), `markEmailVerified` (a completed reset proves the mailbox), `recordAccountEvents`, `deleteResetTokens`, `listAccountSessions`, `endAccountSessions`, `replacePassword`, `cleanupAuth` (also clears invite links expired over 30 days); for two factor and step up ([spec 0014](../../docs/specs/0014-two-factor-step-up-account/index.md)) `confirmSession`, `sessionConfirmedAt`, `stepUpSecrets`, `replaceBackupCodes`, `countTrustedBrowsers`, `forgetTrustedBrowsers` and `resetTwoFactor` (two factor, sessions, remembered browsers and a pending email change, on the caller's role) |
+| `src/email-change.ts` | "Bytt e-post" on the app role (spec 0014, AC-10): `requestEmailChange`, `pendingEmailChange`, `cancelEmailChange`, `useEmailChangeLink` (locks the row, stores only the token hash, keeps only the opening browser's session) |
 | `src/provisioning.ts` | The admin area on the platform role ([spec 0008](../../docs/specs/0008-school-provisioning/index.md)): `isSystemAdmin`, `listSchoolsForAdmin`, `readSchoolForAdmin`, `createSchool`, `recordDpa`, `inviteLeader` (reuses a withdrawn leader row for the same email), `resendLeaderInvite`, `withdrawLeaderInvite`, `renameSchool`, `setSchoolStatus`, `closeSchool`, `recordPlatformEvent` (one row per write). Reads emails, ids and school fields, never a name |
 | `src/invite.ts` | The invite page on the app role: `findInviteByToken` (by token hash, through `member_invite_lookup`), `withInvite`, `readInviteView`, `acceptInvite` |
 | `src/people-admin.ts` | The people page on the app role ([spec 0010](../../docs/specs/0010-teacher-office-accounts/index.md)): `listPeople` (nb-NO ICU order, 50 a page), `inviteMember`, `resendMemberInvite`, `withdrawMemberInvite`, `deactivateMember`, `reactivateMember`, `changeMemberRole`, `sendMemberReset`, and `recordMemberEvent`. Each takes the school lock, reads its target under it, and records one `member_event` in the same transaction |
@@ -40,7 +41,7 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/invite-token.ts` | `newInviteToken`, `inviteTokenHash`, `inviteLink`: shared by web (a copied link) and the worker (an emailed one) |
 | `src/setup.ts`, `src/scripts/setup.ts` | `setupDatabase` (`pnpm db:setup`): Drizzle migrations, Graphile Worker's schema, then the app and platform role passwords from their connection strings. Dev, tests, CI and every deploy run it ([spec 0012](../../docs/specs/0012-local-dev-railway-environments/index.md)) |
 | `src/errors.ts` | `mapConstraintError`: unique, foreign key and check violations to a typed `ConstraintError` |
-| `src/scripts/seed.ts` | Dev seed; refuses production and any branch holding schools it did not create; gives every seeded account the dev password `passord-for-utvikling` |
+| `src/scripts/seed.ts`, `src/seed/` | The demo seed for development and staging ([spec 0017](../../docs/specs/0017-demo-seed.md)): `demo-data.ts` holds the demo as plain values (add a feature's demo rows there), `seed-demo.ts` fills in only what is missing on every run, `demo-key.ts` makes the shared two factor key from `DEMO_PASSWORD`. Refuses production and any branch holding schools it did not create; every demo account signs in with `DEMO_PASSWORD` |
 | `migrations/` | Generated SQL; commit every file, never edit an applied one |
 | `drizzle.config.ts` | Generate only; it needs no database |
 
@@ -50,13 +51,14 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 pnpm db:generate    # SQL migration from the schema
 pnpm db:setup       # migrations, worker schema and role passwords (pnpm dev runs it; idempotent)
 pnpm db:ping        # both endpoints answer
-pnpm db:seed        # dev data on an empty dev database
+pnpm db:seed        # fill in the demo data (adds only what is missing; safe to run again)
 ```
 
 ## Gotchas
 
 - Pooled client (`DATABASE_URL`, Neon PgBouncer in transaction mode): never give a query a `name` or call `.prepare('name')`. Named statements break across connections.
 - Direct connection (`DATABASE_URL_UNPOOLED`) is only for Graphile Worker, the web LISTEN connection, migrations, the seed, and backups.
+- The owner connection bypasses RLS, and helpers like `activeLeaderId` rely on RLS to pick the school, so the seed writes cases on the app role through `withSchool` and the case helpers, never on the owner.
 - Writes others should see call `pg_notify('school_events', ...)` inside the same transaction, with ids and a kind only, never names or text.
 - Tenancy is shared tables plus Postgres RLS ([spec 0002](../../docs/specs/0002-data-model-tenancy/index.md)). RLS reads `app.user_id` and `app.school_id`, set transaction locally by the `src/tenancy.ts` helpers only; never use a session `SET`.
 - A closed school opens only for its active faglig leder, and `withSchool` then runs `set transaction read only`, so every write fails with `25006`. The database refuses those writes on every path too: each school table carries restrictive `_app_open_*` policies calling `app_school_is_closed()` (migration 0008, the open school rule), and the catalog guard fails CI when a school table lacks them.
@@ -68,6 +70,7 @@ pnpm db:seed        # dev data on an empty dev database
 - `withSchool` commits whatever its callback returns, errors included, so the case helpers run every check before their first write. Keep that order in any new write helper.
 - `updateCase`'s `act` runs after `can` and may be async: read a fact the change needs (a member's status) inside it, never before, so a refused writer learns nothing. A class code that is no class comes back as `invalid_class`, never as the `licence_class` foreign key error.
 - Better Auth's tables are global with no RLS, like `user`, and Better Auth reaches them on the app role. `account_event` is append only for the app role (it reads its own rows and inserts); only the platform role clears its IP and browser columns and deletes rows. The catalog guard lists it in `appendOnlyLogTables`.
+- `two_factor` and `email_change` are global like Better Auth's tables. For support's leader reset (spec 0014, AC-12) the platform role may delete their rows, end sessions and set `auth_credential.password` to null; a trigger (`auth_credential_platform_guard`, migration 0025) refuses any other password it writes.
 - Only the owner writes `system_admin` (through `pnpm admin:create`); the platform role reads it. An invite stores the SHA-256 of its token, never the token itself, and the app role finds a link only through the `SECURITY DEFINER` lookup, since no school context exists yet (migration 0016).
 - `email_delivery` is global, not school owned (listed in `globalTablesWithSchoolId`): the app role may only insert a row in its first state, and only the platform role reads, moves on and deletes rows. Store codes in `problem`, never a provider's diagnostic text.
 - Member writes on the app role pass `member_app_guard` (migration 0018): only the school's active faglig leder inserts a member or changes its role, status, account, names or dates, except the invitee's own accept. `member_invite` is read and written by that leader only (never for a `faglig_leder` member), and read and deleted by its own invitee. `member_event` refuses UPDATE and DELETE on every role, except an owner DELETE with `app.purge` set to `on` (the closed school purge).

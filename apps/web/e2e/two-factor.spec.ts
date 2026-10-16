@@ -1,7 +1,16 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { totpFor, wrongCode } from '../tests/support/totp'
-import { expect, open, signInWithForm, test } from './support/fixtures'
+import {
+  expect,
+  freshIp,
+  open,
+  signedInContext,
+  signInWithForm,
+  test,
+} from './support/fixtures'
 
 // Each step of the setup and the code step is its own view, so each gets the axe run (AC-17).
 async function noAxeViolations(page: Page) {
@@ -97,5 +106,75 @@ test('a faglig leder sets up two factor, saves the recovery codes, and signs in 
   await other.getByLabel('Kode fra appen').fill(totpFor(link))
   await other.getByRole('button', { name: 'Logg inn' }).click()
   await expect(other).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
+  await context.close()
+})
+
+// Every template the worker wrote to the outbox for `to`, sorted.
+async function templatesTo(to: string): Promise<string[]> {
+  const outbox = join(import.meta.dirname, '..', '..', '..', '.outbox')
+  const files = await readdir(outbox).catch(() => [] as string[])
+  const templates: string[] = []
+  for (const file of files.filter((f) => f.endsWith('.json'))) {
+    const mail = JSON.parse(await readFile(join(outbox, file), 'utf8'))
+    if (mail.to === to) templates.push(mail.template)
+  }
+  return templates.sort()
+}
+
+// Spec 0014, AC-12: support's reset removes the leader's password, so its reset email must go
+// out even when someone spent the public form's 3 an hour on that address first.
+test('support resets a leader whose reset cap is spent, and the reset email still goes out (AC-12)', async ({
+  browser,
+  baseURL,
+  playwright,
+  data,
+}) => {
+  const admin = await data.account()
+  await data.systemAdmin(admin.userId)
+  const school = await data.school()
+  const leader = await data.account()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  for (let i = 0; i < 4; i++) {
+    const api = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: { origin: baseURL ?? '', 'x-real-ip': freshIp() },
+    })
+    await api.post('/api/auth/request-password-reset', {
+      data: {
+        email: leader.email,
+        redirectTo: `${baseURL}/tilbakestill-passord`,
+      },
+    })
+    await api.dispose()
+  }
+  await expect
+    .poll(() => templatesTo(leader.email), { timeout: 15_000 })
+    .toEqual(['password_reset', 'password_reset', 'password_reset'])
+
+  const { context, page } = await signedInContext(browser, baseURL ?? '', admin)
+  await open(page, `/admin/skoler/${school.id}`)
+  await page.getByRole('button', { name: 'Tilbakestill to-trinns' }).click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Tilbakestille to-trinns innlogging for faglig leder?',
+  })
+  await expect(
+    dialog.getByText('Bekreft hvem personen er på telefon før du gjør dette.'),
+  ).toBeVisible()
+  await noAxeViolations(page)
+  await dialog.getByRole('button', { name: 'Tilbakestill to-trinns' }).click()
+  await expect(
+    page.getByText(
+      'To-trinns er tilbakestilt. Lederen har fått e-post for å lage nytt passord.',
+    ),
+  ).toBeVisible()
+  await expect
+    .poll(() => templatesTo(leader.email), { timeout: 20_000 })
+    .toEqual([
+      'password_reset',
+      'password_reset',
+      'password_reset',
+      'password_reset',
+      'two_factor_reset',
+    ])
   await context.close()
 })

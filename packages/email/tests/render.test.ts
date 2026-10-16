@@ -160,6 +160,32 @@ describe('renderEmail for the two factor notice (spec 0014, AC-15)', () => {
   })
 })
 
+describe('renderEmail for the code step lock alert (spec 0014, AC-3, AC-15)', () => {
+  const forgot = `${appUrl}/glemt-passord`
+
+  it('warns the owner, names no one, and leads to changing the password', async () => {
+    const mail = await renderEmail(
+      { template: 'code_step_locked', fields: {} },
+      { appUrl, link: forgot },
+    )
+    expect(mail.subject).toBe('Mange feil koder ved innlogging')
+    expect(mail.text).toContain(
+      'Noen skrev riktig passord til kontoen din, men feil kode mange ganger.',
+    )
+    expect(mail.text).toContain('Var det ikke deg, bytt passordet ditt nå.')
+    expect(mail.text).toContain('Bytt passord')
+    expect(mail.text).toContain(forgot)
+    expect(mail.text).not.toMatch(/@/)
+    expect(mail.html.split(`href="${forgot}"`)).toHaveLength(3)
+  })
+
+  it('refuses to render without a link', async () => {
+    await expect(
+      renderEmail({ template: 'code_step_locked', fields: {} }, { appUrl }),
+    ).rejects.toThrow('code_step_locked needs a link')
+  })
+})
+
 function text(plain: string): string[] {
   return plain.trim().split('\n')
 }
@@ -170,3 +196,30 @@ function rgb(hex: string): string {
   )
   return `rgb(${r},${g},${b})`
 }
+
+describe('renderEmail for an email change (spec 0014, AC-10, AC-15)', () => {
+  const change = `${appUrl}/bekreft-epost?token=${'c'.repeat(43)}`
+
+  it('asks the old address to approve, with the link and no new address', async () => {
+    const mail = await renderEmail(
+      { template: 'email_change_approve', fields: { link: change } },
+      { appUrl },
+    )
+    expect(mail.subject).toBe('Godkjenn bytte av e-post')
+    expect(mail.text).toContain(change)
+    expect(mail.text).toContain('Godkjenn bytte')
+    expect(mail.text).not.toMatch(/@/)
+    expect(mail.html.split(`href="${change}"`)).toHaveLength(3)
+  })
+
+  it('asks the new address to confirm, with the link', async () => {
+    const mail = await renderEmail(
+      { template: 'email_change_confirm', fields: { link: change } },
+      { appUrl },
+    )
+    expect(mail.subject).toBe('Bekreft ny e-post')
+    expect(mail.text).toContain(change)
+    expect(mail.text).toContain('innen én time')
+    expect(mail.html.split(`href="${change}"`)).toHaveLength(3)
+  })
+})

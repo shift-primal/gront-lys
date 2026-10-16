@@ -17,4 +17,13 @@ export const previewData = {
   two_factor_reset: {
     link: `${previewAppUrl}/logg-inn`,
   },
+  email_change_approve: {
+    link: `${previewAppUrl}/bekreft-epost?token=eksempel-token-456`,
+  },
+  email_change_confirm: {
+    link: `${previewAppUrl}/bekreft-epost?token=eksempel-token-789`,
+  },
+  code_step_locked: {
+    link: `${previewAppUrl}/glemt-passord`,
+  },
 } as const

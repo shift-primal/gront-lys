@@ -19,6 +19,7 @@ import {
 import * as Sentry from '@sentry/tanstackstart-react'
 import { getRequest } from '@tanstack/react-start/server'
 import type { AccountDeps, SignedIn } from '#/features/access/account-fn'
+import type { EmailLinkDeps } from '#/features/access/email-link-fn'
 import type { InviteDeps } from '#/features/access/invite-fn'
 import type { PlatformDeps } from '#/features/access/platform-fn'
 import type { SchoolDeps } from '#/features/access/school-fn'
@@ -41,6 +42,8 @@ export type ServerContext = {
   readonly account: AccountDeps
   readonly platform: PlatformDeps
   readonly invite: InviteDeps
+  // The email change links (spec 0014, AC-10): no session needed, the invite page's IP limit.
+  readonly emailLink: EmailLinkDeps
   // Mailjet's events, written on the platform role (spec 0009, AC-6).
   readonly emailEvents: EmailEventsDeps
 }
@@ -77,6 +80,13 @@ export function serverContext(): ServerContext {
       : undefined
   }
 
+  const invite: InviteDeps = {
+    db,
+    resolveSession,
+    requestFacts: () => requestFacts(getRequest(), undefined),
+    throttleKey: inviteThrottleKey(env.BETTER_AUTH_SECRET),
+  }
+
   built = {
     env,
     logger,
@@ -87,12 +97,8 @@ export function serverContext(): ServerContext {
     school: { db, logger, resolveSession },
     account: { db, resolveSession },
     platform: { db: platformDb, logger, resolveSession },
-    invite: {
-      db,
-      resolveSession,
-      requestFacts: () => requestFacts(getRequest(), undefined),
-      throttleKey: inviteThrottleKey(env.BETTER_AUTH_SECRET),
-    },
+    invite,
+    emailLink: invite,
     emailEvents: {
       secret: env.MAILJET_WEBHOOK_SECRET,
       apply: (input) => applyEvent(platformDb, input),

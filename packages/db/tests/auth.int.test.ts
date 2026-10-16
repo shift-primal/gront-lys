@@ -4,7 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   cleanupAuth,
   countThrottle,
+  countTrustedBrowsers,
   endAccountSessions,
+  forgetTrustedBrowsers,
   listAccountSessions,
   recordAccountEvents,
 } from '../src/auth.ts'
@@ -302,6 +304,7 @@ describe.skipIf(!testEnv)('auth persistence (spec 0006)', () => {
         eventsCleared: 0,
         eventsDeleted: 0,
         invitesCleared: 0,
+        emailChanges: 0,
       })
     })
 
@@ -344,5 +347,61 @@ describe.skipIf(!testEnv)('auth persistence (spec 0006)', () => {
         [tag],
       )
     })
+  })
+})
+
+// Spec 0014, AC-6: remembered browsers are Better Auth's `trust-device-` verification rows.
+describe.skipIf(!testEnv)('remembered browsers (spec 0014, AC-6)', () => {
+  let dbs: TestDbs
+  let fx: Fixture
+  const now = new Date('2026-10-16T12:00:00Z')
+
+  beforeAll(() => {
+    dbs = connectTestDbs()
+    fx = createFixture(dbs.owner)
+  })
+
+  afterAll(async () => {
+    await fx?.cleanup()
+    await dbs?.end()
+  })
+
+  async function row(identifier: string, userId: string, expiresAt: Date) {
+    await dbs.owner.query(
+      'insert into verification (identifier, value, expires_at) values ($1, $2, $3)',
+      [identifier, userId, expiresAt],
+    )
+  }
+
+  it('counts only the live remembered browsers of the account, and forgets them all at once', async () => {
+    const userId = await fx.user()
+    const other = await fx.user()
+    const later = new Date(now.getTime() + 30 * 24 * 60 * minute)
+    await row(`trust-device-${randomUUID()}`, userId, later)
+    await row(`trust-device-${randomUUID()}`, userId, later)
+    // Expired, a code step in progress, and another account's browser.
+    await row(
+      `trust-device-${randomUUID()}`,
+      userId,
+      new Date(now.getTime() - minute),
+    )
+    await row(`2fa-${randomUUID()}`, userId, later)
+    await row(`trust-device-${randomUUID()}`, other, later)
+
+    expect(await countTrustedBrowsers(dbs.app.db, { userId, now })).toBe(2)
+    // The expired row goes too: nothing of the browser is left to come back.
+    expect(await forgetTrustedBrowsers(dbs.app.db, { userId })).toBe(3)
+    expect(await countTrustedBrowsers(dbs.app.db, { userId, now })).toBe(0)
+    expect(await countTrustedBrowsers(dbs.app.db, { userId: other, now })).toBe(
+      1,
+    )
+    const { rows } = await dbs.owner.query(
+      "select 1 from verification where value = $1 and identifier like '2fa-%'",
+      [userId],
+    )
+    expect(rows).toHaveLength(1)
+    await dbs.owner.query('delete from verification where value = any($1)', [
+      [userId, other],
+    ])
   })
 })

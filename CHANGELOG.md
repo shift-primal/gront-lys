@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A runbook for going live with Mailjet (domain records, the account and its DPA, the event callback, the live checks): [docs/runbooks/email-mailjet.md](docs/runbooks/email-mailjet.md).
 - New env: `EMAIL_TRANSPORT=mailjet` for the worker, which then needs `EMAIL_FROM`, `MAILJET_API_KEY` and `MAILJET_API_SECRET`, and `MAILJET_WEBHOOK_SECRET` for web. `pnpm secrets:coolify` sends them only when production uses `mailjet`.
 
+- Two factor with an authenticator app (see spec 0014, #12). `/konto/to-trinn` sets it up with a QR code and gives 10 recovery codes that work once each. After the password, `/logg-inn` asks for a code from the app or a recovery code. A faglig leder and a system admin must turn it on before they can use the app; everyone else may.
+- "Husk denne nettleseren" on the code step skips the code in that browser for 30 days. `/konto/to-trinn` shows how many browsers are remembered and forgets them all at once.
+- On `/konto/to-trinn`: "Lag nye koder" (the old codes stop working), "Sett opp på nytt" (a new app, the old one stops) and "Slå av" (not offered to a faglig leder or a system admin). Each asks for your password, and for a code step up as well.
+- Step up: on the people page a role change, deactivate, reactivate, the reset email and the two factor reset, changing your own email, and pause, resume, close and the leader's two factor reset in `/admin` ask you to confirm it is you, with a code (or your password when you have no two factor), unless you did so in the last 10 minutes. The action runs as soon as you confirm.
+- A faglig leder can reset a person's two factor from the people page. It turns two factor off, ends their sessions and remembered browsers, and emails them a notice (`two_factor_reset`).
+- Support can reset a faglig leder who lost both phone and codes from `/admin/skoler/<id>`. It also removes their password and sends the reset email to their own address. [docs/runbooks/two-factor-recovery.md](docs/runbooks/two-factor-recovery.md) covers checking who is asking by phone, and restoring a system admin by hand.
+- "Bytt passord" on `/konto` takes your current password, ends every other session and remembered browser, and keeps you signed in.
+- "Bytt e-post" on `/konto`. A verified address approves the change first, then a link to the new address makes it; an unverified one gets only the second link. Each link works once for 1 hour and never signs you in (`/bekreft-epost`). "Avbryt" stops a change in progress. Two new emails: `email_change_approve` and `email_change_confirm`.
+
 ### Changed
 - School pages live under `/s/<slug>/`, and the school layout opens the school through `withSchool` first: an unknown school shows the not found page, a paused school the paused notice, and a closed school the read only banner.
 - School server functions take the account from the session, and the menu follows your role in the open school instead of always showing the faglig leder's menu.
@@ -48,6 +57,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The reset email now has a button with the link written out below it, and the outbox in dev and test writes a `.html` file beside each `.json`.
 - `send_email` jobs take only the new payload (`deliveryId`, `to`, `template`, `fields`). Migration `0017_transactional_email` adds `email_delivery` and `member_invite.delivery_id`.
 
+- Migrations `0022_two_factor` to `0025_review_fixes` add `two_factor`, `email_change`, `session.confirmed_at` and the new account events, and widen the platform role to exactly what a support reset needs.
+
 ### Security
 - Guessing is slowed down instead of locking accounts: at most 5 sign in attempts a minute per IP, then a limit per email and IP, and a limit per email from all IPs. A wrong password and an unknown email get the same answer. An attempt one IP already had refused does not count toward the limit for all IPs, so one machine cannot lock an email out for everyone (see [the review](docs/reviews/2026-10-03-claude-sync-sb35bj.md)).
 - Only four Better Auth endpoints answer (`sign-in/email`, `sign-out`, `request-password-reset`, `reset-password`); every other one gives 404, so there is no sign up from the web. The session token never reaches the browser.
@@ -58,5 +69,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The email events route checks its secret in constant time before reading the body, refuses a body over 256 KB, and changes a row only when the event's ids match it. Logs and Sentry events from sending and from the route carry delivery ids, templates and codes only, never an address.
 - The app role may only insert a delivery row in its first, queued state, and cannot read, change or delete one. Only the platform role reads and updates them.
 
+- The code step allows 5 tries per challenge. Wrong codes count per account and IP (10 in 15 minutes) and per account (20 an hour), and the owner gets an email the first time the account count refuses. Turning two factor on ends every other session. Step up allows 5 tries per session in 15 minutes and never touches the sign in lockout. A remembered browser counts only for the account it was remembered for.
+- An email change ends when you change or reset your password, or when your two factor is reset. An account may ask for an email change 3 times an hour. The platform role may remove a password but never set one (a database trigger), so a leaked platform connection cannot take over an account.
+- Two factor secrets and recovery codes are stored encrypted. Email change links are stored only as their SHA-256 hash.
+
 ### Fixed
 - A waiting faglig leder invite can no longer get stuck. A handover to an active teacher or deputy lead withdraws it in the same transaction, so the new leader can invite their own successor; when the leader who sent it has left, the platform can withdraw or relink it, or the successor can still accept it; and reactivating a former leader beside it answers `faglig_leder_invite_pending` (spec 0002, #3).
+- Support's leader reset clears the leader's reset email limit first, so the reset email always goes out, even after someone else has asked for 3 resets for that address ([the review](docs/reviews/2026-10-16-feat-two-factor-step-up-account.md)).

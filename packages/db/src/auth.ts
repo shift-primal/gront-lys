@@ -20,6 +20,7 @@ import type { Db } from './client.ts'
 import {
   accountEvent,
   authCredential,
+  emailChange,
   memberInvite,
   rateLimit,
   session,
@@ -219,6 +220,7 @@ export type AuthCleanupCounts = {
   readonly eventsCleared: number
   readonly eventsDeleted: number
   readonly invitesCleared: number
+  readonly emailChanges: number
 }
 
 const day = 24 * 60 * 60 * 1000
@@ -227,7 +229,8 @@ const day = 24 * 60 * 60 * 1000
 // reset tokens and rate limit rows go on the app connection; `account_event` is the platform
 // role's, which alone may clear IP and browser and delete old rows. Invite links that expired
 // more than 30 days ago lose their hash and expiry on the platform role too (spec 0008); the
-// row and its email stay for a re invite. A second run finds nothing.
+// row and its email stay for a re invite. Email changes whose link expired go too (spec 0014).
+// A second run finds nothing.
 export async function cleanupAuth(input: {
   readonly app: Db
   readonly platform: Db
@@ -246,6 +249,10 @@ export async function cleanupAuth(input: {
     .delete(rateLimit)
     .where(lt(rateLimit.lastRequest, now.getTime() - day))
     .returning({ id: rateLimit.id })
+  const emailChanges = await app
+    .delete(emailChange)
+    .where(lt(emailChange.expiresAt, now))
+    .returning({ userId: emailChange.userId })
   const cleared = await platform
     .update(accountEvent)
     .set({ ipAddress: null, userAgent: null })
@@ -280,6 +287,7 @@ export async function cleanupAuth(input: {
     eventsCleared: cleared.length,
     eventsDeleted: deleted.length,
     invitesCleared: invites.length,
+    emailChanges: emailChanges.length,
   }
 }
 
@@ -423,8 +431,9 @@ export async function forgetTrustedBrowsers(
 }
 
 // Turns an account's two factor off for a reset (AC-11, AC-12): the secret and recovery codes,
-// the flag, every remembered browser and code step in progress, and every session. Runs on the
-// caller's role (app for a leader, platform for support), whose grants cover exactly these.
+// the flag, every remembered browser and code step in progress, every session, and a pending
+// email change. Runs on the caller's role (app for a leader, platform for support), whose grants
+// cover exactly these.
 // Returns whether two factor was on.
 export async function resetTwoFactor(
   tx: Pick<Tx, 'select' | 'update' | 'delete'>,
@@ -451,6 +460,8 @@ export async function resetTwoFactor(
       ),
     )
   await tx.delete(session).where(eq(session.userId, input.userId))
+  // A pending email change goes too: it was started from a session that no longer exists.
+  await tx.delete(emailChange).where(eq(emailChange.userId, input.userId))
   return flag?.on ?? false
 }
 

@@ -1,22 +1,28 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHMAC } from '@better-auth/utils/hmac'
 import {
   codeStepSeconds,
   maxPasswordLength,
   minPasswordLength,
   sessionExpiresInSeconds,
   sessionUpdateAgeSeconds,
+  stepUpFresh,
   throttleVerdict,
   throttleWindowsMs,
   trustedBrowserDays,
 } from '@gront-lys/core/auth'
 import {
   type AccountEventInput,
+  accountEmail,
+  cancelEmailChange,
   clearThrottle,
   confirmSession,
   countThrottle,
   type Db,
   deleteResetTokensForEmail,
+  endAccountSessions,
   findUserIdByEmail,
+  forgetTrustedBrowsers,
   markEmailVerified,
   queueEmail,
   recordAccountEvents,
@@ -41,7 +47,12 @@ import {
 import { twoFactor } from 'better-auth/plugins/two-factor'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { type BreachAnswer, checkBreached } from './breach'
-import { type ThrottleHasher, throttleHasher } from './throttle-keys'
+import {
+  codeThrottleKeys,
+  passwordCheckThrottleKey,
+  type ThrottleHasher,
+  throttleHasher,
+} from './throttle-keys'
 
 type Level = 'debug' | 'info' | 'warn' | 'error'
 
@@ -64,9 +75,8 @@ export type AuthDeps = {
   readonly runInBackground?: (work: Promise<void>) => void
 }
 
-// The Better Auth endpoints the app answers (spec 0006 AC-17, spec 0014 AC-16); the
-// `/api/auth/$` route 404s the rest. Turning two factor off, new recovery codes and changing the
-// password join once their step up guards exist (spec 0014, milestone 3).
+// The Better Auth endpoints the app answers, exactly ten (spec 0006 AC-17, spec 0014 AC-16);
+// the `/api/auth/$` route 404s the rest.
 export const allowedAuthPaths: readonly string[] = [
   '/sign-in/email',
   '/sign-out',
@@ -75,7 +85,31 @@ export const allowedAuthPaths: readonly string[] = [
   '/two-factor/enable',
   '/two-factor/verify-totp',
   '/two-factor/verify-backup-code',
+  '/two-factor/disable',
+  '/two-factor/generate-backup-codes',
+  '/change-password',
 ]
+
+// The paths that ask for the password on a signed in session (spec 0014, AC-5, AC-9). Each needs
+// a code step up when two factor is on, and their wrong passwords share one count per account.
+const passwordPaths: readonly string[] = [
+  '/two-factor/enable',
+  '/two-factor/disable',
+  '/two-factor/generate-backup-codes',
+  '/change-password',
+]
+
+// A sensitive Better Auth call on a session not confirmed in the last 10 minutes (AC-7): the
+// browser asks "Bekreft at det er deg" and sends the call once more.
+export type StepUpNeeded = {
+  readonly code: 'STEP_UP_REQUIRED'
+  readonly twoFactor: boolean
+}
+
+export type PasswordThrottled = {
+  readonly code: 'PASSWORD_THROTTLED'
+  readonly retryAfterSeconds: number
+}
 
 // The code step's two paths: with a two factor cookie they finish a sign in, with a session they
 // finish the setup (spec 0014, AC-1, AC-3).
@@ -85,6 +119,12 @@ const codePaths: readonly string[] = [
 ]
 
 export type TwoFactorAlreadyOn = { readonly code: 'TWO_FACTOR_ALREADY_ON' }
+
+// The code step's own lock (AC-3): one IP's or every IP's wrong codes for this account.
+export type CodeLocked = {
+  readonly code: 'CODE_LOCKED'
+  readonly retryAfterSeconds: number
+}
 
 export type EmailThrottled = {
   readonly code: 'EMAIL_THROTTLED'
@@ -145,7 +185,13 @@ export function createAuth(deps: AuthDeps) {
   // Counts the attempt atomically, before the password is checked (AC-3). The email wide key
   // counts only attempts the email and IP key let through, so one IP adds at most 10 to it per
   // window and cannot lock the email out for every other IP.
-  async function countSignIn(email: string, ip: string | undefined) {
+  // A remembered browser (AC-6) skips the email wide key, so nobody can lock its owner out by
+  // guessing from elsewhere; the email and IP key still counts.
+  async function countSignIn(
+    email: string,
+    ip: string | undefined,
+    remembered: boolean,
+  ) {
     const keys = keysFor(email, ip)
     const at = now()
     const count = async (kind: 'email_ip' | 'email') =>
@@ -159,9 +205,92 @@ export function createAuth(deps: AuthDeps) {
         at,
       )
     const byIp = await count('email_ip')
-    if (byIp.refused) return [byIp]
+    if (byIp.refused || remembered) return [byIp]
     return [byIp, await count('email')]
   }
+
+  // Whether this browser is remembered for the account the email belongs to (AC-6): its signed
+  // `trust_device` cookie (`<hmac>!<identifier>`, the HMAC over `<user id>!<identifier>` with
+  // the secret, as the plugin makes it) matches that account, and a live `verification` row
+  // with that identifier names it. Both lookups run on every attempt, known email or not.
+  async function rememberedBrowser(
+    ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
+    email: string,
+  ): Promise<boolean> {
+    const userId = await findUserIdByEmail(deps.db, email)
+    const cookie = ctx.context.createAuthCookie('trust_device')
+    const value = await ctx.getSignedCookie(cookie.name, ctx.context.secret)
+    if (!value) return false
+    const [token, identifier] = value.split('!')
+    if (!token || !identifier) return false
+    const [expected, found] = await Promise.all([
+      createHMAC('SHA-256', 'base64urlnopad').sign(
+        ctx.context.secret,
+        `${userId ?? ''}!${identifier}`,
+      ),
+      ctx.context.internalAdapter.findVerificationValue(identifier),
+    ])
+    return (
+      userId !== undefined &&
+      sameText(token, expected) &&
+      found?.value === userId &&
+      found.expiresAt.getTime() > now()
+    )
+  }
+
+  // The password paths' per session count (review), counted before Better Auth checks the
+  // password and cleared when it passes, so only wrong ones add up.
+  const passwordCheckKey = passwordCheckThrottleKey(deps.secret)
+
+  // The code step's two counts (spec 0014, AC-3).
+  const codeKeysFor = codeThrottleKeys(deps.secret)
+
+  // Counts a code attempt before the plugin checks it, like `countSignIn`: the account wide key
+  // counts only attempts the account and IP key let through, so one IP adds at most 10 to it per
+  // window and cannot lock the owner's own IP out. Cleared when a code passes.
+  async function countCode(userId: string, ip: string | undefined) {
+    const keys = codeKeysFor(userId, ip)
+    const at = now()
+    const count = async (kind: 'code_ip' | 'code') =>
+      throttleVerdict(
+        kind,
+        await countThrottle(deps.db, {
+          key: keys[kind],
+          windowMs: throttleWindowsMs[kind],
+          now: at,
+        }),
+        at,
+      )
+    const byIp = await count('code_ip')
+    if (byIp.refused) return [byIp]
+    return [byIp, await count('code')]
+  }
+
+  // The first refusal in a window warns the owner (AC-3, AC-15): someone has the password.
+  async function codeLocked(userId: string, facts: RequestFacts) {
+    const email = await accountEmail(deps.db, { userId })
+    await record([
+      { userId, kind: 'sign_in_failed', reason: 'code_locked', ...facts },
+    ])
+    if (!email) return
+    await queueEmail(deps.db, {
+      deliveryId: randomUUID(),
+      to: email,
+      template: 'code_step_locked',
+      fields: {},
+      userId,
+    })
+  }
+
+  // What the before hook saw on a password path, for its after hook.
+  const passwordSeen = new WeakMap<
+    object,
+    {
+      readonly userId: string
+      readonly key: string
+      readonly confirmedAt: Date | undefined
+    }
+  >()
 
   async function recordForEmail(
     email: string,
@@ -187,7 +316,11 @@ export function createAuth(deps: AuthDeps) {
         ctx.request ?? ctx.headers,
         ctx.context.options,
       )
-      const verdicts = await countSignIn(email, facts.ipAddress)
+      const verdicts = await countSignIn(
+        email,
+        facts.ipAddress,
+        await rememberedBrowser(ctx, email),
+      )
       const refusals = verdicts.flatMap((v) => (v.refused ? [v] : []))
       if (refusals.length === 0) return
       if (refusals.some((v) => v.first)) {
@@ -258,6 +391,78 @@ export function createAuth(deps: AuthDeps) {
       return
     }
 
+    if (passwordPaths.includes(ctx.path ?? '')) {
+      const current = await getSessionFromCtx(ctx)
+      // Better Auth answers 401 itself; a password change never runs, nor checks a breach,
+      // without a session (AC-9).
+      if (!current) {
+        if (ctx.path === '/change-password') {
+          throw new APIError('UNAUTHORIZED', {
+            code: 'UNAUTHORIZED',
+            message: 'UNAUTHORIZED',
+          })
+        }
+        return
+      }
+      // With two factor on, the password alone is not enough: the session needs a code step up
+      // too, so a stolen session plus a leaked password cannot swap the app (AC-5, AC-9).
+      if (
+        current.user.twoFactorEnabled &&
+        !stepUpFresh(confirmedAtOf(current.session), new Date(now()))
+      ) {
+        const body: StepUpNeeded = { code: 'STEP_UP_REQUIRED', twoFactor: true }
+        throw new APIError('FORBIDDEN', { ...body, message: body.code })
+      }
+      const key = passwordCheckKey(current.session.id)
+      const at = now()
+      const verdict = throttleVerdict(
+        'password_check',
+        await countThrottle(deps.db, {
+          key,
+          windowMs: throttleWindowsMs.password_check,
+          now: at,
+        }),
+        at,
+      )
+      if (verdict.refused) {
+        const body: PasswordThrottled = {
+          code: 'PASSWORD_THROTTLED',
+          retryAfterSeconds: verdict.retryAfterSeconds,
+        }
+        throw new APIError('TOO_MANY_REQUESTS', { ...body, message: body.code })
+      }
+      const request = ctx.request ?? ctx.headers
+      if (request) {
+        passwordSeen.set(request, {
+          userId: current.user.id,
+          key,
+          confirmedAt: confirmedAtOf(current.session),
+        })
+      }
+      if (ctx.path !== '/change-password') return
+
+      const body = (ctx.body ?? {}) as { newPassword?: unknown }
+      const password = body.newPassword
+      if (
+        typeof password === 'string' &&
+        password.length >= minPasswordLength &&
+        password.length <= maxPasswordLength
+      ) {
+        const answer = await breached(password)
+        if (answer === 'breached') {
+          throw new APIError('BAD_REQUEST', {
+            code: 'PASSWORD_BREACHED',
+            message: 'PASSWORD_BREACHED',
+          })
+        }
+        if (answer === 'unknown') {
+          deps.reportWarning('breach check gave no answer; password accepted')
+        }
+      }
+      // Every other session ends, whatever the browser sent (AC-9).
+      return { context: { body: { ...ctx.body, revokeOtherSessions: true } } }
+    }
+
     if (ctx.path === '/sign-out') {
       const current = await getSessionFromCtx(ctx)
       if (!current) return
@@ -318,6 +523,18 @@ export function createAuth(deps: AuthDeps) {
         {
           matcher: (context) => codePaths.includes(context.path ?? ''),
           handler: createAuthMiddleware(async (ctx) => {
+            // The plugin's `disableSession` spends a recovery code and answers with the account
+            // but makes no session, which our after hook would let through untouched. Our pages
+            // never send it, so it is refused (review).
+            if (
+              (ctx.body as { disableSession?: unknown } | undefined)
+                ?.disableSession
+            ) {
+              throw new APIError('BAD_REQUEST', {
+                code: 'DISABLE_SESSION_NOT_ALLOWED',
+                message: 'DISABLE_SESSION_NOT_ALLOWED',
+              })
+            }
             const current = await getSessionFromCtx(ctx)
             // With a session these paths serve only the pending setup; the plugin does not lock
             // them out, so a stolen session could guess codes forever (spec 0014, cross check).
@@ -338,6 +555,32 @@ export function createAuth(deps: AuthDeps) {
                     identifier,
                   )
                 codeUserId = found?.value
+              }
+              if (codeUserId) {
+                const facts = requestFacts(
+                  ctx.request ?? ctx.headers,
+                  ctx.context.options,
+                )
+                const verdicts = await countCode(codeUserId, facts.ipAddress)
+                const refusals = verdicts.flatMap((v) => (v.refused ? [v] : []))
+                if (refusals.length > 0) {
+                  if (refusals.some((v) => v.first)) {
+                    const userId = codeUserId
+                    later('code_locked_record_failed', () =>
+                      codeLocked(userId, facts),
+                    )
+                  }
+                  const body: CodeLocked = {
+                    code: 'CODE_LOCKED',
+                    retryAfterSeconds: Math.max(
+                      ...refusals.map((v) => v.retryAfterSeconds),
+                    ),
+                  }
+                  throw new APIError('TOO_MANY_REQUESTS', {
+                    ...body,
+                    message: body.code,
+                  })
+                }
               }
             }
             const key = ctx.request ?? ctx.headers
@@ -398,6 +641,15 @@ export function createAuth(deps: AuthDeps) {
                     ...facts,
                   },
                 ])
+                // Every session made before had only the password behind it (AC-1, review).
+                await deps.db.transaction((tx) =>
+                  endAccountSessions(tx, {
+                    userId: created.session.userId,
+                    currentSessionId: created.session.id,
+                    ipAddress: facts.ipAddress,
+                    userAgent: facts.userAgent,
+                  }),
+                )
               }
               return ctx.json({ ok: true })
             }
@@ -417,19 +669,16 @@ export function createAuth(deps: AuthDeps) {
                     ...facts,
                   },
                 ])
-              } else if (code === 'ACCOUNT_TEMPORARILY_LOCKED') {
-                await record([
-                  {
-                    userId,
-                    kind: 'sign_in_failed',
-                    reason: 'code_locked',
-                    ...facts,
-                  },
-                ])
               }
               return
             }
             if (!created) return
+            const ip = requestFacts(
+              ctx.request ?? ctx.headers,
+              ctx.context.options,
+            ).ipAddress
+            const codeKeys = codeKeysFor(created.session.userId, ip)
+            await clearThrottle(deps.db, [codeKeys.code_ip, codeKeys.code])
             if (ctx.path === '/two-factor/verify-backup-code') {
               await record([
                 {
@@ -442,6 +691,68 @@ export function createAuth(deps: AuthDeps) {
             }
             await signedIn(created, created.user.email, facts)
             return ctx.json({ ok: true })
+          }),
+        },
+        {
+          // The password paths' outcome (spec 0014, AC-5, AC-6, AC-9, AC-13).
+          matcher: (context) => passwordPaths.includes(context.path ?? ''),
+          handler: createAuthMiddleware(async (ctx) => {
+            const key = ctx.request ?? ctx.headers
+            const before = key ? passwordSeen.get(key) : undefined
+            if (!before || isAPIError(ctx.context.returned)) return
+            const facts = requestFacts(
+              ctx.request ?? ctx.headers,
+              ctx.context.options,
+            )
+            const created = ctx.context.newSession
+            const kind = passwordPathKinds[ctx.path ?? '']
+            try {
+              await clearThrottle(deps.db, [before.key])
+              if (ctx.path === '/change-password' && created) {
+                // Better Auth made a fresh session without the old one's confirmation; it keeps
+                // it, so a password change never confirms a session by itself (AC-7).
+                if (before.confirmedAt) {
+                  await confirmSession(deps.db, {
+                    sessionId: created.session.id,
+                    at: before.confirmedAt,
+                  })
+                }
+              }
+              if (
+                ctx.path === '/change-password' ||
+                ctx.path === '/two-factor/disable'
+              ) {
+                await forgetTrustedBrowsers(deps.db, { userId: before.userId })
+              }
+              // A new password ends a pending email change too, so a link someone started
+              // from a session that is now signed out stops working (spec 0014, AC-10).
+              // It also lifts the code step's account wide lock (AC-3): the old password that
+              // let someone reach the code step no longer works.
+              if (ctx.path === '/change-password') {
+                await cancelEmailChange(deps.db, { userId: before.userId })
+                await clearThrottle(deps.db, [
+                  codeKeysFor(before.userId, undefined).code,
+                ])
+              }
+            } catch (error) {
+              deps.logger.error(
+                { event: 'password_path_after_failed' },
+                'password_path_after_failed',
+              )
+              deps.reportError(error)
+            }
+            if (kind) {
+              await record([
+                {
+                  userId: before.userId,
+                  kind,
+                  sessionId: created?.session.id,
+                  ...facts,
+                },
+              ])
+            }
+            // The new session's token reaches the browser only as the httpOnly cookie.
+            if (ctx.path === '/change-password') return ctx.json({ ok: true })
           }),
         },
       ],
@@ -509,9 +820,13 @@ export function createAuth(deps: AuthDeps) {
           ])
         })
       },
-      // A completed reset proves the mailbox (spec 0010, AC-12), whichever reset it was.
+      // A completed reset proves the mailbox (spec 0010, AC-12), whichever reset it was, and
+      // forgets every remembered browser and any pending email change (spec 0014, AC-6, AC-10).
       onPasswordReset: async ({ user: account }, request) => {
         await markEmailVerified(deps.db, account.id)
+        await forgetTrustedBrowsers(deps.db, { userId: account.id })
+        await cancelEmailChange(deps.db, { userId: account.id })
+        await clearThrottle(deps.db, [codeKeysFor(account.id, undefined).code])
         await record([
           {
             userId: account.id,
@@ -542,6 +857,7 @@ export function createAuth(deps: AuthDeps) {
         '/two-factor/enable': { window: 60, max: 5 },
         '/two-factor/verify-totp': { window: 60, max: 5 },
         '/two-factor/verify-backup-code': { window: 60, max: 5 },
+        '/change-password': { window: 60, max: 5 },
         // Never matches a request. Better Auth prunes `rate_limit` rows older than its longest
         // window, so this keeps our day long school invite windows (spec 0010, AC-16), hour long
         // reset windows and 15 minute sign in windows alive.
@@ -573,7 +889,8 @@ export function createAuth(deps: AuthDeps) {
         backupCodeOptions: { amount: 10, storeBackupCodes: 'encrypted' },
         trustDeviceMaxAge: trustedBrowserDays * 24 * 60 * 60,
         twoFactorCookieMaxAge: codeStepSeconds,
-        accountLockout: { maxFailedAttempts: 10, durationSeconds: 15 * 60 },
+        // Our own two counts replace the plugin's per account lock (AC-3, `countCode`).
+        accountLockout: { enabled: false },
       }),
       // After `twoFactor()`, whose answer it reads (a test pins the order).
       signInSteps,
@@ -584,6 +901,31 @@ export function createAuth(deps: AuthDeps) {
 }
 
 export type Auth = ReturnType<typeof createAuth>
+
+// The account event each password path records once it passes. Turning two factor on records
+// at its first code instead (AC-1).
+const passwordPathKinds: Readonly<
+  Record<
+    string,
+    'two_factor_disabled' | 'backup_codes_generated' | 'password_changed'
+  >
+> = {
+  '/two-factor/disable': 'two_factor_disabled',
+  '/two-factor/generate-backup-codes': 'backup_codes_generated',
+  '/change-password': 'password_changed',
+}
+
+function confirmedAtOf(session: object): Date | undefined {
+  const value = (session as { confirmedAt?: unknown }).confirmedAt
+  if (value instanceof Date) return value
+  return typeof value === 'string' ? new Date(value) : undefined
+}
+
+function sameText(a: string, b: string): boolean {
+  const left = Buffer.from(a)
+  const right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
 
 function emailOf(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined

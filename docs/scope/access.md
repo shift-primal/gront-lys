@@ -73,26 +73,39 @@ Two factor with an authenticator app and recovery codes (F-077), step up confirm
 **Carried in from #11 (spec 0010):** a faglig leder resets a person's two factor from the people page, behind step up; consider step up for deactivate and role change too.
 spec [0014](../specs/0014-two-factor-step-up-account/index.md) · code in `apps/web/src/features/auth/`, `apps/web/src/features/account/`, `apps/web/src/features/access/`, `apps/web/src/features/people/`, `apps/web/src/features/admin/`, `packages/core/src/auth/`, `packages/db/src/auth.ts`, `packages/db/migrations/0022_two_factor.sql`, `packages/email/src/templates/`
 - [x] Design it (spec): `/architect two factor, step up, and account settings`
-- [ ] Build it: `/develop two factor, step up, and account settings`
+- [x] Build it: `/develop two factor, step up, and account settings`
   - [x] Thin thread: migration 0022, the plugin and its hooks, `/konto/to-trinn` setup and recovery codes, the code step on `/logg-inn`, the required gate for leaders and admins (AC-1 to AC-4, AC-13, AC-14, AC-16)
   - [x] Step up and the resets: `confirmStepUp`, `stepUp` on the people and admin actions, the leader and support two factor resets, the `two_factor_reset` email (AC-7, AC-8, AC-11, AC-12, AC-13, AC-15)
-  - [ ] Account settings: change password, change email with `email_change`, remembered browsers, turn off and set up again (AC-5, AC-6, AC-9, AC-10, AC-13, AC-15)
-  - [ ] Prove it: Playwright and axe over every new page and dialog, the runbook for a locked out admin (AC-12, AC-17)
+  - [x] Account settings: change password, change email with `email_change`, remembered browsers, turn off and set up again (AC-5, AC-6, AC-9, AC-10, AC-13, AC-15)
+  - [x] Prove it: Playwright and axe over every new page and dialog, the runbook for a locked out admin (AC-12, AC-17)
+  - [x] Review follow ups: the code step counts per account and IP with the `code_step_locked` email, other sessions end when two factor turns on (migration 0026, milestone 5)
 - [ ] Verify it: `/check verify two factor, step up, and account settings`
-- [ ] Test it: `/test two factor, step up, and account settings`
-- [ ] Review it (fresh model): `/check review two factor, step up, and account settings`
-- [ ] Document it: `/document two factor, step up, and account settings`
+- [x] Test it: `/test two factor, step up, and account settings`
+- [x] Review it (fresh model): `/check review two factor, step up, and account settings`, changes requested, see [the review](../reviews/2026-10-16-feat-two-factor-step-up-account.md); all six findings are fixed (PRs #52, #55, #69)
+- [x] Document it: `/document two factor, step up, and account settings`, see the [changelog](../../CHANGELOG.md)
 
-### 13. Audit log · needs a decision · GA
+### 13. Audit log · in-progress · GA
 A school wide, append only log of who did what and when (F-067), kept five years, searchable and filterable. Events start recording from Slice 1; this feature adds the viewer and the retention rules.
 **Done when:** sign ins, role changes, case changes, reports, and exports are all logged with actor and role; the faglig leder can search and filter the log; entries cannot be changed; the log shows the next deletion date.
 **Carried in from #7 (spec 0006):** the viewer shows `account_event`, and "opened the school" joins the school log (spec 0002).
-- [ ] Design it (spec): `/architect audit log`
+spec [0016](../specs/0016-audit-log/index.md) · build after #12 (one migration in flight at a time) · code in `apps/web/src/features/audit/`, `apps/web/src/features/access/school-fn.ts`, `apps/web/src/features/account/`, `packages/core/src/audit/`, `packages/db/src/audit.ts`, `apps/worker/src/tasks/auth-cleanup.ts`
+- [x] Design it (spec): `/architect audit log`
+- [ ] Build it: `/develop audit log`
+  - [ ] Thin thread and every source: the migration, `school_opened`, the leader only "Logg" page over all five logs with words for every kind (AC-1, AC-2, AC-3, AC-5, AC-7, AC-8, AC-12, AC-13)
+  - [ ] Retention: `prune_audit_log()` in the nightly cleanup and the next deletion date (AC-9, AC-10)
+  - [ ] Filters, sensitive reads and own account events on `/konto` (AC-4, AC-6, AC-11)
+  - [ ] Prove it: Playwright and axe over the log and `/konto` (AC-1, AC-4, AC-11, AC-14)
+- [ ] Verify it: `/check verify audit log`
+- [ ] Test it: `/test audit log`
+- [ ] Review it (fresh model): `/check review audit log`
+- [ ] Document it: `/document audit log`
 
-### 14. One login across schools
+### 14. One login across schools · done
 A person with memberships in several schools switches between them from the account menu (F-080). The data model spec already decides the separation; this is the switcher and the rules around it.
 **Done when:** a person in two schools can switch without signing in again; the header always shows which school you are in; notifications and the inbox are per school.
-- [ ] Build it: `/develop one login across schools`
+- [x] Build it: `/develop one login across schools` (no spec of its own: specs 0002 and 0006 decide the separation, `listMySchools` and `/velg-skole`; code in `apps/web/src/features/shell/account-menu.tsx` and `app-shell.tsx`). The inbox is per school; notifications do not exist yet and come per school with #30
+- [x] Verify it: `/check verify one login across schools`
+- [x] Test it: `/test one login across schools` (`apps/web/e2e/school-switch.spec.ts`)
 
 ## Next
 
