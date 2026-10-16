@@ -1,6 +1,6 @@
 # Runbook: nightly backups and the restore drill
 
-Every night at 02:00 UTC a `backup` cron service in Railway's `production` environment dumps the Neon `production` branch with `pg_dump` on the owner connection, encrypts the dump with `age` to a public key, and uploads it to a Hetzner Object Storage bucket that keeps every object for 35 days and cannot be emptied sooner, not even by you ([spec 0012](../specs/0012-local-dev-railway-environments/index.md), AC-27). The private key that opens the dumps never touches Railway, Bitwarden Secrets Manager or the repo. So a copy of the data lives outside both Railway and Neon, and a leaked Railway or Bitwarden token cannot read or delete it.
+Every night at 02:00 UTC a `backup` cron service in Railway's `production` environment dumps the Neon `production` branch with `pg_dump` on the owner connection, encrypts the dump with `age` to a public key, and uploads it to a Cloudflare R2 bucket in the EU whose lock rule keeps every object for 35 days ([spec 0012](../specs/0012-local-dev-railway-environments/index.md), AC-27, as amended 2026-10-16). The private key that opens the dumps never touches Railway, Bitwarden Secrets Manager or the repo. So a copy of the data lives outside both Railway and Neon, and a leaked Railway or Bitwarden token can neither read a dump nor delete one. The lock rule itself can be removed by someone with bucket settings rights in your Cloudflare account, so keep that account on two factor sign in and to yourself.
 
 Neon's own point in time restore stays the first answer to "undo the last hour". These dumps are for when Neon itself is gone or wrong for longer than its history window.
 
@@ -12,34 +12,21 @@ The image is `ops/backup/Dockerfile`: `postgres:18` (so `pg_dump` matches the se
 
 ### 1. The bucket
 
-1. In the Hetzner Console, make a project of its own for this, for example `gront-lys`. Hetzner's S3 keys reach every bucket in their project, so a separate project keeps the backup key away from anything else you run there.
-2. Object Storage, Create Bucket: location Falkenstein (`fsn1`) or Nuremberg (`nbg1`), a name such as `gront-lys-backups`, visibility **private**, and **Object Lock on**. Object Lock can only be turned on when the bucket is made.
-3. Security, S3 credentials, Generate: copy the access key and the secret key. The secret is shown once.
+1. In the Cloudflare dashboard, R2 Object Storage. The first time, Cloudflare asks you to turn R2 on with a payment method; the free tier (10 GB of storage a month, no egress fees) covers these dumps for a long while.
+2. Create bucket: a name such as `gront-lys-backups`, location **Specify jurisdiction, European Union (EU)**, default storage class **Standard** (the free tier covers Standard only). The jurisdiction can only be set when the bucket is made, and it keeps the data in the EU.
+3. Copy the bucket's S3 API endpoint from its Settings. For an EU bucket it looks like `https://<account id>.eu.r2.cloudflarestorage.com`.
 
-### 2. Retention and expiry
+### 2. The lock, the expiry and the token
 
-The console makes the bucket; its default retention and its expiry rule are set over the S3 API. With Docker and the two keys from step 1 (typed into your shell, so they stay out of your history):
+In the bucket's Settings:
 
-```bash
-read -r AWS_ACCESS_KEY_ID; read -rs AWS_SECRET_ACCESS_KEY; export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
-B=gront-lys-backups; E=https://fsn1.your-objectstorage.com   # your bucket and location
-aws() { docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION=fsn1 amazon/aws-cli --endpoint-url "$E" "$@"; }
+1. **Bucket lock rules**, Add rule: name `keep-35-days`, no prefix (the whole bucket), retain for **35 days**. While it holds, nobody can delete or overwrite a dump through the API, the backup's token included.
+2. **Object lifecycle rules**, Add rule: name `expire-dumps`, no prefix, delete objects **35 days** after upload. A lock always wins over lifecycle, so nothing goes before its 35 days are up.
 
-# Every new object is locked for 35 days in compliance mode: nobody can delete it sooner.
-aws s3api put-object-lock-configuration --bucket "$B" --object-lock-configuration \
-  '{"ObjectLockEnabled":"Enabled","Rule":{"DefaultRetention":{"Mode":"COMPLIANCE","Days":35}}}'
+Then R2 Object Storage, **Manage API tokens**, Create API token:
 
-# After 35 days a dump expires, and its locked version is removed a day after the lock ends.
-aws s3api put-bucket-lifecycle-configuration --bucket "$B" --lifecycle-configuration \
-  '{"Rules":[{"ID":"expire-dumps","Status":"Enabled","Filter":{"Prefix":""},
-    "Expiration":{"Days":35},"NoncurrentVersionExpiration":{"NoncurrentDays":1},
-    "AbortIncompleteMultipartUpload":{"DaysAfterInitiation":1}}]}'
-
-aws s3api get-object-lock-configuration --bucket "$B"     # shows COMPLIANCE, 35
-aws s3api get-bucket-lifecycle-configuration --bucket "$B"
-```
-
-Compliance mode is the point and the cost: a dump cannot be removed for 35 days by anyone, including you, so a wrong upload also stays (and is billed) until then.
+- Permissions: **Object Read & Write**, applied to **this bucket only**. It cannot change bucket settings, so it cannot remove the lock.
+- TTL: forever. Copy the **Access Key ID** and the **Secret Access Key**; the secret is shown once.
 
 ### 3. The age key pair
 
@@ -54,7 +41,7 @@ age-keygen -o gront-lys-backup.key   # prints "Public key: age1…"
 
 ### 4. The secrets
 
-In the `production-gront-lys` Bitwarden project, create two secrets, `BACKUP_ACCESS_KEY` and `BACKUP_SECRET_KEY`, with the keys from step 1, and copy each one's id ([secrets runbook](secrets-manager.md)). The web and worker services read the same project and `.env.production`, so they resolve these two as well, though nothing in them uses them. That is why the key's Hetzner project holds this bucket only: at worst a leaked key could add objects there, never read a dump (they need your private key) or delete one (the lock).
+In the `production-gront-lys` Bitwarden project, create two secrets, `BACKUP_ACCESS_KEY` and `BACKUP_SECRET_KEY`, with the token's keys from step 2, and copy each one's id ([secrets runbook](secrets-manager.md)). The web and worker services read the same project and `.env.production`, so they resolve these two as well, though nothing in them uses them. That is why the token reaches this one bucket and its objects only: at worst a leaked token could add objects there, never open a dump (that needs your private key) or delete one (the lock).
 
 ### 5. The pull request with the values
 
@@ -63,7 +50,7 @@ One small change to `.env.production`:
 ```bash
 BACKUP_AGE_RECIPIENT=age1…
 BACKUP_BUCKET=gront-lys-backups
-BACKUP_ENDPOINT=https://fsn1.your-objectstorage.com
+BACKUP_ENDPOINT=https://<account id>.eu.r2.cloudflarestorage.com
 BACKUP_ACCESS_KEY=bitwarden("<id>")
 BACKUP_SECRET_KEY=bitwarden("<id>")
 ```
@@ -85,7 +72,7 @@ In the `gront-lys` project, `production` environment only, add a service `backup
 
 The start command is the image's own (`varlock run -- /backup.sh`). Deploy it. A cron service has nothing to watch until its time comes, so for the first run set the schedule to a few minutes from now, watch the run, then set it back to `0 2 * * *`.
 
-This first run is also the check that the bucket accepts the upload: Object Lock refuses one without a Content-MD5, which rclone sends but the stand in bucket in CI does not ask for. A good run logs two lines and exits 0:
+This first run is also the first real upload to R2 (CI uses a stand in bucket), so watch it. A good run logs two lines and exits 0:
 
 ```
 backup dumped: 123456 bytes
@@ -103,17 +90,17 @@ The dump is a processing activity of its own. Until Grønt Lys has its records o
 | Activity | Nightly encrypted backup of the production database |
 | Purpose | Restoring the service and its data after loss or damage (art. 32 (1) (c)) |
 | Data | Everything in the production database: the schools' and their people's data |
-| Where | Hetzner Online GmbH, Object Storage in Germany (EU); no transfer outside the EEA |
+| Where | Cloudflare, Inc., R2 bucket in the EU jurisdiction; stored in the EU. Cloudflare is a US company, so its processing agreement relies on the EU US Data Privacy Framework or standard contractual clauses, as with Railway |
 | Kept | 35 days, then deleted by the bucket's expiry rule |
-| Security | Encrypted with age before it leaves Railway; only the product owner holds the private key; Object Lock in compliance mode against deletion; an S3 key whose Hetzner project holds only this bucket |
+| Security | Encrypted with age before it leaves Railway; only the product owner holds the private key; a 35 day bucket lock against deletion and overwrite; a token that reaches only this bucket's objects |
 
-Hetzner joins the processor list in the privacy page and the processing agreement, next to Railway and Neon.
+Cloudflare joins the processor list in the privacy page and the processing agreement, next to Railway and Neon.
 
 ## The restore drill
 
 Run it once after setup, then every quarter (spec 0001), and after any change to `ops/backup/`. It proves the private key still opens the dumps and that a dump restores whole. Personal data goes into a scratch Neon branch and nowhere else; your machine only passes the encrypted file through.
 
-1. **The dump**: in the Hetzner Console, open the bucket and download last night's `.dump.age` from `production/<year>/<month>/`.
+1. **The dump**: in the Cloudflare dashboard, open the bucket and download last night's `.dump.age` from `production/<year>/<month>/`.
 2. **The key**: from your vault, save the private key to `gront-lys-backup.key` next to it.
 3. **The target**: in Neon, create a branch `restore-drill` from `production`. On it, Databases, New database `restore_drill`, owner `gront_lys_owner`. Reset `gront_lys_owner`'s password on `restore-drill` (this changes only that branch), and copy its connection string for the `restore_drill` database (pooling off), ending in `sslmode=verify-full`.
 4. **Build the image** from the repo root: `docker build -f ops/backup/Dockerfile -t backup .`
@@ -141,6 +128,6 @@ If the database is ever really lost, restore into a fresh, empty `gront_lys` dat
 | The service runs nightly in production only | Railway: `backup` exists only in `production`, cron `0 2 * * *`, a successful run each morning | AC-27 |
 | Railway holds two variables | `backup`'s Variables tab lists only `APP_ENV` and `BWS_ACCESS_TOKEN` | AC-10 |
 | The dump is encrypted | A downloaded `.dump.age` starts with `age-encryption.org/v1`, not `PGDMP` | AC-27 |
-| The lock holds | Delete last night's dump in the console: Hetzner refuses | AC-27 |
-| Expiry | `get-bucket-lifecycle-configuration` shows the 35 day rule; after day 36 the oldest dumps are gone | AC-27 |
+| The lock holds | Delete last night's dump in the dashboard: R2 refuses while the rule holds | AC-27 |
+| Expiry | The bucket shows the 35 day lifecycle rule; after day 36 the oldest dumps are gone | AC-27 |
 | A dump restores | The restore drill above, counts match | AC-27 |

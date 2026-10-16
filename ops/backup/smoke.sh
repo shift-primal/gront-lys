@@ -1,6 +1,6 @@
 #!/bin/bash
 # A backup and restore round trip against the compose (or CI) Postgres, with rclone's own S3
-# server standing in for the Hetzner bucket (spec 0012, AC-27). Needs the `backup` image
+# server standing in for the R2 bucket (spec 0012, AC-27). Needs the `backup` image
 # (docker build -f ops/backup/Dockerfile -t backup .) and a database that db:setup has run on.
 # CI runs it in the images job; locally: bash ops/backup/smoke.sh
 set -euo pipefail

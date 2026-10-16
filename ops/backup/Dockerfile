@@ -1,6 +1,6 @@
 # Build from the repo root: docker build -f ops/backup/Dockerfile .
 # The nightly backup (spec 0012, AC-27): pg_dump of the database, encrypted with age to a public
-# key, uploaded to the Hetzner backup bucket. Runs as a Railway cron service in production only.
+# key, uploaded to the Cloudflare R2 backup bucket. Runs as a Railway cron service in production only.
 # The same image restores a dump on your own machine (docs/runbooks/backups.md).
 FROM node:24-slim AS build
 RUN npm install -g pnpm@12.4.1
@@ -17,7 +17,7 @@ FROM rclone/rclone:1.71 AS rclone
 # pg_dump and pg_restore at the major Neon runs; a dump needs a client as new as the server.
 FROM postgres:18
 # age encrypts, ca-certificates lets libpq check Neon's certificate (sslmode=verify-full) and
-# rclone check Hetzner's.
+# rclone check R2's.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends age ca-certificates \
  && rm -rf /var/lib/apt/lists/*

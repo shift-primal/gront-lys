@@ -1,7 +1,7 @@
 #!/bin/bash
 # Nightly backup (spec 0012, AC-27). Dumps the database on the owner connection, encrypts the dump
-# to the age public key, and uploads it to the backup bucket, whose Object Lock keeps every dump
-# for 35 days. Exits non zero on any failure, so Railway marks the cron run failed.
+# to the age public key, and uploads it to the Cloudflare R2 backup bucket, whose lock rule keeps
+# every dump for 35 days. Exits non zero on any failure, so Railway marks the cron run failed.
 #
 # Reads DATABASE_URL_UNPOOLED and BACKUP_* (put there by varlock), and APP_ENV for the key.
 # Never prints a connection string or a key.
@@ -21,22 +21,20 @@ if [[ "$DATABASE_URL_UNPOOLED" == *sslmode=verify-full* ]]; then
   export PGSSLROOTCERT="${PGSSLROOTCERT:-system}"
 fi
 
-# rclone takes its remote from the environment: an S3 remote called `bucket`. Hetzner signs with
-# its location (fsn1 in fsn1.your-objectstorage.com) as the region; other endpoints take the default.
-host="${BACKUP_ENDPOINT#*://}"
-region=us-east-1
-if [[ "$host" == *.your-objectstorage.com* ]]; then
-  region="${host%%.*}"
+# rclone takes its remote from the environment: an S3 remote called `bucket`. For R2 its Cloudflare
+# provider (region `auto`, no ACL headers); any other endpoint (the stand in bucket in CI) is plain S3.
+provider=Other region=us-east-1
+if [[ "$BACKUP_ENDPOINT" == *.r2.cloudflarestorage.com* ]]; then
+  provider=Cloudflare region=auto
 fi
 export RCLONE_CONFIG_BUCKET_TYPE=s3
-export RCLONE_CONFIG_BUCKET_PROVIDER=Other
+export RCLONE_CONFIG_BUCKET_PROVIDER="$provider"
 export RCLONE_CONFIG_BUCKET_ENDPOINT="$BACKUP_ENDPOINT"
 export RCLONE_CONFIG_BUCKET_REGION="$region"
 export RCLONE_CONFIG_BUCKET_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY"
 export RCLONE_CONFIG_BUCKET_SECRET_ACCESS_KEY="$BACKUP_SECRET_KEY"
-# The key cannot create buckets. Object Lock refuses an upload without a Content-MD5; rclone sends
-# one on a single part upload (checked with --dump headers), so every dump below S3's 5 GiB single
-# upload limit goes up in one part.
+# The token reaches objects only, so rclone must not try to create the bucket. One part up to S3's
+# 5 GiB limit keeps each upload a single PUT with its Content-MD5, checked by the bucket.
 export RCLONE_S3_NO_CHECK_BUCKET=true
 export RCLONE_S3_UPLOAD_CUTOFF=5G
 
