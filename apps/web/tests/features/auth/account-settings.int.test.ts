@@ -175,6 +175,11 @@ describe.skipIf(!testEnv)(
       const cookie = await signIn(account)
       await rememberRow(account.id)
       const [, confirmed] = await sessions(account.id)
+      await dbs.owner.query(
+        `insert into email_change (user_id, new_email, step, token_hash, expires_at)
+         values ($1, $2, 'confirm_new', $3, now() + interval '1 hour')`,
+        [account.id, `ny-${account.id}@example.no`, `hash-${account.id}`],
+      )
 
       const wrong = await post(
         '/change-password',
@@ -207,6 +212,12 @@ describe.skipIf(!testEnv)(
         confirmed?.confirmed_at?.getTime(),
       )
       expect(await rememberedCount(account.id)).toBe(0)
+      // A change of email in progress ends too (spec 0014, AC-10).
+      const { rows: pending } = await dbs.owner.query(
+        'select 1 from email_change where user_id = $1',
+        [account.id],
+      )
+      expect(pending).toHaveLength(0)
       expect((await post('/sign-out', {}, other)).status).toBe(200)
       expect(await kinds(account.id)).toContain('password_changed')
 

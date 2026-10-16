@@ -61,3 +61,9 @@ Two factor setup, the code step, remembered browsers, step up, the leader and su
 ## Test coverage
 
 Strong: 1963 unit and integration tests and 313 e2e (axe included) cover setup, the code step, lockout, remembered browsers, step up, both resets, protected accounts, password and email change, and the late hook order. Gaps are the concurrency and `disableSession` cases above and the capped reset email case.
+
+## Follow up
+
+- The major is fixed in PR #52: support's reset clears the leader's reset email cap first, so the email always goes out, and the comment now says the call runs inside the transaction. An e2e test covers a spent cap.
+- Three minors are fixed in the follow up PR: a pending email change ends on a password change, a password reset and a two factor reset; email change requests are capped at 3 an hour per account; and the platform role may only set a password to null (a trigger in migration 0025, kept simpler than a definer function, since the column grant stays narrow).
+- The code step lockout and the sessions left alive on enabling two factor stay as the spec has them (AC-3). The race tests and the nits are left for later.
