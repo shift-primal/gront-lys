@@ -2,8 +2,9 @@ name: Staging smoke
 
 # After Railway deploys a commit to staging, a short signed out Playwright run against it
 # (apps/web/e2e/staging.spec.ts): the new commit is live, the sign in page renders with no errors
-# and passes axe, and an unknown email gets the refusal, which proves the database answers. No
-# secrets (spec 0012). Promoting a commit to production can require this run's success on its sha.
+# and passes axe, and an unknown email gets the refusal, which proves the database answers. Its only
+# secrets are the Cloudflare Access service token for staging; without them it runs as if staging
+# had no Access in front. Promoting a commit to production can require this run's success on its sha.
 #
 # Railway reports each finished deploy as a GitHub deployment status, which starts this run. It is
 # not a push workflow, so Railway's Wait for CI never waits on it. Web and worker both report, so
@@ -31,6 +32,8 @@ jobs:
     timeout-minutes: 10
     env:
       SMOKE_COMMIT: ${{ github.event.deployment.sha || github.sha }}
+      CF_ACCESS_CLIENT_ID: ${{ secrets.STAGING_ACCESS_CLIENT_ID }}
+      CF_ACCESS_CLIENT_SECRET: ${{ secrets.STAGING_ACCESS_CLIENT_SECRET }}
     steps:
       - name: Deployment
         env:
@@ -61,7 +64,9 @@ jobs:
       - name: Wait until staging serves this commit
         run: |
           for _ in $(seq 1 60); do
-            served="$(curl -sf "$SMOKE_URL/api/health" | jq -r '.commit // empty' || true)"
+            served="$(curl -sf -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+              -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+              "$SMOKE_URL/api/health" | jq -r '.commit // empty' || true)"
             [ "$served" = "$SMOKE_COMMIT" ] && exit 0
             sleep 5
           done

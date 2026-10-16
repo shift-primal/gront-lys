@@ -2,10 +2,29 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 // After a deploy, before production is promoted: the build boots, renders in a real browser, and
-// reaches its database. Signed out only, so it needs no account and no secret (spec 0012).
+// reaches its database. Signed out only, so it needs no account (spec 0012).
+
+// Staging sits behind Cloudflare Access; a service token gets through. Its headers go only to
+// staging's own origin, never to Sentry or any other host the page calls.
+const accessHeaders: Record<string, string> =
+  process.env.CF_ACCESS_CLIENT_ID && process.env.CF_ACCESS_CLIENT_SECRET
+    ? {
+        'CF-Access-Client-Id': process.env.CF_ACCESS_CLIENT_ID,
+        'CF-Access-Client-Secret': process.env.CF_ACCESS_CLIENT_SECRET,
+      }
+    : {}
+
+test.beforeEach(async ({ page, baseURL }) => {
+  if (!baseURL || Object.keys(accessHeaders).length === 0) return
+  await page.route(`${new URL(baseURL).origin}/**`, (route) =>
+    route.continue({
+      headers: { ...route.request().headers(), ...accessHeaders },
+    }),
+  )
+})
 
 test('health answers ok for the deployed commit', async ({ request }) => {
-  const res = await request.get('/api/health')
+  const res = await request.get('/api/health', { headers: accessHeaders })
   expect(res.status()).toBe(200)
   const body = await res.json()
   expect(body.status).toBe('ok')
@@ -43,6 +62,6 @@ test('an unknown email gets the sign in refusal', async ({ page }) => {
 })
 
 test('the styleguide is not served', async ({ request }) => {
-  const res = await request.get('/styleguide')
+  const res = await request.get('/styleguide', { headers: accessHeaders })
   expect(res.status()).toBe(404)
 })
