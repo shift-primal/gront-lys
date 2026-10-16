@@ -179,8 +179,9 @@ Do staging first, then production. For each environment:
 6. **Cloudflare Access (staging only, AC-23).** In Cloudflare Zero Trust (the free plan covers 50 people): Access, Applications, **Add an application**, Self hosted:
    - Application `Grønt Lys staging`, domain `staging-grontlys.haugestol.com`, a policy **Allow** with **Emails** set to you and your testers, login method one time PIN.
    - A second application, `Grønt Lys staging bypass`, with two domains, `staging-grontlys.haugestol.com/api/health` and `staging-grontlys.haugestol.com/api/email/events`, and one policy with action **Bypass** and **Everyone**. The more specific path wins, so health checks and Mailjet's callback get through.
+   - The staging smoke run (`.github/workflows/staging-smoke.yml`) reads its URL from `APP_URL` in `.env.staging` and visits signed out pages and `/api/auth`, so it needs a way through Access: create a service token (Access, Service credentials, Service Tokens) named `github-staging-smoke`, add a policy with action **Service Auth** that includes that token to the `Grønt Lys staging` application, and store its Client ID and Client Secret as the GitHub repository secrets `STAGING_ACCESS_CLIENT_ID` and `STAGING_ACCESS_CLIENT_SECRET`. These two are the repo's only GitHub secrets, scoped to staging (Kasper, 2026-10-16). Rotate them in both places together.
    - Check: `curl -s -o /dev/null -w '%{http_code}\n' https://staging-grontlys.haugestol.com/` answers `302` (to `cloudflareaccess.com`), and `/api/health` answers `200`.
-7. **The client IP check again (AC-25).** Run the spoof check from the table below against the new name. On staging, add `cf-connecting-ip` to the headers you vary (Cloudflare overwrites it, so the 6th try must still be throttled), and get through Access with a service token: Access, Service credentials, create one, add a **Service Auth** policy with it to the staging application, and send its `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers. Delete the token afterwards.
+7. **The client IP check again (AC-25).** Run the spoof check from the table below against the new name. On staging, add `cf-connecting-ip` to the headers you vary (Cloudflare overwrites it, so the 6th try must still be throttled), and get through Access with the `github-staging-smoke` service token from step 6, sending its `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers.
 
 ## Check it worked
 
@@ -194,6 +195,7 @@ Do staging first, then production. For each environment:
 | Role passwords come from Bitwarden | Change the app password inside `DATABASE_URL` in Bitwarden, redeploy: the app still connects | AC-11a |
 | Region | Both services and the environment show EU West | AC-21 |
 | Staging follows `main` after CI | A merge with `Check` red does not deploy; green does | AC-14 |
+| Staging smoke runs after each deploy | Actions shows a green `Staging smoke <sha>` run for the commit staging just deployed; a manual run (Run workflow on `main`) does the same | |
 | Production deploys by hand only | A merge to `main` leaves production alone; moving `production` and pressing Deploy releases that commit | AC-14 |
 | The client IP cannot be spoofed | Sign in wrongly 6 times with a different `x-forwarded-for` and `x-real-ip` (and on staging `cf-connecting-ip`) on each try: the 6th is still throttled | AC-25 |
 | Staging sits behind Access | `/` redirects to Cloudflare Access; `/api/health` answers 200; the Railway name is gone | AC-22, AC-23 |
