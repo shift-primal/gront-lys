@@ -15,36 +15,36 @@
     "admin:create": "node --import tsx scripts/admin-create.ts"
   },
   "dependencies": {
-    "@base-ui/react": "1.8.0",
-    "@better-auth/utils": "0.4.2",
+    "@base-ui/react": "1.9.0",
+    "@better-auth/utils": "0.5.0",
     "@gront-lys/config": "workspace:*",
     "@gront-lys/core": "workspace:*",
     "@gront-lys/db": "workspace:*",
     "@gront-lys/i18n": "workspace:*",
     "@gront-lys/ui": "workspace:*",
-    "@sentry/tanstackstart-react": "11.0.0",
+    "@sentry/tanstackstart-react": "11.7.0",
     "@tanstack/react-form": "1.33.5",
-    "@tanstack/react-router": "1.170.39",
-    "@tanstack/react-start": "1.168.58",
+    "@tanstack/react-router": "1.170.44",
+    "@tanstack/react-start": "1.169.1",
     "better-auth": "1.7.7",
     "nitro": "3.0.260610-beta",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwindcss": "4.3.3",
-    "uqr": "0.1.2",
-    "zod": "4.6.5"
+    "uqr": "0.1.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@inlang/paraglide-js": "2.25.4",
+    "@inlang/paraglide-js": "2.27.0",
     "@tailwindcss/vite": "4.3.3",
-    "@tanstack/router-cli": "1.167.38",
+    "@tanstack/router-cli": "1.167.43",
     "@types/node": "24.13.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.1.1",
+    "@vitejs/plugin-react": "6.1.2",
     "esbuild": "0.28.2",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "vite": "8.3.0"
+    "vite": "8.3.4"
   }
 }
