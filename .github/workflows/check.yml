@@ -3,11 +3,15 @@ name: Check
 # One required check, `check`, on every pull request and every push to main and production
 # (spec 0012, AC-19). Everything runs on GitHub's runners against a Postgres 18 container set up
 # like docker-compose.yml, with the committed .env.development: no secrets and no shared database.
+#
+# PAUSED (2026-10-16): the private repo ran out of Actions minutes, so the check only runs by hand
+# (Actions > Check > Run workflow). Threads run lint, typecheck, tests and e2e locally before a PR
+# instead. To resume, put these triggers back above workflow_dispatch:
+#   push:
+#     branches: [main, production]
+#   pull_request:
+#     types: [opened, synchronize, reopened, ready_for_review]
 on:
-  push:
-    branches: [main, production]
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
