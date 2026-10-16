@@ -2,6 +2,7 @@ export { canHaveTeacherProfile } from '../tenancy/member.ts'
 export {
   type AddAuthorisationsFields,
   type AddAuthorisationsForm,
+  type AuthorisableClassCode,
   type AuthorisationCheck,
   type AuthorisationShown,
   type AuthorisationState,
@@ -22,6 +23,7 @@ export {
   canEnd,
   canRecordCheck,
   canRemove,
+  classesCell,
   confirmAuthorisationFieldsOn,
   confirmAuthorisationForm,
   type EndAuthorisationForm,

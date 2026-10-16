@@ -8,6 +8,7 @@ import {
   authorisableClasses,
   authorisationState,
   type CardEditable,
+  classesCell,
   deputyEligibility,
   type EmploymentStatus,
   editableSections,
@@ -42,6 +43,7 @@ import {
   licenceClasses,
   listTeachers,
   readAuthorisations,
+  readAuthorisationsOf,
   readDeputySection,
   readTeacherCard,
   removeTeacherCompetence,
@@ -74,6 +76,9 @@ export type TeacherListRow = {
   readonly tim: boolean
   readonly firstAid: boolean
   readonly firstAidMissing: boolean
+  // "Klasser" (spec 0015, AC-12): active class codes in class order, and "(venter)".
+  readonly classes: readonly string[]
+  readonly classesWaiting: boolean
 }
 
 const nameOf = (m: {
@@ -81,7 +86,8 @@ const nameOf = (m: {
   readonly familyName: string | undefined
 }) => [m.givenName, m.familyName].filter(Boolean).join(' ')
 
-// "Lærere" (AC-2, AC-3): one page, with the warnings computed in core over the fetched rows.
+// "Lærere" (AC-2, AC-3): one page, with the warnings and the "Klasser" cell computed in core
+// over the fetched rows, and the "Klasse" filter's choices (spec 0015, AC-12).
 export async function listTeachersAction(
   {
     tx,
@@ -90,6 +96,7 @@ export async function listTeachersAction(
     readonly q?: string | undefined
     readonly status: TeacherListStatus
     readonly page: number
+    readonly classCode?: string | undefined
   }>,
   now = new Date(),
 ) {
@@ -98,26 +105,50 @@ export async function listTeachersAction(
     q: data.q,
     status: data.status,
     page: data.page,
+    classFilter: data.classCode ? { code: data.classCode, today } : undefined,
   })
-  const rows: TeacherListRow[] = listed.rows.map((row) => ({
-    id: row.id,
-    name: nameOf(row),
-    role: row.role,
-    email: row.email,
-    mobile: row.profile.mobile,
-    status: shownEmploymentStatus(row, row.profile),
-    healthValidUntil: row.healthValidUntil,
-    healthWarning: healthWarning(row.healthValidUntil, today),
-    tgk: row.profile.teachesTgk,
-    tim: row.profile.teachesTim,
-    firstAid: row.profile.teachesFirstAid,
-    firstAidMissing: firstAidMissing(
-      row.profile.teachesFirstAid,
-      row.firstAidApprovals,
-      today,
+  const [authorisations, classes] = await Promise.all([
+    readAuthorisationsOf(
+      tx,
+      listed.rows.map((row) => row.id),
     ),
-  }))
-  return ok({ rows, page: listed.page, pageCount: listed.pageCount, today })
+    licenceClasses(tx),
+  ])
+  const rows: TeacherListRow[] = listed.rows.map((row) => {
+    const cell = classesCell(
+      authorisations.get(row.id) ?? [],
+      row,
+      row.profile,
+      today,
+    )
+    return {
+      id: row.id,
+      name: nameOf(row),
+      role: row.role,
+      email: row.email,
+      mobile: row.profile.mobile,
+      status: shownEmploymentStatus(row, row.profile),
+      healthValidUntil: row.healthValidUntil,
+      healthWarning: healthWarning(row.healthValidUntil, today),
+      tgk: row.profile.teachesTgk,
+      tim: row.profile.teachesTim,
+      firstAid: row.profile.teachesFirstAid,
+      firstAidMissing: firstAidMissing(
+        row.profile.teachesFirstAid,
+        row.firstAidApprovals,
+        today,
+      ),
+      classes: cell.codes,
+      classesWaiting: cell.waiting,
+    }
+  })
+  return ok({
+    rows,
+    page: listed.page,
+    pageCount: listed.pageCount,
+    today,
+    classChoices: authorisableClasses(classes),
+  })
 }
 
 // One check in "Vis kontroller" (AC-7). `confirmedBy` is undefined for an anonymised confirmer

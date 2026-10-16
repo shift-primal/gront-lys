@@ -104,6 +104,15 @@ export async function readAuthorisations(
   tx: Tx,
   memberId: string,
 ): Promise<readonly AuthorisationRow[]> {
+  return (await readAuthorisationsOf(tx, [memberId])).get(memberId) ?? []
+}
+
+// The same for a page of members at once (the teacher list, AC-12), keyed by member.
+export async function readAuthorisationsOf(
+  tx: Tx,
+  memberIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly AuthorisationRow[]>> {
+  if (memberIds.length === 0) return new Map()
   const rows = await tx
     .select({
       authorisation: classAuthorisation,
@@ -115,7 +124,7 @@ export async function readAuthorisations(
       licenceClass,
       eq(licenceClass.code, classAuthorisation.classCode),
     )
-    .where(eq(classAuthorisation.memberId, memberId))
+    .where(inArray(classAuthorisation.memberId, [...memberIds]))
     .orderBy(asc(licenceClass.sortOrder), asc(classAuthorisation.createdAt))
   const ids = rows.map((r) => r.authorisation.id)
   const checks =
@@ -132,16 +141,22 @@ export async function readAuthorisations(
             ),
           )
           .where(inArray(classAuthorisationCheck.authorisationId, ids))
-  return rows.map(({ authorisation: a, label, sortOrder }) => ({
-    id: a.id,
-    version: a.version,
-    classCode: a.classCode,
-    classLabel: label,
-    sortOrder,
-    endedOn: a.endedOn ?? undefined,
-    createdAt: a.createdAt,
-    checks: checks.filter((c) => c.authorisationId === a.id).map(checkOf),
-  }))
+  const byMember = new Map<string, AuthorisationRow[]>()
+  for (const { authorisation: a, label, sortOrder } of rows) {
+    const list = byMember.get(a.memberId) ?? []
+    list.push({
+      id: a.id,
+      version: a.version,
+      classCode: a.classCode,
+      classLabel: label,
+      sortOrder,
+      endedOn: a.endedOn ?? undefined,
+      createdAt: a.createdAt,
+      checks: checks.filter((c) => c.authorisationId === a.id).map(checkOf),
+    })
+    byMember.set(a.memberId, list)
+  }
+  return byMember
 }
 
 // The member an authorisation belongs to, so a write locks and checks that member's card.

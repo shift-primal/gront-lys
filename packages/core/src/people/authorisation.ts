@@ -49,6 +49,7 @@ export const authorisableClassCodes = licenceClassCodes.filter(
 
 export const authorisationShownSchema = z.enum(authorisationShown)
 export const authorisableClassSchema = z.enum(authorisableClassCodes)
+export type AuthorisableClassCode = z.infer<typeof authorisableClassSchema>
 
 export type AuthorisationShown = z.infer<typeof authorisationShownSchema>
 
@@ -425,6 +426,36 @@ export function isActiveAuthorisation(
     member.status !== 'deactivated' &&
     profile.employmentStatus !== 'left'
   )
+}
+
+// The teacher list's "Klasser" cell (AC-12): the codes of the member's active authorisations in
+// class order, and whether any current row still waits for its first check.
+export function classesCell(
+  rows: readonly {
+    readonly classCode: string
+    readonly sortOrder: number
+    readonly endedOn: string | undefined
+    readonly checks: readonly Pick<
+      AuthorisationCheck,
+      'id' | 'confirmedAt' | 'validUntil'
+    >[]
+  }[],
+  member: { readonly status: MemberStatus },
+  profile: { readonly employmentStatus: EmploymentStatus },
+  today: string,
+): { readonly codes: readonly string[]; readonly waiting: boolean } {
+  const states = rows.map((row) => ({
+    row,
+    state: authorisationState(row, row.checks, today),
+  }))
+  return {
+    codes: states
+      .filter(({ state }) => isActiveAuthorisation(state, member, profile))
+      .map(({ row }) => row)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((row) => row.classCode),
+    waiting: states.some(({ state }) => state === 'waiting'),
+  }
 }
 
 // The order AC-2 lists current rows in: waiting, expired, expiring, valid, each by class order.

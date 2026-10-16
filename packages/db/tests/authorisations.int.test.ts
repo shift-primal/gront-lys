@@ -1,4 +1,4 @@
-import { licenceClassCodes } from '@gront-lys/core/people'
+import { classesCell, licenceClassCodes } from '@gront-lys/core/people'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -7,9 +7,11 @@ import {
   confirmAuthorisation,
   endAuthorisation,
   readAuthorisations,
+  readAuthorisationsOf,
   readHeldAreas,
   removeAuthorisation,
 } from '../src/authorisations.ts'
+import { listTeachers } from '../src/teachers.ts'
 import { type Tx, withSchool } from '../src/tenancy.ts'
 import {
   connectTestDbs,
@@ -521,6 +523,103 @@ describe.skipIf(!testEnv)('class authorisations (spec 0015)', () => {
         `update deputy_area_assignment set ended_on = '2026-10-16'
          where member_id = $1 and ended_on is null`,
         [t.id],
+      )
+    })
+  })
+
+  describe('the class filter (AC-12)', () => {
+    it('keeps exactly the members core counts as active in the class', async () => {
+      const code = 'D1E'
+      // valid, expired, renewed after expiry, expired after an earlier valid one, ended,
+      // waiting, left, deactivated.
+      const cases: readonly {
+        readonly checks: readonly [string, string][]
+        readonly ended?: boolean
+        readonly left?: boolean
+        readonly deactivated?: boolean
+      }[] = [
+        { checks: [['2026-10-01T10:00:00Z', '2028-12-31']] },
+        { checks: [['2026-10-01T10:00:00Z', '2026-10-15']] },
+        {
+          checks: [
+            ['2026-01-01T10:00:00Z', '2026-06-30'],
+            ['2026-10-01T10:00:00Z', '2027-12-31'],
+          ],
+        },
+        {
+          checks: [
+            ['2026-01-01T10:00:00Z', '2030-12-31'],
+            ['2026-10-01T10:00:00Z', '2026-10-01'],
+          ],
+        },
+        { checks: [['2026-10-01T10:00:00Z', '2028-12-31']], ended: true },
+        { checks: [] },
+        { checks: [['2026-10-01T10:00:00Z', '2028-12-31']], left: true },
+        {
+          checks: [['2026-10-01T10:00:00Z', '2028-12-31']],
+          deactivated: true,
+        },
+      ]
+      const ids: string[] = []
+      for (const c of cases) {
+        const id = await fx.member({
+          schoolId: s.id,
+          userId: await fx.user(),
+          status: c.deactivated ? 'deactivated' : undefined,
+        })
+        ids.push(id)
+        const { rows } = await dbs.owner.query(
+          `insert into class_authorisation (school_id, member_id, class_code, ended_on)
+           values ($1, $2, $3, $4) returning id`,
+          [s.id, id, code, c.ended ? today : null],
+        )
+        for (const [at, until] of c.checks) {
+          await dbs.owner.query(
+            `insert into class_authorisation_check (school_id, authorisation_id, shown,
+               checked_on, valid_until, confirmed_by_member_id, confirmed_at)
+             values ($1, $2, 'svv', '2025-12-01', $3, $4, $5)`,
+            [s.id, rows[0].id, until, leader, at],
+          )
+        }
+        if (c.left) {
+          await dbs.owner.query(
+            `insert into teacher_profile (school_id, member_id, employment_status, employed_to)
+             values ($1, $2, 'left', '2026-10-01')`,
+            [s.id, id],
+          )
+        }
+      }
+      const listed = await asLeader((tx) =>
+        listTeachers(tx, {
+          q: undefined,
+          status: 'current',
+          page: 1,
+          classFilter: { code, today },
+        }),
+      )
+      const left = await asLeader((tx) =>
+        listTeachers(tx, {
+          q: undefined,
+          status: 'left',
+          page: 1,
+          classFilter: { code, today },
+        }),
+      )
+      const filtered = [...listed.rows, ...left.rows].map((r) => r.id)
+      const all = await asLeader((tx) => readAuthorisationsOf(tx, ids))
+      const byCore = cases.flatMap((c, i) => {
+        const id = ids[i] as string
+        const cell = classesCell(
+          all.get(id) ?? [],
+          { status: c.deactivated ? 'deactivated' : 'active' },
+          { employmentStatus: c.left ? 'left' : 'active' },
+          today,
+        )
+        return cell.codes.includes(code) ? [id] : []
+      })
+      expect(byCore).toEqual([ids[0], ids[2]])
+      expect(filtered.filter((id) => ids.includes(id)).sort()).toEqual(
+        [...byCore].sort(),
       )
     })
   })
