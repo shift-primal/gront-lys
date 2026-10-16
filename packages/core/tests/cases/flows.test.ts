@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseContext, CaseState } from '../../src/cases/case.ts'
-import { deviationReport, moveWithNote } from '../../src/cases/flows.ts'
+import {
+  deviationReport,
+  moveWithNote,
+  saveDeviationDocument,
+} from '../../src/cases/flows.ts'
 
 const now = new Date('2026-10-03T08:12:00Z')
 const leader = '0199a1b2-0000-7000-8000-00000000000a'
@@ -22,6 +26,7 @@ function state(step: string, stage: CaseState['case']['stage']): CaseState {
       ownerMemberId: leader,
       classCode: undefined,
       dueOn: undefined,
+      category: undefined,
       closedAt: undefined,
       audience: 'standard',
       version: 3,
@@ -41,6 +46,7 @@ describe('deviationReport (spec 0007, AC-1)', () => {
         text: 'Elev E-4821 glemte speilet.',
         reporterMemberId: teacher,
         activeLeaderId: leader,
+        category: 'near_miss',
       },
       { now, actor: { kind: 'member', memberId: teacher } },
     )
@@ -69,7 +75,13 @@ describe('deviationReport (spec 0007, AC-1)', () => {
 
   it('makes the reporter the owner when the school has no active faglig leder', () => {
     const result = deviationReport(
-      { id: caseId, title: 'T', text: 'X', reporterMemberId: teacher },
+      {
+        id: caseId,
+        title: 'T',
+        text: 'X',
+        reporterMemberId: teacher,
+        category: 'other',
+      },
       { now, actor: { kind: 'member', memberId: teacher } },
     )
     expect(result.ok && result.value.insert?.ownerMemberId).toBe(teacher)
@@ -82,6 +94,7 @@ describe('deviationReport (spec 0007, AC-1)', () => {
         title: 'T',
         text: 'x'.repeat(10001),
         reporterMemberId: teacher,
+        category: 'other',
       },
       ctx,
     )
@@ -204,5 +217,213 @@ describe('moveWithNote (spec 0007, AC-10, AC-11)', () => {
         ctx,
       ),
     ).toEqual({ ok: false, error: 'invalid_content' })
+  })
+})
+
+describe('deviationReport with the spec 0018 fields (AC-3)', () => {
+  const colleague = '0199a1b2-0000-7000-8000-00000000000c'
+  const asTeacher = {
+    now,
+    actor: { kind: 'member', memberId: teacher },
+  } as const
+  const report = {
+    id: caseId,
+    title: 'Bil 3 fikk en bulk',
+    text: 'Rygget inn i en stolpe.',
+    reporterMemberId: teacher,
+    activeLeaderId: leader,
+    category: 'vehicle_incident',
+  }
+
+  it('writes the category on the case and the details in the description', () => {
+    const result = deviationReport(
+      {
+        ...report,
+        occurredOn: '2026-10-02',
+        foundBy: 'own_observation',
+        vehicle: 'Bil 3',
+        suggestedAffectedMemberId: colleague,
+        suggested: { status: 'active', role: 'teacher' },
+      },
+      asTeacher,
+    )
+    expect(result.ok && result.value.insert?.category).toBe('vehicle_incident')
+    expect(result.ok && result.value.section?.content).toEqual({
+      text: 'Rygget inn i en stolpe.',
+      occurredOn: '2026-10-02',
+      foundBy: 'own_observation',
+      vehicle: 'Bil 3',
+      suggestedAffectedMemberId: colleague,
+    })
+  })
+
+  it('needs a category, and refuses one deviations do not list', () => {
+    expect(
+      deviationReport({ ...report, category: undefined }, asTeacher),
+    ).toEqual({ ok: false, error: 'field_required' })
+    expect(
+      deviationReport({ ...report, category: 'speeding' }, asTeacher),
+    ).toEqual({ ok: false, error: 'invalid_category' })
+  })
+
+  it('drops a vehicle when the category is not a vehicle incident', () => {
+    const result = deviationReport(
+      { ...report, category: 'equipment', vehicle: 'Bil 3' },
+      asTeacher,
+    )
+    expect(result.ok && result.value.section?.content).toEqual({
+      text: 'Rygget inn i en stolpe.',
+    })
+  })
+
+  it('refuses a date after today in Europe/Oslo, by the clock it is given', () => {
+    expect(
+      deviationReport({ ...report, occurredOn: '2026-10-04' }, asTeacher),
+    ).toEqual({ ok: false, error: 'date_in_future' })
+    expect(
+      deviationReport({ ...report, occurredOn: '2026-10-03' }, asTeacher).ok,
+    ).toBe(true)
+    // 22.30 UTC is already the next day in Oslo.
+    const lateEvening = {
+      ...asTeacher,
+      now: new Date('2026-10-03T22:30:00Z'),
+    }
+    expect(
+      deviationReport({ ...report, occurredOn: '2026-10-04' }, lateEvening).ok,
+    ).toBe(true)
+  })
+
+  it('takes only an active teaching member as the suggested teacher, yourself included', () => {
+    const suggest = (suggested?: {
+      status: 'active' | 'deactivated'
+      role: 'teacher' | 'office' | 'faglig_leder' | 'deputy_lead'
+    }) =>
+      deviationReport(
+        { ...report, suggestedAffectedMemberId: colleague, suggested },
+        asTeacher,
+      )
+    expect(suggest()).toEqual({ ok: false, error: 'member_not_found' })
+    expect(suggest({ status: 'deactivated', role: 'teacher' })).toEqual({
+      ok: false,
+      error: 'member_not_found',
+    })
+    expect(suggest({ status: 'active', role: 'office' })).toEqual({
+      ok: false,
+      error: 'member_not_found',
+    })
+    expect(suggest({ status: 'active', role: 'faglig_leder' }).ok).toBe(true)
+    expect(suggest({ status: 'active', role: 'deputy_lead' }).ok).toBe(true)
+    expect(
+      deviationReport(
+        {
+          ...report,
+          suggestedAffectedMemberId: teacher,
+          suggested: { status: 'active', role: 'teacher' },
+        },
+        asTeacher,
+      ).ok,
+    ).toBe(true)
+  })
+})
+
+describe('saveDeviationDocument (spec 0018, AC-4)', () => {
+  const colleague = '0199a1b2-0000-7000-8000-00000000000c'
+  const saved: CaseState = {
+    ...state('reported', 'new'),
+    sections: [
+      {
+        key: 'description',
+        content: { text: 'Før', suggestedAffectedMemberId: colleague },
+        version: 2,
+      },
+    ],
+  }
+  const asTeacher = {
+    now,
+    actor: { kind: 'member', memberId: teacher },
+  } as const
+
+  it('saves the details as a new version of the description', () => {
+    const result = saveDeviationDocument(
+      saved,
+      {
+        key: 'description',
+        content: { text: 'Etter', occurredOn: '2026-10-01', foundBy: 'other' },
+        expectedVersion: 2,
+      },
+      asTeacher,
+    )
+    expect(result.ok && result.value.section).toEqual({
+      key: 'description',
+      content: { text: 'Etter', occurredOn: '2026-10-01', foundBy: 'other' },
+      expectedVersion: 2,
+    })
+  })
+
+  it('refuses a date after today, and content the schema refuses', () => {
+    expect(
+      saveDeviationDocument(
+        saved,
+        {
+          key: 'description',
+          content: { text: 'X', occurredOn: '2026-10-04' },
+          expectedVersion: 2,
+        },
+        asTeacher,
+      ),
+    ).toEqual({ ok: false, error: 'date_in_future' })
+    expect(
+      saveDeviationDocument(
+        saved,
+        {
+          key: 'description',
+          content: { text: 'X', foundBy: 'rumour' },
+          expectedVersion: 2,
+        },
+        asTeacher,
+      ),
+    ).toEqual({ ok: false, error: 'invalid_content' })
+  })
+
+  it('keeps a saved suggestion whose member left, and checks a new one', () => {
+    const keep = saveDeviationDocument(
+      saved,
+      {
+        key: 'description',
+        content: { text: 'Ny tekst', suggestedAffectedMemberId: colleague },
+        expectedVersion: 2,
+        suggested: { status: 'deactivated', role: 'teacher' },
+      },
+      asTeacher,
+    )
+    expect(keep.ok).toBe(true)
+    expect(
+      saveDeviationDocument(
+        saved,
+        {
+          key: 'description',
+          content: { text: 'X', suggestedAffectedMemberId: leader },
+          expectedVersion: 2,
+          suggested: { status: 'active', role: 'office' },
+        },
+        asTeacher,
+      ),
+    ).toEqual({ ok: false, error: 'member_not_found' })
+  })
+
+  it('keeps a vehicle whatever the category (it is never cleared for them)', () => {
+    const result = saveDeviationDocument(
+      { ...saved, case: { ...saved.case, category: 'equipment' } },
+      {
+        key: 'description',
+        content: { text: 'X', vehicle: 'Bil 3' },
+        expectedVersion: 2,
+      },
+      asTeacher,
+    )
+    expect(result.ok && result.value.section?.content).toEqual({
+      text: 'X',
+      vehicle: 'Bil 3',
+    })
   })
 })

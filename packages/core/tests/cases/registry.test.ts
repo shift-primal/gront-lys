@@ -16,6 +16,7 @@ import {
 } from '../../src/cases/define.ts'
 import {
   caseReference,
+  caseTypeCategories,
   caseTypeKeys,
   caseTypeOf,
   caseTypeSteps,
@@ -40,7 +41,13 @@ const inspection = defineCaseType({
   initialStep: 'planned',
   reopenStep: 'reviewing',
   reasonRequired: [{ from: 'reviewing', to: 'done' }],
-  fields: { severity: 'absent', class: 'required', due: 'optional' },
+  categories: [],
+  fields: {
+    severity: 'absent',
+    class: 'required',
+    due: 'optional',
+    category: 'absent',
+  },
   personRoles: ['reporter', 'observed', 'observer'],
   defaultOwner: 'faglig_leder',
   creators: ['faglig_leder', 'deputy_lead'],
@@ -364,6 +371,84 @@ describe('the registered types (AC-1, AC-15)', () => {
   })
 })
 
+describe('categories (spec 0018, AC-1, AC-2)', () => {
+  const problems = (patch: Partial<CaseTypeDefinition>) => {
+    const check = validateCaseType(
+      { ...(inspection as CaseTypeDefinition), ...patch },
+      [deviation],
+    )
+    return check.ok ? [] : check.error
+  }
+  const rules = inspection.fields
+
+  it('refuses categories on a type without the field, and the field without categories', () => {
+    expect(problems({ categories: ['planned_visit'] })).toEqual([
+      'category is absent, but categories are listed',
+    ])
+    expect(problems({ fields: { ...rules, category: 'required' } })).toEqual([
+      'category is required, but no categories are listed',
+    ])
+    expect(problems({ fields: { ...rules, category: 'optional' } })).toEqual([
+      'category is optional, but no categories are listed',
+    ])
+    expect(
+      problems({
+        categories: ['planned_visit'],
+        fields: { ...rules, category: 'optional' },
+      }),
+    ).toEqual([])
+  })
+
+  it('refuses a category key that is not snake_case, or listed twice', () => {
+    const fields = { ...rules, category: 'optional' } as const
+    expect(problems({ categories: ['Planned'], fields })).toEqual([
+      'category Planned is not snake_case',
+    ])
+    expect(problems({ categories: ['a', 'a'], fields })).toEqual([
+      'a category is listed twice',
+    ])
+  })
+
+  it('declares the six deviation categories, required, for the generated CHECK', () => {
+    expect(deviation.fields.category).toBe('required')
+    expect(caseTypeCategories).toEqual([
+      ['deviation', 'vehicle_incident'],
+      ['deviation', 'equipment'],
+      ['deviation', 'student_incident'],
+      ['deviation', 'broken_routine'],
+      ['deviation', 'near_miss'],
+      ['deviation', 'other'],
+    ])
+  })
+
+  it('refuses a category on a type with none, and one the type does not list', () => {
+    const base = {
+      id: caseId,
+      type: 'inspection',
+      title: 'Kontroll',
+      classCode: 'B',
+      activeLeaderId: leader,
+    }
+    expect(createCase({ ...base, category: 'near_miss' }, ctx)).toEqual({
+      ok: false,
+      error: 'field_not_allowed',
+    })
+    const deviationBase = {
+      id: caseId,
+      type: 'deviation',
+      title: 'Avvik',
+      activeLeaderId: leader,
+    }
+    expect(createCase(deviationBase, ctx)).toEqual({
+      ok: false,
+      error: 'field_required',
+    })
+    expect(createCase({ ...deviationBase, category: 'speeding' }, ctx)).toEqual(
+      { ok: false, error: 'invalid_category' },
+    )
+  })
+})
+
 describe('a fixture type’s field rules on change (AC-1)', () => {
   const inspectionCase: CaseState = {
     case: {
@@ -377,6 +462,7 @@ describe('a fixture type’s field rules on change (AC-1)', () => {
       ownerMemberId: leader,
       classCode: 'B',
       dueOn: undefined,
+      category: undefined,
       closedAt: undefined,
       audience: 'restricted',
       version: 1,

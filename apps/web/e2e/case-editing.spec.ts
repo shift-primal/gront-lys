@@ -3,6 +3,9 @@ import { expect, open, signedInContext, test } from './support/fixtures'
 
 async function report(page: Page, base: string, title: string) {
   await open(page, `${base}/meld-avvik`)
+  await page
+    .getByLabel('Hva slags avvik?')
+    .selectOption({ label: 'Nestenulykke' })
   await page.getByLabel('Kort tittel').fill(title)
   await page.getByLabel('Hva skjedde?').fill('Elev E-4821 glemte speilet.')
   await page.getByRole('button', { name: 'Meld avvik' }).click()
@@ -47,8 +50,12 @@ test('the case page edits its fields and description, and cancels and reopens', 
   await description
     .getByLabel('Beskrivelse')
     .fill('Elev E-4821 kjørte på rødt i krysset.')
+  await description
+    .getByLabel('Hvordan ble det oppdaget?')
+    .selectOption({ label: 'Under hospitering' })
   await description.getByRole('button', { name: 'Lagre' }).click()
   await expect(description).toContainText('kjørte på rødt i krysset')
+  await expect(description).toContainText('Under hospitering')
   await expect(history(tp)).toContainText('Oppdaterte beskrivelsen')
   await expect(facts(tp)).toHaveCount(0)
   await expect(tp.getByRole('button', { name: 'Flere valg' })).toHaveCount(0)
@@ -61,6 +68,10 @@ test('the case page edits its fields and description, and cancels and reopens', 
   // Severity and a first due date: no reason asked.
   await facts(page).getByRole('button', { name: 'Rediger' }).click()
   await facts(page).getByLabel('Alvorlighet').selectOption({ label: 'Høy' })
+  // The leader sets the category (spec 0018, AC-1).
+  await facts(page)
+    .getByLabel('Hva slags')
+    .selectOption({ label: 'Brutt rutine' })
   await facts(page).getByLabel('Frist', { exact: true }).fill('2026-12-01')
   await expect(facts(page).getByLabel('Hvorfor flyttes fristen?')).toHaveCount(
     0,
@@ -71,6 +82,9 @@ test('the case page edits its fields and description, and cancels and reopens', 
     'Endret alvorlighet fra Ikke satt til Høy',
   )
   await expect(history(page)).toContainText('Satte frist 1. desember')
+  await expect(history(page)).toContainText(
+    'Endret hva slags fra Nestenulykke til Brutt rutine',
+  )
 
   // Moving it asks why, and the reason shows on the timeline.
   await facts(page).getByRole('button', { name: 'Rediger' }).click()

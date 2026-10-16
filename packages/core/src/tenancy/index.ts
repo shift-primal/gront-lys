@@ -98,4 +98,5 @@ export {
   schoolRoles,
   schoolStatuses,
   schoolStatusSchema,
+  teachingRoles,
 } from './values.ts'

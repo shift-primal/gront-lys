@@ -1,9 +1,12 @@
 import {
+  deviationCategories,
+  deviationFoundBy,
   type ReportDeviationForm,
-  reportDeviationForm,
+  reportDeviationFormFor,
   severities,
+  vehicleCategory,
 } from '@gront-lys/core/cases'
-import type { ClassOption } from '@gront-lys/db'
+import type { ClassOption, MemberOption } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
@@ -16,18 +19,33 @@ import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
-import { severityLabel } from './labels'
+import { categoryLabel, foundByLabels, severityLabel } from './labels'
 import { reportDeviation } from './server'
 
-// /s/<slug>/meld-avvik (spec 0007, AC-1, AC-2). The browser makes the case id when the form
-// mounts, so a double click or a retry lands on the one case it made.
+// What a refused report shows: the words of a rule core checked, else "try again".
+function reportFailure(error: string): string {
+  return error === 'date_in_future' ||
+    error === 'invalid_category' ||
+    error === 'member_not_found'
+    ? caseErrorText(error)
+    : m.report_failed()
+}
+
+// /s/<slug>/meld-avvik (spec 0007, AC-1, AC-2; spec 0018, AC-3, AC-12). The browser makes the
+// case id when the form mounts, so a double click or a retry lands on the one case it made.
+// `today` is Europe/Oslo by the server's clock, the date's default and its latest value.
 export function ReportPage({
   schoolSlug,
   classes,
+  teachers,
+  today,
 }: {
   readonly schoolSlug: string
   readonly classes: readonly ClassOption[]
+  readonly teachers: readonly MemberOption[]
+  readonly today: string
 }) {
   const navigate = useNavigate()
   const [id, setId] = useState(() => crypto.randomUUID())
@@ -35,22 +53,34 @@ export function ReportPage({
 
   const defaultValues: ReportDeviationForm = {
     id,
+    category: '',
     title: '',
-    text: '',
+    occurredOn: today,
+    vehicle: '',
+    foundBy: '',
+    suggestedAffectedMemberId: '',
     severity: '',
     classCode: '',
+    text: '',
   }
   const form = useForm({
     defaultValues,
-    validators: { onSubmit: reportDeviationForm },
+    validators: { onSubmit: reportDeviationFormFor(today) },
     onSubmit: async ({ value }) => {
       setFailure(undefined)
+      // A vehicle typed and then hidden by a category change is not sent (AC-3).
+      const vehicle =
+        value.category === vehicleCategory ? value.vehicle : undefined
       // A failed request gets the same message; the form id makes trying again safe.
       const answer = await reportDeviation({
-        data: { ...value, id, slug: schoolSlug },
+        data: { ...value, vehicle, id, slug: schoolSlug },
       }).catch(() => undefined)
       if (!answer?.ok) {
-        setFailure(m.report_failed())
+        setFailure(
+          answer && 'error' in answer
+            ? reportFailure(answer.error)
+            : m.report_failed(),
+        )
         return
       }
       const { reference } = answer.value
@@ -78,11 +108,34 @@ export function ReportPage({
             void form.handleSubmit()
           }}
         >
+          <form.Field name="category">
+            {(field) => (
+              <Field
+                label={m.report_field_category()}
+                error={fieldMessage(field.state.meta.errors)}
+                required
+              >
+                <Select
+                  name={field.name}
+                  value={String(field.state.value ?? '')}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                >
+                  <option value="">{m.report_category_placeholder()}</option>
+                  {deviationCategories.map((category) => (
+                    <option key={category} value={category}>
+                      {categoryLabel('deviation', category)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </form.Field>
           <form.Field name="title">
             {(field) => (
               <Field
                 label={m.report_field_title()}
-                hint={m.form_hint_no_names()}
+                hint={m.report_hint_title()}
                 error={fieldMessage(field.state.meta.errors)}
                 required
               >
@@ -97,21 +150,90 @@ export function ReportPage({
               </Field>
             )}
           </form.Field>
-          <form.Field name="text">
+          <form.Field name="occurredOn">
             {(field) => (
               <Field
-                label={m.report_field_text()}
-                hint={m.form_hint_no_names()}
+                label={m.report_field_occurred()}
+                hint={m.report_hint_occurred()}
                 error={fieldMessage(field.state.meta.errors)}
-                required
               >
-                <Textarea
+                <Input
+                  type="date"
                   name={field.name}
-                  rows={6}
-                  value={field.state.value}
+                  max={today}
+                  value={String(field.state.value ?? '')}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
+              </Field>
+            )}
+          </form.Field>
+          <form.Subscribe selector={(s) => s.values.category}>
+            {(category) =>
+              category === vehicleCategory ? (
+                <form.Field name="vehicle">
+                  {(field) => (
+                    <Field
+                      label={m.report_field_vehicle()}
+                      hint={m.report_hint_vehicle()}
+                      error={fieldMessage(field.state.meta.errors)}
+                    >
+                      <Input
+                        name={field.name}
+                        autoComplete="off"
+                        maxLength={40}
+                        value={field.state.value ?? ''}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+              ) : null
+            }
+          </form.Subscribe>
+          <form.Field name="foundBy">
+            {(field) => (
+              <Field
+                label={m.report_field_found_by()}
+                error={fieldMessage(field.state.meta.errors)}
+              >
+                <Select
+                  name={field.name}
+                  value={String(field.state.value ?? '')}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                >
+                  <option value="">{m.report_found_by_none()}</option>
+                  {deviationFoundBy.map((key) => (
+                    <option key={key} value={key}>
+                      {foundByLabels[key]()}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="suggestedAffectedMemberId">
+            {(field) => (
+              <Field
+                label={m.report_field_affected()}
+                hint={m.report_hint_affected()}
+                error={fieldMessage(field.state.meta.errors)}
+              >
+                <Select
+                  name={field.name}
+                  value={String(field.state.value ?? '')}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                >
+                  <option value="">{m.report_affected_none()}</option>
+                  {teachers.map((teacher) => (
+                    <option key={teacher.id} value={teacher.id}>
+                      {teacher.name}
+                    </option>
+                  ))}
+                </Select>
               </Field>
             )}
           </form.Field>
@@ -158,6 +280,24 @@ export function ReportPage({
                     </option>
                   ))}
                 </Select>
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="text">
+            {(field) => (
+              <Field
+                label={m.report_field_text()}
+                hint={m.case_hint_health()}
+                error={fieldMessage(field.state.meta.errors)}
+                required
+              >
+                <Textarea
+                  name={field.name}
+                  rows={6}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
               </Field>
             )}
           </form.Field>

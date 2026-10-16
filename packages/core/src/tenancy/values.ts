@@ -16,6 +16,8 @@ export const memberStatuses = [
 // The roles the faglig leder may give on the people page (spec 0010). The leader role moves only
 // by handover (#16).
 export const schoolRoles = ['teacher', 'deputy_lead', 'office'] as const
+// The roles that teach (spec 0018, AC-6): who a deviation may concern. Generates no CHECK.
+export const teachingRoles = ['teacher', 'deputy_lead', 'faglig_leder'] as const
 // What `member_event` records (spec 0010, AC-15).
 export const memberEventKinds = [
   'member_invited',

@@ -118,6 +118,7 @@ export {
 export {
   activeLeaderId,
   activeMembers,
+  activeTeachingMembers,
   type ClassOption,
   licenceClasses,
   type MemberOption,

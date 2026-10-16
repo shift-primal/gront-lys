@@ -41,6 +41,7 @@ const state: CaseState = {
     ownerMemberId: leaderId,
     classCode: 'B',
     dueOn: undefined,
+    category: undefined,
     closedAt: undefined,
     audience: 'standard',
     version: 4,

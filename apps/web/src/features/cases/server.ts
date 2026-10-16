@@ -1,6 +1,5 @@
 import {
   caseFieldsChange,
-  descriptionForm,
   moveCaseForm,
   reportDeviationForm,
 } from '@gront-lys/core/cases'
@@ -13,6 +12,7 @@ import {
   olderCaseLinesAction,
   reportDeviationAction,
   reportOptionsAction,
+  saveDeviationSectionAction,
   updateCaseFieldsAction,
 } from './actions'
 
@@ -57,7 +57,7 @@ export const moveCase = createServerFn({ method: 'POST' })
   )
   .handler(schoolHandler('case.update', moveCaseAction))
 
-// "Ansvar og frist" or the description (AC-12): exactly one of `fields` and `description`.
+// "Ansvar og frist" (spec 0007, AC-12), the category included (spec 0018, AC-1).
 export const updateCaseFields = createServerFn({ method: 'POST' })
   .validator(
     schoolInput(
@@ -65,17 +65,27 @@ export const updateCaseFields = createServerFn({ method: 'POST' })
         caseId: z.uuid(),
         seenEventId: z.uuid().optional(),
         expectedVersion: z.number().int().nonnegative(),
-        fields: caseFieldsChange.optional(),
-        description: z
-          .object({
-            text: descriptionForm.shape.text,
-            expectedSectionVersion: z.number().int().nonnegative().optional(),
-          })
-          .optional(),
+        fields: caseFieldsChange,
       }),
     ),
   )
   .handler(schoolHandler('case.update', updateCaseFieldsAction))
+
+// Every document section of a deviation, the description first (spec 0018, AC-4). Core checks
+// the content against the section's schema, so the validator only bounds its shape.
+export const saveDeviationSection = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      z.object({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        key: z.string().min(1).max(40),
+        content: z.record(z.string(), z.unknown()),
+        expectedSectionVersion: z.number().int().nonnegative().optional(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', saveDeviationSectionAction))
 
 export const reportOptions = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))

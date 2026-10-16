@@ -37,6 +37,7 @@ function state(extra: Partial<CaseRow> = {}): CaseState {
       ownerMemberId: leader,
       classCode: undefined,
       dueOn: undefined,
+      category: undefined,
       closedAt: undefined,
       audience: 'standard',
       version: 3,
@@ -55,7 +56,12 @@ const closed = state({
 })
 
 describe('createCase (AC-3)', () => {
-  const base = { id: caseId, type: 'deviation', title: 'Ny sak' }
+  const base = {
+    id: caseId,
+    type: 'deviation',
+    title: 'Ny sak',
+    category: 'near_miss',
+  }
 
   it('owns the case by the active leader, else the reporter, else refuses', () => {
     const byLeader = createCase(
@@ -268,7 +274,12 @@ const noteId = '0199a1b2-0000-7000-8000-000000000200'
 const system: CaseContext = { now, actor: { kind: 'system' } }
 
 describe('createCase, owner and reporter (AC-3, AC-16, AC-18)', () => {
-  const base = { id: caseId, type: 'deviation', title: 'Ny sak' }
+  const base = {
+    id: caseId,
+    type: 'deviation',
+    title: 'Ny sak',
+    category: 'near_miss',
+  }
 
   it('lets an active given owner win over the leader, and keeps the id the caller made', () => {
     const change = createCase(
@@ -309,6 +320,7 @@ describe('createCase, owner and reporter (AC-3, AC-16, AC-18)', () => {
           severity: 'high',
           classCode: undefined,
           dueOn: undefined,
+          category: 'near_miss',
           ownerMemberId: leader,
           audience: 'standard',
         },
@@ -767,5 +779,79 @@ describe('isEmptyChange', () => {
         events: [],
       }),
     ).toBe(false)
+  })
+})
+
+describe('the category (spec 0018, AC-1)', () => {
+  const nearMiss = state({ category: 'near_miss' })
+
+  it('writes it on the case and on the created event', () => {
+    const change = createCase(
+      {
+        id: caseId,
+        type: 'deviation',
+        title: 'Ny sak',
+        category: 'equipment',
+        activeLeaderId: leader,
+      },
+      ctx,
+    )
+    expect(change.ok && change.value.insert?.category).toBe('equipment')
+    expect(change.ok && change.value.events[0]?.body).toMatchObject({
+      category: 'equipment',
+    })
+  })
+
+  it('changes it with category_changed, from and to', () => {
+    expect(
+      changeFields(
+        nearMiss,
+        { expectedVersion: 3, category: 'student_incident' },
+        ctx,
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        patch: { expectedVersion: 3, values: { category: 'student_incident' } },
+        events: [
+          {
+            kind: 'category_changed',
+            actor: ctx.actor,
+            body: { from: 'near_miss', to: 'student_incident' },
+          },
+        ],
+      },
+    })
+  })
+
+  it('sets one on a case from before spec 0018, which has none', () => {
+    expect(
+      changeFields(state(), { expectedVersion: 3, category: 'other' }, ctx),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        events: [{ kind: 'category_changed', body: { to: 'other' } }],
+      },
+    })
+  })
+
+  it('keeps it when left out or unchanged, refuses clearing a required one and an unlisted key', () => {
+    expect(changeFields(nearMiss, { expectedVersion: 3 }, ctx)).toEqual({
+      ok: true,
+      value: { events: [] },
+    })
+    expect(
+      changeFields(
+        nearMiss,
+        { expectedVersion: 3, category: 'near_miss' },
+        ctx,
+      ),
+    ).toEqual({ ok: true, value: { events: [] } })
+    expect(
+      changeFields(nearMiss, { expectedVersion: 3, category: null }, ctx),
+    ).toEqual({ ok: false, error: 'field_required' })
+    expect(
+      changeFields(nearMiss, { expectedVersion: 3, category: 'speeding' }, ctx),
+    ).toEqual({ ok: false, error: 'invalid_category' })
   })
 })

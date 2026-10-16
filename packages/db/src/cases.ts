@@ -66,6 +66,7 @@ function toCaseRow(row: CaseFileRow): CaseRow {
     ownerMemberId: row.ownerMemberId,
     classCode: row.classCode ?? undefined,
     dueOn: row.dueOn ?? undefined,
+    category: row.category ?? undefined,
     closedAt: row.closedAt ?? undefined,
     audience: row.audience,
     version: row.version,

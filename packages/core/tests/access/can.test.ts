@@ -159,6 +159,7 @@ describe('case actions (AC-7)', () => {
       'cancel',
       'reopen',
       'changeSeverity',
+      'changeCategory',
       'changeOwner',
     ] as const) {
       expect(onCase(teacher, { key }, owned)).toEqual({
@@ -187,6 +188,29 @@ describe('case actions (AC-7)', () => {
     expect(
       onCase(deputy, { key: 'cancel' }, target({ audience: 'restricted' })).ok,
     ).toBe(false)
+  })
+
+  it('keeps the category for leaders, like the severity (spec 0018, AC-1)', () => {
+    expect(onCase(leader, { key: 'changeCategory' }).ok).toBe(true)
+    expect(onCase(deputy, { key: 'changeCategory' }).ok).toBe(true)
+    expect(
+      onCase(deputy, { key: 'changeCategory' }, target({ area: 'tractor' })).ok,
+    ).toBe(false)
+    expect(onCase(teacher, { key: 'changeCategory' }).ok).toBe(false)
+    expect(
+      onCase(teacher, { key: 'changeFields', fields: ['category'] }, owned).ok,
+    ).toBe(false)
+    expect(
+      canChange(teacher, owned, {
+        events: [
+          {
+            kind: 'category_changed',
+            actor: { kind: 'member', memberId: teacherId },
+            body: { from: 'near_miss', to: 'other' },
+          },
+        ],
+      }),
+    ).toEqual({ ok: false, error: 'forbidden' })
   })
 
   it('lets the faglig leder move the class anywhere, and clear it', () => {

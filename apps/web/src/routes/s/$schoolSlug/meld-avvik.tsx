@@ -17,6 +17,13 @@ function Report() {
   const options = Route.useLoaderData()
   const { schoolSlug } = Route.useParams()
   if (!options) return null
-  const { classes } = options
-  return <ReportPage schoolSlug={schoolSlug} classes={classes} />
+  const { classes, teachers, today } = options
+  return (
+    <ReportPage
+      schoolSlug={schoolSlug}
+      classes={classes}
+      teachers={teachers}
+      today={today}
+    />
+  )
 }
