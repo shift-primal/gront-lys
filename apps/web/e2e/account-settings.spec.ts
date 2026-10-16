@@ -11,11 +11,12 @@ import {
   test,
 } from './support/fixtures'
 import { emailTo } from './support/outbox'
+import { settled } from './support/settled'
 
 // Spec 0014, milestone 4: the account settings of milestone 3 in a real browser, each new view
 // and dialog with its own axe run (AC-17).
 async function noAxeViolations(page: Page) {
-  await page.waitForTimeout(200)
+  await settled(page)
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()

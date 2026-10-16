@@ -4,6 +4,7 @@ import type {
   CompetenceKind,
   EmploymentStatus,
 } from '@gront-lys/core/people'
+import type { DeputyArea } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import type { BadgeTone } from '@gront-lys/ui/badge'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
@@ -177,6 +178,8 @@ export function shownText(
 
 const authorisationRefusals: Readonly<Record<string, () => string>> = {
   ended: m.teachers_auth_error_ended,
+  before_check: m.teachers_auth_error_before_check,
+  has_checks: m.teachers_auth_error_has_checks,
   in_future: m.teachers_auth_error_in_future,
   before_check_date: m.teachers_auth_error_before_check_date,
   invalid_date: m.teachers_error_invalid_date,
@@ -185,6 +188,17 @@ const authorisationRefusals: Readonly<Record<string, () => string>> = {
   note_required: m.form_error_required,
   required: m.form_error_required,
   too_long: () => m.form_error_too_long({ max: 200 }),
+}
+
+// A deputy area's name (spec 0015, AC-8).
+const areaWords: Readonly<Record<DeputyArea, () => string>> = {
+  mc: m.teachers_area_mc,
+  am146: m.teachers_area_am146,
+  tractor: m.teachers_area_tractor,
+}
+
+export function areaWord(area: DeputyArea): string {
+  return areaWords[area]()
 }
 
 // A refusal the authorisation writes answered, as words.
