@@ -9,10 +9,19 @@ Follow ups (tiltak) as a case type (F-027, F-028, F-029): owner, deadline, prior
 **Done when:** a follow up can be created standalone or from another case (linked on its own), worked through its statuses, and closed; changing the deadline asks for a reason; the list filters by owner, status, and due date.
 - [ ] Build it: `/develop follow ups`
 
-### 22. Meetings
+### 22. Meetings · in-progress
 Meetings as a case type (F-023 to F-026): participants, type, agenda points, decisions that can spawn follow ups, minutes, a private leader note, read receipts, and close, move, or cancel with a reason.
 **Done when:** a meeting can be planned, held, and closed; a decision can create a linked follow up; teachers and office staff never see the private note; participants can confirm they read the minutes.
+**Spec:** [0020](../specs/0020-meetings/index.md)
+- [x] Design it (spec): `/architect meetings`
 - [ ] Build it: `/develop meetings`
+  - [ ] Thin thread: type, creator ownership, office limits, create form, list (AC-1 to AC-3, AC-14, AC-15)
+  - [ ] Sections: agenda, decisions, minutes, leader note (AC-4 to AC-6)
+  - [ ] Dates and closing: move, open decisions, one follow up per decision (AC-7 to AC-10)
+  - [ ] Read receipts and inbox (AC-11, AC-12)
+  - [ ] Escalate a deviation and the full list (AC-13, AC-14)
+- [ ] Verify it: `/check verify meetings`
+- [ ] Test it: `/test meetings`
 
 ## Slice 5: The year's guidance and control
 
