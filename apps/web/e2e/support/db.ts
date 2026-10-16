@@ -176,6 +176,16 @@ export function e2eData() {
       await enrollTwoFactor(userId)
     },
 
+    // Sets when the account's sessions were last confirmed (spec 0014, AC-7): `minutesAgo` 0
+    // keeps a worker's long lived session fresh for a step up action, 11 makes it stale.
+    async confirmSessions(userId: string, minutesAgo = 0): Promise<void> {
+      await pool.query(
+        `update session set confirmed_at = now() - make_interval(mins => $2)
+         where user_id = $1`,
+        [userId, minutesAgo],
+      )
+    },
+
     async sessionCount(userId: string): Promise<number> {
       const row = await one<{ n: number }>(
         'select count(*)::int as n from session where user_id = $1',

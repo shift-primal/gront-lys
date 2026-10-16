@@ -63,6 +63,9 @@ export function leaderWords(leader: LeaderState): {
 }
 
 const refusals: Readonly<Record<string, () => string>> = {
+  is_admin: m.admin_error_is_admin,
+  not_enabled: m.admin_error_not_enabled,
+  no_leader: m.admin_error_no_leader,
   invalid_org_number: m.school_error_org_number,
   invalid_slug: m.school_error_slug,
   slug_taken: m.school_error_slug_taken,

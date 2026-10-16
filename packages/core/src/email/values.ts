@@ -6,6 +6,8 @@ export const emailTemplates = [
   'password_reset',
   'leader_invite',
   'member_invite',
+  // Spec 0014, AC-15: the notice that a leader or support turned two factor off.
+  'two_factor_reset',
 ] as const
 
 export type EmailTemplate = (typeof emailTemplates)[number]

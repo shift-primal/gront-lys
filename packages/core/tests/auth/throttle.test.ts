@@ -84,6 +84,20 @@ describe('throttleVerdict (spec 0006, AC-3)', () => {
     ).toEqual({ refused: true, retryAfterSeconds: 10 * 60, first: true })
   })
 
+  it('allows five step up answers per session in 15 minutes (spec 0014, AC-7)', () => {
+    expect(throttleWindowsMs.step_up).toBe(15 * minute)
+    expect(
+      throttleVerdict('step_up', { count: 5, windowStart: start }, start),
+    ).toEqual({ refused: false })
+    expect(
+      throttleVerdict(
+        'step_up',
+        { count: 6, windowStart: start },
+        start + 3 * minute,
+      ),
+    ).toEqual({ refused: true, retryAfterSeconds: 12 * 60, first: true })
+  })
+
   it('never answers less than a second to wait', () => {
     expect(
       throttleVerdict(

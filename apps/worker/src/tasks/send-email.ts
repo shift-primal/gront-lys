@@ -134,7 +134,7 @@ export function sendEmailTask(deps: Deps): Task {
   }
 }
 
-// The link the email carries. A reset brings its own. For an invite the worker makes the token
+// The link the email carries. A reset brings its own; the two factor notice points at sign in. For an invite the worker makes the token
 // now (AC-13): it is stored as a hash on the invite still waiting for this delivery, and the raw
 // token lives only in this attempt's memory. Each attempt makes a new one, so only the last
 // email sent works. Undefined when the invite no longer waits for this delivery.
@@ -144,6 +144,9 @@ async function linkFor(
   now: Date,
 ): Promise<string | undefined> {
   if (payload.template === 'password_reset') return payload.fields.link
+  if (payload.template === 'two_factor_reset') {
+    return new URL('/logg-inn', deps.appUrl).toString()
+  }
   const token = newInviteToken()
   const issued = await issueInviteForEmail(deps.platform, {
     deliveryId: payload.deliveryId,

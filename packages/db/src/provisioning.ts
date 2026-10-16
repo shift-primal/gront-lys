@@ -18,6 +18,11 @@ import {
   schoolStatusChange,
 } from '@gront-lys/core/tenancy'
 import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import {
+  type RequestFacts,
+  recordAccountEvents,
+  resetTwoFactor,
+} from './auth.ts'
 import { mapConstraintError } from './errors.ts'
 import {
   type InviteDelivery,
@@ -26,6 +31,7 @@ import {
 import { queueEmail } from './jobs.ts'
 import { lockLeaderContext, memberColumns } from './member.ts'
 import {
+  authCredential,
   emailDelivery,
   member,
   memberInvite,
@@ -130,6 +136,7 @@ async function leaderRows(
       schoolId: platformMember.schoolId,
       status: platformMember.status,
       email: platformUser.email,
+      twoFactorEnabled: user.twoFactorEnabled,
       inviteExpiresAt: memberInvite.expiresAt,
       // Status and reason only, never `problem` (spec 0009, AC-14).
       deliveryStatus: emailDelivery.status,
@@ -137,6 +144,7 @@ async function leaderRows(
     })
     .from(platformMember)
     .leftJoin(platformUser, eq(platformUser.id, platformMember.userId))
+    .leftJoin(user, eq(user.id, platformMember.userId))
     .leftJoin(memberInvite, eq(memberInvite.memberId, platformMember.id))
     .leftJoin(emailDelivery, eq(emailDelivery.id, memberInvite.deliveryId))
     .where(
@@ -153,6 +161,7 @@ async function leaderRows(
       memberId: r.memberId,
       status: r.status,
       email: r.email ?? undefined,
+      twoFactorEnabled: r.twoFactorEnabled ?? false,
       inviteExpiresAt: r.inviteExpiresAt ?? undefined,
       inviteEmail: r.deliveryStatus
         ? {
@@ -917,4 +926,85 @@ export async function closeSchool(
     schoolId: input.schoolId,
   })
   return ok()
+}
+
+export type ResetLeaderTwoFactorError =
+  | 'not_found'
+  | 'no_leader'
+  | 'is_admin'
+  | 'not_enabled'
+
+// Support's "Tilbakestill to-trinns" on a school's active faglig leder (spec 0014, AC-12), after
+// a phone check. It does what a leader's reset of a member does (AC-11), and also removes the
+// password, so whoever talked support into it still needs the leader's mailbox: the caller sends
+// the normal reset email to the address this answers, after the commit. Refused for a system
+// admin, whom only the runbook restores. Account tables only, never school data.
+export async function resetLeaderTwoFactor(
+  tx: Tx,
+  input: {
+    readonly actorUserId: string
+    readonly schoolId: string
+    readonly now: Date
+    // The notice's delivery id, or none when this deployment sends no email.
+    readonly noticeDeliveryId: string | undefined
+    readonly facts: RequestFacts
+  },
+): Promise<Result<{ readonly email: string }, ResetLeaderTwoFactorError>> {
+  const leaders = await lockLeaderContext(tx, {
+    schoolId: input.schoolId,
+    now: input.now,
+  })
+  if (!leaders.ok) return leaders
+  const [leader] = await tx
+    .select({
+      memberId: platformMember.id,
+      userId: platformMember.userId,
+      email: platformUser.email,
+      twoFactorEnabled: user.twoFactorEnabled,
+    })
+    .from(platformMember)
+    .innerJoin(platformUser, eq(platformUser.id, platformMember.userId))
+    .innerJoin(user, eq(user.id, platformMember.userId))
+    .where(
+      and(
+        eq(platformMember.schoolId, input.schoolId),
+        eq(platformMember.role, 'faglig_leder'),
+        eq(platformMember.status, 'active'),
+      ),
+    )
+  if (!leader?.userId) return err('no_leader')
+  if (await isSystemAdmin(tx, { userId: leader.userId })) {
+    return err('is_admin')
+  }
+  if (!leader.twoFactorEnabled) return err('not_enabled')
+  const userId = leader.userId
+  await resetTwoFactor(tx, { userId })
+  await tx
+    .update(authCredential)
+    .set({ password: null })
+    .where(
+      and(
+        eq(authCredential.userId, userId),
+        eq(authCredential.providerId, 'credential'),
+      ),
+    )
+  await recordAccountEvents(tx, [
+    { userId, kind: 'two_factor_reset', ...input.facts },
+  ])
+  await recordPlatformEvent(tx, {
+    actorUserId: input.actorUserId,
+    kind: 'two_factor_reset',
+    schoolId: input.schoolId,
+    memberId: leader.memberId,
+  })
+  if (input.noticeDeliveryId) {
+    await queueEmail(tx, {
+      deliveryId: input.noticeDeliveryId,
+      to: leader.email,
+      template: 'two_factor_reset',
+      fields: {},
+      userId,
+    })
+  }
+  return ok({ email: leader.email })
 }

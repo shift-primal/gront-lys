@@ -18,6 +18,7 @@ import {
   saveSchoolIdentityAction,
   setClassTeaDateAction,
 } from '../../../src/features/school-info/actions.ts'
+import { signedInAs } from '../../support/signed-in'
 
 // Spec 0011 through the school handler: who may read and write the page (AC-1), the Oslo day the
 // server works out (AC-10, AC-11), and a closed school answering `read_only` (AC-1).
@@ -72,7 +73,7 @@ describe.skipIf(!testEnv)('the school page actions', () => {
 
   const deps = (userId: string): SchoolDeps => ({
     db: dbs.app.db,
-    resolveUserId: async () => userId,
+    resolveSession: async () => signedInAs(userId),
     logger: { warn: () => {} },
   })
 

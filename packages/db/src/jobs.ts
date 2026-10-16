@@ -22,6 +22,9 @@ export const emailFieldSchemas = {
     schoolName: z.string().trim().min(1).max(120),
     role: schoolRoleSchema,
   }),
+  // The notice that two factor was turned off (spec 0014, AC-15): no fields, no names. Its
+  // button leads to the sign in page, which the worker builds from the app's own URL.
+  two_factor_reset: z.strictObject({}),
 } as const
 
 const payloadBase = { deliveryId: z.uuid(), to: z.email() }
@@ -41,6 +44,11 @@ export const sendEmailPayloadSchema = z.discriminatedUnion('template', [
     ...payloadBase,
     template: z.literal('member_invite'),
     fields: emailFieldSchemas.member_invite,
+  }),
+  z.object({
+    ...payloadBase,
+    template: z.literal('two_factor_reset'),
+    fields: emailFieldSchemas.two_factor_reset,
   }),
 ])
 

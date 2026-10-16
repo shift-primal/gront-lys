@@ -23,6 +23,7 @@ import {
   memberInvite,
   rateLimit,
   session,
+  twoFactor,
   user,
   verification,
 } from './schema/index.ts'
@@ -37,10 +38,16 @@ export type AccountEventInput = {
   readonly userAgent?: string
 }
 
+// Where a request came from, for an `account_event` (spec 0006): IP and browser only.
+export type RequestFacts = {
+  readonly ipAddress?: string
+  readonly userAgent?: string
+}
+
 // Append only (spec 0006, AC-11). No RETURNING: the app role reads only its own account's
 // rows, and a hook writes before any context is set.
 export async function recordAccountEvents(
-  db: Db,
+  db: Db | Tx,
   events: readonly AccountEventInput[],
 ): Promise<void> {
   if (events.length === 0) return
@@ -112,7 +119,7 @@ export async function readThrottle(
 }
 
 export async function clearThrottle(
-  db: Db,
+  db: Db | Tx,
   keys: readonly string[],
 ): Promise<void> {
   if (keys.length === 0) return
@@ -358,7 +365,7 @@ export async function twoFactorEnabled(
 
 // A completed sign in or step up confirms the session (spec 0014, AC-7).
 export async function confirmSession(
-  db: Db,
+  db: Db | Tx,
   input: { readonly sessionId: string; readonly at: Date },
 ): Promise<void> {
   await db
@@ -368,7 +375,7 @@ export async function confirmSession(
 }
 
 export async function sessionConfirmedAt(
-  db: Db,
+  db: Pick<Tx, 'select'>,
   input: { readonly sessionId: string },
 ): Promise<Date | undefined> {
   const [row] = await db
@@ -376,4 +383,131 @@ export async function sessionConfirmedAt(
     .from(session)
     .where(eq(session.id, input.sessionId))
   return row?.at ?? undefined
+}
+
+// Better Auth keeps each remembered browser as a `verification` row `trust-device-<random>` whose
+// value is the user id, and each sign in code step as a `2fa-<random>` row the same way.
+const trustedBrowserRows = (userId: string) =>
+  and(
+    like(verification.identifier, 'trust-device-%'),
+    eq(verification.value, userId),
+  )
+
+// How many live remembered browsers an account has (spec 0014, AC-6).
+export async function countTrustedBrowsers(
+  db: Db | Tx,
+  input: { readonly userId: string; readonly now: Date },
+): Promise<number> {
+  const rows = await db
+    .select({ id: verification.id })
+    .from(verification)
+    .where(
+      and(
+        trustedBrowserRows(input.userId),
+        gt(verification.expiresAt, input.now),
+      ),
+    )
+  return rows.length
+}
+
+// Ends every remembered browser of the account at once (AC-6). Returns how many went.
+export async function forgetTrustedBrowsers(
+  db: Pick<Tx, 'delete'>,
+  input: { readonly userId: string },
+): Promise<number> {
+  const gone = await db
+    .delete(verification)
+    .where(trustedBrowserRows(input.userId))
+    .returning({ id: verification.id })
+  return gone.length
+}
+
+// Turns an account's two factor off for a reset (AC-11, AC-12): the secret and recovery codes,
+// the flag, every remembered browser and code step in progress, and every session. Runs on the
+// caller's role (app for a leader, platform for support), whose grants cover exactly these.
+// Returns whether two factor was on.
+export async function resetTwoFactor(
+  tx: Pick<Tx, 'select' | 'update' | 'delete'>,
+  input: { readonly userId: string },
+): Promise<boolean> {
+  const [flag] = await tx
+    .select({ on: user.twoFactorEnabled })
+    .from(user)
+    .where(eq(user.id, input.userId))
+  await tx.delete(twoFactor).where(eq(twoFactor.userId, input.userId))
+  await tx
+    .update(user)
+    .set({ twoFactorEnabled: false })
+    .where(eq(user.id, input.userId))
+  await tx
+    .delete(verification)
+    .where(
+      and(
+        or(
+          like(verification.identifier, 'trust-device-%'),
+          like(verification.identifier, '2fa-%'),
+        ),
+        eq(verification.value, input.userId),
+      ),
+    )
+  await tx.delete(session).where(eq(session.userId, input.userId))
+  return flag?.on ?? false
+}
+
+// What a step up answer is checked against (spec 0014, AC-7), read on the app role inside
+// `withAccount` for the signed in account only: the password hash and, when two factor is on,
+// the encrypted secret and recovery codes. Never answered to the browser.
+export async function stepUpSecrets(
+  tx: Pick<Tx, 'select'>,
+  input: { readonly userId: string },
+): Promise<{
+  readonly passwordHash: string | undefined
+  readonly twoFactor:
+    | { readonly secret: string; readonly backupCodes: string }
+    | undefined
+}> {
+  const [credential] = await tx
+    .select({ hash: authCredential.password })
+    .from(authCredential)
+    .where(
+      and(
+        eq(authCredential.userId, input.userId),
+        eq(authCredential.providerId, 'credential'),
+      ),
+    )
+  const [factor] = await tx
+    .select({ secret: twoFactor.secret, backupCodes: twoFactor.backupCodes })
+    .from(twoFactor)
+    .innerJoin(user, eq(user.id, twoFactor.userId))
+    .where(
+      and(
+        eq(twoFactor.userId, input.userId),
+        eq(twoFactor.verified, true),
+        eq(user.twoFactorEnabled, true),
+      ),
+    )
+  return { passwordHash: credential?.hash ?? undefined, twoFactor: factor }
+}
+
+// A recovery code used at step up is gone (AC-2, AC-7): the remaining codes, encrypted again.
+// The update matches the codes it read, so two requests cannot both spend the same code.
+export async function replaceBackupCodes(
+  tx: Pick<Tx, 'update'>,
+  input: {
+    readonly userId: string
+    readonly read: string
+    readonly next: string
+  },
+): Promise<boolean> {
+  const updated = await tx
+    .update(twoFactor)
+    .set({ backupCodes: input.next, updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(twoFactor.userId, input.userId),
+        eq(twoFactor.backupCodes, input.read),
+      ),
+    )
+    .returning({ id: twoFactor.id })
+  return updated.length > 0
 }

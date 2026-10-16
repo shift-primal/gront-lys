@@ -1,5 +1,6 @@
 import { type Db, type Tx, withAccount } from '@gront-lys/db'
 import type { z } from 'zod'
+import { type StepUpRefusal, stepUpPending } from './step-up-gate'
 import {
   type TwoFactorSetupRefusal,
   twoFactorSetupPending,
@@ -24,6 +25,7 @@ export type AccountRefusal =
       readonly error: 'unauthenticated'
     }
   | TwoFactorSetupRefusal
+  | StepUpRefusal
 
 export type SignedIn = {
   readonly userId: string
@@ -34,6 +36,7 @@ export type AccountDeps = {
   readonly db: Db
   // The Better Auth session behind this request, or none.
   readonly resolveSession: () => Promise<SignedIn | undefined>
+  readonly now?: () => Date
 }
 
 export type AccountHandlerContext<D> = {
@@ -55,6 +58,8 @@ export async function runAccountAction<D, T>(
   input: {
     readonly data: D
     readonly requiresTwoFactor: boolean
+    // A sensitive action: the session must be confirmed in the last 10 minutes (spec 0014, AC-8).
+    readonly stepUp?: boolean
     readonly handler: (ctx: AccountHandlerContext<D>) => Promise<T>
   },
 ): Promise<T | AccountRefusal> {
@@ -70,6 +75,13 @@ export async function runAccountAction<D, T>(
       ) {
         return twoFactorSetupRefusal
       }
+      if (input.stepUp) {
+        const pending = await stepUpPending(tx, {
+          ...signedIn,
+          now: deps.now?.() ?? new Date(),
+        })
+        if (pending) return pending
+      }
       return input.handler({ tx, ...signedIn, data: input.data })
     },
   )
@@ -84,7 +96,7 @@ export function configureAccountFns(deps: AccountDeps | undefined): void {
 
 export function accountHandler<D, T>(
   handler: (ctx: AccountHandlerContext<D>) => Promise<T>,
-  options: { readonly requiresTwoFactor: boolean },
+  options: { readonly requiresTwoFactor: boolean; readonly stepUp?: boolean },
 ) {
   return async ({ data }: { data: D }): Promise<T | AccountRefusal> => {
     const deps =
@@ -94,6 +106,7 @@ export function accountHandler<D, T>(
       data,
       handler,
       requiresTwoFactor: options.requiresTwoFactor,
+      stepUp: options.stepUp,
     })
   }
 }

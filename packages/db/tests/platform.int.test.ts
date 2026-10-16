@@ -209,8 +209,9 @@ describe.skipIf(!testEnv)('platform role (AC-9)', () => {
         .map((r) => [r.table, r.privileges]),
     )
     expect(reachable).toEqual({
-      // auth_cleanup clears IP and browser and deletes old rows (spec 0006, AC-12).
-      account_event: ['DELETE', 'SELECT', 'UPDATE'],
+      // auth_cleanup clears IP and browser and deletes old rows (spec 0006, AC-12); support's
+      // two factor reset records on the leader's account (spec 0014, AC-12).
+      account_event: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       // Support's leader two factor reset (spec 0014, AC-12): removes the password, ends the
       // sessions and remembered browsers, and turns two factor off. Account tables only.
       auth_credential: ['SELECT', 'UPDATE'],

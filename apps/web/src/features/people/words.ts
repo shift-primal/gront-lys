@@ -64,6 +64,8 @@ const refusals: Readonly<Record<string, () => string>> = {
   teacher_card_open: m.people_error_teacher_card_open,
   throttled: m.people_error_throttled,
   email_disabled: m.people_error_email_disabled,
+  account_protected: m.people_error_account_protected,
+  not_enabled: m.people_error_not_enabled,
 }
 
 // A refusal the server answered, as words; anything unknown gets the plain retry line.

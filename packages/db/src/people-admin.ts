@@ -1,4 +1,6 @@
 import {
+  canResetTwoFactor,
+  type TwoFactorResetRefusal,
   throttleKeyPrefixes,
   throttleVerdict,
   throttleWindowsMs,
@@ -19,7 +21,12 @@ import {
   type SchoolRole,
 } from '@gront-lys/core/tenancy'
 import { and, asc, count, eq, isNull, ne, sql } from 'drizzle-orm'
-import { countThrottle } from './auth.ts'
+import {
+  countThrottle,
+  type RequestFacts,
+  recordAccountEvents,
+  resetTwoFactor,
+} from './auth.ts'
 import { mapConstraintError } from './errors.ts'
 import {
   type InviteDelivery,
@@ -54,6 +61,8 @@ export type PersonRow = {
   readonly role: MemberRole
   readonly status: MemberStatus
   readonly userId: string | undefined
+  // Whether the account has two factor on (spec 0014, AC-11).
+  readonly twoFactorEnabled: boolean
   // The invite's expiry while it has a live link.
   readonly inviteExpiresAt: Date | undefined
   // The email `member_invite.delivery_id` names, while that row still exists (AC-6).
@@ -91,11 +100,13 @@ export async function listPeople(
       role: member.role,
       status: member.status,
       userId: member.userId,
+      twoFactorEnabled: user.twoFactorEnabled,
       inviteExpiresAt: memberInvite.expiresAt,
       deliveryStatus: emailDelivery.status,
       deliveryFailReason: emailDelivery.failReason,
     })
     .from(member)
+    .leftJoin(user, eq(user.id, member.userId))
     .leftJoin(memberInvite, eq(memberInvite.memberId, member.id))
     .leftJoin(emailDelivery, eq(emailDelivery.id, memberInvite.deliveryId))
     .where(where)
@@ -116,6 +127,7 @@ export async function listPeople(
       role: r.role,
       status: r.status,
       userId: r.userId ?? undefined,
+      twoFactorEnabled: r.twoFactorEnabled ?? false,
       inviteExpiresAt: r.inviteExpiresAt ?? undefined,
       inviteEmail: r.deliveryStatus
         ? {
@@ -762,4 +774,88 @@ export async function sendMemberReset(
     kind: 'password_reset_sent',
   })
   return ok()
+}
+
+export type ResetMemberTwoFactorError = 'not_found' | TwoFactorResetRefusal
+
+// "Tilbakestill to-trinns" (spec 0014, AC-11): under the school lock, the target's row, whether
+// the account is protected (a system admin, or the active faglig leder of any school, through
+// `app_account_is_protected`, since RLS hides other schools), then core's rule. The reset turns
+// two factor off, forgets remembered browsers and ends every session of the account; the notice
+// goes to the person's own address unless email is off. One `member_event` and one
+// `account_event` in the same transaction; neither holds a code, a secret or an email.
+export async function resetMemberTwoFactor(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly memberId: string
+    readonly now: Date
+    // The notice's delivery id, or none when this deployment sends no email.
+    readonly noticeDeliveryId: string | undefined
+    readonly facts: RequestFacts
+  },
+): Promise<Result<void, ResetMemberTwoFactorError>> {
+  const leaders = await lockLeaderContext(tx, {
+    schoolId: input.schoolId,
+    now: input.now,
+  })
+  if (!leaders.ok) return leaders
+  const [row] = await tx
+    .select({
+      id: member.id,
+      role: member.role,
+      status: member.status,
+      userId: member.userId,
+      twoFactorEnabled: user.twoFactorEnabled,
+      email: user.email,
+    })
+    .from(member)
+    .leftJoin(user, eq(user.id, member.userId))
+    .where(and(eq(member.id, input.memberId), isNull(member.anonymisedAt)))
+  if (!row) return err('not_found')
+  const targetProtected = row.userId
+    ? await accountIsProtected(tx, row.userId)
+    : false
+  const allowed = canResetTwoFactor({
+    actorMemberId: input.actorMemberId,
+    target: {
+      memberId: row.id,
+      role: row.role,
+      status: row.status,
+      userId: row.userId ?? undefined,
+      twoFactorEnabled: row.twoFactorEnabled ?? false,
+    },
+    targetProtected,
+  })
+  if (!allowed.ok) return allowed
+  if (!row.userId || !row.email) return err('not_found')
+  await resetTwoFactor(tx, { userId: row.userId })
+  await recordAccountEvents(tx, [
+    { userId: row.userId, kind: 'two_factor_reset', ...input.facts },
+  ])
+  await recordMemberEvent(tx, {
+    schoolId: input.schoolId,
+    actorMemberId: input.actorMemberId,
+    memberId: row.id,
+    kind: 'two_factor_reset',
+  })
+  if (input.noticeDeliveryId) {
+    await queueEmail(tx, {
+      deliveryId: input.noticeDeliveryId,
+      to: row.email,
+      template: 'two_factor_reset',
+      fields: {},
+      userId: row.userId,
+      schoolId: input.schoolId,
+    })
+  }
+  return ok()
+}
+
+async function accountIsProtected(tx: Tx, userId: string): Promise<boolean> {
+  const result = await tx.execute<{ protected: boolean }>(
+    sql`select app_account_is_protected(${userId}) as protected`,
+  )
+  return result.rows[0]?.protected ?? true
 }

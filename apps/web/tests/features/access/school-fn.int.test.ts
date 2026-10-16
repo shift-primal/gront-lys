@@ -11,6 +11,7 @@ import {
   runSchoolAction,
   type SchoolDeps,
 } from '../../../src/features/access/school-fn.ts'
+import { signedInAs } from '../../support/signed-in'
 
 // Spec 0004, AC-1, AC-2, AC-5: the wrapper opens the school, runs `can`, then the handler, and
 // logs each refusal by ids only.
@@ -45,7 +46,7 @@ describe.skipIf(!testEnv)('runSchoolAction on the app role', () => {
     const lines: Record<string, unknown>[] = []
     const d: SchoolDeps = {
       db: dbs.app.db,
-      resolveUserId: async () => userId,
+      resolveSession: async () => signedInAs(userId),
       logger: { warn: (fields) => lines.push(fields) },
     }
     return { d, lines }

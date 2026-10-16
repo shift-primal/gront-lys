@@ -134,6 +134,32 @@ describe('renderEmail for a member invite (spec 0010, AC-7)', () => {
   })
 })
 
+describe('renderEmail for the two factor notice (spec 0014, AC-15)', () => {
+  const signIn = `${appUrl}/logg-inn`
+
+  it('says two factor is off, names no one, and leads to sign in', async () => {
+    const mail = await renderEmail(
+      { template: 'two_factor_reset', fields: {} },
+      { appUrl, link: signIn },
+    )
+    expect(mail.subject).toBe('To-trinns innlogging er slått av')
+    expect(mail.text).toContain(
+      'To-trinns innlogging er slått av for kontoen din. Var det ikke deg, kontakt faglig leder.',
+    )
+    expect(mail.text).toContain(signIn)
+    expect(mail.html.split(`href="${signIn}"`)).toHaveLength(3)
+    expect(mail.text.trim().split('\n').at(-1)).toMatch(
+      /^Ikke svar på denne e-posten\./,
+    )
+  })
+
+  it('refuses to render without a link', async () => {
+    await expect(
+      renderEmail({ template: 'two_factor_reset', fields: {} }, { appUrl }),
+    ).rejects.toThrow('two_factor_reset needs a link')
+  })
+})
+
 function text(plain: string): string[] {
   return plain.trim().split('\n')
 }

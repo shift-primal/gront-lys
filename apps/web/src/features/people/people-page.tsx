@@ -27,6 +27,7 @@ import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { OnceLink } from '#/features/invite/once-link'
 import type { Person } from './actions'
@@ -36,6 +37,7 @@ import {
   inviteMember,
   reactivateMember,
   resendMemberInvite,
+  resetMemberTwoFactor,
   sendMemberReset,
   withdrawMemberInvite,
 } from './server'
@@ -160,6 +162,11 @@ function PersonRow({
       <TableCell label={m.people_col_status()}>
         <span className="flex flex-col items-start gap-1">
           <Badge tone={state.tone}>{state.text}</Badge>
+          {person.twoFactorEnabled ? (
+            <span className="text-sm text-text-muted">
+              {m.people_two_factor_on()}
+            </span>
+          ) : null}
           {state.details.map((detail) => (
             <span key={detail} className="text-sm text-text-muted">
               {detail}
@@ -179,8 +186,8 @@ function PersonRow({
             </MenuTrigger>
             <MenuContent align="end">
               {offered.map((action) => {
-                // Only the reset needs email to work at all; an invite can still be a link
-                // (AC-12).
+                // Only the reset email needs email to work at all; an invite can still be a
+                // link (AC-12), and a two factor reset works without its notice.
                 const off = action === 'sendReset' && !emailEnabled
                 return (
                   <MenuItem
@@ -209,6 +216,7 @@ const rowActions = [
   'withdraw',
   'changeRole',
   'sendReset',
+  'resetTwoFactor',
   'deactivate',
   'reactivate',
 ] as const
@@ -229,6 +237,8 @@ function actionWord(action: RowAction): string {
       return m.people_change_role()
     case 'sendReset':
       return m.people_send_reset()
+    case 'resetTwoFactor':
+      return m.people_reset_two_factor()
     case 'deactivate':
       return m.people_deactivate()
     case 'reactivate':
@@ -236,7 +246,7 @@ function actionWord(action: RowAction): string {
   }
 }
 
-// The three that only confirm, then run (AC-9, AC-10, AC-12).
+// The four that only confirm, then run (AC-9, AC-10, AC-12, spec 0014 AC-11).
 const confirmed = {
   deactivate: {
     title: (name: string) => m.people_deactivate_title({ name }),
@@ -262,6 +272,14 @@ const confirmed = {
     variant: 'primary' as const,
     run: sendMemberReset,
   },
+  resetTwoFactor: {
+    title: (name: string) => m.people_reset_two_factor_title({ name }),
+    text: () => m.people_reset_two_factor_text(),
+    busy: () => m.people_reset_two_factor_busy(),
+    done: () => m.people_reset_two_factor_done(),
+    variant: 'danger' as const,
+    run: resetMemberTwoFactor,
+  },
 }
 
 type ConfirmAction = keyof typeof confirmed
@@ -276,6 +294,9 @@ function usePersonActions(schoolSlug: string) {
   // The raw link lives only in this state: shown once, never stored.
   const [link, setLink] = useState<string | undefined>()
   const [role, setRole] = useState<SchoolRole>('teacher')
+  // Role change, deactivate, reactivate and both resets ask "Bekreft at det er deg" first when
+  // the session was not confirmed in the last 10 minutes (spec 0014, AC-8).
+  const stepUp = useStepUp()
 
   function done() {
     setActing(undefined)
@@ -284,7 +305,7 @@ function usePersonActions(schoolSlug: string) {
   }
 
   // One shape for every write that just runs and reports: the refusal stays in its dialog, a
-  // success closes it with a toast and reloads the page.
+  // success closes it with a toast and reloads the page. Each runs behind step up.
   async function run(
     call: () => Promise<{ ok: true } | { ok: false; error: string }>,
     title: string,
@@ -292,7 +313,8 @@ function usePersonActions(schoolSlug: string) {
     setBusy(true)
     setFailure(undefined)
     try {
-      const answer = await call()
+      const answer = await stepUp.withStepUp(call)
+      if (answer === stepUpCancelled) return
       if (!answer.ok) {
         setFailure(refusalText(answer.error))
         return
@@ -435,6 +457,7 @@ function usePersonActions(schoolSlug: string) {
           </Select>
         </Field>
         <InlineStatus tone="danger">{failure}</InlineStatus>
+        {acting?.action === 'changeRole' ? stepUp.dialog : null}
       </Dialog>
       {(Object.keys(confirmed) as ConfirmAction[]).map((kind) => {
         const words = confirmed[kind]
@@ -473,6 +496,7 @@ function usePersonActions(schoolSlug: string) {
             }
           >
             <InlineStatus tone="danger">{failure}</InlineStatus>
+            {acting?.action === kind ? stepUp.dialog : null}
           </Dialog>
         )
       })}

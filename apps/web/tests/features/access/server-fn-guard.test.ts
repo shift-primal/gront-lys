@@ -63,6 +63,46 @@ function serverFnProblems(raw: string, file: string): string[] {
   })
 }
 
+// Spec 0014, AC-8: the sensitive actions ask for a confirmed session. Each one named here must
+// carry `stepUp: true` in its own chain.
+const stepUpFunctions: Readonly<Record<string, readonly string[]>> = {
+  'features/people/server.ts': [
+    'changeMemberRole',
+    'deactivateMember',
+    'reactivateMember',
+    'sendMemberReset',
+    'resetMemberTwoFactor',
+  ],
+  'features/admin/server.ts': [
+    'pauseSchool',
+    'resumeSchool',
+    'closeSchool',
+    'resetLeaderTwoFactor',
+  ],
+}
+
+// The named server function's chain, up to the next statement at the start of a line.
+function chainOf(raw: string, name: string): string | undefined {
+  const source = raw.replace(/^\s*\/\/.*$/gm, '')
+  const start = source.search(
+    new RegExp(`export const ${name} = createServerFn\\s*\\(`),
+  )
+  if (start === -1) return undefined
+  const rest = source.slice(start + 1)
+  const end = rest.search(/\n(export |const |let |function )/)
+  return end === -1 ? rest : rest.slice(0, end)
+}
+
+function stepUpProblems(raw: string, file: string): string[] {
+  return (stepUpFunctions[file] ?? []).flatMap((name) => {
+    const chain = chainOf(raw, name)
+    if (chain === undefined) return [`${file}: ${name} not found`]
+    return /stepUp:\s*true/.test(chain)
+      ? []
+      : [`${file}: ${name} lacks stepUp: true`]
+  })
+}
+
 describe('every server function runs the permission check (AC-1)', () => {
   it('finds no server function outside the school wrapper', () => {
     const problems = sourceFiles(src)
@@ -133,6 +173,31 @@ export const accept = createServerFn({ method: 'POST' })
 `
     expect(serverFnProblems(source, 'features/admin/x.ts')).toEqual([
       `features/admin/x.ts:1: ${missing}`,
+    ])
+  })
+})
+
+describe('the sensitive actions ask for step up (spec 0014, AC-8)', () => {
+  it('finds stepUp: true on every listed function', () => {
+    const problems = Object.keys(stepUpFunctions).flatMap((file) =>
+      stepUpProblems(readFileSync(join(src, file), 'utf8'), file),
+    )
+    expect(problems).toEqual([])
+  })
+
+  it('catches a listed function without it, and one that is gone', () => {
+    const source = `export const pauseSchool = createServerFn({ method: 'POST' })
+  .validator(platformInput(z.object({ schoolId: z.uuid() })))
+  .handler(platformHandler('school.pause', pause))
+
+export const resumeSchool = createServerFn({ method: 'POST' })
+  .validator(platformInput(z.object({ schoolId: z.uuid() })))
+  .handler(platformHandler('school.resume', resume, { stepUp: true }))
+`
+    expect(stepUpProblems(source, 'features/admin/server.ts')).toEqual([
+      'features/admin/server.ts: pauseSchool lacks stepUp: true',
+      'features/admin/server.ts: closeSchool not found',
+      'features/admin/server.ts: resetLeaderTwoFactor not found',
     ])
   })
 })

@@ -14,4 +14,7 @@ export const previewData = {
     role: 'teacher',
     link: `${previewAppUrl}/invitasjon#t=${'e'.repeat(43)}`,
   },
+  two_factor_reset: {
+    link: `${previewAppUrl}/logg-inn`,
+  },
 } as const

@@ -48,6 +48,8 @@ export const personActions = [
   'reactivate',
   'changeRole',
   'sendReset',
+  // Spec 0014, AC-11: only for an active account with two factor on.
+  'resetTwoFactor',
 ] as const
 
 export type PersonAction = (typeof personActions)[number]
@@ -57,6 +59,8 @@ export type PersonTarget = {
   readonly role: MemberRole
   readonly status: MemberStatus
   readonly userId: string | undefined
+  // Whether the member's account has two factor on (spec 0014, AC-11); unknown counts as off.
+  readonly twoFactorEnabled?: boolean
 }
 
 // The actions one row offers (AC-5, AC-9 to AC-13). Nothing on the actor's own row, on any
@@ -77,8 +81,9 @@ export function memberActions(
     case 'invited':
       return ['resend', 'copyLink', 'withdraw']
     case 'active':
-      return target.userId === undefined
-        ? ['changeRole', 'deactivate']
+      if (target.userId === undefined) return ['changeRole', 'deactivate']
+      return target.twoFactorEnabled
+        ? ['changeRole', 'sendReset', 'resetTwoFactor', 'deactivate']
         : ['changeRole', 'sendReset', 'deactivate']
     case 'no_login':
       return ['changeRole', 'deactivate']

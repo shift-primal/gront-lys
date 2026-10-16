@@ -9,6 +9,7 @@ import {
   type MemberInviteRole,
 } from './templates/member-invite.tsx'
 import { PasswordResetEmail } from './templates/password-reset.tsx'
+import { TwoFactorResetEmail } from './templates/two-factor-reset.tsx'
 
 const locale = { locale: 'nb' } as const
 
@@ -30,10 +31,15 @@ export type EmailPayload =
         readonly role: MemberInviteRole
       }
     }
+  | {
+      readonly template: 'two_factor_reset'
+      readonly fields: Readonly<Record<string, never>>
+    }
 
 export type RenderOptions = {
   readonly appUrl: string
-  // The invite's link, which the worker made just now (AC-13). Never a payload field.
+  // The invite's link, which the worker made just now (AC-13), or the sign in page for the two
+  // factor notice. Never a payload field.
   readonly link?: string
 }
 
@@ -97,6 +103,16 @@ function compose(
             role={payload.fields.role}
             link={options.link}
           />
+        ),
+      }
+    }
+    case 'two_factor_reset': {
+      if (!options.link)
+        throw new Error('renderEmail: two_factor_reset needs a link')
+      return {
+        subject: m.email_two_factor_reset_subject({}, locale),
+        element: (
+          <TwoFactorResetEmail appUrl={options.appUrl} link={options.link} />
         ),
       }
     }
