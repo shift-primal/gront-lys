@@ -59,4 +59,18 @@ Decided in the spec, with the runner up in brackets:
 
 ## Cross check
 
-Pending.
+Another model reviewed the spec against the code and specs 0018 and 0019 (2026-10-16): 15 blocking findings and 10 minor ones, all applied. The ones that changed the design:
+
+- **Who owns a meeting.** `defaultOwner` widens to `'faglig_leder' | 'creator'`, one registry rule that follow ups declare too, so office and deputy organisers own their meetings. The create action carries `category`, so `can` enforces `creatorCategories`, and a category change that leaves an office owner outside its list returns `owner_category_mismatch`.
+- **Deputy organisers.** A deputy lead gives a class for a pedagogical meeting, so they lead it. On a meeting without one, the faglig leder creates the follow ups.
+- **Decisions are loaded, not guessed.** `loadSectionEntries` reads the decision chains under the row lock for `stepCheck`, `openDecisions` and the receipts, with rules for forks, redactions and the chain root.
+- **Open decisions across RLS.** A SECURITY DEFINER function `app_decision_linked` returns linked event ids only, so a viewer who cannot see a follow up still gets the right answer.
+- **One follow up per decision.** A composite FK ties `source_event_id` to the meeting, a partial unique index allows one follow up per decision, and `invalid_source` covers the rest.
+- **The agenda is a document.** Items with ids, like 0019's subtasks, so they can be edited and reordered.
+- **Saving and closing.** `meetingSaveMinutes` closes on the state with the new minutes; open decisions come back as a result, not an error. An unchanged save is an empty change on every section, so it never resets receipts.
+- **Reopen and dates.** Reopen goes to `planned` or `held` by the date, and a held or closed meeting cannot move to a future date.
+- **Receipts and the inbox.** `confirmMinutes` is a case action that works when frozen, and the inbox gains `invited` and `confirm_minutes`.
+- **Privacy.** `allowed.sections` is filtered by `readsSection`, so the leader note's existence does not leak, and a meeting made from a restricted deviation is restricted.
+- **The list.** A named exception to 0018's spine only rule (`plan.startsAt` and participant names), a date keyset with its index, and past open meetings in "Kommende" as "Referat mangler".
+
+Details: the cross-check notes in the project files (`specs/0020-cross-check.md`).
