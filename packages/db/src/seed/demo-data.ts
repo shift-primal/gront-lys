@@ -80,6 +80,17 @@ export type DemoCard = {
   readonly competences: readonly DemoCompetence[]
 }
 
+// A class authorisation (spec 0015). `validDays` is when the latest check's approval period ends,
+// from today; none is a row still waiting for its first check. The school's faglig leder is the
+// confirmer.
+export type DemoAuthorisation = {
+  readonly school: string
+  // Email, or "Given Family" for a person without login.
+  readonly person: string
+  readonly classCode: string
+  readonly validDays?: number
+}
+
 export type DemoCase = {
   // Turned into the case's fixed id, so a second run finds it.
   readonly key: string
@@ -532,4 +543,42 @@ export function needsTwoFactor(email: string): boolean {
         member.status === 'active',
     )
   )
+}
+
+// The readiness board (spec 0022) shows one class of each tone at Trafikkskole Nord: B, B78 and
+// BE ready, A "Bør sjekkes" (Silje's cover runs out within 90 days), C1 "Må fikses" (nobody covers
+// it, and it is not in TEA). Maria's BE has run out and Ola's B waits for its check. Sør lacks
+// cover for A2; Midt is ready.
+export const demoAuthorisations: readonly DemoAuthorisation[] = [
+  a('trafikkskole-nord', 'silje@example.no', 'B', 3 * year),
+  a('trafikkskole-nord', 'silje@example.no', 'BE', 2 * year),
+  a('trafikkskole-nord', 'silje@example.no', 'A', 60),
+  a('trafikkskole-nord', 'anders@example.no', 'B', 4 * year),
+  a('trafikkskole-nord', 'anders@example.no', 'A', 3 * year),
+  a('trafikkskole-nord', 'maria@example.no', 'B', 2 * year),
+  a('trafikkskole-nord', 'maria@example.no', 'BE', -30),
+  a('trafikkskole-nord', 'ola@example.no', 'B'),
+  a('trafikkskole-nord', 'Per Hansen', 'B', 1 * year),
+  a('trafikkskole-sor', 'ola@example.no', 'B', 3 * year),
+  a('trafikkskole-sor', 'ola@example.no', 'BE', 3 * year),
+  a('trafikkskole-sor', 'emma@example.no', 'B', 2 * year),
+  a('trafikkskole-sor', 'emma@example.no', 'A2', 2 * year),
+  a('trafikkskole-sor', 'Tor Eriksen', 'B96', 1 * year),
+  a('trafikkskole-midt', 'erik@example.no', 'B', 4 * year),
+  a('trafikkskole-midt', 'erik@example.no', 'BE', 4 * year),
+  a('trafikkskole-midt', 'erik@example.no', 'C', 2 * year),
+  a('trafikkskole-midt', 'ida@example.no', 'B', 3 * year),
+  a('trafikkskole-midt', 'ida@example.no', 'C', 2 * year),
+  a('trafikkskole-midt', 'Sander Berg', 'BE', 1 * year),
+]
+
+function a(
+  school: string,
+  person: string,
+  classCode: string,
+  validDays?: number,
+): DemoAuthorisation {
+  return validDays === undefined
+    ? { school, person, classCode }
+    : { school, person, classCode, validDays }
 }

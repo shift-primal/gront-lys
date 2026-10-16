@@ -89,7 +89,7 @@ export function AuthorisationSection({
     </ul>
   )
   return (
-    <Card className="flex flex-col gap-4">
+    <Card id="klassegodkjenninger" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl">{m.teachers_auth_heading()}</h2>
         {editable && addable.length > 0 ? (
@@ -595,7 +595,7 @@ function AddDialog({
 
 // "Bekreft" and "Bekreft på nytt" (AC-4): again, "Gyldig til" starts from the latest check, so
 // the same approval can be confirmed unchanged.
-function ConfirmDialog({
+export function ConfirmDialog({
   schoolSlug,
   row,
   today,

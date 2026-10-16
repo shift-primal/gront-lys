@@ -50,6 +50,8 @@ export const schoolActions = {
   // The school page (spec 0011, AC-1): the leader reads and writes it, nobody else.
   'school.viewInfo': { roles: leaderOnly },
   'school.editInfo': { roles: leaderOnly, write: true },
+  // The readiness board and its Innboks summary (spec 0022, AC-1).
+  'readiness.view': { roles: leaderOnly },
   'personalData.manage': { roles: leaderOnly, write: true },
   'auditLog.read': { roles: leaderOnly },
   'feedback.read': { roles: leaderOnly },

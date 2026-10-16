@@ -1,7 +1,7 @@
 # 0022. Compliance readiness board: one pure computation of whether the school is lawfully set up, shown as a class grid on Lærere and a summary on Innboks
 
 **Date**: 2026-10-16
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -41,8 +41,8 @@ The faglig leder gets one answer to "is the school lawfully set up right now?". 
   - yellow `leader_course_missing` (faglig leder only): no current `faglig_leder_training` competence ("Faglig lederkurs er ikke registrert", tlf § 5 (1)); fix: link to the leader's card at "Kompetanse".
 - **AC-7** (fix in place): a fix that is a dialog (confirm an authorisation, TEA date) opens the existing dialog on the board with the same fields, rules, step up and refusals it has on the card or school page. On save the board's data reloads (router invalidate, no full page load) and the cell or line shows its new state; a `stale` answer shows the dialog's own stale words. A fix that is a link goes to the page and section named in AC-5 and AC-6 (card sections get an `id` to land on).
 - **AC-8** (each gap is explained): every gap line and red or yellow class status has a "Hvorfor?" disclosure with the rule in plain words and the paragraph ("trafikkopplæringsforskriften § 6-6 (1) j"), from Paraglide messages; no law text is fetched at runtime.
-- **AC-9** (tab counts): the "Klasser" tab label shows the number of red gaps as a count pill when above zero ("Klasser 2"), with an accessible name ("Klasser, 2 må fikses").
-- **AC-10** (Innboks summary): for the faglig leder, Innboks shows one line above the groups: "Skolen er klar" (green) when there are no gaps, else "<n> må fikses, <m> bør sjekkes" (red when any red, else yellow) with a link "Se klasser" to the tab. The counts are the board's (AC-2). Other roles see no line.
+- **AC-9** (tab counts): the "Klasser" tab label shows the number of red rows (classes and people whose worst gap is red) as a count pill when above zero ("Klasser 2"), with an accessible name ("Klasser, 2 må fikses").
+- **AC-10** (Innboks summary): for the faglig leder, Innboks shows one line above the groups: "Skolen er klar" (green) when there are no gaps, else "<n> må fikses, <m> bør sjekkes" (red when any red, else yellow), where n and m count rows (classes and people) by their worst gap, as the badges do, with a link "Se klasser" to the tab. The counts are the board's (AC-2). Other roles see no line.
 - **AC-11** (today): every date rule uses `today = osloDay(now)`, `now` read once at the edge per request (spec 0015 AC-6).
 - **AC-12** (performance): one board load runs a fixed number of queries (not one per member or class), so a school with 100 members and all 19 classes loads in one round of reads.
 - **AC-13** (quality): the tab, the board and the summary meet WCAG 2.1 AA (keyboard, visible focus, the status never by colour alone: badge words and icons, works at 390px where the class grid becomes one card per class), pass the axe run, every string is a Paraglide message, and `pnpm lint` passes.
@@ -65,7 +65,7 @@ The legal basis from the faglig leder agent, the options and every sub decision 
 
 **Core** (`packages/core/src/readiness/`, exported as `@gront-lys/core/readiness`, pure, no words):
 - `ReadinessFacts`: `licenceClasses` (code, deputyArea, sortOrder), `offered` (classOfferedId, code, version, teaConfirmedOn), `members` (id, role, status, givenName, familyName, profile `{ employmentStatus, teachesFirstAid }`, `healthValidUntil`, competences, `authorisations` (the spec 0015 row plus its checks)), `areaHolders` (area → memberId).
-- `readiness(facts, today)` → `{ classes: ClassReadiness[], people: PersonReadiness[], school: Gap[], counts: { red, yellow } }`. `ClassReadiness`: code, `cover` (`{ by: 'leader' | 'deputy', memberId }` · `{ by: 'not_required' }` · `{ by: 'none' }`), teaConfirmedOn, teacherCount, `gaps`, `tone` (`ok | warning | danger`). `PersonReadiness`: memberId, `gaps`, `tone`. `Gap`: `kind` (the codes in AC-5 and AC-6), `tone`, `rule` (a code like `tof_6_6_1_j`, mapped to words at the edge), the subject ids (`classCode`, `authorisationId`, `memberId`) and `fix` (`{ kind: 'confirm', authorisationId }` · `{ kind: 'tea', classCode }` · `{ kind: 'card', memberId, section }` · `{ kind: 'people' }` · `{ kind: 'teachers' }`).
+- `readiness(facts, today)` → `{ classes: ClassReadiness[], people: PersonReadiness[], counts: { red, yellow } }` (a missing leader shows on each class as `no_leader`, so there is no separate school list). `ClassReadiness`: code, `cover` (`{ by: 'leader' | 'deputy', memberId }` · `{ by: 'not_required' }` · `{ by: 'none' }`), teaConfirmedOn, teacherCount, `gaps`, `tone` (`ok | warning | danger`). `PersonReadiness`: memberId, `gaps`, `tone`. `Gap`: `kind` (the codes in AC-5 and AC-6), `tone`, `rule` (a code like `tof_6_6_1_j`, mapped to words at the edge), the subject ids (`classCode`, `authorisationId`, `memberId`) and `fix` (`{ kind: 'confirm', authorisationId }` · `{ kind: 'tea', classCode }` · `{ kind: 'card', memberId, section }` · `{ kind: 'people' }` · `{ kind: 'teachers' }`).
 - Reuses `authorisationState`, `isActiveAuthorisation` (spec 0015), `healthWarning`, `firstAidMissing`, `isCurrentCompetence` (spec 0013). One `classCover(code, …)` function holds AC-4 and is unit tested per class.
 - `readinessCounts(result)` is the only count the tab and Innboks use.
 
@@ -117,7 +117,7 @@ Fixes call the existing server functions: `confirmAuthorisation` (spec 0015) and
 - Agreement (integration): `getReadiness` counts equal `readinessSummary` for a seeded school; verifies **AC-2**, **AC-10**.
 - Queries (integration): facts for 100 members load in the fixed number of queries; verifies **AC-12**.
 - Auth (integration): teacher, deputy and office get not found from both functions; a closed school loads read only; verifies **AC-1**.
-- Fix in place (e2e): the leader opens Lærere, "Klasser", sees A2 "Må fikses" with a teacher's expired MC authorisation, confirms it in the dialog on the board, the row turns "Klar"; sets the TEA date on B the same way; Innboks shows "Skolen er klar"; axe at 390px; verifies **AC-3**, **AC-5**, **AC-7**, **AC-9**, **AC-10**, **AC-13**.
+- Fix in place (e2e): the leader opens Lærere, "Klasser", sees B "Må fikses" because their own B authorisation has run out, confirms it in the dialog on the board, the row turns "Bør sjekkes"; sets the TEA date on B the same way and it turns "Klar"; Innboks shows "Skolen er klar"; axe at 390px; verifies **AC-3**, **AC-5**, **AC-7**, **AC-9**, **AC-10**, **AC-13**.
 
 ## Build plan
 

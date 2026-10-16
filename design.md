@@ -103,6 +103,11 @@ When: a few views of the same thing, where only one is needed at a time. Not for
 The chosen tab has a thick line under it and heavier text, never colour alone. The tab list always has an accessible name.
 Keyboard: Tab reaches the list, the left and right arrows move between tabs, Enter or Space chooses the tab, and the next Tab goes to the panel.
 
+### TabNav
+
+When: tabs that are separate pages, each with its own address (Lærere and Klasser), so a reload and the back button keep the tab. Links in a named `nav`; the current one has `aria-current="page"` and looks like a chosen tab. A count beside a tab (`TabCount`) is hidden from screen readers and said in the link's name instead ("Klasser, 2 må fikses").
+Keyboard: each tab is a link, reached with Tab and followed with Enter.
+
 ### InlineStatus
 
 When: the result of an action, shown next to what changed. Tones: `ok`, `info`, `warning`, `danger`. It always shows an icon and words.

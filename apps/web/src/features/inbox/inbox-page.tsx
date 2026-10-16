@@ -3,6 +3,7 @@ import {
   type InboxItem,
   inboxGroups,
 } from '@gront-lys/core/inbox'
+import type { ReadinessCounts } from '@gront-lys/core/readiness'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge, toneIcons } from '@gront-lys/ui/badge'
 import { buttonStyles } from '@gront-lys/ui/button'
@@ -15,6 +16,7 @@ import { Flag, Plus } from '@gront-lys/ui/icons'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
 import { typeLabel } from '#/features/cases/labels'
+import { ReadinessSummary } from '#/features/readiness/summary'
 import {
   actionWord,
   badgeWord,
@@ -38,10 +40,12 @@ export function InboxPage({
   schoolSlug,
   items,
   now,
+  readiness,
 }: {
   readonly schoolSlug: string
   readonly items: readonly InboxItem[]
   readonly now: Date
+  readonly readiness: ReadinessCounts | undefined
 }) {
   const report = (variant: 'primary' | 'secondary') => (
     <Link
@@ -60,6 +64,9 @@ export function InboxPage({
         lead={m.inbox_lead()}
         actions={report('secondary')}
       />
+      {readiness ? (
+        <ReadinessSummary schoolSlug={schoolSlug} counts={readiness} />
+      ) : null}
       {items.length === 0 ? (
         <EmptyState
           heading={m.inbox_empty_heading()}
