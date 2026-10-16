@@ -3,6 +3,9 @@ name: Check
 # One required check, `check`, on every pull request and every push to main and production
 # (spec 0012, AC-19). Everything runs on GitHub's runners against a Postgres 18 container set up
 # like docker-compose.yml, with the committed .env.development: no secrets and no shared database.
+# To save billed minutes, a pull request skips e2e (about two thirds of a full run): e2e runs on
+# the push to main after merge, and on a manual run. A red e2e on main then blocks the release,
+# not the merge: staging waits for this workflow, and Promote requires main's push run to pass.
 # A draft PR runs nothing, to save billed minutes: every job is skipped, so `check` reads as passed,
 # which is safe because GitHub refuses to merge a draft. Marking it ready for review runs it in full,
 # and so does every later push while it stays ready. Turning it back into a draft cancels a running
@@ -128,10 +131,10 @@ jobs:
       # Unit and integration tests; the integration setup runs db:setup on the test database.
       - run: pnpm test
 
-  # Playwright with axe against the real app (spec 0005, AC-13).
+  # Playwright with axe against the real app (spec 0005, AC-13). Not on pull requests (see top).
   e2e:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:

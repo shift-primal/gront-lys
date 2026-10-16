@@ -5,6 +5,7 @@ import {
   type ConfirmAuthorisationFields,
   confirmAuthorisationFieldsOn,
   earliestCardDay,
+  endAuthorisationFieldsOn,
   latestCardDay,
   periodEndHint,
   toAddAuthorisations,
@@ -24,8 +25,14 @@ import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useId, useState } from 'react'
 import type { z } from 'zod'
 import type { AuthorisationView, TeacherCardView } from './actions'
-import { addAuthorisations, confirmAuthorisation } from './authorisations'
 import {
+  addAuthorisations,
+  confirmAuthorisation,
+  endAuthorisation,
+  removeAuthorisation,
+} from './authorisations'
+import {
+  areaWord,
   authorisationRefusalText,
   authorisationStateWord,
   day,
@@ -33,8 +40,9 @@ import {
   shownText,
 } from './words'
 
-// "Klassegodkjenninger" (spec 0015, AC-2 to AC-4): current rows first, then "Historikk". The
-// leader adds classes and confirms each; the card's own teacher or deputy reads it. The dialogs
+// "Klassegodkjenninger" (spec 0015, AC-2 to AC-5, AC-7): current rows first, then "Historikk".
+// The leader adds classes, confirms, ends and removes them; the card's own teacher or deputy reads
+// it, checks included. The dialogs
 // stay open on a refusal, with its words beside the form, and close once the page reloads.
 
 type Answer =
@@ -44,6 +52,9 @@ type Answer =
 type Open =
   | { readonly kind: 'add' }
   | { readonly kind: 'confirm'; readonly row: AuthorisationView }
+  | { readonly kind: 'end'; readonly row: AuthorisationView }
+  | { readonly kind: 'remove'; readonly row: AuthorisationView }
+  | { readonly kind: 'checks'; readonly row: AuthorisationView }
 
 export function AuthorisationSection({
   schoolSlug,
@@ -71,7 +82,7 @@ export function AuthorisationSection({
           <AuthorisationItem
             row={row}
             editable={editable}
-            onConfirm={() => start({ kind: 'confirm', row })}
+            onOpen={(kind) => start({ kind, row })}
           />
         </li>
       ))}
@@ -116,6 +127,27 @@ export function AuthorisationSection({
           onOpenChange={close}
         />
       ) : null}
+      {editable && open?.kind === 'end' ? (
+        <EndDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          name={card.name}
+          row={open.row}
+          today={card.today}
+          onOpenChange={close}
+        />
+      ) : null}
+      {editable && open?.kind === 'remove' ? (
+        <RemoveDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          row={open.row}
+          onOpenChange={close}
+        />
+      ) : null}
+      {open?.kind === 'checks' ? (
+        <ChecksDialog key={key} row={open.row} onOpenChange={close} />
+      ) : null}
     </Card>
   )
 }
@@ -123,15 +155,17 @@ export function AuthorisationSection({
 function AuthorisationItem({
   row,
   editable,
-  onConfirm,
+  onOpen,
 }: {
   readonly row: AuthorisationView
   readonly editable: boolean
-  readonly onConfirm: () => void
+  readonly onOpen: (kind: 'confirm' | 'end' | 'remove' | 'checks') => void
 }) {
   const state = authorisationStateWord(row.state, row.endedOn)
   const { latest } = row
   const again = row.state !== 'waiting'
+  const current = row.state !== 'ended'
+  const label = { klasse: row.classLabel }
   return (
     <div className="flex flex-col gap-2 rounded-control border border-border p-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
@@ -156,25 +190,50 @@ function AuthorisationItem({
           </>
         ) : null}
       </div>
-      {editable && row.state !== 'ended' ? (
-        <div className="flex shrink-0 flex-wrap gap-2">
+      <div className="flex shrink-0 flex-wrap gap-2">
+        {editable && current ? (
           <Button
             variant="secondary"
             aria-label={
               again
-                ? m.teachers_auth_confirm_again_label({
-                    klasse: row.classLabel,
-                  })
-                : m.teachers_auth_confirm_label({ klasse: row.classLabel })
+                ? m.teachers_auth_confirm_again_label(label)
+                : m.teachers_auth_confirm_label(label)
             }
-            onClick={onConfirm}
+            onClick={() => onOpen('confirm')}
           >
             {again
               ? m.teachers_auth_confirm_again()
               : m.teachers_auth_confirm()}
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+        {row.checks.length > 0 ? (
+          <Button
+            variant="ghost"
+            aria-label={m.teachers_auth_checks_label(label)}
+            onClick={() => onOpen('checks')}
+          >
+            {m.teachers_auth_checks()}
+          </Button>
+        ) : null}
+        {editable && current ? (
+          <Button
+            variant="ghost"
+            aria-label={m.teachers_auth_end_label(label)}
+            onClick={() => onOpen('end')}
+          >
+            {m.teachers_auth_end()}
+          </Button>
+        ) : null}
+        {editable && current && row.checks.length === 0 ? (
+          <Button
+            variant="ghost"
+            aria-label={m.teachers_auth_remove_label(label)}
+            onClick={() => onOpen('remove')}
+          >
+            {m.teachers_auth_remove()}
+          </Button>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -604,6 +663,186 @@ function ConfirmDialog({
         <InlineStatus tone="danger">{failure}</InlineStatus>
         <DialogButtons busy={busy} onCancel={() => onOpenChange(false)} />
       </form>
+    </Dialog>
+  )
+}
+
+// "Avslutt" (AC-5): the end day, never after today, before the row was made or before its latest
+// check. Allowed for a class a held deputy area needs, with the warning.
+function EndDialog({
+  schoolSlug,
+  name,
+  row,
+  today,
+  onOpenChange,
+}: {
+  readonly schoolSlug: string
+  readonly name: string
+  readonly row: AuthorisationView
+  readonly today: string
+  readonly onOpenChange: (open: boolean) => void
+}) {
+  const { failure, busy, run } = useSubmit(onOpenChange)
+  const [endedOn, setEndedOn] = useState(today)
+  const [errors, setErrors] = useState<Errors>({})
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const checked = endAuthorisationFieldsOn(today, {
+      createdDay: row.createdDay,
+      latestCheckedOn: row.latest?.checkedOn,
+    }).safeParse({ endedOn })
+    setErrors(errorsOf(checked))
+    if (!checked.success) return
+    void run(() =>
+      endAuthorisation({
+        data: { slug: schoolSlug, id: row.id, version: row.version, endedOn },
+      }),
+    )
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={onOpenChange}
+      title={m.teachers_auth_end_title({ klasse: row.classLabel })}
+      description={m.teachers_auth_end_body()}
+    >
+      <form
+        method="post"
+        noValidate
+        className="flex flex-col gap-5"
+        onSubmit={submit}
+      >
+        {row.endWarnings.map((area) => (
+          <InlineStatus key={area} tone="warning">
+            {m.teachers_auth_end_warning({ name, omrade: areaWord(area) })}
+          </InlineStatus>
+        ))}
+        <Field
+          label={m.teachers_auth_field_ended_on()}
+          required
+          error={errors.endedOn}
+        >
+          <Input
+            type="date"
+            name="endedOn"
+            min={row.createdDay}
+            max={today}
+            value={endedOn}
+            onChange={(e) => setEndedOn(e.target.value)}
+          />
+        </Field>
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" variant="danger" disabled={busy}>
+            {m.teachers_auth_end()}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => onOpenChange(false)}
+          >
+            {m.teachers_cancel()}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+// "Fjern" (AC-5): only a waiting row with no check, registered by mistake.
+function RemoveDialog({
+  schoolSlug,
+  row,
+  onOpenChange,
+}: {
+  readonly schoolSlug: string
+  readonly row: AuthorisationView
+  readonly onOpenChange: (open: boolean) => void
+}) {
+  const { failure, busy, run } = useSubmit(onOpenChange)
+  return (
+    <Dialog
+      open
+      onOpenChange={onOpenChange}
+      title={m.teachers_auth_remove_title({ klasse: row.classLabel })}
+      description={m.teachers_auth_remove_body()}
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => onOpenChange(false)}
+          >
+            {m.teachers_cancel()}
+          </Button>
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={() =>
+              void run(() =>
+                removeAuthorisation({
+                  data: { slug: schoolSlug, id: row.id, version: row.version },
+                }),
+              )
+            }
+          >
+            {m.teachers_auth_remove()}
+          </Button>
+        </>
+      }
+    >
+      <InlineStatus tone="danger">{failure}</InlineStatus>
+    </Dialog>
+  )
+}
+
+// "Vis kontroller" (AC-7): every check, newest first, read only.
+function ChecksDialog({
+  row,
+  onOpenChange,
+}: {
+  readonly row: AuthorisationView
+  readonly onOpenChange: (open: boolean) => void
+}) {
+  return (
+    <Dialog
+      open
+      onOpenChange={onOpenChange}
+      title={m.teachers_auth_checks_title({ klasse: row.classLabel })}
+      footer={
+        <Button variant="secondary" onClick={() => onOpenChange(false)}>
+          {m.ui_close()}
+        </Button>
+      }
+    >
+      <ol className="flex flex-col gap-3">
+        {row.checks.map((check) => (
+          <li
+            key={check.id}
+            className="flex flex-col gap-1 rounded-control border border-border p-3 text-sm"
+          >
+            <p className="font-medium">
+              {m.teachers_auth_check_checked_on({ date: day(check.checkedOn) })}
+            </p>
+            <p>
+              {m.teachers_auth_valid_until_text({
+                date: day(check.validUntil),
+              })}
+            </p>
+            <p>
+              {m.teachers_auth_check_shown({
+                shown: shownText(check.shown, check.shownNote),
+              })}
+            </p>
+            <p className="text-text-muted">
+              {m.teachers_auth_check_confirmed({
+                name: check.confirmedBy ?? m.teachers_auth_name_removed(),
+                date: day(check.confirmedOn),
+              })}
+            </p>
+          </li>
+        ))}
+      </ol>
     </Dialog>
   )
 }
