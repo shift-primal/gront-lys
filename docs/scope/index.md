@@ -33,7 +33,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 9 | [Transactional email](access.md) | Slice 2 | done |
 | 10 | [School provisioning](access.md) | Slice 2 | done |
 | 11 | [Teacher and office accounts](access.md) | Slice 2 | done |
-| 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | in-progress |
+| 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | done |
 | 13 | [Audit log](access.md) | Slice 2 | in-progress |
 | 14 | [One login across schools](access.md) | Slice 2 | done |
 | 15 | [School information and teaching offer](people.md) | Slice 3 | done |
