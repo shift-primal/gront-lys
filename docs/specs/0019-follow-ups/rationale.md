@@ -32,3 +32,18 @@ No controller field; `for_control` routes to the leader (or the area's deputy).
 Kasper's picks (2026-10-16), with runners up: a **named controller** (runner up: the leader always controls), **affected teachers see the follow up** (runner up: listed with no access), **leaders create follow ups** (runner up: everyone), **priority is the case's severity** (runner up: its own field). Option 1 follows from them: a named controller needs a person role and a rule on who leaves the step, and "they see it" is what `affected` already means.
 
 Decided in the spec (runner up in brackets): control is optional, the owner may close directly [control always required]; subtasks as one document with ids [an entries section, which cannot be unticked]; links shown only when both ends are visible [show a "hidden case" placeholder, which leaks existence]; linking allowed on closed cases [refuse with `case_frozen`, which blocks the common "conclude, close, then create follow ups" order]; the owner default is the creator [no default].
+
+## Cross check
+
+Another model reviewed the spec against the code (2026-10-16): 12 blocking findings and 8 minor ones, all applied. The ones that changed the design:
+
+- **Into control.** "Send til kontroll" is the only way into `for_control`. This replaced a `personRequired` registry rule, which let a raw move reuse a stale controller.
+- **Removing the controller.** Send back and close remove the controller, and only `sendToControl` sets one.
+- **`step` on `CaseTarget`.** `CaseTarget` gains `step`, so `stepMovers` can live in `can` and `offeredActions`.
+- **Who sees whom.** `peopleReaders` became leader, owner and controller. "Everyone" let teachers see who else a follow up concerns.
+- **Link events.** They show only to viewers who can see the other case. Linking is a `link` action in `can`.
+- **Inbox.** `inboxLeadersSeeNew: false` keeps open follow ups out of other leaders' "vurder" items, and a `for_control` inbox reason uses the viewer's case roles.
+- **Ownership.** The creator is the default owner, so a deputy lead may own their own follow up with no class.
+- **Tiltak page.** The default for non-leaders is "Gjelder meg".
+
+Details: the cross-check notes in the project files (`specs/0019-cross-check.md`).
