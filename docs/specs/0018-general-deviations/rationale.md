@@ -52,3 +52,7 @@ Decided in the spec without a question (each with its runner up):
 - **The list is paged with keyset "Vis flere", no total** (runner up: numbered pages with a count). Counting under row level security costs a full scan per page and a count is not needed to work the list.
 - **Date, how found and vehicle stay in the description** (runner up: spine columns). Nothing filters on them yet; they move when a list needs them.
 - **The teacher picker lists teaching staff by name to every reporter** (runner up: only leaders see it). Colleague names inside one school are not sensitive, and the suggestion is useless if the reporter cannot pick.
+
+## Cross check (2026-10-16)
+
+Another model read the draft against the code and found 7 blocking and 13 minor gaps; Kasper chose to apply every recommended fix. The main ones: the list pages on case `number` instead of `created_at` (microsecond timestamps break a millisecond cursor, and the number index already exists); "Meldt av" is decided on each row's full `CaseTarget`, so `listCases` loads the page's people; every place `changeCategory` touches is named; `invalid_category` is checked in core at create and change; one save path for every document section; member status and role for the suggestion and parties are read at the edge and passed in; "not in the future" is checked on the server against the Oslo date. The full list is in the project's `specs/0018-cross-check.md`.
