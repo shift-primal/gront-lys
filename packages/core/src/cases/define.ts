@@ -43,6 +43,13 @@ export type CaseTypeDefinition<
     readonly from: NoInfer<Step>
     readonly to: NoInfer<Step>
   }[]
+  // Moves that need a saved `document` section first (spec 0018, AC-11), such as a conclusion
+  // before a deviation closes from handling. A redacted snapshot still counts as saved.
+  readonly sectionRequired: readonly {
+    readonly from: NoInfer<Step>
+    readonly to: NoInfer<Step>
+    readonly section: NoInfer<Section>
+  }[]
   // The category keys a case of this type may carry (spec 0018, AC-1), possibly none. They
   // generate the `case_file_type_category` CHECK and the UI's words.
   readonly categories: readonly string[]

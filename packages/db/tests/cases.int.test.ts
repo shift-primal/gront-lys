@@ -369,7 +369,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     const closed = await act((s) =>
       changeStep(
         s,
-        { to: 'closed', expectedVersion: s.case.version },
+        { to: 'closed', expectedVersion: s.case.version, reason: 'Dobbel' },
         ctx(leader),
       ),
     )
@@ -415,7 +415,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     )
     expect(rows).toEqual([
       { kind: 'created', reason: null },
-      { kind: 'closed', reason: null },
+      { kind: 'closed', reason: 'Dobbel' },
       { kind: 'reopened', reason: 'Ny info' },
       { kind: 'cancelled', reason: 'Duplikat' },
     ])
@@ -651,7 +651,11 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       value: { value: { replayed: false } },
     })
     await update(leaderUser, id, (s, c) =>
-      changeStep(s, { to: 'closed', expectedVersion: s.case.version }, c),
+      changeStep(
+        s,
+        { to: 'closed', expectedVersion: s.case.version, reason: 'Dobbel' },
+        c,
+      ),
     )
     expect(await note(id)).toMatchObject({
       value: { value: { replayed: true } },
@@ -794,7 +798,11 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
         act: (s) =>
           changeStep(
             s,
-            { to: 'closed', expectedVersion: s.case.version },
+            {
+              to: 'closed',
+              expectedVersion: s.case.version,
+              reason: 'Dobbel',
+            },
             ctx(scope.memberId),
           ),
       })
@@ -862,6 +870,20 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     await update(leaderUser, caseId, (s, c) =>
       addNote(s, { id: noteId, text: 'Helseopplysning' }, c),
     )
+    // Closed from handling with its conclusion, so the closed event carries no reason.
+    await update(leaderUser, caseId, (s, c) =>
+      changeStep(s, { to: 'handling', expectedVersion: s.case.version }, c),
+    )
+    await update(leaderUser, caseId, (s, c) =>
+      saveSection(
+        s,
+        {
+          key: 'conclusion',
+          content: { text: 'Ferdig', outcome: 'confirmed' },
+        },
+        c,
+      ),
+    )
     await update(leaderUser, caseId, (s, c) =>
       changeStep(s, { to: 'closed', expectedVersion: s.case.version }, c),
     )
@@ -897,7 +919,13 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     expect(await redactAs(leaderUser, noteId)).toMatchObject({
       value: { ok: false, error: 'already_redacted' },
     })
-    expect(await kinds(caseId)).toEqual(['created', 'note_added', 'closed'])
+    expect(await kinds(caseId)).toEqual([
+      'created',
+      'note_added',
+      'step_changed',
+      'section_saved',
+      'closed',
+    ])
 
     const [closed] = (
       await dbs.owner.query<{ id: string }>(
@@ -1037,7 +1065,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     const lost = await update(
       leaderUser,
       caseId,
-      (s, c) => changeStep(s, { to: 'closed', expectedVersion: 1 }, c),
+      (s, c) => changeFields(s, { expectedVersion: 1, severity: 'high' }, c),
       { seenEventId: seen },
     )
 
@@ -1074,7 +1102,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       update(
         leaderUser,
         caseId,
-        (s, c) => changeStep(s, { to: 'closed', expectedVersion: 1 }, c),
+        (s, c) => changeFields(s, { expectedVersion: 1, severity: 'high' }, c),
         { seenEventId },
       )
 
@@ -1176,7 +1204,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
     await update(leaderUser, caseId, (s) =>
       changeStep(
         s,
-        { to: 'closed', expectedVersion: s.case.version },
+        { to: 'closed', expectedVersion: s.case.version, reason: 'Dobbel' },
         { now, actor: { kind: 'member', memberId: leader } },
       ),
     )

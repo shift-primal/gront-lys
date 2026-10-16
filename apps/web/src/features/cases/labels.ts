@@ -117,6 +117,28 @@ export function stepLabel(type: string, step: string): string {
   return stepLabels[`${type}.${step}`]?.() ?? m.case_event_other()
 }
 
+// What the move dialog says while a `sectionRequired` section is missing (spec 0018, AC-11): the
+// line in place of the move button, and the link to the section.
+export const sectionRequiredLabels: Readonly<
+  Record<string, { readonly line: () => string; readonly link: () => string }>
+> = {
+  'deviation.conclusion': {
+    line: () => m.case_move_needs_deviation_conclusion(),
+    link: () => m.case_move_needs_deviation_conclusion_link(),
+  },
+}
+
+export function sectionRequiredText(
+  type: string,
+  section: string,
+): { readonly line: string; readonly link: string } {
+  const words = sectionRequiredLabels[`${type}.${section}`]
+  return {
+    line: words?.line() ?? m.case_error_section_required(),
+    link: words?.link() ?? sectionLabel(type, section),
+  }
+}
+
 export function sectionLabel(type: string, key: string): string {
   return sectionLabels[`${type}.${key}`]?.() ?? m.case_event_other()
 }

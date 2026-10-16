@@ -135,6 +135,10 @@ describe('the demo data (spec 0017)', () => {
       ),
     ).toBe(true)
     expect(nord.some((c) => c.finalStep === 'closed')).toBe(true)
+    // A close from handling needs a saved conclusion (spec 0018, AC-11).
+    for (const c of demoCases.filter((d) => d.finalStep === 'closed')) {
+      expect(c.conclusion, c.key).toBeDefined()
+    }
     expect(
       nord.some((c) => c.dueDays === undefined && c.finalStep === 'reported'),
     ).toBe(true)

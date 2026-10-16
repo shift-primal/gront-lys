@@ -11,6 +11,7 @@ import {
   dueNeedsReason,
   factEntryForm,
   moveCaseForm,
+  moveCaseFormFor,
   partiesContent,
   partiesForm,
   reportDeviationForm,
@@ -87,6 +88,23 @@ describe('moveCaseForm and caseFieldsForm (AC-10, AC-12)', () => {
     expect(moveCaseForm.safeParse({ note: 'x'.repeat(4001) }).success).toBe(
       false,
     )
+  })
+
+  it('requires the reason only on a move that needs one, and keeps the note optional (spec 0018, AC-11)', () => {
+    const withReason = moveCaseFormFor(true)
+    expect(withReason.safeParse({ note: '', reason: '   ' }).success).toBe(
+      false,
+    )
+    expect(withReason.parse({ note: '', reason: ' Meldt to ganger ' })).toEqual(
+      { note: undefined, reason: 'Meldt to ganger' },
+    )
+    expect(withReason.safeParse({ reason: 'x'.repeat(1001) }).success).toBe(
+      false,
+    )
+    expect(moveCaseFormFor(false).parse({ note: '', reason: '' })).toEqual({
+      note: undefined,
+      reason: undefined,
+    })
   })
 
   it('reads an empty due date as cleared', () => {

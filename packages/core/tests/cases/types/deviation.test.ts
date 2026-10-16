@@ -118,6 +118,17 @@ describe('the deviation sections of spec 0018 (AC-7 to AC-10)', () => {
   })
 })
 
+describe('the deviation closing rules (AC-11)', () => {
+  it('needs a conclusion to close from handling and a reason to close from reported', () => {
+    expect(deviation.sectionRequired).toEqual([
+      { from: 'handling', to: 'closed', section: 'conclusion' },
+    ])
+    expect(deviation.reasonRequired).toEqual([
+      { from: 'reported', to: 'closed' },
+    ])
+  })
+})
+
 describe('suggestsHigherSeverity (AC-9)', () => {
   it('hints when immediate action meets no severity or one below high', () => {
     const urgent = { immediateAction: true }

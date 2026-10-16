@@ -1,8 +1,8 @@
-import { caseTypeOf, type Severity, severities } from '@gront-lys/core/cases'
+import { type Severity, severities } from '@gront-lys/core/cases'
 import type { CaseBadge } from '@gront-lys/core/inbox'
 import { m } from '@gront-lys/i18n/messages'
 import { badgeWord } from '#/features/inbox/words'
-import type { CasePageData, TimelineLine } from './actions'
+import type { CaseMove, CasePageData, TimelineLine } from './actions'
 import {
   categoryLabel,
   dayText,
@@ -125,29 +125,27 @@ export function nextStepLine(page: CasePageData): string {
     case 'in_progress':
       return m.case_next_handling()
     case 'new':
-      return page.offered.steps.length > 0
+      return page.offered.moves.length > 0
         ? m.case_next_waiting()
         : m.case_next_reporter()
   }
 }
 
 // "Start behandling" into handling, "Lukk uten behandling" from a new case, "Lukk saken" after.
-export function moveLabel(page: CasePageData, to: string): string {
-  const stage = caseTypeOf(page.type).steps[to]?.stage
-  if (stage === 'closed') {
+// The move carries its stage, so this reads no registry (spec 0018, AC-11).
+export function moveLabel(page: CasePageData, move: CaseMove): string {
+  if (move.stage === 'closed') {
     return page.stage === 'new'
       ? m.case_move_close_unhandled()
       : m.case_move_close()
   }
-  return stage === 'in_progress'
+  return move.stage === 'in_progress'
     ? m.case_move_start()
-    : stepLabel(page.type, to)
+    : stepLabel(page.type, move.to)
 }
 
-export function movesTo(page: CasePageData, to: string): 'closed' | 'other' {
-  return caseTypeOf(page.type).steps[to]?.stage === 'closed'
-    ? 'closed'
-    : 'other'
+export function movesTo(move: CaseMove): 'closed' | 'other' {
+  return move.stage === 'closed' ? 'closed' : 'other'
 }
 
 // The words for a refused case write; anything unexpected reads as "try again".
@@ -161,6 +159,8 @@ export function caseErrorText(error: string): string {
       return m.case_error_owner_not_active()
     case 'reason_required':
       return m.case_error_reason_required()
+    case 'section_required':
+      return m.case_error_section_required()
     case 'case_frozen':
     case 'invalid_transition':
       return m.case_error_moved_on()

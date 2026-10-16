@@ -17,6 +17,8 @@ import {
   partyRoleLabels,
   personRoleLabel,
   sectionLabels,
+  sectionRequiredLabels,
+  sectionRequiredText,
   sectionSavedLabels,
   stepLabels,
   typeLabels,
@@ -37,7 +39,24 @@ describe('case labels', () => {
       for (const category of def.categories) {
         expect(categoryLabels[`${def.key}.${category}`], category).toBeDefined()
       }
+      for (const rule of def.sectionRequired) {
+        expect(
+          sectionRequiredLabels[`${def.key}.${rule.section}`],
+          rule.section,
+        ).toBeDefined()
+      }
     }
+  })
+
+  it('says what a close from handling needs, and links to it (spec 0018, AC-11)', () => {
+    expect(sectionRequiredText('deviation', 'conclusion')).toEqual({
+      line: 'Skriv konklusjonen før du lukker saken.',
+      link: 'Gå til konklusjonen',
+    })
+    expect(sectionRequiredText('deviation', 'assessment')).toEqual({
+      line: 'Noe må skrives i saken før den kan gå videre. Last siden på nytt for å se hva.',
+      link: 'Vurdering',
+    })
   })
 
   it('names every way a deviation is found, and a missing category (spec 0018)', () => {

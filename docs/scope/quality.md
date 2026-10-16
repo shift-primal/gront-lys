@@ -13,7 +13,7 @@ The general deviation case type thickened from the Slice 1 thread (F-050, F-051,
 - [ ] Build it: `/develop general deviations`
   - [x] Category on every case, report form and description (AC-1 to AC-4, AC-6, AC-12)
   - [x] Affected teacher, sharing and the four new sections (AC-5, AC-7 to AC-10, AC-15)
-  - [ ] Conclusion before closing (AC-11)
+  - [x] Conclusion before closing (AC-11)
   - [ ] Deviation list with filters (AC-13, AC-14, AC-16)
 - [ ] Verify it: `/check verify general deviations`
 - [ ] Test it: `/test general deviations`
