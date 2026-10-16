@@ -68,15 +68,18 @@ export function TableHeaderCell({ className, ...props }: ComponentProps<'th'>) {
 }
 
 // `label` is the column name shown beside the value on a phone. `header` makes the cell the row's header.
+// `wideOnly` leaves the cell out of the phone card, for a column the card can do without.
 export function TableCell({
   label,
   header = false,
+  wideOnly = false,
   className,
   children,
   ...props
 }: Omit<ComponentProps<'td'>, 'scope'> & {
   readonly label: string
   readonly header?: boolean
+  readonly wideOnly?: boolean
 }) {
   const Cell = header ? 'th' : 'td'
   return (
@@ -85,6 +88,7 @@ export function TableCell({
       className={cn(
         'flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-left font-normal md:table-cell md:px-3 md:py-2',
         header && 'font-semibold',
+        wideOnly && 'hidden',
         className,
       )}
       {...props}

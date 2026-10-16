@@ -1,5 +1,8 @@
 import {
   caseFieldsChange,
+  caseListCursor,
+  caseListFiltersFor,
+  deviation,
   moveCaseForm,
   reportDeviationForm,
 } from '@gront-lys/core/cases'
@@ -20,6 +23,7 @@ import {
   changeCasePersonAction,
   shareCaseEntryAction,
 } from './entry-actions'
+import { listDeviationsAction } from './list-actions'
 
 // The case server functions of spec 0007. The bodies live in `actions.ts`.
 
@@ -145,3 +149,15 @@ export const changeCasePerson = createServerFn({ method: 'POST' })
     ),
   )
   .handler(schoolHandler('case.update', changeCasePersonAction))
+
+// The deviation list (spec 0018, AC-13, AC-14). Every filter falls back to its default on a
+// value it does not know, and a malformed `after` is page one, so this never fails validation.
+export const listDeviations = createServerFn({ method: 'GET' })
+  .validator(
+    schoolInput(
+      caseListFiltersFor(deviation.categories).extend({
+        after: caseListCursor,
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.list', listDeviationsAction))
