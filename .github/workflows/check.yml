@@ -163,6 +163,7 @@ jobs:
   # Both Dockerfiles build with no build arguments or secrets, and the images start (spec 0012,
   # AC-8, AC-19): db-setup from the web image's bin, then web until /api/health answers and the
   # worker until it is ready. Development's values come in from outside, as Railway's would.
+  # Last, the backup image's round trip (AC-27).
   images:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -216,6 +217,11 @@ jobs:
             sleep 1
           done
           docker logs worker; exit 1
+      # The backup image dumps, encrypts and uploads to a stand in bucket, and the dump restores
+      # whole into a fresh database (AC-27).
+      - run: docker build -f ops/backup/Dockerfile -t backup .
+      - name: Back up and restore through the backup image
+        run: bash ops/backup/smoke.sh
 
   # The one check branch protection requires. It passes when every job passed or was skipped
   # (a docs only change, a draft's e2e) and fails when any failed or was cancelled.
