@@ -1,7 +1,7 @@
 # 0020. Meetings: a meeting case type with participants, agenda, decisions that spawn follow ups, minutes with read receipts per version, and a private leader note
 
 **Date**: 2026-10-16
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 
