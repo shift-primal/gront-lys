@@ -83,11 +83,21 @@ spec [0014](../specs/0014-two-factor-step-up-account/index.md) · code in `apps/
 - [ ] Review it (fresh model): `/check review two factor, step up, and account settings`
 - [ ] Document it: `/document two factor, step up, and account settings`
 
-### 13. Audit log · needs a decision · GA
+### 13. Audit log · in-progress · GA
 A school wide, append only log of who did what and when (F-067), kept five years, searchable and filterable. Events start recording from Slice 1; this feature adds the viewer and the retention rules.
 **Done when:** sign ins, role changes, case changes, reports, and exports are all logged with actor and role; the faglig leder can search and filter the log; entries cannot be changed; the log shows the next deletion date.
 **Carried in from #7 (spec 0006):** the viewer shows `account_event`, and "opened the school" joins the school log (spec 0002).
-- [ ] Design it (spec): `/architect audit log`
+spec [0016](../specs/0016-audit-log/index.md) · build after #12 (one migration in flight at a time) · code in `apps/web/src/features/audit/`, `apps/web/src/features/access/school-fn.ts`, `apps/web/src/features/account/`, `packages/core/src/audit/`, `packages/db/src/audit.ts`, `apps/worker/src/tasks/auth-cleanup.ts`
+- [x] Design it (spec): `/architect audit log`
+- [ ] Build it: `/develop audit log`
+  - [ ] Thin thread and every source: the migration, `school_opened`, the leader only "Logg" page over all five logs with words for every kind (AC-1, AC-2, AC-3, AC-5, AC-7, AC-8, AC-12, AC-13)
+  - [ ] Retention: `prune_audit_log()` in the nightly cleanup and the next deletion date (AC-9, AC-10)
+  - [ ] Filters, sensitive reads and own account events on `/konto` (AC-4, AC-6, AC-11)
+  - [ ] Prove it: Playwright and axe over the log and `/konto` (AC-1, AC-4, AC-11, AC-14)
+- [ ] Verify it: `/check verify audit log`
+- [ ] Test it: `/test audit log`
+- [ ] Review it (fresh model): `/check review audit log`
+- [ ] Document it: `/document audit log`
 
 ### 14. One login across schools
 A person with memberships in several schools switches between them from the account menu (F-080). The data model spec already decides the separation; this is the switcher and the rules around it.
