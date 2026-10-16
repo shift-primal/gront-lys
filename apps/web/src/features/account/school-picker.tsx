@@ -29,6 +29,11 @@ const accessBadge: Record<
   read_only: { tone: 'info', label: m.landing_access_read_only },
 }
 
+// The plain words for a school's access, also used by the switcher in the account menu.
+export function accessLabel(access: PickerSchool['access']): string {
+  return accessBadge[access].label()
+}
+
 // /velg-skole: each school's name, the person's role there, and the paused or read only marker,
 // linking to /s/<slug> (spec 0006, AC-16).
 export function SchoolPicker({

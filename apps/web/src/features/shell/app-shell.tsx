@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { roleLabel } from '#/features/account/labels'
 import { AccountMenu } from './account-menu'
 import { LogoMark } from './logo-mark'
 import { navTitle } from './nav'
@@ -47,6 +48,9 @@ export function useInAppShell(): boolean {
   return useContext(InAppShell)
 }
 
+// The top bar always names the open school (scope #14): from 1024px with the role beside it, below
+// that under the page title. The school switcher sits in the account menu.
+//
 // From 1024px a left sidebar holds the brand and the navigation, and can collapse to icons. Below it a bottom tab
 // bar holds the first nav items and Meny, which opens the whole menu as a bottom sheet. The top bar is the one
 // `header`; one `main`; one `nav` named Hovedmeny in view at a time (spec 0005, AC-4).
@@ -108,14 +112,7 @@ export function AppShell({
           >
             <LogoMark />
             {collapsed ? null : (
-              <span className="flex min-w-0 flex-col">
-                <span className="font-bold">{m.app_name()}</span>
-                {school ? (
-                  <span className="truncate text-sm text-text-muted">
-                    {school.displayName}
-                  </span>
-                ) : null}
-              </span>
+              <span className="font-bold">{m.app_name()}</span>
             )}
           </div>
           <div className="flex-1 overflow-y-auto p-3">
@@ -134,13 +131,30 @@ export function AppShell({
           <header className="sticky top-0 z-20 flex min-h-topbar items-center gap-3 border-b border-border bg-surface px-gutter">
             <span className="flex min-w-0 items-center gap-2 lg:hidden">
               <LogoMark />
-              <span className="truncate text-topbar font-bold">
-                {navTitle(pathname, school?.slug)}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-topbar font-bold">
+                  {navTitle(pathname, school?.slug)}
+                </span>
+                {school ? (
+                  <span className="truncate text-sm text-text-muted">
+                    {school.displayName}
+                  </span>
+                ) : null}
               </span>
             </span>
+            {school ? (
+              <span className="hidden min-w-0 items-baseline gap-2 lg:flex">
+                <span className="truncate font-semibold">
+                  {school.displayName}
+                </span>
+                <span className="shrink-0 text-sm text-text-muted">
+                  {roleLabel(school.role)}
+                </span>
+              </span>
+            ) : null}
             <div className="ml-auto flex items-center gap-1">
               <ThemeMenu />
-              {school ? <AccountMenu /> : null}
+              {school ? <AccountMenu schoolSlug={school.slug} /> : null}
             </div>
           </header>
           <main
