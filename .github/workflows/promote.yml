@@ -1,8 +1,9 @@
 name: Promote
 
 # Releases to production (spec 0012, AC-14): moves the `production` branch forward to a commit on
-# `main` whose required workflows passed, then you press Deploy in Railway's `production`
-# environment. Run it by hand from the Actions tab, from `main`. No secrets: only this run's token.
+# `main` whose required workflows passed, and Railway's `production` environment, which follows
+# that branch, deploys it. Run it by hand from the Actions tab, from `main`. No secrets: only this
+# run's token.
 on:
   workflow_dispatch:
     inputs:
@@ -78,5 +79,5 @@ jobs:
             echo
             git log --format='- %h %s' "$current..$sha"
             echo
-            echo "Next: press **Deploy** in Railway's \`production\` environment, then watch the pre deploy log."
+            echo "Railway's \`production\` environment deploys it now; watch web's pre deploy log there."
           } >> "$GITHUB_STEP_SUMMARY"
