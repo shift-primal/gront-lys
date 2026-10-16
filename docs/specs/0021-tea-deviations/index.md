@@ -1,7 +1,7 @@
 # 0021. TEA deviations: a step by step case type for training registered wrong in TSK, with the four day deadline as a chip, a numeric student reference, and the faglig leder verifying and closing
 
 **Date**: 2026-10-16
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 
