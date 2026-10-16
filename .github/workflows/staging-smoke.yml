@@ -67,13 +67,21 @@ jobs:
       - name: Wait until staging serves this commit
         run: |
           for _ in $(seq 1 60); do
-            served="$(curl -sf -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+            code="$(curl -s -o health.json -w '%{http_code}' \
+              -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
               -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
-              "$SMOKE_URL/api/health" | jq -r '.commit // empty' || true)"
+              "$SMOKE_URL/api/health" || true)"
+            served="$(jq -r '.commit // empty' health.json 2>/dev/null || true)"
             [ "$served" = "$SMOKE_COMMIT" ] && exit 0
             sleep 5
           done
-          echo "Staging serves '${served:-nothing}', not $SMOKE_COMMIT"; exit 1
+          if [ -n "$served" ]; then
+            echo "::error::$SMOKE_URL serves $served, not $SMOKE_COMMIT"
+          else
+            # 000 is no answer at all; a 302 or 403 is usually Cloudflare Access refusing the token.
+            echo "::error::No health answer from $SMOKE_URL/api/health (HTTP ${code:-000}); is APP_URL in .env.staging staging's address?"
+          fi
+          exit 1
       - run: pnpm --filter web e2e:staging
       - uses: actions/upload-artifact@v7
         if: failure()
