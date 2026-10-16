@@ -88,6 +88,7 @@ const refusals: Readonly<Record<string, () => string>> = {
   end_before_start: m.teachers_error_end_before_start,
   invalid_date: m.teachers_error_invalid_date,
   in_future: m.teachers_error_in_future,
+  not_eligible: m.teachers_deputy_error_not_eligible,
 }
 
 // A refusal the server answered, as words; anything unknown gets the plain retry line.

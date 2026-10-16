@@ -35,6 +35,7 @@ import {
 import { queueEmail } from './jobs.ts'
 import { lockLeaderContext, memberColumns } from './member.ts'
 import {
+  classAuthorisation,
   deputyAreaAssignment,
   emailDelivery,
   member,
@@ -625,8 +626,9 @@ async function changeMember(
 }
 
 // "Deaktiver" (AC-9): an `active` or `no_login` member stops reaching this school at once. A
-// `no_login` member's invite row goes too, so the old invite email is not kept.
-export function deactivateMember(
+// `no_login` member's invite row goes too, so the old invite email is not kept. Refused while the
+// member holds a current deputy area, so a holder is always active (spec 0015, AC-11).
+export async function deactivateMember(
   tx: Tx,
   input: {
     readonly schoolId: string
@@ -634,19 +636,40 @@ export function deactivateMember(
     readonly memberId: string
     readonly now: Date
   },
-): Promise<Result<void, MemberTargetError>> {
-  return changeMember(tx, { ...input, action: 'deactivate' }, (target) => ({
-    change: { kind: 'deactivate' },
-    kind: 'member_deactivated',
-    after:
-      target.status === 'no_login'
-        ? async (sp) => {
-            await sp
-              .delete(memberInvite)
-              .where(eq(memberInvite.memberId, target.id))
-          }
-        : undefined,
-  }))
+): Promise<Result<void, MemberTargetError | 'deputy_areas_open'>> {
+  const locked = await lockTarget(tx, { ...input, action: 'deactivate' })
+  if (!locked.ok) return locked
+  if (await holdsArea(tx, input.memberId)) return err('deputy_areas_open')
+  return changeMember(
+    tx,
+    { ...input, action: 'deactivate' },
+    (target) => ({
+      change: { kind: 'deactivate' },
+      kind: 'member_deactivated',
+      after:
+        target.status === 'no_login'
+          ? async (sp) => {
+              await sp
+                .delete(memberInvite)
+                .where(eq(memberInvite.memberId, target.id))
+            }
+          : undefined,
+    }),
+    locked.value,
+  )
+}
+
+async function holdsArea(tx: Tx, memberId: string): Promise<boolean> {
+  const [open] = await tx
+    .select({ n: count() })
+    .from(deputyAreaAssignment)
+    .where(
+      and(
+        eq(deputyAreaAssignment.memberId, memberId),
+        isNull(deputyAreaAssignment.endedOn),
+      ),
+    )
+  return (open?.n ?? 0) > 0
 }
 
 // "Aktiver igjen" (AC-10): a deactivated member with an account comes back as `active`.
@@ -669,6 +692,7 @@ export type ChangeRoleError =
   | MemberTargetError
   | 'deputy_areas_open'
   | 'teacher_card_open'
+  | 'authorisations_open'
 
 // "Endre rolle" (AC-11) between teacher, deputy and office, refused while the member still holds
 // a deputy area, and to office while their teacher card is not `left` (spec 0013, AC-14). Both
@@ -685,18 +709,9 @@ export async function changeMemberRole(
 ): Promise<Result<void, ChangeRoleError>> {
   const locked = await lockTarget(tx, { ...input, action: 'changeRole' })
   if (!locked.ok) return locked
-  const [open] = await tx
-    .select({ n: count() })
-    .from(deputyAreaAssignment)
-    .where(
-      and(
-        eq(deputyAreaAssignment.memberId, input.memberId),
-        isNull(deputyAreaAssignment.endedOn),
-      ),
-    )
   // The role it already has: nothing to change, so nothing to refuse or record.
   if (locked.value.target.role === input.to) return ok()
-  if ((open?.n ?? 0) > 0) return err('deputy_areas_open')
+  if (await holdsArea(tx, input.memberId)) return err('deputy_areas_open')
   if (input.to === 'office') {
     const [card] = await tx
       .select({ n: count() })
@@ -715,6 +730,17 @@ export async function changeMemberRole(
       .from(teacherHealth)
       .where(eq(teacherHealth.memberId, input.memberId))
     if ((health?.n ?? 0) > 0) return err('teacher_card_open')
+    // An office member holds no class authorisation (spec 0015), expired ones included.
+    const [held] = await tx
+      .select({ n: count() })
+      .from(classAuthorisation)
+      .where(
+        and(
+          eq(classAuthorisation.memberId, input.memberId),
+          isNull(classAuthorisation.endedOn),
+        ),
+      )
+    if ((held?.n ?? 0) > 0) return err('authorisations_open')
   }
   return changeMember(
     tx,

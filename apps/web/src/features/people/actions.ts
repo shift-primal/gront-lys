@@ -1,12 +1,13 @@
 import { err, ok } from '@gront-lys/core/result'
 import {
+  type AssignableRole,
   type InviteMemberForm,
   inviteExpiresAt,
+  type MemberRole,
   memberActions,
   type PersonAction,
   type PersonState,
   personState,
-  type SchoolRole,
 } from '@gront-lys/core/tenancy'
 import {
   changeMemberRole,
@@ -37,7 +38,7 @@ type Ctx<D> = SchoolHandlerContext<D>
 export type Person = {
   readonly id: string
   readonly name: string
-  readonly role: InviteMemberForm['role'] | 'faglig_leder'
+  readonly role: MemberRole
   readonly state: PersonState
   // The quiet "To-trinns på" tag (spec 0014, AC-11).
   readonly twoFactorEnabled: boolean
@@ -178,7 +179,7 @@ export async function reactivateMemberAction(
 
 // "Endre rolle" (AC-11), refused while the person still holds a deputy area.
 export async function changeMemberRoleAction(
-  { tx, scope, data }: Ctx<{ memberId: string; to: SchoolRole }>,
+  { tx, scope, data }: Ctx<{ memberId: string; to: AssignableRole }>,
   now = new Date(),
 ) {
   return changeMemberRole(tx, {

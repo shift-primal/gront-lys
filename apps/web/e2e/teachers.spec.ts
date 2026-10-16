@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import {
+  appCode,
   expect,
   freshIp,
   open,
@@ -263,6 +264,94 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
   await expect(remove).toBeHidden()
   await expect(page.getByText('Venter på kontroll')).toHaveCount(0)
   await noAxeViolations(page)
+  await context.close()
+})
+
+// Spec 0015, deputy areas (AC-8 to AC-11): with T offered, a teacher with a checked T approval
+// gets "Tildel" for Traktor only; assigning asks for step up and makes them a deputy, and ending
+// the area makes them a teacher again.
+test('a faglig leder assigns and ends a deputy area with step up', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const school = await data.school()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  await data.offerClass(school.id, 'T')
+  const teacher = await data.account()
+  const memberId = await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Tora',
+    familyName: 'Traktor',
+  })
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/laerere/${memberId}`)
+  await expect(
+    page.getByRole('heading', { name: 'Faglig medansvarlig', level: 2 }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Tildel Traktor (T)' }),
+  ).toBeDisabled()
+  await expect(page.getByText('Mangler gyldig godkjenning i T')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Legg til klasser' }).click()
+  const add = page.getByRole('dialog', { name: 'Legg til klasser' })
+  await add.getByLabel('Klasse T', { exact: true }).check()
+  await add.getByLabel('Sett hos Statens vegvesen (TSK)').check()
+  await add
+    .getByLabel(/^Gyldig til, Klasse T/)
+    .fill(`${new Date().getUTCFullYear() + 3}-12-31`)
+  await add
+    .getByLabel(
+      'Jeg har kontrollert at godkjenningen gjelder for klassen og godkjenningsperioden',
+    )
+    .check()
+  await add.getByRole('button', { name: 'Lagre' }).click()
+  await expect(add).toBeHidden()
+
+  await page.getByRole('button', { name: 'Tildel Traktor (T)' }).click()
+  const assign = page.getByRole('dialog', { name: 'Tildel Traktor (T)' })
+  await assign.getByRole('button', { name: 'Tildel' }).click()
+  await expect(
+    assign.getByText('Du må bekrefte undervisningspraksis'),
+  ).toBeVisible()
+  await assign
+    .getByLabel('Tora Traktor har minst 3 års undervisningspraksis i T')
+    .check()
+  await noAxeViolations(page)
+  await data.confirmSessions(leader.userId, 11)
+  await assign.getByRole('button', { name: 'Tildel' }).click()
+  const stepUp = page.getByRole('dialog', { name: 'Bekreft at det er deg' })
+  await stepUp
+    .getByLabel('Kode fra appen eller gjenopprettingskode')
+    .fill(appCode(leader) ?? '')
+  await stepUp.getByRole('button', { name: 'Bekreft' }).click()
+  await expect(assign).toBeHidden()
+  await expect(page.getByText(/^Har området siden /)).toBeVisible()
+  await noAxeViolations(page)
+
+  await page.getByRole('button', { name: 'Avslutt Traktor (T)' }).click()
+  const end = page.getByRole('dialog', {
+    name: 'Avslutte Traktor (T) for Tora Traktor?',
+  })
+  await end.getByRole('button', { name: 'Avslutt' }).click()
+  await expect(end).toBeHidden()
+  await expect(
+    page.getByRole('heading', { name: 'Tidligere', level: 3 }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Tildel Traktor (T)' }),
+  ).toBeEnabled()
   await context.close()
 })
 
