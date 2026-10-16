@@ -2,12 +2,16 @@ import { osloDay } from '@gront-lys/core/oslo'
 import type {
   AddAuthorisationsForm,
   ConfirmAuthorisationForm,
+  EndAuthorisationForm,
+  RemoveAuthorisationForm,
 } from '@gront-lys/core/people'
 import { err } from '@gront-lys/core/result'
 import {
   addAuthorisations,
   authorisationMemberId,
   confirmAuthorisation,
+  endAuthorisation,
+  removeAuthorisation,
 } from '@gront-lys/db'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
 
@@ -61,5 +65,34 @@ export async function confirmAuthorisationAction(
     shownNote: data.shownNote,
     checkedOn: data.checkedOn,
     validUntil: data.validUntil,
+  })
+}
+
+// "Avslutt" (AC-5): the row moves to "Historikk".
+export async function endAuthorisationAction(
+  { tx, scope, data }: Ctx<EndAuthorisationForm>,
+  now = new Date(),
+) {
+  const memberId = await authorisationMemberId(tx, data.id)
+  if (!memberId) return err('stale')
+  return endAuthorisation(tx, {
+    ...writer(scope, memberId, now),
+    id: data.id,
+    version: data.version,
+    endedOn: data.endedOn,
+  })
+}
+
+// "Fjern" (AC-5): only a waiting row with no check, registered by mistake.
+export async function removeAuthorisationAction(
+  { tx, scope, data }: Ctx<RemoveAuthorisationForm>,
+  now = new Date(),
+) {
+  const memberId = await authorisationMemberId(tx, data.id)
+  if (!memberId) return err('stale')
+  return removeAuthorisation(tx, {
+    ...writer(scope, memberId, now),
+    id: data.id,
+    version: data.version,
   })
 }

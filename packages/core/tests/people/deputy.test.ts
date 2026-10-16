@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   areaClasses,
+  areasNeedingClass,
   deputyEligibility,
   leaderCoversArea,
   roleAfterAreas,
@@ -91,5 +92,17 @@ describe('roleAfterAreas (AC-10, AC-11)', () => {
     expect(roleAfterAreas('teacher', 0)).toBe('unchanged')
     expect(roleAfterAreas('faglig_leder', 1)).toBe('unchanged')
     expect(roleAfterAreas('office', 0)).toBe('unchanged')
+  })
+})
+
+describe('areasNeedingClass (AC-5)', () => {
+  it('names the held areas whose offered classes include the class', () => {
+    const held = [
+      { area: 'mc', offeredClasses: ['A2', 'A'] },
+      { area: 'tractor', offeredClasses: [] },
+    ] as const
+    expect(areasNeedingClass('A2', held)).toEqual(['mc'])
+    expect(areasNeedingClass('A1', held)).toEqual([])
+    expect(areasNeedingClass('T', held)).toEqual([])
   })
 })

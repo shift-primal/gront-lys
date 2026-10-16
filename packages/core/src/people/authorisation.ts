@@ -174,6 +174,17 @@ export const addAuthorisationsForm = z
     })
   })
 
+// "Avslutt" and "Fjern" (AC-5).
+export const endAuthorisationForm = z.object({
+  id,
+  version,
+  endedOn: cardDaySchema,
+})
+export const removeAuthorisationForm = z.object({ id, version })
+
+export type EndAuthorisationForm = z.infer<typeof endAuthorisationForm>
+export type RemoveAuthorisationForm = z.infer<typeof removeAuthorisationForm>
+
 export type ConfirmAuthorisationForm = z.infer<typeof confirmAuthorisationForm>
 export type AddAuthorisationsForm = z.infer<typeof addAuthorisationsForm>
 
@@ -288,6 +299,28 @@ export function addAuthorisationsFieldsOn(today: string) {
 export type AddAuthorisationsFields = z.input<
   ReturnType<typeof addAuthorisationsFieldsOn>
 >
+
+// "Avslutt" (AC-5): the end day, checked in the browser against the server's today, the day
+// the row was made and its latest check.
+export function endAuthorisationFieldsOn(
+  today: string,
+  row: {
+    readonly createdDay: string
+    readonly latestCheckedOn: string | undefined
+  },
+) {
+  return z.object({ endedOn: z.string() }).superRefine((value, ctx) => {
+    const issue = (message: string) =>
+      ctx.addIssue({ code: 'custom', message, path: ['endedOn'] })
+    const parsed = cardDaySchema.safeParse(value.endedOn)
+    if (!parsed.success) {
+      issue(value.endedOn ? 'invalid_date' : 'required')
+      return
+    }
+    const allowed = canEnd({ endedOn: undefined, ...row }, parsed.data, today)
+    if (!allowed.ok) issue(allowed.error)
+  })
+}
 
 // The confirm dialog's values as the server's input.
 export function toConfirmAuthorisation(
