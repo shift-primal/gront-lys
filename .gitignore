@@ -31,3 +31,6 @@ playwright-report
 
 # Scratch research from /architect runs (what matters lands in each spec's rationale.md)
 docs/.agent-cache
+
+# Downloaded tool archives (a stray one came in with #58)
+*.tar.gz
