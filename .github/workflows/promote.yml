@@ -21,9 +21,10 @@ permissions:
   contents: read
 
 env:
-  # Workflow files that must have a successful run on the commit, space separated. A staging smoke
-  # test joins here once it exists.
-  REQUIRED_WORKFLOWS: check.yml
+  # Workflow files that must have a successful run on the commit, space separated: CI, and the
+  # staging smoke run after staging deployed that commit (a run skipped for another deploy status
+  # does not count).
+  REQUIRED_WORKFLOWS: check.yml staging-smoke.yml
 
 jobs:
   promote:

@@ -102,7 +102,7 @@ One small pull request changes `.env.<env>`: `APP_URL` and `BETTER_AUTH_URL` (th
 
 **Production only**: create the `production` branch from a commit staging already runs. From then on a release is one step:
 
-GitHub, Actions, **Promote**, Run workflow (from `main`). Leave the commit empty to release the head of `main`, or give the sha of an earlier commit on `main`. It moves `production` forward to that commit only if the commit is on `main`, is ahead of `production`, and every workflow in its `REQUIRED_WORKFLOWS` (today `check.yml`) has a passing run on it. Otherwise it fails and says which rule stopped it. Its summary lists the commits released, and Railway deploys the moved branch.
+GitHub, Actions, **Promote**, Run workflow (from `main`). Leave the commit empty to release the head of `main`, or give the sha of an earlier commit on `main`. It moves `production` forward to that commit only if the commit is on `main`, is ahead of `production`, and every workflow in its `REQUIRED_WORKFLOWS` (today `check.yml` and `staging-smoke.yml`, so staging must have deployed and smoke tested the commit) has a passing run on it. Otherwise it fails and says which rule stopped it. Its summary lists the commits released, and Railway deploys the moved branch.
 
 Staging deploys every green commit on `main`, so a green commit on `main` is one staging already runs (or ran, for an earlier one). The run uses only its own Actions token; the repo still holds no secrets. By hand, `git push origin <sha>:production` does the same move without the checks, and deploys too, so use the workflow.
 
@@ -156,7 +156,7 @@ It asks for your name and a password without echo (spec 0008, AC-1). It refuses 
 
 ## 8. Domains, later
 
-Until the product domain exists, both environments use their Railway names (AC-22). When it does: add the custom domains in Railway (production: the bare name, staging: `staging.`), add the records Railway shows to Cloudflare, switch `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>`, put staging behind Cloudflare Access with a bypass for `/api/health` and `/api/email/events` (AC-23), switch Better Auth's IP header to `cf-connecting-ip` and run the spoof check again (AC-25).
+Until the product domain exists, both environments use their Railway names (AC-22). When it does: add the custom domains in Railway (production: the bare name, staging: `staging.`), add the records Railway shows to Cloudflare, switch `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>`, put staging behind Cloudflare Access with a bypass for `/api/health` and `/api/email/events` (AC-23), switch Better Auth's IP header to `cf-connecting-ip` and run the spoof check again (AC-25). The staging smoke run (`.github/workflows/staging-smoke.yml`) reads its URL from `APP_URL` in `.env.staging` and visits signed out pages and `/api/auth`, so it needs a way through Access: in Cloudflare Zero Trust create a service token (Access, Service credentials, Service Tokens) named `github-staging-smoke`, add a policy with action **Service Auth** that includes that token to the staging application, and store its Client ID and Client Secret as the GitHub repository secrets `STAGING_ACCESS_CLIENT_ID` and `STAGING_ACCESS_CLIENT_SECRET`. These two are the repo's only GitHub secrets, scoped to staging (Kasper, 2026-10-16). Rotate them in both places together.
 
 ## Check it worked
 
@@ -170,6 +170,7 @@ Until the product domain exists, both environments use their Railway names (AC-2
 | Role passwords come from Bitwarden | Change the app password inside `DATABASE_URL` in Bitwarden, redeploy: the app still connects | AC-11a |
 | Region | Both services and the environment show EU West | AC-21 |
 | Staging follows `main` after CI | A merge with `Check` red does not deploy; green does | AC-14 |
+| Staging smoke runs after each deploy | Actions shows a green `Staging smoke <sha>` run for the commit staging just deployed; a manual run (Run workflow on `main`) does the same | |
 | Production deploys by hand only | A merge to `main` leaves production alone; running Promote releases that commit | AC-14 |
 | The client IP cannot be spoofed | Sign in wrongly 6 times with a different `x-forwarded-for` and `x-real-ip` on each try: the 6th is still throttled | AC-25 |
 | Sentry sees both sides | Throw a test error on the server and in the browser: both arrive tagged with `<env>` and the commit | AC-9 |
