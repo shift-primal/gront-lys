@@ -31,7 +31,9 @@ test('happy path: sign in, land in the school, see this session on Konto, sign o
   await signInWithForm(page, account)
   await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
   await expect(page.getByRole('banner')).toBeVisible()
-  await expect(page.getByText(school.name).first()).toBeVisible()
+  await expect(
+    page.getByRole('banner').getByText(school.name).filter({ visible: true }),
+  ).toBeVisible()
 
   const cookie = (await page.context().cookies()).find(
     (c) => c.name === 'better-auth.session_token',
@@ -249,7 +251,7 @@ test('two schools land on the picker, none on Ingen skole, a paused school says 
   await expect(list).toContainText(first.name)
   await expect(list).toContainText('Trafikklærer')
   await expect(list).toContainText('Satt på pause')
-  await expect(list).toContainText('Bare lesing')
+  await expect(list).toContainText('Nedlagt, kun lesing')
 
   await list.getByRole('link', { name: paused.name }).click()
   await expect(
