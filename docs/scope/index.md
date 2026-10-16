@@ -34,7 +34,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 10 | [School provisioning](access.md) | Slice 2 | done |
 | 11 | [Teacher and office accounts](access.md) | Slice 2 | done |
 | 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | in-progress |
-| 13 | [Audit log](access.md) | Slice 2 | planned |
+| 13 | [Audit log](access.md) | Slice 2 | in-progress |
 | 14 | [One login across schools](access.md) | Slice 2 | planned |
 | 15 | [School information and teaching offer](people.md) | Slice 3 | done |
 | 16 | [Teacher list and teacher card](people.md) | Slice 3 | done |
@@ -111,7 +111,7 @@ Kept so the plan stays honest. Enroll one with `/scope <feature>` when it is tim
 - **Time limited read access for inspectors** (F-091) · needs a decision · GA
 - **Support session for the system admin**: you enter a school to help, and it shows in its audit log · needs a decision · GA
 - **Billing and plans**: subscriptions once schools sign up on their own · needs a decision · GA
-- **Purge closed schools** (from spec 0002): a worker job that deletes a closed school's data, never before 31 December five years after `closed_at` (tof § 5-5 (4), § 5-6 (4)) and later if #13 or #33 set longer; clears `last_school_id` first; deletes the case tables before `member`, in the order `case_event`, `case_section`, `case_person`, `case_file`, `case_counter` (spec 0003), `member_invite` before `member` (spec 0008), and `member_event` before `member` with `app.purge` set to `on` in the transaction (spec 0010), `class_offered` and `school_event` (append only, so with `app.purge` on) before `member` (spec 0011), with an integration test on a school that holds cases
+- **Purge closed schools** (from spec 0002): a worker job that deletes a closed school's data, never before 31 December five years after `closed_at` (tof § 5-5 (4), § 5-6 (4)) and later if #13 or #33 set longer; clears `last_school_id` first; deletes the case tables before `member`, in the order `case_event`, `case_section`, `case_person`, `case_file`, `case_counter` (spec 0003), `member_invite` before `member` (spec 0008), and `member_event` before `member` with `app.purge` set to `on` in the transaction (spec 0010), `class_offered` and `school_event` (append only, so with `app.purge` on) before `member` (spec 0011), `audit_event` (append only, with `app.purge` on) before `member` (spec 0016), with an integration test on a school that holds cases
 - **Clean up withdrawn invites** (from spec 0008 and spec 0010): an owner job that deletes the unused account (no password, no other member) and the `no_login` leader row a withdrawn first invite leaves behind, after a grace period. The same goes for teacher and office invites that were withdrawn, expired or deactivated before anyone accepted: the account keeps a typed name and email of a person who never agreed to anything. Consider a cap on copied link invites per school then too ([the review](../reviews/2026-10-05-feat-member-running.md))
 - **Opening hours** (from spec 0011): a school must notify Statens vegvesen of its opening hours in writing (tof § 5-3 (3)); decide whether Grønt Lys tracks them
 - **Owner role** (from spec 0002): an owner or daglig leder way in (tof § 5-3 (9), § 5-11 (5)); revisit before the first school closes, since it is the only way in to a closed school with no faglig leder
