@@ -23,14 +23,14 @@ Meetings as a case type (F-023 to F-026): participants, type, agenda points, dec
 **Done when:** a meeting can be planned, held, and closed; a decision can create a linked follow up; teachers and office staff never see the private note; participants can confirm they read the minutes.
 **Spec:** [0020](../specs/0020-meetings/index.md)
 - [x] Design it (spec): `/architect meetings`
-- [ ] Build it: `/develop meetings`
+- [x] Build it: `/develop meetings`
   - [x] Thin thread: type, creator ownership, office limits, create form, list (AC-1 to AC-3, AC-14, AC-15) (core `tests/cases/types/meeting.test.ts`, `meeting-list.test.ts` and `registry.test.ts`, the db `meetings.int.test.ts`, the web `features/meetings/actions.int.test.ts`, and `apps/web/e2e/meetings.spec.ts` with axe at 390px and on desktop)
   - [x] Sections: agenda, decisions, minutes, leader note (AC-4 to AC-6) (core `tests/cases/types/meeting-sections.test.ts` and `tests/access/view.test.ts`, the web `features/cases/meeting-sections.int.test.ts` and `features/meetings/agenda-template.test.ts`, and the second test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
   - [x] Dates and closing: move, open decisions, one follow up per decision (AC-7 to AC-10) (core `tests/cases/meeting.test.ts` and `entries.test.ts`, the db `case-entries.int.test.ts`, the web `features/cases/meeting-closing.int.test.ts`, `case-words.test.ts` and `form-errors.test.ts`, and the third test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
   - [x] Read receipts and inbox (AC-11, AC-12) (core `tests/cases/minutes-receipts.test.ts`, `tests/inbox/items.test.ts` and `tests/cases/types/meeting.test.ts`, the web `features/cases/meeting-receipts.int.test.ts`, `case-words.test.ts` and `features/inbox/words.test.ts`, and the fourth test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
-  - [ ] Escalate a deviation and the full list (AC-13, AC-14)
+  - [x] Escalate a deviation and the full list (AC-13, AC-14) (core `tests/cases/types/meeting.test.ts`, `meeting-list.test.ts`, `registry.test.ts` and `tests/access/role-table.test.ts`, the web `features/meetings/list-escalate.int.test.ts`, `list-words.test.ts`, `features/cases/case-words.test.ts`, `labels.test.ts` and `follow-up-links.int.test.ts`, and the fifth test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
 - [ ] Verify it: `/check verify meetings`
-- [ ] Test it: `/test meetings`
+- [x] Test it: `/test meetings` (`pnpm test` 184 files, 2690 tests, integration against Postgres; `pnpm e2e` 402 tests in Chromium, axe at 390px and 1280px)
 
 ## Slice 5: The year's guidance and control
 
