@@ -1,0 +1,465 @@
+import {
+  type AuthorisationCheck,
+  type AuthorisationState,
+  authorisationState,
+  isActiveAuthorisation,
+  latestCheck,
+} from '../people/authorisation.ts'
+import {
+  type CompetencePeriod,
+  type EmploymentStatus,
+  firstAidMissing,
+  healthWarning,
+  isCurrentCompetence,
+} from '../people/teacher.ts'
+import type { DeputyArea, MemberRole, MemberStatus } from '../tenancy/values.ts'
+
+// The compliance readiness board (spec 0022): one pure computation of whether the school is
+// lawfully set up. The board, the tab count and the Innboks summary all read this, so they agree
+// (AC-2). It names ids and class codes only; the words are the web app's.
+
+export type ReadinessAuthorisation = {
+  readonly id: string
+  readonly classCode: string
+  readonly version: number
+  readonly endedOn: string | undefined
+  readonly checks: readonly Pick<
+    AuthorisationCheck,
+    'id' | 'confirmedAt' | 'validUntil'
+  >[]
+}
+
+export type ReadinessMember = {
+  readonly id: string
+  readonly role: MemberRole
+  readonly status: MemberStatus
+  readonly employmentStatus: EmploymentStatus
+  readonly teachesFirstAid: boolean
+  readonly healthValidUntil: string | undefined
+  readonly competences: readonly CompetencePeriod[]
+  readonly authorisations: readonly ReadinessAuthorisation[]
+}
+
+export type ReadinessFacts = {
+  readonly licenceClasses: readonly {
+    readonly code: string
+    readonly deputyArea: DeputyArea | undefined
+    readonly sortOrder: number
+  }[]
+  // The current offered classes (`removed_on` null).
+  readonly offered: readonly {
+    readonly code: string
+    readonly teaConfirmedOn: string | undefined
+  }[]
+  readonly members: readonly ReadinessMember[]
+  // The current holder of each area, by member id.
+  readonly areaHolders: Readonly<Partial<Record<DeputyArea, string>>>
+}
+
+export type ReadinessTone = 'ok' | 'warning' | 'danger'
+
+// The rule a gap breaks, worded at the edge (AC-8).
+export type ReadinessRule =
+  | 'tof_5_3_1'
+  | 'tof_6_6_1_j'
+  | 'tof_6_6_1_f'
+  | 'tof_5_2'
+  | 'tlf_18'
+  | 'tlf_18_5'
+  | 'tof_6_1_5'
+  | 'tof_6_6_5'
+  | 'tlf_5_1'
+
+export type CardSection =
+  | 'klassegodkjenninger'
+  | 'kompetanse'
+  | 'helseattest'
+  | 'faglig-medansvarlig'
+
+export type ReadinessFix =
+  | { readonly kind: 'confirm'; readonly authorisationId: string }
+  | { readonly kind: 'tea'; readonly classCode: string }
+  | {
+      readonly kind: 'card'
+      readonly memberId: string
+      readonly section: CardSection
+    }
+  | { readonly kind: 'people' }
+  | { readonly kind: 'teachers' }
+
+export type ClassGapKind =
+  | 'no_leader'
+  | 'not_covered'
+  | 'no_teacher'
+  | 'cover_expiring'
+  | 'tea_missing'
+
+export type PersonGapKind =
+  | 'authorisation_expired'
+  | 'authorisation_expiring'
+  | 'authorisation_waiting'
+  | 'first_aid_instructor_missing'
+  | 'health_expired'
+  | 'health_expiring'
+  | 'deputy_without_area'
+  | 'leader_course_missing'
+
+export type ReadinessGap<K extends string> = {
+  readonly kind: K
+  readonly tone: Exclude<ReadinessTone, 'ok'>
+  readonly rule: ReadinessRule
+  readonly fix: ReadinessFix
+  // The person the gap is about, when it names one (an area holder, a teacher).
+  readonly memberId?: string
+  readonly classCode?: string
+  readonly authorisationId?: string
+  // The date the words carry ("utløper <date>").
+  readonly date?: string
+}
+
+export type ClassCover =
+  | { readonly by: 'leader'; readonly memberId: string }
+  | { readonly by: 'deputy'; readonly memberId: string }
+  | { readonly by: 'not_required' }
+  | { readonly by: 'none' }
+
+export type ClassReadiness = {
+  readonly code: string
+  readonly cover: ClassCover
+  readonly teaConfirmedOn: string | undefined
+  readonly teacherCount: number
+  readonly gaps: readonly ReadinessGap<ClassGapKind>[]
+  readonly tone: ReadinessTone
+}
+
+export type PersonReadiness = {
+  readonly memberId: string
+  readonly gaps: readonly ReadinessGap<PersonGapKind>[]
+  readonly tone: ReadinessTone
+}
+
+export type Readiness = {
+  readonly classes: readonly ClassReadiness[]
+  readonly people: readonly PersonReadiness[]
+  readonly counts: ReadinessCounts
+}
+
+export type ReadinessCounts = { readonly red: number; readonly yellow: number }
+
+// The classes whose authorisation gives cover for a class (AC-4): B78 is never authorised on its
+// own and counts through B (spec 0015); only a BE teacher may teach B96 (tlf § 9).
+export function coveringClasses(code: string): readonly string[] {
+  if (code === 'B78') return ['B']
+  if (code === 'B96') return ['B96', 'BE']
+  return [code]
+}
+
+type Held = {
+  readonly member: ReadinessMember
+  readonly row: ReadinessAuthorisation
+  readonly state: AuthorisationState
+  readonly active: boolean
+}
+
+function heldBy(member: ReadinessMember, today: string): readonly Held[] {
+  return member.authorisations.map((row) => {
+    const state = authorisationState(row, row.checks, today)
+    return {
+      member,
+      row,
+      state,
+      active: isActiveAuthorisation(state, member, member),
+    }
+  })
+}
+
+// Still at the school: not deactivated and not left (spec 0015, AC-6).
+function atSchool(member: ReadinessMember): boolean {
+  return member.status !== 'deactivated' && member.employmentStatus !== 'left'
+}
+
+const teachingRoles: readonly MemberRole[] = [
+  'faglig_leder',
+  'deputy_lead',
+  'teacher',
+]
+
+function worst(gaps: readonly { readonly tone: ReadinessTone }[]) {
+  if (gaps.some((g) => g.tone === 'danger')) return 'danger' as const
+  if (gaps.some((g) => g.tone === 'warning')) return 'warning' as const
+  return 'ok' as const
+}
+
+// The authorisation an active cover rests on, if any (AC-4).
+function activeIn(
+  held: readonly Held[],
+  codes: readonly string[],
+): Held | undefined {
+  return held.find((h) => h.active && codes.includes(h.row.classCode))
+}
+
+// A fix for a missing cover: confirm the person's current row in the class when one exists,
+// else their card at "Klassegodkjenninger" (AC-5).
+function coverFix(
+  held: readonly Held[],
+  memberId: string,
+  codes: readonly string[],
+) {
+  const current = held.find(
+    (h) => h.row.endedOn === undefined && codes.includes(h.row.classCode),
+  )
+  return current
+    ? ({ kind: 'confirm', authorisationId: current.row.id } as const)
+    : ({ kind: 'card', memberId, section: 'klassegodkjenninger' } as const)
+}
+
+function classReadiness(
+  offered: ReadinessFacts['offered'][number],
+  area: DeputyArea | undefined,
+  facts: ReadinessFacts,
+  heldOf: ReadonlyMap<string, readonly Held[]>,
+  leader: ReadinessMember | undefined,
+): ClassReadiness {
+  const code = offered.code
+  const codes = coveringClasses(code)
+  const gaps: ReadinessGap<ClassGapKind>[] = []
+  const teacherCount = facts.members.filter(
+    (m) =>
+      atSchool(m) &&
+      teachingRoles.includes(m.role) &&
+      activeIn(heldOf.get(m.id) ?? [], codes) !== undefined,
+  ).length
+
+  let cover: ClassCover = { by: 'none' }
+  const leaderHeld = leader ? (heldOf.get(leader.id) ?? []) : []
+  const holderId = area ? facts.areaHolders[area] : undefined
+  const holderHeld = holderId ? (heldOf.get(holderId) ?? []) : []
+  if (code === 'S') {
+    // tof § 6-6 (3): S needs no cover from the faglig leder.
+    cover = { by: 'not_required' }
+  } else {
+    const byLeader = leader ? activeIn(leaderHeld, codes) : undefined
+    const byDeputy = holderId ? activeIn(holderHeld, codes) : undefined
+    const covering = byLeader ?? byDeputy
+    if (covering) {
+      cover = {
+        by: byLeader ? 'leader' : 'deputy',
+        memberId: covering.member.id,
+      }
+      if (covering.state === 'expiring') {
+        const latest = latestCheck(covering.row.checks)?.validUntil
+        gaps.push({
+          kind: 'cover_expiring',
+          tone: 'warning',
+          rule: 'tlf_18',
+          fix: { kind: 'confirm', authorisationId: covering.row.id },
+          memberId: covering.member.id,
+          classCode: code,
+          authorisationId: covering.row.id,
+          ...(latest ? { date: latest } : {}),
+        })
+      }
+    } else if (holderId) {
+      gaps.push({
+        kind: 'not_covered',
+        tone: 'danger',
+        rule: 'tof_6_6_1_j',
+        fix: coverFix(holderHeld, holderId, codes),
+        memberId: holderId,
+        classCode: code,
+      })
+    } else if (!leader) {
+      gaps.push({
+        kind: 'no_leader',
+        tone: 'danger',
+        rule: 'tof_5_3_1',
+        fix: { kind: 'people' },
+        classCode: code,
+      })
+    } else {
+      gaps.push({
+        kind: 'not_covered',
+        tone: 'danger',
+        rule: 'tof_6_6_1_j',
+        fix: coverFix(leaderHeld, leader.id, codes),
+        classCode: code,
+      })
+    }
+  }
+  if (teacherCount === 0 && !gaps.some((g) => g.tone === 'danger')) {
+    gaps.push({
+      kind: 'no_teacher',
+      tone: 'danger',
+      rule: 'tof_6_6_1_f',
+      fix: { kind: 'teachers' },
+      classCode: code,
+    })
+  }
+  if (offered.teaConfirmedOn === undefined) {
+    gaps.push({
+      kind: 'tea_missing',
+      tone: 'warning',
+      rule: 'tof_5_2',
+      fix: { kind: 'tea', classCode: code },
+      classCode: code,
+    })
+  }
+  return {
+    code,
+    cover,
+    teaConfirmedOn: offered.teaConfirmedOn,
+    teacherCount,
+    gaps,
+    tone: worst(gaps),
+  }
+}
+
+function personReadiness(
+  member: ReadinessMember,
+  held: readonly Held[],
+  holdsArea: boolean,
+  today: string,
+): PersonReadiness {
+  const gaps: ReadinessGap<PersonGapKind>[] = []
+  for (const h of held) {
+    if (h.row.endedOn !== undefined) continue
+    const base = {
+      fix: { kind: 'confirm', authorisationId: h.row.id } as const,
+      memberId: member.id,
+      classCode: h.row.classCode,
+      authorisationId: h.row.id,
+    }
+    const date = latestCheck(h.row.checks)?.validUntil
+    if (h.state === 'expired') {
+      gaps.push({
+        ...base,
+        kind: 'authorisation_expired',
+        tone: 'danger',
+        rule: 'tlf_18',
+        ...(date ? { date } : {}),
+      })
+    } else if (h.state === 'expiring') {
+      gaps.push({
+        ...base,
+        kind: 'authorisation_expiring',
+        tone: 'warning',
+        rule: 'tlf_18',
+        ...(date ? { date } : {}),
+      })
+    } else if (h.state === 'waiting') {
+      gaps.push({
+        ...base,
+        kind: 'authorisation_waiting',
+        tone: 'warning',
+        rule: 'tof_6_6_1_f',
+      })
+    }
+  }
+  if (firstAidMissing(member.teachesFirstAid, member.competences, today)) {
+    gaps.push({
+      kind: 'first_aid_instructor_missing',
+      tone: 'danger',
+      rule: 'tof_6_1_5',
+      fix: { kind: 'card', memberId: member.id, section: 'kompetanse' },
+      memberId: member.id,
+    })
+  }
+  const health = healthWarning(member.healthValidUntil, today)
+  if (health && member.healthValidUntil) {
+    // The teacher's own duty (tlf § 3 (6)), so never red.
+    gaps.push({
+      kind: health === 'expired' ? 'health_expired' : 'health_expiring',
+      tone: 'warning',
+      rule: 'tlf_18_5',
+      fix: { kind: 'card', memberId: member.id, section: 'helseattest' },
+      memberId: member.id,
+      date: member.healthValidUntil,
+    })
+  }
+  if (member.role === 'deputy_lead' && !holdsArea) {
+    gaps.push({
+      kind: 'deputy_without_area',
+      tone: 'warning',
+      rule: 'tof_6_6_5',
+      fix: {
+        kind: 'card',
+        memberId: member.id,
+        section: 'faglig-medansvarlig',
+      },
+      memberId: member.id,
+    })
+  }
+  if (
+    member.role === 'faglig_leder' &&
+    !member.competences.some(
+      (c) =>
+        c.kind === 'faglig_leder_training' && isCurrentCompetence(c, today),
+    )
+  ) {
+    gaps.push({
+      kind: 'leader_course_missing',
+      tone: 'warning',
+      rule: 'tlf_5_1',
+      fix: { kind: 'card', memberId: member.id, section: 'kompetanse' },
+      memberId: member.id,
+    })
+  }
+  const ordered = [
+    ...gaps.filter((g) => g.tone === 'danger'),
+    ...gaps.filter((g) => g.tone === 'warning'),
+  ]
+  return { memberId: member.id, gaps: ordered, tone: worst(ordered) }
+}
+
+// Counts rows, not gaps: a class or a person with a red gap is one "må fikses", one with only
+// yellow gaps one "bør sjekkes" (AC-9, AC-10).
+export function readinessCounts(
+  rows: readonly { readonly tone: ReadinessTone }[],
+): ReadinessCounts {
+  return {
+    red: rows.filter((r) => r.tone === 'danger').length,
+    yellow: rows.filter((r) => r.tone === 'warning').length,
+  }
+}
+
+// AC-2 to AC-6: every gap of the school on `today` (the Oslo day). People are those still at the
+// school in a teaching role; only those with a gap are listed, worst first.
+export function readiness(facts: ReadinessFacts, today: string): Readiness {
+  const heldOf = new Map(facts.members.map((m) => [m.id, heldBy(m, today)]))
+  const leader = facts.members.find(
+    (m) => m.role === 'faglig_leder' && m.status === 'active',
+  )
+  const classInfo = new Map(facts.licenceClasses.map((c) => [c.code, c]))
+  const classes = [...facts.offered]
+    .sort(
+      (a, b) =>
+        (classInfo.get(a.code)?.sortOrder ?? 0) -
+        (classInfo.get(b.code)?.sortOrder ?? 0),
+    )
+    .map((offered) =>
+      classReadiness(
+        offered,
+        classInfo.get(offered.code)?.deputyArea,
+        facts,
+        heldOf,
+        leader,
+      ),
+    )
+  const holders = new Set(Object.values(facts.areaHolders))
+  const people = facts.members
+    .filter((m) => atSchool(m) && teachingRoles.includes(m.role))
+    .map((m) =>
+      personReadiness(m, heldOf.get(m.id) ?? [], holders.has(m.id), today),
+    )
+    .filter((p) => p.gaps.length > 0)
+    .sort((a, b) => toneRank(b.tone) - toneRank(a.tone))
+  return {
+    classes,
+    people,
+    counts: readinessCounts([...classes, ...people]),
+  }
+}
+
+function toneRank(tone: ReadinessTone): number {
+  return tone === 'danger' ? 2 : tone === 'warning' ? 1 : 0
+}

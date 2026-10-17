@@ -73,7 +73,7 @@ export function CompetenceSection({
     </ul>
   )
   return (
-    <Card className="flex flex-col gap-4">
+    <Card id="kompetanse" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl">{m.teachers_competence_heading()}</h2>
         {editable ? (

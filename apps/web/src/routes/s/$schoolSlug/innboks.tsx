@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { InboxPage } from '#/features/inbox/inbox-page'
 import { myInbox } from '#/features/inbox/server'
+import { readinessSummary } from '#/features/readiness/server'
 
 export const Route = createFileRoute('/s/$schoolSlug/innboks')({
   loader: {
@@ -10,9 +11,20 @@ export const Route = createFileRoute('/s/$schoolSlug/innboks')({
     handler: async ({ params, context }) => {
       // A paused school shows its notice from the layout; there is nothing to load.
       if (!context.school) return undefined
-      const inbox = await myInbox({ data: { slug: params.schoolSlug } })
+      const data = { slug: params.schoolSlug }
+      // The faglig leder's readiness line (spec 0022, AC-10); nobody else asks for it. Only a
+      // summary, so a failed count shows no line instead of failing the inbox.
+      const [inbox, readiness] = await Promise.all([
+        myInbox({ data }),
+        context.school.role === 'faglig_leder'
+          ? readinessSummary({ data }).catch(() => undefined)
+          : undefined,
+      ])
       if (!inbox.ok) throw notFound()
-      return inbox.value
+      return {
+        ...inbox.value,
+        readiness: readiness?.ok ? readiness.value : undefined,
+      }
     },
   },
   component: Inbox,
@@ -23,6 +35,11 @@ function Inbox() {
   const { schoolSlug } = Route.useParams()
   if (!inbox) return null
   return (
-    <InboxPage schoolSlug={schoolSlug} items={inbox.items} now={inbox.now} />
+    <InboxPage
+      schoolSlug={schoolSlug}
+      items={inbox.items}
+      now={inbox.now}
+      readiness={inbox.readiness}
+    />
   )
 }

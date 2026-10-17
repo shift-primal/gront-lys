@@ -11,6 +11,7 @@
     "./oslo": "./src/oslo.ts",
     "./people": "./src/people/index.ts",
     "./platform": "./src/platform/index.ts",
+    "./readiness": "./src/readiness/index.ts",
     "./result": "./src/result.ts",
     "./tenancy": "./src/tenancy/index.ts"
   },

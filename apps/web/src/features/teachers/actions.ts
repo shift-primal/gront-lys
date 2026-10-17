@@ -195,6 +195,49 @@ export type AuthorisationsView = {
   readonly addable: readonly { readonly code: string; readonly label: string }[]
 }
 
+// One row as the card and the readiness board show it. `heldAreas` gives "Avslutt" its warning.
+export function authorisationView(
+  row: AuthorisationRow,
+  today: string,
+  heldAreas: Parameters<typeof areasNeedingClass>[1],
+): AuthorisationView {
+  const latest = latestCheck(row.checks)
+  const checks = [...row.checks]
+    .sort(
+      (a, b) =>
+        b.confirmedAt.getTime() - a.confirmedAt.getTime() ||
+        (b.id < a.id ? -1 : 1),
+    )
+    .map((c) => ({
+      id: c.id,
+      shown: c.shown,
+      shownNote: c.shownNote,
+      checkedOn: c.checkedOn,
+      validUntil: c.validUntil,
+      confirmedBy: c.confirmedBy && nameOf(c.confirmedBy),
+      confirmedOn: osloDay(c.confirmedAt),
+    }))
+  return {
+    id: row.id,
+    version: row.version,
+    classCode: row.classCode,
+    classLabel: row.classLabel,
+    sortOrder: row.sortOrder,
+    state: authorisationState(row, row.checks, today),
+    endedOn: row.endedOn,
+    createdDay: osloDay(row.createdAt),
+    checks,
+    endWarnings: row.endedOn ? [] : areasNeedingClass(row.classCode, heldAreas),
+    latest: latest && {
+      shown: latest.shown,
+      shownNote: latest.shownNote,
+      checkedOn: latest.checkedOn,
+      validUntil: latest.validUntil,
+      confirmedBy: latest.confirmedBy && nameOf(latest.confirmedBy),
+    },
+  }
+}
+
 function authorisationsView(
   rows: readonly AuthorisationRow[],
   classes: readonly { readonly code: string; readonly label: string }[],
@@ -202,45 +245,7 @@ function authorisationsView(
   left: boolean,
   heldAreas: Parameters<typeof areasNeedingClass>[1],
 ): AuthorisationsView {
-  const views: AuthorisationView[] = rows.map((row) => {
-    const latest = latestCheck(row.checks)
-    const checks = [...row.checks]
-      .sort(
-        (a, b) =>
-          b.confirmedAt.getTime() - a.confirmedAt.getTime() ||
-          (b.id < a.id ? -1 : 1),
-      )
-      .map((c) => ({
-        id: c.id,
-        shown: c.shown,
-        shownNote: c.shownNote,
-        checkedOn: c.checkedOn,
-        validUntil: c.validUntil,
-        confirmedBy: c.confirmedBy && nameOf(c.confirmedBy),
-        confirmedOn: osloDay(c.confirmedAt),
-      }))
-    return {
-      id: row.id,
-      version: row.version,
-      classCode: row.classCode,
-      classLabel: row.classLabel,
-      sortOrder: row.sortOrder,
-      state: authorisationState(row, row.checks, today),
-      endedOn: row.endedOn,
-      createdDay: osloDay(row.createdAt),
-      checks,
-      endWarnings: row.endedOn
-        ? []
-        : areasNeedingClass(row.classCode, heldAreas),
-      latest: latest && {
-        shown: latest.shown,
-        shownNote: latest.shownNote,
-        checkedOn: latest.checkedOn,
-        validUntil: latest.validUntil,
-        confirmedBy: latest.confirmedBy && nameOf(latest.confirmedBy),
-      },
-    }
-  })
+  const views = rows.map((row) => authorisationView(row, today, heldAreas))
   const { current, history } = sortAuthorisations(views, (v) => v.endedOn)
   const held = new Set(current.map((v) => v.classCode))
   return {

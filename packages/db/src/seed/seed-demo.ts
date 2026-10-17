@@ -21,6 +21,7 @@ import { accessActor, withSchool } from '../tenancy.ts'
 import {
   type DemoCase,
   demoAccounts,
+  demoAuthorisations,
   demoCards,
   demoCases,
   demoClasses,
@@ -322,6 +323,51 @@ async function fillIn(
         ],
       )
     }
+  }
+
+  // Class authorisations (spec 0015), each with one check unless it waits for its first, checked
+  // by the school's faglig leder. A member's current row in a class is never added twice.
+  for (const auth of demoAuthorisations) {
+    const sid = schoolId(auth.school)
+    const mid = memberIds.get(memberKey(auth.school, auth.person))
+    const leader = demoMembers.find(
+      (x) =>
+        x.school === auth.school &&
+        x.role === 'faglig_leder' &&
+        x.status === 'active',
+    )
+    const confirmer =
+      leader &&
+      memberIds.get(
+        memberKey(
+          auth.school,
+          leader.email ?? `${leader.givenName} ${leader.familyName}`,
+        ),
+      )
+    if (!mid || !confirmer) {
+      throw new Error(
+        `demo authorisation names an unknown member ${auth.person}`,
+      )
+    }
+    const { rows } = await client.query<{ id: string }>(
+      `insert into class_authorisation (school_id, member_id, class_code)
+       select $1, $2, $3
+       where not exists (select 1 from class_authorisation
+         where school_id = $1 and member_id = $2 and class_code = $3 and ended_on is null)
+       returning id`,
+      [sid, mid, auth.classCode],
+    )
+    const id = rows[0]?.id
+    if (!id) continue
+    count('class authorisations', 1)
+    if (auth.validDays === undefined) continue
+    await write(
+      'authorisation checks',
+      `insert into class_authorisation_check (school_id, authorisation_id, shown, checked_on,
+         valid_until, confirmed_by_member_id, confirmed_at)
+       values ($1, $2, 'svv', $3, $4, $5, now())`,
+      [sid, id, day(-60), day(auth.validDays), confirmer],
+    )
   }
 
   // Two factor on, as if set up through /konto/to-trinn, for the accounts that need it (spec

@@ -196,6 +196,37 @@ export function e2eData() {
       )
     },
 
+    // A class authorisation checked once, valid until `validUntil` (spec 0015), for the
+    // readiness board (spec 0022).
+    async authorisation(input: {
+      readonly schoolId: string
+      readonly memberId: string
+      readonly code: string
+      readonly validUntil: string
+    }): Promise<string> {
+      const row = await one<{ id: string }>(
+        `insert into class_authorisation (school_id, member_id, class_code)
+         values ($1, $2, $3) returning id`,
+        [input.schoolId, input.memberId, input.code],
+      )
+      await pool.query(
+        `insert into class_authorisation_check (school_id, authorisation_id, shown, checked_on,
+           valid_until, confirmed_by_member_id, confirmed_at)
+         values ($1, $2, 'svv', date '2020-01-01', $3, $4, now())`,
+        [input.schoolId, row.id, input.validUntil, input.memberId],
+      )
+      return row.id
+    },
+
+    // The faglig leder course on a member's card (spec 0013).
+    async leaderCourse(schoolId: string, memberId: string): Promise<void> {
+      await pool.query(
+        `insert into teacher_competence (school_id, member_id, kind, valid_from)
+         values ($1, $2, 'faglig_leder_training', date '2020-01-01')`,
+        [schoolId, memberId],
+      )
+    },
+
     async sessionCount(userId: string): Promise<number> {
       const row = await one<{ n: number }>(
         'select count(*)::int as n from session where user_id = $1',
