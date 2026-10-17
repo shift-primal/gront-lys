@@ -130,6 +130,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
             {
               id,
               type: 'deviation',
+              category: 'other',
               title,
               reporterMemberId: scope.memberId,
               activeLeaderId:
@@ -175,6 +176,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
         body: {
           title: 'Glemte speilkontroll',
           step: 'reported',
+          category: 'other',
           ownerMemberId: leader,
           audience: 'standard',
         },
@@ -274,6 +276,69 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       )
     expect(await insert('handling', 'new', null)).toBe('23514')
     expect(await insert('closed', 'closed', null)).toBe('23514')
+  })
+
+  it('rejects a category the registry does not list for the type (spec 0018, AC-1)', async () => {
+    const insert = (category: string) =>
+      sqlState(
+        dbs.owner.query(
+          `insert into case_file (school_id, type, number, title, stage, step, owner_member_id, audience, category)
+           values ($1, 'deviation', 998, 'x', 'new', 'reported', $2, 'standard', $3)`,
+          [a.id, leader, category],
+        ),
+      )
+    expect(await insert('unknown')).toBe('23514')
+    expect(await insert('other_type_key')).toBe('23514')
+    const listed = await dbs.owner.query(
+      `insert into case_file (school_id, type, number, title, stage, step, owner_member_id, audience, category)
+       values ($1, 'deviation', 998, 'x', 'new', 'reported', $2, 'standard', 'near_miss') returning id`,
+      [a.id, leader],
+    )
+    expect(listed.rowCount).toBe(1)
+    await dbs.owner.query('delete from case_file where id = $1', [
+      listed.rows[0]?.id,
+    ])
+  })
+
+  it('lets a leader change the category on the app role, with category_changed (spec 0018, AC-1)', async () => {
+    const created = await report(teacherUser, a.slug, 'Kategori')
+    if (!created.ok || !created.value.ok) throw new Error('create failed')
+    const { caseId } = created.value.value
+    const changed = await update(
+      leaderUser,
+      caseId,
+      (state, c) =>
+        changeFields(
+          state,
+          { expectedVersion: state.case.version, category: 'near_miss' },
+          c,
+        ),
+      { action: { key: 'changeFields', fields: ['category'] } },
+    )
+    expect(changed).toMatchObject({
+      ok: true,
+      value: { ok: true, value: { case: { category: 'near_miss' } } },
+    })
+    const refused = await update(
+      teacherUser,
+      caseId,
+      (state, c) =>
+        changeFields(
+          state,
+          { expectedVersion: state.case.version, category: 'equipment' },
+          c,
+        ),
+      { action: { key: 'changeFields', fields: ['category'] } },
+    )
+    expect(refused).toMatchObject({
+      ok: true,
+      value: { ok: false, error: 'forbidden' },
+    })
+    const { rows } = await dbs.owner.query(
+      `select body from case_event where case_id = $1 and kind = 'category_changed'`,
+      [caseId],
+    )
+    expect(rows).toEqual([{ body: { from: 'other', to: 'near_miss' } }])
   })
 
   it('refuses a system event with a member id and a member event without one (AC-16)', async () => {
@@ -552,6 +617,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
                 reporterMemberId: scope.memberId,
                 id,
                 type: 'deviation',
+                category: 'other',
                 title: 'Dobbelt',
                 activeLeaderId: leader,
               },
@@ -612,6 +678,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
               reporterMemberId: scope.memberId,
               id,
               type: 'deviation',
+              category: 'other',
               title: 'Samme id',
               activeLeaderId: leader,
             },
@@ -639,6 +706,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
                 reporterMemberId: scope.memberId,
                 id,
                 type: 'deviation',
+                category: 'other',
                 title: 'Samtidig',
                 activeLeaderId: leader,
               },
@@ -674,6 +742,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
               reporterMemberId: scope.memberId,
               id,
               type: 'deviation',
+              category: 'other',
               title: 'Nei',
               ownerMemberId: teacher,
               owner: { status: 'deactivated' },
@@ -918,6 +987,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
                 reporterMemberId: scope.memberId,
                 id,
                 type: 'deviation',
+                category: 'other',
                 title: 'Feil skole',
                 ownerMemberId: bMember?.id,
                 owner: { status: 'active' },
@@ -1067,6 +1137,7 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
             {
               id,
               type: 'deviation',
+              category: 'other',
               title: 'Fra jobb',
               activeLeaderId: leader,
             },

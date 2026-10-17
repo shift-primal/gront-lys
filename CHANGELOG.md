@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Production moves to `grontlys.haugestol.com` and staging to `staging-grontlys.haugestol.com`, with staging behind Cloudflare Access ([bootstrap runbook, step 8](docs/runbooks/bootstrap-environment.md#8-domains)). New env for web: `CLIENT_IP_HEADER` (`x-real-ip` by default, `cf-connecting-ip` on staging), the header the sign in throttle reads the client IP from.
 - New env for web: `EMAIL_TRANSPORT`, so the people page can tell whether email is on (spec 0010). Unset counts as `disabled`. `pnpm secrets:coolify` now sends it to the web app too.
 - Sign in with email and password on `/logg-inn`, with database sessions that last 7 days and move forward while you keep using the app. Signing in takes you to your school (`/s/<slug>`), to a school picker on `/velg-skole` when you belong to two or more, or to `/ingen-skole` when you have none. A safe `til` path brings you back to the page you first asked for (see spec 0006, #7).
 - An account menu in the top bar with Konto and Logg ut.
@@ -41,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support can reset a faglig leder who lost both phone and codes from `/admin/skoler/<id>`. It also removes their password and sends the reset email to their own address. [docs/runbooks/two-factor-recovery.md](docs/runbooks/two-factor-recovery.md) covers checking who is asking by phone, and restoring a system admin by hand.
 - "Bytt passord" on `/konto` takes your current password, ends every other session and remembered browser, and keeps you signed in.
 - "Bytt e-post" on `/konto`. A verified address approves the change first, then a link to the new address makes it; an unverified one gets only the second link. Each link works once for 1 hour and never signs you in (`/bekreft-epost`). "Avbryt" stops a change in progress. Two new emails: `email_change_approve` and `email_change_confirm`.
+- Every case can carry one category, and a deviation must have one: "Hendelse med kjøretøy", "Utstyr i stykker", "Hendelse med elev i bilen", "Brutt rutine", "Nestenulykke" or "Annet" (see spec 0018, #19). The faglig leder changes it in "Ansvar og frist", which writes a line on the timeline. Older deviations show "Ikke satt".
+- "Meld avvik" asks what kind of deviation it is, when it happened (today by default, never after today), a vehicle for a vehicle incident, how it was found, and which teacher it concerns. The teacher is only a suggestion: it gives nobody access to the case. "Hva det gjelder" on the case page shows and edits these details.
+- Every free text field on a deviation reminds you not to write health data, sick leave or criminal matters, and to write a student ID instead of a name.
 
 ### Changed
 - School pages live under `/s/<slug>/`, and the school layout opens the school through `withSchool` first: an unknown school shows the not found page, a paused school the paused notice, and a closed school the read only banner.
@@ -58,6 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `send_email` jobs take only the new payload (`deliveryId`, `to`, `template`, `fields`). Migration `0017_transactional_email` adds `email_delivery` and `member_invite.delivery_id`.
 
 - Migrations `0022_two_factor` to `0025_review_fixes` add `two_factor`, `email_change`, `session.confirmed_at` and the new account events, and widen the platform role to exactly what a support reset needs.
+
+- Migration `0028_general_deviations` adds `case_file.category` with a CHECK generated from the case types, and the `category_changed` event kind. The description of a deviation now saves through `saveDeviationSection`; `updateCaseFields` keeps only "Ansvar og frist".
 
 ### Security
 - Guessing is slowed down instead of locking accounts: at most 5 sign in attempts a minute per IP, then a limit per email and IP, and a limit per email from all IPs. A wrong password and an unknown email get the same answer. An attempt one IP already had refused does not count toward the limit for all IPs, so one machine cannot lock an email out for everyone (see [the review](docs/reviews/2026-10-03-claude-sync-sb35bj.md)).

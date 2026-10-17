@@ -23,8 +23,9 @@ permissions:
 env:
   # Workflow files that must have a successful run on the commit, space separated: CI, and the
   # staging smoke run after staging deployed that commit (a run skipped for another deploy status
-  # does not count).
-  REQUIRED_WORKFLOWS: check.yml staging-smoke.yml
+  # does not count). `file:event` counts only runs from that event: check.yml must pass on main's
+  # own push run, since a pull request's run skips e2e.
+  REQUIRED_WORKFLOWS: check.yml:push staging-smoke.yml
 
 jobs:
   promote:
@@ -65,10 +66,13 @@ jobs:
           git merge-base --is-ancestor "$current" "$sha" ||
             fail "$short is older than production (${current:0:7}); production only moves forward."
 
-          for workflow in $REQUIRED_WORKFLOWS; do
+          for required in $REQUIRED_WORKFLOWS; do
+            workflow="${required%%:*}"
+            filter=""
+            [ "$workflow" = "$required" ] || filter="&event=${required#*:}"
             runs="repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs"
-            passed="$(gh api "$runs?head_sha=$sha&status=success&per_page=1" --jq '.total_count')"
-            [ "$passed" -gt 0 ] || fail "$workflow has no passing run on $short yet."
+            passed="$(gh api "$runs?head_sha=$sha&status=success$filter&per_page=1" --jq '.total_count')"
+            [ "$passed" -gt 0 ] || fail "$workflow has no passing ${filter:+${required#*:} }run on $short yet."
           done
 
           git push origin "$sha:refs/heads/production"

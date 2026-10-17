@@ -30,6 +30,7 @@ function state(extra: Partial<CaseRow> = {}): CaseState {
       ownerMemberId: leader,
       classCode: undefined,
       dueOn: undefined,
+      category: undefined,
       closedAt: undefined,
       audience: 'standard',
       version: 3,
@@ -59,6 +60,7 @@ describe('createCase with an audience (spec 0004, AC-8)', () => {
     id: caseId,
     type: 'deviation',
     title: 'Ny sak',
+    category: 'near_miss',
     activeLeaderId: leader,
   }
 

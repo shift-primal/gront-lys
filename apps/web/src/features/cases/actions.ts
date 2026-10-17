@@ -5,24 +5,28 @@ import {
   type ViewEvent,
 } from '@gront-lys/core/access'
 import {
-  type CaseError,
   type CaseEventKind,
   type CaseFieldsChange,
   type CaseStage,
   caseReference,
   caseTypeKeys,
   changeFields,
+  type DeviationFoundBy,
+  deviationFoundBy,
   deviationReport,
   type MoveTarget,
   moveWithNote,
   parseReference,
   type reportDeviationForm,
   type Severity,
-  saveSection,
+  saveDeviationDocument,
 } from '@gront-lys/core/cases'
+import { osloDay } from '@gront-lys/core/oslo'
+import { err } from '@gront-lys/core/result'
 import {
   activeLeaderId,
   activeMembers,
+  activeTeachingMembers,
   createCaseRecord,
   findCaseByReference,
   licenceClasses,
@@ -34,7 +38,7 @@ import {
   type Tx,
   updateCase,
 } from '@gront-lys/db'
-import type { z } from 'zod'
+import { z } from 'zod'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
 
 // The bodies of the case server functions (spec 0007), each run by `schoolHandler` inside the
@@ -54,6 +58,11 @@ export async function reportDeviationAction({
   data,
 }: SchoolHandlerContext<ReportData>) {
   const leaderId = await activeLeaderId(tx)
+  // Every reporter sees the teacher list (spec 0018, AC-6), so reading the suggested member's
+  // status and role before the create check tells them nothing new.
+  const suggested = data.suggestedAffectedMemberId
+    ? await memberStatus(tx, { memberId: data.suggestedAffectedMemberId })
+    : undefined
   const ctx = { now: new Date(), actor: timelineActor(actor) }
   const created = await createCaseRecord(tx, {
     id: data.id,
@@ -69,6 +78,12 @@ export async function reportDeviationAction({
           activeLeaderId: leaderId,
           severity: data.severity,
           classCode: data.classCode,
+          category: data.category,
+          occurredOn: data.occurredOn,
+          foundBy: data.foundBy,
+          vehicle: data.vehicle,
+          suggestedAffectedMemberId: data.suggestedAffectedMemberId,
+          suggested,
         },
         ctx,
       ),
@@ -95,6 +110,16 @@ export type TimelineLine = {
   readonly to?: string
 }
 
+// "Hva det gjelder" as the viewer may read it (spec 0018, AC-4).
+export type DescriptionData = {
+  readonly text: string
+  readonly version: number
+  readonly occurredOn?: string
+  readonly foundBy?: DeviationFoundBy
+  readonly vehicle?: string
+  readonly suggestedAffectedMemberId?: string
+}
+
 export type CasePageData = {
   readonly reference: string
   readonly caseId: string
@@ -106,9 +131,11 @@ export type CasePageData = {
   readonly severity?: Severity
   readonly classLabel?: string
   readonly dueOn?: string
+  // None on a case from before spec 0018 ("Ikke satt").
+  readonly category?: string
   readonly ownerMemberId: string
   // Absent when the viewer may not read it.
-  readonly description?: { readonly text: string; readonly version: number }
+  readonly description?: DescriptionData
   readonly events: readonly TimelineLine[]
   // The newest event this page loaded, for a write's stale answer (AC-13).
   readonly seenEventId: string | undefined
@@ -121,6 +148,10 @@ export type CasePageData = {
   }
   // Who the case may be given to; only when `changeOwner` is offered.
   readonly ownerOptions?: readonly MemberOption[]
+  // Who the description may suggest (spec 0018, AC-6); only when the viewer may edit it.
+  readonly teacherOptions?: readonly MemberOption[]
+  // Europe/Oslo, by the server's clock: the latest "Når skjedde det?" may be.
+  readonly today: string
   // Names only for the members this page shows; a missing id is a former member.
   readonly names: Readonly<Record<string, string>>
   readonly viewerIsReporter: boolean
@@ -129,6 +160,22 @@ export type CasePageData = {
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
+}
+
+function descriptionOf(section: {
+  readonly content: Record<string, unknown>
+  readonly version: number
+}): DescriptionData {
+  const { content } = section
+  const foundBy = deviationFoundBy.find((key) => key === content.foundBy)
+  return {
+    text: text(content.text) ?? '',
+    version: section.version,
+    occurredOn: text(content.occurredOn),
+    foundBy,
+    vehicle: text(content.vehicle),
+    suggestedAffectedMemberId: text(content.suggestedAffectedMemberId),
+  }
 }
 
 function lineOf(event: ViewEvent): TimelineLine {
@@ -197,16 +244,27 @@ export async function caseByReferenceAction({
   const current = view.case
   const events = view.events.map(lineOf)
   const created = view.created ? lineOf(view.created) : undefined
-  const description = view.sections.find((s) => s.key === 'description')
+  const section = view.sections.find((s) => s.key === 'description')
+  const description = section ? descriptionOf(section) : undefined
   const offered = offeredActions(view)
+  const editsDescription = (offered.sections.description ?? []).includes(
+    'saveSection',
+  )
   const names = await namesOf(tx, [
     current.ownerMemberId,
+    ...(description?.suggestedAffectedMemberId
+      ? [description.suggestedAffectedMemberId]
+      : []),
     ...view.people.map((p) => p.memberId),
     ...memberIdsOf([...events, ...(created ? [created] : [])]),
   ])
   const ownerOptions = offered.case.includes('changeOwner')
     ? await activeMembers(tx)
     : undefined
+  const teacherOptions = editsDescription
+    ? await activeTeachingMembers(tx)
+    : undefined
+  const now = new Date()
   const classLabel = current.classCode
     ? (await licenceClasses(tx)).find((c) => c.code === current.classCode)
         ?.label
@@ -222,13 +280,9 @@ export async function caseByReferenceAction({
     severity: current.severity,
     classLabel,
     dueOn: current.dueOn,
+    category: current.category,
     ownerMemberId: current.ownerMemberId,
-    description: description
-      ? {
-          text: text(description.content.text) ?? '',
-          version: description.version,
-        }
-      : undefined,
+    description,
     events,
     // The newest line is the newest the viewer has seen.
     seenEventId: events[0]?.id,
@@ -237,14 +291,16 @@ export async function caseByReferenceAction({
     offered: {
       case: offered.case,
       steps: offered.steps,
-      description: (offered.sections.description ?? []).includes('saveSection'),
+      description: editsDescription,
     },
     ownerOptions,
+    teacherOptions,
+    today: osloDay(now),
     names,
     viewerIsReporter: view.people.some(
       (p) => p.memberId === actor.memberId && p.role === 'reporter',
     ),
-    now: new Date(),
+    now,
   }
   return { ok: true as const, value }
 }
@@ -376,85 +432,59 @@ export type FieldsData = {
   readonly caseId: string
   readonly seenEventId?: string
   readonly expectedVersion: number
-  // One of the two: "Ansvar og frist", or the description.
-  readonly fields?: CaseFieldsChange
-  readonly description?: {
-    readonly text: string
-    readonly expectedSectionVersion?: number
-  }
+  readonly fields: CaseFieldsChange
 }
 
 function changedFields(fields: CaseFieldsChange): ChangeableField[] {
   return [
     ...(fields.severity !== undefined ? (['severity'] as const) : []),
+    ...(fields.category !== undefined ? (['category'] as const) : []),
     ...(fields.ownerMemberId !== undefined ? (['owner'] as const) : []),
     ...(fields.dueOn !== undefined ? (['due'] as const) : []),
   ]
 }
 
-// AC-12: "Ansvar og frist" or the description, through `updateCase`. The form sends only what
-// differs from what it loaded, so `can` checks exactly the fields that change.
+// AC-12: "Ansvar og frist", through `updateCase`. The form sends only what differs from what it
+// loaded, so `can` checks exactly the fields that change. The description has its own save,
+// `saveDeviationSection` (spec 0018, AC-4).
 export async function updateCaseFieldsAction({
   tx,
   actor,
   data,
 }: SchoolHandlerContext<FieldsData>) {
-  const { fields, description } = data
-  if ((fields === undefined) === (description === undefined)) {
-    return { ok: false as const, error: 'invalid_content' as const }
+  const { fields } = data
+  const keys = changedFields(fields)
+  // A reason only goes with a due date change, so on its own there is nothing to save.
+  if (keys.length === 0) {
+    return { ok: true as const, value: { version: data.expectedVersion } }
   }
   const ctx = { now: new Date(), actor: timelineActor(actor) }
-  const base = {
+  const { ownerMemberId } = fields
+  const result = await updateCase(tx, {
     caseId: data.caseId,
     seenEventId: data.seenEventId,
     actor,
-  }
-  let result: Awaited<ReturnType<typeof updateCase<CaseError>>>
-  if (fields) {
-    const keys = changedFields(fields)
-    // A reason only goes with a due date change, so on its own there is nothing to save.
-    if (keys.length === 0) {
-      return { ok: true as const, value: { version: data.expectedVersion } }
-    }
-    const { ownerMemberId } = fields
-    result = await updateCase(tx, {
-      ...base,
-      action: { key: 'changeFields', fields: keys },
-      // The owner's status is read only once `can` passed, so it tells nobody else whether a
-      // member id exists.
-      act: async (state) =>
-        changeFields(
-          state,
-          {
-            expectedVersion: data.expectedVersion,
-            severity: fields.severity,
-            ownerMemberId,
-            owner:
-              ownerMemberId !== undefined
-                ? await memberStatus(tx, { memberId: ownerMemberId })
-                : undefined,
-            dueOn: fields.dueOn,
-            reason: fields.reason,
-          },
-          ctx,
-        ),
-    })
-  } else {
-    result = await updateCase(tx, {
-      ...base,
-      action: { key: 'saveSection', section: 'description' },
-      act: (state) =>
-        saveSection(
-          state,
-          {
-            key: 'description',
-            content: { text: description?.text },
-            expectedVersion: description?.expectedSectionVersion,
-          },
-          ctx,
-        ),
-    })
-  }
+    action: { key: 'changeFields', fields: keys },
+    // The owner's status is read only once `can` passed, so it tells nobody else whether a
+    // member id exists.
+    act: async (state) =>
+      changeFields(
+        state,
+        {
+          expectedVersion: data.expectedVersion,
+          severity: fields.severity,
+          category: fields.category,
+          ownerMemberId,
+          owner:
+            ownerMemberId !== undefined
+              ? await memberStatus(tx, { memberId: ownerMemberId })
+              : undefined,
+          dueOn: fields.dueOn,
+          reason: fields.reason,
+        },
+        ctx,
+      ),
+  })
   if (!result.ok) {
     return typeof result.error === 'string'
       ? { ok: false as const, error: result.error }
@@ -463,9 +493,75 @@ export async function updateCaseFieldsAction({
   return { ok: true as const, value: { version: result.value.case.version } }
 }
 
-// The choices on Meld avvik (AC-1): the licence classes, in their own order.
+export type SectionData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  readonly key: string
+  readonly content: Record<string, unknown>
+  // The section version the form loaded; none for a first save.
+  readonly expectedSectionVersion?: number
+}
+
+const memberIdSchema = z.uuid()
+
+// Spec 0018, AC-4: every document section of a deviation saves here. `can` checks the section's
+// writers, core the section's schema and the description's own rules (`date_in_future` against
+// today in Europe/Oslo, a newly suggested teacher). The suggested member is read only after
+// `can` passed.
+export async function saveDeviationSectionAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<SectionData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const suggestion = memberIdSchema.safeParse(
+    data.content.suggestedAffectedMemberId,
+  )
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    action: { key: 'saveSection', section: data.key },
+    act: async (state) => {
+      if (state.case.type !== 'deviation') return err('unknown_section')
+      return saveDeviationDocument(
+        state,
+        {
+          key: data.key,
+          content: data.content,
+          expectedVersion: data.expectedSectionVersion,
+          suggested: suggestion.success
+            ? await memberStatus(tx, { memberId: suggestion.data })
+            : undefined,
+        },
+        ctx,
+      )
+    },
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return {
+    ok: true as const,
+    value: { sectionVersion: result.value.section?.version },
+  }
+}
+
+// The choices on Meld avvik (spec 0007, AC-1; spec 0018, AC-3, AC-6): the licence classes in
+// their own order, the teachers a report may concern, and today in Europe/Oslo by the server's
+// clock, the default and the latest "Når skjedde det?".
 export async function reportOptionsAction({
   tx,
 }: SchoolHandlerContext<{ readonly slug: string }>) {
-  return { ok: true as const, value: { classes: await licenceClasses(tx) } }
+  return {
+    ok: true as const,
+    value: {
+      classes: await licenceClasses(tx),
+      teachers: await activeTeachingMembers(tx),
+      today: osloDay(new Date()),
+    },
+  }
 }

@@ -28,7 +28,16 @@ test('a report goes through the inbox to closed, and another school sees nothing
   // The teacher reports and lands on the new case.
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
   await open(asTeacher.page, `${base}/meld-avvik`)
+  // The vehicle is asked only for a vehicle incident (spec 0018, AC-3).
+  const kind = asTeacher.page.getByLabel('Hva slags avvik?')
+  await kind.selectOption({ label: 'Hendelse med kjøretøy' })
+  await asTeacher.page.getByLabel('Kjøretøy').fill('Bil 3')
+  await kind.selectOption({ label: 'Nestenulykke' })
+  await expect(asTeacher.page.getByLabel('Kjøretøy')).toHaveCount(0)
   await asTeacher.page.getByLabel('Kort tittel').fill(title)
+  await asTeacher.page
+    .getByLabel('Hvordan ble det oppdaget?')
+    .selectOption({ label: 'Egen observasjon' })
   await asTeacher.page
     .getByLabel('Hva skjedde?')
     .fill('Elev E-4821 glemte speilet før feltskifte.')
@@ -41,6 +50,9 @@ test('a report goes through the inbox to closed, and another school sees nothing
     asTeacher.page.getByRole('heading', { level: 1, name: title }),
   ).toBeVisible()
   await expect(asTeacher.page.getByText('Avvik AVV-1 er meldt')).toBeVisible()
+  const what = asTeacher.page.getByRole('region', { name: 'Hva det gjelder' })
+  await expect(what).toContainText('Egen observasjon')
+  await expect(what).not.toContainText('Bil 3')
   await expect(
     asTeacher.page.getByText('Saken er meldt, og faglig leder følger den opp.'),
   ).toBeVisible()
@@ -145,6 +157,9 @@ test('the inbox never shows a case you just closed', async ({
 
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
   await open(asTeacher.page, `${base}/meld-avvik`)
+  await asTeacher.page
+    .getByLabel('Hva slags avvik?')
+    .selectOption({ label: 'Brutt rutine' })
   await asTeacher.page.getByLabel('Kort tittel').fill(title)
   await asTeacher.page.getByLabel('Hva skjedde?').fill('Elev E-1002.')
   await asTeacher.page.getByRole('button', { name: 'Meld avvik' }).click()

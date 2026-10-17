@@ -11,10 +11,10 @@ export function fieldMessage(errors: readonly unknown[]): string | undefined {
       message?: unknown
     }
     if (issue.code === 'too_small') return m.form_error_required()
-    // A rule that needs more than the field itself, like a moved due date's reason (AC-12).
-    if (issue.code === 'custom' && issue.message === 'required') {
-      return m.form_error_required()
-    }
+    // A rule that needs more than the field itself, like a moved due date's reason (AC-12), or
+    // a choice left empty (spec 0018, AC-3).
+    if (issue.message === 'required') return m.form_error_required()
+    if (issue.message === 'date_in_future') return m.case_error_date_in_future()
     if (issue.code === 'too_big' && typeof issue.maximum === 'number') {
       return m.form_error_too_long({ max: issue.maximum })
     }

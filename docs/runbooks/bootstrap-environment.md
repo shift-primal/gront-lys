@@ -102,7 +102,7 @@ One small pull request changes `.env.<env>`: `APP_URL` and `BETTER_AUTH_URL` (th
 
 **Production only**: create the `production` branch from a commit staging already runs. From then on a release is one step:
 
-GitHub, Actions, **Promote**, Run workflow (from `main`). Leave the commit empty to release the head of `main`, or give the sha of an earlier commit on `main`. It moves `production` forward to that commit only if the commit is on `main`, is ahead of `production`, and every workflow in its `REQUIRED_WORKFLOWS` (today `check.yml` and `staging-smoke.yml`, so staging must have deployed and smoke tested the commit) has a passing run on it. Otherwise it fails and says which rule stopped it. Its summary lists the commits released, and Railway deploys the moved branch.
+GitHub, Actions, **Promote**, Run workflow (from `main`). Leave the commit empty to release the head of `main`, or give the sha of an earlier commit on `main`. It moves `production` forward to that commit only if the commit is on `main`, is ahead of `production`, and every workflow in its `REQUIRED_WORKFLOWS` (today `check.yml:push` and `staging-smoke.yml`) has a passing run on it: `Check` on `main`'s own push run, the only one that runs e2e (pull requests skip it), and staging must have deployed and smoke tested the commit. Otherwise it fails and says which rule stopped it. Its summary lists the commits released, and Railway deploys the moved branch.
 
 Staging deploys every green commit on `main`, so a green commit on `main` is one staging already runs (or ran, for an earlier one). The run uses only its own Actions token; the repo still holds no secrets. By hand, `git push origin <sha>:production` does the same move without the checks, and deploys too, so use the workflow.
 
@@ -154,9 +154,35 @@ varlock run -- node bin/admin-create.mjs you@example.no
 
 It asks for your name and a password without echo (spec 0008, AC-1). It refuses an account that already is a system admin and changes nothing. A Neon branch carried over from an earlier setup may already hold your admin; then just sign in with its old password. Until email is on, a forgotten admin password has no reset path of its own, so keep it in your password manager. If it is lost anyway, take the admin flag off on the owner connection, `delete from system_admin where user_id = (select id from "user" where lower(email) = '<email>');`, then run `admin-create` again: it asks to replace the password, sets the new one, and makes the account an admin again in one transaction.
 
-## 8. Domains, later
+## 8. Domains
 
-Until the product domain exists, both environments use their Railway names (AC-22). When it does: add the custom domains in Railway (production: the bare name, staging: `staging.`), add the records Railway shows to Cloudflare, switch `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>`, put staging behind Cloudflare Access with a bypass for `/api/health` and `/api/email/events` (AC-23), switch Better Auth's IP header to `cf-connecting-ip` and run the spoof check again (AC-25). The staging smoke run (`.github/workflows/staging-smoke.yml`) reads its URL from `APP_URL` in `.env.staging` and visits signed out pages and `/api/auth`, so it needs a way through Access: in Cloudflare Zero Trust create a service token (Access, Service credentials, Service Tokens) named `github-staging-smoke`, add a policy with action **Service Auth** that includes that token to the staging application, and store its Client ID and Client Secret as the GitHub repository secrets `STAGING_ACCESS_CLIENT_ID` and `STAGING_ACCESS_CLIENT_SECRET`. These two are the repo's only GitHub secrets, scoped to staging (Kasper, 2026-10-16). Rotate them in both places together.
+Today production runs on `grontlys.haugestol.com` and staging on `staging-grontlys.haugestol.com` (AC-22). The domain lives in only two places: `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>` (plus `EMAIL_FROM` and Mailjet's callback once email is on, [email runbook](email-mailjet.md)), and the records below. Moving to another domain later is these same steps with the new names.
+
+Production's record is **DNS only** (not proxied by Cloudflare), so its client IP stays Railway's `x-real-ip`. Staging's record is **proxied**, so it can sit behind Cloudflare Access (AC-23), and `.env.staging` sets `CLIENT_IP_HEADER=cf-connecting-ip` (AC-25): behind the proxy, `x-real-ip` is Cloudflare's own address. Production stays unproxied on purpose. Railway cannot limit its edge to Cloudflare, so anyone can reach a proxied service straight through Railway's edge and set their own `cf-connecting-ip`, which would let them dodge the sign in throttle. Staging accepts that gap because it holds demo data only (AC-16).
+
+Staging's name is one level under the zone (`staging-grontlys`, not `staging.grontlys`) on purpose: Cloudflare's free certificate covers `*.haugestol.com` only one level deep, so a proxied two level name would fail TLS. Proxying staging needs the whole `haugestol.com` zone on Cloudflare (the free plan cannot proxy a single subdomain whose zone lives elsewhere). If the zone is elsewhere and you would rather not move it, add staging's records as plain DNS too, set `CLIENT_IP_HEADER` back to `x-real-ip` in `.env.staging`, and skip steps 6 and 7 below: staging then stays open, as it was on its Railway name.
+
+Do staging first, then production. For each environment:
+
+1. **Railway.** On the web service: Settings, Networking, **Custom Domain**, enter the name (`grontlys.haugestol.com` or `staging-grontlys.haugestol.com`) and keep the port Railway suggests (the one the service listens on). Railway shows a `CNAME` record (the name pointing at a `*.up.railway.app` target) and may show a `TXT` record named `_railway-verify.<name>`.
+2. **DNS.** Add exactly those records in the `haugestol.com` zone:
+
+   | Type | Name (in the `haugestol.com` zone) | Value | Cloudflare proxy |
+   |---|---|---|---|
+   | `CNAME` | `grontlys` | the target Railway shows for production | off (DNS only, grey cloud) |
+   | `CNAME` | `staging-grontlys` | the target Railway shows for staging | on (proxied, orange cloud) |
+   | `TXT` | `_railway-verify.grontlys` (and `_railway-verify.staging-grontlys`) | the value Railway shows, if it shows one | n/a |
+
+   With the proxy on, Cloudflare's SSL/TLS mode must be **Full** (Flexible loops redirects against Railway's https). If other sites in the zone need another mode, set Full for `staging-grontlys.haugestol.com` alone with a Configuration Rule.
+3. **Wait for the certificate.** Railway shows the domain as verified with a certificate (a few minutes, sometimes up to an hour). Then `curl -s -o /dev/null -w '%{http_code}\n' https://<name>/api/health` answers `200`.
+4. **Switch the env file and release.** One pull request sets `APP_URL` and `BETTER_AUTH_URL` in `.env.<env>` (and `CLIENT_IP_HEADER` for a proxied environment). Merge it only once step 3 passes for staging: staging deploys it after `Check`, and from then on its Railway name fails Better Auth's origin check, on purpose. Production changes only when you release it ([step 5](#5-the-pull-request-with-the-real-values): run the Promote workflow), so do steps 1 to 3 for production before the next release.
+5. **Remove the Railway name.** On the web service, delete the generated `*.up.railway.app` domain. On staging do it right away, or the Railway name skips Cloudflare Access. On production, once the new name has worked for a day; nothing links to the old name, and it can no longer sign anyone in.
+6. **Cloudflare Access (staging only, AC-23).** In Cloudflare Zero Trust (the free plan covers 50 people): Access, Applications, **Add an application**, Self hosted:
+   - Application `Grønt Lys staging`, domain `staging-grontlys.haugestol.com`, a policy **Allow** with **Emails** set to you and your testers, login method one time PIN.
+   - A second application, `Grønt Lys staging bypass`, with two domains, `staging-grontlys.haugestol.com/api/health` and `staging-grontlys.haugestol.com/api/email/events`, and one policy with action **Bypass** and **Everyone**. The more specific path wins, so health checks and Mailjet's callback get through.
+   - The staging smoke run (`.github/workflows/staging-smoke.yml`) reads its URL from `APP_URL` in `.env.staging` and visits signed out pages and `/api/auth`, so it needs a way through Access: create a service token (Access, Service credentials, Service Tokens) named `github-staging-smoke`, add a policy with action **Service Auth** that includes that token to the `Grønt Lys staging` application, and store its Client ID and Client Secret as the GitHub repository secrets `STAGING_ACCESS_CLIENT_ID` and `STAGING_ACCESS_CLIENT_SECRET`. These two are the repo's only GitHub secrets, scoped to staging (Kasper, 2026-10-16). Rotate them in both places together.
+   - Check: `curl -s -o /dev/null -w '%{http_code}\n' https://staging-grontlys.haugestol.com/` answers `302` (to `cloudflareaccess.com`), and `/api/health` answers `200`.
+7. **The client IP check again (AC-25).** Run the spoof check from the table below against the new name. On staging, add `cf-connecting-ip` to the headers you vary (Cloudflare overwrites it, so the 6th try must still be throttled), and get through Access with the `github-staging-smoke` service token from step 6, sending its `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers.
 
 ## Check it worked
 
@@ -172,7 +198,8 @@ Until the product domain exists, both environments use their Railway names (AC-2
 | Staging follows `main` after CI | A merge with `Check` red does not deploy; green does | AC-14 |
 | Staging smoke runs after each deploy | Actions shows a green `Staging smoke <sha>` run for the commit staging just deployed; a manual run (Run workflow on `main`) does the same | |
 | Production deploys by hand only | A merge to `main` leaves production alone; running Promote releases that commit | AC-14 |
-| The client IP cannot be spoofed | Sign in wrongly 6 times with a different `x-forwarded-for` and `x-real-ip` on each try: the 6th is still throttled | AC-25 |
+| The client IP cannot be spoofed | Sign in wrongly 6 times with a different `x-forwarded-for` and `x-real-ip` (and on staging `cf-connecting-ip`) on each try: the 6th is still throttled | AC-25 |
+| Staging sits behind Access | `/` redirects to Cloudflare Access; `/api/health` answers 200; the Railway name is gone | AC-22, AC-23 |
 | Sentry sees both sides | Throw a test error on the server and in the browser: both arrive tagged with `<env>` and the commit | AC-9 |
 | Staging has demo data only | `select email from "user";` on `staging` lists only the demo accounts | AC-16, AC-17 |
 | Email | Staging: `EMAIL_TRANSPORT=disabled` in `.env.staging`; production follows spec 0009 | AC-24 |

@@ -43,10 +43,15 @@ export type CaseTypeDefinition<
     readonly from: NoInfer<Step>
     readonly to: NoInfer<Step>
   }[]
+  // The category keys a case of this type may carry (spec 0018, AC-1), possibly none. They
+  // generate the `case_file_type_category` CHECK and the UI's words.
+  readonly categories: readonly string[]
   readonly fields: {
     readonly severity: FieldRule
     readonly class: FieldRule
     readonly due: FieldRule
+    // `absent` exactly when `categories` is empty.
+    readonly category: FieldRule
   }
   readonly personRoles: readonly CasePersonRole[]
   readonly defaultOwner: 'faglig_leder'

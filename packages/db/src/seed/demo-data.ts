@@ -1,4 +1,4 @@
-import type { Severity } from '@gront-lys/core/cases'
+import type { DeviationCategory, Severity } from '@gront-lys/core/cases'
 import type { CompetenceKind, EmploymentStatus } from '@gront-lys/core/people'
 import type {
   MemberRole,
@@ -98,6 +98,7 @@ export type DemoCase = {
   readonly reporter: string
   readonly title: string
   readonly text: string
+  readonly category: DeviationCategory
   readonly severity?: Severity
   readonly classCode?: string
   readonly dueDays?: number
@@ -461,6 +462,7 @@ export const demoCases: readonly DemoCase[] = [
     reporter: 'anders@example.no',
     title: 'Elev kjørte mot rødt lys i Storgata',
     text: 'Under kjøretime i Storgata kjørte eleven over stopplinjen på rødt lys. Jeg bremset med dobbeltpedalen. Ingen skader. Vi tok en prat etterpå og la inn mer kryssøving neste time.',
+    category: 'student_incident',
     severity: 'high',
     classCode: 'B',
     dueDays: 3,
@@ -472,6 +474,7 @@ export const demoCases: readonly DemoCase[] = [
     reporter: 'ola@example.no',
     title: 'Sjekklisten før sikkerhetskurs på bane manglet',
     text: 'Sjekklisten for bil og utstyr før sikkerhetskurs på bane var ikke fylt ut. Kurset ble gjennomført, men vi må sikre at listen brukes hver gang.',
+    category: 'broken_routine',
     severity: 'medium',
     classCode: 'B',
     dueDays: -5,
@@ -484,6 +487,7 @@ export const demoCases: readonly DemoCase[] = [
     reporter: 'maria@example.no',
     title: 'Slakk bremsepedal på dobbeltpedal i bil 3',
     text: 'Dobbeltpedalen på passasjersiden i bil 3 føles slakk og tar sent. Bilen er satt bort til den er sjekket.',
+    category: 'equipment',
     severity: 'critical',
     dueDays: 20,
     finalStep: 'handling',
@@ -495,6 +499,7 @@ export const demoCases: readonly DemoCase[] = [
     reporter: 'line@example.no',
     title: 'Gjennomført obligatorisk kurs ble ikke registrert i TEA i tide',
     text: 'Et gjennomført trinn 2 kurs ble registrert i TEA etter fem dager i stedet for innen fire. Registreringen er nå på plass.',
+    category: 'broken_routine',
     severity: 'low',
     finalStep: 'closed',
     note: 'Rutinen for registrering er gjennomgått med kontoret.',
@@ -505,6 +510,7 @@ export const demoCases: readonly DemoCase[] = [
     reporter: 'silje@example.no',
     title: 'Dobbeltbooket klasserom til trafikalt grunnkurs',
     text: 'To grupper på trafikalt grunnkurs var satt opp i samme rom samme kveld. Den ene gruppen ble flyttet.',
+    category: 'other',
     finalStep: 'reported',
   },
   {
@@ -513,6 +519,7 @@ export const demoCases: readonly DemoCase[] = [
     reporter: 'emma@example.no',
     title: 'Elev møtte uten godkjent MC hjelm',
     text: 'Eleven møtte til kjøretime på klasse A2 med en hjelm uten godkjenningsmerke. Timen ble flyttet til eleven hadde godkjent utstyr.',
+    category: 'equipment',
     severity: 'medium',
     classCode: 'A2',
     dueDays: 10,
@@ -524,6 +531,7 @@ export const demoCases: readonly DemoCase[] = [
     reporter: 'ida@example.no',
     title: 'Glatt underlag på øvingsplassen',
     text: 'Øvingsplassen var islagt ved oppstart av morgentimene og var ikke strødd. Vi ventet med manøvrering til det var strødd.',
+    category: 'near_miss',
     severity: 'medium',
     dueDays: 7,
     finalStep: 'handling',

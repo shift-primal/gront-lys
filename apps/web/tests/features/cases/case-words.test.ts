@@ -52,6 +52,7 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     offered: { case: [], steps: [], description: false },
     names,
     viewerIsReporter: false,
+    today: '2026-10-03',
     now: new Date('2026-10-03T10:00:00Z'),
     ...fields,
   }
@@ -126,6 +127,15 @@ describe('eventWords (AC-9, the timeline table)', () => {
     expect(
       words({ kind: 'severity_changed', from: 'low', to: 'critical' }),
     ).toBe('Endret alvorlighet fra Lav til Kritisk')
+  })
+
+  it('words a category change, from none on an older case (spec 0018, AC-1)', () => {
+    expect(
+      words({ kind: 'category_changed', from: 'near_miss', to: 'equipment' }),
+    ).toBe('Endret hva slags fra Nestenulykke til Utstyr i stykker')
+    expect(words({ kind: 'category_changed', to: 'other' })).toBe(
+      'Endret hva slags fra Ikke satt til Annet',
+    )
   })
 
   it('reads a severity value it does not know as "Ikke satt"', () => {
@@ -281,6 +291,15 @@ describe('caseErrorText', () => {
     )
     expect(caseErrorText('read_only')).toBe(
       'Skolen er bare åpen for lesing nå.',
+    )
+    expect(caseErrorText('invalid_category')).toBe(
+      'Velg en av typene i listen.',
+    )
+    expect(caseErrorText('date_in_future')).toBe(
+      'Datoen kan ikke være frem i tid.',
+    )
+    expect(caseErrorText('member_not_found')).toBe(
+      'Personen er ikke lenger aktiv i skolen. Velg en annen.',
     )
   })
 

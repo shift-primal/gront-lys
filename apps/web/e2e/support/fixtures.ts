@@ -201,6 +201,10 @@ export const test = base.extend<
         })
         const page = await context.newPage()
         await open(page, `/s/${school.slug}/meld-avvik`)
+        await page
+          .getByLabel('Hva slags avvik?')
+          .selectOption({ label: 'Hendelse med kjøretøy' })
+        await page.getByLabel('Kjøretøy').fill('Bil 3')
         await page.getByLabel('Kort tittel').fill('Glemte speilkontroll')
         await page
           .getByLabel('Hva skjedde?')

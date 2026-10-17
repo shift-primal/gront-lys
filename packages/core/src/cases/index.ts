@@ -39,7 +39,13 @@ export {
   type StepDefinition,
 } from './define.ts'
 export { daysLeft, isOverdue } from './due.ts'
-export { deviationReport, type MoveTarget, moveWithNote } from './flows.ts'
+export {
+  deviationReport,
+  type MoveTarget,
+  moveWithNote,
+  type SuggestedMember,
+  saveDeviationDocument,
+} from './flows.ts'
 export {
   type CaseFieldsBase,
   type CaseFieldsChange,
@@ -48,18 +54,22 @@ export {
   caseFieldsDiff,
   caseFieldsForm,
   caseFieldsFormFor,
+  type DescriptionForm,
   descriptionForm,
+  descriptionFormFor,
   dueNeedsReason,
   moveCaseForm,
   type ReportDeviationForm,
   reasonForm,
   reportDeviationForm,
+  reportDeviationFormFor,
 } from './forms.ts'
 export {
   type CaseTypeCheck,
   type CaseTypeKey,
   type CaseTypeRegistry,
   caseReference,
+  caseTypeCategories,
   caseTypeKeys,
   caseTypeOf,
   caseTypeSteps,
@@ -68,7 +78,17 @@ export {
   registerCaseTypes,
   validateCaseType,
 } from './registry.ts'
-export { deviation } from './types/deviation.ts'
+export {
+  type DeviationCategory,
+  type DeviationDescription,
+  type DeviationFoundBy,
+  deviation,
+  deviationCategories,
+  deviationDescriptionSchema,
+  deviationFoundBy,
+  deviationVehicleSchema,
+  vehicleCategory,
+} from './types/deviation.ts'
 export {
   type ActorKind,
   type Audience,
