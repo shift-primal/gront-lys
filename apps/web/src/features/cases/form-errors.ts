@@ -9,6 +9,18 @@ export function fieldMessage(errors: readonly unknown[]): string | undefined {
       code?: unknown
       maximum?: unknown
       message?: unknown
+      origin?: unknown
+    }
+    // "Deltakere" left empty on a new meeting (spec 0020, AC-3).
+    if (issue.message === 'participant_required') {
+      return m.case_error_participant_required()
+    }
+    // A number out of its range, like a meeting's "Varighet": the hint says the range.
+    if (
+      issue.origin === 'number' &&
+      (issue.code === 'too_small' || issue.code === 'too_big')
+    ) {
+      return m.form_error_invalid()
     }
     if (issue.code === 'too_small') return m.form_error_required()
     // A rule that needs more than the field itself, like a moved due date's reason (AC-12), or

@@ -24,6 +24,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 import { member } from './member.ts'
@@ -114,6 +115,8 @@ export const caseFile = schoolTable(
         foreignColumns: [licenceClass.code],
       }).onDelete('restrict'),
       index('case_file_stage_due_idx').on(t.schoolId, t.stage, t.dueOn),
+      // The meeting list (spec 0020, AC-14): one type by date, then number, as its keyset.
+      index('case_file_type_due_idx').on(t.schoolId, t.type, t.dueOn, t.number),
       index('case_file_open_owner_idx')
         .on(t.schoolId, t.ownerMemberId)
         .where(sql`stage in ('new', 'in_progress')`),
@@ -186,6 +189,8 @@ export const caseEvent = schoolTable(
         'update',
         'delete',
       ]),
+      // The target of `case_link_source_event_fk` (spec 0020, AC-9): an event of one case.
+      unique('case_event_case_id_unique').on(t.schoolId, t.caseId, t.id),
       foreignKey({
         name: 'case_event_case_fk',
         columns: [t.schoolId, t.caseId],
@@ -314,12 +319,17 @@ const linkIsVisible = sql.raw(
 // A link between two cases of one school (spec 0003, spec 0019, AC-9): a follow up made from a
 // deviation (`created_from`, from the follow up to its source), or two related cases (`related`,
 // stored once and read both ways, #27). Never updated; only a `related` link is ever removed.
+// A follow up made from a meeting decision also names that decision (`source_event_id`, spec
+// 0020); `app_decision_linked` (migration 0030) reads those ids for one case past RLS.
 export const caseLink = schoolTable(
   'case_link',
   {
     fromCaseId: uuid('from_case_id').notNull(),
     toCaseId: uuid('to_case_id').notNull(),
     kind: text('kind', { enum: caseLinkKinds }).notNull(),
+    // The root of the meeting decision a follow up was made from (spec 0020, AC-9): an event of
+    // the case the link points to, and at most one follow up per decision.
+    sourceEventId: uuid('source_event_id'),
   },
   {
     extras: (t) => [
@@ -352,9 +362,21 @@ export const caseLink = schoolTable(
         columns: [t.schoolId, t.toCaseId],
         foreignColumns: [caseFile.schoolId, caseFile.id],
       }).onDelete('restrict'),
+      foreignKey({
+        name: 'case_link_source_event_fk',
+        columns: [t.schoolId, t.toCaseId, t.sourceEventId],
+        foreignColumns: [caseEvent.schoolId, caseEvent.caseId, caseEvent.id],
+      }).onDelete('restrict'),
       index('case_link_to_idx').on(t.schoolId, t.toCaseId),
+      uniqueIndex('case_link_source_event_unique')
+        .on(t.schoolId, t.toCaseId, t.sourceEventId)
+        .where(sql`source_event_id is not null`),
       check('case_link_kind_valid', oneOf('kind', caseLinkKinds)),
       check('case_link_not_self', sql`from_case_id <> to_case_id`),
+      check(
+        'case_link_source_kind',
+        sql`source_event_id is null or kind = 'created_from'`,
+      ),
     ],
   },
 )

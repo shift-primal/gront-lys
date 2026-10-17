@@ -56,6 +56,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       expect.arrayContaining([
         'app_school_is_closed',
         'school_has_active_faglig_leder',
+        // Spec 0020, AC-9: which decisions of a meeting already have their follow up.
+        'app_decision_linked',
       ]),
     )
     expect(definerFunctionProblems(functions)).toEqual([])

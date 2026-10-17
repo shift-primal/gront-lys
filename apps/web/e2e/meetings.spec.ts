@@ -1,0 +1,154 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import { expect, open, signedInContext, test } from './support/fixtures'
+import { settled } from './support/settled'
+
+const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
+const phone = { width: 390, height: 844 }
+const desktop = { width: 1280, height: 800 }
+// The reference as the address bar carries it, Ø percent encoded or not.
+const meetingUrl = (n: number) => new RegExp(`/sak/M(?:Ø|%C3%98)T-${n}$`)
+
+async function axeViolations(page: Page) {
+  await settled(page)
+  const results = await new AxeBuilder({ page }).withTags(wcag).analyze()
+  return results.violations.map((v) => `${v.id}: ${v.help}`)
+}
+
+async function sideways(page: Page) {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  )
+}
+
+// Spec 0020, AC-1, AC-3, AC-14 and AC-15: the leader plans a meeting from "Nytt møte" at 390px
+// and by keyboard, the case page shows "Tid og sted", and the participant finds it under
+// "Kommende" on "Møter", where a meeting dated in the past says "Referat mangler".
+test('a leader plans a meeting with a teacher, who finds it on the Møter page', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const teacher = await data.account()
+  const other = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: other.userId,
+    role: 'teacher',
+    givenName: 'Åse',
+    familyName: 'Annen',
+  })
+  const base = `/s/${school.slug}`
+
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: phone,
+  })
+  const page = asLeader.page
+
+  // "Nytt møte" sits in the inbox header for a leader.
+  await open(page, `${base}/innboks`)
+  await page.getByRole('link', { name: 'Nytt møte' }).click()
+  await page.waitForURL(`**${base}/moter/ny`)
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Nytt møte' }),
+  ).toBeVisible()
+  await expect(page.getByLabel('Varighet i minutter')).toHaveValue('60')
+  expect(await axeViolations(page), 'axe on the form').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+
+  // Nothing filled in: the required fields say so, "Deltakere" in its own words.
+  await page.getByRole('button', { name: 'Lagre møtet' }).click()
+  await expect(page.getByText('Velg minst én deltaker.')).toBeVisible()
+  await expect(page.getByText('Fyll ut dette feltet.').first()).toBeVisible()
+  expect(await axeViolations(page), 'axe on the errors').toEqual([])
+
+  // By keyboard: the kind, a participant, the date and the time; the title fills itself in.
+  await page.getByLabel('Hva slags møte?').focus()
+  await page.getByLabel('Hva slags møte?').selectOption({ label: 'Veiledning' })
+  await page.getByLabel('Tor Lærer').focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByText('Tor Lærer får se møtet')).toBeVisible()
+  await page.getByLabel('Dato').fill('2099-03-02')
+  await page.getByLabel('Klokkeslett').fill('09:30')
+  await expect(page.getByLabel('Tittel')).toHaveValue('Veiledning 02.03.2099')
+  await page.getByLabel('Sted eller lenke').fill('Møterom 2')
+  await page.getByRole('button', { name: 'Lagre møtet' }).focus()
+  await page.keyboard.press('Enter')
+  await page.waitForURL(meetingUrl(1))
+
+  // The case page: the kind, the step and "Tid og sted".
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Veiledning 02.03.2099' }),
+  ).toBeVisible()
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { name: 'Tid og sted' })).toBeVisible()
+  await expect(main.getByText('09:30')).toBeVisible()
+  await expect(main.getByText('Møterom 2')).toBeVisible()
+  await expect(main.getByText('Planlagt').first()).toBeVisible()
+  expect(await axeViolations(page), 'axe on the case page').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+
+  // A meeting recorded after it was held, with both teachers.
+  await open(page, `${base}/moter/ny`)
+  await page.getByLabel('Hva slags møte?').selectOption({ label: 'Avklaring' })
+  await page.getByLabel('Tor Lærer').check()
+  await page.getByLabel('Åse Annen').check()
+  await page.getByLabel('Dato').fill('2020-05-04')
+  await page.getByLabel('Klokkeslett').fill('14:00')
+  await page.getByRole('button', { name: 'Lagre møtet' }).click()
+  await page.waitForURL(meetingUrl(2))
+
+  // The leader's list: the past one first, "Referat mangler" on it.
+  await page.setViewportSize(desktop)
+  await open(page, `${base}/moter`)
+  const table = page.getByRole('table', {
+    name: 'Kommende møter, det tidligste først',
+  })
+  await expect(table.getByRole('row')).toHaveCount(3)
+  await expect(table.getByRole('row').nth(1)).toContainText('Referat mangler')
+  await expect(table.getByRole('row').nth(1)).toContainText('Avklaring')
+  await expect(table.getByRole('row').nth(2)).toContainText('kl. 09:30')
+  await expect(page.getByRole('link', { name: 'Nytt møte' })).toBeVisible()
+  expect(await axeViolations(page), 'axe on the leader list').toEqual([])
+  await asLeader.context.close()
+
+  // The teacher finds "Møter" in the menu, both meetings, as cards at 390px, and no "Nytt møte".
+  const asTeacher = await signedInContext(browser, baseURL ?? '', teacher, {
+    viewport: phone,
+  })
+  const tp = asTeacher.page
+  await open(tp, `${base}/moter`)
+  await expect(
+    tp.getByRole('heading', { level: 1, name: 'Møter' }),
+  ).toBeVisible()
+  await expect(
+    tp.getByRole('heading', { level: 2, name: 'Kommende' }),
+  ).toBeVisible()
+  await expect(tp.getByRole('link', { name: 'Nytt møte' })).toHaveCount(0)
+  await expect(tp.getByText('Referat mangler')).toBeVisible()
+  await expect(tp.getByText('Veiledning 02.03.2099')).toBeVisible()
+  expect(await axeViolations(tp), 'axe on the teacher list').toEqual([])
+  expect(await sideways(tp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  // A teacher cannot open "Nytt møte".
+  await tp.goto(`${base}/moter/ny`)
+  await expect(
+    tp.getByRole('heading', { level: 1, name: 'Nytt møte' }),
+  ).toHaveCount(0)
+  await asTeacher.context.close()
+})

@@ -1,3 +1,4 @@
+import { osloDay } from '../oslo.ts'
 import { err, ok, type Result } from '../result.ts'
 import type { DeputyArea, MemberStatus } from '../tenancy/values.ts'
 import { type CaseTypeDefinition, type FieldRule, stepRoles } from './define.ts'
@@ -163,6 +164,8 @@ export type CaseError =
   | 'due_in_past'
   | 'controller_is_owner'
   | 'invalid_link'
+  // A meeting needs at least one participant besides its organiser (spec 0020, AC-3).
+  | 'participant_required'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -223,6 +226,14 @@ export function createCase(
     fieldProblem(def.fields.category, input.category) ??
     categoryProblem(def, input.category)
   if (problem) return err(problem)
+  // Before today in Europe/Oslo by the server's clock, for a type that says so (spec 0019, AC-2).
+  if (
+    def.refusePastDue === true &&
+    input.dueOn !== undefined &&
+    input.dueOn < osloDay(ctx.now)
+  ) {
+    return err('due_in_past')
+  }
 
   // The leader and the reporter are active by construction (withSchool admits only active members).
   const ownerMemberId = input.ownerMemberId ?? defaultOwnerOf(def, input)

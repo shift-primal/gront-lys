@@ -15,6 +15,7 @@ import { m } from '@gront-lys/i18n/messages'
 export const typeLabels: Readonly<Record<string, () => string>> = {
   deviation: () => m.case_type_deviation(),
   follow_up: () => m.case_type_follow_up(),
+  meeting: () => m.case_type_meeting(),
 }
 
 export const stepLabels: Readonly<Record<string, () => string>> = {
@@ -27,6 +28,10 @@ export const stepLabels: Readonly<Record<string, () => string>> = {
   'follow_up.for_control': () => m.case_step_follow_up_for_control(),
   'follow_up.closed': () => m.case_step_follow_up_closed(),
   'follow_up.cancelled': () => m.case_step_follow_up_cancelled(),
+  'meeting.planned': () => m.case_step_meeting_planned(),
+  'meeting.held': () => m.case_step_meeting_held(),
+  'meeting.closed': () => m.case_step_meeting_closed(),
+  'meeting.cancelled': () => m.case_step_meeting_cancelled(),
 }
 
 export const sectionLabels: Readonly<Record<string, () => string>> = {
@@ -39,6 +44,7 @@ export const sectionLabels: Readonly<Record<string, () => string>> = {
   'follow_up.description': () => m.case_section_follow_up_description(),
   'follow_up.subtasks': () => m.case_section_follow_up_subtasks(),
   'follow_up.progress': () => m.case_section_follow_up_progress(),
+  'meeting.plan': () => m.case_section_meeting_plan(),
 }
 
 // Who a party is, and who gave a statement (spec 0018, AC-7, AC-8).
@@ -77,6 +83,8 @@ export function personRoleLabel(role: CasePersonRole): string {
       return m.case_person_role_affected()
     case 'controller':
       return m.case_person_role_controller()
+    case 'participant':
+      return m.case_person_role_participant()
     default:
       return m.case_person_role_other()
   }
@@ -98,6 +106,7 @@ export const sectionSavedLabels: Readonly<Record<string, () => string>> = {
   'deviation.conclusion': () => m.case_event_section_saved_conclusion(),
   'follow_up.description': () => m.case_event_section_saved(),
   'follow_up.subtasks': () => m.case_event_section_saved_subtasks(),
+  'meeting.plan': () => m.case_event_section_saved_plan(),
 }
 
 // Keyed `<type>.<category>` (spec 0018, AC-2).
@@ -116,6 +125,14 @@ export const categoryLabels: Readonly<Record<string, () => string>> = {
   'follow_up.documentation': () => m.case_category_follow_up_documentation(),
   'follow_up.equipment': () => m.case_category_follow_up_equipment(),
   'follow_up.other': () => m.case_category_follow_up_other(),
+  'meeting.guidance': () => m.case_category_meeting_guidance(),
+  'meeting.follow_up': () => m.case_category_meeting_follow_up(),
+  'meeting.debrief': () => m.case_category_meeting_debrief(),
+  'meeting.clarification': () => m.case_category_meeting_clarification(),
+  'meeting.escalated_deviation': () =>
+    m.case_category_meeting_escalated_deviation(),
+  'meeting.all_staff': () => m.case_category_meeting_all_staff(),
+  'meeting.other': () => m.case_category_meeting_other(),
 }
 
 // How a deviation was found (spec 0018, AC-3).
@@ -192,6 +209,7 @@ export function severityTerm(type: string): string {
 // is created (spec 0019).
 const createdLines: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_event_created_follow_up(),
+  meeting: () => m.case_event_created_meeting(),
 }
 
 export function createdLine(type: string): string {
@@ -200,6 +218,7 @@ export function createdLine(type: string): string {
 
 const createdTerms: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_fact_created_follow_up(),
+  meeting: () => m.case_fact_created_meeting(),
 }
 
 export function createdTerm(type: string): string {
@@ -209,10 +228,26 @@ export function createdTerm(type: string): string {
 // The first move into work, and what "Neste steg" says while the case waits for it.
 const startLabels: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_move_start_follow_up(),
+  meeting: () => m.case_move_start_meeting(),
 }
 
 export function startLabel(type: string): string {
   return startLabels[type]?.() ?? m.case_move_start()
+}
+
+// What the due date is called on a type: "Dato" on a meeting, the meeting date (spec 0020, AC-1).
+const dueTerms: Readonly<Record<string, () => string>> = {
+  meeting: () => m.case_fact_meeting_date(),
+}
+
+export function dueTerm(type: string): string {
+  return dueTerms[type]?.() ?? m.case_fact_due()
+}
+
+// A meeting's date as its title default shows it: "12.11.2026" (spec 0020, AC-3).
+export function numericDayText(day: string): string {
+  const [year, month, date] = day.split('-')
+  return `${date}.${month}.${year}`
 }
 
 export function severityLabel(severity: Severity | undefined): string {

@@ -26,6 +26,7 @@ import {
   categoryLabel,
   createdTerm,
   dayText,
+  dueTerm,
   severityLabel,
   severityTerm,
   whenText,
@@ -55,10 +56,12 @@ export function FactsSection({
 }) {
   const router = useRouter()
   const offered = page.offered.case
-  const canSeverity = offered.includes('changeSeverity')
+  const typeDef = caseTypeOf(page.type)
+  // A meeting has no severity (spec 0020, AC-1), so it neither shows nor edits one.
+  const hasSeverity = typeDef.fields.severity !== 'absent'
+  const canSeverity = offered.includes('changeSeverity') && hasSeverity
   const canOwner = offered.includes('changeOwner') && !!page.ownerOptions
   const canDue = offered.includes('changeDue')
-  const typeDef = caseTypeOf(page.type)
   const canCategory =
     offered.includes('changeCategory') && typeDef.categories.length > 0
 
@@ -123,7 +126,7 @@ export function FactsSection({
           detail: memberName(page.names, page.ownerMemberId),
         },
         {
-          term: m.case_fact_due(),
+          term: dueTerm(page.type),
           detail: page.dueOn ? dayText(page.dueOn) : m.case_fact_due_none(),
         },
         ...(typeDef.categories.length > 0
@@ -134,10 +137,14 @@ export function FactsSection({
               },
             ]
           : []),
-        {
-          term: severityTerm(page.type),
-          detail: severityLabel(page.severity),
-        },
+        ...(hasSeverity
+          ? [
+              {
+                term: severityTerm(page.type),
+                detail: severityLabel(page.severity),
+              },
+            ]
+          : []),
         {
           term: m.case_fact_class(),
           detail: page.classLabel ?? m.inbox_area_school(),
@@ -208,7 +215,7 @@ export function FactsSection({
             <form.Field name="dueOn">
               {(field) => (
                 <Field
-                  label={m.case_fact_due()}
+                  label={dueTerm(page.type)}
                   hint={
                     typeDef.fields.due === 'required'
                       ? m.case_field_due_required_hint()

@@ -634,6 +634,7 @@ export async function createCaseRecord<E>(
     audience: insert.audience,
     area: area.value,
     ownerIsDefault: insert.ownerMemberId === defaultOwner,
+    category: insert.category,
   })
   if (!allowed.ok) return allowed
   try {

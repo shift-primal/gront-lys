@@ -1,5 +1,6 @@
 import {
   caseFieldsFormFor,
+  newMeetingForm,
   reportDeviationForm,
   reportDeviationFormFor,
 } from '@gront-lys/core/cases'
@@ -113,5 +114,47 @@ describe('fieldMessage', () => {
 
   it('does not name a limit when the too long issue carries none', () => {
     expect(fieldMessage([{ code: 'too_big' }])).toBe('Sjekk dette feltet.')
+  })
+})
+
+describe('fieldMessage on "Nytt møte" (spec 0020, AC-3)', () => {
+  const meetingIssues = (input: Record<string, unknown>, field: string) =>
+    issuesOf(
+      newMeetingForm.safeParse({
+        id,
+        category: 'guidance',
+        participantMemberIds: [id],
+        dueOn: '2026-10-20',
+        startsAt: '09:00',
+        durationMinutes: '60',
+        title: 'Veiledning 20.10.2026',
+        ...input,
+      }),
+      field,
+    )
+
+  it('asks for a participant, a time and a duration', () => {
+    expect(
+      fieldMessage(
+        meetingIssues({ participantMemberIds: [] }, 'participantMemberIds'),
+      ),
+    ).toBe('Velg minst én deltaker.')
+    expect(fieldMessage(meetingIssues({ startsAt: '' }, 'startsAt'))).toBe(
+      'Fyll ut dette feltet.',
+    )
+    expect(
+      fieldMessage(meetingIssues({ durationMinutes: '' }, 'durationMinutes')),
+    ).toBe('Fyll ut dette feltet.')
+  })
+
+  it('says "check this field" for a duration out of range or a time that is not one', () => {
+    for (const durationMinutes of ['10', '481']) {
+      expect(
+        fieldMessage(meetingIssues({ durationMinutes }, 'durationMinutes')),
+      ).toBe('Sjekk dette feltet.')
+    }
+    expect(fieldMessage(meetingIssues({ startsAt: '25:00' }, 'startsAt'))).toBe(
+      'Sjekk dette feltet.',
+    )
   })
 })

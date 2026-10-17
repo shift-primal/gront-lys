@@ -12,6 +12,12 @@ import {
 } from './types/deviation.ts'
 import { maxFollowUpAffected, maxFollowUpSubtasks } from './types/follow-up.ts'
 import {
+  maxMeetingParticipants,
+  meetingCategories,
+  meetingDuration,
+  meetingTimePattern,
+} from './types/meeting.ts'
+import {
   caseReasonSchema,
   caseText,
   caseTitleSchema,
@@ -143,6 +149,46 @@ export function newFollowUpFormFor(today: string) {
 }
 
 export type NewFollowUpForm = z.input<typeof newFollowUpForm>
+
+// "Nytt møte" (spec 0020, AC-3): what kind of meeting, who takes part, the date (which may be in
+// the past, for a meeting recorded afterwards), the time and length, where and what for, a class,
+// and a title the page prefills from the kind and the date. The id is made when the form mounts,
+// so a double submit finds the first meeting. The organiser is never a participant; core leaves
+// them out and refuses a meeting with nobody else (`participant_required`).
+export const newMeetingForm = z.object({
+  id: z.uuid(),
+  category: requiredChoice(meetingCategories),
+  participantMemberIds: z
+    .array(z.uuid())
+    .min(1, { message: 'participant_required' })
+    .max(maxMeetingParticipants),
+  dueOn: requiredDay,
+  startsAt: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .string({
+        error: (issue) => (issue.input === undefined ? 'required' : undefined),
+      })
+      .regex(meetingTimePattern),
+  ),
+  // A number input sends text; blank is no value.
+  durationMinutes: z.preprocess(
+    (v) => (v === '' ? undefined : typeof v === 'string' ? Number(v) : v),
+    z
+      .number({
+        error: (issue) => (issue.input === undefined ? 'required' : undefined),
+      })
+      .int()
+      .min(meetingDuration.min)
+      .max(meetingDuration.max),
+  ),
+  place: optionalText(200),
+  purpose: optionalText(500),
+  classCode: optional(classCodeSchema),
+  title: caseTitleSchema,
+})
+
+export type NewMeetingForm = z.input<typeof newMeetingForm>
 
 // The note a step move may carry, and the reason cancel and reopen need.
 export const moveCaseForm = z.object({

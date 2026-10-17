@@ -52,7 +52,12 @@ export {
   listCaseLinks,
   writeCaseLink,
 } from './case-links.ts'
-export { anyCases, type CaseListQuery, listCases } from './case-list.ts'
+export {
+  anyCases,
+  type CaseListDueKey,
+  type CaseListQuery,
+  listCases,
+} from './case-list.ts'
 export {
   type AccessFacts,
   areaOf,
@@ -132,6 +137,7 @@ export {
   type SendEmailPayload,
   sendEmailPayloadSchema,
 } from './jobs.ts'
+export { meetingStartTimes } from './meetings.ts'
 export { lockLeaderContext, memberColumns } from './member.ts'
 export {
   migrationApplied,

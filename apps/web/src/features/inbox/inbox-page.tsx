@@ -15,11 +15,11 @@ import { IconTile } from '@gront-lys/ui/icon-tile'
 import { Flag, Plus } from '@gront-lys/ui/icons'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
+import { caseBadgeWord } from '#/features/cases/case-words'
 import { typeLabel } from '#/features/cases/labels'
 import { ReadinessSummary } from '#/features/readiness/summary'
 import {
   actionWord,
-  badgeWord,
   groupCount,
   groupTones,
   groupWords,
@@ -42,12 +42,14 @@ export function InboxPage({
   now,
   readiness,
   createsFollowUps,
+  createsMeetings,
 }: {
   readonly schoolSlug: string
   readonly items: readonly InboxItem[]
   readonly now: Date
   readonly readiness: ReadinessCounts | undefined
   readonly createsFollowUps: boolean
+  readonly createsMeetings: boolean
 }) {
   const report = (variant: 'primary' | 'secondary') => (
     <Link
@@ -77,6 +79,19 @@ export function InboxPage({
               >
                 <Icon icon={Plus} />
                 {m.follow_up_new()}
+              </Link>
+            ) : null}
+            {createsMeetings ? (
+              <Link
+                to="/s/$schoolSlug/moter/ny"
+                params={{ schoolSlug }}
+                className={cn(
+                  buttonStyles({ variant: 'secondary' }),
+                  'no-underline',
+                )}
+              >
+                <Icon icon={Plus} />
+                {m.meeting_new()}
               </Link>
             ) : null}
             {report('secondary')}
@@ -180,7 +195,9 @@ function Row({
         </p>
       </div>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-        <Badge tone={item.badge.tone}>{badgeWord(item.badge)}</Badge>
+        <Badge tone={item.badge.tone}>
+          {caseBadgeWord(item.badge, item.kind)}
+        </Badge>
         <Link
           to="/s/$schoolSlug/sak/$reference"
           params={params}

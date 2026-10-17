@@ -119,6 +119,8 @@ export const followUp = defineCaseType({
   // own their own follow up with no class.
   defaultOwner: 'creator',
   creators: ['faglig_leder', 'deputy_lead'],
+  // "Frist" is never before today at create (AC-2, `due_in_past`).
+  refusePastDue: true,
   defaultAudience: 'standard',
   notesReaders: ['leader', 'owner'],
   // Teachers on a follow up do not see who else it concerns (AC-3).
