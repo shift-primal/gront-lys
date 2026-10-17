@@ -48,7 +48,26 @@ const state: CaseState = {
   },
   area: undefined,
   sections: [
-    { key: 'description', content: { text: 'Hva skjedde' }, version: 1 },
+    {
+      key: 'description',
+      content: { text: 'Hva skjedde', suggestedAffectedMemberId: affectedId },
+      version: 1,
+    },
+    {
+      key: 'parties',
+      content: { parties: [{ role: 'student', label: 'E-4821' }] },
+      version: 1,
+    },
+    {
+      key: 'assessment',
+      content: { text: 'Vurdert', finding: 'deviation', immediateAction: true },
+      version: 1,
+    },
+    {
+      key: 'conclusion',
+      content: { text: 'Ferdig', outcome: 'confirmed' },
+      version: 1,
+    },
   ],
   people: [
     { memberId: reporterId, role: 'reporter' },
@@ -107,6 +126,24 @@ const shared = event('entry_shared', leaderId, {
   sectionKey: 'facts',
   body: { entryEventId: factOne.id },
 })
+const statement = event('entry_added', leaderId, {
+  sectionKey: 'statements',
+  body: { content: { text: 'Sa at speilet var stilt', givenBy: 'student' } },
+})
+const hiddenStatement = event('entry_added', leaderId, {
+  sectionKey: 'statements',
+  body: {
+    content: { text: 'Kollega mener noe annet', givenBy: 'other_teacher' },
+  },
+})
+const sharedStatement = event('entry_shared', leaderId, {
+  sectionKey: 'statements',
+  body: { entryEventId: statement.id },
+})
+const parties = event('section_saved', leaderId, {
+  sectionKey: 'parties',
+  body: { content: { parties: [{ role: 'student', label: 'E-4821' }] } },
+})
 const note = event('note_added', leaderId, { body: { text: 'Snakk med Ola' } })
 const moved = event('step_changed', leaderId, {
   body: { from: 'reported', to: 'handling' },
@@ -120,11 +157,16 @@ const events = [
   factOne,
   factTwo,
   shared,
+  statement,
+  hiddenStatement,
+  sharedStatement,
+  parties,
   note,
   moved,
 ]
 const shareEvents = [
   { kind: 'entry_shared', entryEventId: factOne.id },
+  { kind: 'entry_shared', entryEventId: statement.id },
 ] as const
 
 function view(actor: AccessActor) {
@@ -151,6 +193,7 @@ describe('caseView (AC-10 to AC-15)', () => {
       created.id,
       addedAffected.id,
       factOne.id,
+      statement.id,
       moved.id,
     ])
     expect(v.events[0]?.actor).toEqual({ kind: 'masked' })
@@ -158,6 +201,50 @@ describe('caseView (AC-10 to AC-15)', () => {
     expect(v.events[1]?.actor).toEqual({ kind: 'member', memberId: leaderId })
     expect(v.people).toEqual([{ memberId: affectedId, role: 'affected' }])
     expect(v.sections).toEqual([])
+  })
+
+  it('gives the affected teacher shared facts and statements only: no description, suggestion, parties, assessment or conclusion (spec 0018, AC-15)', () => {
+    const v = view(affected)
+    expect(v.readsSections).toEqual([])
+    expect(v.sharedSections).toEqual(['facts', 'statements'])
+    expect(v.events.some((e) => e.id === hiddenStatement.id)).toBe(false)
+    expect(v.events.some((e) => e.sectionKey === 'parties')).toBe(false)
+    // The suggestion lives in the description, which they never read.
+    expect(JSON.stringify(v)).not.toContain('suggestedAffectedMemberId')
+    expect(JSON.stringify(v)).not.toContain('E-4821')
+    expect(v.allowed.sections).toEqual({
+      description: [],
+      facts: [],
+      statements: [],
+      parties: [],
+      assessment: [],
+      conclusion: [],
+    })
+  })
+
+  it('gives the leader every new section, and the reporter none of them (spec 0018, AC-15)', () => {
+    expect(view(leader).readsSections).toEqual([
+      'description',
+      'facts',
+      'statements',
+      'parties',
+      'assessment',
+      'conclusion',
+    ])
+    expect(view(leader).sharedSections).toEqual([])
+    expect(view(leader).allowed.sections).toMatchObject({
+      statements: ['addEntry', 'shareEntry'],
+      parties: ['saveSection'],
+      assessment: ['saveSection'],
+      conclusion: ['saveSection'],
+    })
+    const reporterView = view(reporter)
+    expect(reporterView.readsSections).toEqual(['description'])
+    expect(reporterView.sharedSections).toEqual([])
+    expect(reporterView.sections.map((s) => s.key)).toEqual(['description'])
+    expect(reporterView.events.some((e) => e.sectionKey === 'statements')).toBe(
+      false,
+    )
   })
 
   it('shows the reporter the description but not the facts, notes or other people', () => {
@@ -194,6 +281,10 @@ describe('caseView (AC-10 to AC-15)', () => {
     expect(own.sections).toEqual({
       description: ['saveSection'],
       facts: [],
+      statements: [],
+      parties: [],
+      assessment: [],
+      conclusion: [],
     })
   })
 
@@ -201,7 +292,14 @@ describe('caseView (AC-10 to AC-15)', () => {
     const closed: MemberActor = { ...leader, access: 'read_only' }
     expect(view(closed).allowed).toEqual({
       case: [],
-      sections: { description: [], facts: [] },
+      sections: {
+        description: [],
+        facts: [],
+        statements: [],
+        parties: [],
+        assessment: [],
+        conclusion: [],
+      },
     })
   })
 

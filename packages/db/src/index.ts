@@ -52,6 +52,7 @@ export {
   createCaseRecord,
   eventsSince,
   findCaseByReference,
+  findCaseEvent,
   listCaseEvents,
   loadAccessFacts,
   loadCase,
@@ -138,6 +139,7 @@ export {
   type MemberOption,
   memberNames,
   memberStatus,
+  memberStatuses,
 } from './people.ts'
 export {
   type ChangeRoleError,

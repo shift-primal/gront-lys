@@ -96,7 +96,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       members: 16,
       admins: 2,
       cases: 7,
-      events: 28,
+      events: 29,
       cards: 11,
       authorisations: 20,
       two_factor: 6,

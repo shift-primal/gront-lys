@@ -15,6 +15,11 @@ import {
   saveDeviationSectionAction,
   updateCaseFieldsAction,
 } from './actions'
+import {
+  addDeviationEntryAction,
+  changeCasePersonAction,
+  shareCaseEntryAction,
+} from './entry-actions'
 
 // The case server functions of spec 0007. The bodies live in `actions.ts`.
 
@@ -92,3 +97,51 @@ export const saveDeviationSection = createServerFn({ method: 'POST' })
 export const reportOptions = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))
   .handler(schoolHandler('case.create', reportOptionsAction))
+
+// "Fakta" and "Uttalelser" (spec 0018, AC-7): one new entry, shared at once when asked. Core
+// checks the content against the section's schema.
+export const addDeviationEntry = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      z.object({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        id: z.uuid(),
+        key: z.string().min(1).max(40),
+        content: z.record(z.string(), z.unknown()),
+        share: z.boolean().optional(),
+        correctsEventId: z.uuid().optional(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', addDeviationEntryAction))
+
+// Share one entry with the affected teacher, or stop sharing it (spec 0018, AC-7).
+export const shareCaseEntry = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      z.object({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        key: z.string().min(1).max(40),
+        entryEventId: z.uuid(),
+        shared: z.boolean(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', shareCaseEntryAction))
+
+// Add or remove the affected teacher from "Personer" or the suggestion (spec 0018, AC-5).
+export const changeCasePerson = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      z.object({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        memberId: z.uuid(),
+        role: z.literal('affected'),
+        add: z.boolean(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', changeCasePersonAction))

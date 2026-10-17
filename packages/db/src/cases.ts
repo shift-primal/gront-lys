@@ -9,6 +9,7 @@ import {
   caseTarget,
   caseView,
   type ShareEvent,
+  sharedEntryIds,
   timelineActor,
   type ViewEvent,
 } from '@gront-lys/core/access'
@@ -247,6 +248,35 @@ export type CaseReading = CaseView & {
   // The case's first event, through the same view, for "reported by and when" (spec 0007).
   // First page only: none when paging on from an event.
   readonly created: ViewEvent | undefined
+  // With `withEntries`: every entry of every entries section the actor may read, oldest first,
+  // through the same view (spec 0018, AC-7, AC-15), whatever page of the timeline this is.
+  readonly entries: readonly ViewEvent[]
+  // The entries shared now (latest share event wins).
+  readonly sharedEntryIds: ReadonlySet<string>
+}
+
+// Every entry of a case, oldest first (spec 0003: entries are events, never rows).
+async function listEntryEvents(tx: Tx, caseId: string): Promise<CaseEvent[]> {
+  const rows = await tx
+    .select()
+    .from(caseEvent)
+    .where(and(eq(caseEvent.caseId, caseId), eq(caseEvent.kind, 'entry_added')))
+    .orderBy(caseEvent.createdAt, caseEvent.id)
+  return rows.map(toCaseEvent)
+}
+
+// One event of a case by its id, for a correction or a share; none when it is not this case's.
+export async function findCaseEvent(
+  tx: Tx,
+  input: { caseId: string; eventId: string },
+): Promise<CaseEvent | undefined> {
+  const [row] = await tx
+    .select()
+    .from(caseEvent)
+    .where(
+      and(eq(caseEvent.id, input.eventId), eq(caseEvent.caseId, input.caseId)),
+    )
+  return row ? toCaseEvent(row) : undefined
 }
 
 export async function readCase(
@@ -259,6 +289,7 @@ export async function readCase(
     beforeEventId?: string
     newestFirst?: boolean
     limit?: number
+    withEntries?: boolean
   },
 ): Promise<Result<CaseReading, 'not_found'>> {
   const state = await loadCase(tx, { caseId: input.caseId })
@@ -267,6 +298,10 @@ export async function readCase(
   const facts = await loadAccessFacts(tx, { caseId: input.caseId })
   const view = (events: readonly CaseEvent[]) =>
     caseView(input.actor, { state: state.value, events, ...facts })
+  const entries = input.withEntries
+    ? view(await listEntryEvents(tx, input.caseId)).events
+    : []
+  const shared = sharedEntryIds(facts.shareEvents)
   const newestFirst = input.newestFirst ?? false
   let cursor = newestFirst ? input.beforeEventId : input.afterEventId
   const [first] = cursor
@@ -294,6 +329,8 @@ export async function readCase(
         nextAfterEventId: newestFirst ? undefined : next,
         nextBeforeEventId: newestFirst ? next : undefined,
         created: first ? view([first]).events[0] : undefined,
+        entries,
+        sharedEntryIds: shared,
       })
     }
     cursor = last.id

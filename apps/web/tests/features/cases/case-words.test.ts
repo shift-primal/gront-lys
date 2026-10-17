@@ -47,9 +47,11 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     step: 'reported',
     ownerMemberId: ola,
     events: [],
+    entrySections: [],
+    people: [],
     seenEventId: undefined,
     olderBeforeEventId: undefined,
-    offered: { case: [], steps: [], description: false },
+    offered: { case: [], moves: [], description: false },
     names,
     viewerIsReporter: false,
     today: '2026-10-03',
@@ -181,15 +183,44 @@ describe('eventWords (AC-9, the timeline table)', () => {
     for (const kind of [
       'title_changed',
       'class_changed',
-      'entry_added',
-      'person_added',
-      'person_removed',
       'audience_changed',
-      'entry_shared',
-      'entry_unshared',
     ] as const) {
       expect(words({ kind }), kind).toBe('Endret saken')
     }
+    // An entry of a section with no words of its own.
+    expect(words({ kind: 'entry_added', sectionKey: 'nowhere' })).toBe(
+      'Endret saken',
+    )
+  })
+
+  it('words entries, shares, saved sections and people by section and role (spec 0018)', () => {
+    expect(words({ kind: 'entry_added', sectionKey: 'facts' })).toBe(
+      'La til et faktum',
+    )
+    expect(words({ kind: 'entry_added', sectionKey: 'statements' })).toBe(
+      'La til en uttalelse',
+    )
+    expect(words({ kind: 'entry_shared', sectionKey: 'facts' })).toBe(
+      'Delte en linje med berørt lærer',
+    )
+    expect(words({ kind: 'entry_unshared', sectionKey: 'statements' })).toBe(
+      'Sluttet å dele en linje med berørt lærer',
+    )
+    expect(words({ kind: 'section_saved', sectionKey: 'description' })).toBe(
+      'Oppdaterte beskrivelsen',
+    )
+    expect(words({ kind: 'section_saved', sectionKey: 'conclusion' })).toBe(
+      'Oppdaterte konklusjonen',
+    )
+    expect(
+      words({ kind: 'person_added', memberId: kari, role: 'affected' }),
+    ).toBe('La til Kari Lærer som berørt lærer')
+    expect(
+      words({ kind: 'person_removed', memberId: kari, role: 'affected' }),
+    ).toBe('Fjernet Kari Lærer som berørt lærer')
+    expect(
+      words({ kind: 'person_added', memberId: gone, role: 'reporter' }),
+    ).toBe('Meldt av Tidligere medlem')
   })
 
   it('reads a redacted line as "Innhold fjernet", whatever its kind (AC-9)', () => {
@@ -225,7 +256,10 @@ describe('nextStepLine', () => {
         page({
           offered: {
             case: [],
-            steps: ['handling', 'closed'],
+            moves: [
+              { to: 'handling', stage: 'in_progress', needsReason: false },
+              { to: 'closed', stage: 'closed', needsReason: true },
+            ],
             description: false,
           },
         }),
@@ -253,25 +287,41 @@ describe('nextStepLine', () => {
 })
 
 describe('moveLabel and movesTo (AC-10)', () => {
+  const start = {
+    to: 'handling',
+    stage: 'in_progress',
+    needsReason: false,
+  } as const
+  const close = { to: 'closed', stage: 'closed', needsReason: false } as const
+
   it('says "Start behandling" for the move into handling', () => {
-    expect(moveLabel(page(), 'handling')).toBe('Start behandling')
-    expect(movesTo(page(), 'handling')).toBe('other')
+    expect(moveLabel(page(), start)).toBe('Start behandling')
+    expect(movesTo(start)).toBe('other')
   })
 
   it('says "Lukk uten behandling" to close a new case', () => {
-    expect(moveLabel(page(), 'closed')).toBe('Lukk uten behandling')
-    expect(movesTo(page(), 'closed')).toBe('closed')
+    expect(moveLabel(page(), { ...close, needsReason: true })).toBe(
+      'Lukk uten behandling',
+    )
+    expect(movesTo(close)).toBe('closed')
   })
 
-  it('says "Lukk saken" to close a case under behandling', () => {
+  it('says "Lukk saken" to close a case under behandling, also while its conclusion is missing (spec 0018, AC-11)', () => {
     const handling = page({ stage: 'in_progress', step: 'handling' })
-    expect(moveLabel(handling, 'closed')).toBe('Lukk saken')
-    expect(movesTo(handling, 'closed')).toBe('closed')
+    expect(moveLabel(handling, close)).toBe('Lukk saken')
+    expect(
+      moveLabel(handling, { ...close, missingSection: 'conclusion' }),
+    ).toBe('Lukk saken')
+    expect(movesTo(close)).toBe('closed')
   })
 
-  it('reads a step the type does not have as "Endret saken", not a closing move', () => {
-    expect(moveLabel(page(), 'nowhere')).toBe('Endret saken')
-    expect(movesTo(page(), 'nowhere')).toBe('other')
+  it('words a move by its stage, never by reading the registry', () => {
+    expect(
+      moveLabel(page(), { to: 'nowhere', stage: 'new', needsReason: false }),
+    ).toBe('Endret saken')
+    expect(movesTo({ to: 'nowhere', stage: 'new', needsReason: false })).toBe(
+      'other',
+    )
   })
 })
 
@@ -288,6 +338,9 @@ describe('caseErrorText', () => {
     )
     expect(caseErrorText('reason_required')).toBe(
       'Skriv hvorfor fristen flyttes.',
+    )
+    expect(caseErrorText('section_required')).toBe(
+      'Noe må skrives i saken før den kan gå videre. Last siden på nytt for å se hva.',
     )
     expect(caseErrorText('read_only')).toBe(
       'Skolen er bare åpen for lesing nå.',

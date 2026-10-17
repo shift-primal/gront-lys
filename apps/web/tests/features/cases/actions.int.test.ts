@@ -266,7 +266,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
   it("refuses a teacher's forged move and writes nothing (AC-14)", async () => {
     const seen = await page(teacherUser, reference)
     if (!seen) throw new Error('the reporter reads their case')
-    expect(seen.offered.steps).toEqual([])
+    expect(seen.offered.moves).toEqual([])
     expect(await move(teacherUser, seen, { to: 'handling' })).toEqual({
       ok: false,
       error: 'forbidden',
@@ -289,7 +289,10 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
   it('moves with a note, step event first, then closes; a repeated close answers as done (AC-10, AC-16)', async () => {
     const seen = await page(leaderUser, reference)
     if (!seen) throw new Error('the leader reads the case')
-    expect(seen.offered.steps).toEqual(['handling', 'closed'])
+    expect(seen.offered.moves).toEqual([
+      { to: 'handling', stage: 'in_progress', needsReason: false },
+      { to: 'closed', stage: 'closed', needsReason: true },
+    ])
     expect(
       await move(leaderUser, seen, {
         to: 'handling',
@@ -307,12 +310,31 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
       (await inbox(leaderUser))?.find((i) => i.reference === reference),
     ).toMatchObject({ group: 'planlagt', reason: { kind: 'handling' } })
 
-    const closed = await move(leaderUser, handling, { to: 'closed' })
+    // A close from handling needs the conclusion first (spec 0018, AC-11).
+    expect(handling.offered.moves).toEqual([
+      {
+        to: 'closed',
+        stage: 'closed',
+        missingSection: 'conclusion',
+        needsReason: false,
+      },
+    ])
+    expect(
+      await saveSection(leaderUser, handling, {
+        key: 'conclusion',
+        content: { text: 'Bekreftet', outcome: 'confirmed' },
+      }),
+    ).toMatchObject({ ok: true })
+    const concluded = await page(leaderUser, reference)
+    if (!concluded) throw new Error('the leader reads the case')
+    expect(concluded.offered.moves[0]?.missingSection).toBeUndefined()
+
+    const closed = await move(leaderUser, concluded, { to: 'closed' })
     expect(closed).toEqual({
       ok: true,
       value: { step: 'closed', stage: 'closed' },
     })
-    expect(await move(leaderUser, handling, { to: 'closed' })).toEqual(closed)
+    expect(await move(leaderUser, concluded, { to: 'closed' })).toEqual(closed)
     expect(
       (await inbox(leaderUser))?.some((i) => i.reference === reference),
     ).toBe(false)
@@ -496,6 +518,12 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     const kinds = await eventKinds(one.caseId)
     expect(kinds.filter((k) => k === 'note_added')).toHaveLength(1)
 
+    expect(
+      await saveSection(leaderUser, await leaderPage(), {
+        key: 'conclusion',
+        content: { text: 'Bekreftet', outcome: 'confirmed' },
+      }),
+    ).toMatchObject({ ok: true })
     const refused = await move(leaderUser, two, { to: 'closed' })
     expect(refused).toMatchObject({ ok: false, error: 'stale' })
     expect(
@@ -505,7 +533,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
 
   it('offers a closed case only reopen, and cancel and reopen need a reason (AC-11, AC-14)', async () => {
     const closed = await leaderPage()
-    expect(closed.offered).toMatchObject({ case: ['reopen'], steps: [] })
+    expect(closed.offered).toMatchObject({ case: ['reopen'], moves: [] })
     expect(await move(leaderUser, closed, { to: 'reopen' })).toEqual({
       ok: false,
       error: 'reason_required',
@@ -766,5 +794,107 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
         content: { text: 'Fremmed' },
       }),
     ).toMatchObject({ ok: false })
+  })
+  // Spec 0018, AC-11: the close rules through moveCase, and what the page offers each viewer.
+  it('closes from handling only with a conclusion and from reported only with a reason, writing nothing otherwise (AC-11)', async () => {
+    const answer = await report(teacherUser, randomUUID())
+    const ref = answer.ok ? answer.value.reference : ''
+    const fresh = await page(leaderUser, ref)
+    if (!fresh) throw new Error('the leader reads the case')
+
+    // From "Meldt": a reason, no conclusion.
+    expect(fresh.offered.moves.find((m) => m.to === 'closed')).toEqual({
+      to: 'closed',
+      stage: 'closed',
+      needsReason: true,
+    })
+    const before = await eventKinds(fresh.caseId)
+    for (const reason of [undefined, '   ']) {
+      expect(await move(leaderUser, fresh, { to: 'closed', reason })).toEqual({
+        ok: false,
+        error: 'reason_required',
+      })
+    }
+    expect(await eventKinds(fresh.caseId)).toEqual(before)
+    expect((await page(leaderUser, ref))?.version).toBe(fresh.version)
+
+    // From handling: the conclusion, whoever moves it, the owner as much as the leader.
+    expect(await move(leaderUser, fresh, { to: 'handling' })).toMatchObject({
+      ok: true,
+    })
+    const handling = await page(leaderUser, ref)
+    if (!handling) throw new Error('the leader reads the case')
+    expect(
+      await save(leaderUser, handling, {
+        fields: { ownerMemberId: teacher },
+      }),
+    ).toMatchObject({ ok: true })
+    const asOwner = await page(teacherUser, ref)
+    if (!asOwner) throw new Error('the owner reads the case')
+    const asLeader = await page(leaderUser, ref)
+    if (!asLeader) throw new Error('the leader reads the case')
+    for (const seen of [asOwner, asLeader]) {
+      expect(seen.offered.moves).toEqual([
+        {
+          to: 'closed',
+          stage: 'closed',
+          missingSection: 'conclusion',
+          needsReason: false,
+        },
+      ])
+    }
+    const kinds = await eventKinds(asOwner.caseId)
+    expect(
+      await move(teacherUser, asOwner, { to: 'closed', reason: 'Ferdig' }),
+    ).toEqual({ ok: false, error: 'section_required' })
+    expect(await eventKinds(asOwner.caseId)).toEqual(kinds)
+    expect(
+      await saveSection(teacherUser, asOwner, {
+        key: 'conclusion',
+        content: { text: 'Ikke bekreftet', outcome: 'not_confirmed' },
+      }),
+    ).toMatchObject({ ok: true })
+    const concluded = await page(teacherUser, ref)
+    if (!concluded) throw new Error('the owner reads the case')
+    expect(concluded.offered.moves).toEqual([
+      { to: 'closed', stage: 'closed', needsReason: false },
+    ])
+    expect(await move(teacherUser, concluded, { to: 'closed' })).toEqual({
+      ok: true,
+      value: { step: 'closed', stage: 'closed' },
+    })
+
+    // Reopen keeps the conclusion, so closing again needs no new save.
+    const closed = await page(leaderUser, ref)
+    if (!closed) throw new Error('the leader reads the case')
+    expect(
+      await move(leaderUser, closed, { to: 'reopen', reason: 'Ny opplysning' }),
+    ).toMatchObject({ ok: true })
+    const reopened = await page(leaderUser, ref)
+    if (!reopened) throw new Error('the leader reads the case')
+    expect(reopened.conclusion?.content).toEqual({
+      text: 'Ikke bekreftet',
+      outcome: 'not_confirmed',
+    })
+    expect(reopened.offered.moves[0]?.missingSection).toBeUndefined()
+    expect(await move(leaderUser, reopened, { to: 'closed' })).toMatchObject({
+      ok: true,
+    })
+
+    // Closed straight from "Meldt" with its reason on the timeline.
+    const other = await report(teacherUser, randomUUID())
+    const otherRef = other.ok ? other.value.reference : ''
+    const reported = await page(leaderUser, otherRef)
+    if (!reported) throw new Error('the leader reads the case')
+    expect(
+      await move(leaderUser, reported, {
+        to: 'closed',
+        reason: ' Meldt to ganger ',
+      }),
+    ).toEqual({ ok: true, value: { step: 'closed', stage: 'closed' } })
+    expect((await page(leaderUser, otherRef))?.events[0]).toMatchObject({
+      kind: 'closed',
+      reason: 'Meldt to ganger',
+    })
   })
 })

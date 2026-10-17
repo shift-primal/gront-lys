@@ -1,11 +1,25 @@
-import { caseTypes, deviationFoundBy } from '@gront-lys/core/cases'
+import {
+  caseTypes,
+  deviationFindings,
+  deviationFoundBy,
+  deviationOutcomes,
+  deviationPartyRoles,
+} from '@gront-lys/core/cases'
 import { describe, expect, it } from 'vitest'
 import {
   categoryLabel,
   categoryLabels,
   dayText,
+  entryAddedLabels,
+  findingLabels,
   foundByLabels,
+  outcomeLabels,
+  partyRoleLabels,
+  personRoleLabel,
   sectionLabels,
+  sectionRequiredLabels,
+  sectionRequiredText,
+  sectionSavedLabels,
   stepLabels,
   typeLabels,
   whenText,
@@ -25,7 +39,24 @@ describe('case labels', () => {
       for (const category of def.categories) {
         expect(categoryLabels[`${def.key}.${category}`], category).toBeDefined()
       }
+      for (const rule of def.sectionRequired) {
+        expect(
+          sectionRequiredLabels[`${def.key}.${rule.section}`],
+          rule.section,
+        ).toBeDefined()
+      }
     }
+  })
+
+  it('says what a close from handling needs, and links to it (spec 0018, AC-11)', () => {
+    expect(sectionRequiredText('deviation', 'conclusion')).toEqual({
+      line: 'Skriv konklusjonen før du lukker saken.',
+      link: 'Gå til konklusjonen',
+    })
+    expect(sectionRequiredText('deviation', 'assessment')).toEqual({
+      line: 'Noe må skrives i saken før den kan gå videre. Last siden på nytt for å se hva.',
+      link: 'Vurdering',
+    })
   })
 
   it('names every way a deviation is found, and a missing category (spec 0018)', () => {
@@ -34,6 +65,37 @@ describe('case labels', () => {
     }
     expect(categoryLabel('deviation', undefined)).toBe('Ikke satt')
     expect(categoryLabel('deviation', 'near_miss')).toBe('Nestenulykke')
+  })
+})
+
+describe('the words of the deviation sections (spec 0018, AC-5, AC-7 to AC-10)', () => {
+  it('names every party role, finding and outcome', () => {
+    for (const key of deviationPartyRoles) {
+      expect(partyRoleLabels[key](), key).not.toBe('')
+    }
+    for (const key of deviationFindings) {
+      expect(findingLabels[key](), key).not.toBe('')
+    }
+    for (const key of deviationOutcomes) {
+      expect(outcomeLabels[key](), key).not.toBe('')
+    }
+    expect(partyRoleLabels.affected_teacher()).toBe('Berørt lærer')
+    expect(outcomeLabels.partly_confirmed()).toBe('Delvis bekreftet')
+  })
+
+  it('words a timeline line for every entries and document section of every type', () => {
+    for (const def of Object.values(caseTypes)) {
+      for (const [key, section] of Object.entries(def.sections)) {
+        const words =
+          section.kind === 'entries' ? entryAddedLabels : sectionSavedLabels
+        expect(words[`${def.key}.${key}`], key).toBeDefined()
+      }
+    }
+  })
+
+  it('names the places a person has on a case', () => {
+    expect(personRoleLabel('affected')).toBe('Berørt lærer')
+    expect(personRoleLabel('reporter')).toBe('Meldte saken')
   })
 })
 

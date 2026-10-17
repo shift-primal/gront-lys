@@ -1,22 +1,37 @@
 import {
   type ChangeableField,
   offeredActions,
+  type SectionActionKey,
   timelineActor,
   type ViewEvent,
 } from '@gront-lys/core/access'
 import {
+  affectedSuggestion,
   type CaseEventKind,
   type CaseFieldsChange,
+  type CasePerson,
   type CaseStage,
+  type CaseTypeDefinition,
   caseReference,
   caseTypeKeys,
+  caseTypeOf,
   changeFields,
+  type DeviationAssessment,
+  type DeviationConclusion,
   type DeviationFoundBy,
+  type DeviationParties,
+  type DeviationPartyRole,
+  deviationAssessmentSchema,
+  deviationConclusionSchema,
   deviationFoundBy,
+  deviationPartiesSchema,
+  deviationPartyRoles,
   deviationReport,
   type MoveTarget,
+  moveNeeds,
   moveWithNote,
   parseReference,
+  partyMemberIds,
   type reportDeviationForm,
   type Severity,
   saveDeviationDocument,
@@ -33,6 +48,7 @@ import {
   type MemberOption,
   memberNames,
   memberStatus,
+  memberStatuses,
   readCase,
   type StaleAnswer,
   type Tx,
@@ -108,6 +124,43 @@ export type TimelineLine = {
   readonly text?: string
   readonly from?: string
   readonly to?: string
+  // The section of a section, entry or share event (spec 0018).
+  readonly sectionKey?: string
+  // Who a person event names, and as what.
+  readonly memberId?: string
+  readonly role?: string
+}
+
+// One entry of "Fakta" or "Uttalelser" as the viewer may read it (spec 0018, AC-7, AC-15).
+export type EntryData = {
+  readonly id: string
+  readonly at: Date
+  readonly actor: TimelineLine['actor']
+  readonly redacted: boolean
+  readonly text?: string
+  readonly givenBy?: DeviationPartyRole
+  readonly correctsEventId?: string
+  // Only for a viewer offered `shareEntry` on the section.
+  readonly shared?: boolean
+}
+
+// An entries section the viewer reads in full, or whose shared entries they read as the affected
+// teacher (spec 0004, AC-12), with what they may do there.
+export type EntriesData = {
+  readonly key: string
+  readonly entries: readonly EntryData[]
+  // False for the affected teacher, who sees only what was shared with them.
+  readonly readsAll: boolean
+  readonly canAdd: boolean
+  readonly canShare: boolean
+}
+
+// A document section the viewer reads (spec 0018, AC-8 to AC-10): its saved content and version,
+// none when nobody has saved it yet.
+export type DocumentData<T> = {
+  readonly version?: number
+  readonly content?: T
+  readonly canSave: boolean
 }
 
 // "Hva det gjelder" as the viewer may read it (spec 0018, AC-4).
@@ -118,6 +171,17 @@ export type DescriptionData = {
   readonly foundBy?: DeviationFoundBy
   readonly vehicle?: string
   readonly suggestedAffectedMemberId?: string
+}
+
+// One move "Neste steg" offers, with what it needs first (spec 0018, AC-11), so the move dialog
+// never reads the registry.
+export type CaseMove = {
+  readonly to: string
+  readonly stage: CaseStage
+  // A `sectionRequired` section with nothing saved yet: the dialog points to it instead of moving.
+  readonly missingSection?: string
+  // The move is in `reasonRequired`, so the dialog asks why.
+  readonly needsReason: boolean
 }
 
 export type CasePageData = {
@@ -136,6 +200,20 @@ export type CasePageData = {
   readonly ownerMemberId: string
   // Absent when the viewer may not read it.
   readonly description?: DescriptionData
+  // The entries sections the viewer sees, in the type's order (spec 0018, AC-7).
+  readonly entrySections: readonly EntriesData[]
+  // The other document sections, each only when the viewer reads it (spec 0018, AC-8 to AC-10).
+  readonly parties?: DocumentData<DeviationParties>
+  readonly assessment?: DocumentData<DeviationAssessment>
+  readonly conclusion?: DocumentData<DeviationConclusion>
+  // The people on the case the viewer may see: everyone for leaders and the owner, else only
+  // their own place (spec 0004).
+  readonly people: readonly CasePerson[]
+  // "Foreslått berørt lærer" (spec 0018, AC-5): only for a reader of the description who may add
+  // people, while the member is active and not yet affected.
+  readonly suggestedAffected?: string
+  // Who "Parter" may name; only when the viewer may save it.
+  readonly memberOptions?: readonly MemberOption[]
   readonly events: readonly TimelineLine[]
   // The newest event this page loaded, for a write's stale answer (AC-13).
   readonly seenEventId: string | undefined
@@ -143,12 +221,13 @@ export type CasePageData = {
   readonly created?: Pick<TimelineLine, 'at' | 'actor'>
   readonly offered: {
     readonly case: readonly string[]
-    readonly steps: readonly string[]
+    readonly moves: readonly CaseMove[]
     readonly description: boolean
   }
   // Who the case may be given to; only when `changeOwner` is offered.
   readonly ownerOptions?: readonly MemberOption[]
-  // Who the description may suggest (spec 0018, AC-6); only when the viewer may edit it.
+  // Who the description may suggest and "Personer" may add (spec 0018, AC-6); only when the
+  // viewer may edit the description or add people.
   readonly teacherOptions?: readonly MemberOption[]
   // Europe/Oslo, by the server's clock: the latest "Når skjedde det?" may be.
   readonly today: string
@@ -190,17 +269,66 @@ function lineOf(event: ViewEvent): TimelineLine {
     text: text(body.text),
     from: text(body.from),
     to: text(body.to),
+    sectionKey: event.sectionKey,
+    memberId: text(body.memberId),
+    role: text(body.role),
   }
 }
 
-// The member ids a set of lines shows: who did it, and who an owner change named.
+// The member ids a set of lines shows: who did it, who an owner change named, and who a person
+// event added or removed.
 function memberIdsOf(lines: readonly TimelineLine[]): string[] {
   return lines.flatMap((line) => [
     ...(line.actor.kind === 'member' ? [line.actor.memberId] : []),
     ...(line.kind === 'owner_changed'
       ? [line.from, line.to].filter((id) => id !== undefined)
       : []),
+    ...(line.memberId ? [line.memberId] : []),
   ])
+}
+
+function entryOf(event: ViewEvent, shared: boolean | undefined): EntryData {
+  const content = event.body?.content
+  const values =
+    typeof content === 'object' && content !== null
+      ? (content as Record<string, unknown>)
+      : {}
+  return {
+    id: event.id,
+    at: event.createdAt,
+    actor: event.actor,
+    redacted: event.redaction !== undefined,
+    text: text(values.text),
+    givenBy: deviationPartyRoles.find((key) => key === values.givenBy),
+    correctsEventId: event.correctsEventId,
+    shared,
+  }
+}
+
+const uuid = z.uuid()
+
+// Only a leader or the owner moves a case, and they read every section a deviation requires, so
+// the sections they read are the sections saved.
+function movesOf(
+  def: CaseTypeDefinition,
+  from: string,
+  to: string,
+  view: { readonly sections: readonly { readonly key: string }[] },
+): CaseMove {
+  const needs = moveNeeds(
+    def,
+    { from, to },
+    view.sections.map((s) => s.key),
+  )
+  const stage = def.steps[to]?.stage
+  // `offeredActions` only offers steps of the type.
+  if (!stage) throw new Error(`Unknown step ${to} in ${def.key}`)
+  return {
+    to,
+    stage,
+    missingSection: needs.missingSection,
+    needsReason: needs.reason,
+  }
 }
 
 async function namesOf(
@@ -238,32 +366,91 @@ export async function caseByReferenceAction({
     actor,
     newestFirst: true,
     limit: historyPage,
+    withEntries: true,
   })
   if (!read.ok) return notFound
   const view = read.value
   const current = view.case
+  const def = caseTypeOf(current.type)
   const events = view.events.map(lineOf)
   const created = view.created ? lineOf(view.created) : undefined
   const section = view.sections.find((s) => s.key === 'description')
   const description = section ? descriptionOf(section) : undefined
   const offered = offeredActions(view)
-  const editsDescription = (offered.sections.description ?? []).includes(
-    'saveSection',
+  const offers = (key: string, action: SectionActionKey) =>
+    (offered.sections[key] ?? []).includes(action)
+  const editsDescription = offers('description', 'saveSection')
+  const addsPeople = offered.case.includes('addPerson')
+
+  const entrySections: EntriesData[] = Object.entries(def.sections).flatMap(
+    ([key, s]) => {
+      if (s.kind !== 'entries') return []
+      const readsAll = view.readsSections.includes(key)
+      if (!readsAll && !view.sharedSections.includes(key)) return []
+      const canShare = offers(key, 'shareEntry')
+      return [
+        {
+          key,
+          readsAll,
+          canAdd: offers(key, 'addEntry'),
+          canShare,
+          entries: view.entries
+            .filter((e) => e.sectionKey === key)
+            .map((e) =>
+              entryOf(e, canShare ? view.sharedEntryIds.has(e.id) : undefined),
+            ),
+        },
+      ]
+    },
   )
+  // A section the viewer reads, parsed with its own schema; none when they may not read it.
+  function documentOf<T>(
+    key: string,
+    schema: z.ZodType<T>,
+  ): DocumentData<T> | undefined {
+    if (!view.readsSections.includes(key)) return undefined
+    const saved = view.sections.find((x) => x.key === key)
+    const parsed = saved ? schema.safeParse(saved.content) : undefined
+    return {
+      version: saved?.version,
+      content: parsed?.success ? parsed.data : undefined,
+      canSave: offers(key, 'saveSection'),
+    }
+  }
+  const parties = documentOf('parties', deviationPartiesSchema)
+  const assessment = documentOf('assessment', deviationAssessmentSchema)
+  const conclusion = documentOf('conclusion', deviationConclusionSchema)
+  const partyIds = partyMemberIds(parties?.content)
+
+  // The suggested member's status is read only for a viewer who may add them (AC-5, AC-15).
+  const suggestionId = description?.suggestedAffectedMemberId
+  const suggestedAffected =
+    addsPeople && suggestionId
+      ? affectedSuggestion({
+          description: section?.content,
+          people: view.people,
+          suggested: await memberStatus(tx, { memberId: suggestionId }),
+        })
+      : undefined
+
   const names = await namesOf(tx, [
     current.ownerMemberId,
-    ...(description?.suggestedAffectedMemberId
-      ? [description.suggestedAffectedMemberId]
-      : []),
+    ...(suggestionId ? [suggestionId] : []),
     ...view.people.map((p) => p.memberId),
+    ...partyIds,
+    ...entrySections.flatMap((s) =>
+      s.entries.flatMap((e) =>
+        e.actor.kind === 'member' ? [e.actor.memberId] : [],
+      ),
+    ),
     ...memberIdsOf([...events, ...(created ? [created] : [])]),
   ])
   const ownerOptions = offered.case.includes('changeOwner')
     ? await activeMembers(tx)
     : undefined
-  const teacherOptions = editsDescription
-    ? await activeTeachingMembers(tx)
-    : undefined
+  const teacherOptions =
+    editsDescription || addsPeople ? await activeTeachingMembers(tx) : undefined
+  const memberOptions = parties?.canSave ? await activeMembers(tx) : undefined
   const now = new Date()
   const classLabel = current.classCode
     ? (await licenceClasses(tx)).find((c) => c.code === current.classCode)
@@ -283,6 +470,13 @@ export async function caseByReferenceAction({
     category: current.category,
     ownerMemberId: current.ownerMemberId,
     description,
+    entrySections,
+    parties,
+    assessment,
+    conclusion,
+    people: view.people,
+    suggestedAffected,
+    memberOptions,
     events,
     // The newest line is the newest the viewer has seen.
     seenEventId: events[0]?.id,
@@ -290,7 +484,7 @@ export async function caseByReferenceAction({
     created: created ? { at: created.at, actor: created.actor } : undefined,
     offered: {
       case: offered.case,
-      steps: offered.steps,
+      moves: offered.steps.map((to) => movesOf(def, current.step, to, view)),
       description: editsDescription,
     },
     ownerOptions,
@@ -345,7 +539,7 @@ export type StaleData = {
   readonly names: Readonly<Record<string, string>>
 }
 
-async function staleOf(
+export async function staleOf(
   tx: Tx,
   answer: StaleAnswer,
   seenEventId: string | undefined,
@@ -503,8 +697,6 @@ export type SectionData = {
   readonly expectedSectionVersion?: number
 }
 
-const memberIdSchema = z.uuid()
-
 // Spec 0018, AC-4: every document section of a deviation saves here. `can` checks the section's
 // writers, core the section's schema and the description's own rules (`date_in_future` against
 // today in Europe/Oslo, a newly suggested teacher). The suggested member is read only after
@@ -515,9 +707,7 @@ export async function saveDeviationSectionAction({
   data,
 }: SchoolHandlerContext<SectionData>) {
   const ctx = { now: new Date(), actor: timelineActor(actor) }
-  const suggestion = memberIdSchema.safeParse(
-    data.content.suggestedAffectedMemberId,
-  )
+  const suggestion = uuid.safeParse(data.content.suggestedAffectedMemberId)
   const result = await updateCase(tx, {
     caseId: data.caseId,
     seenEventId: data.seenEventId,
@@ -534,6 +724,15 @@ export async function saveDeviationSectionAction({
           suggested: suggestion.success
             ? await memberStatus(tx, { memberId: suggestion.data })
             : undefined,
+          partyMembers:
+            data.key === 'parties'
+              ? await memberStatuses(
+                  tx,
+                  partyMemberIds(data.content).filter(
+                    (id) => uuid.safeParse(id).success,
+                  ),
+                )
+              : undefined,
         },
         ctx,
       )

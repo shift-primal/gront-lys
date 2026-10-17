@@ -1,5 +1,15 @@
 import { z } from 'zod'
-import { deviationCategories, deviationFoundBy } from './types/deviation.ts'
+import {
+  type DeviationParties,
+  deviationCategories,
+  deviationFindings,
+  deviationFoundBy,
+  deviationLabelPartyRoles,
+  deviationMemberPartyRoles,
+  deviationOutcomes,
+  deviationPartyRoles,
+  maxDeviationParties,
+} from './types/deviation.ts'
 import {
   caseReasonSchema,
   caseText,
@@ -86,6 +96,15 @@ export const moveCaseForm = z.object({
 
 export const reasonForm = z.object({ reason: caseReasonSchema })
 
+// The move dialog (spec 0018, AC-11): a move the type wants explained, such as a deviation
+// closed straight from "Meldt", requires the reason; any other move takes none. The note stays
+// optional either way.
+export function moveCaseFormFor(needsReason: boolean) {
+  return moveCaseForm.extend({
+    reason: needsReason ? caseReasonSchema : optionalText(1000),
+  })
+}
+
 // "Hva det gjelder" on a deviation (spec 0018, AC-4).
 export const descriptionForm = z.object({
   text: caseText(10000),
@@ -104,6 +123,76 @@ export const caseFieldsForm = z.object({
   dueOn: optional(z.iso.date()),
   reason: optionalText(1000),
 })
+
+// "Fakta" and "Uttalelser" (spec 0018, AC-7): a new entry, shared with the affected teacher at
+// once when `share` is ticked. The id is made when the form opens, so a double submit adds one.
+export const factEntryForm = z.object({
+  id: z.uuid(),
+  text: caseText(4000),
+  share: z.boolean(),
+})
+
+export const statementEntryForm = z.object({
+  id: z.uuid(),
+  text: caseText(4000),
+  givenBy: requiredChoice(deviationPartyRoles),
+  share: z.boolean(),
+})
+
+const memberPartyRoles: readonly string[] = deviationMemberPartyRoles
+const labelPartyRoles: readonly string[] = deviationLabelPartyRoles
+
+// One row of "Parter" as the form holds it: a role, and a member or a label by the role (AC-8).
+// The field the role does not use is ignored, so switching the role never blocks a save.
+const partyRow = z
+  .object({
+    role: requiredChoice(deviationPartyRoles),
+    memberId: z.string(),
+    label: optionalText(80),
+  })
+  .superRefine((row, ctx) => {
+    if (memberPartyRoles.includes(row.role) && !row.memberId) {
+      ctx.addIssue({ code: 'custom', path: ['memberId'], message: 'required' })
+    }
+    if (labelPartyRoles.includes(row.role) && !row.label) {
+      ctx.addIssue({ code: 'custom', path: ['label'], message: 'required' })
+    }
+  })
+
+export const partiesForm = z.object({
+  parties: z.array(partyRow).max(maxDeviationParties),
+})
+
+// The section content a valid "Parter" form saves.
+export function partiesContent(
+  value: z.output<typeof partiesForm>,
+): DeviationParties {
+  return {
+    parties: value.parties.map((row) =>
+      row.role === 'student' || row.role === 'other'
+        ? { role: row.role, label: row.label ?? '' }
+        : { role: row.role, memberId: row.memberId },
+    ),
+  }
+}
+
+// "Vurdering" (AC-9) and "Konklusjon" (AC-10).
+export const assessmentForm = z.object({
+  text: caseText(10000),
+  finding: requiredChoice(deviationFindings),
+  immediateAction: z.boolean(),
+})
+
+export const conclusionForm = z.object({
+  text: caseText(10000),
+  outcome: requiredChoice(deviationOutcomes),
+})
+
+export type FactEntryForm = z.input<typeof factEntryForm>
+export type StatementEntryForm = z.input<typeof statementEntryForm>
+export type PartiesForm = z.input<typeof partiesForm>
+export type AssessmentForm = z.input<typeof assessmentForm>
+export type ConclusionForm = z.input<typeof conclusionForm>
 
 export type ReportDeviationForm = z.input<typeof reportDeviationForm>
 export type DescriptionForm = z.input<typeof descriptionForm>

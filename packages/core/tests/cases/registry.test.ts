@@ -41,6 +41,7 @@ const inspection = defineCaseType({
   initialStep: 'planned',
   reopenStep: 'reviewing',
   reasonRequired: [{ from: 'reviewing', to: 'done' }],
+  sectionRequired: [{ from: 'reviewing', to: 'done', section: 'plan' }],
   categories: [],
   fields: {
     severity: 'absent',
@@ -208,6 +209,20 @@ describe('a fixture type through the same core functions (AC-1)', () => {
       closedAt: ctx.now,
     })
     expect(caseReference('inspection', 4, types)).toBe('KTR-4')
+
+    // The fixture's own sectionRequired rule, checked before its reason (spec 0018, AC-11).
+    const noPlan = { ...state, sections: [] }
+    const reviewing = {
+      ...noPlan,
+      case: {
+        ...noPlan.case,
+        step: 'reviewing',
+        stage: 'in_progress' as const,
+      },
+    }
+    expect(
+      changeStep(reviewing, { to: 'done', expectedVersion: 4 }, ctx),
+    ).toEqual({ ok: false, error: 'section_required' })
     expect(caseTypeSteps.some(([type]) => type === 'inspection')).toBe(false)
   })
 })
@@ -288,6 +303,38 @@ describe('validateCaseType (AC-1)', () => {
     expect(
       problems({ reasonRequired: [{ from: 'planned', to: 'done' }] }),
     ).toEqual(['reasonRequired names planned to done, which is not a move'])
+  })
+
+  it('refuses a sectionRequired rule on a move that does not exist or a section that is not a document (spec 0018, AC-11)', () => {
+    expect(
+      problems({
+        sectionRequired: [{ from: 'planned', to: 'done', section: 'plan' }],
+      }),
+    ).toEqual(['sectionRequired names planned to done, which is not a move'])
+    expect(
+      problems({
+        sectionRequired: [{ from: 'ghost', to: 'done', section: 'plan' }],
+      }),
+    ).toEqual(['sectionRequired names ghost to done, which is not a move'])
+    expect(
+      problems({
+        sectionRequired: [
+          { from: 'reviewing', to: 'done', section: 'findings' },
+        ],
+      }),
+    ).toEqual([
+      'sectionRequired names findings, which is not a document section',
+    ])
+    expect(
+      problems({
+        sectionRequired: [
+          { from: 'reviewing', to: 'done', section: 'summary' },
+        ],
+      }),
+    ).toEqual([
+      'sectionRequired names summary, which is not a document section',
+    ])
+    expect(problems({ sectionRequired: [] })).toEqual([])
   })
 
   it('refuses keys that are not snake_case, since they end up in SQL and message keys', () => {

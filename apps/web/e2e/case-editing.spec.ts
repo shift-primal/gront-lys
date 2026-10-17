@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, open, signedInContext, test } from './support/fixtures'
 
@@ -204,4 +205,183 @@ test('a stale save keeps the input and goes through the second time', async ({
   )
   await one.context.close()
   await two.context.close()
+})
+
+// Spec 0018, AC-5, AC-7 to AC-10, AC-15: a teacher reports with a suggested colleague; the faglig
+// leder adds the colleague as affected, writes and shares a fact, adds a statement, parties, an
+// assessment and a conclusion. The colleague then sees the spine and the shared fact only. Axe
+// checks the case page with every section, on a phone and on a desktop.
+test('the leader builds the record, and the affected teacher sees only what is shared', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  // Three people sign in and walk the whole thread.
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const teacher = await data.account()
+  const colleague = await data.account()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: colleague.userId,
+    role: 'teacher',
+    givenName: 'Kari',
+    familyName: 'Kollega',
+  })
+  const base = `/s/${school.slug}`
+
+  const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
+  const tp = asTeacher.page
+  await open(tp, `${base}/meld-avvik`)
+  await tp
+    .getByLabel('Hva slags avvik?')
+    .selectOption({ label: 'Nestenulykke' })
+  await tp.getByLabel('Kort tittel').fill('Bremset sent')
+  await tp
+    .getByLabel('Gjelder det en lærer?')
+    .selectOption({ label: 'Kari Kollega' })
+  await tp.getByLabel('Hva skjedde?').fill('Elev E-4821 bremset for sent.')
+  await tp.getByRole('button', { name: 'Meld avvik' }).click()
+  await tp.waitForURL(`**${base}/sak/AVV-*`)
+  // The reporter writes none of the leader's sections, and adds nobody.
+  await expect(tp.getByRole('region', { name: 'Uttalelser' })).toHaveCount(0)
+  await expect(tp.getByText('Foreslått berørt lærer')).toHaveCount(0)
+  await asTeacher.context.close()
+
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader)
+  const page = asLeader.page
+  await open(page, `${base}/sak/AVV-1`)
+
+  // The suggestion, with the confirm line.
+  const people = page.getByRole('region', { name: 'Personer' })
+  await expect(people).toContainText('Foreslått berørt lærer: Kari Kollega')
+  await people.getByRole('button', { name: 'Legg til som berørt' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Legg til som berørt' })
+  await expect(confirm).toContainText(
+    'Kari Kollega får se saken og alt som er delt med berørt lærer.',
+  )
+  await confirm.getByRole('button', { name: 'Legg til som berørt' }).click()
+  await expect(confirm).toBeHidden()
+  await expect(people).toContainText('Kari Kollega · Berørt lærer')
+  await expect(people.getByText('Foreslått berørt lærer')).toHaveCount(0)
+  await expect(history(page)).toContainText(
+    'La til Kari Kollega som berørt lærer',
+  )
+
+  // A fact shared at once, and one kept back.
+  const facts = page.getByRole('region', { name: 'Fakta' })
+  await facts.getByLabel(/^Faktum/).fill('Skjedde i rundkjøringen.')
+  await facts.getByLabel('Del med berørt lærer nå').check()
+  await facts.getByRole('button', { name: 'Legg til' }).click()
+  await expect(facts).toContainText('Skjedde i rundkjøringen.')
+  await expect(facts).toContainText('Delt med berørt lærer')
+  await facts.getByLabel(/^Faktum/).fill('Kollega mener noe annet.')
+  await facts.getByRole('button', { name: 'Legg til' }).click()
+  await expect(facts).toContainText('Kollega mener noe annet.')
+
+  // A statement needs who gave it.
+  const statements = page.getByRole('region', { name: 'Uttalelser' })
+  await statements
+    .getByLabel(/^Uttalelse/)
+    .fill('Eleven sa at bremsen var tung.')
+  await statements.getByRole('button', { name: 'Legg til' }).click()
+  await expect(statements.getByText('Fyll ut dette feltet.')).toBeVisible()
+  await statements
+    .getByLabel('Hvem kom med uttalelsen?')
+    .selectOption({ label: 'Elev' })
+  await statements.getByRole('button', { name: 'Legg til' }).click()
+  await expect(statements).toContainText('Fra: Elev')
+
+  // Parties: a colleague by name and a student by id.
+  const parties = page.getByRole('region', { name: 'Parter' })
+  await parties.getByRole('button', { name: 'Rediger' }).click()
+  await parties.getByRole('button', { name: 'Legg til part' }).click()
+  await parties.getByLabel('Rolle').selectOption({ label: 'Berørt lærer' })
+  await parties.getByLabel(/^Person/).selectOption({ label: 'Kari Kollega' })
+  await parties.getByRole('button', { name: 'Legg til part' }).click()
+  await parties.getByLabel('Rolle').nth(1).selectOption({ label: 'Elev' })
+  await parties.getByLabel('Elev-ID eller beskrivelse').fill('E-4821')
+  await parties.getByRole('button', { name: 'Lagre' }).click()
+  await expect(parties).toContainText('Kari Kollega')
+  await expect(parties).toContainText('E-4821')
+
+  // An immediate action on a case with no severity hints, but saves.
+  const assessment = page.getByRole('region', { name: 'Vurdering' })
+  await assessment.getByRole('button', { name: 'Rediger' }).click()
+  await assessment.getByLabel('Vurderingen din').fill('Bremsen må sjekkes.')
+  await assessment
+    .getByLabel('Hva fant du?')
+    .selectOption({ label: 'Behov for veiledning' })
+  await assessment.getByLabel('Krever strakstiltak').check()
+  await expect(assessment).toContainText(
+    'Vurder å sette alvorlighet til høy eller kritisk',
+  )
+  await assessment.getByRole('button', { name: 'Lagre' }).click()
+  await expect(assessment).toContainText('Behov for veiledning')
+  await expect(assessment).toContainText(
+    'Vurder å sette alvorlighet til høy eller kritisk',
+  )
+
+  const conclusion = page.getByRole('region', { name: 'Konklusjon' })
+  await conclusion.getByRole('button', { name: 'Rediger' }).click()
+  await conclusion.getByLabel('Konklusjonen din').fill('Bekreftet.')
+  await conclusion.getByLabel('Utfall').selectOption({ label: 'Bekreftet' })
+  await conclusion.getByRole('button', { name: 'Lagre' }).click()
+  await expect(conclusion).toContainText('Bekreftet.')
+  await expect(history(page)).toContainText('Oppdaterte konklusjonen')
+
+  // Axe on the case page with every section.
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport)
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+    expect(
+      results.violations.map((v) => `${v.id}: ${v.help}`),
+      `axe at ${viewport.width}px`,
+    ).toEqual([])
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    )
+    expect(overflow, 'horizontal page scroll').toBeLessThanOrEqual(0)
+  }
+  await asLeader.context.close()
+
+  // The colleague sees the spine and the shared fact, nothing else of the record.
+  const asColleague = await signedInContext(browser, baseURL ?? '', colleague)
+  const cp = asColleague.page
+  await open(cp, `${base}/sak/AVV-1`)
+  await expect(
+    cp.getByRole('heading', { level: 1, name: 'Bremset sent' }),
+  ).toBeVisible()
+  const shared = cp.getByRole('region', { name: 'Fakta' })
+  await expect(shared).toContainText('Skjedde i rundkjøringen.')
+  await expect(shared).not.toContainText('Kollega mener noe annet.')
+  await expect(shared.getByLabel(/^Faktum/)).toHaveCount(0)
+  await expect(cp.getByRole('region', { name: 'Uttalelser' })).toContainText(
+    'Ingenting er delt med deg ennå.',
+  )
+  for (const hidden of [
+    'Hva det gjelder',
+    'Parter',
+    'Vurdering',
+    'Konklusjon',
+  ]) {
+    await expect(
+      cp.getByRole('heading', { name: hidden, exact: true }),
+    ).toHaveCount(0)
+  }
+  await expect(cp.getByText('E-4821')).toHaveCount(0)
+  await expect(cp.getByText('Foreslått berørt lærer')).toHaveCount(0)
+  await asColleague.context.close()
 })

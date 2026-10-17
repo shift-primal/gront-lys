@@ -106,6 +106,16 @@ export function validateCaseType(
         ({ from, to }) =>
           `reasonRequired names ${from} to ${to}, which is not a move`,
       ),
+    ...def.sectionRequired.flatMap(({ from, to, section }): string[] => [
+      ...(def.steps[from]?.next.includes(to)
+        ? []
+        : [`sectionRequired names ${from} to ${to}, which is not a move`]),
+      ...(def.sections[section]?.kind === 'document'
+        ? []
+        : [
+            `sectionRequired names ${section}, which is not a document section`,
+          ]),
+    ]),
   ].filter((p): p is string => typeof p === 'string')
 
   return problems.length === 0

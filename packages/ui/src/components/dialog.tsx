@@ -7,7 +7,8 @@ import { buttonStyles } from './button'
 import { Icon } from './icon'
 
 // A modal dialog on Base UI: traps focus, Escape closes it, and focus returns to the control that opened it.
-// A click outside closes it unless `holdsUnsavedInput` is set (spec 0005, AC-5).
+// A click outside closes it unless `holdsUnsavedInput` is set (spec 0005, AC-5). `onClosed` runs once the
+// close has finished, focus returned included, so a link in the dialog can then move focus to where it points.
 export function Dialog({
   open,
   onOpenChange,
@@ -16,6 +17,7 @@ export function Dialog({
   holdsUnsavedInput = false,
   children,
   footer,
+  onClosed,
 }: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
@@ -24,6 +26,7 @@ export function Dialog({
   readonly holdsUnsavedInput?: boolean
   readonly children?: ReactNode
   readonly footer?: ReactNode
+  readonly onClosed?: () => void
 }) {
   const { close } = useUiStrings()
   return (
@@ -31,6 +34,9 @@ export function Dialog({
       open={open}
       onOpenChange={onOpenChange}
       disablePointerDismissal={holdsUnsavedInput}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) onClosed?.()
+      }}
     >
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-backdrop transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
