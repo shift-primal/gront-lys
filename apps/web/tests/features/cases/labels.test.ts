@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest'
 import {
   categoryLabel,
   categoryLabels,
+  createdLine,
+  createdTerm,
   dayText,
   entryAddedLabels,
   findingLabels,
@@ -126,5 +128,14 @@ describe('whenText (spec 0007)', () => {
       '3. oktober 2025',
     )
     expect(dayText('2026-10-03')).toBe('3. oktober')
+  })
+})
+
+describe('the first event per type (spec 0019)', () => {
+  it('reports a deviation and creates a follow up', () => {
+    expect(createdLine('deviation')).toBe('Meldte avviket')
+    expect(createdTerm('deviation')).toBe('Meldt av')
+    expect(createdLine('follow_up')).toBe('Opprettet tiltaket')
+    expect(createdTerm('follow_up')).toBe('Opprettet av')
   })
 })

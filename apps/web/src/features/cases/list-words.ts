@@ -13,6 +13,7 @@ import {
   type FollowUpListFilters,
   type FollowUpListPresetKey,
   type FollowUpListStatus,
+  followUpListController,
   followUpListFilters,
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
@@ -156,7 +157,7 @@ export function followUpSearchOf(
     involving:
       filters.involving === defaultInvolving ? undefined : filters.involving,
     ansvarlig: filters.owner,
-    kontroll: filters.controller,
+    kontroll: followUpListController(filters),
     frist: filters.due === defaultFollowUpListDue ? undefined : filters.due,
     category: filters.category,
   }

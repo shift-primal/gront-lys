@@ -797,7 +797,13 @@ describe.skipIf(!testEnv)('the follow up list on the app role', () => {
     ])
     // The owner sees the case, but does not control it.
     expect(await titles('owner', preset('owner', 'control'))).toEqual([])
-    expect(await titles('leader', { controller: 'meg' })).toEqual([])
+    expect(
+      await titles('leader', { status: 'for_control', controller: 'meg' }),
+    ).toEqual([])
+    // `kontroll=meg` holds only with "Til kontroll" as the status, since no filter shows it.
+    expect(await titles('leader', { controller: 'meg' })).toEqual(
+      await titles('leader'),
+    )
   })
 
   it('falls back to the defaults on values it does not know', async () => {

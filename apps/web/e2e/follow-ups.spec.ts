@@ -946,6 +946,10 @@ test('the Tiltak list filters in the URL, with presets per role, cards at 390px 
   await expect(cp.getByLabel('Status')).toHaveValue('for_control')
   expect(await axeViolations(cp), 'axe on the phone preset').toEqual([])
   expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  // No filter shows `kontroll=meg`, so it goes once the status leaves "Til kontroll".
+  await cp.getByLabel('Status').selectOption({ label: 'Alle' })
+  await expect(cp).toHaveURL(new RegExp(`${base}/tiltak\\?status=all$`))
+  await expect(cards.getByRole('row')).toHaveCount(1)
   await asController.context.close()
 
   // The owner's "Til kontroll" lists nothing: they own TIL-3 but do not control it.

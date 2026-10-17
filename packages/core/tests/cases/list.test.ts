@@ -10,6 +10,7 @@ import {
   defaultCaseListInvolving,
   type FollowUpListFilters,
   followUpCaseListFilters,
+  followUpListController,
   followUpListFilters,
   followUpListPresets,
   isDefaultCaseList,
@@ -297,7 +298,9 @@ describe('the follow up list filters (spec 0019, AC-12)', () => {
   })
 
   it('reads "meg" as the viewer, so the URL never holds their id', () => {
-    expect(mapped({ owner: 'meg', controller: 'meg' })).toMatchObject({
+    expect(
+      mapped({ status: 'for_control', owner: 'meg', controller: 'meg' }),
+    ).toMatchObject({
       ownerMemberId: leaderId,
       controllerMemberId: leaderId,
     })
@@ -305,6 +308,20 @@ describe('the follow up list filters (spec 0019, AC-12)', () => {
       ownerMemberId: ownerId,
       controllerMemberId: undefined,
     })
+  })
+
+  it('drops `kontroll=meg` once the status is not "Til kontroll", since no filter shows it', () => {
+    for (const status of ['open', 'in_progress', 'closed', 'all'] as const) {
+      expect(
+        mapped({ status, controller: 'meg' }).controllerMemberId,
+      ).toBeUndefined()
+    }
+    expect(
+      followUpListController({ status: 'for_control', controller: 'meg' }),
+    ).toBe('meg')
+    expect(
+      followUpListController({ status: 'all', controller: 'meg' }),
+    ).toBeUndefined()
   })
 
   it('takes the viewer’s own "Gjelder" when none is given', () => {

@@ -19,6 +19,7 @@ import {
   followUp,
   followUpCaseListFilters,
   followUpCreate,
+  followUpListController,
   followUpListPresets,
   type newFollowUpForm,
   sendToControl,
@@ -251,7 +252,7 @@ export async function listFollowUpsAction({
     status: data.status,
     involving: data.involving ?? defaultInvolving,
     owner,
-    controller: data.controller,
+    controller: followUpListController(data),
     due: data.due,
     category: data.category,
   }

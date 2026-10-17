@@ -5,6 +5,7 @@ import { badgeWord } from '#/features/inbox/words'
 import type { CaseMove, CasePageData, TimelineLine } from './actions'
 import {
   categoryLabel,
+  createdLine,
   dayText,
   entryAddedLabels,
   sectionSavedLabels,
@@ -46,7 +47,7 @@ export function eventWords(
     day ? dayText(day) : m.case_fact_due_none()
   switch (line.kind) {
     case 'created':
-      return m.case_event_created()
+      return createdLine(type)
     case 'section_saved':
       return (
         sectionSavedLabels[`${type}.${line.sectionKey}`]?.() ??

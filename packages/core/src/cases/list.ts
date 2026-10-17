@@ -358,6 +358,14 @@ export function followUpListPresets(
   ]
 }
 
+// `kontroll=meg` holds only with "Til kontroll" as the status. It has no control of its own on the
+// page, so once the status moves off control it would narrow the list unseen; it goes instead.
+export function followUpListController(
+  filters: Pick<FollowUpListFilters, 'status' | 'controller'>,
+): FollowUpListFilters['controller'] {
+  return filters.status === 'for_control' ? filters.controller : undefined
+}
+
 // The follow up filters as `listCases` runs them, for one viewer on one Oslo day. `today` is the
 // Oslo date of the edge's `now`, never the database clock. "Ansvarlig" is none, `meg`, or a
 // member id the edge has already found active.
@@ -378,7 +386,7 @@ export function followUpCaseListFilters(
     category: filters.category,
     involvingMemberId: involving === 'meg' ? viewer.memberId : undefined,
     ownerMemberId: me(filters.owner),
-    controllerMemberId: me(filters.controller),
+    controllerMemberId: me(followUpListController(filters)),
     due: dueWindow(filters.due, today),
   }
 }

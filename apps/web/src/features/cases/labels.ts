@@ -188,6 +188,24 @@ export function severityTerm(type: string): string {
   return severityTerms[type]?.() ?? m.case_fact_severity()
 }
 
+// The timeline line and the fact for the case's first event: a deviation is reported, a follow up
+// is created (spec 0019).
+const createdLines: Readonly<Record<string, () => string>> = {
+  follow_up: () => m.case_event_created_follow_up(),
+}
+
+export function createdLine(type: string): string {
+  return createdLines[type]?.() ?? m.case_event_created()
+}
+
+const createdTerms: Readonly<Record<string, () => string>> = {
+  follow_up: () => m.case_fact_created_follow_up(),
+}
+
+export function createdTerm(type: string): string {
+  return createdTerms[type]?.() ?? m.case_fact_reported()
+}
+
 // The first move into work, and what "Neste steg" says while the case waits for it.
 const startLabels: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_move_start_follow_up(),

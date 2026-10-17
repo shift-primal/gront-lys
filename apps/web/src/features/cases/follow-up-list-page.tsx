@@ -301,7 +301,8 @@ function Presets({
 }
 
 // "Ansvarlig", "Gjelder", "Status", "Frist" and "Hva slags" (AC-12). Each change is a new URL, a
-// value equal to its default left out of it; `kontroll=meg` from the preset stays until reset.
+// value equal to its default left out of it; `kontroll=meg` from the preset goes once the status
+// leaves "Til kontroll", since no filter shows it.
 // A change builds on the URL as it is now, not on the rows last loaded, so two quick changes in a
 // row both hold.
 function Filters({

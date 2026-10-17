@@ -105,6 +105,12 @@ describe('eventWords (AC-9, the timeline table)', () => {
     expect(words({ kind: 'closed' })).toBe('Lukket saken')
   })
 
+  it('says a follow up was created, not reported (spec 0019)', () => {
+    expect(eventWords(line({ kind: 'created' }), 'follow_up', names)).toBe(
+      'Opprettet tiltaket',
+    )
+  })
+
   it('names the step a case moved to (AC-10)', () => {
     expect(words({ kind: 'step_changed', to: 'handling' })).toBe(
       'Flyttet saken til Under behandling',

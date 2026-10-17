@@ -24,6 +24,7 @@ import { actorName, memberName } from './case-words'
 import { fieldMessage } from './form-errors'
 import {
   categoryLabel,
+  createdTerm,
   dayText,
   severityLabel,
   severityTerm,
@@ -144,7 +145,7 @@ export function FactsSection({
         ...(page.created
           ? [
               {
-                term: m.case_fact_reported(),
+                term: createdTerm(page.type),
                 detail: m.case_fact_reported_value({
                   name: actorName(page.created.actor, page.names),
                   when: whenText(page.created.at, page.now),

@@ -118,6 +118,14 @@ describe('the follow up list words and URL', () => {
     )
   })
 
+  it('drops `kontroll=meg` from the URL once the status leaves "Til kontroll"', () => {
+    expect(followUpListSearch({ status: 'all', kontroll: 'meg' })).toEqual({
+      ...plain,
+      status: 'all',
+    })
+    expect(followUpListSearch({ kontroll: 'meg' })).toEqual(plain)
+  })
+
   it('leaves the defaults out of the URL and drops unknown values', () => {
     expect(followUpListSearch({})).toEqual(plain)
     expect(

@@ -126,6 +126,7 @@ export {
   type FollowUpListPresetKey,
   type FollowUpListStatus,
   followUpCaseListFilters,
+  followUpListController,
   followUpListDues,
   followUpListFilters,
   followUpListPresetKeys,
