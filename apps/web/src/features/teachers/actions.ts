@@ -4,14 +4,17 @@ import {
   type AddCompetenceForm,
   type AuthorisationShown,
   type AuthorisationState,
+  areasNeedingClass,
   authorisableClasses,
   authorisationState,
   type CardEditable,
+  deputyEligibility,
   type EmploymentStatus,
   editableSections,
   firstAidMissing,
   healthWarning,
   latestCheck,
+  leaderCoversArea,
   type RemoveCompetenceForm,
   type SaveCompetenceForm,
   shownEmploymentStatus,
@@ -25,15 +28,21 @@ import {
   type TeacherTeachingForm,
 } from '@gront-lys/core/people'
 import { err, ok } from '@gront-lys/core/result'
-import type { MemberRole } from '@gront-lys/core/tenancy'
+import type {
+  DeputyArea,
+  MemberRole,
+  MemberStatus,
+} from '@gront-lys/core/tenancy'
 import {
   type AuthorisationRow,
   addTeacherCompetence,
   type CompetenceRow,
   competenceMemberId,
+  type DeputySection,
   licenceClasses,
   listTeachers,
   readAuthorisations,
+  readDeputySection,
   readTeacherCard,
   removeTeacherCompetence,
   saveTeacherCompetence,
@@ -111,8 +120,21 @@ export async function listTeachersAction(
   return ok({ rows, page: listed.page, pageCount: listed.pageCount, today })
 }
 
+// One check in "Vis kontroller" (AC-7). `confirmedBy` is undefined for an anonymised confirmer
+// ("Navn fjernet"); `confirmedOn` is the Oslo day it was confirmed.
+export type AuthorisationCheckView = {
+  readonly id: string
+  readonly shown: AuthorisationShown
+  readonly shownNote: string | undefined
+  readonly checkedOn: string
+  readonly validUntil: string
+  readonly confirmedBy: string | undefined
+  readonly confirmedOn: string
+}
+
 // One class authorisation as the card shows it (spec 0015, AC-2): its state worked out in core,
-// and the latest check. `confirmedBy` is undefined for an anonymised confirmer ("Navn fjernet").
+// the latest check, every check newest first (AC-7), what "Avslutt" checks its day against, and
+// the deputy areas the member holds that need this class (the warning on "Avslutt", AC-5).
 export type AuthorisationView = {
   readonly id: string
   readonly version: number
@@ -121,7 +143,9 @@ export type AuthorisationView = {
   readonly sortOrder: number
   readonly state: AuthorisationState
   readonly endedOn: string | undefined
-  readonly checkCount: number
+  readonly createdDay: string
+  readonly checks: readonly AuthorisationCheckView[]
+  readonly endWarnings: readonly DeputyArea[]
   readonly latest:
     | {
         readonly shown: AuthorisationShown
@@ -145,9 +169,25 @@ function authorisationsView(
   classes: readonly { readonly code: string; readonly label: string }[],
   today: string,
   left: boolean,
+  heldAreas: Parameters<typeof areasNeedingClass>[1],
 ): AuthorisationsView {
   const views: AuthorisationView[] = rows.map((row) => {
     const latest = latestCheck(row.checks)
+    const checks = [...row.checks]
+      .sort(
+        (a, b) =>
+          b.confirmedAt.getTime() - a.confirmedAt.getTime() ||
+          (b.id < a.id ? -1 : 1),
+      )
+      .map((c) => ({
+        id: c.id,
+        shown: c.shown,
+        shownNote: c.shownNote,
+        checkedOn: c.checkedOn,
+        validUntil: c.validUntil,
+        confirmedBy: c.confirmedBy && nameOf(c.confirmedBy),
+        confirmedOn: osloDay(c.confirmedAt),
+      }))
     return {
       id: row.id,
       version: row.version,
@@ -156,7 +196,11 @@ function authorisationsView(
       sortOrder: row.sortOrder,
       state: authorisationState(row, row.checks, today),
       endedOn: row.endedOn,
-      checkCount: row.checks.length,
+      createdDay: osloDay(row.createdAt),
+      checks,
+      endWarnings: row.endedOn
+        ? []
+        : areasNeedingClass(row.classCode, heldAreas),
       latest: latest && {
         shown: latest.shown,
         shownNote: latest.shownNote,
@@ -175,6 +219,93 @@ function authorisationsView(
     addable: left
       ? []
       : authorisableClasses(classes).filter((c) => !held.has(c.code)),
+  }
+}
+
+// One area of "Faglig medansvarlig" (spec 0015, AC-8, AC-9). `held` is this member's own current
+// assignment; `holder` is another member holding it. `eligibility` says why "Tildel" is off.
+export type DeputyAreaView = {
+  readonly area: DeputyArea
+  readonly offeredClasses: readonly string[]
+  readonly held:
+    | { readonly assignmentId: string; readonly since: string }
+    | undefined
+  readonly holder: { readonly id: string; readonly name: string } | undefined
+  readonly eligibility:
+    | { readonly ok: true }
+    | { readonly ok: false; readonly reason: 'no_offered_classes' }
+    | {
+        readonly ok: false
+        readonly reason: 'missing'
+        readonly classes: readonly string[]
+      }
+  readonly leaderCovers: boolean
+}
+
+export type DeputyView = {
+  // Whether this card has the section at all: a teacher or a deputy.
+  readonly shown: boolean
+  // "Tildel" for the leader on an active teacher or deputy still at the school (AC-9).
+  readonly canAssign: boolean
+  readonly areas: readonly DeputyAreaView[]
+  readonly history: DeputySection['history']
+  // A deputy with no current area (AC-8).
+  readonly noArea: boolean
+}
+
+function deputyView(
+  section: DeputySection,
+  card: {
+    readonly member: {
+      readonly id: string
+      readonly role: MemberRole
+      readonly status: MemberStatus
+    }
+    readonly profile: { readonly employmentStatus: EmploymentStatus }
+  },
+  leader: boolean,
+): DeputyView {
+  const { member } = card
+  const areas = section.areas.map((a): DeputyAreaView => {
+    const mine = a.holder?.memberId === member.id ? a.holder : undefined
+    const other = a.holder && !mine ? a.holder : undefined
+    const eligible = deputyEligibility(
+      member,
+      card.profile,
+      section.memberActiveClasses,
+      a.offeredClasses,
+    )
+    return {
+      area: a.area,
+      offeredClasses: a.offeredClasses,
+      held: mine && { assignmentId: mine.assignmentId, since: mine.assignedOn },
+      holder: other && { id: other.memberId, name: nameOf(other) },
+      eligibility: eligible.ok
+        ? { ok: true }
+        : eligible.error === 'no_offered_classes' ||
+            eligible.error === 'not_allowed'
+          ? { ok: false, reason: 'no_offered_classes' }
+          : { ok: false, reason: 'missing', classes: eligible.error.missing },
+      leaderCovers: leaderCoversArea(
+        section.leaderActiveClasses,
+        a.offeredClasses,
+      ),
+    }
+  })
+  return {
+    shown: member.role === 'teacher' || member.role === 'deputy_lead',
+    canAssign:
+      leader &&
+      member.status === 'active' &&
+      (member.role === 'teacher' || member.role === 'deputy_lead') &&
+      card.profile.employmentStatus !== 'left',
+    // The card's own teacher or deputy sees only their own areas, never another holder (AC-1).
+    areas: leader ? areas : areas.filter((a) => a.held !== undefined),
+    history: section.history,
+    noArea:
+      leader &&
+      member.role === 'deputy_lead' &&
+      areas.every((a) => a.held === undefined),
   }
 }
 
@@ -200,6 +331,7 @@ export type TeacherCardView = {
     readonly expired: readonly CompetenceRow[]
   }
   readonly authorisations: AuthorisationsView
+  readonly deputy: DeputyView
   readonly editable: CardEditable
   readonly isSelf: boolean
   // Whether the "Tilbake til lærere" link leads anywhere (`teacher.list`).
@@ -221,10 +353,20 @@ async function cardFor(
   }).ok
   const card = await readTeacherCard(tx, { memberId, withHealth: showHealth })
   if (!card) return err('not_found')
-  const [authorisations, classes] = await Promise.all([
+  const leader = can(actor, { kind: 'school', key: 'deputyArea.assign' }).ok
+  const [authorisations, classes, deputy] = await Promise.all([
     readAuthorisations(tx, card.member.id),
     licenceClasses(tx),
+    readDeputySection(tx, {
+      memberId: card.member.id,
+      memberStatus: card.member.status,
+      leaderId: leader ? scope.memberId : undefined,
+      today,
+    }),
   ])
+  const heldAreas = deputy.areas.filter(
+    (a) => a.holder?.memberId === card.member.id,
+  )
   const readOnly = scope.access === 'read_only'
   const view: TeacherCardView = {
     memberId: card.member.id,
@@ -252,7 +394,9 @@ async function cardFor(
       classes,
       today,
       card.profile.employmentStatus === 'left',
+      heldAreas,
     ),
+    deputy: deputyView(deputy, card, leader),
     editable: editableSections(actor, card.member, card.profile, readOnly),
     isSelf: card.member.id === scope.memberId,
     canList: can(actor, { kind: 'school', key: 'teacher.list' }).ok,

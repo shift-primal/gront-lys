@@ -38,7 +38,11 @@ export {
   authorisationMemberId,
   type ConfirmAuthorisationError,
   confirmAuthorisation,
+  type EndAuthorisationError,
+  endAuthorisation,
   readAuthorisations,
+  readHeldAreas,
+  removeAuthorisation,
 } from './authorisations.ts'
 export { anyCases, type CaseListQuery, listCases } from './case-list.ts'
 export {
@@ -67,6 +71,15 @@ export {
   type Queryable,
   verifyConnection,
 } from './client.ts'
+export {
+  type AreaHolder,
+  type AssignDeputyAreaError,
+  assignDeputyArea,
+  type DeputySection,
+  deputyAreaMemberId,
+  endDeputyArea,
+  readDeputySection,
+} from './deputy-areas.ts'
 export {
   accountEmail,
   cancelEmailChange,

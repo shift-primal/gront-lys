@@ -38,8 +38,8 @@ spec [0015](../specs/0015-class-authorisations-deputy-areas/index.md). Build aft
 - [x] Design it (spec): `/architect class authorisations and deputy areas`
 - [ ] Build it: `/develop class authorisations and deputy areas`
   - [x] Thin thread: core rules, the migration (two tables, the append only check log, the deputy column, leader only policies), "Klassegodkjenninger" with add and confirm end to end (AC-1 to AC-4, AC-6, AC-13 to AC-15, AC-17)
-  - [ ] History, end and remove, "Vis kontroller" (AC-5, AC-7, AC-13, AC-14)
-  - [ ] Deputy areas: eligibility, assign and end with step up, takeover, the role following the areas, the people page changes (AC-8 to AC-11, AC-13 to AC-15)
+  - [x] History, end and remove, "Vis kontroller" (AC-5, AC-7, AC-13, AC-14)
+  - [x] Deputy areas: eligibility, assign and end with step up, takeover, the role following the areas, the people page changes (AC-8 to AC-11, AC-13 to AC-15)
   - [ ] Teacher list "Klasser" and "Klasse" filter, then prove it: Playwright and axe (AC-1, AC-12, AC-16)
 - [ ] Verify it: `/check verify class authorisations and deputy areas`
 - [ ] Test it: `/test class authorisations and deputy areas`

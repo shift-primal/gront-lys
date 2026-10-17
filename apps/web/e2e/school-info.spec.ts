@@ -2,10 +2,10 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Browser, Page } from '@playwright/test'
 import type { E2eData } from './support/db'
 import { expect, freshIp, type Leader, open, test } from './support/fixtures'
+import { settled } from './support/settled'
 
 async function noAxeViolations(page: Page) {
-  // Overlays fade in over 150ms; read contrast from the settled state.
-  await page.waitForTimeout(200)
+  await settled(page)
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()

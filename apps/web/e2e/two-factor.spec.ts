@@ -11,10 +11,11 @@ import {
   signInWithForm,
   test,
 } from './support/fixtures'
+import { settled } from './support/settled'
 
 // Each step of the setup and the code step is its own view, so each gets the axe run (AC-17).
 async function noAxeViolations(page: Page) {
-  await page.waitForTimeout(200)
+  await settled(page)
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()

@@ -1,4 +1,4 @@
-import { inviteMemberForm, schoolRoleSchema } from '@gront-lys/core/tenancy'
+import { assignableRoleSchema, inviteMemberForm } from '@gront-lys/core/tenancy'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
@@ -100,7 +100,7 @@ export const reactivateMember = createServerFn({ method: 'POST' })
   )
 
 export const changeMemberRole = createServerFn({ method: 'POST' })
-  .validator(schoolInput(member.extend({ to: schoolRoleSchema })))
+  .validator(schoolInput(member.extend({ to: assignableRoleSchema })))
   .handler(
     schoolHandler('member.changeRole', (ctx) => changeMemberRoleAction(ctx), {
       hideForbidden: true,

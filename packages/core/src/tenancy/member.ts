@@ -29,9 +29,12 @@ export type MemberAction =
   | { readonly kind: 'deactivate'; readonly noSuccessor?: boolean }
   | { readonly kind: 'reactivate' }
   | { readonly kind: 'anonymise' }
-  // Between teacher, deputy and office only (spec 0010, AC-11). The edge refuses it first while
-  // the member holds a current deputy area.
+  // Between teacher, deputy and office only (spec 0010, AC-11), never to deputy, which follows the
+  // areas (spec 0015, AC-11). The edge refuses it first while the member holds a current area.
   | { readonly kind: 'changeRole'; readonly to: SchoolRole }
+  // The role following the deputy areas (spec 0015, AC-10, AC-11): an active teacher given a
+  // first area, or a deputy whose last area ended.
+  | { readonly kind: 'areaRole'; readonly to: 'teacher' | 'deputy_lead' }
 
 // Read at the edge after locking the school row, in the same transaction.
 export type LeaderContext = {
@@ -128,7 +131,15 @@ export function memberTransition(
       if (member.status !== 'active' && member.status !== 'no_login') {
         return err('invalid_transition')
       }
-      return isSchoolRole(member.role) && member.role !== action.to
+      return isSchoolRole(member.role) &&
+        member.role !== action.to &&
+        action.to !== 'deputy_lead'
+        ? ok({ status: member.status, role: action.to })
+        : err('invalid_transition')
+    case 'areaRole':
+      return member.status === 'active' &&
+        (member.role === 'teacher' || member.role === 'deputy_lead') &&
+        member.role !== action.to
         ? ok({ status: member.status, role: action.to })
         : err('invalid_transition')
     case 'anonymise':
