@@ -44,7 +44,7 @@ spec [0015](../specs/0015-class-authorisations-deputy-areas/index.md). Build aft
 - [x] Verify it: `/check verify class authorisations and deputy areas`
 - [x] Test it: `/test class authorisations and deputy areas`
 
-### 18. Compliance readiness board · in-progress · GA
+### 18. Compliance readiness board · done · GA
 One computation of whether the school is lawfully set up (F-088), covering the school check (F-007) and class coverage (F-071): offered classes, faglig leder and deputy cover, confirmed authorisations, TEA confirmation, recertifications, health certificates, first aid, routines, and unreported changes. A grid of classes and people in green, yellow, or red, where every red cell links to the exact fix. A summary sits on top of the inbox.
 **Done when:** the board and the inbox summary always agree; each red cell names the rule it breaks and opens the field that fixes it; fixing it turns the cell green without a reload of the whole board.
 From spec 0011: derive "ready" per class from `class_offered.tea_confirmed_on` plus cover, and decide whether deputies may read the school page (a `school.viewInfo` roles change).
@@ -55,8 +55,8 @@ spec [0022](../specs/0022-compliance-readiness-board/index.md). No migration. Co
   - [x] The "Klasser" tab with class rows, people, the fixes on the board and "Hvorfor?" (AC-1, AC-3, AC-5 to AC-8, AC-12)
   - [x] The tab count and the Innboks summary (AC-9, AC-10)
   - [x] Prove it: Playwright and axe at 390px, the auth and closed school checks, demo seed rows (AC-1, AC-13)
-- [ ] Verify it: `/check verify compliance readiness board`
-- [ ] Test it: `/test compliance readiness board`
+- [x] Verify it: `/check verify compliance readiness board`
+- [x] Test it: `/test compliance readiness board`
 
 ## Next
 

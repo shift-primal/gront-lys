@@ -122,6 +122,14 @@ describe('class cover (spec 0022, AC-4, AC-5)', () => {
     })
   })
 
+  // The leader's own authorisation clears both gaps at once, so a class with no cover and no
+  // teacher shows the one red that names the fix.
+  it('shows not covered alone when nobody holds the class', () => {
+    const c = classOf(facts(['C'], [leader()]), 'C')
+    expect(kinds(c?.gaps ?? [])).toEqual(['not_covered'])
+    expect(c?.teacherCount).toBe(0)
+  })
+
   it('needs no leader for S, but someone qualified to teach it', () => {
     const none = classOf(facts(['S'], [leader()]), 'S')
     expect(none?.cover).toEqual({ by: 'not_required' })

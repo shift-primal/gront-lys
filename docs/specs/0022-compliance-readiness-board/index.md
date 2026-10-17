@@ -1,7 +1,7 @@
 # 0022. Compliance readiness board: one pure computation of whether the school is lawfully set up, shown as a class grid on Lærere and a summary on Innboks
 
 **Date**: 2026-10-16
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

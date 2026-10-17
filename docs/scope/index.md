@@ -39,7 +39,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 15 | [School information and teaching offer](people.md) | Slice 3 | done |
 | 16 | [Teacher list and teacher card](people.md) | Slice 3 | done |
 | 17 | [Class authorisations and deputy areas](people.md) | Slice 3 | done |
-| 18 | [Compliance readiness board](people.md) | Slice 3 | in-progress |
+| 18 | [Compliance readiness board](people.md) | Slice 3 | done |
 | 19 | [General deviations](quality.md) | Slice 4 | in-progress |
 | 20 | [TEA deviations](quality.md) | Slice 4 | in-progress |
 | 21 | [Follow ups](planning.md) | Slice 4 | in-progress |
@@ -80,7 +80,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets, demo data. 8 done.
 - [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 4 done, 4 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
-- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup, handover. 3 done, 1 in progress, 4 planned.
+- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup, handover. 4 done, 4 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 7 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 5 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
