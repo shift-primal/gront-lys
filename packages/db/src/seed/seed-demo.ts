@@ -394,6 +394,7 @@ async function writeCase(
               activeLeaderId: leaderId,
               severity: demo.severity,
               classCode: demo.classCode,
+              category: demo.category,
             },
             { now, actor: timelineActor(actor) },
           ),

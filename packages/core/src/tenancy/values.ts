@@ -19,6 +19,8 @@ export const schoolRoles = ['teacher', 'deputy_lead', 'office'] as const
 // The roles a leader picks on the people page (spec 0015, AC-11): `deputy_lead` follows the
 // deputy areas instead, so it is never invited or changed to by hand.
 export const assignableRoles = ['teacher', 'office'] as const
+// The roles that teach (spec 0018, AC-6): who a deviation may concern. Generates no CHECK.
+export const teachingRoles = ['teacher', 'deputy_lead', 'faglig_leder'] as const
 // What `member_event` records (spec 0010, AC-15).
 export const memberEventKinds = [
   'member_invited',

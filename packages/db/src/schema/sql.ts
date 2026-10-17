@@ -14,6 +14,25 @@ export function tupleIn(
   columns: readonly string[],
   rows: readonly (readonly string[])[],
 ): SQL {
+  return sql.raw(tupleSql(columns, rows))
+}
+
+function tupleSql(
+  columns: readonly string[],
+  rows: readonly (readonly string[])[],
+): string {
   const tuples = rows.map((r) => `(${r.map((v) => `'${v}'`).join(', ')})`)
-  return sql.raw(`(${columns.join(', ')}) in (${tuples.join(', ')})`)
+  return `(${columns.join(', ')}) in (${tuples.join(', ')})`
+}
+
+// `column is null or (a, b) in (…)`. With no rows only null passes, so the CHECK stays valid SQL
+// while no type lists a value (spec 0018, AC-1).
+export function nullOrTupleIn(
+  nullable: string,
+  columns: readonly string[],
+  rows: readonly (readonly string[])[],
+): SQL {
+  return rows.length === 0
+    ? sql.raw(`${nullable} is null`)
+    : sql.raw(`${nullable} is null or ${tupleSql(columns, rows)}`)
 }

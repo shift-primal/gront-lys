@@ -23,6 +23,7 @@ export const caseEventKinds = [
   'audience_changed',
   'entry_shared',
   'entry_unshared',
+  'category_changed',
 ] as const
 // Kinds whose body is free text, so a redaction clears the body too.
 export const redactableKinds = [
@@ -98,6 +99,8 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
       severity: severitySchema.optional(),
       classCode: z.string().optional(),
       dueOn: day.optional(),
+      // Absent on events written before spec 0018, and for a type with no categories.
+      category: z.string().optional(),
       ownerMemberId: id,
       // Absent on events written before spec 0004, which read as `standard`.
       audience: caseAudienceSchema.optional(),
@@ -116,6 +119,7 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
     body: change(severitySchema),
   }),
   z.object({ kind: z.literal('class_changed'), body: change(z.string()) }),
+  z.object({ kind: z.literal('category_changed'), body: change(z.string()) }),
   z.object({ kind: z.enum(['due_set', 'due_changed']), body: change(day) }),
   z.object({
     kind: z.literal('owner_changed'),

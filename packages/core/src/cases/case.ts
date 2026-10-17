@@ -37,6 +37,8 @@ export type CaseRow = {
   readonly ownerMemberId: string
   readonly classCode: string | undefined
   readonly dueOn: string | undefined
+  // One of the type's `categories` (spec 0018), or none.
+  readonly category: string | undefined
   readonly closedAt: Date | undefined
   readonly audience: Audience
   readonly version: number
@@ -73,6 +75,7 @@ export type CasePatch = {
     | 'ownerMemberId'
     | 'classCode'
     | 'dueOn'
+    | 'category'
     | 'closedAt'
     | 'audience']?: CaseRow[K]
 }
@@ -142,6 +145,8 @@ export type CaseError =
   | 'reporter_fixed'
   | 'not_shareable'
   | 'invalid_share'
+  | 'invalid_category'
+  | 'date_in_future'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -150,6 +155,16 @@ function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
 // Blank counts as missing.
 function reasonOf(reason: string | undefined): string | undefined {
   return reason?.trim() || undefined
+}
+
+// A category the type does not list (spec 0018, AC-1).
+function categoryProblem(
+  def: CaseTypeDefinition,
+  category: string | undefined,
+): 'invalid_category' | undefined {
+  return category !== undefined && !def.categories.includes(category)
+    ? 'invalid_category'
+    : undefined
 }
 
 function fieldProblem(
@@ -173,6 +188,7 @@ export type CreateCaseInput = {
   readonly severity?: Severity
   readonly classCode?: string
   readonly dueOn?: string
+  readonly category?: string
   // The school's active faglig leder, read by the edge.
   readonly activeLeaderId?: string
   // Defaults to the type's `defaultAudience`; who may pick another is `can`'s call.
@@ -187,7 +203,9 @@ export function createCase(
   const problem =
     fieldProblem(def.fields.severity, input.severity) ??
     fieldProblem(def.fields.class, input.classCode) ??
-    fieldProblem(def.fields.due, input.dueOn)
+    fieldProblem(def.fields.due, input.dueOn) ??
+    fieldProblem(def.fields.category, input.category) ??
+    categoryProblem(def, input.category)
   if (problem) return err(problem)
 
   // The leader and the reporter are active by construction (withSchool admits only active members).
@@ -211,6 +229,7 @@ export function createCase(
       ownerMemberId,
       classCode: input.classCode,
       dueOn: input.dueOn,
+      category: input.category,
       audience,
     },
     addPeople: input.reporterMemberId
@@ -226,6 +245,7 @@ export function createCase(
           severity: input.severity,
           classCode: input.classCode,
           dueOn: input.dueOn,
+          category: input.category,
           ownerMemberId,
           audience,
         },
@@ -352,6 +372,7 @@ export type ChangeFieldsInput = {
   readonly owner?: { readonly status: MemberStatus }
   readonly classCode?: string | null
   readonly dueOn?: string | null
+  readonly category?: string | null
   // Needed when a set due date moves or is cleared.
   readonly reason?: string
 }
@@ -386,11 +407,15 @@ export function changeFields(
   const classCode = target(input.classCode, current.classCode)
   const due = target(input.dueOn, current.dueOn)
   const owner = target(input.ownerMemberId, current.ownerMemberId)
+  const category = target(input.category, current.category)
 
   const problem =
     (severity.changed && fieldProblem(def.fields.severity, severity.to)) ||
     (classCode.changed && fieldProblem(def.fields.class, classCode.to)) ||
-    (due.changed && fieldProblem(def.fields.due, due.to))
+    (due.changed && fieldProblem(def.fields.due, due.to)) ||
+    (category.changed &&
+      (fieldProblem(def.fields.category, category.to) ??
+        categoryProblem(def, category.to)))
   if (problem) return err(problem)
   if (owner.changed && input.owner?.status !== 'active') {
     return err('owner_not_active')
@@ -416,6 +441,15 @@ export function changeFields(
             kind: 'severity_changed',
             actor,
             body: { from: severity.from, to: severity.to },
+          } as const,
+        ]
+      : []),
+    ...(category.changed
+      ? [
+          {
+            kind: 'category_changed',
+            actor,
+            body: { from: category.from, to: category.to },
           } as const,
         ]
       : []),
@@ -458,6 +492,7 @@ export function changeFields(
       values: {
         ...(title.changed ? { title: title.to } : {}),
         ...(severity.changed ? { severity: severity.to } : {}),
+        ...(category.changed ? { category: category.to } : {}),
         ...(owner.changed ? { ownerMemberId: owner.to } : {}),
         ...(classCode.changed ? { classCode: classCode.to } : {}),
         ...(due.changed ? { dueOn: due.to } : {}),

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { addDays, osloDay } from '@gront-lys/core/oslo'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   connectTestDbs,
@@ -18,7 +19,11 @@ import {
   type MoveData,
   moveCaseAction,
   olderCaseLinesAction,
+  type ReportData,
   reportDeviationAction,
+  reportOptionsAction,
+  type SectionData,
+  saveDeviationSectionAction,
   updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
 import {
@@ -39,6 +44,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
   let leader: string
   let teacher: string
   let former: string
+  let office: string
 
   beforeAll(async () => {
     dbs = connectTestDbs()
@@ -54,6 +60,11 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     teacherUser = await fx.user()
     teacher = await fx.member({ schoolId: school.id, userId: teacherUser })
     former = await fx.member({ schoolId: school.id, status: 'deactivated' })
+    office = await fx.member({
+      schoolId: school.id,
+      userId: await fx.user(),
+      role: 'office',
+    })
     strangerUser = await fx.user()
     await fx.member({
       schoolId: other.id,
@@ -75,10 +86,22 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     }
   }
 
-  function report(userId: string, id: string, slug = school.slug) {
+  function report(
+    userId: string,
+    id: string,
+    slug = school.slug,
+    extra: Partial<ReportData> = {},
+  ) {
     return runSchoolAction(deps(userId), {
       action: 'case.create',
-      data: { slug, id, title: 'Glemte speilkontroll', text: 'Elev E-4821' },
+      data: {
+        slug,
+        id,
+        category: 'near_miss',
+        title: 'Glemte speilkontroll',
+        text: 'Elev E-4821',
+        ...extra,
+      },
       handler: reportDeviationAction,
     })
   }
@@ -113,7 +136,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
   function save(
     userId: string,
     at: Pick<CasePageData, 'caseId' | 'version' | 'seenEventId'>,
-    input: Pick<FieldsData, 'fields' | 'description'>,
+    input: Pick<FieldsData, 'fields'>,
   ) {
     return runSchoolAction(deps(userId), {
       action: 'case.update',
@@ -125,6 +148,27 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
         ...input,
       },
       handler: updateCaseFieldsAction,
+    })
+  }
+
+  function saveSection(
+    userId: string,
+    at: Pick<CasePageData, 'caseId' | 'seenEventId'>,
+    input: Pick<SectionData, 'content' | 'expectedSectionVersion'> & {
+      key?: string
+    },
+  ) {
+    return runSchoolAction(deps(userId), {
+      action: 'case.update',
+      data: {
+        slug: school.slug,
+        caseId: at.caseId,
+        seenEventId: at.seenEventId,
+        key: input.key ?? 'description',
+        content: input.content,
+        expectedSectionVersion: input.expectedSectionVersion,
+      },
+      handler: saveDeviationSectionAction,
     })
   }
 
@@ -154,7 +198,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     reference = answer.ok ? answer.value.reference : ''
     expect(reference).toMatch(/^AVV-\d+$/)
     const { rows } = await dbs.owner.query(
-      `select f.owner_member_id, p.member_id as reporter, s.content
+      `select f.owner_member_id, f.category, p.member_id as reporter, s.content
          from case_file f
          join case_person p on p.case_id = f.id and p.role = 'reporter'
          join case_section s on s.case_id = f.id and s.section_key = 'description'
@@ -164,6 +208,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     expect(rows).toEqual([
       {
         owner_member_id: leader,
+        category: 'near_miss',
         reporter: teacher,
         content: { text: 'Elev E-4821' },
       },
@@ -305,6 +350,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
       { ownerMemberId: former },
       { ownerMemberId: randomUUID() },
       { dueOn: '2026-12-01' },
+      { category: 'equipment' },
     ]) {
       expect(await save(teacherUser, seen, { fields }), 'forged').toEqual({
         ok: false,
@@ -413,33 +459,26 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     const at = one.description?.version
     expect(one.offered.description).toBe(true)
     expect(
-      await save(teacherUser, one, {
-        description: {
-          text: 'Elev E-4821, første',
-          expectedSectionVersion: at,
-        },
+      await saveSection(teacherUser, one, {
+        content: { text: 'Elev E-4821, første' },
+        expectedSectionVersion: at,
       }),
     ).toMatchObject({ ok: true })
-    const refused = await save(teacherUser, two, {
-      description: { text: 'Elev E-4821, andre', expectedSectionVersion: at },
+    const refused = await saveSection(teacherUser, two, {
+      content: { text: 'Elev E-4821, andre' },
+      expectedSectionVersion: at,
     })
     if (refused.ok || !('stale' in refused)) {
       throw new Error(`expected a stale answer, got ${JSON.stringify(refused)}`)
     }
     expect(refused.stale.descriptionVersion).toBeGreaterThan(at ?? 0)
     expect(
-      await save(
+      await saveSection(
         teacherUser,
+        { caseId: two.caseId, seenEventId: refused.stale.seenEventId },
         {
-          caseId: two.caseId,
-          version: refused.stale.version,
-          seenEventId: refused.stale.seenEventId,
-        },
-        {
-          description: {
-            text: 'Elev E-4821, andre',
-            expectedSectionVersion: refused.stale.descriptionVersion,
-          },
+          content: { text: 'Elev E-4821, andre' },
+          expectedSectionVersion: refused.stale.descriptionVersion,
         },
       ),
     ).toMatchObject({ ok: true })
@@ -551,5 +590,181 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
         handler: olderCaseLinesAction,
       }),
     ).toEqual({ ok: false, error: 'not_found' })
+  })
+  // Spec 0018, milestone 1: the category, the report's details and the description's save.
+  it('gives the report form the teaching members and today in Oslo (AC-3, AC-6)', async () => {
+    const options = await runSchoolAction(deps(teacherUser), {
+      action: 'case.create',
+      data: { slug: school.slug },
+      handler: reportOptionsAction,
+    })
+    if (!options.ok) throw new Error('every member may report')
+    expect(options.value.today).toBe(osloDay(new Date()))
+    const ids = options.value.teachers.map((t) => t.id)
+    expect(ids).toEqual(expect.arrayContaining([leader, teacher]))
+    expect(ids).not.toContain(former)
+    expect(ids).not.toContain(office)
+  })
+
+  it('writes the details with the report, and drops a vehicle the category hides (AC-3)', async () => {
+    const id = randomUUID()
+    const today = osloDay(new Date())
+    const answer = await report(teacherUser, id, school.slug, {
+      category: 'equipment',
+      occurredOn: today,
+      foundBy: 'routine_control',
+      vehicle: 'Bil 3',
+      suggestedAffectedMemberId: teacher,
+    })
+    expect(answer).toMatchObject({ ok: true })
+    const { rows } = await dbs.owner.query(
+      `select f.category, s.content from case_file f
+         join case_section s on s.case_id = f.id and s.section_key = 'description'
+        where f.id = $1`,
+      [id],
+    )
+    expect(rows).toEqual([
+      {
+        category: 'equipment',
+        content: {
+          text: 'Elev E-4821',
+          occurredOn: today,
+          foundBy: 'routine_control',
+          suggestedAffectedMemberId: teacher,
+        },
+      },
+    ])
+    const reported = await page(
+      teacherUser,
+      answer.ok ? answer.value.reference : '',
+    )
+    expect(reported).toMatchObject({
+      category: 'equipment',
+      description: { occurredOn: today, suggestedAffectedMemberId: teacher },
+      today,
+    })
+    expect(reported?.names[teacher]).toBe('Test Testesen')
+  })
+
+  it('refuses a date after today, a missing or unknown category and a suggestion who does not teach, writing nothing (AC-1, AC-3, AC-6)', async () => {
+    const tomorrow = addDays(osloDay(new Date()), 1)
+    const refusals: [Partial<ReportData>, string][] = [
+      [{ occurredOn: tomorrow }, 'date_in_future'],
+      [{ category: undefined }, 'field_required'],
+      [{ category: 'speeding' as never }, 'invalid_category'],
+      [{ suggestedAffectedMemberId: office }, 'member_not_found'],
+      [{ suggestedAffectedMemberId: former }, 'member_not_found'],
+      [{ suggestedAffectedMemberId: randomUUID() }, 'member_not_found'],
+    ]
+    for (const [extra, error] of refusals) {
+      const id = randomUUID()
+      expect(await report(teacherUser, id, school.slug, extra), error).toEqual({
+        ok: false,
+        error,
+      })
+      const { rows } = await dbs.owner.query(
+        'select count(*)::int as n from case_file where id = $1',
+        [id],
+      )
+      expect(rows[0].n).toBe(0)
+    }
+  })
+
+  it('lets a leader change the category, with its line, and refuses one the type does not list (AC-1)', async () => {
+    const answer = await report(teacherUser, randomUUID())
+    const ref = answer.ok ? answer.value.reference : ''
+    const seen = await page(leaderUser, ref)
+    if (!seen) throw new Error('the leader reads the case')
+    expect(seen.offered.case).toContain('changeCategory')
+    expect(
+      await save(leaderUser, seen, { fields: { category: 'speeding' } }),
+    ).toEqual({ ok: false, error: 'invalid_category' })
+    expect(
+      await save(leaderUser, seen, { fields: { category: null } }),
+    ).toEqual({ ok: false, error: 'field_required' })
+    expect(
+      await save(leaderUser, seen, { fields: { category: 'broken_routine' } }),
+    ).toMatchObject({ ok: true })
+    const after = await page(leaderUser, ref)
+    expect(after?.category).toBe('broken_routine')
+    expect(after?.events[0]).toMatchObject({
+      kind: 'category_changed',
+      from: 'near_miss',
+      to: 'broken_routine',
+    })
+    expect((await page(teacherUser, ref))?.offered.case).not.toContain(
+      'changeCategory',
+    )
+  })
+
+  it('saves the description details through saveDeviationSection, by its writers only (AC-4)', async () => {
+    const answer = await report(teacherUser, randomUUID(), school.slug, {
+      category: 'vehicle_incident',
+      vehicle: 'EL 12345',
+    })
+    const ref = answer.ok ? answer.value.reference : ''
+    const mine = await page(teacherUser, ref)
+    if (!mine?.description)
+      throw new Error('the reporter reads the description')
+    expect(mine.description.vehicle).toBe('EL 12345')
+    expect(mine.teacherOptions?.map((t) => t.id)).toEqual(
+      expect.arrayContaining([leader, teacher]),
+    )
+    const version = mine.description.version
+    const yesterday = addDays(osloDay(new Date()), -1)
+    expect(
+      await saveSection(teacherUser, mine, {
+        content: { text: 'Ny tekst', occurredOn: addDays(yesterday, 2) },
+        expectedSectionVersion: version,
+      }),
+    ).toEqual({ ok: false, error: 'date_in_future' })
+    expect(
+      await saveSection(teacherUser, mine, {
+        content: { text: 'Ny tekst', suggestedAffectedMemberId: office },
+        expectedSectionVersion: version,
+      }),
+    ).toEqual({ ok: false, error: 'member_not_found' })
+    expect(
+      await saveSection(teacherUser, mine, {
+        content: { text: 'Ny tekst', foundBy: 'rumour' },
+        expectedSectionVersion: version,
+      }),
+    ).toEqual({ ok: false, error: 'invalid_content' })
+    expect(
+      await saveSection(teacherUser, mine, {
+        content: { text: 'X' },
+        key: 'facts',
+        expectedSectionVersion: version,
+      }),
+    ).toMatchObject({ ok: false })
+    expect(
+      await saveSection(teacherUser, mine, {
+        content: {
+          text: 'Ny tekst',
+          occurredOn: yesterday,
+          foundBy: 'own_observation',
+          vehicle: 'EL 12345',
+          suggestedAffectedMemberId: leader,
+        },
+        expectedSectionVersion: version,
+      }),
+    ).toMatchObject({ ok: true })
+    expect((await page(leaderUser, ref))?.description).toMatchObject({
+      text: 'Ny tekst',
+      occurredOn: yesterday,
+      foundBy: 'own_observation',
+      vehicle: 'EL 12345',
+      suggestedAffectedMemberId: leader,
+    })
+    // The leader owns the case, so writes the description too; someone from another school
+    // cannot even see it.
+    const asLeader = await page(leaderUser, ref)
+    if (!asLeader) throw new Error('the leader reads the case')
+    expect(asLeader.offered.description).toBe(true)
+    expect(
+      await saveSection(strangerUser, asLeader, {
+        content: { text: 'Fremmed' },
+      }),
+    ).toMatchObject({ ok: false })
   })
 })

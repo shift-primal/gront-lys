@@ -1,7 +1,10 @@
-import { caseTypes } from '@gront-lys/core/cases'
+import { caseTypes, deviationFoundBy } from '@gront-lys/core/cases'
 import { describe, expect, it } from 'vitest'
 import {
+  categoryLabel,
+  categoryLabels,
   dayText,
+  foundByLabels,
   sectionLabels,
   stepLabels,
   typeLabels,
@@ -19,7 +22,18 @@ describe('case labels', () => {
       for (const section of Object.keys(def.sections)) {
         expect(sectionLabels[`${def.key}.${section}`], section).toBeDefined()
       }
+      for (const category of def.categories) {
+        expect(categoryLabels[`${def.key}.${category}`], category).toBeDefined()
+      }
     }
+  })
+
+  it('names every way a deviation is found, and a missing category (spec 0018)', () => {
+    for (const key of deviationFoundBy) {
+      expect(foundByLabels[key](), key).not.toBe('')
+    }
+    expect(categoryLabel('deviation', undefined)).toBe('Ikke satt')
+    expect(categoryLabel('deviation', 'near_miss')).toBe('Nestenulykke')
   })
 })
 

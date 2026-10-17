@@ -1,4 +1,10 @@
+import { osloDay } from '../oslo.ts'
 import { err, ok, type Result } from '../result.ts'
+import {
+  type MemberRole,
+  type MemberStatus,
+  teachingRoles,
+} from '../tenancy/values.ts'
 import {
   addNote,
   type CaseChange,
@@ -11,10 +17,52 @@ import {
   reopen,
   saveSection,
 } from './case.ts'
+import { vehicleCategory } from './types/deviation.ts'
 import type { Severity } from './values.ts'
 
-// The writes a deviation report makes (spec 0007, AC-1): the case with its reporter, and what
-// happened as the `description` section, in one change. Every check runs here, before any write.
+// A member a deviation may concern, as the edge read it: absent when it found no such member.
+export type SuggestedMember = {
+  readonly status: MemberStatus
+  readonly role: MemberRole
+}
+
+function isTeachingMember(member: SuggestedMember | undefined): boolean {
+  return (
+    member?.status === 'active' &&
+    (teachingRoles as readonly string[]).includes(member.role)
+  )
+}
+
+// The deviation's own rules for "Hva det gjelder" (spec 0018, AC-3, AC-4), on content that
+// already passed the section schema: no date after today in Europe/Oslo by the server's clock,
+// and a newly suggested teacher must be an active teaching member. A suggestion already saved
+// stays valid when that member later leaves; only a change is checked.
+function descriptionProblem(
+  content: Record<string, unknown>,
+  input: {
+    readonly suggested?: SuggestedMember
+    readonly savedSuggestion?: string
+  },
+  ctx: CaseContext,
+): 'date_in_future' | 'member_not_found' | undefined {
+  const occurredOn = content.occurredOn
+  if (typeof occurredOn === 'string' && occurredOn > osloDay(ctx.now)) {
+    return 'date_in_future'
+  }
+  const suggestion = content.suggestedAffectedMemberId
+  if (
+    typeof suggestion === 'string' &&
+    suggestion !== input.savedSuggestion &&
+    !isTeachingMember(input.suggested)
+  ) {
+    return 'member_not_found'
+  }
+  return undefined
+}
+
+// The writes a deviation report makes (spec 0007, AC-1; spec 0018, AC-3): the case with its
+// reporter and category, and what happened as the `description` section, in one change. Every
+// check runs here, before any write.
 export function deviationReport(
   input: {
     readonly id: string
@@ -24,6 +72,14 @@ export function deviationReport(
     readonly activeLeaderId?: string
     readonly severity?: Severity
     readonly classCode?: string
+    readonly category?: string
+    readonly occurredOn?: string
+    readonly foundBy?: string
+    // Kept only for a vehicle incident: a vehicle the form hid is dropped (AC-3).
+    readonly vehicle?: string
+    readonly suggestedAffectedMemberId?: string
+    // The suggested member's status and role, read by the edge.
+    readonly suggested?: SuggestedMember
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -36,6 +92,7 @@ export function deviationReport(
       activeLeaderId: input.activeLeaderId,
       severity: input.severity,
       classCode: input.classCode,
+      category: input.category,
     },
     ctx,
   )
@@ -49,17 +106,67 @@ export function deviationReport(
     sections: [],
     people: created.value.addPeople ?? [],
   }
+  const content = {
+    text: input.text,
+    occurredOn: input.occurredOn,
+    foundBy: input.foundBy,
+    vehicle: input.category === vehicleCategory ? input.vehicle : undefined,
+    suggestedAffectedMemberId: input.suggestedAffectedMemberId,
+  }
   const section = saveSection(
     state,
-    { key: 'description', content: { text: input.text } },
+    { key: 'description', content: withoutUndefined(content) },
     ctx,
   )
   if (!section.ok) return section
+  const saved = section.value.section
+  if (!saved) throw new Error('saveSection made no section')
+  const problem = descriptionProblem(saved.content, input, ctx)
+  if (problem) return err(problem)
   return ok({
     ...created.value,
-    section: section.value.section,
+    section: saved,
     events: [...created.value.events, ...section.value.events],
   })
+}
+
+// One save of a deviation's document section (spec 0018, AC-4): the section's schema and
+// writers as for any section, plus the description's own rules.
+export function saveDeviationDocument(
+  state: CaseState,
+  input: {
+    readonly key: string
+    readonly content: unknown
+    readonly expectedVersion?: number
+    // The suggested member's status and role, read by the edge.
+    readonly suggested?: SuggestedMember
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const saved = saveSection(state, input, ctx)
+  if (!saved.ok || input.key !== 'description') return saved
+  const section = saved.value.section
+  if (!section) throw new Error('saveSection made no section')
+  const before = state.sections.find((s) => s.key === 'description')?.content
+  const savedSuggestion = before?.suggestedAffectedMemberId
+  const problem = descriptionProblem(
+    section.content,
+    {
+      suggested: input.suggested,
+      savedSuggestion:
+        typeof savedSuggestion === 'string' ? savedSuggestion : undefined,
+    },
+    ctx,
+  )
+  return problem ? err(problem) : saved
+}
+
+function withoutUndefined(
+  value: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, v]) => v !== undefined),
+  )
 }
 
 // Where "Neste steg" moves a case: one of the type's steps, or cancel or reopen (spec 0007).

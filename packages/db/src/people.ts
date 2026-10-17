@@ -1,4 +1,8 @@
-import type { MemberStatus } from '@gront-lys/core/tenancy'
+import {
+  type MemberRole,
+  type MemberStatus,
+  teachingRoles,
+} from '@gront-lys/core/tenancy'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { licenceClass, member } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
@@ -48,13 +52,37 @@ export async function activeMembers(tx: Tx): Promise<MemberOption[]> {
   })
 }
 
-// A member's status, for an owner change; none when the school has no such member.
+// Who a deviation may concern (spec 0018, AC-6): the school's active members who teach, by
+// name. The role filter runs in SQL, so the list never carries anyone else.
+export async function activeTeachingMembers(tx: Tx): Promise<MemberOption[]> {
+  const rows = await tx
+    .select({
+      id: member.id,
+      givenName: member.givenName,
+      familyName: member.familyName,
+    })
+    .from(member)
+    .where(
+      and(
+        eq(member.status, 'active'),
+        inArray(member.role, [...teachingRoles]),
+      ),
+    )
+    .orderBy(asc(member.givenName), asc(member.familyName), asc(member.id))
+  return rows.flatMap((r) => {
+    const name = fullName(r)
+    return name ? [{ id: r.id, name }] : []
+  })
+}
+
+// A member's status and role, for an owner change or a suggested teacher; none when the school
+// has no such member.
 export async function memberStatus(
   tx: Tx,
   input: { memberId: string },
-): Promise<{ status: MemberStatus } | undefined> {
+): Promise<{ status: MemberStatus; role: MemberRole } | undefined> {
   const [row] = await tx
-    .select({ status: member.status })
+    .select({ status: member.status, role: member.role })
     .from(member)
     .where(eq(member.id, input.memberId))
   return row

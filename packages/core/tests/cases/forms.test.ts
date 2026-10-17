@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  caseFieldsChange,
   caseFieldsDiff,
   caseFieldsForm,
   caseFieldsFormFor,
+  descriptionForm,
+  descriptionFormFor,
   dueNeedsReason,
   moveCaseForm,
   reportDeviationForm,
+  reportDeviationFormFor,
 } from '../../src/cases/forms.ts'
 
 const id = '0199a1b2-0000-7000-8000-000000000001'
@@ -14,6 +18,7 @@ describe('reportDeviationForm (spec 0007, AC-1, AC-2)', () => {
   it('takes a title and text, with severity and class optional', () => {
     const parsed = reportDeviationForm.parse({
       id,
+      category: 'near_miss',
       title: ' Glemte speilkontroll ',
       text: 'Elev E-4821',
       severity: '',
@@ -21,14 +26,20 @@ describe('reportDeviationForm (spec 0007, AC-1, AC-2)', () => {
     })
     expect(parsed).toEqual({
       id,
+      category: 'near_miss',
       title: 'Glemte speilkontroll',
       text: 'Elev E-4821',
       severity: undefined,
       classCode: undefined,
+      occurredOn: undefined,
+      foundBy: undefined,
+      vehicle: undefined,
+      suggestedAffectedMemberId: undefined,
     })
     expect(
       reportDeviationForm.parse({
         id,
+        category: 'other',
         title: 'T',
         text: 'X',
         severity: 'high',
@@ -151,5 +162,144 @@ describe('caseFieldsDiff and the due date reason (AC-12, AC-13)', () => {
       }).success,
     ).toBe(true)
     expect(dueNeedsReason({}, { dueOn: '2026-10-20' })).toBe(false)
+  })
+})
+
+describe('the report form’s deviation fields (spec 0018, AC-3)', () => {
+  const report = { id, category: 'vehicle_incident', title: 'T', text: 'X' }
+
+  it('asks for the category, and words an empty or missing one as required', () => {
+    for (const category of ['', undefined]) {
+      const result = reportDeviationForm.safeParse({ ...report, category })
+      expect(result.success).toBe(false)
+      expect(
+        result.error?.issues.map((i) => [i.path[0], i.message]),
+      ).toContainEqual(['category', 'required'])
+    }
+    const unknown = reportDeviationForm.safeParse({
+      ...report,
+      category: 'speeding',
+    })
+    expect(unknown.error?.issues[0]?.message).not.toBe('required')
+  })
+
+  it('takes the date, how it was found, a vehicle and a suggested teacher, blank as none', () => {
+    expect(
+      reportDeviationForm.parse({
+        ...report,
+        occurredOn: '2026-10-03',
+        foundBy: 'hospitering',
+        vehicle: ' EL 12345 ',
+        suggestedAffectedMemberId: id,
+      }),
+    ).toMatchObject({
+      occurredOn: '2026-10-03',
+      foundBy: 'hospitering',
+      vehicle: 'EL 12345',
+      suggestedAffectedMemberId: id,
+    })
+    expect(
+      reportDeviationForm.parse({
+        ...report,
+        occurredOn: '',
+        foundBy: '',
+        vehicle: '  ',
+        suggestedAffectedMemberId: '',
+      }),
+    ).toMatchObject({
+      occurredOn: undefined,
+      foundBy: undefined,
+      vehicle: undefined,
+      suggestedAffectedMemberId: undefined,
+    })
+  })
+
+  it('refuses a vehicle over 40 characters and an unknown way of finding it', () => {
+    const result = reportDeviationForm.safeParse({
+      ...report,
+      vehicle: 'x'.repeat(41),
+      foundBy: 'rumour',
+    })
+    expect(result.error?.issues.map((i) => i.path[0])).toEqual([
+      'foundBy',
+      'vehicle',
+    ])
+  })
+
+  it('refuses a date after today in the browser, and takes today', () => {
+    const form = reportDeviationFormFor('2026-10-03')
+    const future = form.safeParse({ ...report, occurredOn: '2026-10-04' })
+    expect(future.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
+      ['occurredOn', 'date_in_future'],
+    ])
+    expect(
+      form.safeParse({ ...report, occurredOn: '2026-10-03' }).success,
+    ).toBe(true)
+    expect(form.safeParse({ ...report, occurredOn: '' }).success).toBe(true)
+  })
+
+  it('shows a date after today together with the other fields’ errors', () => {
+    const result = reportDeviationFormFor('2026-10-03').safeParse({
+      ...report,
+      title: '',
+      occurredOn: '2026-10-04',
+    })
+    expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual(
+      expect.arrayContaining([
+        ['title', expect.any(String)],
+        ['occurredOn', 'date_in_future'],
+      ]),
+    )
+  })
+})
+
+describe('descriptionForm (spec 0018, AC-4)', () => {
+  it('edits the text and the details with the report’s rules', () => {
+    expect(
+      descriptionForm.parse({
+        text: ' Hva skjedde ',
+        occurredOn: '',
+        foundBy: 'own_observation',
+        vehicle: '',
+        suggestedAffectedMemberId: '',
+      }),
+    ).toEqual({
+      text: 'Hva skjedde',
+      occurredOn: undefined,
+      foundBy: 'own_observation',
+      vehicle: undefined,
+      suggestedAffectedMemberId: undefined,
+    })
+    expect(
+      descriptionFormFor('2026-10-03').safeParse({
+        text: 'X',
+        occurredOn: '2026-12-24',
+      }).success,
+    ).toBe(false)
+  })
+})
+
+describe('the category on "Ansvar og frist" (spec 0018, AC-1)', () => {
+  const base = { ownerMemberId: id, category: 'near_miss' }
+
+  it('sends a changed category, and null to clear it', () => {
+    expect(
+      caseFieldsDiff(base, {
+        ...base,
+        category: 'equipment',
+        reason: undefined,
+      }),
+    ).toEqual({ category: 'equipment' })
+    expect(
+      caseFieldsDiff(base, { ...base, category: undefined, reason: undefined }),
+    ).toEqual({ category: null })
+    expect(caseFieldsDiff(base, { ...base, reason: undefined })).toEqual({})
+  })
+
+  it('takes a category key or null on the server', () => {
+    expect(caseFieldsChange.parse({ category: null })).toEqual({
+      category: null,
+    })
+    expect(caseFieldsChange.safeParse({ category: '' }).success).toBe(false)
   })
 })

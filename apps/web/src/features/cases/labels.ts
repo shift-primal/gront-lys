@@ -1,4 +1,4 @@
-import type { Severity } from '@gront-lys/core/cases'
+import type { DeviationFoundBy, Severity } from '@gront-lys/core/cases'
 import { osloWhen } from '@gront-lys/core/oslo'
 import { m } from '@gront-lys/i18n/messages'
 
@@ -21,6 +21,29 @@ export const sectionLabels: Readonly<Record<string, () => string>> = {
   'deviation.facts': () => m.case_section_deviation_facts(),
 }
 
+// Keyed `<type>.<category>` (spec 0018, AC-2).
+export const categoryLabels: Readonly<Record<string, () => string>> = {
+  'deviation.vehicle_incident': () =>
+    m.case_category_deviation_vehicle_incident(),
+  'deviation.equipment': () => m.case_category_deviation_equipment(),
+  'deviation.student_incident': () =>
+    m.case_category_deviation_student_incident(),
+  'deviation.broken_routine': () => m.case_category_deviation_broken_routine(),
+  'deviation.near_miss': () => m.case_category_deviation_near_miss(),
+  'deviation.other': () => m.case_category_deviation_other(),
+}
+
+// How a deviation was found (spec 0018, AC-3).
+export const foundByLabels: Readonly<Record<DeviationFoundBy, () => string>> = {
+  own_observation: () => m.deviation_found_by_own_observation(),
+  teacher_report: () => m.deviation_found_by_teacher_report(),
+  student_feedback: () => m.deviation_found_by_student_feedback(),
+  hospitering: () => m.deviation_found_by_hospitering(),
+  office_report: () => m.deviation_found_by_office_report(),
+  routine_control: () => m.deviation_found_by_routine_control(),
+  other: () => m.deviation_found_by_other(),
+}
+
 export function typeLabel(type: string): string {
   return typeLabels[type]?.() ?? m.case_event_other()
 }
@@ -31,6 +54,15 @@ export function stepLabel(type: string, step: string): string {
 
 export function sectionLabel(type: string, key: string): string {
   return sectionLabels[`${type}.${key}`]?.() ?? m.case_event_other()
+}
+
+// "Ikke satt" for none, which every case from before spec 0018 has.
+export function categoryLabel(
+  type: string,
+  category: string | undefined,
+): string {
+  if (category === undefined) return m.case_category_none()
+  return categoryLabels[`${type}.${category}`]?.() ?? m.case_event_other()
 }
 
 const severityLabels: Readonly<Record<Severity, () => string>> = {

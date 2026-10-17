@@ -11,7 +11,7 @@ The general deviation case type thickened from the Slice 1 thread (F-050, F-051,
 **Spec:** [0018](../specs/0018-general-deviations/index.md)
 - [x] Design it (spec): `/architect general deviations`
 - [ ] Build it: `/develop general deviations`
-  - [ ] Category on every case, report form and description (AC-1 to AC-4, AC-6, AC-12)
+  - [x] Category on every case, report form and description (AC-1 to AC-4, AC-6, AC-12)
   - [ ] Affected teacher, sharing and the four new sections (AC-5, AC-7 to AC-10, AC-15)
   - [ ] Conclusion before closing (AC-11)
   - [ ] Deviation list with filters (AC-13, AC-14, AC-16)

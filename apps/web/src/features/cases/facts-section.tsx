@@ -4,6 +4,7 @@ import {
   caseFieldsDiff,
   caseFieldsForm,
   caseFieldsFormFor,
+  caseTypeOf,
   dueNeedsReason,
   severities,
 } from '@gront-lys/core/cases'
@@ -21,22 +22,23 @@ import { EditableSection } from '#/features/shell/editable-section'
 import type { CasePageData } from './actions'
 import { actorName, memberName } from './case-words'
 import { fieldMessage } from './form-errors'
-import { dayText, severityLabel, whenText } from './labels'
+import { categoryLabel, dayText, severityLabel, whenText } from './labels'
 import { saveAnswer } from './save-answer'
 import { updateCaseFields } from './server'
 
 function formOf(base: CaseFieldsBase): CaseFieldsForm {
   return {
     severity: base.severity ?? '',
+    category: base.category ?? '',
     ownerMemberId: base.ownerMemberId,
     dueOn: base.dueOn ?? '',
     reason: '',
   }
 }
 
-// "Ansvar og frist" (spec 0007, AC-9, AC-12, AC-13): one save for the section, sending only the
-// fields that differ from what the person started from. After a stale answer that start stays,
-// so saving again never undoes what the other person changed.
+// "Ansvar og frist" (spec 0007, AC-9, AC-12, AC-13; the category from spec 0018, AC-1): one save
+// for the section, sending only the fields that differ from what the person started from. After a
+// stale answer that start stays, so saving again never undoes what the other person changed.
 export function FactsSection({
   page,
   schoolSlug,
@@ -49,9 +51,13 @@ export function FactsSection({
   const canSeverity = offered.includes('changeSeverity')
   const canOwner = offered.includes('changeOwner') && !!page.ownerOptions
   const canDue = offered.includes('changeDue')
+  const typeDef = caseTypeOf(page.type)
+  const canCategory =
+    offered.includes('changeCategory') && typeDef.categories.length > 0
 
   const loaded: CaseFieldsBase = {
     severity: page.severity,
+    category: page.category,
     ownerMemberId: page.ownerMemberId,
     dueOn: page.dueOn,
   }
@@ -113,6 +119,14 @@ export function FactsSection({
           term: m.case_fact_due(),
           detail: page.dueOn ? dayText(page.dueOn) : m.case_fact_due_none(),
         },
+        ...(typeDef.categories.length > 0
+          ? [
+              {
+                term: m.case_fact_category(),
+                detail: categoryLabel(page.type, page.category),
+              },
+            ]
+          : []),
         {
           term: m.case_fact_severity(),
           detail: severityLabel(page.severity),
@@ -136,7 +150,7 @@ export function FactsSection({
     />
   )
 
-  if (!canSeverity && !canOwner && !canDue) {
+  if (!canSeverity && !canOwner && !canDue && !canCategory) {
     return (
       <Card className="flex flex-col gap-4">
         <h2 className="text-xl">{m.case_facts_heading()}</h2>
@@ -229,6 +243,36 @@ export function FactsSection({
                 ) : null
               }
             </form.Subscribe>
+          ) : null}
+          {canCategory ? (
+            <form.Field name="category">
+              {(field) => (
+                <Field
+                  label={m.case_fact_category()}
+                  error={fieldMessage(field.state.meta.errors)}
+                >
+                  <Select
+                    name={field.name}
+                    value={String(field.state.value ?? '')}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                  >
+                    {/* "Ikke satt" only where it may stay so: an optional category, or none yet. */}
+                    {typeDef.fields.category !== 'required' ||
+                    baseRef.current.category === undefined ? (
+                      <option value="">
+                        {categoryLabel(page.type, undefined)}
+                      </option>
+                    ) : null}
+                    {typeDef.categories.map((category) => (
+                      <option key={category} value={category}>
+                        {categoryLabel(page.type, category)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+            </form.Field>
           ) : null}
           {canSeverity ? (
             <form.Field name="severity">
