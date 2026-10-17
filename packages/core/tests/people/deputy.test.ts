@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   areaClasses,
   areasNeedingClass,
+  assignDeputyAreaForm,
   deputyEligibility,
+  endDeputyAreaForm,
   leaderCoversArea,
   roleAfterAreas,
 } from '../../src/people/deputy.ts'
@@ -104,5 +106,37 @@ describe('areasNeedingClass (AC-5)', () => {
     expect(areasNeedingClass('A2', held)).toEqual(['mc'])
     expect(areasNeedingClass('A1', held)).toEqual([])
     expect(areasNeedingClass('T', held)).toEqual([])
+  })
+})
+
+describe('the deputy area forms (AC-10, AC-11)', () => {
+  const memberId = '0192a4f0-0000-7000-8000-000000000001'
+
+  it('needs the practice ticked and a known area', () => {
+    expect(
+      assignDeputyAreaForm.safeParse({
+        memberId,
+        area: 'mc',
+        practiceConfirmed: true,
+      }).success,
+    ).toBe(true)
+    const unticked = assignDeputyAreaForm.safeParse({
+      memberId,
+      area: 'mc',
+      practiceConfirmed: false,
+    })
+    expect(unticked.error?.issues.map((i) => i.message)).toEqual([
+      'practice_required',
+    ])
+    expect(
+      assignDeputyAreaForm.safeParse({
+        memberId,
+        area: 'bus',
+        practiceConfirmed: true,
+      }).success,
+    ).toBe(false)
+    expect(
+      endDeputyAreaForm.safeParse({ assignmentId: memberId }).success,
+    ).toBe(true)
   })
 })

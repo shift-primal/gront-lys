@@ -71,6 +71,15 @@ export {
   verifyConnection,
 } from './client.ts'
 export {
+  type AreaHolder,
+  type AssignDeputyAreaError,
+  assignDeputyArea,
+  type DeputySection,
+  deputyAreaMemberId,
+  endDeputyArea,
+  readDeputySection,
+} from './deputy-areas.ts'
+export {
   accountEmail,
   cancelEmailChange,
   emailChangeLink,

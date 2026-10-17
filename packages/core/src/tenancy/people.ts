@@ -3,10 +3,10 @@ import { inviteEmailSchema } from '../platform/forms.ts'
 import { err, ok, type Result } from '../result.ts'
 import { type InviteEmail, inviteState } from './invite.ts'
 import {
+  assignableRoleSchema,
   type MemberRole,
   type MemberStatus,
   type SchoolStatus,
-  schoolRoleSchema,
 } from './values.ts'
 
 // The people page's rules (spec 0010): who may be invited, what each row offers, and what its
@@ -20,7 +20,7 @@ export const inviteMemberForm = z.object({
   givenName: name,
   familyName: name,
   email: inviteEmailSchema,
-  role: schoolRoleSchema,
+  role: assignableRoleSchema,
 })
 
 export type InviteMemberForm = z.infer<typeof inviteMemberForm>

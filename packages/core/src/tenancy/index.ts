@@ -80,6 +80,9 @@ export {
   slugSchema,
 } from './validate.ts'
 export {
+  type AssignableRole,
+  assignableRoleSchema,
+  assignableRoles,
   type DeputyArea,
   deputyAreaSchema,
   deputyAreas,

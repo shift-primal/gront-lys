@@ -15,6 +15,7 @@ import {
   TeachingSection,
 } from './card-sections'
 import { CompetenceSection } from './competences'
+import { DeputySection } from './deputy-section'
 import { HealthDate } from './health-date'
 import { periodText, statusWord } from './words'
 
@@ -89,6 +90,7 @@ export function TeacherCardPage({
       ) : null}
       <TeachingSection schoolSlug={schoolSlug} card={card} />
       <AuthorisationSection schoolSlug={schoolSlug} card={card} />
+      <DeputySection schoolSlug={schoolSlug} card={card} />
       <CompetenceSection schoolSlug={schoolSlug} card={card} />
     </div>
   )

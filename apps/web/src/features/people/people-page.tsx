@@ -1,8 +1,8 @@
 import {
+  type AssignableRole,
+  assignableRoles,
   type InviteMemberForm,
   inviteMemberForm,
-  type SchoolRole,
-  schoolRoles,
 } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
@@ -293,7 +293,7 @@ function usePersonActions(schoolSlug: string) {
   const [failure, setFailure] = useState<string | undefined>()
   // The raw link lives only in this state: shown once, never stored.
   const [link, setLink] = useState<string | undefined>()
-  const [role, setRole] = useState<SchoolRole>('teacher')
+  const [role, setRole] = useState<AssignableRole>('teacher')
   // Role change, deactivate, reactivate and both resets ask "Bekreft at det er deg" first when
   // the session was not confirmed in the last 10 minutes (spec 0014, AC-8).
   const stepUp = useStepUp()
@@ -381,7 +381,7 @@ function usePersonActions(schoolSlug: string) {
     }
     if (next.action === 'changeRole') {
       // The dialog opens on a role that is a real change from the one they hold.
-      setRole(schoolRoles.find((r) => r !== next.person.role) ?? 'teacher')
+      setRole(assignableRoles.find((r) => r !== next.person.role) ?? 'teacher')
     }
     setActing(next)
     if (next.action === 'copyLink') void resend(next, 'link')
@@ -445,11 +445,11 @@ function usePersonActions(schoolSlug: string) {
             value={role}
             onChange={(e) =>
               setRole(
-                schoolRoles.find((r) => r === e.target.value) ?? 'teacher',
+                assignableRoles.find((r) => r === e.target.value) ?? 'teacher',
               )
             }
           >
-            {schoolRoles.map((r) => (
+            {assignableRoles.map((r) => (
               <option key={r} value={r}>
                 {roleWord(r)}
               </option>
@@ -720,12 +720,12 @@ function InviteDialog({
                   onBlur={field.handleBlur}
                   onChange={(e) =>
                     field.handleChange(
-                      schoolRoles.find((r) => r === e.target.value) ??
+                      assignableRoles.find((r) => r === e.target.value) ??
                         'teacher',
                     )
                   }
                 >
-                  {schoolRoles.map((role) => (
+                  {assignableRoles.map((role) => (
                     <option key={role} value={role}>
                       {roleWord(role)}
                     </option>

@@ -1,5 +1,11 @@
+import { z } from 'zod'
 import { err, ok, type Result } from '../result.ts'
-import type { DeputyArea, MemberRole, MemberStatus } from '../tenancy/values.ts'
+import {
+  type DeputyArea,
+  deputyAreaSchema,
+  type MemberRole,
+  type MemberStatus,
+} from '../tenancy/values.ts'
 import type { EmploymentStatus } from './teacher.ts'
 
 // Deputy areas (spec 0015): who may be faglig medansvarlig for MC, AM146 or Traktor, and how the
@@ -81,3 +87,18 @@ export function areasNeedingClass(
     .filter((held) => held.offeredClasses.includes(classCode))
     .map((held) => held.area)
 }
+
+// "Tildel" (AC-10): the area, its holder as the page loaded it (none when free), and the leader's
+// tick for the three years of practice. Shared by browser and server, no words.
+export const assignDeputyAreaForm = z.object({
+  memberId: z.uuid(),
+  area: deputyAreaSchema,
+  expectedHolderId: z.uuid().optional(),
+  practiceConfirmed: z.literal(true, { error: 'practice_required' }),
+})
+
+// "Avslutt" on a held area (AC-11).
+export const endDeputyAreaForm = z.object({ assignmentId: z.uuid() })
+
+export type AssignDeputyAreaForm = z.infer<typeof assignDeputyAreaForm>
+export type EndDeputyAreaForm = z.infer<typeof endDeputyAreaForm>

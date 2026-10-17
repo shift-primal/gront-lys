@@ -16,6 +16,9 @@ export const memberStatuses = [
 // The roles the faglig leder may give on the people page (spec 0010). The leader role moves only
 // by handover (#16).
 export const schoolRoles = ['teacher', 'deputy_lead', 'office'] as const
+// The roles a leader picks on the people page (spec 0015, AC-11): `deputy_lead` follows the
+// deputy areas instead, so it is never invited or changed to by hand.
+export const assignableRoles = ['teacher', 'office'] as const
 // The roles that teach (spec 0018, AC-6): who a deviation may concern. Generates no CHECK.
 export const teachingRoles = ['teacher', 'deputy_lead', 'faglig_leder'] as const
 // What `member_event` records (spec 0010, AC-15).
@@ -54,6 +57,7 @@ export const deputyAreas = ['mc', 'am146', 'tractor'] as const
 export const memberRoleSchema = z.enum(memberRoles)
 export const memberStatusSchema = z.enum(memberStatuses)
 export const schoolRoleSchema = z.enum(schoolRoles)
+export const assignableRoleSchema = z.enum(assignableRoles)
 export const memberEventKindSchema = z.enum(memberEventKinds)
 export const schoolStatusSchema = z.enum(schoolStatuses)
 export const deputyAreaSchema = z.enum(deputyAreas)
@@ -61,6 +65,7 @@ export const deputyAreaSchema = z.enum(deputyAreas)
 export type MemberRole = z.infer<typeof memberRoleSchema>
 export type MemberStatus = z.infer<typeof memberStatusSchema>
 export type SchoolRole = z.infer<typeof schoolRoleSchema>
+export type AssignableRole = z.infer<typeof assignableRoleSchema>
 export type MemberEventKind = z.infer<typeof memberEventKindSchema>
 export type SchoolStatus = z.infer<typeof schoolStatusSchema>
 export type DeputyArea = z.infer<typeof deputyAreaSchema>
