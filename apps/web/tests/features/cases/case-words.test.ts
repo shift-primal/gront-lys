@@ -127,6 +127,26 @@ describe('eventWords (AC-9, the timeline table)', () => {
     )
   })
 
+  it('words a cancelled meeting as "Avlyste møtet" (spec 0020, AC-7)', () => {
+    expect(
+      eventWords(
+        line({ kind: 'cancelled', reason: 'Sykdom i ledelsen' }),
+        'meeting',
+        names,
+      ),
+    ).toBe('Avlyste møtet: Sykdom i ledelsen')
+    expect(
+      nextStepLine(
+        page({
+          type: 'meeting',
+          reference: 'MØT-1',
+          stage: 'cancelled',
+          step: 'cancelled',
+        }),
+      ),
+    ).toBe('Møtet er avlyst.')
+  })
+
   it('shows the text of a note (AC-10)', () => {
     expect(words({ kind: 'note_added', text: 'Snakket med eleven' })).toBe(
       'Notat: Snakket med eleven',

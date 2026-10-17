@@ -244,6 +244,32 @@ export function createdTerm(type: string): string {
   return createdTerms[type]?.() ?? m.case_fact_reported()
 }
 
+// Cancelling, per type (spec 0007, AC-11): "Avlys møtet" on a meeting (spec 0020, AC-7), "Avbryt
+// saken" on every other case. The menu item, the dialog's title and warning, and the toast.
+export type CancelWords = {
+  readonly action: () => string
+  readonly warning: () => string
+  readonly done: () => string
+}
+
+const cancelWordsByType: Readonly<Record<string, CancelWords>> = {
+  meeting: {
+    action: () => m.case_cancel_meeting(),
+    warning: () => m.case_cancel_meeting_warning(),
+    done: () => m.case_moved_cancelled_meeting(),
+  },
+}
+
+const defaultCancelWords: CancelWords = {
+  action: () => m.case_cancel(),
+  warning: () => m.case_cancel_warning(),
+  done: () => m.case_moved_cancelled(),
+}
+
+export function cancelWords(type: string): CancelWords {
+  return cancelWordsByType[type] ?? defaultCancelWords
+}
+
 // The first move into work, and what "Neste steg" says while the case waits for it.
 const startLabels: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_move_start_follow_up(),

@@ -99,7 +99,9 @@ export function eventWords(
         ? m.case_event_follow_up_approved()
         : m.case_event_closed()
     case 'cancelled':
-      return m.case_event_cancelled({ reason })
+      return type === 'meeting'
+        ? m.case_event_cancelled_meeting({ reason })
+        : m.case_event_cancelled({ reason })
     case 'reopened':
       return m.case_event_reopened({ reason })
     case 'note_added':
@@ -208,6 +210,9 @@ export function nextStepLine(page: CasePageData): string {
   }
   if (page.type === 'meeting' && page.stage === 'in_progress') {
     return m.case_next_meeting_held()
+  }
+  if (page.type === 'meeting' && page.stage === 'cancelled') {
+    return m.case_next_meeting_cancelled()
   }
   switch (page.stage) {
     case 'closed':
