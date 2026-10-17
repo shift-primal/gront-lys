@@ -23,6 +23,17 @@ updates:
         update-types: [minor, patch]
       npm-major:
         update-types: [major]
+    ignore:
+      # The types follow the Node major we run (24, spec 0001); a newer major describes APIs we lack.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # TypeScript 7, the Go port, ships no compiler API yet, which packages/ui/tests/no-text.test.ts
+      # walks the JSX with. Drop this once 7.x has one or the test moves off it.
+      - dependency-name: typescript
+        versions: ['>=7']
+      # 0.2.1 reads our --text-* and --shadow-* tokens as undeclared colours; skip it for a fix.
+      - dependency-name: '@shadcn/lint'
+        versions: ['0.2.1']
 
   - package-ecosystem: github-actions
     directory: /
