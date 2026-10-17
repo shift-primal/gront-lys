@@ -838,4 +838,37 @@ describe('derived fields, sectionSteps and the faglig leder audience (spec 0021,
       }),
     ).toEqual([])
   })
+
+  it('writes at a closed step only a section marked writableWhenFrozen, which must name one (spec 0021, AC-9)', () => {
+    const sections = inspection.sections as CaseTypeDefinition['sections']
+    const plan = sections.plan as CaseTypeDefinition['sections'][string]
+    expect(problems({ sectionSteps: { plan: ['reviewing', 'done'] } })).toEqual(
+      ['sectionSteps for plan names done, but it is not writableWhenFrozen'],
+    )
+    const frozenPlan = {
+      ...sections,
+      plan: { ...plan, writableWhenFrozen: true },
+    }
+    expect(
+      problems({
+        sections: frozenPlan,
+        sectionSteps: { plan: ['reviewing', 'done'] },
+      }),
+    ).toEqual([])
+    expect(
+      problems({ sections: frozenPlan, sectionSteps: { plan: ['reviewing'] } }),
+    ).toEqual([
+      'section plan is writableWhenFrozen, but its sectionSteps name no closed or cancelled step',
+    ])
+  })
+
+  it('refuses sectionRequiredSinceEntry with no section rule, and categoryCheck with no categories (spec 0021, AC-6, AC-7)', () => {
+    expect(problems({ sectionRequiredSinceEntry: true })).toEqual([])
+    expect(
+      problems({ sectionRequiredSinceEntry: true, sectionRequired: [] }),
+    ).toEqual(['sectionRequiredSinceEntry is set, but no move needs a section'])
+    expect(problems({ categoryCheck: () => undefined })).toEqual([
+      'categoryCheck is set, but there are no categories',
+    ])
+  })
 })

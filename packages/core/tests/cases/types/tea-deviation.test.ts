@@ -8,9 +8,15 @@ import {
   type CaseContext,
   type CaseEvent,
   type CaseState,
+  cancel,
   changeFields,
+  changeStep,
+  reopen,
   reopenStepOf,
+  saveSection,
   sectionPhase,
+  shareEntry,
+  stepMoveNeeds,
 } from '../../../src/cases/case.ts'
 import type { CaseTypeDefinition } from '../../../src/cases/define.ts'
 import {
@@ -18,11 +24,18 @@ import {
   parseReference,
   validateCaseType,
 } from '../../../src/cases/registry.ts'
-import { saveTeaDocument, teaDeviationCreate } from '../../../src/cases/tea.ts'
+import {
+  addTeaEntry,
+  saveTeaDocument,
+  teaDeviationCreate,
+} from '../../../src/cases/tea.ts'
+import type { CaseTrail } from '../../../src/cases/trail.ts'
 import {
   teaDeviation,
   teaDue,
   teaErrorTypes,
+  teaStepCheck,
+  teaTiming,
 } from '../../../src/cases/types/tea-deviation.ts'
 import type { MemberRole } from '../../../src/tenancy/values.ts'
 
@@ -126,6 +139,17 @@ function withSection(
   }
 }
 
+// The state with its trail (AC-7): the sections saved since it entered its step, and the step a
+// closed or cancelled case left.
+function trailed(
+  state: CaseState,
+  savedSinceEntry: readonly string[],
+  leftStep?: string,
+): CaseState {
+  const trail: CaseTrail = { savedSinceEntry, leftStep }
+  return { ...state, trail }
+}
+
 function event(e: Partial<CaseEvent> & Pick<CaseEvent, 'kind'>): CaseEvent {
   return {
     id: '0199a1b2-0000-7000-8000-000000000200',
@@ -203,15 +227,20 @@ describe('the TEA deviation type (spec 0021, AC-1)', () => {
     expect(teaDeviation.reasonReaders).toBe('notes')
   })
 
-  it('reopens to reported after triage, to investigating with nothing investigated, else to correcting', () => {
-    const cancelled = stateOf('cancelled')
-    expect(reopenStepOf(teaDeviation, cancelled, { now })).toBe('reported')
-    const notTea = withSection(cancelled, 'triage', {
-      isTeaError: false,
-      text: 'Ikke en TEA-feil.',
+  it('reopens by the step it was cancelled at: reported from reported, else investigating with nothing investigated, else correcting', () => {
+    const left = (step: string) => trailed(stateOf('cancelled'), [], step)
+    expect(reopenStepOf(teaDeviation, left('reported'), { now })).toBe(
+      'reported',
+    )
+    // A triage that found a TEA error, cancelled at `reported`, still goes back to `reported`.
+    const triagedThenCancelled = withSection(left('reported'), 'triage', {
+      isTeaError: true,
+      text: 'TEA-feil.',
     })
-    expect(reopenStepOf(teaDeviation, notTea, { now })).toBe('reported')
-    const triaged = withSection(cancelled, 'triage', {
+    expect(reopenStepOf(teaDeviation, triagedThenCancelled, { now })).toBe(
+      'reported',
+    )
+    const triaged = withSection(left('investigating'), 'triage', {
       isTeaError: true,
       text: 'TEA-feil.',
     })
@@ -221,6 +250,21 @@ describe('the TEA deviation type (spec 0021, AC-1)', () => {
       text: 'Glemt.',
     })
     expect(reopenStepOf(teaDeviation, investigated, { now })).toBe('correcting')
+    const closed = trailed(
+      withSection(stateOf('closed'), 'investigation', {
+        cause: 'human_error',
+        text: 'Glemt.',
+      }),
+      [],
+      'verifying',
+    )
+    expect(reopenStepOf(teaDeviation, closed, { now })).toBe('correcting')
+  })
+
+  it('needs the trail to reopen', () => {
+    expect(() =>
+      reopenStepOf(teaDeviation, stateOf('cancelled'), { now }),
+    ).toThrow()
   })
 })
 
@@ -605,5 +649,355 @@ describe('what the reporter sees (spec 0021, AC-3, AC-13)', () => {
     const [shown] = view(leader).events
     expect(shown?.reason).toBe('Ikke en TEA-feil: allerede meldt inn.')
     expect(shown?.reasonHidden).toBe(undefined)
+  })
+})
+
+const triageTea = { isTeaError: true, text: 'Gjelder TSK.' }
+const investigation = { cause: 'human_error', text: 'Glemt.' }
+const correction = { action: 'Meldt inn.', registeredOn: '2026-10-04' }
+const notification = {
+  decision: 'not_reportable',
+  reason: 'Rettet samme uke.',
+}
+const facts = { links: [], entries: [] }
+
+describe('the late flags (spec 0021, AC-6)', () => {
+  it('is on time through the training date plus four days, late after, unknown without a day', () => {
+    expect(teaTiming('2026-10-05', '2026-10-01')).toBe('on_time')
+    expect(teaTiming('2026-10-06', '2026-10-01')).toBe('late')
+    expect(teaTiming(undefined, '2026-10-01')).toBe('unknown')
+    expect(teaTiming('2026-10-05', undefined)).toBe('unknown')
+  })
+
+  it('stores the report timing from the TSK date, ignoring what a client sent', () => {
+    const late = createdOk({
+      category: 'wrong_date',
+      report: {
+        ...report,
+        trainingOn: '2026-09-28',
+        foundOn: '2026-10-03',
+        tskReportedOn: '2026-10-03',
+        reportTiming: 'on_time',
+      },
+    })
+    expect(late.sections?.[0]?.content).toMatchObject({ reportTiming: 'late' })
+    expect(createdOk().sections?.[0]?.content).toMatchObject({
+      reportTiming: 'unknown',
+    })
+  })
+
+  it('stores the correction timing from its registration date and the report training date', () => {
+    const at = new Date('2026-10-08T10:00:00Z')
+    const save = (registeredOn: string) => {
+      const result = saveTeaDocument(
+        stateOf('correcting'),
+        {
+          key: 'correction',
+          content: { ...correction, registeredOn, correctionTiming: 'on_time' },
+        },
+        ctxOf(leaderId, at),
+      )
+      if (!result.ok) throw new Error(result.error)
+      return result.value.sections?.[0]?.content
+    }
+    expect(save('2026-10-05')).toMatchObject({ correctionTiming: 'on_time' })
+    expect(save('2026-10-06')).toMatchObject({ correctionTiming: 'late' })
+  })
+
+  it('refuses a change to "Ikke meldt inn" while the report holds a TSK date', () => {
+    const state = stateOf('investigating', {
+      category: 'wrong_date',
+      report: { ...report, tskReportedOn: '2026-10-02' },
+    })
+    expect(
+      changeFields(
+        state,
+        { expectedVersion: 1, category: 'not_registered' },
+        ctxOf(leaderId),
+      ),
+    ).toEqual({ ok: false, error: 'tsk_date_not_allowed' })
+    expect(
+      changeFields(
+        state,
+        { expectedVersion: 1, category: 'wrong_course' },
+        ctxOf(leaderId),
+      ).ok,
+    ).toBe(true)
+  })
+})
+
+describe('the moves (spec 0021, AC-7)', () => {
+  const ctx = ctxOf(leaderId)
+  const move = (state: CaseState, to: string, reason?: string) =>
+    changeStep(state, { to, expectedVersion: 1, reason, facts }, ctx)
+
+  it('needs each step section saved since the case entered the step', () => {
+    const triaged = withSection(stateOf('reported'), 'triage', triageTea)
+    expect(
+      move(trailed(triaged, ['report', 'triage']), 'investigating').ok,
+    ).toBe(true)
+    // Saved before a reopen into `reported`: it must be saved again.
+    expect(move(trailed(triaged, []), 'investigating')).toEqual({
+      ok: false,
+      error: 'section_required',
+    })
+    expect(
+      stepMoveNeeds(teaDeviation, trailed(triaged, []), 'investigating')
+        .missingSection,
+    ).toBe('triage')
+    const investigating = withSection(
+      stateOf('investigating'),
+      'investigation',
+      investigation,
+    )
+    expect(
+      move(trailed(investigating, ['investigation']), 'correcting').ok,
+    ).toBe(true)
+    expect(move(trailed(stateOf('investigating'), []), 'correcting')).toEqual({
+      ok: false,
+      error: 'section_required',
+    })
+  })
+
+  it('needs the investigation saved before notifying, from any time', () => {
+    const correcting = withSection(
+      stateOf('correcting'),
+      'correction',
+      correction,
+    )
+    expect(move(trailed(correcting, ['correction']), 'notifying')).toEqual({
+      ok: false,
+      error: 'section_required',
+    })
+    const both = withSection(correcting, 'investigation', investigation)
+    expect(move(trailed(both, ['correction']), 'notifying').ok).toBe(true)
+    // A correction saved before the send back no longer counts.
+    expect(move(trailed(both, []), 'notifying')).toEqual({
+      ok: false,
+      error: 'section_required',
+    })
+  })
+
+  it('needs the notification, then the verification', () => {
+    const notifying = withSection(
+      stateOf('notifying'),
+      'notification',
+      notification,
+    )
+    expect(move(trailed(notifying, ['notification']), 'verifying').ok).toBe(
+      true,
+    )
+    const verifying = withSection(stateOf('verifying'), 'verification', {
+      checkedOn: '2026-10-05',
+      result: 'correct',
+    })
+    expect(move(trailed(verifying, ['verification']), 'closed').ok).toBe(true)
+    expect(move(trailed(verifying, []), 'closed')).toEqual({
+      ok: false,
+      error: 'section_required',
+    })
+  })
+
+  it('refuses to investigate what triage found is no TEA error, and to close what is still wrong', () => {
+    const notTea = withSection(stateOf('reported'), 'triage', {
+      isTeaError: false,
+      text: 'Ikke en TEA-feil.',
+    })
+    expect(move(trailed(notTea, ['triage']), 'investigating')).toEqual({
+      ok: false,
+      error: 'triage_not_tea',
+    })
+    const stillWrong = withSection(stateOf('verifying'), 'verification', {
+      checkedOn: '2026-10-05',
+      result: 'still_wrong',
+    })
+    expect(move(trailed(stillWrong, ['verification']), 'closed')).toEqual({
+      ok: false,
+      error: 'verification_failed',
+    })
+    expect(teaStepCheck(stillWrong, 'correcting')).toBe(undefined)
+    expect(move(trailed(stillWrong, ['verification']), 'correcting')).toEqual({
+      ok: false,
+      error: 'reason_required',
+    })
+    expect(
+      move(trailed(stillWrong, ['verification']), 'correcting', 'Feil trinn.')
+        .ok,
+    ).toBe(true)
+  })
+
+  it('writes a new version when a needed section is saved unchanged after entry, and nothing otherwise', () => {
+    const saved = withSection(stateOf('correcting'), 'correction', {
+      ...correction,
+      correctionTiming: 'on_time',
+    })
+    const again = (state: CaseState) =>
+      saveSection(
+        state,
+        { key: 'correction', content: correction, expectedVersion: 1 },
+        ctx,
+      )
+    const resaved = again(trailed(saved, []))
+    if (!resaved.ok) throw new Error(resaved.error)
+    expect(resaved.value.sections?.map((s) => s.key)).toEqual(['correction'])
+    expect(resaved.value.events[0]?.kind).toBe('section_saved')
+    const same = again(trailed(saved, ['correction']))
+    if (!same.ok) throw new Error(same.error)
+    expect(same.value.events).toEqual([])
+  })
+})
+
+describe('the faglig leder at verifying (spec 0021, AC-7, AC-8)', () => {
+  const at = (step: string, leftStep?: string) =>
+    caseTarget(trailed(stateOf(step), [], leftStep))
+  const allowed = (
+    actor: MemberActor,
+    step: string,
+    key: 'cancel' | 'reopen',
+    leftStep?: string,
+  ) => can(actor, { kind: 'case', target: at(step, leftStep), key }).ok
+
+  it('cancels at verifying only as the faglig leder, at other steps as any leader', () => {
+    expect(allowed(leader, 'verifying', 'cancel')).toBe(true)
+    expect(allowed(deputy, 'verifying', 'cancel')).toBe(false)
+    expect(allowed(deputy, 'notifying', 'cancel')).toBe(true)
+    expect(allowed(teacher, 'notifying', 'cancel')).toBe(false)
+  })
+
+  it('reopens a case left from verifying only as the faglig leder', () => {
+    expect(allowed(leader, 'closed', 'reopen', 'verifying')).toBe(true)
+    expect(allowed(deputy, 'closed', 'reopen', 'verifying')).toBe(false)
+    expect(allowed(deputy, 'cancelled', 'reopen', 'verifying')).toBe(false)
+    expect(allowed(deputy, 'cancelled', 'reopen', 'correcting')).toBe(true)
+    expect(at('cancelled', 'correcting').leftStep).toBe('correcting')
+  })
+
+  it('cancels with a reason and reopens with one', () => {
+    const ctx = ctxOf(leaderId)
+    const cancelled = cancel(
+      stateOf('verifying'),
+      { expectedVersion: 1, reason: 'Feil sak.' },
+      ctx,
+    )
+    if (!cancelled.ok) throw new Error(cancelled.error)
+    expect(cancelled.value.events[0]?.body).toEqual({
+      from: 'verifying',
+      to: 'cancelled',
+    })
+    const reopened = reopen(
+      trailed(stateOf('cancelled'), [], 'verifying'),
+      { expectedVersion: 1, reason: 'Likevel en TEA-feil.' },
+      ctx,
+    )
+    if (!reopened.ok) throw new Error(reopened.error)
+    expect(reopened.value.patch?.values.step).toBe('investigating')
+  })
+})
+
+describe('the final report (spec 0021, AC-9)', () => {
+  const ctx = ctxOf(leaderId)
+  const entryId = '0199a1b2-0000-7000-8000-000000000300'
+  const add = (state: CaseState) =>
+    addTeaEntry(
+      state,
+      { id: entryId, key: 'final_report', content: { text: 'Rettet i TSK.' } },
+      ctx,
+    )
+
+  it('is written at verifying and on the closed case, never earlier or once cancelled', () => {
+    expect(add(stateOf('verifying')).ok).toBe(true)
+    expect(add(stateOf('closed')).ok).toBe(true)
+    expect(add(stateOf('notifying'))).toEqual({
+      ok: false,
+      error: 'section_closed',
+    })
+    expect(add(stateOf('cancelled'))).toEqual({
+      ok: false,
+      error: 'section_closed',
+    })
+    expect(
+      addTeaEntry(
+        stateOf('verifying'),
+        { id: entryId, key: 'verification', content: { text: 'Nei.' } },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'unknown_section' })
+  })
+
+  it('is still frozen for every other section on the closed case', () => {
+    expect(
+      saveSection(
+        stateOf('closed'),
+        {
+          key: 'verification',
+          content: { checkedOn: '2026-10-05', result: 'correct' },
+        },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'case_frozen' })
+  })
+
+  it('is written and shared by the faglig leder only, and read by the reporter only once shared', () => {
+    const target = caseTarget(stateOf('closed'))
+    const write = {
+      kind: 'case',
+      target,
+      key: 'addEntry',
+      section: 'final_report',
+    } as const
+    const share = {
+      kind: 'case',
+      target,
+      key: 'shareEntry',
+      section: 'final_report',
+    } as const
+    expect(can(leader, write).ok).toBe(true)
+    expect(can(deputy, write).ok).toBe(false)
+    expect(can(leader, share).ok).toBe(true)
+    expect(can(deputy, share).ok).toBe(false)
+    const entry = event({
+      id: entryId,
+      kind: 'entry_added',
+      sectionKey: 'final_report',
+      body: { text: 'Rettet i TSK.' },
+    })
+    const shared = shareEntry(
+      stateOf('closed'),
+      { key: 'final_report', entry, shared: true, isShared: false },
+      ctx,
+    )
+    if (!shared.ok) throw new Error(shared.error)
+    expect(shared.value.events.map((e) => e.kind)).toEqual(['entry_shared'])
+    const reporterView = (isShared: boolean) =>
+      caseView(teacher, {
+        state: stateOf('closed'),
+        events: [entry],
+        shareEvents: isShared
+          ? [{ kind: 'entry_shared', entryEventId: entryId }]
+          : [],
+        everPersonIds: [teacherId],
+      })
+    const entriesOf = (view: ReturnType<typeof reporterView>) =>
+      view.events.filter((e) => e.kind === 'entry_added').map((e) => e.id)
+    expect(reporterView(false).sharedSections).toEqual(['final_report'])
+    expect(entriesOf(reporterView(false))).toEqual([])
+    expect(entriesOf(reporterView(true))).toEqual([entryId])
+  })
+
+  it('is offered on the closed case, while every other section is not', () => {
+    const offeredAt = (step: string) =>
+      offeredActions(
+        caseView(leader, {
+          state: stateOf(step),
+          events: [],
+          shareEvents: [],
+          everPersonIds: [teacherId],
+        }),
+      )
+    const closed = offeredAt('closed')
+    expect(closed.sections.final_report).toContain('addEntry')
+    expect(closed.sections.verification).toEqual([])
+    expect(closed.sections.report).toEqual([])
+    expect(offeredAt('cancelled').sections.final_report).toEqual([])
   })
 })

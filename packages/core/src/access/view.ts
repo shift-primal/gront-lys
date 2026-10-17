@@ -196,24 +196,32 @@ export type OfferedActions = AllowedActions & {
 const frozenCaseKeys: readonly CaseActionKey[] = ['reopen', 'confirmMinutes']
 
 // What a page offers (spec 0007, AC-14): `allowed` narrowed by the stage. An open case never
-// offers reopen; a closed or cancelled case offers only reopen and the read receipt. A section
-// the type writes only at some steps offers nothing at any other step (spec 0021, AC-4).
+// offers reopen; a closed or cancelled case offers only reopen and the read receipt, plus a
+// section the type marks `writableWhenFrozen` at a step it is written at (spec 0021, AC-9: the
+// final report). A section the type writes only at some steps offers nothing at any other step
+// (spec 0021, AC-4).
 export function offeredActions(
   view: Pick<CaseView, 'case' | 'allowed'>,
   types?: CaseTypeRegistry,
 ): OfferedActions {
   const { case: current, allowed } = view
+  const def = caseTypeOf(current.type, types)
   if (isFrozen(current.stage)) {
     return {
       case: allowed.case.filter((key) => frozenCaseKeys.includes(key)),
       sections: Object.fromEntries(
-        Object.keys(allowed.sections).map((key) => [key, []]),
+        Object.entries(allowed.sections).map(([key, keys]) => [
+          key,
+          def.sections[key]?.writableWhenFrozen === true &&
+          sectionOpen(def, key, current.step)
+            ? keys
+            : [],
+        ]),
       ),
       steps: [],
     }
   }
   const caseKeys = allowed.case.filter((key) => key !== 'reopen')
-  const def = caseTypeOf(current.type, types)
   const steps = caseKeys.includes('changeStep')
     ? (def.steps[current.step]?.next ?? []).filter(
         (step) => def.steps[step]?.stage !== 'cancelled',

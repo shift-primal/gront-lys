@@ -28,6 +28,7 @@ import {
   teaCauseLabels,
   teaFoundWhereLabels,
   teaRegistrationLabels,
+  teaTimingLabels,
 } from '#/features/cases/labels'
 import { saveAnswer } from '#/features/cases/save-answer'
 import { saveDeviationSection } from '#/features/cases/server'
@@ -38,14 +39,26 @@ import { type TeaFieldApi, TeaReportFields } from './report-fields'
 // AC-4), each saved on its own through `saveDeviationSection`. The page sends a section only as
 // `sectionSteps` allows: a form at its step, read only once it is done.
 
-type Props = {
+export type TeaSectionProps = {
   readonly page: CasePageData
   readonly schoolSlug: string
 }
 
-function save(
+type Props = TeaSectionProps
+
+// The document sections of a TEA deviation (AC-4).
+export type TeaSectionKey =
+  | 'report'
+  | 'triage'
+  | 'investigation'
+  | 'correction'
+  | 'notification'
+  | 'verification'
+
+// One step section's save through `saveDeviationSection`, where core's `saveTeaDocument` checks it.
+export function saveTeaSection(
   props: Props & { readonly router: AnyRouter },
-  key: 'report' | 'triage',
+  key: TeaSectionKey,
   version: number | undefined,
   content: Record<string, unknown>,
 ): Promise<SectionSaveResult> {
@@ -65,11 +78,11 @@ function save(
   )
 }
 
-function notSent(): SectionSaveResult {
+export function notSent(): SectionSaveResult {
   return { ok: false, kind: 'error', message: m.case_error_fields() }
 }
 
-function ReadOnly({
+export function ReadOnly({
   title,
   children,
 }: {
@@ -84,7 +97,7 @@ function ReadOnly({
   )
 }
 
-function day(value: string | undefined): string {
+export function day(value: string | undefined): string {
   return value ? numericDayText(value) : m.tea_not_given()
 }
 
@@ -124,7 +137,7 @@ export function TeaReportSection(
         ...value,
         tskReportedOn,
       })
-      answer.current = await save(
+      answer.current = await saveTeaSection(
         { ...props, router },
         'report',
         doc.version,
@@ -178,6 +191,15 @@ export function TeaReportSection(
                 ? m.tea_not_reported()
                 : day(content.tskReportedOn),
           },
+          // Computed and stored by the server (AC-6); training never reported has no report date.
+          ...(errorType === teaNotRegistered
+            ? []
+            : [
+                {
+                  term: m.tea_timing_report(),
+                  detail: teaTimingLabels[content.reportTiming](),
+                },
+              ]),
           {
             term: m.tea_field_registration_type(),
             detail: teaRegistrationLabels[content.registrationType](),
@@ -266,7 +288,7 @@ export function TeaTriageSection(
     defaultValues: triageFormOf(doc.content),
     validators: { onSubmit: teaTriageForm },
     onSubmit: async ({ value }) => {
-      answer.current = await save(
+      answer.current = await saveTeaSection(
         { ...props, router },
         'triage',
         doc.version,
@@ -316,6 +338,13 @@ export function TeaTriageSection(
       renderRead={() => (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-text-muted">{m.tea_triage_lead()}</p>
+          {/* Saved before a reopen to this step, so it must be saved again (AC-7). */}
+          {doc.version !== undefined &&
+          page.offered.moves.some(
+            (move) => move.missingSection === 'triage',
+          ) ? (
+            <p className="text-sm">{m.tea_step_resave_hint()}</p>
+          ) : null}
           {read()}
         </div>
       )}

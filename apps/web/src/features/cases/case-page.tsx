@@ -5,6 +5,12 @@ import { Card } from '@gront-lys/ui/card'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import {
+  TeaCorrectionSection,
+  TeaInvestigationSection,
+  TeaNotificationSection,
+  TeaVerificationSection,
+} from '#/features/tea/step-sections'
 import { TeaReportSection, TeaTriageSection } from '#/features/tea/tea-sections'
 import type { CasePageData } from './actions'
 import { CaseHistory } from './case-history'
@@ -41,7 +47,9 @@ import {
 // "Historikk"; a section the viewer cannot read is left out. A follow up shows "Beskrivelse",
 // "Deloppgaver" and "Fremdrift" (spec 0019, AC-3), a meeting "Tid og sted", "Dagsorden", "Vedtak",
 // "Referat" with "Lest av" (AC-11) and, for a leader of it, "Leders notat" (spec 0020, AC-4, AC-5).
-// "Koblede saker" closes the side column on every type (spec 0019, AC-11).
+// A TEA deviation shows its step sections in order, "Meldingen" to "Kontroll i TEA", then
+// "Sluttrapport" among the entries sections (spec 0021, AC-4, AC-9). "Koblede saker" closes the
+// side column on every type (spec 0019, AC-11).
 export function CasePage({
   page,
   schoolSlug,
@@ -96,6 +104,42 @@ export function CasePage({
                 page={page}
                 schoolSlug={schoolSlug}
                 doc={page.teaTriage}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaInvestigation ? (
+            <SectionAnchor sectionKey="investigation">
+              <TeaInvestigationSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaInvestigation}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaCorrection ? (
+            <SectionAnchor sectionKey="correction">
+              <TeaCorrectionSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaCorrection}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaNotification ? (
+            <SectionAnchor sectionKey="notification">
+              <TeaNotificationSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaNotification}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaVerification ? (
+            <SectionAnchor sectionKey="verification">
+              <TeaVerificationSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaVerification}
               />
             </SectionAnchor>
           ) : null}

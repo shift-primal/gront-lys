@@ -22,9 +22,11 @@ import {
   teaCauses,
   teaErrorTypes,
   teaFoundWhere,
+  teaNotificationDecisions,
   teaNotRegistered,
   teaRegistrationTypes,
   teaStudentReferenceSchema,
+  teaVerificationResults,
 } from './types/tea-deviation.ts'
 import {
   caseReasonSchema,
@@ -583,4 +585,115 @@ export function teaTriageContent(
   value: z.output<typeof teaTriageForm>,
 ): Record<string, unknown> {
   return { isTeaError: value.isTeaError === 'yes', text: value.text }
+}
+
+// A dated step section's day (spec 0021, AC-4): not after `today` (from the page, Europe/Oslo by
+// the server's clock) and not before the training date, on its own field. Core checks both again.
+function teaDayIssue(
+  ctx: z.RefinementCtx,
+  path: string,
+  day: string | undefined,
+  bounds: TeaDayBounds,
+) {
+  if (day === undefined) return
+  if (day > bounds.today) {
+    ctx.addIssue({ code: 'custom', path: [path], message: 'date_in_future' })
+  } else if (bounds.trainingOn !== undefined && day < bounds.trainingOn) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [path],
+      message: 'date_before_training',
+    })
+  }
+}
+
+// The days a TEA step form checks a date against: today and the report's training date.
+export type TeaDayBounds = {
+  readonly today: string
+  readonly trainingOn?: string
+}
+
+// "Undersøkelse" (AC-4): the cause found, and what the investigation showed.
+export const teaInvestigationForm = z.object({
+  cause: requiredChoice(teaCauses),
+  text: caseText(10000),
+})
+
+export type TeaInvestigationForm = z.input<typeof teaInvestigationForm>
+
+// "Retting i TSK" (AC-4): what was done, and the day it was registered.
+export const teaCorrectionForm = z.object({
+  action: caseText(4000),
+  registeredOn: requiredDay,
+})
+
+export function teaCorrectionFormFor(bounds: TeaDayBounds) {
+  return teaCorrectionForm.superRefine((value, ctx) =>
+    teaDayIssue(ctx, 'registeredOn', value.registeredOn, bounds),
+  )
+}
+
+export type TeaCorrectionForm = z.input<typeof teaCorrectionForm>
+
+// "Varsling" (AC-4): told Statens vegvesen on a day, or judged not reportable with why, and their
+// feedback, which may come in later. Only the chosen decision's own field is kept.
+export const teaNotificationForm = z.object({
+  decision: requiredChoice(teaNotificationDecisions),
+  notifiedOn: optional(z.iso.date()),
+  reason: optionalText(2000),
+  authorityFeedback: optionalText(4000),
+})
+
+export function teaNotificationFormFor(bounds: TeaDayBounds) {
+  return teaNotificationForm.superRefine((value, ctx) => {
+    const required = (path: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message: 'required' })
+    if (value.decision === 'notified') {
+      if (value.notifiedOn === undefined) required('notifiedOn')
+      teaDayIssue(ctx, 'notifiedOn', value.notifiedOn, bounds)
+    }
+    if (value.decision === 'not_reportable' && value.reason === undefined) {
+      required('reason')
+    }
+  })
+}
+
+export type TeaNotificationForm = z.input<typeof teaNotificationForm>
+
+// The `notification` section's content from a parsed form, as its schema's two shapes.
+export function teaNotificationContent(
+  value: z.output<typeof teaNotificationForm>,
+): Record<string, unknown> {
+  const feedback =
+    value.authorityFeedback === undefined
+      ? {}
+      : { authorityFeedback: value.authorityFeedback }
+  return value.decision === 'notified'
+    ? { decision: value.decision, notifiedOn: value.notifiedOn, ...feedback }
+    : { decision: value.decision, reason: value.reason, ...feedback }
+}
+
+// "Kontroll i TEA" (AC-4), by the faglig leder: the day checked, what it showed, and a note.
+export const teaVerificationForm = z.object({
+  checkedOn: requiredDay,
+  result: requiredChoice(teaVerificationResults),
+  text: optionalText(4000),
+})
+
+export function teaVerificationFormFor(bounds: TeaDayBounds) {
+  return teaVerificationForm.superRefine((value, ctx) =>
+    teaDayIssue(ctx, 'checkedOn', value.checkedOn, bounds),
+  )
+}
+
+export type TeaVerificationForm = z.input<typeof teaVerificationForm>
+
+// A step section's content from a parsed form: blank optional fields left out, as the section
+// schemas want them.
+export function teaStepContent(
+  value: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, v]) => v !== undefined),
+  )
 }

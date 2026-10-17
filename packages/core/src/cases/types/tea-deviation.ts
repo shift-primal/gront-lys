@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { addDays } from '../../oslo.ts'
+import type { CaseError } from '../case.ts'
 import { defineCaseType, type SectionContents } from '../define.ts'
 import { caseText } from '../values.ts'
 
@@ -39,6 +40,9 @@ export const teaCauses = [
 export const teaNotificationDecisions = ['notified', 'not_reportable'] as const
 // What the check in TEA showed (AC-4).
 export const teaVerificationResults = ['correct', 'still_wrong'] as const
+// Whether the training was reported, or the correction registered, within the four days (AC-6),
+// computed on the server and stored, never sent by a client.
+export const teaTimings = ['on_time', 'late', 'unknown'] as const
 
 export type TeaErrorType = (typeof teaErrorTypes)[number]
 export type TeaFoundWhere = (typeof teaFoundWhere)[number]
@@ -46,6 +50,7 @@ export type TeaRegistrationType = (typeof teaRegistrationTypes)[number]
 export type TeaCause = (typeof teaCauses)[number]
 export type TeaNotificationDecision = (typeof teaNotificationDecisions)[number]
 export type TeaVerificationResult = (typeof teaVerificationResults)[number]
+export type TeaTiming = (typeof teaTimings)[number]
 
 // The error type that means the training was never reported, so it has no TSK date (AC-2).
 export const teaNotRegistered: TeaErrorType = 'not_registered'
@@ -120,12 +125,28 @@ export const teaVerificationSchema = z.object({
   text: caseText(4000).optional(),
 })
 
-export type TeaReport = z.output<typeof teaReportSchema>
+// "Sluttrapport" (AC-9): one entry by the faglig leder, which they may share with the reporter.
+export const teaFinalReportSchema = z.object({ text: caseText(4000) })
+
+// The `report` and `correction` sections as stored (AC-6): the input schema plus the timing core
+// computes in `teaDeriveSection`. A save's input is parsed with the input schema, which drops a
+// timing a client sends, and the hook adds it back from the dates.
+export const teaReportStoredSchema = teaReportSchema.extend({
+  reportTiming: z.enum(teaTimings),
+})
+export const teaCorrectionStoredSchema = teaCorrectionSchema.extend({
+  correctionTiming: z.enum(teaTimings),
+})
+
+// What a report form sends, before core adds its timing.
+export type TeaReportInput = z.output<typeof teaReportSchema>
+export type TeaReport = z.output<typeof teaReportStoredSchema>
 export type TeaTriage = z.output<typeof teaTriageSchema>
 export type TeaInvestigation = z.output<typeof teaInvestigationSchema>
-export type TeaCorrection = z.output<typeof teaCorrectionSchema>
+export type TeaCorrection = z.output<typeof teaCorrectionStoredSchema>
 export type TeaNotification = z.output<typeof teaNotificationSchema>
 export type TeaVerification = z.output<typeof teaVerificationSchema>
+export type TeaFinalReport = z.output<typeof teaFinalReportSchema>
 
 // The section keys whose content carries a date that may not be after today or before the
 // training date (AC-4), with that date's field.
@@ -170,6 +191,111 @@ export function teaDue(input: {
     : undefined
 }
 
+// On time when `day` is on or before the training date plus the four days, late after, unknown
+// without a day or a training date (AC-6). Dates compare as ISO strings, so no clock is read.
+export function teaTiming(
+  day: string | undefined,
+  trainingOn: string | undefined,
+): TeaTiming {
+  if (day === undefined || trainingOn === undefined) return 'unknown'
+  return day <= addDays(trainingOn, teaReportDays) ? 'on_time' : 'late'
+}
+
+function dayOf(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
+// The late flags (AC-6), the type's `deriveSection`: `report` gets `reportTiming` from its own TSK
+// date, `correction` gets `correctionTiming` from its registration date, both measured from the
+// report's training date plus four days. Whatever a client sent for them was already dropped by
+// the input schema. Every other section is stored as it came.
+export function teaDeriveSection(
+  key: string,
+  content: Record<string, unknown>,
+  ctx: { readonly sections: SectionContents },
+): Record<string, unknown> {
+  if (key === 'report') {
+    return {
+      ...content,
+      reportTiming: teaTiming(
+        dayOf(content.tskReportedOn),
+        dayOf(content.trainingOn),
+      ),
+    }
+  }
+  if (key === 'correction') {
+    return {
+      ...content,
+      correctionTiming: teaTiming(
+        dayOf(content.registeredOn),
+        teaTrainingOn(ctx.sections),
+      ),
+    }
+  }
+  return content
+}
+
+const triageResult = z.object({ isTeaError: z.boolean() })
+const verificationResult = z.object({ result: z.enum(teaVerificationResults) })
+
+// The type's own move rules (AC-7), after the saved sections are checked: a triage that found no
+// TEA error ends with a cancel, never with the investigation (`triage_not_tea`), and a check in
+// TEA that found it still wrong goes back to correcting, never closed (`verification_failed`).
+export function teaStepCheck(
+  state: {
+    readonly sections: readonly {
+      readonly key: string
+      readonly content: unknown
+    }[]
+  },
+  to: string,
+): CaseError | undefined {
+  const saved = (key: string) => state.sections.find((s) => s.key === key)
+  if (to === 'investigating') {
+    const triage = triageResult.safeParse(saved('triage')?.content)
+    return triage.success && !triage.data.isTeaError
+      ? 'triage_not_tea'
+      : undefined
+  }
+  if (to === 'closed') {
+    const check = verificationResult.safeParse(saved('verification')?.content)
+    return check.success && check.data.result !== 'correct'
+      ? 'verification_failed'
+      : undefined
+  }
+  return undefined
+}
+
+// A category change to "Ikke meldt inn" while the report holds a TSK date (AC-6): training that
+// was reported cannot be unreported.
+export function teaCategoryCheck(input: {
+  readonly category: string | undefined
+  readonly sections: SectionContents
+}): CaseError | undefined {
+  const report = reportDates.safeParse(input.sections.report)
+  return input.category === teaNotRegistered &&
+    report.success &&
+    report.data.tskReportedOn !== undefined
+    ? 'tsk_date_not_allowed'
+    : undefined
+}
+
+// Where a reopen lands (AC-1, AC-7), from the case and its trail: `reported` for a case cancelled
+// at `reported` (at triage), `investigating` while nothing was ever investigated, else
+// `correcting`. The step the case was cancelled at is the `from` of its cancel event, which the
+// trail carries, so a triage that said "TEA error" before a cancel at `reported` still reopens to
+// `reported`.
+export function teaReopenStep(state: {
+  readonly sections: readonly { readonly key: string }[]
+  readonly trail?: { readonly leftStep: string | undefined }
+}): 'reported' | 'investigating' | 'correcting' {
+  if (!state.trail) throw new Error('tea_deviation reopens from its trail')
+  if (state.trail.leftStep === 'reported') return 'reported'
+  return state.sections.some((s) => s.key === 'investigation')
+    ? 'correcting'
+    : 'investigating'
+}
+
 // TEA-avvik (spec 0021): training registered wrong in TSK-registeret, worked one step at a time.
 export const teaDeviation = defineCaseType({
   key: 'tea_deviation',
@@ -185,19 +311,21 @@ export const teaDeviation = defineCaseType({
     cancelled: { stage: 'cancelled', next: [] },
   },
   initialStep: 'reported',
-  // AC-1, AC-7, from the case state alone: back to `reported` for a case cancelled at triage, to
-  // `investigating` while nothing was ever investigated, else to `correcting`. A case leaves
-  // `reported` only with a triage saying it is a TEA error, and triage is written only at
-  // `reported`, so a case with no investigation and no such triage was cancelled at `reported`.
-  reopenStep: (state) => {
-    const saved = (key: string) => state.sections.find((s) => s.key === key)
-    if (saved('investigation')) return 'correcting'
-    return saved('triage')?.content.isTeaError === true
-      ? 'investigating'
-      : 'reported'
-  },
+  reopenStep: teaReopenStep,
   reasonRequired: [{ from: 'verifying', to: 'correcting' }],
-  sectionRequired: [],
+  // Each forward move needs the section of the step it leaves (AC-7), saved since the case last
+  // entered that step; leaving `correcting` also needs the investigation, saved at any time.
+  sectionRequired: [
+    { from: 'reported', to: 'investigating', section: 'triage' },
+    { from: 'investigating', to: 'correcting', section: 'investigation' },
+    { from: 'correcting', to: 'notifying', section: 'correction' },
+    { from: 'correcting', to: 'notifying', section: 'investigation' },
+    { from: 'notifying', to: 'verifying', section: 'notification' },
+    { from: 'verifying', to: 'closed', section: 'verification' },
+  ],
+  sectionRequiredSinceEntry: true,
+  stepCheck: teaStepCheck,
+  categoryCheck: teaCategoryCheck,
   // Only the faglig leder verifies, closes or sends back (AC-7).
   stepMovers: { verifying: ['faglig_leder'] },
   categories: teaErrorTypes,
@@ -209,6 +337,7 @@ export const teaDeviation = defineCaseType({
     category: 'required',
   },
   derivedDue: teaDue,
+  deriveSection: teaDeriveSection,
   // Each section is written at its own step, so the record reads in order (AC-4).
   sectionSteps: {
     report: ['reported', 'investigating'],
@@ -217,6 +346,8 @@ export const teaDeviation = defineCaseType({
     correction: ['correcting'],
     notification: ['notifying', 'verifying'],
     verification: ['verifying'],
+    // Also on the closed case (AC-9), never on a cancelled one.
+    final_report: ['verifying', 'closed'],
   },
   personRoles: ['reporter', 'affected'],
   defaultOwner: 'faglig_leder',
@@ -267,6 +398,16 @@ export const teaDeviation = defineCaseType({
       schema: teaVerificationSchema,
       readers: ['leader', 'owner', 'faglig_leder'],
       writers: ['faglig_leder'],
+    },
+    // "Sluttrapport" (AC-9), the spec's `finalReport` (snake_case as the registry wants): by the
+    // faglig leder only, also once closed, each entry shared with the reporter or not.
+    final_report: {
+      kind: 'entries',
+      schema: teaFinalReportSchema,
+      readers: ['leader', 'owner', 'faglig_leder'],
+      writers: ['faglig_leder'],
+      writableWhenFrozen: true,
+      shareTo: 'reporter',
     },
   },
 })

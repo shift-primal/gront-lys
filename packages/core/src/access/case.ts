@@ -13,9 +13,13 @@ export type CaseTarget = {
   readonly audience: Audience
   readonly area: DeputyArea | undefined
   readonly people: readonly CasePerson[]
+  // The step a closed or cancelled case left, from its trail (spec 0021, AC-7), for who may reopen
+  // it; none on an open case or when the trail was not loaded.
+  readonly leftStep?: string
 }
 
 export function caseTarget(state: CaseState): CaseTarget {
+  const leftStep = state.trail?.leftStep
   return {
     type: state.case.type,
     step: state.case.step,
@@ -23,6 +27,7 @@ export function caseTarget(state: CaseState): CaseTarget {
     audience: state.case.audience,
     area: state.area,
     people: state.people,
+    ...(leftStep !== undefined ? { leftStep } : {}),
   }
 }
 

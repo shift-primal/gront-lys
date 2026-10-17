@@ -33,10 +33,18 @@ type BlockedText = {
   readonly link?: { readonly text: string; readonly section: string }
 }
 
-// The words for a type's `stepCheck` refusal (spec 0020, AC-7, AC-10), from the page's data only.
+// The words for a type's `stepCheck` refusal (spec 0020, AC-7, AC-10; spec 0021, AC-7), from the
+// page's data only.
 function moveBlockText(page: CasePageData, block: MoveBlock): BlockedText {
   if (block === 'meeting_in_future') {
     return { line: m.case_error_meeting_in_future() }
+  }
+  // A TEA deviation's own move rules (spec 0021, AC-7): cancel instead, or send back.
+  if (block === 'triage_not_tea') {
+    return { line: m.case_error_triage_not_tea() }
+  }
+  if (block === 'verification_failed') {
+    return { line: m.case_error_verification_failed() }
   }
   const n = page.decisions?.filter((d) => d.open).length ?? 0
   return {
@@ -147,7 +155,9 @@ export function MoveButton({
           answer.error === 'stale' ||
           answer.error === 'section_required' ||
           answer.error === 'decisions_open' ||
-          answer.error === 'meeting_in_future'
+          answer.error === 'meeting_in_future' ||
+          answer.error === 'triage_not_tea' ||
+          answer.error === 'verification_failed'
         ) {
           await router.invalidate()
         }

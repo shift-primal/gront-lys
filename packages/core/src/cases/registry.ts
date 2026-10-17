@@ -191,8 +191,34 @@ export function validateCaseType(
         ...((sectionSteps ?? []).length === 0
           ? [`sectionSteps for ${section} names no step`]
           : []),
+        // A frozen step is written at only by a section that says so (spec 0021, AC-9).
+        ...((sectionSteps ?? []) as readonly string[])
+          .filter((step) => frozenStage(def.steps[step]?.stage))
+          .filter(() => def.sections[section]?.writableWhenFrozen !== true)
+          .map(
+            (step) =>
+              `sectionSteps for ${section} names ${step}, but it is not writableWhenFrozen`,
+          ),
       ],
     ),
+    ...Object.entries(def.sections)
+      .filter(([, section]) => section.writableWhenFrozen === true)
+      .filter(
+        ([key]) =>
+          !(stepsOf(def.sectionSteps, key) ?? []).some((step) =>
+            frozenStage(def.steps[step]?.stage),
+          ),
+      )
+      .map(
+        ([key]) =>
+          `section ${key} is writableWhenFrozen, but its sectionSteps name no closed or cancelled step`,
+      ),
+    def.sectionRequiredSinceEntry === true &&
+      def.sectionRequired.length === 0 &&
+      'sectionRequiredSinceEntry is set, but no move needs a section',
+    def.categoryCheck !== undefined &&
+      def.categories.length === 0 &&
+      'categoryCheck is set, but there are no categories',
     ...(def.spawns ?? []).flatMap((key): string[] => [
       ...(key === def.key ? [`spawns names the type itself`] : []),
       ...(key !== def.key && !others.some((o) => o.key === key)
@@ -204,6 +230,19 @@ export function validateCaseType(
   return problems.length === 0
     ? { ok: true, value: def }
     : { ok: false, error: problems }
+}
+
+function frozenStage(stage: CaseStage | undefined): boolean {
+  return stage === 'closed' || stage === 'cancelled'
+}
+
+function stepsOf(
+  sectionSteps: CaseTypeDefinition['sectionSteps'],
+  key: string,
+): readonly string[] | undefined {
+  const steps: Readonly<Record<string, readonly string[] | undefined>> =
+    sectionSteps ?? {}
+  return Object.hasOwn(steps, key) ? steps[key] : undefined
 }
 
 // A broken declaration is a bug, so it stops the process at boot.

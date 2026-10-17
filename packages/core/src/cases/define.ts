@@ -39,8 +39,13 @@ export type SectionDefinition = {
   readonly readers: readonly CaseAudience[]
   // Always covered by `readers`, so nobody writes what they cannot read.
   readonly writers: readonly CaseAudience[]
-  // Entries sections only: a leader may share single entries with the `affected` people.
-  readonly shareTo?: 'affected'
+  // Entries sections only: a leader who may write the section shares single entries with the
+  // people in this role, the `affected` teacher of a deviation or the `reporter` of a TEA
+  // deviation's final report (spec 0021, AC-9).
+  readonly shareTo?: 'affected' | 'reporter'
+  // Written on a closed or cancelled case too, at the frozen steps its `sectionSteps` lists (spec
+  // 0021, AC-9: a TEA deviation's final report after it closed).
+  readonly writableWhenFrozen?: boolean
 }
 
 // The saved content of a case's document sections by key, as `derivedDue` and `deriveSection`
@@ -60,7 +65,8 @@ export type CaseTypeDefinition<
   readonly initialStep: NoInfer<Step>
   // Where reopen lands: a step in `in_progress`, or a pure function of the case and today in
   // Europe/Oslo (spec 0020, AC-7: a meeting reopens to `planned` while its date is still ahead,
-  // else to `held`).
+  // else to `held`; spec 0021, AC-7: a TEA deviation by the step it was cancelled at, from the
+  // case's `trail`).
   readonly reopenStep:
     | NoInfer<Step>
     | ((state: CaseState, today: string) => NoInfer<Step>)
@@ -85,6 +91,18 @@ export type CaseTypeDefinition<
     readonly to: NoInfer<Step>
     readonly section: NoInfer<Section>
   }[]
+  // A rule's section that is written at the step being left must have a save made since the case
+  // last entered that step (the latest `step_changed` or `reopened` into it, from the case's
+  // `trail`), so an old save does not carry a move after a send back or a reopen (spec 0021,
+  // AC-7). A rule's section written at another step counts when saved at any time.
+  readonly sectionRequiredSinceEntry?: boolean
+  // A type's own rule for a category change (spec 0021, AC-6), run by `changeFields` with the
+  // saved document sections: a TEA deviation refuses `not_registered` while its report holds a
+  // TSK date.
+  readonly categoryCheck?: (input: {
+    readonly category: string | undefined
+    readonly sections: SectionContents
+  }) => CaseError | undefined
   // The category keys a case of this type may carry (spec 0018, AC-1), possibly none. They
   // generate the `case_file_type_category` CHECK and the UI's words.
   readonly categories: readonly string[]
@@ -127,8 +145,10 @@ export type CaseTypeDefinition<
   // creator), or the creator (spec 0019, AC-2; spec 0020, AC-2: follow ups and meetings).
   readonly defaultOwner: DefaultOwner
   // Per step, the audiences who may move a case out of it (spec 0019, AC-6). At a step listed
-  // here this list replaces the leader-or-owner rule for `changeStep`; cancel and reopen stay
-  // leaders only. A step left out keeps the rule.
+  // here this list replaces the leader-or-owner rule for `changeStep`; cancel there, and reopen of
+  // a case closed or cancelled from there, stay leaders only and also need one of these audiences
+  // (spec 0021, AC-7: only the faglig leder cancels at `verifying`). A step left out keeps the
+  // rule.
   readonly stepMovers?: {
     readonly [K in NoInfer<Step>]?: readonly CaseAudience[]
   }

@@ -1,5 +1,6 @@
 import { can, timelineActor } from '@gront-lys/core/access'
 import {
+  addTeaEntry,
   caseReference,
   teaDeviation,
   teaDeviationCreate,
@@ -13,13 +14,16 @@ import {
   activeTeachingMembers,
   type ClassOption,
   createCaseRecord,
+  findCaseEvent,
   licenceClasses,
   type MemberOption,
   memberStatus,
+  updateCase,
 } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import type { z } from 'zod'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
+import { staleOf } from '#/features/cases/actions'
 import { categoryLabel, numericDayText } from '#/features/cases/labels'
 
 // The bodies of the TEA deviation server functions (spec 0021), each run by `schoolHandler`
@@ -139,4 +143,60 @@ export async function teaReportOptionsAction({
       : {}),
   }
   return { ok: true as const, value }
+}
+
+export type TeaEntryData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  // Made by the form when it opens, so a repeated submit adds one entry.
+  readonly id: string
+  readonly key: string
+  readonly content: Record<string, unknown>
+  // Share with the reporter at once; needs the share right too (`canChange`).
+  readonly share?: boolean
+  // The entry this one corrects: entries are never edited (spec 0003).
+  readonly correctsEventId?: string
+}
+
+// "Sluttrapport" (AC-9): one entry through core's `addTeaEntry`, inside `updateCase`, so `can`
+// checks the section's writers (the faglig leder) before anything is read, and core the step
+// (`verifying`, or the closed case). The corrected entry is read only after `can` passed.
+export async function addTeaEntryAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<TeaEntryData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    replay: { id: data.id, kind: 'entry_added' },
+    action: { key: 'addEntry', section: data.key },
+    act: async (state) =>
+      addTeaEntry(
+        state,
+        {
+          id: data.id,
+          key: data.key,
+          content: data.content,
+          share: data.share,
+          correctsEventId: data.correctsEventId,
+          corrected: data.correctsEventId
+            ? await findCaseEvent(tx, {
+                caseId: data.caseId,
+                eventId: data.correctsEventId,
+              })
+            : undefined,
+        },
+        ctx,
+      ),
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { id: data.id } }
 }

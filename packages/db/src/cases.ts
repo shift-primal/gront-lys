@@ -23,11 +23,15 @@ import {
   type CaseRow,
   type CaseSection,
   type CaseState,
+  type CaseTrail,
   caseEventBodySchema,
+  caseTrail,
   caseTypeOf,
   defaultOwnerOf,
   isEmptyChange,
   type Redaction,
+  readsTrail,
+  trailEventKinds,
 } from '@gront-lys/core/cases'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
@@ -189,12 +193,51 @@ export async function loadCase(
     .from(casePerson)
     .where(eq(casePerson.caseId, input.caseId))
     .orderBy(casePerson.createdAt, casePerson.id)
+  const current = toCaseRow(row)
+  const trail = readsTrail(caseTypeOf(current.type))
+    ? await loadTrail(tx, current)
+    : undefined
   return ok({
-    case: toCaseRow(row),
+    case: current,
     area,
     sections: sections.map(toSection),
     people,
+    ...(trail ? { trail } : {}),
   })
+}
+
+// Where a case has been (spec 0021, AC-7), for a type whose rules read it: its section saves and
+// moves in timeline order, reading only each event's kind, section and steps (never a section's
+// content), folded by core's `caseTrail`. The order is the timeline's own `(created_at, id)`, which
+// the case row lock keeps in insert order; no clock value is compared.
+async function loadTrail(
+  tx: Tx,
+  current: Pick<CaseRow, 'id' | 'step'>,
+): Promise<CaseTrail> {
+  const rows = await tx
+    .select({
+      kind: caseEvent.kind,
+      sectionKey: caseEvent.sectionKey,
+      from: sql<string | null>`${caseEvent.body} ->> 'from'`,
+      to: sql<string | null>`${caseEvent.body} ->> 'to'`,
+    })
+    .from(caseEvent)
+    .where(
+      and(
+        eq(caseEvent.caseId, current.id),
+        inArray(caseEvent.kind, [...trailEventKinds]),
+      ),
+    )
+    .orderBy(caseEvent.createdAt, caseEvent.id)
+  return caseTrail(
+    rows.map((r) => ({
+      kind: r.kind,
+      sectionKey: r.sectionKey ?? undefined,
+      from: r.from ?? undefined,
+      to: r.to ?? undefined,
+    })),
+    current.step,
+  )
 }
 
 export type AccessFacts = {

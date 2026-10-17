@@ -569,22 +569,41 @@ export const demoFollowUps: readonly DemoFollowUp[] = [
   },
 ]
 
-// A TEA deviation a teacher reported (spec 0021), so "Meld TEA-avvik", the case page and the
-// leader's inbox show one with its four day chip. The title is built as the app builds it, from
-// the error type, the class and the training date, never the elevnummer.
+// TEA deviations a teacher reported (spec 0021), one at each step, so "Meld TEA-avvik", the case
+// page, its step sections and the leader's inbox show them with their four day chips. The faglig
+// leder works each one up to its `step`, saving every step's section on the way (AC-7). The title
+// is built as the app builds it, from the error type, the class and the training date, never the
+// elevnummer.
 export type DemoTeaDeviation = {
   readonly key: string
   readonly school: string
   readonly reporter: string
   // The words of the error type, for the title.
   readonly errorWords: string
-  readonly category: 'not_registered'
+  readonly category:
+    | 'not_registered'
+    | 'wrong_date'
+    | 'wrong_student'
+    | 'wrong_course'
+    | 'duplicate'
   readonly classCode: string
   // The training was this many days before the seed runs.
   readonly trainingDaysAgo: number
+  // It was reported in TSK this many days before the seed runs (a content error); none when the
+  // training was never reported.
+  readonly tskReportedDaysAgo?: number
   readonly studentReference: string
-  readonly foundWhere: 'reporting'
+  readonly foundWhere: 'reporting' | 'tea_check'
   readonly text: string
+  readonly step:
+    | 'reported'
+    | 'investigating'
+    | 'correcting'
+    | 'notifying'
+    | 'verifying'
+    | 'closed'
+  // A closed case's final report entry, shared with the reporter.
+  readonly finalReport?: string
 }
 
 export const demoTeaDeviations: readonly DemoTeaDeviation[] = [
@@ -599,6 +618,78 @@ export const demoTeaDeviations: readonly DemoTeaDeviation[] = [
     studentReference: '40213',
     foundWhere: 'reporting',
     text: 'Trinn 2-timen ble ikke meldt inn i TSK etter kjøringen. Oppdaget da jeg skulle melde inn neste time.',
+    step: 'reported',
+  },
+  {
+    key: 'nord-tea-feil-dato',
+    school: 'trafikkskole-nord',
+    reporter: 'anders@example.no',
+    errorWords: 'Feil dato',
+    category: 'wrong_date',
+    classCode: 'B',
+    trainingDaysAgo: 9,
+    tskReportedDaysAgo: 8,
+    studentReference: '40188',
+    foundWhere: 'tea_check',
+    text: 'Mørkekjøringen står med feil dato i TSK.',
+    step: 'investigating',
+  },
+  {
+    key: 'nord-tea-feil-elev',
+    school: 'trafikkskole-nord',
+    reporter: 'anders@example.no',
+    errorWords: 'Registrert på feil elev',
+    category: 'wrong_student',
+    classCode: 'B',
+    trainingDaysAgo: 6,
+    tskReportedDaysAgo: 5,
+    studentReference: '40231',
+    foundWhere: 'reporting',
+    text: 'Sikkerhetskurs på bane ble registrert på en annen elev med samme etternavn.',
+    step: 'correcting',
+  },
+  {
+    key: 'nord-tea-dobbelt',
+    school: 'trafikkskole-nord',
+    reporter: 'anders@example.no',
+    errorWords: 'Registrert dobbelt',
+    category: 'duplicate',
+    classCode: 'B',
+    trainingDaysAgo: 12,
+    tskReportedDaysAgo: 11,
+    studentReference: '40102',
+    foundWhere: 'tea_check',
+    text: 'Trinn 2-timen står to ganger i TSK.',
+    step: 'notifying',
+  },
+  {
+    key: 'nord-tea-feil-kurs',
+    school: 'trafikkskole-nord',
+    reporter: 'anders@example.no',
+    errorWords: 'Feil kurs eller trinn',
+    category: 'wrong_course',
+    classCode: 'B',
+    trainingDaysAgo: 14,
+    tskReportedDaysAgo: 12,
+    studentReference: '40077',
+    foundWhere: 'tea_check',
+    text: 'Timen er meldt inn som trinn 2, men var trinn 3.',
+    step: 'verifying',
+  },
+  {
+    key: 'nord-tea-lukket',
+    school: 'trafikkskole-nord',
+    reporter: 'anders@example.no',
+    errorWords: 'Ikke meldt inn',
+    category: 'not_registered',
+    classCode: 'B',
+    trainingDaysAgo: 20,
+    studentReference: '40050',
+    foundWhere: 'reporting',
+    text: 'Glattkjøringen ble ikke meldt inn.',
+    step: 'closed',
+    finalReport:
+      'Opplæringen er meldt inn i TSK og kontrollert i TEA. Rutinen for innmelding samme dag er gått gjennom med lærerne.',
   },
 ]
 

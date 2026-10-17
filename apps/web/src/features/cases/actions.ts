@@ -43,6 +43,7 @@ import {
   type MeetingMinutes,
   type MeetingPlan,
   type MinutesReceipt,
+  type MoveNeeds,
   type MoveTarget,
   meetingAgendaSchema,
   meetingLeaderNoteSchema,
@@ -64,10 +65,19 @@ import {
   saveMeetingDocument,
   saveTeaDocument,
   sectionPhase,
+  stepMoveNeeds,
+  type TeaCorrection,
+  type TeaInvestigation,
+  type TeaNotification,
   type TeaReport,
   type TeaTriage,
-  teaReportSchema,
+  type TeaVerification,
+  teaCorrectionStoredSchema,
+  teaInvestigationSchema,
+  teaNotificationSchema,
+  teaReportStoredSchema,
   teaTriageSchema,
+  teaVerificationSchema,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import { err } from '@gront-lys/core/result'
@@ -205,6 +215,8 @@ export type EntriesData = {
   // A meeting's "Vedtak" (spec 0020, AC-8): a leader of the meeting may correct a redacted
   // decision with a new entry, which settles it; nobody else, and no other section.
   readonly correctsRedacted: boolean
+  // Who a share reaches: the affected teacher, or a TEA deviation's reporter (spec 0021, AC-9).
+  readonly shareTo?: 'affected' | 'reporter'
 }
 
 // A document section the viewer reads (spec 0018, AC-8 to AC-10): its saved content and version,
@@ -240,7 +252,13 @@ export type CaseMove = {
 }
 
 // The refusals of a type's `stepCheck` the move dialog words (spec 0020, AC-7, AC-10).
-export const moveBlocks = ['decisions_open', 'meeting_in_future'] as const
+export const moveBlocks = [
+  'decisions_open',
+  'meeting_in_future',
+  // A TEA deviation's (spec 0021, AC-7).
+  'triage_not_tea',
+  'verification_failed',
+] as const
 export type MoveBlock = (typeof moveBlocks)[number]
 
 // One meeting decision by its chain (spec 0020, AC-8): the chain's current entry, whether it still
@@ -308,6 +326,12 @@ export type CasePageData = {
   // elevnummer is only ever in `teaReport`.
   readonly teaReport?: DocumentData<TeaReport>
   readonly teaTriage?: DocumentData<TeaTriage>
+  // Its "Undersøkelse", "Retting i TSK", "Varsling" and "Kontroll i TEA" (AC-4), narrowed the same
+  // way; "Sluttrapport" (AC-9) is one of `entrySections`.
+  readonly teaInvestigation?: DocumentData<TeaInvestigation>
+  readonly teaCorrection?: DocumentData<TeaCorrection>
+  readonly teaNotification?: DocumentData<TeaNotification>
+  readonly teaVerification?: DocumentData<TeaVerification>
   // "Etterregistrering" in place of the red chip (AC-5), only for a reader of the report.
   readonly teaBackfill?: boolean
   // Who an agenda item may name as bringing it: the meeting's owner and people; only when the
@@ -463,20 +487,25 @@ function entryOf(event: ViewEvent, shared: boolean | undefined): EntryData {
 const uuid = z.uuid()
 
 // Only a leader or the owner moves a case, and they read every section a deviation requires, so
-// the sections they read are the sections saved. A type with a `stepCheck` (a meeting) also says
-// what that check refuses now, from the facts the page loaded.
+// the sections they read are the sections saved; a type whose moves read more (a TEA deviation's
+// saves since the step was entered, spec 0021 AC-7) passes `needsOf` from the full state. A type
+// with a `stepCheck` (a meeting) also says what that check refuses now, from the facts the page
+// loaded.
 function movesOf(
   def: CaseTypeDefinition,
   from: string,
   to: string,
   view: { readonly sections: readonly { readonly key: string }[] },
   check?: (to: string) => CaseError | undefined,
+  needsOf?: (to: string) => MoveNeeds,
 ): CaseMove {
-  const needs = moveNeeds(
-    def,
-    { from, to },
-    view.sections.map((s) => s.key),
-  )
+  const needs =
+    needsOf?.(to) ??
+    moveNeeds(
+      def,
+      { from, to },
+      view.sections.map((s) => s.key),
+    )
   const stage = def.steps[to]?.stage
   // `offeredActions` only offers steps of the type.
   if (!stage) throw new Error(`Unknown step ${to} in ${def.key}`)
@@ -608,10 +637,20 @@ export async function caseByReferenceAction({
       const readsAll = view.readsSections.includes(key)
       if (!readsAll && !view.sharedSections.includes(key)) return []
       const canShare = offers(key, 'shareEntry')
+      const entries = view.entries.filter((e) => e.sectionKey === key)
+      // A section written only from a later step (a TEA deviation's final report, spec 0021 AC-4)
+      // is not sent before it, unless a reopen left entries in it, which stay readable.
+      if (
+        sectionPhase(def, key, current.step) === 'later' &&
+        entries.length === 0
+      ) {
+        return []
+      }
       return [
         {
           key,
           readsAll,
+          ...(s.shareTo ? { shareTo: s.shareTo } : {}),
           canAdd: offers(key, 'addEntry'),
           canShare,
           correctsRedacted:
@@ -619,11 +658,9 @@ export async function caseByReferenceAction({
             key === 'decisions' &&
             offers(key, 'addEntry') &&
             isCaseLeader(actor, view.target),
-          entries: view.entries
-            .filter((e) => e.sectionKey === key)
-            .map((e) =>
-              entryOf(e, canShare ? view.sharedEntryIds.has(e.id) : undefined),
-            ),
+          entries: entries.map((e) =>
+            entryOf(e, canShare ? view.sharedEntryIds.has(e.id) : undefined),
+          ),
         },
       ]
     },
@@ -687,15 +724,31 @@ export async function caseByReferenceAction({
   }
   const isTea = current.type === 'tea_deviation'
   const teaReport = isTea
-    ? stepDocumentOf('report', teaReportSchema)
+    ? stepDocumentOf('report', teaReportStoredSchema)
     : undefined
   const teaTriage = isTea
     ? stepDocumentOf('triage', teaTriageSchema)
     : undefined
+  const teaInvestigation = isTea
+    ? stepDocumentOf('investigation', teaInvestigationSchema)
+    : undefined
+  const teaCorrection = isTea
+    ? stepDocumentOf('correction', teaCorrectionStoredSchema)
+    : undefined
+  const teaNotification = isTea
+    ? stepDocumentOf('notification', teaNotificationSchema)
+    : undefined
+  const teaVerification = isTea
+    ? stepDocumentOf('verification', teaVerificationSchema)
+    : undefined
   const teaTeacherId = teaReport?.content?.teacherMemberId
   // The facts a meeting's `stepCheck` reads, for the moves' `blocked` and the decisions (AC-8,
   // AC-10). The entries go only to core; the page gets ids and states.
-  const fullState = def.stepCheck ? await loadCase(tx, { caseId }) : undefined
+  // A TEA deviation's moves also read its trail (spec 0021, AC-7), which the full state carries.
+  const fullState =
+    def.stepCheck || def.sectionRequiredSinceEntry
+      ? await loadCase(tx, { caseId })
+      : undefined
   const facts =
     fullState?.ok === true
       ? await loadStepFacts(tx, fullState.value)
@@ -704,6 +757,10 @@ export async function caseByReferenceAction({
   const check =
     fullState?.ok === true && facts
       ? (to: string) => def.stepCheck?.(fullState.value, to, { ...facts, now })
+      : undefined
+  const needsOf =
+    fullState?.ok === true && def.sectionRequiredSinceEntry
+      ? (to: string) => stepMoveNeeds(def, fullState.value, to)
       : undefined
   const decisions =
     isMeeting && facts && view.readsSections.includes('decisions')
@@ -812,6 +869,10 @@ export async function caseByReferenceAction({
     leaderNote,
     teaReport,
     teaTriage,
+    teaInvestigation,
+    teaCorrection,
+    teaNotification,
+    teaVerification,
     teaBackfill: teaReport
       ? teaReport.content?.registrationType === 'backfill'
       : undefined,
@@ -834,7 +895,7 @@ export async function caseByReferenceAction({
     offered: {
       case: offered.case,
       moves: offered.steps.map((to) =>
-        movesOf(def, current.step, to, view, check),
+        movesOf(def, current.step, to, view, check, needsOf),
       ),
       description: editsDescription,
       sendToControl: sendsToControl,

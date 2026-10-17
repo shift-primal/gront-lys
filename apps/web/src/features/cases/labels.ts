@@ -7,7 +7,10 @@ import type {
   Severity,
   TeaCause,
   TeaFoundWhere,
+  TeaNotificationDecision,
   TeaRegistrationType,
+  TeaTiming,
+  TeaVerificationResult,
 } from '@gront-lys/core/cases'
 import { osloWhen } from '@gront-lys/core/oslo'
 import { m } from '@gront-lys/i18n/messages'
@@ -78,6 +81,8 @@ export const sectionLabels: Readonly<Record<string, () => string>> = {
     m.case_section_tea_deviation_notification(),
   'tea_deviation.verification': () =>
     m.case_section_tea_deviation_verification(),
+  'tea_deviation.final_report': () =>
+    m.case_section_tea_deviation_final_report(),
 }
 
 // Who a party is, and who gave a statement (spec 0018, AC-7, AC-8).
@@ -129,6 +134,8 @@ export const entryAddedLabels: Readonly<Record<string, () => string>> = {
   'deviation.statements': () => m.case_event_entry_added_statements(),
   'follow_up.progress': () => m.case_event_entry_added_progress(),
   'meeting.decisions': () => m.case_event_entry_added_decisions(),
+  'tea_deviation.final_report': () =>
+    m.case_event_entry_added_tea_final_report(),
 }
 
 // The words of a timeline line for a saved document section. The description keeps its words
@@ -221,6 +228,36 @@ export const teaCauseLabels: Readonly<Record<TeaCause, () => string>> = {
   unknown: () => m.tea_cause_unknown(),
 }
 
+// The late flags core stores (spec 0021, AC-6), and the notification and check choices (AC-4).
+export const teaTimingLabels: Readonly<Record<TeaTiming, () => string>> = {
+  on_time: () => m.tea_timing_on_time(),
+  late: () => m.tea_timing_late(),
+  unknown: () => m.tea_timing_unknown(),
+}
+
+export const teaNotificationLabels: Readonly<
+  Record<
+    TeaNotificationDecision,
+    { readonly label: () => string; readonly description: () => string }
+  >
+> = {
+  notified: {
+    label: () => m.tea_notification_notified(),
+    description: () => m.tea_notification_notified_description(),
+  },
+  not_reportable: {
+    label: () => m.tea_notification_not_reportable(),
+    description: () => m.tea_notification_not_reportable_description(),
+  },
+}
+
+export const teaVerificationLabels: Readonly<
+  Record<TeaVerificationResult, () => string>
+> = {
+  correct: () => m.tea_verification_correct(),
+  still_wrong: () => m.tea_verification_still_wrong(),
+}
+
 // How a deviation was found (spec 0018, AC-3).
 export const foundByLabels: Readonly<Record<DeviationFoundBy, () => string>> = {
   own_observation: () => m.deviation_found_by_own_observation(),
@@ -252,6 +289,27 @@ export const sectionRequiredLabels: Readonly<
   'meeting.minutes': {
     line: () => m.case_move_needs_meeting_minutes(),
     link: () => m.case_move_needs_meeting_minutes_link(),
+  },
+  // Saved in this step (spec 0021, AC-7): after a send back or a reopen an old save does not count.
+  'tea_deviation.triage': {
+    line: () => m.case_move_needs_tea_triage(),
+    link: () => m.case_move_needs_tea_triage_link(),
+  },
+  'tea_deviation.investigation': {
+    line: () => m.case_move_needs_tea_investigation(),
+    link: () => m.case_move_needs_tea_investigation_link(),
+  },
+  'tea_deviation.correction': {
+    line: () => m.case_move_needs_tea_correction(),
+    link: () => m.case_move_needs_tea_correction_link(),
+  },
+  'tea_deviation.notification': {
+    line: () => m.case_move_needs_tea_notification(),
+    link: () => m.case_move_needs_tea_notification_link(),
+  },
+  'tea_deviation.verification': {
+    line: () => m.case_move_needs_tea_verification(),
+    link: () => m.case_move_needs_tea_verification_link(),
   },
 }
 

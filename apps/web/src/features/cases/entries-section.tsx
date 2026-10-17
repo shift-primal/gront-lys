@@ -22,6 +22,7 @@ import { useForm } from '@tanstack/react-form'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { z } from 'zod'
+import { addTeaEntry } from '#/features/tea/server'
 import type {
   CasePageData,
   DecisionData,
@@ -54,7 +55,28 @@ const entryWords: Readonly<
     add: () => m.case_entry_add_decisions(),
     field: () => m.case_field_entry_decisions(),
   },
+  // A TEA deviation's "Sluttrapport" (spec 0021, AC-9).
+  final_report: {
+    add: () => m.tea_entry_add_final_report(),
+    field: () => m.tea_field_final_report(),
+  },
 }
+
+// Who a share reaches: the affected teacher, or a TEA deviation's reporter (spec 0021, AC-9).
+const shareWords = {
+  affected: {
+    field: () => m.case_field_share(),
+    shared: () => m.case_entry_shared(),
+    share: () => m.case_entry_share(),
+    done: () => m.case_entry_shared_done(),
+  },
+  reporter: {
+    field: () => m.tea_field_share_reporter(),
+    shared: () => m.tea_entry_shared_reporter(),
+    share: () => m.tea_entry_share_reporter(),
+    done: () => m.tea_entry_shared_reporter_done(),
+  },
+} as const
 
 type EntryValues = {
   text: string
@@ -162,6 +184,9 @@ export function EntriesSection({
   const statements = section.key === 'statements'
   const decisions = section.key === 'decisions'
   const words = entryWords[section.key]
+  const shares = shareWords[section.shareTo ?? 'affected']
+  // A TEA deviation's entries go through its own server function (spec 0021, AC-9).
+  const add = page.type === 'tea_deviation' ? addTeaEntry : addDeviationEntry
   // The decision whose current entry this is; none for an older entry of its chain.
   const decisionOf = (id: string): DecisionData | undefined =>
     decisions ? page.decisions?.find((d) => d.eventId === id) : undefined
@@ -185,7 +210,7 @@ export function EntriesSection({
       entryId.current ??= crypto.randomUUID()
       const text = value.text.trim()
       try {
-        const answer = await addDeviationEntry({
+        const answer = await add({
           data: {
             slug: schoolSlug,
             caseId: page.caseId,
@@ -234,9 +259,7 @@ export function EntriesSection({
         return
       }
       toast({
-        title: shared
-          ? m.case_entry_shared_done()
-          : m.case_entry_unshared_done(),
+        title: shared ? shares.done() : m.case_entry_unshared_done(),
       })
       await router.invalidate()
     } catch {
@@ -262,6 +285,9 @@ export function EntriesSection({
       {section.readsAll ? null : (
         <p className="text-text-muted">{m.case_entries_shared_lead()}</p>
       )}
+      {section.key === 'final_report' && section.canAdd ? (
+        <p className="text-sm text-text-muted">{m.tea_final_report_lead()}</p>
+      ) : null}
       {section.entries.length === 0 ? (
         <p>{empty}</p>
       ) : (
@@ -298,7 +324,7 @@ export function EntriesSection({
                 ) : null}
                 {entry.shared ? (
                   <div>
-                    <Badge tone="info">{m.case_entry_shared()}</Badge>
+                    <Badge tone="info">{shares.shared()}</Badge>
                   </div>
                 ) : null}
                 <DecisionStatus
@@ -315,9 +341,7 @@ export function EntriesSection({
                         disabled={busyShare === entry.id}
                         onClick={() => void share(entry, !entry.shared)}
                       >
-                        {entry.shared
-                          ? m.case_entry_unshare()
-                          : m.case_entry_share()}
+                        {entry.shared ? m.case_entry_unshare() : shares.share()}
                       </Button>
                     ) : null}
                     {section.canAdd ? (
@@ -428,7 +452,7 @@ export function EntriesSection({
           {section.canShare ? (
             <form.Field name="share">
               {(field) => (
-                <Field label={m.case_field_share()} layout="inline">
+                <Field label={shares.field()} layout="inline">
                   <Checkbox
                     name={field.name}
                     checked={field.state.value}

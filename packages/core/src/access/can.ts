@@ -178,6 +178,11 @@ function canCase(
   const leader = isCaseLeader(actor, target)
   const owner = target.ownerMemberId === actor.memberId
   const def = caseTypeOf(target.type, types)
+  // Whether the actor is among a step's `stepMovers`, or the step lists none.
+  const movesAt = (step: string): boolean => {
+    const movers = def.stepMovers?.[step]
+    return movers === undefined || inAudience(actor, target, movers)
+  }
 
   switch (action.key) {
     // At a step the type lists in `stepMovers`, those audiences replace leader or owner (spec
@@ -202,8 +207,15 @@ function canCase(
         (action.role === undefined || !stepRoles(def).includes(action.role)) &&
         (leader || owner)
       )
+    // Leaders cancel and reopen (spec 0003). At a step the type lists in `stepMovers`, cancelling
+    // there and reopening a case closed or cancelled from there also need one of its audiences
+    // (spec 0021, AC-7): only the faglig leder cancels or reopens a TEA deviation at `verifying`.
     case 'cancel':
+      return leader && movesAt(target.step)
     case 'reopen':
+      return (
+        leader && (target.leftStep === undefined || movesAt(target.leftStep))
+      )
     case 'changeSeverity':
     case 'changeOwner':
     // The type of a deviation is the leader's call, like its severity (spec 0018, AC-1).
@@ -251,8 +263,14 @@ function canCase(
       const section = sections[action.section]
       return section ? inAudience(actor, target, section.writers) : true
     }
-    case 'shareEntry':
-      return leader
+    // A leader who may also write the section (spec 0021, AC-9: only the faglig leder shares a
+    // TEA deviation's final report).
+    case 'shareEntry': {
+      const section = Object.hasOwn(def.sections, action.section)
+        ? def.sections[action.section]
+        : undefined
+      return leader && (!section || inAudience(actor, target, section.writers))
+    }
     // Only a current participant confirms, for their own reading (spec 0020, AC-11, AC-15);
     // nobody confirms for someone else, a leader or the organiser included.
     case 'confirmMinutes':
