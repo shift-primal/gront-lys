@@ -1,4 +1,4 @@
-import { timelineActor } from '@gront-lys/core/access'
+import { can, timelineActor } from '@gront-lys/core/access'
 import {
   type CaseListFilters,
   type CaseListInvolving,
@@ -67,11 +67,20 @@ export async function createFollowUpAction({
 }
 
 // What the form offers: every active member as "Ansvarlig", the creator first chosen, and today
-// in Europe/Oslo as the earliest deadline.
+// in Europe/Oslo as the earliest deadline. Only for a member who may create a follow up (AC-2):
+// `case.create` admits every role, and the roster is no one else's business.
 export async function followUpOptionsAction({
   tx,
   actor,
 }: SchoolHandlerContext<{ readonly slug: string }>) {
+  const allowed = can(actor, {
+    kind: 'create',
+    type: 'follow_up',
+    audience: followUp.defaultAudience,
+    area: undefined,
+    ownerIsDefault: true,
+  })
+  if (!allowed.ok) return { ok: false as const, error: allowed.error }
   const members: readonly MemberOption[] = await activeMembers(tx)
   return {
     ok: true as const,

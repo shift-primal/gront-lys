@@ -126,12 +126,14 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
 
   it('gives a Nord teacher a follow up from the faglig leder, due ahead (spec 0019)', async () => {
     const { rows } = await dbs.owner.query(
-      `select c.number, c.step, c.due_on > current_date as ahead, u.email as owner
+      // Today in Europe/Oslo from this process, never the database clock.
+      `select c.number, c.step, c.due_on > $1::date as ahead, u.email as owner
        from case_file c
        join school s on s.id = c.school_id
        join member m on m.id = c.owner_member_id
        join "user" u on u.id = m.user_id
        where s.slug = 'trafikkskole-nord' and c.type = 'follow_up'`,
+      [osloDay(new Date())],
     )
     expect(rows).toEqual([
       { number: 1, step: 'open', ahead: true, owner: 'anders@example.no' },
