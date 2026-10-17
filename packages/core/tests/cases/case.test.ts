@@ -12,11 +12,13 @@ import {
   changeStep,
   createCase,
   isEmptyChange,
+  moveNeeds,
   redact,
   removePerson,
   reopen,
   saveSection,
 } from '../../src/cases/case.ts'
+import { deviation } from '../../src/cases/types/deviation.ts'
 
 const now = new Date('2026-09-30T10:00:00Z')
 const leader = '0199a1b2-0000-7000-8000-00000000000a'
@@ -104,7 +106,11 @@ describe('changeStep (AC-4)', () => {
       error: 'invalid_transition',
     })
     expect(
-      changeStep(state(), { to: 'closed', expectedVersion: 3 }, ctx),
+      changeStep(
+        state(),
+        { to: 'closed', expectedVersion: 3, reason: 'Meldt to ganger' },
+        ctx,
+      ),
     ).toMatchObject({
       ok: true,
       value: {
@@ -112,9 +118,134 @@ describe('changeStep (AC-4)', () => {
           expectedVersion: 3,
           values: { stage: 'closed', closedAt: now },
         },
-        events: [{ kind: 'closed', body: { from: 'reported', to: 'closed' } }],
+        events: [
+          {
+            kind: 'closed',
+            reason: 'Meldt to ganger',
+            body: { from: 'reported', to: 'closed' },
+          },
+        ],
       },
     })
+  })
+})
+
+describe('changeStep, closing a deviation (spec 0018, AC-11)', () => {
+  const handling = state({ stage: 'in_progress', step: 'handling' })
+  const conclusion = {
+    key: 'conclusion',
+    content: { text: 'Bekreftet etter samtale.', outcome: 'confirmed' },
+    version: 1,
+  }
+
+  it('needs a saved conclusion to close from handling, and writes nothing without one', () => {
+    expect(
+      changeStep(handling, { to: 'closed', expectedVersion: 3 }, ctx),
+    ).toEqual({ ok: false, error: 'section_required' })
+    // Another section saved is not the conclusion.
+    expect(
+      changeStep(
+        {
+          ...handling,
+          sections: [{ ...conclusion, key: 'assessment' }],
+        },
+        { to: 'closed', expectedVersion: 3 },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'section_required' })
+    expect(
+      changeStep(
+        { ...handling, sections: [conclusion] },
+        { to: 'closed', expectedVersion: 3 },
+        ctx,
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: { events: [{ kind: 'closed', reason: undefined }] },
+    })
+  })
+
+  it('counts a redacted snapshot as saved, since its row is still there', () => {
+    expect(
+      changeStep(
+        { ...handling, sections: [{ ...conclusion, content: {} }] },
+        { to: 'closed', expectedVersion: 3 },
+        ctx,
+      ),
+    ).toMatchObject({ ok: true })
+  })
+
+  it('needs a reason, not a conclusion, to close straight from reported', () => {
+    expect(
+      changeStep(state(), { to: 'closed', expectedVersion: 3 }, ctx),
+    ).toEqual({ ok: false, error: 'reason_required' })
+    expect(
+      changeStep(
+        state(),
+        { to: 'closed', expectedVersion: 3, reason: '   ' },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'reason_required' })
+  })
+
+  it('asks for nothing more to start handling', () => {
+    expect(
+      changeStep(state(), { to: 'handling', expectedVersion: 3 }, ctx),
+    ).toMatchObject({ ok: true })
+  })
+
+  it('checks the move first, then the section, then the reason', () => {
+    expect(
+      changeStep(handling, { to: 'reported', expectedVersion: 3 }, ctx),
+    ).toEqual({ ok: false, error: 'invalid_transition' })
+    // A reason does not stand in for the conclusion.
+    expect(
+      changeStep(
+        handling,
+        { to: 'closed', expectedVersion: 3, reason: 'Ferdig' },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'section_required' })
+  })
+
+  it('closes again after a reopen with the conclusion kept, no new save needed', () => {
+    const reopened = reopen(
+      { ...closed, sections: [conclusion] },
+      { expectedVersion: 3, reason: 'Ny opplysning' },
+      ctx,
+    )
+    expect(reopened).toMatchObject({
+      ok: true,
+      value: { patch: { values: { step: 'handling' } } },
+    })
+    expect(reopened.ok && reopened.value.section).toBeUndefined()
+    expect(
+      changeStep(
+        { ...handling, sections: [conclusion] },
+        { to: 'closed', expectedVersion: 4 },
+        ctx,
+      ),
+    ).toMatchObject({ ok: true })
+  })
+})
+
+describe('moveNeeds (spec 0018, AC-11)', () => {
+  it('names the missing section and whether the move needs a reason', () => {
+    expect(
+      moveNeeds(deviation, { from: 'handling', to: 'closed' }, []),
+    ).toEqual({ missingSection: 'conclusion', reason: false })
+    expect(
+      moveNeeds(deviation, { from: 'handling', to: 'closed' }, [
+        'description',
+        'conclusion',
+      ]),
+    ).toEqual({ missingSection: undefined, reason: false })
+    expect(
+      moveNeeds(deviation, { from: 'reported', to: 'closed' }, []),
+    ).toEqual({ missingSection: undefined, reason: true })
+    expect(
+      moveNeeds(deviation, { from: 'reported', to: 'handling' }, []),
+    ).toEqual({ missingSection: undefined, reason: false })
   })
 })
 

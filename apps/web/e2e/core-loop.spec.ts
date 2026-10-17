@@ -100,10 +100,25 @@ test('a report goes through the inbox to closed, and another school sees nothing
   const planned = page.getByRole('region', { name: /Planlagt/ })
   await expect(planned).toContainText('Under behandling siden')
 
-  // Closing it takes it out of the inbox.
+  // Closing from handling needs the conclusion first (spec 0018, AC-11): the dialog says so and
+  // links to the section in place of the close button.
   await open(page, `${base}/sak/AVV-1`)
   await page.getByRole('button', { name: 'Lukk saken' }).click()
   const close = page.getByRole('dialog', { name: 'Lukk saken' })
+  await expect(close).toContainText('Skriv konklusjonen før du lukker saken.')
+  await expect(close.getByRole('button', { name: 'Lukk saken' })).toHaveCount(0)
+  await close.getByRole('link', { name: 'Gå til konklusjonen' }).click()
+  await expect(close).toBeHidden()
+  await expect(page.locator('#del-conclusion')).toBeFocused()
+  const conclusion = page.getByRole('region', { name: 'Konklusjon' })
+  await conclusion.getByRole('button', { name: 'Rediger' }).click()
+  await conclusion.getByLabel('Konklusjonen din').fill('Bekreftet.')
+  await conclusion.getByLabel('Utfall').selectOption({ label: 'Bekreftet' })
+  await conclusion.getByRole('button', { name: 'Lagre' }).click()
+  await expect(conclusion).toContainText('Bekreftet.')
+
+  // Closing it takes it out of the inbox.
+  await page.getByRole('button', { name: 'Lukk saken' }).click()
   await expect(close).toContainText('flyttes ut av innboksen')
   await close.getByRole('button', { name: 'Lukk saken' }).click()
   await expect(close).toBeHidden()
@@ -175,6 +190,12 @@ test('the inbox never shows a case you just closed', async ({
   await page.waitForURL(`**${base}/sak/AVV-1`)
   await page.getByRole('button', { name: 'Lukk uten behandling' }).click()
   const close = page.getByRole('dialog', { name: 'Lukk uten behandling' })
+  // A close straight from "Meldt" says why (spec 0018, AC-11).
+  await close.getByRole('button', { name: 'Lukk uten behandling' }).click()
+  await expect(close.getByText('Fyll ut dette feltet.')).toBeVisible()
+  await close
+    .getByLabel('Hvorfor lukkes saken uten behandling?')
+    .fill('Meldt to ganger')
   await close.getByRole('button', { name: 'Lukk uten behandling' }).click()
   await expect(close).toBeHidden()
   await expect(page.getByText('Lukket saken')).toBeVisible()

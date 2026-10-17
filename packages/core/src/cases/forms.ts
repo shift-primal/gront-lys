@@ -96,6 +96,15 @@ export const moveCaseForm = z.object({
 
 export const reasonForm = z.object({ reason: caseReasonSchema })
 
+// The move dialog (spec 0018, AC-11): a move the type wants explained, such as a deviation
+// closed straight from "Meldt", requires the reason; any other move takes none. The note stays
+// optional either way.
+export function moveCaseFormFor(needsReason: boolean) {
+  return moveCaseForm.extend({
+    reason: needsReason ? caseReasonSchema : optionalText(1000),
+  })
+}
+
 // "Hva det gjelder" on a deviation (spec 0018, AC-4).
 export const descriptionForm = z.object({
   text: caseText(10000),

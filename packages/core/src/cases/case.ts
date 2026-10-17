@@ -134,6 +134,7 @@ export type CaseError =
   | 'owner_not_active'
   | 'invalid_transition'
   | 'reason_required'
+  | 'section_required'
   | 'case_frozen'
   | 'invalid_content'
   | 'unknown_section'
@@ -260,6 +261,30 @@ function stageOf(def: CaseTypeDefinition, step: string): CaseStage {
   return found.stage
 }
 
+export type MoveNeeds = {
+  // The first `sectionRequired` section of this move with no saved row yet.
+  readonly missingSection: string | undefined
+  // Whether the move is in `reasonRequired`.
+  readonly reason: boolean
+}
+
+// What a step move needs before it may happen (spec 0018, AC-11), given the keys of the sections
+// the case has saved. `changeStep` enforces it; the case page shows it on the move dialog.
+export function moveNeeds(
+  def: CaseTypeDefinition,
+  move: { readonly from: string; readonly to: string },
+  savedSections: readonly string[],
+): MoveNeeds {
+  const applies = (rule: { readonly from: string; readonly to: string }) =>
+    rule.from === move.from && rule.to === move.to
+  return {
+    missingSection: def.sectionRequired.find(
+      (rule) => applies(rule) && !savedSections.includes(rule.section),
+    )?.section,
+    reason: def.reasonRequired.some(applies),
+  }
+}
+
 export function changeStep(
   state: CaseState,
   input: {
@@ -275,11 +300,14 @@ export function changeStep(
   if (!def.steps[current.step]?.next.includes(input.to)) {
     return err('invalid_transition')
   }
-  const reason = reasonOf(input.reason)
-  const needsReason = def.reasonRequired.some(
-    (m) => m.from === current.step && m.to === input.to,
+  const needs = moveNeeds(
+    def,
+    { from: current.step, to: input.to },
+    state.sections.map((s) => s.key),
   )
-  if (needsReason && !reason) return err('reason_required')
+  if (needs.missingSection) return err('section_required')
+  const reason = reasonOf(input.reason)
+  if (needs.reason && !reason) return err('reason_required')
 
   const stage = stageOf(def, input.to)
   const closing = stage === 'closed'

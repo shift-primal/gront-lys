@@ -40,6 +40,12 @@ function state(step: string, stage: CaseState['case']['stage']): CaseState {
   }
 }
 
+const conclusion = {
+  key: 'conclusion',
+  content: { text: 'Bekreftet etter samtale.', outcome: 'confirmed' },
+  version: 1,
+}
+
 describe('deviationReport (spec 0007, AC-1)', () => {
   it('creates the case, the reporter and the description in one change, created first', () => {
     const result = deviationReport(
@@ -134,7 +140,7 @@ describe('moveWithNote (spec 0007, AC-10, AC-11)', () => {
 
   it('closes with a note, since the note is checked on the case as loaded', () => {
     const result = moveWithNote(
-      state('handling', 'in_progress'),
+      { ...state('handling', 'in_progress'), sections: [conclusion] },
       {
         target: { kind: 'step', to: 'closed' },
         expectedVersion: 3,
@@ -145,6 +151,34 @@ describe('moveWithNote (spec 0007, AC-10, AC-11)', () => {
     expect(result.ok && result.value.events.map((e) => e.kind)).toEqual([
       'closed',
       'note_added',
+    ])
+  })
+
+  it('refuses a close with no conclusion or no reason before the note, writing nothing (spec 0018, AC-11)', () => {
+    const note = { id: noteId, text: 'Tatt opp på møtet.' }
+    const close = { kind: 'step', to: 'closed' } as const
+    expect(
+      moveWithNote(
+        state('handling', 'in_progress'),
+        { target: close, expectedVersion: 3, note },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'section_required' })
+    expect(
+      moveWithNote(
+        state('reported', 'new'),
+        { target: close, expectedVersion: 3, note },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'reason_required' })
+    const unhandled = moveWithNote(
+      state('reported', 'new'),
+      { target: close, expectedVersion: 3, reason: ' Meldt to ganger ', note },
+      ctx,
+    )
+    expect(unhandled.ok && unhandled.value.events).toMatchObject([
+      { kind: 'closed', reason: 'Meldt to ganger' },
+      { kind: 'note_added' },
     ])
   })
 

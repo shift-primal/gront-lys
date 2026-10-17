@@ -8,6 +8,7 @@ import {
   changeFields,
   deviationReport,
   moveWithNote,
+  saveSection,
 } from '@gront-lys/core/cases'
 import { addDays, addMonths, osloDay } from '@gront-lys/core/oslo'
 import type { Result } from '@gront-lys/core/result'
@@ -443,6 +444,14 @@ async function writeCase(
         : []
   for (const [i, to] of steps.entries()) {
     const last = i === steps.length - 1
+    const conclusion = demo.conclusion
+    if (to === 'closed' && conclusion) {
+      await asLeader(
+        { key: 'saveSection', section: 'conclusion' },
+        (ctx) => (state) =>
+          saveSection(state, { key: 'conclusion', content: conclusion }, ctx),
+      )
+    }
     await asLeader(
       { key: 'changeStep' },
       (ctx) => (state) =>

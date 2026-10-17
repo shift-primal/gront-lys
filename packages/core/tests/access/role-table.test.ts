@@ -52,6 +52,7 @@ function fixture(
     initialStep: 'planned',
     reopenStep: 'running',
     reasonRequired: [],
+    sectionRequired: [],
     categories: [],
     fields: {
       severity: 'optional',

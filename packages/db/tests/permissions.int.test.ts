@@ -585,7 +585,11 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
     expect(answer(await to('reporter', 'restricted'))).toBe('forbidden')
 
     await act('leader', caseId, { key: 'changeStep' }, (s, c) =>
-      changeStep(s, { to: 'closed', expectedVersion: s.case.version }, c),
+      changeStep(
+        s,
+        { to: 'closed', expectedVersion: s.case.version, reason: 'Dobbel' },
+        c,
+      ),
     )
     const version = (await view('leader', caseId)).case.version
     expect(answer(await to('leader', 'restricted', version))).toBe('ok')

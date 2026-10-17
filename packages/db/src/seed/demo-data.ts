@@ -1,4 +1,8 @@
-import type { DeviationCategory, Severity } from '@gront-lys/core/cases'
+import type {
+  DeviationCategory,
+  DeviationConclusion,
+  Severity,
+} from '@gront-lys/core/cases'
 import type { CompetenceKind, EmploymentStatus } from '@gront-lys/core/people'
 import type {
   MemberRole,
@@ -94,6 +98,8 @@ export type DemoCase = {
   readonly finalStep: 'reported' | 'handling' | 'closed'
   // Written by the faglig leder with the move.
   readonly note?: string
+  // Saved by the faglig leder before the close; a close from handling needs it (spec 0018, AC-11).
+  readonly conclusion?: DeviationConclusion
 }
 
 const year = 365
@@ -492,6 +498,10 @@ export const demoCases: readonly DemoCase[] = [
     severity: 'low',
     finalStep: 'closed',
     note: 'Rutinen for registrering er gjennomgått med kontoret.',
+    conclusion: {
+      text: 'Registreringen kom en dag for sent fordi kontoret ventet på kursbeviset. Kontoret registrerer nå samme dag som kurset er ferdig.',
+      outcome: 'confirmed',
+    },
   },
   {
     key: 'nord-timeplan-tgk',

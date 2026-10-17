@@ -11,6 +11,7 @@ import {
   type CaseFieldsChange,
   type CasePerson,
   type CaseStage,
+  type CaseTypeDefinition,
   caseReference,
   caseTypeKeys,
   caseTypeOf,
@@ -27,6 +28,7 @@ import {
   deviationPartyRoles,
   deviationReport,
   type MoveTarget,
+  moveNeeds,
   moveWithNote,
   parseReference,
   partyMemberIds,
@@ -171,6 +173,17 @@ export type DescriptionData = {
   readonly suggestedAffectedMemberId?: string
 }
 
+// One move "Neste steg" offers, with what it needs first (spec 0018, AC-11), so the move dialog
+// never reads the registry.
+export type CaseMove = {
+  readonly to: string
+  readonly stage: CaseStage
+  // A `sectionRequired` section with nothing saved yet: the dialog points to it instead of moving.
+  readonly missingSection?: string
+  // The move is in `reasonRequired`, so the dialog asks why.
+  readonly needsReason: boolean
+}
+
 export type CasePageData = {
   readonly reference: string
   readonly caseId: string
@@ -208,7 +221,7 @@ export type CasePageData = {
   readonly created?: Pick<TimelineLine, 'at' | 'actor'>
   readonly offered: {
     readonly case: readonly string[]
-    readonly steps: readonly string[]
+    readonly moves: readonly CaseMove[]
     readonly description: boolean
   }
   // Who the case may be given to; only when `changeOwner` is offered.
@@ -293,6 +306,30 @@ function entryOf(event: ViewEvent, shared: boolean | undefined): EntryData {
 }
 
 const uuid = z.uuid()
+
+// Only a leader or the owner moves a case, and they read every section a deviation requires, so
+// the sections they read are the sections saved.
+function movesOf(
+  def: CaseTypeDefinition,
+  from: string,
+  to: string,
+  view: { readonly sections: readonly { readonly key: string }[] },
+): CaseMove {
+  const needs = moveNeeds(
+    def,
+    { from, to },
+    view.sections.map((s) => s.key),
+  )
+  const stage = def.steps[to]?.stage
+  // `offeredActions` only offers steps of the type.
+  if (!stage) throw new Error(`Unknown step ${to} in ${def.key}`)
+  return {
+    to,
+    stage,
+    missingSection: needs.missingSection,
+    needsReason: needs.reason,
+  }
+}
 
 async function namesOf(
   tx: Tx,
@@ -447,7 +484,7 @@ export async function caseByReferenceAction({
     created: created ? { at: created.at, actor: created.actor } : undefined,
     offered: {
       case: offered.case,
-      steps: offered.steps,
+      moves: offered.steps.map((to) => movesOf(def, current.step, to, view)),
       description: editsDescription,
     },
     ownerOptions,

@@ -131,7 +131,10 @@ export const deviation = defineCaseType({
   },
   initialStep: 'reported',
   reopenStep: 'handling',
-  reasonRequired: [],
+  // A close straight from "Meldt" says why; a close after handling needs the conclusion
+  // (spec 0018, AC-11).
+  reasonRequired: [{ from: 'reported', to: 'closed' }],
+  sectionRequired: [{ from: 'handling', to: 'closed', section: 'conclusion' }],
   categories: deviationCategories,
   fields: {
     severity: 'optional',
