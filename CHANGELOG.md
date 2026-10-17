@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Personer" on a deviation lets the faglig leder and the owner add or remove the affected teacher, from the list or from the reporter's suggestion, after a confirm, since that teacher then sees the case (see spec 0018, #19).
 - Four new sections on a deviation: "Fakta" and "Uttalelser" (entries that are never edited, a mistake is corrected by a new entry), "Parter" (teachers, office, students by ID and others), "Vurdering" (what was found, and whether it needs immediate action, with a hint to raise the severity) and "Konklusjon" (the outcome).
 - A leader (the faglig leder, or a deputy in their area) can share a single fact or statement with the affected teacher, or stop sharing it. The affected teacher sees only what was shared, and naming someone in "Parter" gives them no access.
+- A deviation in handling can only be closed as handled once "Konklusjon" is saved (see spec 0018, #19). Until then the close dialog says so and links to the section instead of closing. Closing a deviation straight from "Meldt" asks why it is closed without handling.
 
 ### Changed
 - School pages live under `/s/<slug>/`, and the school layout opens the school through `withSchool` first: an unknown school shows the not found page, a paused school the paused notice, and a closed school the read only banner.
