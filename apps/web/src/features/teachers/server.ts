@@ -1,5 +1,6 @@
 import {
   addCompetenceForm,
+  authorisableClassSchema,
   removeCompetenceForm,
   saveCompetenceForm,
   teacherContactForm,
@@ -38,6 +39,7 @@ export const listTeachers = createServerFn({ method: 'GET' })
         q: z.string().trim().max(100).optional(),
         status: teacherListStatusSchema,
         page: z.int().min(1),
+        classCode: authorisableClassSchema.optional(),
       }),
     ),
   )

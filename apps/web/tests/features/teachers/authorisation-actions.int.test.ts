@@ -16,7 +16,10 @@ import {
   runSchoolAction,
   type SchoolDeps,
 } from '../../../src/features/access/school-fn.ts'
-import { getTeacherCardAction } from '../../../src/features/teachers/actions.ts'
+import {
+  getTeacherCardAction,
+  listTeachersAction,
+} from '../../../src/features/teachers/actions.ts'
 import {
   addAuthorisationsAction,
   confirmAuthorisationAction,
@@ -295,6 +298,32 @@ describe.skipIf(!testEnv)('the class authorisation actions', () => {
     )
     expect(after.history[0]?.endWarnings).toEqual([])
     expect(after.addable.map((c) => c.code)).toContain('A')
+  })
+
+  it('lists the active classes and filters by class on the teacher list (AC-12)', async () => {
+    const list = (classCode?: string) =>
+      runSchoolAction(deps(leaderUser), {
+        action: 'teacher.list',
+        hideForbidden: true,
+        data: {
+          slug: school.slug,
+          status: 'current' as const,
+          page: 1,
+          classCode,
+        },
+        handler: (ctx) => listTeachersAction(ctx, now),
+      })
+    const all = await list()
+    if (!all.ok) throw new Error(all.error)
+    const row = all.value.rows.find((r) => r.id === teacher)
+    expect(row?.classes).toEqual(['B', 'BE'])
+    expect(all.value.classChoices.map((c) => c.code)).not.toContain('B78')
+    const be = await list('BE')
+    if (!be.ok) throw new Error(be.error)
+    expect(be.value.rows.map((r) => r.id)).toEqual([teacher])
+    const s = await list('S')
+    if (!s.ok) throw new Error(s.error)
+    expect(s.value.rows).toEqual([])
   })
 
   it('answers read_only in a closed school', async () => {

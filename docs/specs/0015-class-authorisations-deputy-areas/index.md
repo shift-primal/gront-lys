@@ -1,7 +1,7 @@
 # 0015. Class authorisations and deputy areas: one authorisation per teacher and licence class with an append only log of checks, and deputy areas on the teacher card that set the role
 
 **Date**: 2026-10-16
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

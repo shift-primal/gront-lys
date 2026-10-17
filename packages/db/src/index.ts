@@ -41,6 +41,7 @@ export {
   type EndAuthorisationError,
   endAuthorisation,
   readAuthorisations,
+  readAuthorisationsOf,
   readHeldAreas,
   removeAuthorisation,
 } from './authorisations.ts'

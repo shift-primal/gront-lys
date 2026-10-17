@@ -9,6 +9,7 @@ import {
   canEnd,
   canRecordCheck,
   canRemove,
+  classesCell,
   confirmAuthorisationFieldsOn,
   confirmAuthorisationForm,
   endAuthorisationFieldsOn,
@@ -501,5 +502,39 @@ describe('the end dialog (AC-5)', () => {
       endAuthorisationForm.safeParse({ id, version: 2, endedOn: today })
         .success,
     ).toBe(true)
+  })
+})
+
+describe('classesCell (AC-12)', () => {
+  const row = (
+    classCode: string,
+    sortOrder: number,
+    checks: readonly ReturnType<typeof check>[],
+    endedOn?: string,
+  ) => ({ classCode, sortOrder, endedOn, checks })
+  const rows = [
+    row('BE', 5, [check('c1', '2026-10-01T10:00:00Z', '2028-12-31')]),
+    row('B', 4, [check('c2', '2026-10-01T10:00:00Z', today)]),
+    row('A2', 2, [check('c3', '2026-10-01T10:00:00Z', '2026-10-15')]),
+    row('C1', 7, []),
+    row('T', 9, [check('c4', '2026-10-01T10:00:00Z', '2028-12-31')], today),
+  ]
+  const active = { status: 'active' as const }
+  const working = { employmentStatus: 'active' as const }
+
+  it('lists active classes in class order and flags a waiting row', () => {
+    expect(classesCell(rows, active, working, today)).toEqual({
+      codes: ['B', 'BE'],
+      waiting: true,
+    })
+  })
+
+  it('lists nothing active for a leaver or a deactivated member', () => {
+    expect(
+      classesCell(rows, active, { employmentStatus: 'left' }, today).codes,
+    ).toEqual([])
+    expect(
+      classesCell(rows, { status: 'deactivated' }, working, today).codes,
+    ).toEqual([])
   })
 })
