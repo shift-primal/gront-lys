@@ -52,7 +52,13 @@ function fixture(
     initialStep: 'planned',
     reopenStep: 'running',
     reasonRequired: [],
-    fields: { severity: 'optional', class: 'optional', due: 'optional' },
+    categories: [],
+    fields: {
+      severity: 'optional',
+      class: 'optional',
+      due: 'optional',
+      category: 'absent',
+    },
     defaultOwner: 'faglig_leder',
   })
 }
@@ -205,6 +211,7 @@ function reads(a: AccessActor, t: CaseTarget, key: string): boolean {
       ownerMemberId: t.ownerMemberId,
       classCode: undefined,
       dueOn: undefined,
+      category: undefined,
       closedAt: undefined,
       audience: t.audience,
       version: 1,
@@ -262,6 +269,22 @@ describe('the role table (AC-17)', () => {
         targetMemberId: ids.teacher,
       }),
     ).toBe(true)
+  })
+
+  it('Change a deviation’s category: leader and deputy in own area only (spec 0018, AC-1)', () => {
+    const category = { key: 'changeCategory' } as const
+    const reported = target('deviation', {
+      ownerMemberId: ids.teacher,
+      people: [person('teacher', 'reporter'), person('office', 'affected')],
+    })
+    expect(allowed(fl, category, reported)).toBe(true)
+    expect(allowed(deputy, category, reported)).toBe(true)
+    expect(
+      allowed(deputy, category, target('deviation', { area: 'tractor' })),
+    ).toBe(false)
+    // Owning or reporting the case is not enough.
+    expect(allowed(teacher, category, reported)).toBe(false)
+    expect(allowed(office, category, reported)).toBe(false)
   })
 
   it('Create every meeting type: leader and deputy yes, teacher no, office only non sensitive', () => {

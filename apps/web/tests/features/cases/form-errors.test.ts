@@ -1,4 +1,8 @@
-import { caseFieldsFormFor, reportDeviationForm } from '@gront-lys/core/cases'
+import {
+  caseFieldsFormFor,
+  reportDeviationForm,
+  reportDeviationFormFor,
+} from '@gront-lys/core/cases'
 import { describe, expect, it } from 'vitest'
 import { fieldMessage } from '../../../src/features/cases/form-errors'
 
@@ -29,6 +33,22 @@ function reportIssues(input: Record<string, unknown>, field: string) {
 }
 
 describe('fieldMessage', () => {
+  it('asks for the deviation category, and words a date after today (spec 0018, AC-3)', () => {
+    expect(fieldMessage(reportIssues({ category: '' }, 'category'))).toBe(
+      'Fyll ut dette feltet.',
+    )
+    const future = reportDeviationFormFor('2026-10-03').safeParse({
+      id,
+      category: 'other',
+      title: 'Tittel',
+      text: 'Tekst',
+      occurredOn: '2026-10-04',
+    })
+    expect(fieldMessage(issuesOf(future, 'occurredOn'))).toBe(
+      'Datoen kan ikke være frem i tid.',
+    )
+  })
+
   it('asks to fill in an empty field (AC-2)', () => {
     expect(fieldMessage(reportIssues({ title: '' }, 'title'))).toBe(
       'Fyll ut dette feltet.',

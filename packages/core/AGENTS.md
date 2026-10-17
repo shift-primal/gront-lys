@@ -10,7 +10,7 @@ The functional core: business rules as pure functions over immutable data. The d
 |---|---|
 | `src/result.ts` | `Result<T, E>` with `ok` and `err`, exported as `@gront-lys/core/result` |
 | `src/tenancy/index.ts` | Tenancy entry, exported as `@gront-lys/core/tenancy` |
-| `src/tenancy/values.ts` | Role, member status, school status and deputy area lists plus their Zod schemas |
+| `src/tenancy/values.ts` | Role, member status, school status and deputy area lists plus their Zod schemas, and `teachingRoles` (the roles a deviation may concern; generates no CHECK) |
 | `src/tenancy/access.ts` | `schoolAccess`: whether a member may enter a school, in full or read only (a closed school, for its faglig leder only) |
 | `src/tenancy/member.ts` | `memberTransition`: the member lifecycle (invite, accept, revoke, deactivate, reactivate, anonymise), and `handover` of the faglig leder role |
 | `src/tenancy/retention.ts` | `retainedUntil`, `isPastRetention`: 31 December of the fifth year after leaving or closing, counted in Europe/Oslo |
@@ -25,13 +25,13 @@ The functional core: business rules as pure functions over immutable data. The d
 | `src/tenancy/validate.ts` | Slug and organisasjonsnummer (mod 11) checks and schemas |
 | `src/cases/index.ts` | Cases entry, exported as `@gront-lys/core/cases` ([spec 0003](../../docs/specs/0003-case-model/index.md)) |
 | `src/cases/case.ts` | The case actions (`createCase`, `changeStep`, `changeFields`, `cancel`, `reopen`, `saveSection`, `addEntry`, `addNote`, people, `redact`), each returning the new state plus the events to append |
-| `src/cases/define.ts` | `defineCaseType`: a type's steps, fields, person roles, sections, and who creates, reads and writes each part (`creators`, `defaultAudience`, section `readers` and `writers`, `shareTo`, `notesReaders`, `peopleReaders`) |
-| `src/cases/registry.ts` | The registered types, `validateCaseType`, `caseReference` and `parseReference` (`AVV-12` back to type and number), and the type and step lists the CHECKs are generated from |
-| `src/cases/types/` | One file per case type (`deviation.ts` so far) |
+| `src/cases/define.ts` | `defineCaseType`: a type's steps, fields, `categories` (with `fields.category`, `absent` exactly when there are none), person roles, sections, and who creates, reads and writes each part (`creators`, `defaultAudience`, section `readers` and `writers`, `shareTo`, `notesReaders`, `peopleReaders`) |
+| `src/cases/registry.ts` | The registered types, `validateCaseType`, `caseReference` and `parseReference` (`AVV-12` back to type and number), and the type, step and category (`caseTypeCategories`) lists the CHECKs are generated from |
+| `src/cases/types/` | One file per case type (`deviation.ts` so far, with its value lists such as `deviationCategories` and `deviationFoundBy`) |
 | `src/cases/values.ts` | Stages, severities, event kinds, redactable kinds, person roles, section kinds, plus their Zod schemas |
 | `src/cases/due.ts` | `daysLeft`, `isOverdue` |
-| `src/cases/flows.ts` | Multi step changes as one: `deviationReport` (case, reporter and description together) and `moveWithNote` (a step move, cancel or reopen plus its note), all checks before any write ([spec 0007](../../docs/specs/0007-core-loop-inbox/index.md)) |
-| `src/cases/forms.ts` | One Zod schema per case form (`reportDeviationForm`, `moveCaseForm`, `reasonForm`, `descriptionForm`, `caseFieldsFormFor`), shared by the browser form and the server validator, and `caseFieldsDiff`: only the fields that changed from what loaded |
+| `src/cases/flows.ts` | Multi step changes as one: `deviationReport` (case, reporter and description together), `saveDeviationDocument` (a deviation's document section plus the description's own rules: no date after today in Europe/Oslo, a new suggested teacher must be active and teaching) and `moveWithNote` (a step move, cancel or reopen plus its note), all checks before any write ([spec 0007](../../docs/specs/0007-core-loop-inbox/index.md)) |
+| `src/cases/forms.ts` | One Zod schema per case form (`reportDeviationForm`, `moveCaseForm`, `reasonForm`, `descriptionForm`, `caseFieldsFormFor`; `reportDeviationFormFor` and `descriptionFormFor` add the browser's "not after today" check), shared by the browser form and the server validator, and `caseFieldsDiff`: only the fields that changed from what loaded |
 | `src/inbox/index.ts` | Inbox entry, exported as `@gront-lys/core/inbox` ([spec 0007](../../docs/specs/0007-core-loop-inbox/index.md)) |
 | `src/inbox/items.ts` | `inboxItems`: picks (`picksCase`), groups (`forfalt`, `snart`, `venter`, `planlagt`), ranks and gives the reason for each open case; `caseBadge` for the status badge. Computed on every load, no table |
 | `src/access/index.ts` | Permissions entry, exported as `@gront-lys/core/access` ([spec 0004](../../docs/specs/0004-permission-model/index.md)) |

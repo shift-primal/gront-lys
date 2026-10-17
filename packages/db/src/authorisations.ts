@@ -200,7 +200,7 @@ function checkValues(
     checkedOn: check.checkedOn,
     validUntil,
     confirmedByMemberId: input.actorMemberId,
-    confirmedAt: sql`now()`,
+    confirmedAt: input.now,
   }
 }
 
@@ -255,6 +255,7 @@ export async function addAuthorisations(
             schoolId: input.schoolId,
             memberId: input.memberId,
             classCode: c.code,
+            createdAt: input.now,
           })),
         )
         .returning({

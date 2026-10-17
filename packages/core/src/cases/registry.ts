@@ -89,6 +89,17 @@ export function validateCaseType(
           : []),
       ]
     }),
+    ...def.categories
+      .filter((key) => !keyPattern.test(key))
+      .map((key) => `category ${key} is not snake_case`),
+    new Set(def.categories).size !== def.categories.length &&
+      'a category is listed twice',
+    def.fields.category === 'absent' &&
+      def.categories.length > 0 &&
+      'category is absent, but categories are listed',
+    def.fields.category !== 'absent' &&
+      def.categories.length === 0 &&
+      `category is ${def.fields.category}, but no categories are listed`,
     ...def.reasonRequired
       .filter(({ from, to }) => !def.steps[from]?.next.includes(to))
       .map(
@@ -134,6 +145,12 @@ export const caseTypeSteps: readonly (readonly [string, string, CaseStage])[] =
     Object.entries(t.steps).map(
       ([step, s]) => [t.key, step, (s as { stage: CaseStage }).stage] as const,
     ),
+  )
+
+// The (type, category) pairs the case_file_type_category CHECK is generated from (spec 0018).
+export const caseTypeCategories: readonly (readonly [string, string])[] =
+  registered.flatMap((t) =>
+    t.categories.map((category) => [t.key, category] as const),
   )
 
 export function caseTypeOf(

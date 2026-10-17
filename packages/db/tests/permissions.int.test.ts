@@ -145,6 +145,7 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
             {
               id,
               type: 'deviation',
+              category: 'other',
               title: input.title ?? 'Sak',
               classCode: input.classCode,
               audience: input.audience,
@@ -1041,6 +1042,7 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
               {
                 id,
                 type: 'deviation',
+                category: 'other',
                 title: 'Uten melder',
                 activeLeaderId: member('leader'),
               },

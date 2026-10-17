@@ -16,6 +16,7 @@ export const caseActionKeys = [
   'changeSeverity',
   'changeOwner',
   'changeClass',
+  'changeCategory',
   'changeAudience',
   'addNote',
   'addPerson',
@@ -38,6 +39,7 @@ export const fieldActions = {
   severity: 'changeSeverity',
   owner: 'changeOwner',
   class: 'changeClass',
+  category: 'changeCategory',
 } as const satisfies Record<string, CaseActionKey>
 
 export type ChangeableField = keyof typeof fieldActions
@@ -159,6 +161,8 @@ function canCase(
     case 'reopen':
     case 'changeSeverity':
     case 'changeOwner':
+    // The type of a deviation is the leader's call, like its severity (spec 0018, AC-1).
+    case 'changeCategory':
       return leader
     // A deputy never moves a case out of their own areas, or clears its class.
     case 'changeClass':
@@ -219,6 +223,7 @@ const eventActions: Partial<
   severity_changed: 'changeSeverity',
   owner_changed: 'changeOwner',
   class_changed: 'changeClass',
+  category_changed: 'changeCategory',
   due_set: 'changeDue',
   due_changed: 'changeDue',
   audience_changed: 'changeAudience',
