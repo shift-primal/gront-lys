@@ -264,6 +264,16 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
   await expect(remove).toBeHidden()
   await expect(page.getByText('Venter på kontroll')).toHaveCount(0)
   await noAxeViolations(page)
+
+  // The list's "Klasser" cell and "Klasse" filter (AC-12).
+  await open(page, `/s/${school.slug}/laerere`)
+  await expect(page.getByRole('cell', { name: 'A2, B' })).toBeVisible()
+  await page.getByLabel('Klasse', { exact: true }).selectOption('BE')
+  await expect(page).toHaveURL(/klasse=BE/)
+  await expect(page.getByText('Ola Lærer')).toHaveCount(0)
+  await page.getByLabel('Klasse', { exact: true }).selectOption('B')
+  await expect(page.getByRole('link', { name: 'Ola Lærer' })).toBeVisible()
+  await noAxeViolations(page)
   await context.close()
 })
 

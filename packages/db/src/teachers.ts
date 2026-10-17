@@ -136,14 +136,34 @@ function containing(q: string): string {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 }
 
+// Spec 0015, AC-12: the member holds an active authorisation in the class today. The same rule
+// as core's `authorisationState` plus `isActiveAuthorisation`: a current row whose latest check
+// (by `confirmed_at`, then `id`) is valid until today or later, on a member who is neither
+// deactivated nor `left`. A test pins the two together.
+function holdsClass(classCode: string, today: string) {
+  return sql`(${member.status} <> 'deactivated'
+    and coalesce(${teacherProfile.employmentStatus}, 'active') <> 'left'
+    and exists (
+      select 1 from class_authorisation a
+      where a.school_id = ${member.schoolId} and a.member_id = ${member.id}
+        and a.class_code = ${classCode} and a.ended_on is null
+        and (select c.valid_until from class_authorisation_check c
+             where c.school_id = a.school_id and c.authorisation_id = a.id
+             order by c.confirmed_at desc, c.id desc limit 1) >= ${today}::date))`
+}
+
 // "Lærere" (AC-2, AC-3): the school's teachers, deputies and leader, 50 a page in Norwegian
-// order. A page past the end shows the last one.
+// order. A page past the end shows the last one. `classFilter` keeps those with an active
+// authorisation in that class (spec 0015, AC-12).
 export async function listTeachers(
   tx: Tx,
   input: {
     readonly q: string | undefined
     readonly status: TeacherListStatus
     readonly page: number
+    readonly classFilter?:
+      | { readonly code: string; readonly today: string }
+      | undefined
   },
 ): Promise<{
   readonly rows: readonly TeacherRow[]
@@ -155,6 +175,9 @@ export async function listTeachers(
     isNull(member.anonymisedAt),
     inArray(member.role, [...cardRoles]),
     statusFilter(input.status),
+    input.classFilter
+      ? holdsClass(input.classFilter.code, input.classFilter.today)
+      : undefined,
     q
       ? or(
           ilike(member.givenName, containing(q)),

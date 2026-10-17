@@ -11,6 +11,7 @@ import {
   runSchoolAction,
   type SchoolDeps,
 } from '../../../src/features/access/school-fn.ts'
+import { deactivateMemberAction } from '../../../src/features/people/actions.ts'
 import { getTeacherCardAction } from '../../../src/features/teachers/actions.ts'
 import {
   assignDeputyAreaAction,
@@ -72,14 +73,20 @@ describe.skipIf(!testEnv)('the deputy area actions', () => {
     logger: { warn: () => {} },
   })
 
-  const open = (userId: string) =>
+  const open = (userId: string, memberId = teacher) =>
     runSchoolAction(deps(userId), {
       action: 'teacher.viewCard',
       hideForbidden: true,
-      targetId: teacher,
-      data: { slug: school.slug, memberId: teacher },
+      targetId: memberId,
+      data: { slug: school.slug, memberId },
       handler: (ctx) => getTeacherCardAction(ctx, now),
     })
+
+  const deputyOf = async (userId: string, memberId: string) => {
+    const card = await open(userId, memberId)
+    if (!card.ok) throw new Error(card.error)
+    return card.value.deputy
+  }
 
   const assign = (userId: string) =>
     runSchoolAction(deps(userId), {
@@ -162,5 +169,61 @@ describe.skipIf(!testEnv)('the deputy area actions', () => {
     expect(after.value.role).toBe('teacher')
     expect(after.value.deputy.history.map((h) => h.area)).toEqual(['tractor'])
     expect(after.value.deputy.noArea).toBe(false)
+  })
+
+  it('shows a person only their own areas, never another holder, and no section on a leader card (AC-1, AC-8)', async () => {
+    expect(await assign(leaderUser)).toEqual({ ok: true, value: undefined })
+    const ownHeld = await deputyOf(teacherUser, teacher)
+    expect(ownHeld.areas.map((a) => [a.area, a.held?.since])).toEqual([
+      ['tractor', '2026-10-16'],
+    ])
+    const otherUser = await fx.user()
+    const other = await fx.member({ schoolId: school.id, userId: otherUser })
+    const otherOwn = await deputyOf(otherUser, other)
+    expect(otherOwn).toMatchObject({ shown: true, areas: [], noArea: false })
+    const leaderSees = await deputyOf(leaderUser, other)
+    expect(leaderSees.areas[2]?.holder?.id).toBe(teacher)
+    expect((await deputyOf(leaderUser, leader)).shown).toBe(false)
+  })
+
+  it('tells only the leader about a deputy with no area (AC-8)', async () => {
+    const loneUser = await fx.user()
+    const lone = await fx.member({
+      schoolId: school.id,
+      userId: loneUser,
+      role: 'deputy_lead',
+    })
+    expect((await deputyOf(leaderUser, lone)).noArea).toBe(true)
+    expect((await deputyOf(loneUser, lone)).noArea).toBe(false)
+  })
+
+  it('refuses "Deaktiver" on the people page while the member holds an area (AC-11)', async () => {
+    const deactivate = await runSchoolAction(deps(leaderUser), {
+      action: 'member.deactivate',
+      hideForbidden: true,
+      targetId: teacher,
+      data: { slug: school.slug, memberId: teacher },
+      handler: (ctx) => deactivateMemberAction(ctx, now),
+    })
+    expect(deactivate).toEqual({ ok: false, error: 'deputy_areas_open' })
+    const { rows } = await dbs.owner.query(
+      'select status from member where id = $1',
+      [teacher],
+    )
+    expect(rows[0]?.status).toBe('active')
+  })
+
+  it('answers read_only in a closed school and shows no buttons (AC-1)', async () => {
+    await dbs.owner.query(
+      "update school set status = 'closed', closed_at = now() where id = $1",
+      [school.id],
+    )
+    expect(await assign(leaderUser)).toEqual({
+      ok: false,
+      error: 'read_only',
+    })
+    const deputy = await deputyOf(leaderUser, teacher)
+    expect(deputy.shown).toBe(true)
+    expect(deputy.canAssign).toBe(false)
   })
 })

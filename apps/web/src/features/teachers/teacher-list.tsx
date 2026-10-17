@@ -1,4 +1,6 @@
 import {
+  type AuthorisableClassCode,
+  authorisableClassCodes,
   type TeacherListStatus,
   teacherListStatuses,
 } from '@gront-lys/core/people'
@@ -40,6 +42,8 @@ export function TeacherListPage({
   pageCount,
   q,
   status,
+  classCode,
+  classChoices,
 }: {
   readonly schoolSlug: string
   readonly rows: readonly TeacherListRow[]
@@ -47,16 +51,26 @@ export function TeacherListPage({
   readonly pageCount: number
   readonly q: string | undefined
   readonly status: TeacherListStatus
+  readonly classCode: AuthorisableClassCode | undefined
+  readonly classChoices: readonly {
+    readonly code: string
+    readonly label: string
+  }[]
 }) {
   const navigate = useNavigate()
   const [typed, setTyped] = useState(q ?? '')
-  const go = (search: { sok?: string; status?: TeacherListStatus }) =>
+  const go = (search: {
+    sok?: string
+    status?: TeacherListStatus
+    klasse?: AuthorisableClassCode
+  }) =>
     void navigate({
       to: '/s/$schoolSlug/laerere',
       params: { schoolSlug },
       search: {
         sok: search.sok || undefined,
         status: search.status === 'current' ? undefined : search.status,
+        klasse: search.klasse,
       },
     })
   return (
@@ -68,7 +82,7 @@ export function TeacherListPage({
           className="flex flex-col gap-4 sm:flex-row sm:items-end"
           onSubmit={(event) => {
             event.preventDefault()
-            go({ sok: typed.trim(), status })
+            go({ sok: typed.trim(), status, klasse: classCode })
           }}
         >
           <div className="sm:flex-1">
@@ -88,12 +102,38 @@ export function TeacherListPage({
               name="status"
               value={status}
               onChange={(e) =>
-                go({ sok: q, status: e.target.value as TeacherListStatus })
+                go({
+                  sok: q,
+                  status: e.target.value as TeacherListStatus,
+                  klasse: classCode,
+                })
               }
             >
               {teacherListStatuses.map((s) => (
                 <option key={s} value={s}>
                   {filterWords[s]()}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={m.teachers_filter_class()}>
+            <Select
+              name="klasse"
+              value={classCode ?? ''}
+              onChange={(e) =>
+                go({
+                  sok: q,
+                  status,
+                  klasse: authorisableClassCodes.find(
+                    (c) => c === e.target.value,
+                  ),
+                })
+              }
+            >
+              <option value="">{m.teachers_filter_class_all()}</option>
+              {classChoices.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
                 </option>
               ))}
             </Select>
@@ -130,6 +170,7 @@ export function TeacherListPage({
               <TableHeaderCell>{m.teachers_col_status()}</TableHeaderCell>
               <TableHeaderCell>{m.teachers_col_health()}</TableHeaderCell>
               <TableHeaderCell>{m.teachers_col_teaching()}</TableHeaderCell>
+              <TableHeaderCell>{m.teachers_col_classes()}</TableHeaderCell>
             </tr>
           </TableHead>
           <TableBody>
@@ -146,6 +187,7 @@ export function TeacherListPage({
           pageCount={pageCount}
           q={q}
           status={status}
+          classCode={classCode}
         />
       ) : null}
     </div>
@@ -218,6 +260,14 @@ function TeacherRow({
           ))}
         </span>
       </TableCell>
+      <TableCell label={m.teachers_col_classes()}>
+        {[
+          row.classes.join(', '),
+          row.classesWaiting ? m.teachers_classes_waiting() : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      </TableCell>
     </TableRow>
   )
 }
@@ -228,17 +278,20 @@ function Pages({
   pageCount,
   q,
   status,
+  classCode,
 }: {
   readonly schoolSlug: string
   readonly page: number
   readonly pageCount: number
   readonly q: string | undefined
   readonly status: TeacherListStatus
+  readonly classCode: AuthorisableClassCode | undefined
 }) {
   const search = (side: number) => ({
     side,
     sok: q,
     status: status === 'current' ? undefined : status,
+    klasse: classCode,
   })
   return (
     <nav
