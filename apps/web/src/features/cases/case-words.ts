@@ -3,7 +3,7 @@ import type { CaseBadge } from '@gront-lys/core/inbox'
 import { m } from '@gront-lys/i18n/messages'
 import { badgeWord } from '#/features/inbox/words'
 import type { CasePageData, TimelineLine } from './actions'
-import { dayText, severityLabel, stepLabel } from './labels'
+import { categoryLabel, dayText, severityLabel, stepLabel } from './labels'
 
 // The words of the case page (spec 0007, AC-9, AC-10): who did what on the timeline, the status
 // badge, "Neste steg", and the label of each move.
@@ -55,6 +55,11 @@ export function eventWords(
       return m.case_event_severity_changed({
         from: severityLabel(asSeverity(line.from)),
         to: severityLabel(asSeverity(line.to)),
+      })
+    case 'category_changed':
+      return m.case_event_category_changed({
+        from: categoryLabel(type, line.from),
+        to: categoryLabel(type, line.to),
       })
     case 'owner_changed':
       return m.case_event_owner_changed({ name: memberName(names, line.to) })
@@ -127,6 +132,12 @@ export function caseErrorText(error: string): string {
       return m.case_error_moved_on()
     case 'read_only':
       return m.case_error_read_only()
+    case 'invalid_category':
+      return m.case_error_invalid_category()
+    case 'date_in_future':
+      return m.case_error_date_in_future()
+    case 'member_not_found':
+      return m.case_error_member_not_found()
     default:
       return m.case_error_failed()
   }

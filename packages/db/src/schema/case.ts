@@ -4,6 +4,7 @@ import {
   caseEventKinds,
   casePersonRoles,
   caseStages,
+  caseTypeCategories,
   caseTypeKeys,
   caseTypeSteps,
   reasonKinds,
@@ -27,7 +28,7 @@ import {
 import { member } from './member.ts'
 import { licenceClass } from './reference.ts'
 import { appRole } from './roles.ts'
-import { oneOf, tupleIn } from './sql.ts'
+import { nullOrTupleIn, oneOf, tupleIn } from './sql.ts'
 import { schoolTable } from './tenant.ts'
 
 // Spec 0004: a case row is visible only when app_case_visible says so (a SECURITY DEFINER
@@ -94,6 +95,8 @@ export const caseFile = schoolTable(
     dueOn: date('due_on', { mode: 'string' }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     audience: text('audience', { enum: caseAudiences }).notNull(),
+    // One of the type's categories (spec 0018), or none. Rows from before it stay null.
+    category: text('category'),
   },
   {
     extras: (t) => [
@@ -120,6 +123,10 @@ export const caseFile = schoolTable(
       check(
         'case_file_type_step',
         tupleIn(['type', 'step', 'stage'], caseTypeSteps),
+      ),
+      check(
+        'case_file_type_category',
+        nullOrTupleIn('category', ['type', 'category'], caseTypeCategories),
       ),
       check(
         'case_file_title_length',
