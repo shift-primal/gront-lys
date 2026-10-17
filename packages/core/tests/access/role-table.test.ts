@@ -418,6 +418,16 @@ describe('the role table (AC-17)', () => {
       expect(allowed(deputy, { key }, inControl), key).toBe(false)
       expect(allowed(teacher, { key }, inControl), key).toBe(false)
     }
+    // Reopen reads the step a closed case left (spec 0021, AC-7). A leader is among the movers
+    // of `for_control`, so a follow up closed from control still reopens for a leader only.
+    const closedFromControl = {
+      ...working,
+      step: 'closed',
+      leftStep: 'for_control',
+    }
+    expect(allowed(fl, { key: 'reopen' }, closedFromControl)).toBe(true)
+    expect(allowed(deputy, { key: 'reopen' }, closedFromControl)).toBe(false)
+    expect(allowed(teacher, { key: 'reopen' }, closedFromControl)).toBe(false)
   })
 
   it('The controller comes and goes only with the step move: no role adds or removes it by hand (spec 0019, AC-6)', () => {

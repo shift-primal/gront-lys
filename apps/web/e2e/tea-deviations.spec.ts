@@ -249,7 +249,7 @@ test('the faglig leder works a TEA deviation to its final report', async ({
     .getByLabel(/^Når ble det registrert riktig i TSK\?/)
     .fill(today)
   await correction.getByRole('button', { name: 'Lagre' }).click()
-  // Two days within the four: on time, as the server computed it.
+  // Registered the day after the training, within the four days: "I tide", from the server.
   await expect(correction).toContainText('I tide')
   await move('Gå til varsling')
 
