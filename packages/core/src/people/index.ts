@@ -40,10 +40,14 @@ export {
   toConfirmAuthorisation,
 } from './authorisation.ts'
 export {
+  type AssignDeputyAreaForm,
   areaClasses,
   areasNeedingClass,
+  assignDeputyAreaForm,
   type DeputyEligibilityError,
   deputyEligibility,
+  type EndDeputyAreaForm,
+  endDeputyAreaForm,
   leaderCoversArea,
   roleAfterAreas,
 } from './deputy.ts'

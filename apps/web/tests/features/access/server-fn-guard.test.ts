@@ -81,6 +81,7 @@ const stepUpFunctions: Readonly<Record<string, readonly string[]>> = {
     'resetMemberTwoFactor',
   ],
   'features/account/email-change.ts': ['requestEmailChange'],
+  'features/teachers/deputy-areas.ts': ['assignDeputyArea', 'endDeputyArea'],
   'features/admin/server.ts': [
     'pauseSchool',
     'resumeSchool',

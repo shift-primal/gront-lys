@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import {
+  type AssignableRole,
   type InviteMemberForm,
   inviteMemberForm,
-  type SchoolRole,
 } from '@gront-lys/core/tenancy'
 import { inviteLink, inviteTokenHash, newInviteToken } from '@gront-lys/db'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -189,7 +189,7 @@ describe.skipIf(!testEnv)('the people page actions', () => {
     })
   }
 
-  function setRole(userId: string, memberId: string, to: SchoolRole) {
+  function setRole(userId: string, memberId: string, to: AssignableRole) {
     return runSchoolAction(deps(userId), {
       action: 'member.changeRole',
       hideForbidden: true,
@@ -421,7 +421,7 @@ describe.skipIf(!testEnv)('the people page actions', () => {
         await invite(leaderUser, {
           email,
           givenName: 'Kristin',
-          role: 'deputy_lead',
+          role: 'office',
         })
       ).ok,
     ).toBe(true)
@@ -429,7 +429,7 @@ describe.skipIf(!testEnv)('the people page actions', () => {
     expect(again).toMatchObject({
       id: first?.id,
       status: 'invited',
-      role: 'deputy_lead',
+      role: 'office',
       given_name: 'Kristin',
       user_id: first?.user_id,
     })
@@ -555,13 +555,13 @@ describe.skipIf(!testEnv)('the people page actions', () => {
     const deliveryId = randomUUID()
     const answer = await invite(
       leaderUser,
-      { email, role: 'deputy_lead', delivery: 'email', givenName: 'Eli' },
+      { email, role: 'office', delivery: 'email', givenName: 'Eli' },
       newInviteToken(),
       deliveryId,
     )
     expect(answer).toEqual({ ok: true, value: { kind: 'emailed', email } })
     const row = await memberByEmail(email)
-    expect(row).toMatchObject({ status: 'invited', role: 'deputy_lead' })
+    expect(row).toMatchObject({ status: 'invited', role: 'office' })
     const stored = await inviteRow(row?.id ?? '')
     expect(stored?.delivery_id).toBe(deliveryId)
     // A throwaway hash keeps the invite live until the worker sets the real one.
@@ -583,7 +583,7 @@ describe.skipIf(!testEnv)('the people page actions', () => {
       deliveryId,
       to: email,
       template: 'member_invite',
-      fields: { schoolName: expect.any(String), role: 'deputy_lead' },
+      fields: { schoolName: expect.any(String), role: 'office' },
     })
     expect(JSON.stringify(payload)).not.toContain('Eli')
 
@@ -770,22 +770,23 @@ describe.skipIf(!testEnv)('the people page actions', () => {
     })
   })
 
-  it('changes a role both ways, and refuses while a deputy area is open (AC-11)', async () => {
+  it('changes a role, refusing while a deputy area or a class authorisation is open (AC-11, spec 0015)', async () => {
     const person = await fx.member({
       schoolId: school.id,
       userId: await fx.user(),
+      role: 'deputy_lead',
     })
-    expect(await setRole(leaderUser, person, 'deputy_lead')).toEqual({
-      ok: true,
-      value: undefined,
-    })
-    expect(await memberRow(person)).toMatchObject({ role: 'deputy_lead' })
     const area = await dbs.owner.query(
       `insert into deputy_area_assignment (school_id, area, member_id, assigned_on)
        values ($1, 'mc', $2, current_date) returning id`,
       [school.id, person],
     )
     expect(await setRole(leaderUser, person, 'teacher')).toEqual({
+      ok: false,
+      error: 'deputy_areas_open',
+    })
+    // A holder is always active (spec 0015, AC-11).
+    expect(await change(leaderUser, 'member.deactivate', person)).toEqual({
       ok: false,
       error: 'deputy_areas_open',
     })
@@ -803,6 +804,23 @@ describe.skipIf(!testEnv)('the people page actions', () => {
       ok: true,
       value: undefined,
     })
+    const held = await dbs.owner.query(
+      `insert into class_authorisation (school_id, member_id, class_code)
+       values ($1, $2, 'B') returning id`,
+      [school.id, person],
+    )
+    expect(await setRole(leaderUser, person, 'office')).toEqual({
+      ok: false,
+      error: 'authorisations_open',
+    })
+    await dbs.owner.query(
+      'update class_authorisation set ended_on = current_date where id = $1',
+      [held.rows[0]?.id],
+    )
+    expect(await setRole(leaderUser, person, 'office')).toEqual({
+      ok: true,
+      value: undefined,
+    })
     const email = address()
     expect((await invite(leaderUser, { email })).ok).toBe(true)
     const waiting = await memberByEmail(email)
@@ -813,8 +831,8 @@ describe.skipIf(!testEnv)('the people page actions', () => {
     expect(
       (await events(person)).map((e) => [e.kind, e.from_role, e.to_role]),
     ).toEqual([
-      ['role_changed', 'teacher', 'deputy_lead'],
       ['role_changed', 'deputy_lead', 'teacher'],
+      ['role_changed', 'teacher', 'office'],
     ])
   })
 

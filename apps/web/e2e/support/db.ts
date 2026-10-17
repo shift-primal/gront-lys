@@ -187,6 +187,15 @@ export function e2eData() {
       )
     },
 
+    // A class the school offers from the start of the year (spec 0011), for deputy areas.
+    async offerClass(schoolId: string, code: string): Promise<void> {
+      await pool.query(
+        `insert into class_offered (school_id, class_code, offered_from)
+         values ($1, $2, date_trunc('year', now())::date)`,
+        [schoolId, code],
+      )
+    },
+
     async sessionCount(userId: string): Promise<number> {
       const row = await one<{ n: number }>(
         'select count(*)::int as n from session where user_id = $1',

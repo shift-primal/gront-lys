@@ -454,14 +454,21 @@ describe('memberTransition', () => {
   })
 
   describe('changeRole (spec 0010, AC-11)', () => {
-    it('moves an active or no_login member between teacher, deputy and office', () => {
+    it('moves an active or no_login member between teacher, deputy and office, never to deputy', () => {
       expect(
         memberTransition(
           state('active'),
           { kind: 'changeRole', to: 'deputy_lead' },
           withLeader,
         ),
-      ).toEqual({ ok: true, value: { status: 'active', role: 'deputy_lead' } })
+      ).toEqual(invalid)
+      expect(
+        memberTransition(
+          state('active', { role: 'deputy_lead' }),
+          { kind: 'changeRole', to: 'office' },
+          withLeader,
+        ),
+      ).toEqual({ ok: true, value: { status: 'active', role: 'office' } })
       expect(
         memberTransition(
           state('no_login', { role: 'office' }),
@@ -492,6 +499,37 @@ describe('memberTransition', () => {
         ),
       ).toEqual(invalid)
     })
+  })
+})
+
+describe('areaRole (spec 0015, AC-10, AC-11)', () => {
+  it('moves an active teacher to deputy and back', () => {
+    expect(
+      memberTransition(
+        state('active'),
+        { kind: 'areaRole', to: 'deputy_lead' },
+        withLeader,
+      ),
+    ).toEqual({ ok: true, value: { status: 'active', role: 'deputy_lead' } })
+    expect(
+      memberTransition(
+        state('active', { role: 'deputy_lead' }),
+        { kind: 'areaRole', to: 'teacher' },
+        withLeader,
+      ),
+    ).toEqual({ ok: true, value: { status: 'active', role: 'teacher' } })
+  })
+
+  it('refuses office, the leader, the same role and anyone not active', () => {
+    const to = { kind: 'areaRole', to: 'deputy_lead' } as const
+    for (const target of [
+      state('active', { role: 'office' }),
+      state('active', { role: 'faglig_leder' }),
+      state('active', { role: 'deputy_lead' }),
+      state('no_login'),
+    ]) {
+      expect(memberTransition(target, to, withLeader)).toEqual(invalid)
+    }
   })
 })
 
