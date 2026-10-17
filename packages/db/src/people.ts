@@ -88,19 +88,24 @@ export async function memberStatus(
   return row
 }
 
-// The status of each id that is a member of this school (RLS), for the members "Parter" names
-// (spec 0018, AC-8). Another school's member is missing, the same as no member.
+// The status and role of each id that is a member of this school (RLS), for the members "Parter"
+// names (spec 0018, AC-8) and the teachers a new follow up concerns (spec 0019, AC-2). Another
+// school's member is missing, the same as no member.
 export async function memberStatuses(
   tx: Tx,
   ids: readonly string[],
-): Promise<Readonly<Record<string, { status: MemberStatus }>>> {
+): Promise<
+  Readonly<Record<string, { status: MemberStatus; role: MemberRole }>>
+> {
   const unique = [...new Set(ids)]
   if (unique.length === 0) return {}
   const rows = await tx
-    .select({ id: member.id, status: member.status })
+    .select({ id: member.id, status: member.status, role: member.role })
     .from(member)
     .where(inArray(member.id, unique))
-  return Object.fromEntries(rows.map((r) => [r.id, { status: r.status }]))
+  return Object.fromEntries(
+    rows.map((r) => [r.id, { status: r.status, role: r.role }]),
+  )
 }
 
 export type ClassOption = { readonly code: string; readonly label: string }

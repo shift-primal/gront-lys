@@ -1380,5 +1380,15 @@
   "subtask_move_up": "Flytt deloppgave {number} opp",
   "subtask_move_down": "Flytt deloppgave {number} ned",
   "subtask_remove": "Fjern deloppgave {number}",
-  "subtask_add": "Legg til deloppgave"
+  "subtask_add": "Legg til deloppgave",
+  "follow_up_more_details": "Flere detaljer",
+  "follow_up_field_text": "Beskrivelse",
+  "follow_up_hint_found_on_create": "Kan ikke være etter i dag. Fyll ut beskrivelsen også.",
+  "follow_up_field_kind": "Hva slags",
+  "follow_up_field_priority": "Prioritet",
+  "follow_up_field_class": "Klasse",
+  "follow_up_class_none": "Ingen bestemt klasse",
+  "follow_up_field_affected": "Gjelder lærere",
+  "follow_up_hint_affected": "Valgfritt. Lærerne du velger, får se tiltaket.",
+  "follow_up_affected_confirm": "{name} får se saken"
 }

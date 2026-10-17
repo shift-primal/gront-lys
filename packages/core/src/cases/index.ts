@@ -176,6 +176,7 @@ export {
   followUpSubtaskSchema,
   followUpSubtasksInputSchema,
   followUpSubtasksSchema,
+  maxFollowUpAffected,
   maxFollowUpSubtasks,
   subtaskOverdue,
 } from './types/follow-up.ts'

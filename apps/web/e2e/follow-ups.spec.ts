@@ -305,3 +305,86 @@ test('the owner works a follow up through its sections, and the controller only 
   expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await asController.context.close()
 })
+
+// Spec 0019, AC-2 "Flere detaljer": collapsed until opened, a found date after today refused, the
+// kind, priority and affected teachers set at create with "<Navn> får se saken", and the
+// teacher it concerns sees the follow up and its description. At 390px, by keyboard.
+test('a leader adds more details to a new follow up, and the teacher it concerns sees them', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const teacher = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  const base = `/s/${school.slug}`
+
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: phone,
+  })
+  const page = asLeader.page
+  await open(page, `${base}/tiltak/ny`)
+  const more = page.getByRole('button', { name: 'Flere detaljer' })
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByLabel('Beskrivelse')).toHaveCount(0)
+  await more.focus()
+  await page.keyboard.press('Enter')
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+
+  await page.getByLabel('Tittel').fill('Øv på speilrutinen')
+  await page.getByLabel('Frist').fill('2099-06-01')
+  await page.getByLabel('Beskrivelse').fill('Tre økter med speil.')
+  await page.getByLabel('Når ble behovet oppdaget?').fill('2099-01-01')
+  await page.getByLabel('Hva slags').selectOption({ label: 'Endring i rutine' })
+  await page.getByLabel('Prioritet').selectOption({ label: 'Høy' })
+  const tor = page.getByRole('checkbox', { name: 'Tor Lærer' })
+  await tor.focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByText('Tor Lærer får se saken')).toBeVisible()
+  await page.getByRole('button', { name: 'Opprett tiltak' }).click()
+  await expect(
+    page.getByText('Datoen kan ikke være frem i tid').first(),
+  ).toBeVisible()
+  expect(await axeViolations(page), 'axe on the details').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+
+  await page.getByLabel('Når ble behovet oppdaget?').fill('2020-01-01')
+  await page.getByRole('button', { name: 'Opprett tiltak' }).click()
+  await page.waitForURL(/\/sak\/TIL-1$/)
+  const main = page.getByRole('main')
+  await expect(page.getByRole('region', { name: 'Beskrivelse' })).toContainText(
+    'Tre økter med speil.',
+  )
+  await expect(main.getByText('Endring i rutine').first()).toBeVisible()
+  await expect(main.getByText('Høy').first()).toBeVisible()
+  await expect(main.getByText('Tor Lærer').first()).toBeVisible()
+  await asLeader.context.close()
+
+  // The teacher finds it under "Gjelder meg" and reads its description.
+  const asTeacher = await signedInContext(browser, baseURL ?? '', teacher, {
+    viewport: phone,
+  })
+  const tp = asTeacher.page
+  await open(tp, `${base}/tiltak`)
+  await tp.getByRole('link', { name: 'TIL-1' }).click()
+  await tp.waitForURL(/\/sak\/TIL-1$/)
+  await expect(tp.getByRole('region', { name: 'Beskrivelse' })).toContainText(
+    'Tre økter med speil.',
+  )
+  expect(await axeViolations(tp), 'axe for the teacher').toEqual([])
+  await asTeacher.context.close()
+})

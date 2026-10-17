@@ -16,6 +16,9 @@ export type FollowUpCategory = (typeof followUpCategories)[number]
 // At most this many subtasks on one follow up (AC-3).
 export const maxFollowUpSubtasks = 30
 
+// "Gjelder lærere" at create takes any number of teachers (AC-2); this only bounds the input.
+export const maxFollowUpAffected = 100
+
 // "Beskrivelse" (AC-3): what must be done, and when the need was found ("Når ble behovet
 // oppdaget?", never after today in Europe/Oslo; checked in `saveFollowUpDocument`).
 export const followUpDescriptionSchema = z.object({

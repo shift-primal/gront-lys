@@ -15,11 +15,14 @@ import {
 import { osloDay } from '@gront-lys/core/oslo'
 import {
   activeMembers,
+  activeTeachingMembers,
   anyCases,
   createCaseRecord,
+  licenceClasses,
   listCases,
   type MemberOption,
   memberStatus,
+  memberStatuses,
 } from '@gront-lys/db'
 import type { z } from 'zod'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
@@ -27,20 +30,31 @@ import type { SchoolHandlerContext } from '#/features/access/school-fn'
 // The follow up server function bodies (spec 0019), run by `schoolHandler` inside the school's
 // transaction after the school action's check.
 
-export type NewFollowUpData = z.output<typeof newFollowUpForm> & {
+// The validator always fills `affectedMemberIds`; a caller that names none may leave it out.
+export type NewFollowUpData = Omit<
+  z.output<typeof newFollowUpForm>,
+  'affectedMemberIds'
+> & {
   readonly slug: string
+  readonly affectedMemberIds?: readonly string[]
 }
 
 // "Nytt tiltak" (AC-2): the case and its reporter, the creator, in one write. "Ansvarlig" is
 // always sent; the creator is the type's default owner, so `ownerIsDefault` holds when they keep
 // themself. Every member sees who is active, so reading the owner's status before the create
 // check tells a refused creator nothing new. A due date before today is `due_in_past` (core).
+// "Flere detaljer" (AC-2) goes into the same change: the affected teachers' status and role are
+// read here under the creator's RLS (every member sees the teaching members, spec 0018 AC-6), and
+// core writes each as `affected` and the description section; a found date after today is
+// `date_in_future`.
 export async function createFollowUpAction({
   tx,
   actor,
   data,
 }: SchoolHandlerContext<NewFollowUpData>) {
   const owner = await memberStatus(tx, { memberId: data.ownerMemberId })
+  const affectedMemberIds = data.affectedMemberIds ?? []
+  const affected = await memberStatuses(tx, affectedMemberIds)
   const ctx = { now: new Date(), actor: timelineActor(actor) }
   const created = await createCaseRecord(tx, {
     id: data.id,
@@ -55,6 +69,13 @@ export async function createFollowUpAction({
           ownerMemberId: data.ownerMemberId,
           owner: owner ? { status: owner.status } : undefined,
           dueOn: data.dueOn,
+          severity: data.severity,
+          classCode: data.classCode,
+          category: data.category,
+          text: data.text,
+          foundOn: data.foundOn,
+          affectedMemberIds,
+          affected,
         },
         ctx,
       ),
@@ -66,8 +87,9 @@ export async function createFollowUpAction({
   }
 }
 
-// What the form offers: every active member as "Ansvarlig", the creator first chosen, and today
-// in Europe/Oslo as the earliest deadline. Only for a member who may create a follow up (AC-2):
+// What the form offers: every active member as "Ansvarlig", the creator first chosen, today in
+// Europe/Oslo as the earliest deadline and the latest found date, and for "Flere detaljer" the
+// licence classes and the active teaching members "Gjelder lærere" may name. Only for a member who may create a follow up (AC-2):
 // `case.create` admits every role, and the roster is no one else's business.
 export async function followUpOptionsAction({
   tx,
@@ -86,6 +108,8 @@ export async function followUpOptionsAction({
     ok: true as const,
     value: {
       members,
+      teachers: await activeTeachingMembers(tx),
+      classes: await licenceClasses(tx),
       creatorMemberId: actor.memberId,
       today: osloDay(new Date()),
     },

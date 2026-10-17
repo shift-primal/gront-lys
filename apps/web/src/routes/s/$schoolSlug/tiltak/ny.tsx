@@ -24,6 +24,8 @@ function NewFollowUp() {
     <FollowUpPage
       schoolSlug={schoolSlug}
       members={options.members}
+      teachers={options.teachers}
+      classes={options.classes}
       creatorMemberId={options.creatorMemberId}
       today={options.today}
     />

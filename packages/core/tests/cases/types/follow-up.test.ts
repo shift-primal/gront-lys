@@ -15,6 +15,7 @@ import {
   createCase,
 } from '../../../src/cases/case.ts'
 import { followUpCreate } from '../../../src/cases/flows.ts'
+import { newFollowUpFormFor } from '../../../src/cases/forms.ts'
 import { caseReference, validateCaseType } from '../../../src/cases/registry.ts'
 import { followUp } from '../../../src/cases/types/follow-up.ts'
 import { picksCase } from '../../../src/inbox/items.ts'
@@ -227,6 +228,131 @@ describe('creating a follow up (AC-2)', () => {
     expect(create(deputy, false, 'mc')).toBe(true)
     expect(create(owner, true)).toBe(false)
     expect(create(member('office', ownerId), true)).toBe(false)
+  })
+})
+
+describe('"Flere detaljer" on a new follow up (AC-2)', () => {
+  const base = {
+    id: caseId,
+    title: 'Veiledning i speilrutiner',
+    reporterMemberId: leaderId,
+    ownerMemberId: ownerId,
+    owner: { status: 'active' as const },
+    dueOn: '2026-10-20',
+  }
+  const teacher = { status: 'active' as const, role: 'teacher' as const }
+
+  it('writes the details, each affected teacher and the description in the one change', () => {
+    const created = followUpCreate(
+      {
+        ...base,
+        category: 'training_guidance',
+        severity: 'high',
+        classCode: 'B',
+        text: ' Tre økter med speil. ',
+        foundOn: '2026-10-03',
+        affectedMemberIds: [affectedId, controllerId, affectedId],
+        affected: {
+          [affectedId]: teacher,
+          [controllerId]: { status: 'active', role: 'deputy_lead' },
+        },
+      },
+      ctx,
+    )
+    if (!created.ok) throw new Error(created.error)
+    expect(created.value.insert).toMatchObject({
+      category: 'training_guidance',
+      severity: 'high',
+      classCode: 'B',
+    })
+    expect(created.value.addPeople).toEqual([
+      { memberId: leaderId, role: 'reporter' },
+      { memberId: affectedId, role: 'affected' },
+      { memberId: controllerId, role: 'affected' },
+    ])
+    expect(created.value.section).toEqual({
+      key: 'description',
+      content: { text: 'Tre økter med speil.', foundOn: '2026-10-03' },
+      expectedVersion: undefined,
+    })
+    expect(created.value.events.map((e) => e.kind)).toEqual([
+      'created',
+      'person_added',
+      'person_added',
+      'section_saved',
+    ])
+  })
+
+  it('writes no description and nobody affected when the details are left out', () => {
+    const created = followUpCreate(base, ctx)
+    expect(created.ok && created.value.section).toBeUndefined()
+    expect(created.ok && created.value.addPeople).toHaveLength(1)
+  })
+
+  it('takes only an active teaching member as affected', () => {
+    const refused = { ok: false, error: 'member_not_found' }
+    const one = (member?: {
+      status: 'active' | 'deactivated'
+      role: 'teacher' | 'office'
+    }) =>
+      followUpCreate(
+        {
+          ...base,
+          affectedMemberIds: [affectedId],
+          affected: member ? { [affectedId]: member } : {},
+        },
+        ctx,
+      )
+    expect(one()).toEqual(refused)
+    expect(one({ status: 'active', role: 'office' })).toEqual(refused)
+    expect(one({ status: 'deactivated', role: 'teacher' })).toEqual(refused)
+    expect(one({ status: 'active', role: 'teacher' }).ok).toBe(true)
+  })
+
+  it('refuses a found date after today in Oslo, a found date with no text, and an unknown kind', () => {
+    // 22:30 UTC on 3 October is already the 4th in Oslo, so the 4th is today.
+    const late = { ...ctx, now: new Date('2026-10-03T22:30:00Z') }
+    expect(
+      followUpCreate({ ...base, text: 'x', foundOn: '2026-10-04' }, late).ok,
+    ).toBe(true)
+    expect(
+      followUpCreate({ ...base, text: 'x', foundOn: '2026-10-04' }, ctx),
+    ).toEqual({ ok: false, error: 'date_in_future' })
+    expect(followUpCreate({ ...base, foundOn: '2026-10-01' }, ctx)).toEqual({
+      ok: false,
+      error: 'invalid_content',
+    })
+    expect(
+      followUpCreate({ ...base, category: 'vehicle_incident' }, ctx),
+    ).toEqual({ ok: false, error: 'invalid_category' })
+  })
+
+  it('checks the same in the browser form', () => {
+    const form = newFollowUpFormFor('2026-10-03')
+    const ok = {
+      id: caseId,
+      title: 'x',
+      ownerMemberId: ownerId,
+      dueOn: '2026-10-20',
+      text: '',
+      foundOn: '',
+      category: '',
+      severity: '',
+      classCode: '',
+      affectedMemberIds: [],
+    }
+    expect(form.parse(ok)).toMatchObject({
+      text: undefined,
+      foundOn: undefined,
+      category: undefined,
+      affectedMemberIds: [],
+    })
+    expect(
+      form.safeParse({ ...ok, foundOn: '2026-10-04', text: 'x' }).success,
+    ).toBe(false)
+    const noText = form.safeParse({ ...ok, foundOn: '2026-10-01' })
+    expect(noText.success).toBe(false)
+    expect(noText.error?.issues[0]?.path).toEqual(['text'])
   })
 })
 

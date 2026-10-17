@@ -10,7 +10,7 @@ import {
   deviationPartyRoles,
   maxDeviationParties,
 } from './types/deviation.ts'
-import { maxFollowUpSubtasks } from './types/follow-up.ts'
+import { maxFollowUpAffected, maxFollowUpSubtasks } from './types/follow-up.ts'
 import {
   caseReasonSchema,
   caseText,
@@ -109,17 +109,37 @@ export const newFollowUpForm = z.object({
     }),
   ),
   dueOn: requiredDay,
+  // "Flere detaljer" (AC-2), all optional.
+  text: optionalText(10000),
+  foundOn: optional(z.iso.date()),
+  category: optional(categoryKeySchema),
+  severity: optional(severitySchema),
+  classCode: optional(classCodeSchema),
+  affectedMemberIds: z.array(z.uuid()).max(maxFollowUpAffected).default([]),
 })
 
-// The browser's form: also refuses a deadline before `today` (from `followUpOptions`). The server
-// checks again in core (`due_in_past`).
+// A found date is part of the description, so it needs the text (`invalid_content` in core).
+function foundNeedsText(
+  value: { readonly text?: string; readonly foundOn?: string },
+  ctx: z.RefinementCtx,
+) {
+  if (value.foundOn !== undefined && value.text === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['text'], message: 'required' })
+  }
+}
+
+// The browser's form: also refuses a deadline before `today` and a found date after it (both
+// from `followUpOptions`). The server checks again in core (`due_in_past`, `date_in_future`).
 export function newFollowUpFormFor(today: string) {
-  return newFollowUpForm.extend({
-    dueOn: requiredDay.refine(
-      (day) => typeof day === 'string' && day >= today,
-      { message: 'due_in_past' },
-    ),
-  })
+  return newFollowUpForm
+    .extend({
+      dueOn: requiredDay.refine(
+        (day) => typeof day === 'string' && day >= today,
+        { message: 'due_in_past' },
+      ),
+      foundOn: occurredOnUntil(today),
+    })
+    .superRefine(foundNeedsText)
 }
 
 export type NewFollowUpForm = z.input<typeof newFollowUpForm>

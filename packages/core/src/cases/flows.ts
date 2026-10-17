@@ -141,7 +141,10 @@ export function deviationReport(
 // the creator as its reporter. "Ansvarlig" is always sent; the creator is the default owner, so
 // only another owner needs a leader for the class (`can`). The deadline may not be before today
 // in Europe/Oslo by the server's clock (`due_in_past`); that is checked on create only, a later
-// move to a past date with a reason is allowed (spec 0003).
+// move to a past date with a reason is allowed (spec 0003). "Flere detaljer" adds, in the same
+// change: each affected teacher (`person_added`; only an active teaching member, else
+// `member_not_found`) and the description (`text`, and `foundOn` not after today:
+// `date_in_future`; a found date needs a text, since it is part of the description).
 export function followUpCreate(
   input: {
     readonly id: string
@@ -154,6 +157,13 @@ export function followUpCreate(
     readonly severity?: Severity
     readonly classCode?: string
     readonly category?: string
+    // "Beskrivelse" and "Når ble behovet oppdaget?".
+    readonly text?: string
+    readonly foundOn?: string
+    // "Gjelder lærere", with each member's status and role as the edge read them under the
+    // creator's RLS; a missing id is no member.
+    readonly affectedMemberIds?: readonly string[]
+    readonly affected?: Readonly<Record<string, SuggestedMember>>
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -173,10 +183,62 @@ export function followUpCreate(
     ctx,
   )
   if (!created.ok) return created
-  if (input.dueOn !== undefined && input.dueOn < osloDay(ctx.now)) {
+  const today = osloDay(ctx.now)
+  if (input.dueOn !== undefined && input.dueOn < today) {
     return err('due_in_past')
   }
-  return created
+  if (input.foundOn !== undefined && input.foundOn > today) {
+    return err('date_in_future')
+  }
+  if (input.foundOn !== undefined && input.text === undefined) {
+    return err('invalid_content')
+  }
+  const insert = created.value.insert
+  if (!insert) throw new Error('createCase made no case')
+  const state: CaseState = {
+    case: { ...insert, number: 0, closedAt: undefined, version: 0 },
+    area: undefined,
+    sections: [],
+    people: created.value.addPeople ?? [],
+  }
+  const affected = input.affected ?? {}
+  const people: CasePerson[] = []
+  const events: CaseChange['events'][number][] = []
+  for (const memberId of new Set(input.affectedMemberIds ?? [])) {
+    const member = Object.hasOwn(affected, memberId)
+      ? affected[memberId]
+      : undefined
+    if (!isTeachingMember(member)) return err('member_not_found')
+    const added = addPerson(state, { memberId, role: 'affected', member }, ctx)
+    if (!added.ok) return added
+    people.push(...(added.value.addPeople ?? []))
+    events.push(...added.value.events)
+  }
+  const section =
+    input.text === undefined
+      ? undefined
+      : saveSection(
+          state,
+          {
+            key: 'description',
+            content: withoutUndefined({
+              text: input.text,
+              foundOn: input.foundOn,
+            }),
+          },
+          ctx,
+        )
+  if (section && !section.ok) return section
+  return ok({
+    ...created.value,
+    addPeople: [...(created.value.addPeople ?? []), ...people],
+    ...(section ? { section: section.value.section } : {}),
+    events: [
+      ...created.value.events,
+      ...events,
+      ...(section ? section.value.events : []),
+    ],
+  })
 }
 
 // The member ids "Parter" names (spec 0018, AC-8), from content that may not have passed its
