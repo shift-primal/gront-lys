@@ -4,6 +4,7 @@ import {
 } from '@gront-lys/core/people'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { z } from 'zod'
+import { readinessSummary } from '#/features/readiness/server'
 import { listTeachers } from '#/features/teachers/server'
 import { TeacherListPage } from '#/features/teachers/teacher-list'
 
@@ -28,12 +29,15 @@ export const Route = createFileRoute('/s/$schoolSlug/laerere/')({
   loader: async ({ params, context, deps }) => {
     // A paused school shows its notice from the layout; there is nothing to load.
     if (!context.school) return undefined
-    const answer = await listTeachers({
-      data: { slug: params.schoolSlug, ...deps },
-    })
+    const [answer, summary] = await Promise.all([
+      listTeachers({ data: { slug: params.schoolSlug, ...deps } }),
+      readinessSummary({ data: { slug: params.schoolSlug } }),
+    ])
     if (!answer.ok) throw notFound()
     return {
       ...answer.value,
+      // The "Klasser" tab's count (spec 0022, AC-9).
+      red: summary.ok ? summary.value.red : 0,
       q: deps.q,
       status: deps.status,
       classCode: deps.classCode,
@@ -56,6 +60,7 @@ function Teachers() {
       status={data.status}
       classCode={data.classCode}
       classChoices={data.classChoices}
+      red={data.red}
     />
   )
 }

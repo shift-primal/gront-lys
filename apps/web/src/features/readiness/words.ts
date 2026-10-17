@@ -1,0 +1,84 @@
+import type {
+  ClassGapKind,
+  PersonGapKind,
+  ReadinessRule,
+  ReadinessTone,
+} from '@gront-lys/core/readiness'
+import { m } from '@gront-lys/i18n/messages'
+import { day } from '#/features/teachers/words'
+import type { ReadinessGapView } from './actions'
+
+// The board's words (spec 0022): every gap kind and rule code from core, worded here (AC-5, AC-6,
+// AC-8). A test checks every kind and rule has its words.
+
+type Gap = ReadinessGapView<ClassGapKind | PersonGapKind>
+
+const dateOf = (gap: Gap) => (gap.date ? day(gap.date) : '')
+const classOf = (gap: Gap) => gap.classLabel ?? ''
+
+const gapWords: Readonly<
+  Record<ClassGapKind | PersonGapKind, (gap: Gap) => string>
+> = {
+  no_leader: () => m.readiness_gap_no_leader(),
+  not_covered: (gap) =>
+    gap.name
+      ? m.readiness_gap_not_covered_holder({
+          name: gap.name,
+          klasse: classOf(gap),
+        })
+      : m.readiness_gap_not_covered({ klasse: classOf(gap) }),
+  no_teacher: (gap) => m.readiness_gap_no_teacher({ klasse: classOf(gap) }),
+  cover_expiring: (gap) =>
+    m.readiness_gap_cover_expiring({ klasse: classOf(gap), date: dateOf(gap) }),
+  tea_missing: () => m.readiness_gap_tea_missing(),
+  authorisation_expired: (gap) =>
+    m.readiness_gap_authorisation_expired({
+      klasse: classOf(gap),
+      date: dateOf(gap),
+    }),
+  authorisation_expiring: (gap) =>
+    m.readiness_gap_authorisation_expiring({
+      klasse: classOf(gap),
+      date: dateOf(gap),
+    }),
+  authorisation_waiting: (gap) =>
+    m.readiness_gap_authorisation_waiting({ klasse: classOf(gap) }),
+  first_aid_instructor_missing: () => m.readiness_gap_first_aid(),
+  health_expired: (gap) =>
+    m.readiness_gap_health_expired({ date: dateOf(gap) }),
+  health_expiring: (gap) =>
+    m.readiness_gap_health_expiring({ date: dateOf(gap) }),
+  deputy_without_area: () => m.readiness_gap_deputy_without_area(),
+  leader_course_missing: () => m.readiness_gap_leader_course(),
+}
+
+export function gapText(gap: Gap): string {
+  return gapWords[gap.kind](gap)
+}
+
+export const ruleWords: Readonly<Record<ReadinessRule, () => string>> = {
+  tof_5_3_1: m.readiness_rule_tof_5_3_1,
+  tof_6_6_1_j: m.readiness_rule_tof_6_6_1_j,
+  tof_6_6_1_f: m.readiness_rule_tof_6_6_1_f,
+  tof_5_2: m.readiness_rule_tof_5_2,
+  tlf_18: m.readiness_rule_tlf_18,
+  tlf_18_5: m.readiness_rule_tlf_18_5,
+  tof_6_1_5: m.readiness_rule_tof_6_1_5,
+  tof_6_6_5: m.readiness_rule_tof_6_6_5,
+  tlf_5_1: m.readiness_rule_tlf_5_1,
+}
+
+export const gapKinds = Object.keys(gapWords) as readonly (
+  | ClassGapKind
+  | PersonGapKind
+)[]
+
+const statusWords: Readonly<Record<ReadinessTone, () => string>> = {
+  ok: m.readiness_status_ok,
+  warning: m.readiness_status_warning,
+  danger: m.readiness_status_danger,
+}
+
+export function statusWord(tone: ReadinessTone): string {
+  return statusWords[tone]()
+}

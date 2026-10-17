@@ -1,6 +1,10 @@
+import { osloDay } from '@gront-lys/core/oslo'
+import { readiness } from '@gront-lys/core/readiness'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readReadinessFacts } from '../../src/readiness.ts'
 import { demoAccounts } from '../../src/seed/demo-data.ts'
 import { demoSlugs, seedDemo } from '../../src/seed/seed-demo.ts'
+import { withSchool } from '../../src/tenancy.ts'
 import {
   connectTestDbs,
   createFixture,
@@ -61,6 +65,8 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
            where s.slug = any ($1)) as events,
          (select count(*)::int from teacher_profile t join school s on s.id = t.school_id
            where s.slug = any ($1)) as cards,
+         (select count(*)::int from class_authorisation a join school s on s.id = a.school_id
+           where s.slug = any ($1)) as authorisations,
          (select count(*)::int from two_factor f join "user" u on u.id = f.user_id
            where u.email = any ($2)) as two_factor`,
       [demoSlugs, demoAccounts.map((a) => a.email)],
@@ -92,6 +98,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       cases: 7,
       events: 29,
       cards: 11,
+      authorisations: 20,
       two_factor: 6,
     })
 
@@ -140,5 +147,27 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     ])
     expect(rows[1]?.overdue).toBe(true)
     expect(rows[0]?.reporter).toBe('anders@example.no')
+  })
+
+  it('shows the readiness board one class of each tone at Nord (spec 0022)', async () => {
+    const seeded = await seed()
+    if (!seeded.ok) throw new Error(seeded.error)
+    const { rows } = await dbs.owner.query<{ id: string }>(
+      `select id from "user" where email = 'silje@example.no'`,
+    )
+    const today = osloDay(new Date())
+    const result = await withSchool(
+      dbs.app.db,
+      { userId: rows[0]?.id ?? '', slug: 'trafikkskole-nord' },
+      async (tx) => readiness((await readReadinessFacts(tx)).facts, today),
+    )
+    if (!result.ok) throw new Error(result.error)
+    expect(result.value.classes.map((c) => [c.code, c.tone])).toEqual([
+      ['A', 'warning'],
+      ['B', 'ok'],
+      ['B78', 'ok'],
+      ['BE', 'ok'],
+      ['C1', 'danger'],
+    ])
   })
 })

@@ -1,0 +1,159 @@
+import type { CompetencePeriod } from '@gront-lys/core/people'
+import type { ReadinessFacts, ReadinessMember } from '@gront-lys/core/readiness'
+import type { DeputyArea } from '@gront-lys/core/tenancy'
+import { and, asc, eq, isNull, ne } from 'drizzle-orm'
+import {
+  type AuthorisationRow,
+  readAuthorisationsOf,
+} from './authorisations.ts'
+import {
+  deputyAreaAssignment,
+  licenceClass,
+  member,
+  teacherCompetence,
+  teacherHealth,
+  teacherProfile,
+} from './schema/index.ts'
+import { listOfferedClasses, type OfferedClass } from './school-info.ts'
+import type { Tx } from './tenancy.ts'
+
+// The facts the readiness board computes over (spec 0022), on the app role for the faglig leder,
+// who reads every row of these tables. A fixed number of reads, none per member (AC-12).
+
+export type ReadinessRead = {
+  readonly facts: ReadinessFacts
+  // What the board shows beside the codes: class labels, names, the rows the fix dialogs need.
+  readonly labels: ReadonlyMap<string, string>
+  readonly names: ReadonlyMap<
+    string,
+    {
+      readonly givenName: string | undefined
+      readonly familyName: string | undefined
+    }
+  >
+  readonly offered: readonly OfferedClass[]
+  readonly authorisations: ReadonlyMap<string, AuthorisationRow>
+}
+
+export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
+  const classes = await tx
+    .select({
+      code: licenceClass.code,
+      label: licenceClass.label,
+      sortOrder: licenceClass.sortOrder,
+      deputyArea: licenceClass.deputyArea,
+    })
+    .from(licenceClass)
+    .orderBy(asc(licenceClass.sortOrder))
+  const offered = (await listOfferedClasses(tx)).filter(
+    (c) => c.removedOn === undefined,
+  )
+  // Office members hold no card or authorisation (spec 0013), so they are left out here.
+  const members = await tx
+    .select({
+      id: member.id,
+      role: member.role,
+      status: member.status,
+      givenName: member.givenName,
+      familyName: member.familyName,
+      employmentStatus: teacherProfile.employmentStatus,
+      teachesFirstAid: teacherProfile.teachesFirstAid,
+      healthValidUntil: teacherHealth.certificateValidUntil,
+    })
+    .from(member)
+    .leftJoin(
+      teacherProfile,
+      and(
+        eq(teacherProfile.schoolId, member.schoolId),
+        eq(teacherProfile.memberId, member.id),
+      ),
+    )
+    .leftJoin(
+      teacherHealth,
+      and(
+        eq(teacherHealth.schoolId, member.schoolId),
+        eq(teacherHealth.memberId, member.id),
+      ),
+    )
+    .where(ne(member.role, 'office'))
+    // The board lists people by family name within a tone (AC-6); the core sort keeps this order.
+    .orderBy(asc(member.familyName), asc(member.givenName), asc(member.id))
+  const competences = await tx
+    .select({
+      memberId: teacherCompetence.memberId,
+      kind: teacherCompetence.kind,
+      validFrom: teacherCompetence.validFrom,
+      validTo: teacherCompetence.validTo,
+    })
+    .from(teacherCompetence)
+  const authorisationsOf = await readAuthorisationsOf(
+    tx,
+    members.map((m) => m.id),
+  )
+  const holders = await tx
+    .select({
+      area: deputyAreaAssignment.area,
+      memberId: deputyAreaAssignment.memberId,
+    })
+    .from(deputyAreaAssignment)
+    .where(isNull(deputyAreaAssignment.endedOn))
+
+  const competencesOf = new Map<string, CompetencePeriod[]>()
+  for (const c of competences) {
+    const list = competencesOf.get(c.memberId) ?? []
+    list.push({
+      kind: c.kind,
+      validFrom: c.validFrom,
+      validTo: c.validTo ?? undefined,
+    })
+    competencesOf.set(c.memberId, list)
+  }
+  const readinessMembers: ReadinessMember[] = members.map((m) => ({
+    id: m.id,
+    role: m.role,
+    status: m.status,
+    employmentStatus: m.employmentStatus ?? 'active',
+    teachesFirstAid: m.teachesFirstAid ?? false,
+    healthValidUntil: m.healthValidUntil ?? undefined,
+    competences: competencesOf.get(m.id) ?? [],
+    authorisations: (authorisationsOf.get(m.id) ?? []).map((a) => ({
+      id: a.id,
+      classCode: a.classCode,
+      version: a.version,
+      endedOn: a.endedOn,
+      checks: a.checks,
+    })),
+  }))
+  const areaHolders: Partial<Record<DeputyArea, string>> = {}
+  for (const h of holders) areaHolders[h.area] = h.memberId
+
+  return {
+    facts: {
+      licenceClasses: classes.map((c) => ({
+        code: c.code,
+        sortOrder: c.sortOrder,
+        deputyArea: c.deputyArea ?? undefined,
+      })),
+      offered: offered.map((c) => ({
+        code: c.code,
+        teaConfirmedOn: c.teaConfirmedOn,
+      })),
+      members: readinessMembers,
+      areaHolders,
+    },
+    labels: new Map(classes.map((c) => [c.code, c.label])),
+    names: new Map(
+      members.map((m) => [
+        m.id,
+        {
+          givenName: m.givenName ?? undefined,
+          familyName: m.familyName ?? undefined,
+        },
+      ]),
+    ),
+    offered,
+    authorisations: new Map(
+      [...authorisationsOf.values()].flat().map((a) => [a.id, a]),
+    ),
+  }
+}

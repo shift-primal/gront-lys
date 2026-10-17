@@ -24,6 +24,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { roleWord } from '#/features/people/words'
 import type { TeacherListRow } from './actions'
+import { TeachersTabs } from './teachers-tabs'
 import { day, healthWord, statusWord } from './words'
 
 const filterWords: Readonly<Record<TeacherListStatus, () => string>> = {
@@ -44,6 +45,7 @@ export function TeacherListPage({
   status,
   classCode,
   classChoices,
+  red,
 }: {
   readonly schoolSlug: string
   readonly rows: readonly TeacherListRow[]
@@ -56,6 +58,7 @@ export function TeacherListPage({
     readonly code: string
     readonly label: string
   }[]
+  readonly red: number
 }) {
   const navigate = useNavigate()
   const [typed, setTyped] = useState(q ?? '')
@@ -76,6 +79,7 @@ export function TeacherListPage({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={m.teachers_title()} lead={m.teachers_lead()} />
+      <TeachersTabs schoolSlug={schoolSlug} red={red} />
       <search>
         <form
           noValidate

@@ -45,7 +45,7 @@ export function DeputySection({
   }
   if (!deputy.shown) return null
   return (
-    <Card className="flex flex-col gap-4">
+    <Card id="faglig-medansvarlig" className="flex flex-col gap-4">
       <h2 className="text-xl">{m.teachers_deputy_heading()}</h2>
       {deputy.noArea ? (
         <InlineStatus tone="info">{m.teachers_deputy_no_area()}</InlineStatus>

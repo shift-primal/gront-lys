@@ -190,6 +190,7 @@ export {
   setSchoolStatus,
   withdrawLeaderInvite,
 } from './provisioning.ts'
+export { type ReadinessRead, readReadinessFacts } from './readiness.ts'
 export {
   type AddOfferedClassError,
   addableClasses,

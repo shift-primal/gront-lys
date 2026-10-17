@@ -64,9 +64,11 @@ type FieldApi<V> = {
 }
 
 function ReadCard({
+  id,
   title,
   children,
 }: {
+  readonly id?: string
   readonly title: string
   readonly children: ReactNode
 }) {
@@ -74,6 +76,7 @@ function ReadCard({
   const titleId = useId()
   return (
     <Card
+      id={id}
       role="region"
       aria-labelledby={titleId}
       className="flex flex-col gap-4"
@@ -484,11 +487,16 @@ export function HealthSection({ schoolSlug, card }: SectionProps) {
   )
 
   if (!card.editable.health) {
-    return <ReadCard title={m.teachers_health_heading()}>{read()}</ReadCard>
+    return (
+      <ReadCard id="helseattest" title={m.teachers_health_heading()}>
+        {read()}
+      </ReadCard>
+    )
   }
   return (
     <>
       <EditableSection
+        id="helseattest"
         title={m.teachers_health_heading()}
         isDirty={dirty}
         labels={{ edit: m.teachers_edit() }}

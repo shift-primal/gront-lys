@@ -42,6 +42,7 @@ type Mode = 'reading' | 'editing' | 'saving' | 'conflict'
 // States: reading, editing, saving, saved (inline "Lagret"), error and conflict. On a conflict the user's
 // input stays, and the person can see the other version or keep their own.
 export function Section({
+  id,
   title,
   renderRead,
   renderEdit,
@@ -51,6 +52,8 @@ export function Section({
   onCancel,
   labels,
 }: {
+  // An anchor a link can land on (`/laerere/<id>#helseattest`, spec 0022).
+  readonly id?: string
   readonly title: string
   readonly renderRead: () => ReactNode
   readonly renderEdit: () => ReactNode
@@ -153,6 +156,7 @@ export function Section({
 
   return (
     <Card
+      id={id}
       role="region"
       aria-labelledby={titleId}
       data-mode={mode}
