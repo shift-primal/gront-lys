@@ -5,9 +5,10 @@ import { Card } from '@gront-lys/ui/card'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { TeaReportSection, TeaTriageSection } from '#/features/tea/tea-sections'
 import type { CasePageData } from './actions'
 import { CaseHistory } from './case-history'
-import { caseBadgeWord, nextStepLine } from './case-words'
+import { caseBadgeWord, nextStepLine, teaBadgeTone } from './case-words'
 import { DescriptionSection } from './description-section'
 import { EntriesSection } from './entries-section'
 import { FactsSection } from './facts-section'
@@ -49,6 +50,8 @@ export function CasePage({
   readonly schoolSlug: string
 }) {
   const badge = caseBadge(page, page.now)
+  // A TEA deviation registered afterwards shows "Etterregistrering", not red (spec 0021, AC-5).
+  const backfill = page.teaBackfill === true
   return (
     <div className="flex flex-col gap-6">
       <nav aria-label={m.case_breadcrumb_label()}>
@@ -69,13 +72,33 @@ export function CasePage({
           <span className="rounded-control border border-border-control px-2 py-0.5 text-sm font-medium">
             {typeLabel(page.type)}
           </span>
-          <Badge tone={badge.tone}>{caseBadgeWord(badge, page.type)}</Badge>
+          <Badge tone={teaBadgeTone(badge, backfill)}>
+            {caseBadgeWord(badge, page.type, { backfill })}
+          </Badge>
         </div>
         <PageHeader title={page.title} />
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <DescriptionSection page={page} schoolSlug={schoolSlug} />
+          {page.teaReport ? (
+            <SectionAnchor sectionKey="report">
+              <TeaReportSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaReport}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaTriage ? (
+            <SectionAnchor sectionKey="triage">
+              <TeaTriageSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaTriage}
+              />
+            </SectionAnchor>
+          ) : null}
           {page.meetingPlan ? (
             <SectionAnchor sectionKey="plan">
               <MeetingPlanSection

@@ -46,6 +46,7 @@ const inspection = defineCaseType({
   sectionRequired: [{ from: 'reviewing', to: 'done', section: 'plan' }],
   categories: [],
   fields: {
+    title: 'required',
     severity: 'absent',
     class: 'required',
     due: 'optional',
@@ -407,7 +408,12 @@ describe('the registered types (AC-1, AC-15)', () => {
   })
 
   it('lists every step with its stage for the generated CHECK', () => {
-    expect(caseTypeKeys).toEqual(['deviation', 'follow_up', 'meeting'])
+    expect(caseTypeKeys).toEqual([
+      'deviation',
+      'follow_up',
+      'meeting',
+      'tea_deviation',
+    ])
     expect(caseTypeSteps).toEqual([
       ['deviation', 'reported', 'new'],
       ['deviation', 'handling', 'in_progress'],
@@ -422,6 +428,13 @@ describe('the registered types (AC-1, AC-15)', () => {
       ['meeting', 'held', 'in_progress'],
       ['meeting', 'closed', 'closed'],
       ['meeting', 'cancelled', 'cancelled'],
+      ['tea_deviation', 'reported', 'new'],
+      ['tea_deviation', 'investigating', 'in_progress'],
+      ['tea_deviation', 'correcting', 'in_progress'],
+      ['tea_deviation', 'notifying', 'in_progress'],
+      ['tea_deviation', 'verifying', 'in_progress'],
+      ['tea_deviation', 'closed', 'closed'],
+      ['tea_deviation', 'cancelled', 'cancelled'],
     ])
   })
 
@@ -492,6 +505,14 @@ describe('categories (spec 0018, AC-1, AC-2)', () => {
       ['meeting', 'escalated_deviation'],
       ['meeting', 'all_staff'],
       ['meeting', 'other'],
+      ['tea_deviation', 'not_registered'],
+      ['tea_deviation', 'wrong_date'],
+      ['tea_deviation', 'wrong_course'],
+      ['tea_deviation', 'wrong_student'],
+      ['tea_deviation', 'wrong_teacher'],
+      ['tea_deviation', 'wrong_class'],
+      ['tea_deviation', 'duplicate'],
+      ['tea_deviation', 'other'],
     ])
   })
 
@@ -741,5 +762,80 @@ describe('creatorCategories and refusePastDue (spec 0020, AC-1, AC-3)', () => {
         .ok,
     ).toBe(true)
     expect(createCase(base, ctx).ok).toBe(true)
+  })
+})
+
+describe('derived fields, sectionSteps and the faglig leder audience (spec 0021, AC-4, AC-5, AC-8)', () => {
+  const problems = (patch: Partial<CaseTypeDefinition>) => {
+    const check = validateCaseType(
+      { ...(inspection as CaseTypeDefinition), ...patch },
+      [deviation],
+    )
+    return check.ok ? [] : check.error
+  }
+  const fields = inspection.fields as CaseTypeDefinition['fields']
+  const derivedDue = () => '2026-10-05'
+
+  it('accepts a derived title and a derived due date with its derivedDue', () => {
+    expect(
+      problems({
+        fields: { ...fields, title: 'derived', due: 'derived' },
+        derivedDue,
+      }),
+    ).toEqual([])
+  })
+
+  it('refuses a derived field it cannot compute, and a derivedDue without one', () => {
+    expect(problems({ fields: { ...fields, due: 'derived' } })).toEqual([
+      'due is derived, but there is no derivedDue',
+    ])
+    expect(problems({ derivedDue })).toEqual([
+      'derivedDue is set, but due is optional',
+    ])
+    expect(problems({ fields: { ...fields, class: 'derived' } })).toEqual([
+      'class is derived, but only title and due can be',
+    ])
+    expect(problems({ fields: { ...fields, title: 'optional' } })).toEqual([
+      'title is optional, but a case always has one',
+    ])
+    expect(
+      problems({
+        fields: { ...fields, due: 'derived' },
+        derivedDue,
+        refusePastDue: true,
+      }),
+    ).toEqual(['refusePastDue is set, but due is derived'])
+  })
+
+  it('refuses sectionSteps naming an unknown section or step, or no step', () => {
+    expect(
+      problems({ sectionSteps: { plan: ['planned', 'running'] } }),
+    ).toEqual([])
+    expect(problems({ sectionSteps: { notes: ['planned'] } })).toEqual([
+      'sectionSteps names unknown section notes',
+    ])
+    expect(problems({ sectionSteps: { plan: ['waiting'] } })).toEqual([
+      'sectionSteps for plan names unknown step waiting',
+    ])
+    expect(problems({ sectionSteps: { plan: [] } })).toEqual([
+      'sectionSteps for plan names no step',
+    ])
+  })
+
+  it('accepts faglig_leder as a section reader and writer and as a step mover', () => {
+    const sections = inspection.sections as CaseTypeDefinition['sections']
+    expect(
+      problems({
+        sections: {
+          ...sections,
+          plan: {
+            ...(sections.plan as CaseTypeDefinition['sections'][string]),
+            readers: ['leader', 'faglig_leder'],
+            writers: ['faglig_leder'],
+          },
+        },
+        stepMovers: { reviewing: ['faglig_leder'] },
+      }),
+    ).toEqual([])
   })
 })

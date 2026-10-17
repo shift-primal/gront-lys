@@ -69,6 +69,9 @@ export type InboxBadge =
       readonly tone: 'warning'
       readonly dueOn: string
       readonly today: boolean
+      // Calendar days left in Europe/Oslo, 0 today: a TEA deviation's chip counts them (spec
+      // 0021, AC-5).
+      readonly days: number
     }
   | { readonly kind: 'new'; readonly tone: 'info' }
   | { readonly kind: 'handling'; readonly tone: 'neutral' }
@@ -240,7 +243,13 @@ function openBadge(
       return { kind: 'overdue', tone: 'danger', days: -left }
     }
     if (left <= soonDays) {
-      return { kind: 'due', tone: 'warning', dueOn: c.dueOn, today: left === 0 }
+      return {
+        kind: 'due',
+        tone: 'warning',
+        dueOn: c.dueOn,
+        today: left === 0,
+        days: left,
+      }
     }
   }
   return c.stage === 'new'

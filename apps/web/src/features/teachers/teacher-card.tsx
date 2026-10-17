@@ -1,6 +1,8 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
+import { buttonStyles } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
+import { cn } from '@gront-lys/ui/cn'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { PageHeader } from '@gront-lys/ui/page-header'
@@ -41,7 +43,27 @@ export function TeacherCardPage({
           {m.teachers_card_back()}
         </Link>
       ) : null}
-      <PageHeader title={card.name} lead={roleWord(card.role)} />
+      <PageHeader
+        title={card.name}
+        lead={roleWord(card.role)}
+        actions={
+          // "Meld TEA-avvik" with this teacher filled in (spec 0021, AC-2); the form names only
+          // active teaching members, so a deactivated card has none.
+          card.deactivated ? undefined : (
+            <Link
+              to="/s/$schoolSlug/tea-avvik/ny"
+              params={{ schoolSlug }}
+              search={{ laerer: card.memberId }}
+              className={cn(
+                buttonStyles({ variant: 'secondary' }),
+                'no-underline',
+              )}
+            >
+              {m.tea_report_for_teacher()}
+            </Link>
+          )
+        }
+      />
       {card.deactivated ? (
         <InlineStatus tone="info">{m.teachers_card_deactivated()}</InlineStatus>
       ) : null}

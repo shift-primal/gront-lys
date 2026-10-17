@@ -24,7 +24,7 @@ Training registered wrong in the road authority's systems (F-047, F-048, F-049):
 **Spec:** [0021](../specs/0021-tea-deviations/index.md)
 - [x] Design it (spec): `/architect tea deviations`
 - [ ] Build it: `/develop tea deviations`
-  - [ ] Thin thread: type, derived deadline, step-locked sections, report form and receipt (AC-1 to AC-5, AC-8, AC-14)
+  - [x] Thin thread: type, derived deadline, step-locked sections, report form and receipt (AC-1 to AC-5, AC-8, AC-14). Evidence: `packages/core/tests/cases/types/tea-deviation.test.ts` (type, `teaDue` 2026-10-01 → 2026-10-05 and 2026-09-29 → 2026-10-03, `field_not_allowed`, `section_closed`, the AC-14 errors, `faglig_leder`, hidden reasons), `apps/web/tests/features/tea/actions.int.test.ts` (one case per form id, `TEA-n`, the title without the elevnummer, `no_owner`, the page narrowed by `sectionSteps`), migration `0031_tea_deviations`, `apps/web/e2e/tea-deviations.spec.ts` (form, receipt, axe at 390px)
   - [ ] Handling: steps, late flags, faglig leder verifies and closes, final report (AC-6, AC-7, AC-9)
   - [ ] List and inbox (AC-10 to AC-13)
 - [ ] Verify it: `/check verify tea deviations`

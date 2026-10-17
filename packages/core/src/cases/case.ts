@@ -4,6 +4,7 @@ import type { DeputyArea, MemberRole, MemberStatus } from '../tenancy/values.ts'
 import {
   type CaseTypeDefinition,
   type FieldRule,
+  type SectionContents,
   type StepFacts,
   stepRoles,
 } from './define.ts'
@@ -15,6 +16,7 @@ import {
   type CaseLinkKind,
   type CasePersonRole,
   type CaseStage,
+  caseTitleSchema,
   isFrozen,
   noteTextSchema,
   redactableKinds,
@@ -186,6 +188,19 @@ export type CaseError =
   | 'invalid_source'
   // The category is one the owner's role may not create (AC-2): take over the owner first.
   | 'owner_category_mismatch'
+  // A TEA deviation's elevnummer is 1 to 9 digits, never a name or a fødselsnummer (spec 0021,
+  // AC-2).
+  | 'student_reference_invalid'
+  // A date before the training it is about (spec 0021, AC-2, AC-4).
+  | 'date_before_training'
+  // A TSK date on training that was never reported (spec 0021, AC-2, AC-6).
+  | 'tsk_date_not_allowed'
+  // A section written at a step its `sectionSteps` does not list (spec 0021, AC-4).
+  | 'section_closed'
+  // The triage found no TEA error, so the case is cancelled, not moved on (spec 0021, AC-7).
+  | 'triage_not_tea'
+  // The check in TEA found it still wrong, so the case goes back to correcting (spec 0021, AC-7).
+  | 'verification_failed'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -206,13 +221,77 @@ function categoryProblem(
     : undefined
 }
 
+// A derived field (spec 0021, AC-5) is never typed, so a value for it is refused like an absent
+// one.
 function fieldProblem(
   rule: FieldRule,
   value: unknown,
 ): 'field_required' | 'field_not_allowed' | undefined {
   if (rule === 'required' && value === undefined) return 'field_required'
-  if (rule === 'absent' && value !== undefined) return 'field_not_allowed'
+  if ((rule === 'absent' || rule === 'derived') && value !== undefined) {
+    return 'field_not_allowed'
+  }
   return undefined
+}
+
+// The saved document sections by key, with a change's writes on top.
+function contentsOf(
+  sections: readonly Pick<CaseSection, 'key' | 'content'>[],
+  writes: readonly Pick<SectionWrite, 'key' | 'content'>[] = [],
+): SectionContents {
+  return Object.fromEntries(
+    [...sections, ...writes].map((s) => [s.key, s.content]),
+  )
+}
+
+// The due date a type with a derived due (spec 0021, AC-5) has for this category and these
+// sections; none for any other type.
+function derivedDueOf(
+  def: CaseTypeDefinition,
+  input: {
+    readonly category: string | undefined
+    readonly sections: SectionContents
+  },
+): string | undefined {
+  return def.fields.due === 'derived' ? def.derivedDue?.(input) : undefined
+}
+
+// Re-derives the due date in the same change (spec 0021, AC-5) after a section save, a category
+// change or a field change on a type whose due is derived: the case as the change leaves it, its
+// due date from `derivedDue`, and when that differs a `dueOn` patch with `due_set` (from none) or
+// `due_changed`, each marked `derived: true` in its body and carrying no reason. The patch bumps
+// the case version like any change; a change that already patches keeps its expected version.
+function withDerivedDue(
+  def: CaseTypeDefinition,
+  state: CaseState,
+  change: CaseChange,
+  ctx: CaseContext,
+): CaseChange {
+  if (def.fields.due !== 'derived' || change.insert) return change
+  const values = change.patch?.values ?? {}
+  const category = 'category' in values ? values.category : state.case.category
+  const due = derivedDueOf(def, {
+    category,
+    sections: contentsOf(state.sections, change.sections),
+  })
+  const current = 'dueOn' in values ? values.dueOn : state.case.dueOn
+  if (due === current) return change
+  const event: NewCaseEvent =
+    current === undefined
+      ? { kind: 'due_set', actor: ctx.actor, body: { to: due, derived: true } }
+      : {
+          kind: 'due_changed',
+          actor: ctx.actor,
+          body: { from: current, to: due, derived: true },
+        }
+  return {
+    ...change,
+    patch: {
+      expectedVersion: change.patch?.expectedVersion ?? state.case.version,
+      values: { ...values, dueOn: due },
+    },
+    events: [...change.events, event],
+  }
 }
 
 export type CreateCaseInput = {
@@ -232,6 +311,13 @@ export type CreateCaseInput = {
   readonly activeLeaderId?: string
   // Defaults to the type's `defaultAudience`; who may pick another is `can`'s call.
   readonly audience?: Audience
+  // Document sections saved with the case (spec 0021, AC-2: a TEA deviation's `report`), each
+  // through the section's schema, `sectionSteps` and the type's `deriveSection`, as a save would.
+  // They count for a derived due date.
+  readonly sections?: readonly {
+    readonly key: string
+    readonly content: unknown
+  }[]
 }
 
 export function createCase(
@@ -246,6 +332,13 @@ export function createCase(
     fieldProblem(def.fields.category, input.category) ??
     categoryProblem(def, input.category)
   if (problem) return err(problem)
+  // A derived title is built by the edge (spec 0021, AC-2); core checks it as any title.
+  if (
+    def.fields.title === 'derived' &&
+    !caseTitleSchema.safeParse(input.title).success
+  ) {
+    return err('invalid_content')
+  }
   // Before today in Europe/Oslo by the server's clock, for a type that says so (spec 0019, AC-2).
   if (
     def.refusePastDue === true &&
@@ -264,23 +357,56 @@ export function createCase(
 
   const step = def.initialStep
   const audience = input.audience ?? def.defaultAudience
+  const addPeople: readonly CasePerson[] = input.reporterMemberId
+    ? [{ memberId: input.reporterMemberId, role: 'reporter' }]
+    : []
+  const insert: NewCase = {
+    id: input.id,
+    type: def.key,
+    title: input.title,
+    stage: stageOf(def, step),
+    step,
+    severity: input.severity,
+    ownerMemberId,
+    classCode: input.classCode,
+    dueOn: input.dueOn,
+    category: input.category,
+    audience,
+  }
+  // The new case as it will be, so each section passes the same checks as a later save.
+  const writes: SectionWrite[] = []
+  for (const section of input.sections ?? []) {
+    if (writes.some((w) => w.key === section.key)) return err('invalid_content')
+    const state: CaseState = {
+      case: { ...insert, number: 0, closedAt: undefined, version: 0 },
+      area: undefined,
+      sections: writes.map((w) => ({
+        key: w.key,
+        content: w.content,
+        version: 1,
+      })),
+      people: addPeople,
+    }
+    const content = documentContent(state, section.key, section.content, ctx)
+    if (!content.ok) return content
+    writes.push({
+      key: section.key,
+      content: content.value,
+      expectedVersion: undefined,
+    })
+  }
+  // The due date of a type that derives it comes from the case as created (spec 0021, AC-5).
+  const dueOn =
+    def.fields.due === 'derived'
+      ? derivedDueOf(def, {
+          category: input.category,
+          sections: contentsOf(writes),
+        })
+      : input.dueOn
   return ok({
-    insert: {
-      id: input.id,
-      type: def.key,
-      title: input.title,
-      stage: stageOf(def, step),
-      step,
-      severity: input.severity,
-      ownerMemberId,
-      classCode: input.classCode,
-      dueOn: input.dueOn,
-      category: input.category,
-      audience,
-    },
-    addPeople: input.reporterMemberId
-      ? [{ memberId: input.reporterMemberId, role: 'reporter' }]
-      : [],
+    insert: { ...insert, dueOn },
+    addPeople,
+    ...(writes.length > 0 ? { sections: writes } : {}),
     events: [
       {
         kind: 'created',
@@ -290,12 +416,20 @@ export function createCase(
           step,
           severity: input.severity,
           classCode: input.classCode,
-          dueOn: input.dueOn,
+          dueOn,
           category: input.category,
           ownerMemberId,
           audience,
         },
       },
+      ...writes.map(
+        (w): NewCaseEvent => ({
+          kind: 'section_saved',
+          actor: ctx.actor,
+          sectionKey: w.key,
+          body: { content: w.content },
+        }),
+      ),
     ],
   })
 }
@@ -556,6 +690,13 @@ export function changeFields(
   const current = state.case
   if (isFrozen(current.stage)) return err('case_frozen')
   const def = typeOf(current.type, ctx)
+  // Nobody types a derived title or due date (spec 0021, AC-2, AC-5), not even its own value.
+  if (
+    (def.fields.title === 'derived' && input.title !== undefined) ||
+    (def.fields.due === 'derived' && input.dueOn !== undefined)
+  ) {
+    return err('field_not_allowed')
+  }
   const title = target(input.title, current.title)
   const severity = target(input.severity, current.severity)
   const classCode = target(input.classCode, current.classCode)
@@ -663,20 +804,27 @@ export function changeFields(
   ]
   if (events.length === 0) return ok({ events: [] })
 
-  return ok({
-    patch: {
-      expectedVersion: input.expectedVersion,
-      values: {
-        ...(title.changed ? { title: title.to } : {}),
-        ...(severity.changed ? { severity: severity.to } : {}),
-        ...(category.changed ? { category: category.to } : {}),
-        ...(owner.changed ? { ownerMemberId: owner.to } : {}),
-        ...(classCode.changed ? { classCode: classCode.to } : {}),
-        ...(due.changed ? { dueOn: due.to } : {}),
+  return ok(
+    withDerivedDue(
+      def,
+      state,
+      {
+        patch: {
+          expectedVersion: input.expectedVersion,
+          values: {
+            ...(title.changed ? { title: title.to } : {}),
+            ...(severity.changed ? { severity: severity.to } : {}),
+            ...(category.changed ? { category: category.to } : {}),
+            ...(owner.changed ? { ownerMemberId: owner.to } : {}),
+            ...(classCode.changed ? { classCode: classCode.to } : {}),
+            ...(due.changed ? { dueOn: due.to } : {}),
+          },
+        },
+        events,
       },
-    },
-    events,
-  })
+      ctx,
+    ),
+  )
 }
 
 export function isEmptyChange(change: CaseChange): boolean {
@@ -762,12 +910,75 @@ function sectionOf(
   ctx: CaseContext,
 ): Result<Record<string, unknown>, CaseError> {
   if (isFrozen(state.case.stage)) return err('case_frozen')
-  const sections = typeOf(state.case.type, ctx).sections
+  const def = typeOf(state.case.type, ctx)
+  const sections = def.sections
   const section = Object.hasOwn(sections, key) ? sections[key] : undefined
   if (!section) return err('unknown_section')
   if (section.kind !== kind) return err('wrong_section_kind')
+  // Written only at the steps the type lists for it (spec 0021, AC-4), so the record reads in
+  // order.
+  if (!sectionOpen(def, key, state.case.step)) return err('section_closed')
   const parsed = section.schema.safeParse(content)
   return parsed.success ? ok(parsed.data) : err('invalid_content')
+}
+
+function stepsOfSection(
+  def: Pick<CaseTypeDefinition, 'sectionSteps'>,
+  key: string,
+): readonly string[] | undefined {
+  const steps: Readonly<Record<string, readonly string[] | undefined>> =
+    def.sectionSteps ?? {}
+  return Object.hasOwn(steps, key) ? steps[key] : undefined
+}
+
+// Whether a section may be written at a step: always, unless the type's `sectionSteps` lists the
+// steps it may be written at (spec 0021, AC-4).
+export function sectionOpen(
+  def: Pick<CaseTypeDefinition, 'sectionSteps'>,
+  key: string,
+  step: string,
+): boolean {
+  const steps = stepsOfSection(def, key)
+  return steps === undefined || steps.includes(step)
+}
+
+export type SectionPhase = 'open' | 'done' | 'later'
+
+// Where a section stands at a step (spec 0021, AC-4): `open` at a step it may be written at,
+// `done` once the case has passed its first such step, `later` before that, in the order the
+// type lists its steps. None for a section without `sectionSteps`, which every step shows.
+export function sectionPhase(
+  def: Pick<CaseTypeDefinition, 'sectionSteps' | 'steps'>,
+  key: string,
+  step: string,
+): SectionPhase | undefined {
+  const steps = stepsOfSection(def, key)
+  if (steps === undefined) return undefined
+  if (steps.includes(step)) return 'open'
+  const order = Object.keys(def.steps)
+  const first = Math.min(...steps.map((s) => order.indexOf(s)))
+  return first < order.indexOf(step) ? 'done' : 'later'
+}
+
+// A document section's content as it would be stored: the section's schema, then the type's
+// `deriveSection` over it (spec 0021, AC-6), with the case's category and the other sections.
+function documentContent(
+  state: CaseState,
+  key: string,
+  content: unknown,
+  ctx: CaseContext,
+): Result<Record<string, unknown>, CaseError> {
+  const parsed = sectionOf(state, key, 'document', content, ctx)
+  if (!parsed.ok) return parsed
+  const def = typeOf(state.case.type, ctx)
+  return ok(
+    def.deriveSection
+      ? def.deriveSection(key, parsed.value, {
+          category: state.case.category,
+          sections: contentsOf(state.sections),
+        })
+      : parsed.value,
+  )
 }
 
 // A document section: each save raises its version and snapshots the full content. Saving
@@ -784,29 +995,36 @@ export function saveSection(
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
-  const content = sectionOf(state, input.key, 'document', input.content, ctx)
+  const content = documentContent(state, input.key, input.content, ctx)
   if (!content.ok) return content
   const current = state.sections.find((s) => s.key === input.key)
   if (current && sameContent(current.content, content.value)) {
     return ok({ events: [] })
   }
-  return ok({
-    sections: [
+  return ok(
+    withDerivedDue(
+      typeOf(state.case.type, ctx),
+      state,
       {
-        key: input.key,
-        content: content.value,
-        expectedVersion: input.expectedVersion,
+        sections: [
+          {
+            key: input.key,
+            content: content.value,
+            expectedVersion: input.expectedVersion,
+          },
+        ],
+        events: [
+          {
+            kind: 'section_saved',
+            actor: ctx.actor,
+            sectionKey: input.key,
+            body: { content: content.value },
+          },
+        ],
       },
-    ],
-    events: [
-      {
-        kind: 'section_saved',
-        actor: ctx.actor,
-        sectionKey: input.key,
-        body: { content: content.value },
-      },
-    ],
-  })
+      ctx,
+    ),
+  )
 }
 
 // Whether two section contents hold the same values, whatever order their keys come in (the

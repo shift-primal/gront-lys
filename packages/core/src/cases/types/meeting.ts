@@ -126,6 +126,7 @@ export const meeting = defineCaseType({
   spawns: ['follow_up'],
   categories: meetingCategories,
   fields: {
+    title: 'required',
     severity: 'absent',
     class: 'optional',
     // "Dato": the meeting date, which may be in the past for a meeting recorded afterwards, so

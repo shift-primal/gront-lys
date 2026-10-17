@@ -98,6 +98,7 @@ describe('the follow up type (spec 0019, AC-1)', () => {
       'cancelled',
     ])
     expect(followUp.fields).toEqual({
+      title: 'required',
       severity: 'optional',
       class: 'optional',
       due: 'required',

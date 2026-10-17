@@ -62,6 +62,12 @@ import {
   saveDeviationDocument,
   saveFollowUpDocument,
   saveMeetingDocument,
+  saveTeaDocument,
+  sectionPhase,
+  type TeaReport,
+  type TeaTriage,
+  teaReportSchema,
+  teaTriageSchema,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import { err } from '@gront-lys/core/result'
@@ -153,6 +159,8 @@ export type TimelineLine = {
     | { readonly kind: 'system' | 'masked' }
   readonly redacted: boolean
   readonly reason?: string
+  // The event had a reason the viewer may not read (spec 0021, AC-13).
+  readonly reasonHidden?: boolean
   readonly text?: string
   readonly from?: string
   readonly to?: string
@@ -166,6 +174,8 @@ export type TimelineLine = {
   readonly link?: Pick<CaseLinkRow, 'reference' | 'direction' | 'kind' | 'type'>
   // The minutes version a read receipt names (spec 0020, AC-11).
   readonly version?: number
+  // A due date core derived, not one a person set (spec 0021, AC-5).
+  readonly derived?: boolean
 }
 
 // One entry of "Fakta" or "Uttalelser" as the viewer may read it (spec 0018, AC-7, AC-15).
@@ -292,6 +302,14 @@ export type CasePageData = {
   readonly agenda?: DocumentData<MeetingAgenda>
   readonly minutes?: DocumentData<MeetingMinutes>
   readonly leaderNote?: DocumentData<MeetingLeaderNote>
+  // A TEA deviation's "Meldingen" and "Vurdering av meldingen" (spec 0021, AC-3, AC-4), each only
+  // when the viewer reads it and narrowed by `sectionSteps`: the current step's section as a form
+  // (`canSave`), an earlier one read only and only when saved, a later one never sent. The
+  // elevnummer is only ever in `teaReport`.
+  readonly teaReport?: DocumentData<TeaReport>
+  readonly teaTriage?: DocumentData<TeaTriage>
+  // "Etterregistrering" in place of the red chip (AC-5), only for a reader of the report.
+  readonly teaBackfill?: boolean
   // Who an agenda item may name as bringing it: the meeting's owner and people; only when the
   // viewer may save the agenda.
   readonly agendaOwnerOptions?: readonly MemberOption[]
@@ -384,6 +402,8 @@ function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
     actor: event.actor,
     redacted: event.redaction !== undefined,
     reason: event.reason,
+    ...(event.reasonHidden ? { reasonHidden: true } : {}),
+    ...(body.derived === true ? { derived: true } : {}),
     text: text(body.text),
     from: text(body.from),
     to: text(body.to),
@@ -651,6 +671,28 @@ export async function caseByReferenceAction({
   const leaderNote = isMeeting
     ? documentOf('leader_note', meetingLeaderNoteSchema)
     : undefined
+  // A section written only at some steps (spec 0021, AC-4): sent as a form at its step, read only
+  // once it is done and was saved, and never before its step.
+  function stepDocumentOf<T>(
+    key: string,
+    schema: z.ZodType<T>,
+  ): DocumentData<T> | undefined {
+    const phase = sectionPhase(def, key, current.step)
+    if (phase === 'later') return undefined
+    const doc = documentOf(key, schema)
+    if (!doc || (phase === 'done' && doc.version === undefined)) {
+      return undefined
+    }
+    return doc
+  }
+  const isTea = current.type === 'tea_deviation'
+  const teaReport = isTea
+    ? stepDocumentOf('report', teaReportSchema)
+    : undefined
+  const teaTriage = isTea
+    ? stepDocumentOf('triage', teaTriageSchema)
+    : undefined
+  const teaTeacherId = teaReport?.content?.teacherMemberId
   // The facts a meeting's `stepCheck` reads, for the moves' `blocked` and the decisions (AC-8,
   // AC-10). The entries go only to core; the page gets ids and states.
   const fullState = def.stepCheck ? await loadCase(tx, { caseId }) : undefined
@@ -709,6 +751,7 @@ export async function caseByReferenceAction({
     ...(suggestionId ? [suggestionId] : []),
     ...view.people.map((p) => p.memberId),
     ...partyIds,
+    ...(teaTeacherId ? [teaTeacherId] : []),
     ...(agenda?.content?.items ?? []).flatMap((item) =>
       item.ownerMemberId ? [item.ownerMemberId] : [],
     ),
@@ -730,7 +773,9 @@ export async function caseByReferenceAction({
     ? members?.filter((option) => option.id !== current.ownerMemberId)
     : undefined
   const teacherOptions =
-    editsDescription || addsPeople ? await activeTeachingMembers(tx) : undefined
+    editsDescription || addsPeople || teaReport?.canSave
+      ? await activeTeachingMembers(tx)
+      : undefined
   const memberOptions = parties?.canSave ? await activeMembers(tx) : undefined
   const agendaOwnerOptions = agenda?.canSave
     ? agendaOwnerIds.flatMap((id) =>
@@ -765,6 +810,11 @@ export async function caseByReferenceAction({
     agenda,
     minutes,
     leaderNote,
+    teaReport,
+    teaTriage,
+    teaBackfill: teaReport
+      ? teaReport.content?.registrationType === 'backfill'
+      : undefined,
     agendaOwnerOptions,
     decisions,
     receipts,
@@ -1073,6 +1123,24 @@ export async function saveDeviationSectionAction({
             key: data.key,
             content: data.content,
             expectedVersion: data.expectedSectionVersion,
+          },
+          ctx,
+        )
+      }
+      // A TEA deviation's sections (spec 0021, AC-4), "Meldingen" with the status of the teacher
+      // it names, read only after `can` passed.
+      if (state.case.type === 'tea_deviation') {
+        const teacher = uuid.safeParse(data.content.teacherMemberId)
+        return saveTeaDocument(
+          state,
+          {
+            key: data.key,
+            content: data.content,
+            expectedVersion: data.expectedSectionVersion,
+            teacher:
+              data.key === 'report' && teacher.success
+                ? await memberStatus(tx, { memberId: teacher.data })
+                : undefined,
           },
           ctx,
         )

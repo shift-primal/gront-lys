@@ -14,6 +14,7 @@ import {
   moveLabel,
   movesTo,
   nextStepLine,
+  teaBadgeTone,
 } from '../../../src/features/cases/case-words'
 
 // Spec 0007, AC-9 to AC-11 and AC-14: the words of the case page. Expected strings are the ones
@@ -261,6 +262,86 @@ describe('eventWords (AC-9, the timeline table)', () => {
     expect(
       words({ kind: 'cancelled', reason: 'Elevens navn', redacted: true }),
     ).toBe('Innhold fjernet')
+  })
+})
+
+describe('a TEA deviation’s words (spec 0021)', () => {
+  it('counts the four day chip in days, and words a backfill in place of red (AC-5)', () => {
+    const due = (days: number) =>
+      ({
+        kind: 'due',
+        tone: 'warning',
+        dueOn: '2026-10-05',
+        today: days === 0,
+        days,
+      }) as const
+    const tea = (b: Parameters<typeof caseBadgeWord>[0], backfill = false) =>
+      caseBadgeWord(b, 'tea_deviation', { backfill })
+    expect(tea(due(3))).toBe('3 dager igjen')
+    expect(tea(due(1))).toBe('1 dag igjen')
+    expect(tea(due(0))).toBe('Frist i dag')
+    const overdue = { kind: 'overdue', tone: 'danger', days: 2 } as const
+    expect(tea(overdue)).toBe('2 dager over fristen')
+    expect(tea({ ...overdue, days: 1 })).toBe('1 dag over fristen')
+    expect(tea(overdue, true)).toBe('Etterregistrering')
+    expect(teaBadgeTone(overdue, true)).toBe('neutral')
+    expect(teaBadgeTone(overdue, false)).toBe('danger')
+    expect(tea({ kind: 'cancelled', tone: 'neutral' })).toBe('Avbrutt')
+  })
+
+  it('says a derived due date comes from the training date, with no reason (AC-5)', () => {
+    expect(
+      eventWords(
+        line({ kind: 'due_set', to: '2026-10-05', derived: true }),
+        'tea_deviation',
+        names,
+      ),
+    ).toBe('Satte frist 5. oktober. Beregnet fra opplæringsdatoen.')
+    expect(
+      eventWords(
+        line({ kind: 'due_changed', from: '2026-10-05', derived: true }),
+        'tea_deviation',
+        names,
+      ),
+    ).not.toContain('Begrunnelse')
+  })
+
+  it('hides a reason the viewer may not read (AC-13)', () => {
+    expect(
+      eventWords(
+        line({ kind: 'cancelled', reasonHidden: true }),
+        'tea_deviation',
+        names,
+      ),
+    ).toContain('Begrunnelse skjult')
+    expect(
+      eventWords(
+        line({ kind: 'step_changed', to: 'investigating', reasonHidden: true }),
+        'tea_deviation',
+        names,
+      ),
+    ).toContain('Begrunnelse skjult')
+  })
+
+  it('words the new refusals (AC-14)', () => {
+    expect(caseErrorText('student_reference_invalid')).toBe(
+      'Skriv elevnummeret, bare tall',
+    )
+    expect(caseErrorText('date_before_training')).toBe(
+      'Datoen kan ikke være før opplæringen',
+    )
+    expect(caseErrorText('tsk_date_not_allowed')).toBe(
+      'Opplæringen er ikke meldt inn, så den har ingen innmeldingsdato',
+    )
+    expect(caseErrorText('section_closed')).toBe(
+      'Dette steget er ferdig. Send saken tilbake for å endre det.',
+    )
+    expect(caseErrorText('triage_not_tea')).toBe(
+      'Meldingen er vurdert som ikke en TEA-feil. Avbryt saken med en begrunnelse.',
+    )
+    expect(caseErrorText('verification_failed')).toBe(
+      'Kontrollen viser at det fortsatt er feil. Send saken tilbake til retting.',
+    )
   })
 })
 
@@ -570,13 +651,25 @@ describe('meeting words (spec 0020, AC-1, AC-14)', () => {
   it('words a meeting badge by its date: today, soon, "Referat mangler" once past, never "Forfalt"', () => {
     expect(
       caseBadgeWord(
-        { kind: 'due', tone: 'warning', dueOn: '2026-10-03', today: true },
+        {
+          kind: 'due',
+          tone: 'warning',
+          dueOn: '2026-10-03',
+          today: true,
+          days: 0,
+        },
         'meeting',
       ),
     ).toBe('Møte i dag')
     expect(
       caseBadgeWord(
-        { kind: 'due', tone: 'warning', dueOn: '2026-10-05', today: false },
+        {
+          kind: 'due',
+          tone: 'warning',
+          dueOn: '2026-10-05',
+          today: false,
+          days: 2,
+        },
         'meeting',
       ),
     ).toMatch(/^Møte 5\. oktober/)

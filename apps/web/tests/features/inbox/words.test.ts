@@ -69,6 +69,7 @@ describe('badgeWord (AC-5)', () => {
         tone: 'warning',
         dueOn: '2026-10-03',
         today: true,
+        days: 0,
       }),
     ).toBe('Frist i dag')
   })
@@ -80,6 +81,7 @@ describe('badgeWord (AC-5)', () => {
         tone: 'warning',
         dueOn: '2026-10-10',
         today: false,
+        days: 7,
       }),
     ).toBe('Frist 10. oktober')
   })

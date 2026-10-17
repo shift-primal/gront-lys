@@ -1,0 +1,24 @@
+import { teaReportForm } from '@gront-lys/core/cases'
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { schoolHandler, schoolInput } from '#/features/access/school-fn'
+import { createTeaDeviationAction, teaReportOptionsAction } from './actions'
+
+// The TEA deviation server functions of spec 0021. The bodies live in `actions.ts`; the case page
+// saves "Meldingen" and "Vurdering av meldingen" through `saveDeviationSection`, like every other
+// document section.
+
+// "Meld TEA-avvik" (AC-2). The form's id makes a repeat land on the first case.
+export const createTeaDeviation = createServerFn({ method: 'POST' })
+  .validator(schoolInput(teaReportForm))
+  .handler(schoolHandler('case.create', createTeaDeviationAction))
+
+// What "Meld TEA-avvik" offers (AC-2), with the teacher a teacher card opened it for. A malformed
+// id reads as none.
+export const teaReportOptions = createServerFn({ method: 'GET' })
+  .validator(
+    schoolInput(
+      z.object({ teacherMemberId: z.uuid().optional().catch(undefined) }),
+    ),
+  )
+  .handler(schoolHandler('case.create', teaReportOptionsAction))

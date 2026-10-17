@@ -19,6 +19,14 @@ import {
   meetingTimePattern,
 } from './types/meeting.ts'
 import {
+  teaCauses,
+  teaErrorTypes,
+  teaFoundWhere,
+  teaNotRegistered,
+  teaRegistrationTypes,
+  teaStudentReferenceSchema,
+} from './types/tea-deviation.ts'
+import {
   caseReasonSchema,
   caseText,
   caseTitleSchema,
@@ -463,4 +471,116 @@ export function caseFieldsDiff(
       ? { reason: value.reason }
       : {}),
   }
+}
+
+// "Meld TEA-avvik" (spec 0021, AC-2): what "Meldingen" holds, shared by the report form and the
+// section's edit form. The elevnummer is 1 to 9 digits (`student_reference_invalid`).
+const teaReportFields = {
+  studentReference: teaStudentReferenceSchema,
+  trainingOn: requiredDay,
+  teacherMemberId: optional(z.uuid()),
+  course: optionalText(200),
+  foundOn: requiredDay,
+  foundWhere: requiredChoice(teaFoundWhere),
+  tskReportedOn: optional(z.iso.date()),
+  registrationType: requiredChoice(teaRegistrationTypes),
+  cause: optional(z.enum(teaCauses)),
+  text: optionalText(4000),
+}
+
+// The form adds the error type (the case's category) and the class (the case's class, required
+// on this type). The id is made by the browser when the form mounts, so a double submit finds the
+// first case.
+export const teaReportForm = z.object({
+  id: z.uuid(),
+  category: requiredChoice(teaErrorTypes),
+  classCode: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    classCodeSchema.optional().refine((v) => v !== undefined, {
+      message: 'required',
+    }),
+  ),
+  ...teaReportFields,
+})
+
+// "Meldingen" edited on the case page (AC-4), without the error type and the class.
+export const teaReportSectionForm = z.object(teaReportFields)
+
+type TeaDates = {
+  readonly trainingOn?: string
+  readonly foundOn?: string
+  readonly tskReportedOn?: string
+  readonly category?: string
+}
+
+// The browser's date rules (AC-2), the ones core checks again: no date after `today` (from
+// `teaReportOptions`), a found or TSK date not before the training, and no TSK date when the
+// training was never reported. Each on its own field.
+function teaDateIssues(today: string, errorType: string | undefined) {
+  return (value: TeaDates, ctx: z.RefinementCtx) => {
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message })
+    const { trainingOn, foundOn, tskReportedOn } = value
+    if (trainingOn !== undefined && trainingOn > today) {
+      issue('trainingOn', 'date_in_future')
+    }
+    if (foundOn !== undefined && foundOn > today) {
+      issue('foundOn', 'date_in_future')
+    } else if (foundOn && trainingOn && foundOn < trainingOn) {
+      issue('foundOn', 'date_before_training')
+    }
+    if (tskReportedOn === undefined) return
+    if ((value.category ?? errorType) === teaNotRegistered) {
+      issue('tskReportedOn', 'tsk_date_not_allowed')
+    } else if (tskReportedOn > today) {
+      issue('tskReportedOn', 'date_in_future')
+    } else if (trainingOn && tskReportedOn < trainingOn) {
+      issue('tskReportedOn', 'date_before_training')
+    }
+  }
+}
+
+export function teaReportFormFor(today: string) {
+  return teaReportForm.superRefine(teaDateIssues(today, undefined))
+}
+
+export function teaReportSectionFormFor(today: string, errorType?: string) {
+  return teaReportSectionForm.superRefine(teaDateIssues(today, errorType))
+}
+
+export type TeaReportForm = z.input<typeof teaReportForm>
+export type TeaReportSectionForm = z.input<typeof teaReportSectionForm>
+
+// The `report` section's content from a parsed form: its own fields only, blank ones left out.
+export function teaReportContent(
+  value: z.output<typeof teaReportSectionForm>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries({
+      studentReference: value.studentReference,
+      trainingOn: value.trainingOn,
+      teacherMemberId: value.teacherMemberId,
+      course: value.course,
+      foundOn: value.foundOn,
+      foundWhere: value.foundWhere,
+      tskReportedOn: value.tskReportedOn,
+      registrationType: value.registrationType,
+      cause: value.cause,
+      text: value.text,
+    }).filter(([, v]) => v !== undefined),
+  )
+}
+
+// "Vurdering av meldingen" (AC-4): is it a TEA error, and why.
+export const teaTriageForm = z.object({
+  isTeaError: requiredChoice(['yes', 'no'] as const),
+  text: caseText(4000),
+})
+
+export type TeaTriageForm = z.input<typeof teaTriageForm>
+
+export function teaTriageContent(
+  value: z.output<typeof teaTriageForm>,
+): Record<string, unknown> {
+  return { isTeaError: value.isTeaError === 'yes', text: value.text }
 }

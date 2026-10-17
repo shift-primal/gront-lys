@@ -108,6 +108,7 @@ export const followUp = defineCaseType({
   spawns: [],
   categories: followUpCategories,
   fields: {
+    title: 'required',
     // "Prioritet" on a follow up: the case's severity, not a second scale.
     severity: 'optional',
     class: 'optional',

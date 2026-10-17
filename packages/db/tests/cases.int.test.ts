@@ -438,6 +438,21 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       )
       expect(state).toBe('23514')
     }
+    // A due date core derived (spec 0021, AC-5) carries the marker in its body and no reason.
+    await dbs.owner.query(
+      `insert into case_event (school_id, case_id, kind, actor_kind, actor_member_id, body)
+       values ($1, $2, 'due_changed', 'member', $3, '{"from":"2026-10-05","derived":true}')`,
+      [a.id, row?.id, leader],
+    )
+    expect(
+      await sqlState(
+        dbs.owner.query(
+          `insert into case_event (school_id, case_id, kind, actor_kind, actor_member_id, body)
+           values ($1, $2, 'due_changed', 'member', $3, '{"from":"a","derived":"yes"}')`,
+          [a.id, row?.id, leader],
+        ),
+      ),
+    ).toBe('23514')
   })
 
   async function newCase(title: string): Promise<string> {

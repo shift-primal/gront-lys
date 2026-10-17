@@ -131,6 +131,7 @@ describe('the meeting type (spec 0020, AC-1)', () => {
     expect(meeting.steps.planned.next).toEqual(['held', 'closed'])
     expect(meeting.steps.held.next).toEqual(['closed'])
     expect(meeting.fields).toEqual({
+      title: 'required',
       severity: 'absent',
       class: 'optional',
       due: 'required',

@@ -231,10 +231,11 @@ export const caseEvent = schoolTable(
         'case_event_redaction_reason_length',
         sql`redaction_reason is null or char_length(btrim(redaction_reason)) between 1 and 1000`,
       ),
-      // A redacted reason leaves the event without one, which is the point of redacting it.
+      // A redacted reason leaves the event without one, which is the point of redacting it. A
+      // derived due change (spec 0021, AC-5) is computed by core, so it carries no reason.
       check(
         'case_event_reason_required',
-        sql`not (${oneOf('kind', reasonKinds)}) or reason is not null or redacted_at is not null`,
+        sql`not (${oneOf('kind', reasonKinds)}) or reason is not null or redacted_at is not null or (kind = 'due_changed' and coalesce(body ->> 'derived' = 'true', false))`,
       ),
       // A redaction sets all three columns and clears the text: the reason always, the body
       // for a kind whose body is free text.

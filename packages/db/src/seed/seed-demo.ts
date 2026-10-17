@@ -10,6 +10,7 @@ import {
   followUpCreate,
   moveWithNote,
   saveSection,
+  teaDeviationCreate,
 } from '@gront-lys/core/cases'
 import { addDays, addMonths, osloDay } from '@gront-lys/core/oslo'
 import type { Result } from '@gront-lys/core/result'
@@ -22,6 +23,7 @@ import { accessActor, withSchool } from '../tenancy.ts'
 import {
   type DemoCase,
   type DemoFollowUp,
+  type DemoTeaDeviation,
   demoAccounts,
   demoAuthorisations,
   demoCards,
@@ -30,6 +32,7 @@ import {
   demoFollowUps,
   demoMembers,
   demoSchools,
+  demoTeaDeviations,
   needsTwoFactor,
 } from './demo-data.ts'
 import { demoTotpKey } from './demo-key.ts'
@@ -102,6 +105,12 @@ export async function seedDemo(
       for (const demo of demoFollowUps) {
         const people = await followUpPeople(client, demo)
         if (await writeFollowUp(app.db, people, demo, input.now)) {
+          count('cases', 1)
+        }
+      }
+      for (const demo of demoTeaDeviations) {
+        const users = await caseUsers(client, demo)
+        if (await writeTeaDeviation(app.db, users, demo, input.now)) {
           count('cases', 1)
         }
       }
@@ -588,11 +597,58 @@ async function followUpPeople(
   return { leaderUser: row.leader, ownerMemberId: row.owner }
 }
 
+// A TEA deviation as its reporter makes it on "Meld TEA-avvik" (spec 0021, AC-2), the title
+// "<feiltype>, <klasse>, <dd.mm.åååå>" as the app builds it.
+async function writeTeaDeviation(
+  db: Db,
+  { reporterUser }: CaseUsers,
+  demo: DemoTeaDeviation,
+  now: Date,
+): Promise<boolean> {
+  const id = demoCaseId(demo.key)
+  const trainingOn = addDays(osloDay(now), -demo.trainingDaysAgo)
+  const [year, month, day] = trainingOn.split('-')
+  const created = await withSchool(
+    db,
+    { userId: reporterUser, slug: demo.school },
+    async (tx, scope) => {
+      const actor = accessActor(scope)
+      const leaderId = await activeLeaderId(tx)
+      return createCaseRecord(tx, {
+        id,
+        type: 'tea_deviation',
+        actor,
+        build: () =>
+          teaDeviationCreate(
+            {
+              id,
+              title: `${demo.errorWords}, ${demo.classCode}, ${day}.${month}.${year}`,
+              reporterMemberId: scope.memberId,
+              activeLeaderId: leaderId,
+              classCode: demo.classCode,
+              category: demo.category,
+              report: {
+                studentReference: demo.studentReference,
+                trainingOn,
+                foundOn: osloDay(now),
+                foundWhere: demo.foundWhere,
+                registrationType: 'ordinary',
+                text: demo.text,
+              },
+            },
+            { now, actor: timelineActor(actor) },
+          ),
+      })
+    },
+  )
+  return !unwrap(created, demo.key).replayed
+}
+
 type CaseUsers = { readonly reporterUser: string; readonly leaderUser: string }
 
 async function caseUsers(
   client: pg.PoolClient,
-  demo: DemoCase,
+  demo: Pick<DemoCase, 'key' | 'school' | 'reporter'>,
 ): Promise<CaseUsers> {
   const { rows } = await client.query<{ reporter: string; leader: string }>(
     `select

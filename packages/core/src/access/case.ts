@@ -50,6 +50,9 @@ export function inAudience(
     if (a === 'everyone') return true
     if (a === 'leader') return isCaseLeader(actor, target)
     if (a === 'owner') return target.ownerMemberId === actor.memberId
+    // The school's active faglig leder, never a deputy, whatever the area or audience (spec 0021,
+    // AC-8). A member actor is active by construction: `withSchool` admits only active members.
+    if (a === 'faglig_leder') return actor.role === 'faglig_leder'
     return target.people.some(
       (p) => p.memberId === actor.memberId && p.role === a,
     )

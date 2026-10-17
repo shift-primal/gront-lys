@@ -2,6 +2,7 @@ import type { CaseTypeDefinition } from './define.ts'
 import { deviation } from './types/deviation.ts'
 import { followUp } from './types/follow-up.ts'
 import { meeting } from './types/meeting.ts'
+import { teaDeviation } from './types/tea-deviation.ts'
 import { type CaseStage, caseAudiences, casePersonRoles } from './values.ts'
 
 export type CaseTypeRegistry = Readonly<Record<string, CaseTypeDefinition>>
@@ -34,6 +35,8 @@ export function validateCaseType(
     a === 'leader' ||
     a === 'owner' ||
     a === 'everyone' ||
+    // The school's active faglig leder (spec 0021, AC-8).
+    a === 'faglig_leder' ||
     ((casePersonRoles as readonly string[]).includes(a) &&
       (def.personRoles as readonly string[]).includes(a))
 
@@ -89,6 +92,9 @@ export function validateCaseType(
         section.readers.includes('everyone') ||
         (section.readers as readonly string[]).includes(w)
       return [
+        ...[...section.readers, ...section.writers]
+          .filter((a) => !knownAudience(a))
+          .map((a) => `section ${key} names unknown audience ${a}`),
         ...section.writers
           .filter((w) => !covered(w))
           .map((w) => `section ${key} has writer ${w} outside its readers`),
@@ -156,6 +162,37 @@ export function validateCaseType(
     def.refusePastDue === true &&
       def.fields.due === 'absent' &&
       'refusePastDue is set, but due is absent',
+    // A derived field is computed (spec 0021, AC-2, AC-5): only the title and the due date can be.
+    def.fields.title !== 'required' &&
+      def.fields.title !== 'derived' &&
+      `title is ${def.fields.title}, but a case always has one`,
+    ...(['severity', 'class', 'category'] as const)
+      .filter((field) => def.fields[field] === 'derived')
+      .map((field) => `${field} is derived, but only title and due can be`),
+    def.fields.due === 'derived' &&
+      def.derivedDue === undefined &&
+      'due is derived, but there is no derivedDue',
+    def.fields.due !== 'derived' &&
+      def.derivedDue !== undefined &&
+      `derivedDue is set, but due is ${def.fields.due}`,
+    def.fields.due === 'derived' &&
+      def.refusePastDue === true &&
+      'refusePastDue is set, but due is derived',
+    ...Object.entries(def.sectionSteps ?? {}).flatMap(
+      ([section, sectionSteps]): string[] => [
+        ...(Object.hasOwn(def.sections, section)
+          ? []
+          : [`sectionSteps names unknown section ${section}`]),
+        ...((sectionSteps ?? []) as readonly string[])
+          .filter((step) => !def.steps[step])
+          .map(
+            (step) => `sectionSteps for ${section} names unknown step ${step}`,
+          ),
+        ...((sectionSteps ?? []).length === 0
+          ? [`sectionSteps for ${section} names no step`]
+          : []),
+      ],
+    ),
     ...(def.spawns ?? []).flatMap((key): string[] => [
       ...(key === def.key ? [`spawns names the type itself`] : []),
       ...(key !== def.key && !others.some((o) => o.key === key)
@@ -184,7 +221,7 @@ export function registerCaseTypes(
 }
 
 // Add a new type here, then run `pnpm db:generate` for the CHECKs it changes.
-const registered = [deviation, followUp, meeting] as const
+const registered = [deviation, followUp, meeting, teaDeviation] as const
 
 export type CaseTypeKey = (typeof registered)[number]['key']
 

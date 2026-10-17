@@ -227,6 +227,7 @@ describe('inboxItems describes each item (AC-5)', () => {
       tone: 'warning',
       dueOn: '2026-10-03',
       today: true,
+      days: 0,
     })
     const soon = inboxItems([open({ ...handling, dueOn: '2026-10-06' })], {
       viewer: leader,
@@ -279,6 +280,7 @@ describe('caseBadge (spec 0007, AC-9)', () => {
       tone: 'warning',
       dueOn: '2026-10-03',
       today: true,
+      days: 0,
     })
     expect(caseBadge({ stage: 'in_progress', dueOn: undefined }, at)).toEqual({
       kind: 'handling',

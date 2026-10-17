@@ -13,6 +13,8 @@ import {
 import { registerCaseTypes } from '../../src/cases/registry.ts'
 import { deviation } from '../../src/cases/types/deviation.ts'
 import { followUp } from '../../src/cases/types/follow-up.ts'
+import { meeting as realMeeting } from '../../src/cases/types/meeting.ts'
+import { teaDeviation } from '../../src/cases/types/tea-deviation.ts'
 import { caseText } from '../../src/cases/values.ts'
 import type { DeputyArea, MemberRole } from '../../src/tenancy/values.ts'
 
@@ -56,6 +58,7 @@ function fixture(
     sectionRequired: [],
     categories: [],
     fields: {
+      title: 'required',
       severity: 'optional',
       class: 'optional',
       due: 'optional',
@@ -701,6 +704,38 @@ describe('the role table (AC-17)', () => {
     expect(school(office, { kind: 'school', key: 'report.generate' })).toBe(
       false,
     )
+  })
+
+  it('Verify a TEA deviation, close it or send it back: the faglig leder only, never a deputy who leads it (spec 0021, AC-7, AC-8)', () => {
+    const real = registerCaseTypes([
+      deviation,
+      followUp,
+      realMeeting,
+      teaDeviation,
+    ])
+    const at = (step: string) =>
+      target('tea_deviation', {
+        step,
+        people: [person('teacher', 'reporter')],
+      })
+    const on = (a: AccessActor, action: CaseAction, t: CaseTarget) =>
+      can(a, { kind: 'case', target: t, ...action } as never, real).ok
+    const verify = { key: 'saveSection', section: 'verification' } as const
+    const move = { key: 'changeStep' } as const
+    expect(on(fl, verify, at('verifying'))).toBe(true)
+    expect(on(deputy, verify, at('verifying'))).toBe(false)
+    expect(on(teacher, verify, at('verifying'))).toBe(false)
+    expect(on(fl, move, at('verifying'))).toBe(true)
+    expect(on(deputy, move, at('verifying'))).toBe(false)
+    // Before verifying, the deputy who leads the case does every step.
+    expect(on(deputy, move, at('notifying'))).toBe(true)
+    expect(
+      on(deputy, { key: 'saveSection', section: 'triage' }, at('reported')),
+    ).toBe(true)
+    // The reporter writes nothing after the report, not even the report itself.
+    expect(
+      on(teacher, { key: 'saveSection', section: 'report' }, at('reported')),
+    ).toBe(false)
   })
 
   it('Confirm authorisations, set deputies, add staff, reset access, personal data, audit log: the faglig leder', () => {

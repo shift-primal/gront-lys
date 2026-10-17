@@ -38,7 +38,8 @@ export const redactableKinds = [
   'entry_added',
   'section_saved',
 ] as const
-// Kinds the database refuses without a reason, unless the reason was redacted.
+// Kinds the database refuses without a reason, unless the reason was redacted, or, for a due
+// change, it is derived (spec 0021, AC-5: `derived: true` in its body).
 export const reasonKinds = ['due_changed', 'reopened', 'cancelled'] as const
 export const actorKinds = ['member', 'system'] as const
 export const casePersonRoles = [
@@ -131,7 +132,16 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('class_changed'), body: change(z.string()) }),
   z.object({ kind: z.literal('category_changed'), body: change(z.string()) }),
-  z.object({ kind: z.enum(['due_set', 'due_changed']), body: change(day) }),
+  // `derived` marks a due date core computed from the case (spec 0021, AC-5), never typed: it
+  // needs no reason, and the timeline says "Beregnet fra opplæringsdatoen".
+  z.object({
+    kind: z.enum(['due_set', 'due_changed']),
+    body: z.strictObject({
+      from: day.optional(),
+      to: day.optional(),
+      derived: z.literal(true).optional(),
+    }),
+  }),
   z.object({
     kind: z.literal('owner_changed'),
     body: z.strictObject({ from: id, to: id }),

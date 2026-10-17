@@ -186,8 +186,11 @@ function canCase(
       const movers = def.stepMovers?.[target.step]
       return movers ? inAudience(actor, target, movers) : leader || owner
     }
+    // Nobody changes a derived title or due date (spec 0021, AC-2, AC-5, AC-13).
     case 'changeTitle':
+      return def.fields.title !== 'derived' && (leader || owner)
     case 'changeDue':
+      return def.fields.due !== 'derived' && (leader || owner)
     // No frozen check anywhere for a link: "conclude, close, then create follow ups" (AC-9).
     case 'link':
       return leader || owner
@@ -345,6 +348,14 @@ function eventAction(
 ): CaseAction | undefined {
   const key = eventActions[event.kind]
   if (!key) return undefined
+  // A derived due date (spec 0021, AC-5) is core's own, written in the same change as the save
+  // or field change it follows from, which is checked as itself.
+  if (
+    (event.kind === 'due_set' || event.kind === 'due_changed') &&
+    event.body.derived === true
+  ) {
+    return undefined
+  }
   const role = roleOf(event)
   if (role !== undefined && scoped.includes(role) && stepAction) {
     return { key: stepAction }

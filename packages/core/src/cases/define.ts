@@ -9,7 +9,10 @@ import {
   type SectionKind,
 } from './values.ts'
 
-export type FieldRule = 'required' | 'optional' | 'absent'
+// `derived`: core computes the value and nobody types it (spec 0021, AC-2, AC-5): a TEA
+// deviation's title is built by the edge at create and never changed, its due date comes from the
+// type's `derivedDue`.
+export type FieldRule = 'required' | 'optional' | 'absent' | 'derived'
 
 export const defaultOwners = ['faglig_leder', 'creator'] as const
 export type DefaultOwner = (typeof defaultOwners)[number]
@@ -20,8 +23,15 @@ export type StepDefinition<Step extends string> = {
 }
 
 // Who, among those who see a case, reads or writes a part of it (spec 0004): a leader of the
-// case, its owner, a person on it in a role, or everyone who sees it.
-export type CaseAudience = 'leader' | 'owner' | 'everyone' | CasePersonRole
+// case, its owner, a person on it in a role, or everyone who sees it. `faglig_leder` is the
+// school's active faglig leder only, never a deputy, whatever the area or audience (spec 0021,
+// AC-8).
+export type CaseAudience =
+  | 'leader'
+  | 'owner'
+  | 'everyone'
+  | 'faglig_leder'
+  | CasePersonRole
 
 export type SectionDefinition = {
   readonly kind: SectionKind
@@ -32,6 +42,12 @@ export type SectionDefinition = {
   // Entries sections only: a leader may share single entries with the `affected` people.
   readonly shareTo?: 'affected'
 }
+
+// The saved content of a case's document sections by key, as `derivedDue` and `deriveSection`
+// read them (spec 0021, AC-5, AC-6).
+export type SectionContents = Readonly<
+  Record<string, Readonly<Record<string, unknown>> | undefined>
+>
 
 export type CaseTypeDefinition<
   Step extends string = string,
@@ -73,11 +89,37 @@ export type CaseTypeDefinition<
   // generate the `case_file_type_category` CHECK and the UI's words.
   readonly categories: readonly string[]
   readonly fields: {
+    // `required` (the creator types it) or `derived` (spec 0021, AC-2: the edge builds it at
+    // create, and `changeFields` refuses it after).
+    readonly title: FieldRule
     readonly severity: FieldRule
     readonly class: FieldRule
     readonly due: FieldRule
     // `absent` exactly when `categories` is empty.
     readonly category: FieldRule
+  }
+  // With `fields.due` `derived` (spec 0021, AC-5): the due date from the case's category and its
+  // saved document sections, or none. Pure; core runs it at create and after every section save,
+  // category change and field change, in the same change.
+  readonly derivedDue?: (input: {
+    readonly category: string | undefined
+    readonly sections: SectionContents
+  }) => string | undefined
+  // A type's own pass over a document section's content (spec 0021, AC-6), run by `saveSection`
+  // and the create after the section's schema and before storing: what it returns is stored, so
+  // values the server computes (such as a late flag) overwrite whatever a client sent. Pure.
+  readonly deriveSection?: (
+    key: string,
+    content: Record<string, unknown>,
+    ctx: {
+      readonly category: string | undefined
+      readonly sections: SectionContents
+    },
+  ) => Record<string, unknown>
+  // Per section, the steps at which it may be written (spec 0021, AC-4); a save at any other step
+  // is `section_closed`. A section left out may be written at every open step.
+  readonly sectionSteps?: {
+    readonly [K in NoInfer<Section>]?: readonly NoInfer<Step>[]
   }
   readonly personRoles: readonly CasePersonRole[]
   // Who owns a new case the input names no owner for, and who counts as the default owner in the
@@ -109,6 +151,10 @@ export type CaseTypeDefinition<
   readonly refusePastDue?: boolean
   readonly defaultAudience: Audience
   readonly notesReaders: readonly CaseAudience[]
+  // `notes`: the reasons on step, close, cancel and reopen events show only to `notesReaders`;
+  // anyone else sees the event with its reason hidden (spec 0021, AC-13). Left out, every viewer
+  // of the case reads them.
+  readonly reasonReaders?: 'notes'
   // Who sees every person on the case; anyone else sees only their own place on it.
   readonly peopleReaders: readonly CaseAudience[]
   readonly sections: Readonly<Record<Section, SectionDefinition>>

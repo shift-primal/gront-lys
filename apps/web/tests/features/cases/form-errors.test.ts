@@ -4,6 +4,7 @@ import {
   newMeetingForm,
   reportDeviationForm,
   reportDeviationFormFor,
+  teaReportFormFor,
 } from '@gront-lys/core/cases'
 import { describe, expect, it } from 'vitest'
 import { fieldMessage } from '../../../src/features/cases/form-errors'
@@ -33,6 +34,42 @@ function reportIssues(input: Record<string, unknown>, field: string) {
     field,
   )
 }
+
+describe('fieldMessage on "Meld TEA-avvik" (spec 0021, AC-2, AC-14)', () => {
+  const tea = (input: Record<string, unknown>, field: string) =>
+    issuesOf(
+      teaReportFormFor('2026-10-05').safeParse({
+        id,
+        category: 'not_registered',
+        classCode: 'B',
+        studentReference: '40213',
+        trainingOn: '2026-10-01',
+        foundOn: '2026-10-02',
+        foundWhere: 'reporting',
+        registrationType: 'ordinary',
+        ...input,
+      }),
+      field,
+    )
+
+  it('words each date and elevnummer rule on its own field', () => {
+    expect(
+      fieldMessage(
+        tea({ studentReference: '12345678901' }, 'studentReference'),
+      ),
+    ).toBe('Skriv elevnummeret, bare tall')
+    expect(fieldMessage(tea({ foundOn: '2026-09-30' }, 'foundOn'))).toBe(
+      'Datoen kan ikke være før opplæringen',
+    )
+    expect(
+      fieldMessage(tea({ tskReportedOn: '2026-10-02' }, 'tskReportedOn')),
+    ).toBe('Opplæringen er ikke meldt inn, så den har ingen innmeldingsdato')
+    expect(fieldMessage(tea({ classCode: '' }, 'classCode'))).toBe(
+      'Fyll ut dette feltet.',
+    )
+    expect(fieldMessage(tea({}, 'trainingOn'))).toBe(undefined)
+  })
+})
 
 describe('fieldMessage', () => {
   it('asks for the deviation category, and words a date after today (spec 0018, AC-3)', () => {

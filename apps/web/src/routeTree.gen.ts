@@ -41,6 +41,7 @@ import { Route as SSchoolSlugLaerereKlasserRouteImport } from './routes/s/$schoo
 import { Route as SSchoolSlugMoterIndexRouteImport } from './routes/s/$schoolSlug/moter/index'
 import { Route as SSchoolSlugMoterNyRouteImport } from './routes/s/$schoolSlug/moter/ny'
 import { Route as SSchoolSlugSakReferenceRouteImport } from './routes/s/$schoolSlug/sak/$reference'
+import { Route as SSchoolSlugTeaAvvikNyRouteImport } from './routes/s/$schoolSlug/tea-avvik/ny'
 import { Route as SSchoolSlugTiltakIndexRouteImport } from './routes/s/$schoolSlug/tiltak/index'
 import { Route as SSchoolSlugTiltakNyRouteImport } from './routes/s/$schoolSlug/tiltak/ny'
 
@@ -207,6 +208,11 @@ const SSchoolSlugSakReferenceRoute = SSchoolSlugSakReferenceRouteImport.update({
   path: '/sak/$reference',
   getParentRoute: () => SSchoolSlugRouteRoute,
 } as any)
+const SSchoolSlugTeaAvvikNyRoute = SSchoolSlugTeaAvvikNyRouteImport.update({
+  id: '/tea-avvik/ny',
+  path: '/tea-avvik/ny',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
 const SSchoolSlugTiltakIndexRoute = SSchoolSlugTiltakIndexRouteImport.update({
   id: '/tiltak/',
   path: '/tiltak/',
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/s/$schoolSlug/laerere/klasser': typeof SSchoolSlugLaerereKlasserRoute
   '/s/$schoolSlug/moter/ny': typeof SSchoolSlugMoterNyRoute
   '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
+  '/s/$schoolSlug/tea-avvik/ny': typeof SSchoolSlugTeaAvvikNyRoute
   '/s/$schoolSlug/tiltak/ny': typeof SSchoolSlugTiltakNyRoute
   '/s/$schoolSlug/laerere/': typeof SSchoolSlugLaerereIndexRoute
   '/s/$schoolSlug/moter/': typeof SSchoolSlugMoterIndexRoute
@@ -283,6 +290,7 @@ export interface FileRoutesByTo {
   '/s/$schoolSlug/laerere/klasser': typeof SSchoolSlugLaerereKlasserRoute
   '/s/$schoolSlug/moter/ny': typeof SSchoolSlugMoterNyRoute
   '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
+  '/s/$schoolSlug/tea-avvik/ny': typeof SSchoolSlugTeaAvvikNyRoute
   '/s/$schoolSlug/tiltak/ny': typeof SSchoolSlugTiltakNyRoute
   '/s/$schoolSlug/laerere': typeof SSchoolSlugLaerereIndexRoute
   '/s/$schoolSlug/moter': typeof SSchoolSlugMoterIndexRoute
@@ -320,6 +328,7 @@ export interface FileRoutesById {
   '/s/$schoolSlug/laerere/klasser': typeof SSchoolSlugLaerereKlasserRoute
   '/s/$schoolSlug/moter/ny': typeof SSchoolSlugMoterNyRoute
   '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
+  '/s/$schoolSlug/tea-avvik/ny': typeof SSchoolSlugTeaAvvikNyRoute
   '/s/$schoolSlug/tiltak/ny': typeof SSchoolSlugTiltakNyRoute
   '/s/$schoolSlug/laerere/': typeof SSchoolSlugLaerereIndexRoute
   '/s/$schoolSlug/moter/': typeof SSchoolSlugMoterIndexRoute
@@ -358,6 +367,7 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/laerere/klasser'
     | '/s/$schoolSlug/moter/ny'
     | '/s/$schoolSlug/sak/$reference'
+    | '/s/$schoolSlug/tea-avvik/ny'
     | '/s/$schoolSlug/tiltak/ny'
     | '/s/$schoolSlug/laerere/'
     | '/s/$schoolSlug/moter/'
@@ -392,6 +402,7 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/laerere/klasser'
     | '/s/$schoolSlug/moter/ny'
     | '/s/$schoolSlug/sak/$reference'
+    | '/s/$schoolSlug/tea-avvik/ny'
     | '/s/$schoolSlug/tiltak/ny'
     | '/s/$schoolSlug/laerere'
     | '/s/$schoolSlug/moter'
@@ -428,6 +439,7 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/laerere/klasser'
     | '/s/$schoolSlug/moter/ny'
     | '/s/$schoolSlug/sak/$reference'
+    | '/s/$schoolSlug/tea-avvik/ny'
     | '/s/$schoolSlug/tiltak/ny'
     | '/s/$schoolSlug/laerere/'
     | '/s/$schoolSlug/moter/'
@@ -679,6 +691,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSchoolSlugSakReferenceRouteImport
       parentRoute: typeof SSchoolSlugRouteRoute
     }
+    '/s/$schoolSlug/tea-avvik/ny': {
+      id: '/s/$schoolSlug/tea-avvik/ny'
+      path: '/tea-avvik/ny'
+      fullPath: '/s/$schoolSlug/tea-avvik/ny'
+      preLoaderRoute: typeof SSchoolSlugTeaAvvikNyRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
     '/s/$schoolSlug/tiltak/': {
       id: '/s/$schoolSlug/tiltak/'
       path: '/tiltak'
@@ -724,6 +743,7 @@ interface SSchoolSlugRouteRouteChildren {
   SSchoolSlugLaerereKlasserRoute: typeof SSchoolSlugLaerereKlasserRoute
   SSchoolSlugMoterNyRoute: typeof SSchoolSlugMoterNyRoute
   SSchoolSlugSakReferenceRoute: typeof SSchoolSlugSakReferenceRoute
+  SSchoolSlugTeaAvvikNyRoute: typeof SSchoolSlugTeaAvvikNyRoute
   SSchoolSlugTiltakNyRoute: typeof SSchoolSlugTiltakNyRoute
   SSchoolSlugLaerereIndexRoute: typeof SSchoolSlugLaerereIndexRoute
   SSchoolSlugMoterIndexRoute: typeof SSchoolSlugMoterIndexRoute
@@ -742,6 +762,7 @@ const SSchoolSlugRouteRouteChildren: SSchoolSlugRouteRouteChildren = {
   SSchoolSlugLaerereKlasserRoute: SSchoolSlugLaerereKlasserRoute,
   SSchoolSlugMoterNyRoute: SSchoolSlugMoterNyRoute,
   SSchoolSlugSakReferenceRoute: SSchoolSlugSakReferenceRoute,
+  SSchoolSlugTeaAvvikNyRoute: SSchoolSlugTeaAvvikNyRoute,
   SSchoolSlugTiltakNyRoute: SSchoolSlugTiltakNyRoute,
   SSchoolSlugLaerereIndexRoute: SSchoolSlugLaerereIndexRoute,
   SSchoolSlugMoterIndexRoute: SSchoolSlugMoterIndexRoute,

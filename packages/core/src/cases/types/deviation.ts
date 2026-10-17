@@ -137,6 +137,7 @@ export const deviation = defineCaseType({
   sectionRequired: [{ from: 'handling', to: 'closed', section: 'conclusion' }],
   categories: deviationCategories,
   fields: {
+    title: 'required',
     severity: 'optional',
     class: 'optional',
     due: 'optional',

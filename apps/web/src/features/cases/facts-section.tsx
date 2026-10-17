@@ -34,6 +34,24 @@ import {
 import { saveAnswer } from './save-answer'
 import { updateCaseFields } from './server'
 
+// A due date core derives (spec 0021, AC-5): where it comes from, and the help text that says the
+// four day rule is a cautious reading, not one Statens vegvesen has confirmed.
+function TeaDue({ dueOn }: { readonly dueOn: string | undefined }) {
+  return (
+    <span className="flex flex-col gap-1">
+      <span>{dueOn ? dayText(dueOn) : m.case_fact_due_none()}</span>
+      {dueOn ? (
+        <span className="text-sm font-normal text-text-muted">
+          {m.tea_due_derived()}
+        </span>
+      ) : null}
+      <span className="text-sm font-normal text-text-muted">
+        {m.tea_hint_due()}
+      </span>
+    </span>
+  )
+}
+
 function formOf(base: CaseFieldsBase): CaseFieldsForm {
   return {
     severity: base.severity ?? '',
@@ -136,7 +154,14 @@ export function FactsSection({
         },
         {
           term: dueTerm(page.type),
-          detail: page.dueOn ? dayText(page.dueOn) : m.case_fact_due_none(),
+          detail:
+            typeDef.fields.due === 'derived' ? (
+              <TeaDue dueOn={page.dueOn} />
+            ) : page.dueOn ? (
+              dayText(page.dueOn)
+            ) : (
+              m.case_fact_due_none()
+            ),
         },
         ...(typeDef.categories.length > 0
           ? [

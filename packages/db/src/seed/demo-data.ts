@@ -569,6 +569,39 @@ export const demoFollowUps: readonly DemoFollowUp[] = [
   },
 ]
 
+// A TEA deviation a teacher reported (spec 0021), so "Meld TEA-avvik", the case page and the
+// leader's inbox show one with its four day chip. The title is built as the app builds it, from
+// the error type, the class and the training date, never the elevnummer.
+export type DemoTeaDeviation = {
+  readonly key: string
+  readonly school: string
+  readonly reporter: string
+  // The words of the error type, for the title.
+  readonly errorWords: string
+  readonly category: 'not_registered'
+  readonly classCode: string
+  // The training was this many days before the seed runs.
+  readonly trainingDaysAgo: number
+  readonly studentReference: string
+  readonly foundWhere: 'reporting'
+  readonly text: string
+}
+
+export const demoTeaDeviations: readonly DemoTeaDeviation[] = [
+  {
+    key: 'nord-tea-ikke-meldt',
+    school: 'trafikkskole-nord',
+    reporter: 'anders@example.no',
+    errorWords: 'Ikke meldt inn',
+    category: 'not_registered',
+    classCode: 'B',
+    trainingDaysAgo: 2,
+    studentReference: '40213',
+    foundWhere: 'reporting',
+    text: 'Trinn 2-timen ble ikke meldt inn i TSK etter kjøringen. Oppdaget da jeg skulle melde inn neste time.',
+  },
+]
+
 // The accounts spec 0014 AC-4 holds to two factor: system admins and active faglige ledere.
 export function needsTwoFactor(email: string): boolean {
   const account = demoAccounts.find((a) => a.email === email)

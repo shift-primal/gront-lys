@@ -114,6 +114,13 @@ export const saveDeviationSection = createServerFn({ method: 'POST' })
           'agenda',
           'minutes',
           'leader_note',
+          // A TEA deviation's (spec 0021, AC-4), each only at its own steps.
+          'report',
+          'triage',
+          'investigation',
+          'correction',
+          'notification',
+          'verification',
         ]),
         content: z.record(z.string(), z.unknown()),
         expectedSectionVersion: z.number().int().nonnegative().optional(),

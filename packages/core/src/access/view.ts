@@ -1,10 +1,11 @@
-import type {
-  Actor,
-  CaseEvent,
-  CasePerson,
-  CaseRow,
-  CaseSection,
-  CaseState,
+import {
+  type Actor,
+  type CaseEvent,
+  type CasePerson,
+  type CaseRow,
+  type CaseSection,
+  type CaseState,
+  sectionOpen,
 } from '../cases/case.ts'
 import type { CaseTypeDefinition } from '../cases/define.ts'
 import { type CaseTypeRegistry, caseTypeOf } from '../cases/registry.ts'
@@ -23,7 +24,11 @@ import { type CaseTarget, caseTarget, inAudience } from './case.ts'
 // An actor the reader may not know: someone who has been on the case, shown as "en kollega".
 export type ViewActor = Actor | { readonly kind: 'masked' }
 
-export type ViewEvent = Omit<CaseEvent, 'actor'> & { readonly actor: ViewActor }
+export type ViewEvent = Omit<CaseEvent, 'actor'> & {
+  readonly actor: ViewActor
+  // The event had a reason this viewer may not read (`reasonReaders`, spec 0021 AC-13).
+  readonly reasonHidden?: true
+}
 
 export type AllowedActions = {
   readonly case: readonly CaseActionKey[]
@@ -112,6 +117,13 @@ export function caseView(
   }
   const aboutMe = (event: CaseEvent) => event.body?.memberId === me
   const linked = new Set(input.linkedCaseIds ?? [])
+  // A type with `reasonReaders: 'notes'` hides the reasons of its moves from anyone who does not
+  // read its notes, like a TEA deviation's reporter (spec 0021, AC-13).
+  const hidesReasons = def.reasonReaders === 'notes' && !readsNotes
+  const withReason = (event: ViewEvent): ViewEvent => {
+    if (!hidesReasons || event.reason === undefined) return event
+    return { ...event, reason: undefined, reasonHidden: true }
+  }
 
   const readable = (event: CaseEvent): boolean => {
     switch (event.kind) {
@@ -169,7 +181,7 @@ export function caseView(
       : state.people.filter((p) => p.memberId === me),
     events: input.events
       .filter(readable)
-      .map((e) => ({ ...e, actor: masked(e.actor) })),
+      .map((e) => withReason({ ...e, actor: masked(e.actor) })),
     allowed: allowedActions(actor, state, types),
   }
 }
@@ -184,7 +196,8 @@ export type OfferedActions = AllowedActions & {
 const frozenCaseKeys: readonly CaseActionKey[] = ['reopen', 'confirmMinutes']
 
 // What a page offers (spec 0007, AC-14): `allowed` narrowed by the stage. An open case never
-// offers reopen; a closed or cancelled case offers only reopen and the read receipt.
+// offers reopen; a closed or cancelled case offers only reopen and the read receipt. A section
+// the type writes only at some steps offers nothing at any other step (spec 0021, AC-4).
 export function offeredActions(
   view: Pick<CaseView, 'case' | 'allowed'>,
   types?: CaseTypeRegistry,
@@ -206,7 +219,13 @@ export function offeredActions(
         (step) => def.steps[step]?.stage !== 'cancelled',
       )
     : []
-  return { case: caseKeys, sections: allowed.sections, steps }
+  const sections = Object.fromEntries(
+    Object.entries(allowed.sections).map(([key, keys]) => [
+      key,
+      sectionOpen(def, key, current.step) ? keys : [],
+    ]),
+  )
+  return { case: caseKeys, sections, steps }
 }
 
 // Every action `can` allows now, run through the same function that enforces it, on the sections
