@@ -189,6 +189,19 @@ export function controlMove(
   return move.stage === 'closed' ? 'approve' : 'send_back'
 }
 
+// A repeat of a move out of control (a lost first answer sent again) answers `not_found` when
+// the first went through: it took the controller off the case, so the replay can no longer read
+// it. The dialog then does what the `visible: false` success does. Only the controller and a
+// leader are offered these moves, and a leader always sees the case, so no other `not_found` is
+// read this way.
+export function leftCase(
+  page: Pick<CasePageData, 'type' | 'step'>,
+  move: CaseMove,
+  error: string,
+): boolean {
+  return error === 'not_found' && controlMove(page, move) !== undefined
+}
+
 // "Start behandling" into handling, "Lukk uten behandling" from a new case, "Lukk saken" after.
 // The move carries its stage, so this reads no registry (spec 0018, AC-11).
 export function moveLabel(page: CasePageData, move: CaseMove): string {

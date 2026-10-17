@@ -9,6 +9,7 @@ import {
   caseErrorText,
   controlMove,
   eventWords,
+  leftCase,
   memberName,
   moveLabel,
   movesTo,
@@ -395,6 +396,19 @@ describe('control words (spec 0019, AC-6)', () => {
     const working = { ...inControl, step: 'in_progress' }
     expect(controlMove(working, close)).toBeUndefined()
     expect(moveLabel(working, close)).toBe('Lukk saken')
+  })
+
+  it('reads a repeated move out of control that answers not_found as having left the case', () => {
+    expect(leftCase(inControl, close, 'not_found')).toBe(true)
+    expect(leftCase(inControl, back, 'not_found')).toBe(true)
+    // Any other refusal, and a not_found on any other move, stays a refusal.
+    expect(leftCase(inControl, close, 'stale')).toBe(false)
+    expect(
+      leftCase({ ...inControl, step: 'in_progress' }, close, 'not_found'),
+    ).toBe(false)
+    expect(leftCase(page({ step: 'in_progress' }), close, 'not_found')).toBe(
+      false,
+    )
   })
 
   it('tells the movers what to do and everyone else that it waits for the controller', () => {

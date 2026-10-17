@@ -11,7 +11,13 @@ import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import type { z } from 'zod'
 import type { CaseMove, CasePageData } from './actions'
-import { caseErrorText, controlMove, moveLabel, movesTo } from './case-words'
+import {
+  caseErrorText,
+  controlMove,
+  leftCase,
+  moveLabel,
+  movesTo,
+} from './case-words'
 import { fieldMessage } from './form-errors'
 import { sectionRequiredText } from './labels'
 import { moveCase } from './server'
@@ -111,7 +117,7 @@ export function MoveButton({
           reason,
         },
       })
-      if (!answer.ok) {
+      if (!answer.ok && !leftCase(page, move, answer.error)) {
         setFailure(
           answer.error === 'reason_required'
             ? m.form_error_required()
@@ -125,8 +131,9 @@ export function MoveButton({
       }
       setOpen(false)
       toast({ title: done })
-      // A controller's move takes them off the case, which they may then no longer see.
-      if (!answer.value.visible) {
+      // A controller's move takes them off the case, which they may then no longer see; a repeat
+      // of it answers `not_found` for that reason (`leftCase`).
+      if (!answer.ok || !answer.value.visible) {
         await navigate({ to: '/s/$schoolSlug/innboks', params: { schoolSlug } })
         return
       }

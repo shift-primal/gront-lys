@@ -356,6 +356,69 @@ describe.skipIf(!testEnv)('follow up control on the app role', () => {
     expect(await controllersOf(second)).toEqual([])
   })
 
+  // The review of milestone 3: a repeat of the controller's move (the first answer lost) finds
+  // no event to replay under RLS and answers `not_found`, which the dialog reads as having left
+  // the case (`leftCase`). Nothing is written twice. A leader's repeat replays the first answer.
+  it('a repeated move out of control answers not_found for the controller who left, and writes nothing twice (AC-6)', async () => {
+    for (const [to, extra] of [
+      ['in_progress', { reason: 'Mangler referat' }],
+      ['closed', {}],
+    ] as const) {
+      const reference = await inWork()
+      await send('owner', reference, member('controller'))
+      const c = await current(reference)
+      const data = {
+        slug: school.slug,
+        caseId: c.caseId,
+        expectedVersion: c.version,
+        to,
+        ...extra,
+        note: 'Sendt to ganger',
+        noteId: randomUUID(),
+      }
+      const again = () =>
+        runSchoolAction(deps('controller'), {
+          action: 'case.update',
+          data,
+          handler: moveCaseAction,
+        })
+      expect(await again(), to).toEqual({
+        ok: true,
+        value: { step: to, stage: to, visible: false },
+      })
+      expect(await again(), to).toEqual({ ok: false, error: 'not_found' })
+      const after = await current(reference)
+      expect(after.version, to).toBe(c.version + 1)
+      expect(
+        after.events.filter((e) => e.kind === 'note_added'),
+        to,
+      ).toHaveLength(1)
+    }
+    const reference = await inWork()
+    await send('owner', reference, member('controller'))
+    const c = await current(reference)
+    const data = {
+      slug: school.slug,
+      caseId: c.caseId,
+      expectedVersion: c.version,
+      to: 'closed',
+      note: 'Godkjent',
+      noteId: randomUUID(),
+    }
+    const run = () =>
+      runSchoolAction(deps('leader'), {
+        action: 'case.update',
+        data,
+        handler: moveCaseAction,
+      })
+    const first = await run()
+    expect(first).toEqual({
+      ok: true,
+      value: { step: 'closed', stage: 'closed', visible: true },
+    })
+    expect(await run()).toEqual(first)
+  })
+
   it('closes straight from work without control for the owner (AC-7)', async () => {
     const reference = await inWork()
     expect(await move('owner', reference, 'closed')).toEqual({
