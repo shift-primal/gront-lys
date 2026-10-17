@@ -16,7 +16,7 @@ The general deviation case type thickened from the Slice 1 thread (F-050, F-051,
   - [x] Conclusion before closing (AC-11)
   - [x] Deviation list with filters (AC-13, AC-14, AC-16)
 - [ ] Verify it: `/check verify general deviations`
-- [ ] Test it: `/test general deviations`
+- [x] Test it: `/test general deviations`
 
 ### 20. TEA deviations · in-progress
 Training registered wrong in the road authority's systems (F-047, F-048, F-049): report with a pseudonymous student reference, then a step view that shows only the current step's fields (triage, correction, authority notified or not reportable, verification in TEA, final report). The four day reporting rule shows as a "days left" chip on the list and in the inbox.
