@@ -67,3 +67,17 @@ export function roleAfterAreas(
   if (role === 'deputy_lead' && currentAreaCount === 0) return 'teacher'
   return 'unchanged'
 }
+
+// AC-5: the areas a member holds that need this class, so ending its authorisation leaves the area
+// without an approval in it (readiness, #18, shows it red). Allowed, with a warning.
+export function areasNeedingClass(
+  classCode: string,
+  heldAreas: readonly {
+    readonly area: DeputyArea
+    readonly offeredClasses: readonly string[]
+  }[],
+): readonly DeputyArea[] {
+  return heldAreas
+    .filter((held) => held.offeredClasses.includes(classCode))
+    .map((held) => held.area)
+}

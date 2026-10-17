@@ -1,12 +1,16 @@
 import {
   addAuthorisationsForm,
   confirmAuthorisationForm,
+  endAuthorisationForm,
+  removeAuthorisationForm,
 } from '@gront-lys/core/people'
 import { createServerFn } from '@tanstack/react-start'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
 import {
   addAuthorisationsAction,
   confirmAuthorisationAction,
+  endAuthorisationAction,
+  removeAuthorisationAction,
 } from './authorisation-actions'
 
 // The class authorisation server functions (spec 0015). Every write is the active faglig leder's
@@ -31,6 +35,26 @@ export const confirmAuthorisation = createServerFn({ method: 'POST' })
     schoolHandler(
       'authorisation.confirm',
       (ctx) => confirmAuthorisationAction(ctx),
+      hide,
+    ),
+  )
+
+export const endAuthorisation = createServerFn({ method: 'POST' })
+  .validator(schoolInput(endAuthorisationForm))
+  .handler(
+    schoolHandler(
+      'authorisation.confirm',
+      (ctx) => endAuthorisationAction(ctx),
+      hide,
+    ),
+  )
+
+export const removeAuthorisation = createServerFn({ method: 'POST' })
+  .validator(schoolInput(removeAuthorisationForm))
+  .handler(
+    schoolHandler(
+      'authorisation.confirm',
+      (ctx) => removeAuthorisationAction(ctx),
       hide,
     ),
   )

@@ -12,6 +12,7 @@
     "start": "node .output/server/index.mjs",
     "typecheck": "tsr generate && tsc --noEmit",
     "e2e": "playwright test",
+    "e2e:staging": "playwright test -c playwright.staging.config.ts",
     "admin:create": "node --import tsx scripts/admin-create.ts"
   },
   "dependencies": {

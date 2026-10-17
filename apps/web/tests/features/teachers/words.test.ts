@@ -2,6 +2,7 @@ import { competenceKinds } from '@gront-lys/core/people'
 import { describe, expect, it } from 'vitest'
 import { teachingMarkers } from '../../../src/features/teachers/teacher-list.tsx'
 import {
+  areaWord,
   authorisationRefusalText,
   authorisationStateWord,
   healthWord,
@@ -125,5 +126,11 @@ describe('teacher words', () => {
     expect(authorisationRefusalText('before_check_date')).toBe(
       'Godkjenningen må gjelde på kontrolldatoen',
     )
+    expect(authorisationRefusalText('before_check')).toBe(
+      'Datoen kan ikke være før siste kontroll',
+    )
+    expect(authorisationRefusalText('has_checks')).toMatch(/Avslutt den/)
+    expect(areaWord('mc')).toBe('MC (A1, A2, A)')
+    expect(areaWord('tractor')).toBe('Traktor (T)')
   })
 })

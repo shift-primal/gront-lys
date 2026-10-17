@@ -1,6 +1,8 @@
 import {
   addAuthorisationsForm,
   confirmAuthorisationForm,
+  endAuthorisationForm,
+  removeAuthorisationForm,
 } from '@gront-lys/core/people'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -18,6 +20,8 @@ import { getTeacherCardAction } from '../../../src/features/teachers/actions.ts'
 import {
   addAuthorisationsAction,
   confirmAuthorisationAction,
+  endAuthorisationAction,
+  removeAuthorisationAction,
 } from '../../../src/features/teachers/authorisation-actions.ts'
 import { signedInAs } from '../../support/signed-in'
 
@@ -114,6 +118,28 @@ describe.skipIf(!testEnv)('the class authorisation actions', () => {
       handler: (ctx) => confirmAuthorisationAction(ctx, now),
     })
 
+  const end = (userId: string, id: string, version: number, endedOn = today) =>
+    runSchoolAction(deps(userId), {
+      action: 'authorisation.confirm',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        ...endAuthorisationForm.parse({ id, version, endedOn }),
+      },
+      handler: (ctx) => endAuthorisationAction(ctx, now),
+    })
+
+  const remove = (userId: string, id: string, version: number) =>
+    runSchoolAction(deps(userId), {
+      action: 'authorisation.confirm',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        ...removeAuthorisationForm.parse({ id, version }),
+      },
+      handler: (ctx) => removeAuthorisationAction(ctx, now),
+    })
+
   const open = (userId: string, memberId: string) =>
     runSchoolAction(deps(userId), {
       action: 'teacher.viewCard',
@@ -182,6 +208,93 @@ describe.skipIf(!testEnv)('the class authorisation actions', () => {
       ok: false,
       error: 'stale',
     })
+  })
+
+  it('ends and removes for the leader only, and lists every check newest first (AC-5, AC-7)', async () => {
+    const deputy = await fx.member({
+      schoolId: school.id,
+      userId: await fx.user(),
+    })
+    await dbs.owner.query(
+      `insert into class_offered (school_id, class_code, offered_from)
+       values ($1, 'A', '2026-01-01')`,
+      [school.id],
+    )
+    await dbs.owner.query(
+      `insert into deputy_area_assignment (school_id, area, member_id, assigned_on)
+       values ($1, 'mc', $2, '2026-01-01')`,
+      [school.id, deputy],
+    )
+    expect(
+      (
+        await add(leaderUser, deputy, {
+          classes: [{ code: 'A', validUntil: '2027-12-31' }],
+          check: { shown: 'svv', checkedOn: '2026-10-01', attested: true },
+        })
+      ).ok,
+    ).toBe(true)
+    expect(
+      (await add(leaderUser, deputy, { classes: [{ code: 'C1' }] })).ok,
+    ).toBe(true)
+    const rows = async () => {
+      const card = await open(leaderUser, deputy)
+      if (!card.ok) throw new Error(card.error)
+      return card.value.authorisations
+    }
+    // Made in September, so a day before the latest check is the only thing wrong with it.
+    await dbs.owner.query(
+      `update class_authorisation set created_at = '2026-09-01T10:00:00Z'
+       where member_id = $1 and class_code = 'A'`,
+      [deputy],
+    )
+    const before = await rows()
+    const a = before.current.find((r) => r.classCode === 'A')
+    const c1 = before.current.find((r) => r.classCode === 'C1')
+    if (!a || !c1) throw new Error('rows missing')
+    expect(a.endWarnings).toEqual(['mc'])
+    expect(c1.endWarnings).toEqual([])
+    expect((await confirm(leaderUser, a.id, a.version)).ok).toBe(true)
+    const confirmed = (await rows()).current.find((r) => r.id === a.id)
+    if (!confirmed) throw new Error('row missing')
+    expect(confirmed.checks.map((c) => [c.checkedOn, c.validUntil])).toEqual([
+      [today, '2026-12-31'],
+      ['2026-10-01', '2027-12-31'],
+    ])
+    expect(confirmed.checks[0]).toMatchObject({
+      shown: 'teacher_document',
+      confirmedBy: 'Test Testesen',
+      confirmedOn: today,
+    })
+
+    expect(await end(teacherUser, a.id, confirmed.version)).toEqual({
+      ok: false,
+      error: 'not_found',
+    })
+    expect(
+      await end(leaderUser, a.id, confirmed.version, '2026-10-10'),
+    ).toEqual({ ok: false, error: 'before_check' })
+    expect(await end(leaderUser, a.id, a.version)).toEqual({
+      ok: false,
+      error: 'stale',
+    })
+    expect((await end(leaderUser, a.id, confirmed.version)).ok).toBe(true)
+    expect(await remove(leaderUser, a.id, confirmed.version + 1)).toEqual({
+      ok: false,
+      error: 'has_checks',
+    })
+    expect(await remove(teacherUser, c1.id, c1.version)).toEqual({
+      ok: false,
+      error: 'not_found',
+    })
+    expect((await remove(leaderUser, c1.id, c1.version)).ok).toBe(true)
+
+    const after = await rows()
+    expect(after.current).toEqual([])
+    expect(after.history.map((r) => [r.classCode, r.state, r.endedOn])).toEqual(
+      [['A', 'ended', today]],
+    )
+    expect(after.history[0]?.endWarnings).toEqual([])
+    expect(after.addable.map((c) => c.code)).toContain('A')
   })
 
   it('answers read_only in a closed school', async () => {

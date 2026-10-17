@@ -11,6 +11,8 @@ import {
   canRemove,
   confirmAuthorisationFieldsOn,
   confirmAuthorisationForm,
+  endAuthorisationFieldsOn,
+  endAuthorisationForm,
   isActiveAuthorisation,
   latestCheck,
   periodEndHint,
@@ -475,5 +477,29 @@ describe('confirm, end and remove (AC-4, AC-5)', () => {
   it('removes only a row with no check', () => {
     expect(canRemove(0).ok).toBe(true)
     expect(canRemove(1)).toEqual({ ok: false, error: 'has_checks' })
+  })
+})
+
+describe('the end dialog (AC-5)', () => {
+  const fields = endAuthorisationFieldsOn(today, {
+    createdDay: '2026-03-01',
+    latestCheckedOn: '2026-05-01',
+  })
+  const issue = (endedOn: string) => issues(fields.safeParse({ endedOn }))
+
+  it('takes a day from the latest check through today', () => {
+    expect(issue('2026-05-01')).toEqual([])
+    expect(issue(today)).toEqual([])
+    expect(issue('2026-04-30')).toEqual(['endedOn:before_check'])
+    expect(issue('2026-10-17')).toEqual(['endedOn:in_future'])
+    expect(issue('')).toEqual(['endedOn:required'])
+    expect(issue('2026-02-31')).toEqual(['endedOn:invalid_date'])
+  })
+
+  it('is the server input with the row and its version', () => {
+    expect(
+      endAuthorisationForm.safeParse({ id, version: 2, endedOn: today })
+        .success,
+    ).toBe(true)
   })
 })

@@ -1,23 +1,11 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
+import { settled } from './support/settled'
 
 async function open(page: Page) {
   await page.goto('/styleguide')
   await page.waitForFunction(() => !('$_TSR' in window))
   await page.waitForLoadState('networkidle')
-}
-
-// Overlays fade in over 150ms; wait for that so focus and contrast are read from the settled state.
-// Endless animations (the Skeleton pulse on the styleguide) never finish, so they are not waited for.
-async function settled(page: Page) {
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (animation) =>
-          animation.effect?.getComputedTiming().iterations === Infinity,
-      ),
-  )
 }
 
 // A click on the backdrop, away from the panel, is a click outside.

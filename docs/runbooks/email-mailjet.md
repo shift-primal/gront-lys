@@ -21,7 +21,9 @@ You need `curl`, `dig` and `openssl` on your machine, and access to the `product
    | TXT | `mailjet._domainkey.<domain>` | the `k=rsa; p=…` key Mailjet shows |
 
    A domain may hold only one SPF record. If `<domain>` already has a `v=spf1` record, add `include:spf.mailjet.com` to it instead of adding a second one, or SPF fails for everything.
-3. Add DMARC, with reports to a mailbox you read on `<domain>`:
+
+   **When `<domain>` is the app's own host.** Today the app runs on `grontlys.haugestol.com` and sends as `ikke-svar@grontlys.haugestol.com`, so `<domain>` is a `CNAME` to Railway ([bootstrap runbook](bootstrap-environment.md#8-domains)), and DNS allows no other record on a `CNAME`'s name. Skip the SPF row then: Mailjet's return path is its own domain, so receivers check SPF there and it passes, while DMARC passes on DKIM (step 3). Mailjet will show SPF as not set up; that is expected. The DKIM, DMARC and ownership records sit on their own names (`mailjet._domainkey.<domain>`, `_dmarc.<domain>`, and the TXT name Mailjet gives), so they fit beside the `CNAME`. If Mailjet ever asks for a TXT on `<domain>` itself, use its file option instead or send from another name.
+3. Add DMARC, with reports to a mailbox you read (on `<domain>`, or on its parent: `grontlys.haugestol.com` has no mailbox, so reports go to an address on `haugestol.com`, which needs no extra record because it is the same organisation's domain):
 
    | Type | Name | Value |
    |---|---|---|
@@ -91,7 +93,7 @@ What the app expects from Mailjet, checked against its docs while building (spec
 ## 6. Switch production to Mailjet
 
 1. One pull request changes `.env.production`: `EMAIL_TRANSPORT=mailjet`, `EMAIL_FROM`, and `MAILJET_API_KEY`, `MAILJET_API_SECRET` and `MAILJET_WEBHOOK_SECRET` as `bitwarden("<id>")` with the ids from step 4. Merge it.
-2. Release it to production ([bootstrap runbook](bootstrap-environment.md), step 5): move the `production` branch to that commit and press Deploy in Railway.
+2. Release it to production ([bootstrap runbook](bootstrap-environment.md), step 5): run the Promote workflow for that commit.
 3. Check that both services came up. A missing or malformed value stops the service at boot with `Invalid environment:` in its Railway log, naming the key.
 4. Check that the events route is live and guarded. A request with no password must answer 401 (a 404 means the web app has no secret):
 

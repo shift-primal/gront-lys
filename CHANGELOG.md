@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Production moves to `grontlys.haugestol.com` and staging to `staging-grontlys.haugestol.com`, with staging behind Cloudflare Access ([bootstrap runbook, step 8](docs/runbooks/bootstrap-environment.md#8-domains)). New env for web: `CLIENT_IP_HEADER` (`x-real-ip` by default, `cf-connecting-ip` on staging), the header the sign in throttle reads the client IP from.
 - New env for web: `EMAIL_TRANSPORT`, so the people page can tell whether email is on (spec 0010). Unset counts as `disabled`. `pnpm secrets:coolify` now sends it to the web app too.
 - Sign in with email and password on `/logg-inn`, with database sessions that last 7 days and move forward while you keep using the app. Signing in takes you to your school (`/s/<slug>`), to a school picker on `/velg-skole` when you belong to two or more, or to `/ingen-skole` when you have none. A safe `til` path brings you back to the page you first asked for (see spec 0006, #7).
 - An account menu in the top bar with Konto and Logg ut.
