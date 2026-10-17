@@ -305,11 +305,14 @@ export function caseErrorText(error: string): string {
       return m.case_error_invalid_source()
     case 'owner_category_mismatch':
       return m.case_error_owner_category_mismatch()
+    // The same refusal on a new owner alone (`FactsSection` names it so).
+    case 'owner_category_mismatch_owner':
+      return m.case_error_owner_category_mismatch_owner()
     case 'field_not_allowed':
       return m.case_error_field_not_allowed()
-    // The count is on the page (`CasePageData.decisions`); a write refused for it reloads it.
+    // A refused write knows no count; the reloaded page shows it (`CasePageData.decisions`).
     case 'decisions_open':
-      return m.case_error_decisions_open({ n: 1 })
+      return m.case_error_decisions_open_any()
     default:
       return m.case_error_failed()
   }

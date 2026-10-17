@@ -79,6 +79,8 @@ describe.skipIf(!testEnv)('meeting decisions on the app role', () => {
                   }
                 : undefined,
               byLeader: true,
+              // A leader's correction reads no chain.
+              entries: [],
             },
             {
               now: at(minute),

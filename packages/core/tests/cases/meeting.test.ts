@@ -536,6 +536,16 @@ describe('correcting a decision (AC-8)', () => {
         correctsEventId: d1,
         corrected: redacted,
         byLeader,
+        entries: [
+          decision(
+            d1,
+            '2026-10-03T10:00:00Z',
+            { needsFollowUp: true },
+            {
+              redaction,
+            },
+          ),
+        ],
       },
       ctx,
     )
@@ -548,6 +558,63 @@ describe('correcting a decision (AC-8)', () => {
       correctsEventId: d1,
     })
     expect(correct(false)).toEqual({ ok: false, error: 'invalid_correction' })
+  })
+
+  // An older entry of the chain is not redacted itself, but a correction of it would become the
+  // chain's current state (the latest by time) and settle the redacted decision.
+  it('refuses a non leader correcting an older entry of a chain whose current entry is redacted', () => {
+    const entries = [
+      decision(d1, '2026-10-03T10:00:00Z', { needsFollowUp: true }),
+      decision(
+        d1b,
+        '2026-10-03T10:05:00Z',
+        { needsFollowUp: true },
+        { correctsEventId: d1, redaction },
+      ),
+    ]
+    const fromOlder = (byLeader: boolean) =>
+      addMeetingDecision(
+        stateOf('held'),
+        {
+          id: newEntryId,
+          content: { text: 'Ikke noe tiltak likevel', needsFollowUp: false },
+          correctsEventId: d1,
+          corrected: {
+            caseId,
+            kind: 'entry_added',
+            sectionKey: 'decisions',
+            redaction: undefined,
+          },
+          byLeader,
+          entries,
+        },
+        ctx,
+      )
+    expect(fromOlder(false)).toEqual({
+      ok: false,
+      error: 'invalid_correction',
+    })
+    expect(fromOlder(true).ok).toBe(true)
+    // A chain whose current entry is not redacted takes a non leader's correction as before.
+    expect(
+      addMeetingDecision(
+        stateOf('held'),
+        {
+          id: newEntryId,
+          content: { text: 'Rettet', needsFollowUp: false },
+          correctsEventId: d1,
+          corrected: {
+            caseId,
+            kind: 'entry_added',
+            sectionKey: 'decisions',
+            redaction: undefined,
+          },
+          byLeader: false,
+          entries: entries.slice(0, 1),
+        },
+        ctx,
+      ).ok,
+    ).toBe(true)
   })
 })
 
@@ -575,6 +642,41 @@ describe('the owner and the kind of meeting (AC-2)', () => {
       changeFields(
         office,
         { expectedVersion: 5, category: 'guidance', ownerRole: 'faglig_leder' },
+        ctx,
+      ).ok,
+    ).toBe(true)
+  })
+
+  // The invariant: office never owns a meeting of a kind it may not create, whichever field moves.
+  it('refuses handing a pedagogical meeting to an owner who may not create its kind', () => {
+    const guidance = stateOf('planned')
+    const handTo = (ownerRole: 'office' | 'teacher') =>
+      changeFields(
+        guidance,
+        {
+          expectedVersion: 5,
+          ownerMemberId: officeId,
+          owner: { status: 'active' },
+          ownerRole,
+        },
+        ctx,
+      )
+    expect(handTo('office')).toEqual({
+      ok: false,
+      error: 'owner_category_mismatch',
+    })
+    // A role with no list may create every kind (AC-2).
+    expect(handTo('teacher').ok).toBe(true)
+    // An administrative meeting may go to office.
+    expect(
+      changeFields(
+        stateOf('planned', { category: 'all_staff' }),
+        {
+          expectedVersion: 5,
+          ownerMemberId: officeId,
+          owner: { status: 'active' },
+          ownerRole: 'office',
+        },
         ctx,
       ).ok,
     ).toBe(true)

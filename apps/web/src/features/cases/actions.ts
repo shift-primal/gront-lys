@@ -913,8 +913,8 @@ export async function updateCaseFieldsAction({
     actor,
     action: { key: 'changeFields', fields: keys },
     // The owner's status is read only once `can` passed, so it tells nobody else whether a
-    // member id exists. A category change on a type that limits its creators' categories also
-    // reads the role of the owner the case will have (spec 0020, AC-2).
+    // member id exists. A category or owner change on a type that limits its creators'
+    // categories also reads the role of the owner the case will have (spec 0020, AC-2).
     act: async (state) => {
       // A meeting's date moves only with "Flytt møtet" (spec 0020, AC-7).
       if (state.case.type === 'meeting' && fields.dueOn !== undefined) {
@@ -925,7 +925,7 @@ export async function updateCaseFieldsAction({
           ? await memberStatus(tx, { memberId: ownerMemberId })
           : undefined
       const limits =
-        fields.category !== undefined &&
+        (fields.category !== undefined || ownerMemberId !== undefined) &&
         caseTypeOf(state.case.type).creatorCategories !== undefined
       const ownerRole = limits
         ? ownerMemberId !== undefined

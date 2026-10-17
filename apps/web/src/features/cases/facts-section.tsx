@@ -82,8 +82,8 @@ export function FactsSection({
       const parsed = caseFieldsForm.parse(value)
       const fields = caseFieldsDiff(baseRef.current, parsed)
       answer.current = await saveAnswer(
-        () =>
-          updateCaseFields({
+        async () => {
+          const reply = await updateCaseFields({
             data: {
               slug: schoolSlug,
               caseId: page.caseId,
@@ -91,7 +91,15 @@ export function FactsSection({
               expectedVersion: page.version,
               fields,
             },
-          }),
+          })
+          // With the kind unchanged, it is the new owner who may not hold this kind of meeting
+          // (spec 0020, AC-2), so the words name the owner, not the kind.
+          return !reply.ok &&
+            reply.error === 'owner_category_mismatch' &&
+            fields.category === undefined
+            ? { ...reply, error: 'owner_category_mismatch_owner' }
+            : reply
+        },
         { page, router },
       )
       if (answer.current.ok) {
