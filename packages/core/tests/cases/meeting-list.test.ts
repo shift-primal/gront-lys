@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest'
+import type { MemberActor } from '../../src/access/actor.ts'
+import type { CaseTypeDefinition } from '../../src/cases/define.ts'
+import type { ListedCase } from '../../src/cases/list.ts'
+import {
+  meetingListCursor,
+  meetingListRow,
+  meetingParticipantIds,
+} from '../../src/cases/meeting-list.ts'
+import { registerCaseTypes } from '../../src/cases/registry.ts'
+import { deviation } from '../../src/cases/types/deviation.ts'
+import { followUp } from '../../src/cases/types/follow-up.ts'
+import { meeting } from '../../src/cases/types/meeting.ts'
+
+const organiserId = '0199a1b2-0000-7000-8000-00000000000a'
+const firstId = '0199a1b2-0000-7000-8000-00000000000b'
+const secondId = '0199a1b2-0000-7000-8000-00000000000c'
+const thirdId = '0199a1b2-0000-7000-8000-00000000000d'
+const outsiderId = '0199a1b2-0000-7000-8000-00000000000e'
+
+function member(memberId: string, role: MemberActor['role']): MemberActor {
+  return { kind: 'member', memberId, role, access: 'full', deputyAreas: [] }
+}
+
+const today = '2026-10-17'
+
+function listed(extra: Partial<ListedCase> = {}): ListedCase {
+  return {
+    type: 'meeting',
+    number: 3,
+    title: 'Veiledning 20.10.2026',
+    stage: 'new',
+    step: 'planned',
+    severity: undefined,
+    dueOn: '2026-10-20',
+    classLabel: undefined,
+    area: undefined,
+    audience: 'standard',
+    category: 'guidance',
+    ownerMemberId: organiserId,
+    ownerName: 'Olga Leder',
+    createdAt: new Date('2026-10-01T08:00:00Z'),
+    people: [
+      { memberId: organiserId, role: 'reporter' },
+      { memberId: firstId, role: 'participant' },
+    ],
+    reporterName: 'Olga Leder',
+    ...extra,
+  }
+}
+
+const names = new Map<string, string | undefined>([
+  [firstId, 'Per Lærer'],
+  [secondId, 'Kari Lærer'],
+  [thirdId, undefined],
+])
+
+describe('meetingListRow (spec 0020, AC-14)', () => {
+  it('gives the MØT reference, the date, the time from the plan, the kind and the step', () => {
+    expect(
+      meetingListRow(
+        member(firstId, 'teacher'),
+        { listed: listed(), startsAt: '09:30', names },
+        today,
+      ),
+    ).toEqual({
+      reference: 'MØT-3',
+      dueOn: '2026-10-20',
+      startsAt: '09:30',
+      category: 'guidance',
+      title: 'Veiledning 20.10.2026',
+      stage: 'new',
+      step: 'planned',
+      participants: { names: ['Per Lærer'], more: 0 },
+      minutesMissing: false,
+    })
+  })
+
+  it('shows the first two participants, then the count of the rest, an anonymised one without a name', () => {
+    const row = meetingListRow(
+      member(organiserId, 'faglig_leder'),
+      {
+        listed: listed({
+          people: [
+            { memberId: organiserId, role: 'reporter' },
+            { memberId: thirdId, role: 'participant' },
+            { memberId: firstId, role: 'participant' },
+            { memberId: secondId, role: 'participant' },
+          ],
+        }),
+        startsAt: undefined,
+        names,
+      },
+      today,
+    )
+    expect(row.participants).toEqual({
+      names: [undefined, 'Per Lærer'],
+      more: 1,
+    })
+    expect(row.startsAt).toBeUndefined()
+  })
+
+  it('marks "Referat mangler" on an open meeting dated before today only', () => {
+    const row = (extra: Partial<ListedCase>) =>
+      meetingListRow(
+        member(organiserId, 'faglig_leder'),
+        { listed: listed(extra), startsAt: undefined, names },
+        today,
+      ).minutesMissing
+    expect(row({ dueOn: '2026-10-16' })).toBe(true)
+    expect(
+      row({ dueOn: '2026-10-16', stage: 'in_progress', step: 'held' }),
+    ).toBe(true)
+    expect(row({ dueOn: today })).toBe(false)
+    expect(row({ dueOn: '2026-10-16', stage: 'closed', step: 'closed' })).toBe(
+      false,
+    )
+    expect(
+      row({ dueOn: '2026-10-16', stage: 'cancelled', step: 'cancelled' }),
+    ).toBe(false)
+  })
+
+  it('leaves out the participants for a viewer outside the people readers', () => {
+    const closed = registerCaseTypes([
+      deviation,
+      followUp,
+      {
+        ...(meeting as CaseTypeDefinition),
+        peopleReaders: ['leader', 'owner'],
+      },
+    ])
+    const row = meetingListRow(
+      member(outsiderId, 'teacher'),
+      { listed: listed(), startsAt: undefined, names },
+      today,
+      closed,
+    )
+    expect(row.participants).toBeUndefined()
+  })
+})
+
+describe('meetingParticipantIds', () => {
+  it('lists each participant of a page once, never the organiser', () => {
+    expect(
+      meetingParticipantIds([
+        listed(),
+        listed({
+          number: 4,
+          people: [
+            { memberId: organiserId, role: 'reporter' },
+            { memberId: firstId, role: 'participant' },
+            { memberId: secondId, role: 'participant' },
+          ],
+        }),
+      ]),
+    ).toEqual([firstId, secondId])
+  })
+})
+
+describe('meetingListCursor', () => {
+  it('reads a date and a number, and treats anything else as page one', () => {
+    expect(meetingListCursor.parse({ dueOn: '2026-10-20', number: 3 })).toEqual(
+      { dueOn: '2026-10-20', number: 3 },
+    )
+    expect(meetingListCursor.parse(undefined)).toBeUndefined()
+    expect(
+      meetingListCursor.parse({ dueOn: '20.10.2026', number: 3 }),
+    ).toBeUndefined()
+    expect(
+      meetingListCursor.parse({ dueOn: '2026-10-20', number: 0 }),
+    ).toBeUndefined()
+  })
+})

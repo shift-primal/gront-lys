@@ -27,6 +27,8 @@ export const caseEventKinds = [
   // A link to another case, written on both cases (spec 0019, AC-9).
   'link_added',
   'link_removed',
+  // A participant confirms reading one version of a meeting's minutes (spec 0020, AC-11).
+  'minutes_read',
 ] as const
 // Kinds whose body is free text, so a redaction clears the body too.
 export const redactableKinds = [
@@ -152,6 +154,11 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.enum(['link_added', 'link_removed']),
     body: z.strictObject({ caseId: id, kind: z.enum(caseLinkKinds) }),
+  }),
+  // The minutes version read (spec 0020, AC-11); no reason, not redactable.
+  z.object({
+    kind: z.literal('minutes_read'),
+    body: z.strictObject({ sectionVersion: z.number().int().min(1) }),
   }),
 ])
 

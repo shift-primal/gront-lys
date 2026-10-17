@@ -33,7 +33,9 @@ import {
   followUpControl,
   followUpDescriptionSchema,
   followUpSubtasksSchema,
+  type MeetingPlan,
   type MoveTarget,
+  meetingPlanSchema,
   moveNeeds,
   moveWithNote,
   parseReference,
@@ -224,6 +226,8 @@ export type CasePageData = {
   // viewer reads it; its "Fremdrift" is one of `entrySections`.
   readonly followUpDescription?: DocumentData<FollowUpDescription>
   readonly subtasks?: DocumentData<FollowUpSubtasks>
+  // A meeting's "Tid og sted" (spec 0020, AC-4); everyone who sees the meeting reads it.
+  readonly meetingPlan?: DocumentData<MeetingPlan>
   // The people on the case the viewer may see: everyone for leaders and the owner, else only
   // their own place (spec 0004).
   readonly people: readonly CasePerson[]
@@ -434,7 +438,9 @@ export async function caseByReferenceAction({
   // "Hva det gjelder" on a deviation; a follow up's description has its own `canSave`.
   const editsDescription =
     current.type === 'deviation' && offers('description', 'saveSection')
-  const addsPeople = offered.case.includes('addPerson')
+  // "Personer" adds the affected teacher, on a type that has one (not a meeting, spec 0020).
+  const addsPeople =
+    offered.case.includes('addPerson') && def.personRoles.includes('affected')
   // The same check `sendFollowUpToControl` runs: `changeStep` from the step control starts at.
   const sendsToControl =
     current.type === 'follow_up' &&
@@ -492,6 +498,10 @@ export async function caseByReferenceAction({
   const subtasks = isFollowUp
     ? documentOf('subtasks', followUpSubtasksSchema)
     : undefined
+  const meetingPlan =
+    current.type === 'meeting'
+      ? documentOf('plan', meetingPlanSchema)
+      : undefined
   const partyIds = partyMemberIds(parties?.content)
 
   // The suggested member's status is read only for a viewer who may add them (AC-5, AC-15).
@@ -555,6 +565,7 @@ export async function caseByReferenceAction({
     conclusion,
     followUpDescription,
     subtasks,
+    meetingPlan,
     people: view.people,
     suggestedAffected,
     memberOptions,

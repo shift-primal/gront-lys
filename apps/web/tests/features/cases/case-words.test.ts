@@ -523,3 +523,71 @@ describe('link lines', () => {
     )
   })
 })
+
+describe('meeting words (spec 0020, AC-1, AC-14)', () => {
+  it('words a meeting badge by its date: today, soon, "Referat mangler" once past, never "Forfalt"', () => {
+    expect(
+      caseBadgeWord(
+        { kind: 'due', tone: 'warning', dueOn: '2026-10-03', today: true },
+        'meeting',
+      ),
+    ).toBe('Møte i dag')
+    expect(
+      caseBadgeWord(
+        { kind: 'due', tone: 'warning', dueOn: '2026-10-05', today: false },
+        'meeting',
+      ),
+    ).toMatch(/^Møte 5\. oktober/)
+    expect(
+      caseBadgeWord({ kind: 'overdue', tone: 'danger', days: 2 }, 'meeting'),
+    ).toBe('Referat mangler')
+  })
+
+  it('names a meeting by its step: Planlagt, Gjennomført, Avlyst, Lukket', () => {
+    expect(caseBadgeWord({ kind: 'new', tone: 'info' }, 'meeting')).toBe(
+      'Planlagt',
+    )
+    expect(
+      caseBadgeWord({ kind: 'handling', tone: 'neutral' }, 'meeting'),
+    ).toBe('Gjennomført, referat skrives')
+    expect(
+      caseBadgeWord({ kind: 'cancelled', tone: 'neutral' }, 'meeting'),
+    ).toBe('Avlyst')
+    expect(caseBadgeWord({ kind: 'closed', tone: 'ok' }, 'meeting')).toBe(
+      'Lukket',
+    )
+  })
+
+  it('tells the organiser to mark the meeting held, and anyone else who follows it up', () => {
+    const planned = page({
+      type: 'meeting',
+      reference: 'MØT-1',
+      step: 'planned',
+    })
+    expect(
+      nextStepLine({
+        ...planned,
+        offered: {
+          case: [],
+          moves: [{ to: 'held', stage: 'in_progress', needsReason: false }],
+          description: false,
+          sendToControl: false,
+        },
+      }),
+    ).toBe('Møtet er planlagt. Marker det som gjennomført når det er holdt.')
+    expect(nextStepLine(planned)).toBe(
+      'Møtet er planlagt, og den som organiserer det følger det opp.',
+    )
+    expect(
+      nextStepLine(
+        page({ type: 'meeting', stage: 'in_progress', step: 'held' }),
+      ),
+    ).toBe('Møtet er holdt, og referatet skrives.')
+  })
+
+  it('words a meeting with no participant', () => {
+    expect(caseErrorText('participant_required')).toBe(
+      'Velg minst én deltaker.',
+    )
+  })
+})

@@ -1,6 +1,7 @@
 import type { CaseTypeDefinition } from './define.ts'
 import { deviation } from './types/deviation.ts'
 import { followUp } from './types/follow-up.ts'
+import { meeting } from './types/meeting.ts'
 import { type CaseStage, caseAudiences, casePersonRoles } from './values.ts'
 
 export type CaseTypeRegistry = Readonly<Record<string, CaseTypeDefinition>>
@@ -135,6 +136,24 @@ export function validateCaseType(
           : []),
       ],
     ),
+    ...Object.entries(def.creatorCategories ?? {}).flatMap(
+      ([role, categories]): string[] => [
+        ...((def.creators as readonly string[]).includes(role)
+          ? []
+          : [`creatorCategories names ${role}, which is not a creator`]),
+        ...(categories ?? [])
+          .filter((c) => !def.categories.includes(c))
+          .map(
+            (c) => `creatorCategories for ${role} names unknown category ${c}`,
+          ),
+        ...((categories ?? []).length === 0
+          ? [`creatorCategories for ${role} lets it create nothing`]
+          : []),
+      ],
+    ),
+    def.refusePastDue === true &&
+      def.fields.due === 'absent' &&
+      'refusePastDue is set, but due is absent',
     ...(def.spawns ?? []).flatMap((key): string[] => [
       ...(key === def.key ? [`spawns names the type itself`] : []),
       ...(key !== def.key && !others.some((o) => o.key === key)
@@ -163,7 +182,7 @@ export function registerCaseTypes(
 }
 
 // Add a new type here, then run `pnpm db:generate` for the CHECKs it changes.
-const registered = [deviation, followUp] as const
+const registered = [deviation, followUp, meeting] as const
 
 export type CaseTypeKey = (typeof registered)[number]['key']
 

@@ -1,6 +1,7 @@
 import { osloDay } from '../oslo.ts'
 import { err, ok, type Result } from '../result.ts'
 import {
+  type DeputyArea,
   type MemberRole,
   type MemberStatus,
   teachingRoles,
@@ -29,6 +30,7 @@ import {
   followUpSubtasksInputSchema,
   followUpSubtasksSchema,
 } from './types/follow-up.ts'
+import { isPedagogicalMeeting } from './types/meeting.ts'
 import { isFrozen, type Severity } from './values.ts'
 
 // A member a deviation may concern, as the edge read it: absent when it found no such member.
@@ -144,7 +146,8 @@ export function deviationReport(
 // The writes "Nytt tiltak" makes (spec 0019, AC-2): the follow up with its owner and deadline,
 // the creator as its reporter. "Ansvarlig" is always sent; the creator is the default owner, so
 // only another owner needs a leader for the class (`can`). The deadline may not be before today
-// in Europe/Oslo by the server's clock (`due_in_past`); that is checked on create only, a later
+// in Europe/Oslo by the server's clock (`due_in_past`, the type's `refusePastDue` in `createCase`);
+// that is checked on create only, a later
 // move to a past date with a reason is allowed (spec 0003). "Flere detaljer" adds, in the same
 // change: each affected teacher (`person_added`; only an active teaching member, else
 // `member_not_found`) and the description (`text`, and `foundOn` not after today:
@@ -191,9 +194,6 @@ export function followUpCreate(
   )
   if (!created.ok) return created
   const today = osloDay(ctx.now)
-  if (input.dueOn !== undefined && input.dueOn < today) {
-    return err('due_in_past')
-  }
   if (input.foundOn !== undefined && input.foundOn > today) {
     return err('date_in_future')
   }
@@ -259,6 +259,110 @@ export function followUpCreate(
       ...events,
       ...(section ? section.value.events : []),
     ],
+  })
+}
+
+// The writes "Nytt møte" makes (spec 0020, AC-3): the meeting with its date, category and class,
+// the organiser as its reporter and (the type's `defaultOwner: 'creator'`) its owner, each
+// participant as a `participant` person, and the time, duration, place and purpose as the `plan`
+// section, in one change. Every participant must be an active member (`member_not_found`); the
+// organiser is on the meeting already, so naming them is left out, and at least one other person
+// must take part (`participant_required`). A deputy lead organising a pedagogical meeting (any
+// category but `all_staff` and `other`) must give a class (`field_required`) in an area they hold
+// (`forbidden`), so they lead the meeting they organise (AC-2). The date may be in the past, for
+// a meeting recorded after it was held. Every check runs here, before any write.
+export function meetingCreate(
+  input: {
+    readonly id: string
+    readonly title: string
+    readonly organiserMemberId: string
+    // The organiser's role and the areas they hold, from the edge's actor.
+    readonly organiser: {
+      readonly role: MemberRole
+      readonly deputyAreas: readonly DeputyArea[]
+    }
+    readonly category: string
+    readonly dueOn: string
+    readonly classCode?: string
+    // The deputy area of `classCode`, read by the edge; none for no class or a class with none.
+    readonly classArea?: DeputyArea
+    readonly plan: {
+      readonly startsAt: string
+      readonly durationMinutes: number
+      readonly place?: string
+      readonly purpose?: string
+    }
+    // "Deltakere", with each member's status and role as the edge read them under the
+    // organiser's RLS; a missing id is no member.
+    readonly participantMemberIds: readonly string[]
+    readonly participants: Readonly<Record<string, SuggestedMember>>
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError | 'forbidden'> {
+  const created = createCase(
+    {
+      id: input.id,
+      type: 'meeting',
+      title: input.title,
+      reporterMemberId: input.organiserMemberId,
+      dueOn: input.dueOn,
+      classCode: input.classCode,
+      category: input.category,
+    },
+    ctx,
+  )
+  if (!created.ok) return created
+  if (
+    input.organiser.role === 'deputy_lead' &&
+    isPedagogicalMeeting(input.category)
+  ) {
+    if (input.classCode === undefined) return err('field_required')
+    if (
+      input.classArea === undefined ||
+      !input.organiser.deputyAreas.includes(input.classArea)
+    ) {
+      return err('forbidden')
+    }
+  }
+  const others = [...new Set(input.participantMemberIds)].filter(
+    (memberId) => memberId !== input.organiserMemberId,
+  )
+  if (others.length === 0) return err('participant_required')
+  const insert = created.value.insert
+  if (!insert) throw new Error('createCase made no case')
+  const state: CaseState = {
+    case: { ...insert, number: 0, closedAt: undefined, version: 0 },
+    area: undefined,
+    sections: [],
+    people: created.value.addPeople ?? [],
+  }
+  const people: CasePerson[] = []
+  const events: NewCaseEvent[] = []
+  for (const memberId of others) {
+    const member = Object.hasOwn(input.participants, memberId)
+      ? input.participants[memberId]
+      : undefined
+    if (member?.status !== 'active') return err('member_not_found')
+    const added = addPerson(
+      state,
+      { memberId, role: 'participant', member },
+      ctx,
+    )
+    if (!added.ok) return added
+    people.push(...(added.value.addPeople ?? []))
+    events.push(...added.value.events)
+  }
+  const section = saveSection(
+    state,
+    { key: 'plan', content: withoutUndefined({ ...input.plan }) },
+    ctx,
+  )
+  if (!section.ok) return section
+  return ok({
+    ...created.value,
+    addPeople: [...(created.value.addPeople ?? []), ...people],
+    section: section.value.section,
+    events: [...created.value.events, ...events, ...section.value.events],
   })
 }
 

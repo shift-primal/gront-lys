@@ -42,12 +42,14 @@ export function InboxPage({
   now,
   readiness,
   createsFollowUps,
+  createsMeetings,
 }: {
   readonly schoolSlug: string
   readonly items: readonly InboxItem[]
   readonly now: Date
   readonly readiness: ReadinessCounts | undefined
   readonly createsFollowUps: boolean
+  readonly createsMeetings: boolean
 }) {
   const report = (variant: 'primary' | 'secondary') => (
     <Link
@@ -77,6 +79,19 @@ export function InboxPage({
               >
                 <Icon icon={Plus} />
                 {m.follow_up_new()}
+              </Link>
+            ) : null}
+            {createsMeetings ? (
+              <Link
+                to="/s/$schoolSlug/moter/ny"
+                params={{ schoolSlug }}
+                className={cn(
+                  buttonStyles({ variant: 'secondary' }),
+                  'no-underline',
+                )}
+              >
+                <Icon icon={Plus} />
+                {m.meeting_new()}
               </Link>
             ) : null}
             {report('secondary')}

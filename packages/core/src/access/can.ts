@@ -88,6 +88,9 @@ export type AccessAction =
       // False when the input names an owner other than the default (the active faglig leder,
       // else the reporter). Only a leader may, since owner changes are a leader's too.
       readonly ownerIsDefault: boolean
+      // The new case's category, checked against the type's `creatorCategories` (spec 0020,
+      // AC-2). None asks whether the role may create the type at all.
+      readonly category?: string | undefined
     }
   | ({ readonly kind: 'case'; readonly target: CaseTarget } & CaseAction)
 
@@ -136,7 +139,7 @@ function leadsArea(actor: MemberActor, area: DeputyArea | undefined): boolean {
 }
 
 // Any creator may narrow to `restricted` or keep the default; widening needs a leader for the
-// case's class.
+// case's class. A role the type limits to some categories creates only those (spec 0020, AC-2).
 function canCreate(
   actor: AccessActor,
   action: Extract<AccessAction, { kind: 'create' }>,
@@ -145,6 +148,14 @@ function canCreate(
   if (actor.kind !== 'member') return allowed
   const def = caseTypeOf(action.type, types)
   if (!def.creators.includes(actor.role)) return forbidden
+  const categories = def.creatorCategories?.[actor.role]
+  if (
+    categories !== undefined &&
+    action.category !== undefined &&
+    !categories.includes(action.category)
+  ) {
+    return forbidden
+  }
   if (!action.ownerIsDefault && !leadsArea(actor, action.area)) return forbidden
   if (
     action.audience === 'restricted' ||

@@ -404,7 +404,7 @@ describe('the registered types (AC-1, AC-15)', () => {
   })
 
   it('lists every step with its stage for the generated CHECK', () => {
-    expect(caseTypeKeys).toEqual(['deviation', 'follow_up'])
+    expect(caseTypeKeys).toEqual(['deviation', 'follow_up', 'meeting'])
     expect(caseTypeSteps).toEqual([
       ['deviation', 'reported', 'new'],
       ['deviation', 'handling', 'in_progress'],
@@ -415,6 +415,10 @@ describe('the registered types (AC-1, AC-15)', () => {
       ['follow_up', 'for_control', 'in_progress'],
       ['follow_up', 'closed', 'closed'],
       ['follow_up', 'cancelled', 'cancelled'],
+      ['meeting', 'planned', 'new'],
+      ['meeting', 'held', 'in_progress'],
+      ['meeting', 'closed', 'closed'],
+      ['meeting', 'cancelled', 'cancelled'],
     ])
   })
 
@@ -478,6 +482,13 @@ describe('categories (spec 0018, AC-1, AC-2)', () => {
       ['follow_up', 'documentation'],
       ['follow_up', 'equipment'],
       ['follow_up', 'other'],
+      ['meeting', 'guidance'],
+      ['meeting', 'follow_up'],
+      ['meeting', 'debrief'],
+      ['meeting', 'clarification'],
+      ['meeting', 'escalated_deviation'],
+      ['meeting', 'all_staff'],
+      ['meeting', 'other'],
     ])
   })
 
@@ -654,5 +665,74 @@ describe('spawns (spec 0019, AC-10)', () => {
       ok: false,
       error: ['spawns names unknown type follow_up'],
     })
+  })
+})
+
+describe('creatorCategories and refusePastDue (spec 0020, AC-1, AC-3)', () => {
+  const withCategories = {
+    categories: ['planned_visit', 'spot_check'],
+    fields: { ...inspection.fields, category: 'optional' },
+  } as const
+  const problems = (patch: Partial<CaseTypeDefinition>) => {
+    const check = validateCaseType(
+      { ...(inspection as CaseTypeDefinition), ...withCategories, ...patch },
+      [deviation],
+    )
+    return check.ok ? [] : check.error
+  }
+
+  it('takes a creator narrowed to categories the type lists', () => {
+    expect(
+      problems({ creatorCategories: { deputy_lead: ['spot_check'] } }),
+    ).toEqual([])
+  })
+
+  it('refuses a role that does not create, an unknown category, and an empty list', () => {
+    expect(problems({ creatorCategories: { office: ['spot_check'] } })).toEqual(
+      ['creatorCategories names office, which is not a creator'],
+    )
+    expect(
+      problems({ creatorCategories: { deputy_lead: ['coffee'] } }),
+    ).toEqual([
+      'creatorCategories for deputy_lead names unknown category coffee',
+    ])
+    expect(problems({ creatorCategories: { deputy_lead: [] } })).toEqual([
+      'creatorCategories for deputy_lead lets it create nothing',
+    ])
+  })
+
+  it('refuses refusePastDue on a type without a due date', () => {
+    expect(problems({ refusePastDue: true })).toEqual([])
+    expect(
+      problems({
+        refusePastDue: true,
+        fields: { ...withCategories.fields, due: 'absent' },
+      }),
+    ).toEqual(['refusePastDue is set, but due is absent'])
+  })
+
+  it('refuses a past due date only on a type that asks for it', () => {
+    const base = {
+      id: caseId,
+      type: 'inspection',
+      title: 'Kontroll',
+      classCode: 'B',
+      activeLeaderId: leader,
+      dueOn: '2026-09-29',
+    }
+    const strict = registerCaseTypes([
+      followUp,
+      deviation,
+      { ...(inspection as CaseTypeDefinition), refusePastDue: true },
+    ])
+    expect(createCase(base, { ...ctx, types: strict })).toEqual({
+      ok: false,
+      error: 'due_in_past',
+    })
+    expect(
+      createCase({ ...base, dueOn: '2026-09-30' }, { ...ctx, types: strict })
+        .ok,
+    ).toBe(true)
+    expect(createCase(base, ctx).ok).toBe(true)
   })
 })

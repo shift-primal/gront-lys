@@ -144,10 +144,34 @@ function linkWords(line: TimelineLine): string {
     : m.case_event_link_spawned({ reference })
 }
 
-export function caseBadgeWord(badge: CaseBadge): string {
+export function caseBadgeWord(badge: CaseBadge, type?: string): string {
+  if (type === 'meeting') return meetingBadgeWord(badge)
   if (badge.kind === 'closed') return m.badge_closed()
   if (badge.kind === 'cancelled') return m.badge_cancelled()
   return badgeWord(badge)
+}
+
+// A meeting's due date is its date (spec 0020, AC-1): soon reads "Møte 12. november", past it
+// while open reads "Referat mangler" (AC-14), never "Forfalt", and a cancelled one "Avlyst".
+function meetingBadgeWord(badge: CaseBadge): string {
+  switch (badge.kind) {
+    case 'overdue':
+      return m.meeting_minutes_missing()
+    case 'due':
+      return badge.today
+        ? m.meeting_badge_today()
+        : m.meeting_badge_soon({ date: dayText(badge.dueOn) })
+    case 'new':
+      return stepLabel('meeting', 'planned')
+    case 'handling':
+      return stepLabel('meeting', 'held')
+    case 'cancelled':
+      return stepLabel('meeting', 'cancelled')
+    case 'closed':
+      return m.badge_closed()
+    case 'for_control':
+      return badgeWord(badge)
+  }
 }
 
 export function nextStepLine(page: CasePageData): string {
@@ -165,6 +189,15 @@ export function nextStepLine(page: CasePageData): string {
   }
   if (page.type === 'follow_up' && page.stage === 'in_progress') {
     return m.case_next_follow_up_in_progress()
+  }
+  // A planned meeting waits for its organiser, not a leader's assessment (spec 0020).
+  if (page.type === 'meeting' && page.stage === 'new') {
+    return page.offered.moves.length > 0
+      ? m.case_next_meeting_planned()
+      : m.case_next_meeting_planned_other()
+  }
+  if (page.type === 'meeting' && page.stage === 'in_progress') {
+    return m.case_next_meeting_held()
   }
   switch (page.stage) {
     case 'closed':
@@ -253,6 +286,8 @@ export function caseErrorText(error: string): string {
       return m.case_error_cannot_spawn()
     case 'field_required':
       return m.case_error_field_required()
+    case 'participant_required':
+      return m.case_error_participant_required()
     case 'member_not_found':
       return m.case_error_member_not_found()
     case 'not_shareable':

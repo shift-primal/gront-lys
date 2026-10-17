@@ -67,7 +67,7 @@ export type CaseTypeDefinition<
   readonly personRoles: readonly CasePersonRole[]
   // Who owns a new case the input names no owner for, and who counts as the default owner in the
   // create check (`ownerIsDefault`, spec 0004 AC-8): the school's active faglig leder (else the
-  // creator), or the creator (spec 0019, AC-2; meetings later).
+  // creator), or the creator (spec 0019, AC-2; spec 0020, AC-2: follow ups and meetings).
   readonly defaultOwner: DefaultOwner
   // Per step, the audiences who may move a case out of it (spec 0019, AC-6). At a step listed
   // here this list replaces the leader-or-owner rule for `changeStep`; cancel and reopen stay
@@ -84,6 +84,14 @@ export type CaseTypeDefinition<
   readonly spawns?: readonly string[]
   // Roles that may create a case of this type.
   readonly creators: readonly MemberRole[]
+  // Per creator role, the only categories that role may create (spec 0020, AC-2): office plans
+  // staff meetings and "other" only. A creator not listed may create every category; `can`
+  // enforces it on the create action's `category`.
+  readonly creatorCategories?: Partial<Record<MemberRole, readonly string[]>>
+  // A new case may not be due before today in Europe/Oslo (`due_in_past`, spec 0019 AC-2); a
+  // later move to a past date with a reason stays allowed (spec 0003). A meeting leaves it out,
+  // since one may be recorded after it was held (spec 0020, AC-3).
+  readonly refusePastDue?: boolean
   readonly defaultAudience: Audience
   readonly notesReaders: readonly CaseAudience[]
   // Who sees every person on the case; anyone else sees only their own place on it.

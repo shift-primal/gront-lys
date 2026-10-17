@@ -19,6 +19,8 @@ export const routes = [
   { path: '/s/$schoolSlug/meld-avvik', signedIn: true },
   { path: '/s/$schoolSlug/tiltak', signedIn: true },
   { path: '/s/$schoolSlug/tiltak/ny', signedIn: true },
+  { path: '/s/$schoolSlug/moter', signedIn: true },
+  { path: '/s/$schoolSlug/moter/ny', signedIn: true },
   { path: '/s/$schoolSlug/personer', signedIn: true },
   { path: '/s/$schoolSlug/skole', signedIn: true },
   { path: '/s/$schoolSlug/laerere', signedIn: true },

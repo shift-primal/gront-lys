@@ -24,7 +24,7 @@ Meetings as a case type (F-023 to F-026): participants, type, agenda points, dec
 **Spec:** [0020](../specs/0020-meetings/index.md)
 - [x] Design it (spec): `/architect meetings`
 - [ ] Build it: `/develop meetings`
-  - [ ] Thin thread: type, creator ownership, office limits, create form, list (AC-1 to AC-3, AC-14, AC-15)
+  - [x] Thin thread: type, creator ownership, office limits, create form, list (AC-1 to AC-3, AC-14, AC-15) (core `tests/cases/types/meeting.test.ts`, `meeting-list.test.ts` and `registry.test.ts`, the db `meetings.int.test.ts`, the web `features/meetings/actions.int.test.ts`, and `apps/web/e2e/meetings.spec.ts` with axe at 390px and on desktop)
   - [ ] Sections: agenda, decisions, minutes, leader note (AC-4 to AC-6)
   - [ ] Dates and closing: move, open decisions, one follow up per decision (AC-7 to AC-10)
   - [ ] Read receipts and inbox (AC-11, AC-12)

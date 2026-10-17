@@ -1,3 +1,4 @@
+import { caseTypeOf } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
@@ -31,8 +32,11 @@ export function PeopleSection({
   const [pending, setPending] = useState<Pending | undefined>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
-  const canAdd = page.offered.case.includes('addPerson')
-  const canRemove = page.offered.case.includes('removePerson')
+  // Only the affected teacher is added or removed here, on a type that has one (spec 0020: a
+  // meeting's participants are chosen on "Nytt møte").
+  const hasAffected = caseTypeOf(page.type).personRoles.includes('affected')
+  const canAdd = page.offered.case.includes('addPerson') && hasAffected
+  const canRemove = page.offered.case.includes('removePerson') && hasAffected
   const affected = new Set(
     page.people.filter((p) => p.role === 'affected').map((p) => p.memberId),
   )
