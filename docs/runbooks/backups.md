@@ -119,7 +119,7 @@ If the database is ever really lost, restore into a fresh, empty `gront_lys` dat
 
 | Drill | Dump | Result |
 |---|---|---|
-| | | |
+| 2026-10-17, first | `production/2026/10/gront_lys-20261017T085812Z.dump.age` (223 KB) | Passed after `restore.sh` learned to skip Neon's `cloud_admin` default privileges. The key opened the dump, 25 tables restored, every count equal to the source. The source had 4 more tables (`class_authorisation`, `class_authorisation_check`, `email_change`, `two_factor`, all empty): migrations the first production deploy after this dump added, since Railway's automatic deploys for production had been off until then. |
 
 ## Check it worked
 
