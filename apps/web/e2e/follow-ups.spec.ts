@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
 import type { Page } from '@playwright/test'
 import { expect, open, signedInContext, test } from './support/fixtures'
-import { settled } from './support/settled'
+import { holdToasts, settled } from './support/settled'
 
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const phone = { width: 390, height: 844 }
@@ -10,8 +10,10 @@ const desktop = { width: 1280, height: 800 }
 
 async function axeViolations(page: Page) {
   // Contrast is read from the settled page, not a button mid transition.
+  const release = await holdToasts(page)
   await settled(page)
   const results = await new AxeBuilder({ page }).withTags(wcag).analyze()
+  await release()
   return results.violations.map((v) => `${v.id}: ${v.help}`)
 }
 
