@@ -18,7 +18,7 @@ Follow ups (tiltak) as a case type (F-027, F-028, F-029): owner, deadline, prior
 - [x] Verify it: `/check verify follow ups`
 - [x] Test it: `/test follow ups` (core `tests/cases/` and `tests/access/`, the `cases-follow-up`, `case-links`, `case-list` and `inbox` integration tests, the web `follow-up-*` integration tests, and `apps/web/e2e/follow-ups.spec.ts` with axe at 390px and on desktop)
 
-### 22. Meetings · in-progress
+### 22. Meetings · done
 Meetings as a case type (F-023 to F-026): participants, type, agenda points, decisions that can spawn follow ups, minutes, a private leader note, read receipts, and close, move, or cancel with a reason.
 **Done when:** a meeting can be planned, held, and closed; a decision can create a linked follow up; teachers and office staff never see the private note; participants can confirm they read the minutes.
 **Spec:** [0020](../specs/0020-meetings/index.md)
@@ -29,7 +29,7 @@ Meetings as a case type (F-023 to F-026): participants, type, agenda points, dec
   - [x] Dates and closing: move, open decisions, one follow up per decision (AC-7 to AC-10) (core `tests/cases/meeting.test.ts` and `entries.test.ts`, the db `case-entries.int.test.ts`, the web `features/cases/meeting-closing.int.test.ts`, `case-words.test.ts` and `form-errors.test.ts`, and the third test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
   - [x] Read receipts and inbox (AC-11, AC-12) (core `tests/cases/minutes-receipts.test.ts`, `tests/inbox/items.test.ts` and `tests/cases/types/meeting.test.ts`, the web `features/cases/meeting-receipts.int.test.ts`, `case-words.test.ts` and `features/inbox/words.test.ts`, and the fourth test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
   - [x] Escalate a deviation and the full list (AC-13, AC-14) (core `tests/cases/types/meeting.test.ts`, `meeting-list.test.ts`, `registry.test.ts` and `tests/access/role-table.test.ts`, the web `features/meetings/list-escalate.int.test.ts`, `list-words.test.ts`, `features/cases/case-words.test.ts`, `labels.test.ts` and `follow-up-links.int.test.ts`, and the fifth test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
-- [ ] Verify it: `/check verify meetings`
+- [x] Verify it: `/check verify meetings`
 - [x] Test it: `/test meetings` (`pnpm test` 184 files, 2690 tests, integration against Postgres; `pnpm e2e` 402 tests in Chromium, axe at 390px and 1280px)
 
 ## Slice 5: The year's guidance and control
