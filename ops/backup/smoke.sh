@@ -15,6 +15,7 @@ cleanup() {
   docker rm -f backup-smoke-s3 >/dev/null 2>&1 || true
   psql -d "$owner/gront_lys" -c 'drop table if exists backup_smoke' >/dev/null 2>&1 || true
   psql -d postgres -c 'drop database if exists gront_lys_restore' >/dev/null 2>&1 || true
+  psql -d gront_lys -c 'drop owned by backup_smoke_internal; drop role backup_smoke_internal' >/dev/null 2>&1 || true
   # rclone's server wrote the bucket as root, so root removes it.
   docker run --rm --user 0 -v "$work:/work" backup rm -rf /work/s3 >/dev/null 2>&1 || true
   rm -rf "$work" || true
@@ -23,6 +24,9 @@ trap cleanup EXIT
 
 # A row the restore must bring back, in a table the owner owns, as the app's tables are.
 psql -d "$owner/gront_lys" -c "create table backup_smoke (note text); insert into backup_smoke values ('smoke')"
+# Neon keeps default privileges for its internal cloud_admin role in every database, which the owner
+# may not set again on restore; a stand in role does the same here.
+psql -d gront_lys -c "create role backup_smoke_internal; alter default privileges for role backup_smoke_internal in schema public grant all on sequences to backup_smoke_internal"
 
 # The bucket: a folder under rclone's S3 server.
 mkdir -p "$work/s3/backups"

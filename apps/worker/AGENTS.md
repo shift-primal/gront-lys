@@ -28,7 +28,7 @@ pnpm --filter worker build
 ## Conventions
 
 - The worker uses the direct connection (`DATABASE_URL_UNPOOLED`) only for Graphile Worker; ordinary queries use the pooled client.
-- Tasks are idempotent and use Graphile's `jobKey` where a duplicate would be wrong. Heavy tasks run on named serial queues (`pdf`, `backup`).
+- Tasks are idempotent and use Graphile's `jobKey` where a duplicate would be wrong. Heavy tasks run on named serial queues (`pdf`). Database backups are not a worker task: they run as the `backup` cron service in production (`ops/backup/`, [runbook](../../docs/runbooks/backups.md)).
 - Every cron task records its last successful run in the database and sends a Sentry Crons check in.
 - `send_email` owns its `email_delivery` row on the platform role: it skips a row that is no longer `queued`, makes an invite's token right before sending, and ends the row `sent` or `failed`. A transport never touches the database; it throws `RetryableSendError` (Graphile retries) or `RejectedSendError` (final), carrying codes only, never an address or Mailjet's own text.
 - A school job carries its `schoolId` in the payload and runs through `withSchoolJob`. A cron that touches every school lists ids with `listSchoolIds` on the platform db, then queues one job per school.

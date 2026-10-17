@@ -110,12 +110,12 @@ Development runs only on your machine against Postgres in Docker with no secrets
 **Done when:** a fresh clone runs with Docker alone, staging deploys itself after CI on `main`, production deploys by hand from Railway, every check in the bootstrap runbook passes, and the old setup is removed.
 spec [0012](../specs/0012-local-dev-railway-environments/index.md) · from spec 0012 · replaces part of #1 and #49 · code in `docker-compose.yml`, `.env.*`, `packages/db/src/setup.ts`, `apps/*/Dockerfile`, `ops/backup/`, `.github/workflows/check.yml` · runbook [backups](../runbooks/backups.md)
 - [x] Design it (spec)
-- [ ] Build it: `/develop local development and Railway environments`
+- [x] Build it: `/develop local development and Railway environments`
   - [x] Local development and CI on Docker Postgres, `db:setup`, Coolify frozen (AC-1 to AC-7a, AC-11a, AC-19, AC-20)
   - [x] Images that run anywhere, bundled commands and the bootstrap runbook (AC-8 to AC-13, AC-15, AC-17, AC-18, AC-26)
   - [x] Staging on Railway, checked (AC-14, AC-16, AC-21 to AC-25; Cloudflare Access, AC-23, set up with the product domain `grontlys.haugestol.com` in runbook step 8)
   - [x] Production on Railway and the old setup retired (AC-10, AC-14, AC-28; the Hetzner server stays for other work, nothing of this app runs there)
-  - [ ] Nightly backups, before real school data (AC-27)
+  - [x] Nightly backups, before real school data (AC-27; first run and restore drill 2026-10-17)
 - [ ] Verify it: `/check verify local development and Railway environments`
 - [ ] Test it: `/test local development and Railway environments`
 
