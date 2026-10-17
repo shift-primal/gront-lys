@@ -98,6 +98,15 @@ describe.skipIf(!testEnv)('follow ups through the server functions', () => {
     expect(answer.value.today).toBe(osloDay(new Date()))
   })
 
+  it('gives the member list only to those who may create a follow up (AC-2)', async () => {
+    const answer = await runSchoolAction(deps(users.teacher), {
+      action: 'case.create',
+      data: { slug: school.slug },
+      handler: followUpOptionsAction,
+    })
+    expect(answer).toEqual({ ok: false, error: 'forbidden' })
+  })
+
   it('creates TIL-1 for the teacher it names, and refuses a past deadline and a teacher creator (AC-2)', async () => {
     expect(await create('leader', { owner: 'teacher' })).toEqual({
       ok: true,
