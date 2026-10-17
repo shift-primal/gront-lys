@@ -1,5 +1,7 @@
 import {
+  type CaseListDue,
   type CaseListFilters,
+  type CasePersonRole,
   type CaseTypeKey,
   caseListInvolvingRoles,
   caseListNone,
@@ -12,9 +14,11 @@ import {
   and,
   desc,
   eq,
+  gte,
   inArray,
   isNull,
   lt,
+  lte,
   or,
   type SQL,
   sql,
@@ -68,7 +72,29 @@ function filtered(query: CaseListQuery): SQL | undefined {
     filters.involvingMemberId === undefined
       ? undefined
       : involving(filters.involvingMemberId),
+    filters.step === undefined ? undefined : eq(caseFile.step, filters.step),
+    filters.ownerMemberId === undefined
+      ? undefined
+      : eq(caseFile.ownerMemberId, filters.ownerMemberId),
+    filters.controllerMemberId === undefined
+      ? undefined
+      : onCaseAs(filters.controllerMemberId, ['controller']),
+    filters.due === undefined ? undefined : dueWithin(filters.due),
     query.after === undefined ? undefined : lt(caseFile.number, query.after),
+  )
+}
+
+// "Frist" (spec 0019, AC-12): a window on `due_on` against days the edge passes in (today in
+// Europe/Oslo), never the database clock, and only on open stages, so a closed follow up is never
+// "Forfalt". A case with no due date is in no window.
+const openStages = caseListStages('open') ?? []
+
+function dueWithin(due: CaseListDue): SQL | undefined {
+  return and(
+    inArray(caseFile.stage, [...openStages]),
+    due.before === undefined ? undefined : lt(caseFile.dueOn, due.before),
+    due.from === undefined ? undefined : gte(caseFile.dueOn, due.from),
+    due.through === undefined ? undefined : lte(caseFile.dueOn, due.through),
   )
 }
 
@@ -77,11 +103,16 @@ function filtered(query: CaseListQuery): SQL | undefined {
 function involving(memberId: string): SQL | undefined {
   return or(
     eq(caseFile.ownerMemberId, memberId),
-    sql`exists (select 1 from case_person p where p.school_id = ${caseFile.schoolId} and p.case_id = ${caseFile.id} and p.member_id = ${memberId} and p.role in (${sql.join(
-      caseListInvolvingRoles.map((r) => sql`${r}`),
-      sql`, `,
-    )}))`,
+    onCaseAs(memberId, caseListInvolvingRoles),
   )
+}
+
+// The member is on the case in one of these roles (under RLS, like the case itself).
+function onCaseAs(memberId: string, roles: readonly CasePersonRole[]): SQL {
+  return sql`exists (select 1 from case_person p where p.school_id = ${caseFile.schoolId} and p.case_id = ${caseFile.id} and p.member_id = ${memberId} and p.role in (${sql.join(
+    roles.map((r) => sql`${r}`),
+    sql`, `,
+  )}))`
 }
 
 // The case list (spec 0018, AC-13): newest first by number, a keyset page on

@@ -151,4 +151,59 @@ describe.skipIf(!testEnv)('follow ups through the server functions', () => {
     expect(other.rows).toEqual([])
     expect(other.anyVisible).toBe(false)
   })
+
+  it('reads the URL’s names, and gives "Ansvarlig" members and the presets per role (AC-12)', async () => {
+    const leader = await titles('leader', {
+      ansvarlig: members.teacher,
+      frist: 'week',
+      status: 'all',
+    })
+    expect(leader.filters).toMatchObject({
+      owner: members.teacher,
+      due: 'week',
+      status: 'all',
+      involving: 'alle',
+    })
+    expect(leader.rows).toEqual([])
+    expect(leader.members?.map((o) => o.id).sort()).toEqual(
+      [members.leader, members.teacher, members.other].sort(),
+    )
+    expect(leader.categories).toContain('training_guidance')
+    expect(leader.presets.map((p) => p.key)).toEqual([
+      'overdue',
+      'mine',
+      'control',
+    ])
+    expect(leader.presets[2]?.filters.controller).toBeUndefined()
+
+    const teacher = await titles('teacher', {
+      status: 'for_control',
+      kontroll: 'meg',
+    })
+    expect(teacher.filters).toMatchObject({
+      status: 'for_control',
+      controller: 'meg',
+    })
+    expect(teacher.rows).toEqual([])
+    // The roster is only for those who already see it on "Nytt tiltak".
+    expect(teacher.members).toBeUndefined()
+    expect(teacher.presets[2]?.filters.controller).toBe('meg')
+  })
+
+  it('reads an "Ansvarlig" id it does not offer as every owner (AC-12)', async () => {
+    const unknown = await titles('leader', {
+      ansvarlig: '0199a1b2-0000-7000-8000-0000000000ff',
+    })
+    expect(unknown.filters.owner).toBeUndefined()
+    expect(unknown.rows.map((r) => r.reference)).toEqual(['TIL-2', 'TIL-1'])
+    // A teacher gets no roster, so an id from the URL falls back too.
+    const teacher = await titles('teacher', { ansvarlig: members.leader })
+    expect(teacher.filters.owner).toBeUndefined()
+    expect(teacher.rows.map((r) => r.reference)).toEqual(['TIL-1'])
+    expect(
+      (await titles('leader', { ansvarlig: 'meg' })).rows.map(
+        (r) => r.reference,
+      ),
+    ).toEqual(['TIL-2'])
+  })
 })

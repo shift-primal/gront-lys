@@ -9,14 +9,14 @@ Follow ups (tiltak) as a case type (F-027, F-028, F-029): owner, deadline, prior
 **Done when:** a follow up can be created standalone or from another case (linked on its own), worked through its statuses, and closed; changing the deadline asks for a reason; the list filters by owner, status, and due date.
 **Spec:** [0019](../specs/0019-follow-ups/index.md)
 - [x] Design it (spec): `/architect follow ups`
-- [ ] Build it: `/develop follow ups`
+- [x] Build it: `/develop follow ups`
   - [x] Thin thread: type, controller role, `step` on `CaseTarget`, `stepMovers`, create, case page, list default (AC-1, AC-2, AC-5, AC-12, AC-13)
   - [x] Sections: description, subtasks, progress (AC-3, AC-4)
   - [x] Control and inbox (AC-6 to AC-8)
   - [x] Case links and create from a deviation (AC-9 to AC-11)
-  - [ ] Full list with filters and presets (AC-12)
+  - [x] Full list with filters and presets (AC-12)
 - [ ] Verify it: `/check verify follow ups`
-- [ ] Test it: `/test follow ups`
+- [x] Test it: `/test follow ups` (core `tests/cases/` and `tests/access/`, the `cases-follow-up`, `case-links`, `case-list` and `inbox` integration tests, the web `follow-up-*` integration tests, and `apps/web/e2e/follow-ups.spec.ts` with axe at 390px and on desktop)
 
 ### 22. Meetings · in-progress
 Meetings as a case type (F-023 to F-026): participants, type, agenda points, decisions that can spawn follow ups, minutes, a private leader note, read receipts, and close, move, or cancel with a reason.

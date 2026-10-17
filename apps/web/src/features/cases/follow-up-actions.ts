@@ -7,16 +7,19 @@ import {
   timelineActor,
 } from '@gront-lys/core/access'
 import {
-  type CaseListFilters,
   type CaseListInvolving,
   type CaseListRow,
-  type CaseListStatus,
+  caseListMe,
   caseListPageSize,
   caseListRow,
   caseReference,
   defaultCaseListInvolving,
+  type FollowUpListFilters,
+  type FollowUpListPreset,
   followUp,
+  followUpCaseListFilters,
   followUpCreate,
+  followUpListPresets,
   type newFollowUpForm,
   sendToControl,
 } from '@gront-lys/core/cases'
@@ -196,48 +199,65 @@ export async function followUpOptionsAction({
   }
 }
 
-export type FollowUpListData = {
-  readonly slug: string
-  readonly status: CaseListStatus
-  readonly involving?: CaseListInvolving | undefined
-  readonly after?: number | undefined
-}
+export type FollowUpListData = Partial<FollowUpListFilters> &
+  Pick<FollowUpListFilters, 'status' | 'due'> & {
+    readonly slug: string
+    readonly after?: number | undefined
+  }
 
 export type FollowUpList = {
   readonly rows: readonly CaseListRow[]
   readonly next: number | undefined
-  // The filters as applied: "Gjelder" is never left open, it takes the viewer's default.
-  readonly filters: {
-    readonly status: CaseListStatus
+  // The filters as applied: "Gjelder" is never left open, it takes the viewer's default, and
+  // an "Ansvarlig" id the list does not offer reads as every owner.
+  readonly filters: FollowUpListFilters & {
     readonly involving: CaseListInvolving
   }
   // The default "Gjelder" for this viewer, so the URL leaves it out.
   readonly defaultInvolving: CaseListInvolving
+  // The preset links for this viewer's role (AC-12).
+  readonly presets: readonly FollowUpListPreset[]
+  // "Ansvarlig" beyond "Meg" and "Alle": every active member, only for those who may create a
+  // follow up and so already see the roster on "Nytt tiltak"; none for everyone else.
+  readonly members: readonly MemberOption[] | undefined
+  readonly categories: readonly string[]
   readonly canCreate: boolean
   readonly anyVisible: boolean | undefined
   readonly today: string
 }
 
 // "Tiltak" (AC-12): spec 0018's list on follow ups, "Gjelder meg" by default for everyone but
-// leaders. RLS decides every row; core each row's columns.
+// leaders, with "Ansvarlig", "Status" (with "Til kontroll"), "Frist" and "Hva slags", every one
+// run in SQL under RLS. Today is the Oslo date of this edge's clock, passed to core and SQL as a
+// value. RLS decides every row; core each row's columns. Nothing here counts a hidden case.
 export async function listFollowUpsAction({
   tx,
   actor,
   data,
 }: SchoolHandlerContext<FollowUpListData>) {
   const now = new Date()
+  const today = osloDay(now)
   const defaultInvolving = defaultCaseListInvolving(actor.role)
-  const involving = data.involving ?? defaultInvolving
-  const filters: CaseListFilters = {
+  const canCreate = followUp.creators.includes(actor.role)
+  const members = canCreate ? await activeMembers(tx) : undefined
+  // "Ansvarlig" as a member id holds only for a member the list offers (an active member, to a
+  // viewer who gets the roster); any other id reads as every owner (AC-12: a bad value falls back
+  // to the default).
+  const owner =
+    data.owner === caseListMe || members?.some((o) => o.id === data.owner)
+      ? data.owner
+      : undefined
+  const applied: FollowUpList['filters'] = {
     status: data.status,
-    severity: [],
-    classCode: undefined,
-    category: undefined,
-    involvingMemberId: involving === 'meg' ? actor.memberId : undefined,
+    involving: data.involving ?? defaultInvolving,
+    owner,
+    controller: data.controller,
+    due: data.due,
+    category: data.category,
   }
   const page = await listCases(tx, {
     type: 'follow_up',
-    filters,
+    filters: followUpCaseListFilters(applied, actor, today),
     after: data.after,
     limit: caseListPageSize,
   })
@@ -248,11 +268,14 @@ export async function listFollowUpsAction({
   const value: FollowUpList = {
     rows: page.cases.map((c) => caseListRow(actor, c, now)),
     next: page.next,
-    filters: { status: data.status, involving },
+    filters: applied,
     defaultInvolving,
-    canCreate: followUp.creators.includes(actor.role),
+    presets: followUpListPresets(actor.role),
+    members,
+    categories: followUp.categories,
+    canCreate,
     anyVisible,
-    today: osloDay(now),
+    today,
   }
   return { ok: true as const, value }
 }

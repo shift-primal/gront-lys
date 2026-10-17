@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { AccessActor } from '../access/actor.ts'
 import { type CaseTarget, inAudience } from '../access/case.ts'
-import { osloDay } from '../oslo.ts'
+import { addDays, osloDay } from '../oslo.ts'
 import type { DeputyArea, MemberRole } from '../tenancy/values.ts'
 import type { CasePerson } from './case.ts'
 import { daysLeft, isOverdue } from './due.ts'
@@ -11,6 +11,7 @@ import {
   caseTypeOf,
   caseTypes,
 } from './registry.ts'
+import { followUpCategories, followUpControl } from './types/follow-up.ts'
 import {
   type Audience,
   type CaseStage,
@@ -98,6 +99,22 @@ export type CaseListFilters = {
   readonly classCode?: string | undefined
   // A category key, `_none`, or none for every category.
   readonly category?: string | undefined
+  // One step within the status's stages ("Til kontroll", spec 0019); none for every step.
+  readonly step?: string | undefined
+  // Only cases this member owns ("Ansvarlig"); none for every owner.
+  readonly ownerMemberId?: string | undefined
+  // Only cases this member is on as controller (`kontroll=meg`).
+  readonly controllerMemberId?: string | undefined
+  // A due date window on open cases only: before a day (overdue), or from one day through
+  // another (the next 7 days). Any window leaves out closed and cancelled cases, and those with
+  // no due date.
+  readonly due?: CaseListDue | undefined
+}
+
+export type CaseListDue = {
+  readonly before?: string
+  readonly from?: string
+  readonly through?: string
 }
 
 // The page boundary: the last row's number. A malformed one is page one (AC-14).
@@ -239,15 +256,143 @@ export type CaseListInvolving = (typeof caseListInvolving)[number]
 // The person roles "Gjelder meg" counts, beside owning the case.
 export const caseListInvolvingRoles = ['affected', 'controller'] as const
 
-export function defaultCaseListInvolving(role: MemberRole): CaseListInvolving {
-  return role === 'faglig_leder' || role === 'deputy_lead' ? 'alle' : 'meg'
+// A leader of the school's follow ups: "Alle" by default, and "Til kontroll" shows every follow
+// up in control they see rather than only those they control.
+function leadsFollowUps(role: MemberRole): boolean {
+  return role === 'faglig_leder' || role === 'deputy_lead'
 }
 
+export function defaultCaseListInvolving(role: MemberRole): CaseListInvolving {
+  return leadsFollowUps(role) ? 'alle' : 'meg'
+}
+
+// "Meg" in "Ansvarlig" and in `kontroll=meg`: the viewer, so the URL never holds their id.
+export const caseListMe = 'meg'
+
+// "Status" on follow ups: spec 0018's stage choices plus `for_control`, "Til kontroll", a step
+// inside the in progress stage.
+export const followUpListStatuses = [
+  'open',
+  'new',
+  'in_progress',
+  'for_control',
+  'closed',
+  'cancelled',
+  'all',
+] as const
+export type FollowUpListStatus = (typeof followUpListStatuses)[number]
+
+// The stage `for_control` sits in (spec 0019, AC-1: "in progress").
+const followUpControlStage = 'in_progress'
+
+// "Frist": past due (`overdue`), due from today through 7 days on (`week`, the same week as spec
+// 0007's "due within a week" badge), or every case (`all`, the default). The first two count
+// open follow ups only.
+export const followUpListDues = ['overdue', 'week', 'all'] as const
+export type FollowUpListDue = (typeof followUpListDues)[number]
+export const defaultFollowUpListDue: FollowUpListDue = 'all'
+export const followUpWeekDays = 7
+
+const followUpCategory = z
+  .string()
+  .refine(
+    (c) =>
+      c === caseListNone ||
+      (followUpCategories as readonly string[]).includes(c),
+  )
+
 // The follow up list's filters as the URL and the server function take them. Every field falls
-// back to its default on a value it does not know, like the deviation list's.
+// back to its default on a value it does not know, like the deviation list's: "Ansvarlig",
+// "Gjelder", `kontroll` and "Hva slags" to none (every owner, the viewer's default, every case,
+// every category), "Frist" to `all`.
 export const followUpListFilters = z.object({
-  status: z.enum(caseListStatuses).catch(defaultCaseListStatus),
+  status: z.enum(followUpListStatuses).catch(defaultCaseListStatus),
   involving: z.enum(caseListInvolving).optional().catch(undefined),
+  // `meg` or a member id; whether the id is an active member is checked at the edge.
+  owner: z
+    .union([z.literal(caseListMe), z.uuid()])
+    .optional()
+    .catch(undefined),
+  // `meg`: only the follow ups the viewer controls (the "Til kontroll" preset for non-leaders).
+  controller: z.literal(caseListMe).optional().catch(undefined),
+  due: z.enum(followUpListDues).catch(defaultFollowUpListDue),
+  category: followUpCategory.optional().catch(undefined),
 })
 
 export type FollowUpListFilters = z.output<typeof followUpListFilters>
+
+// The three preset links above the filters (AC-12), each a whole set of filters, the rest at
+// their defaults: "Forfalt" (`?frist=overdue`), "Mine" (`?ansvarlig=meg`) and "Til kontroll"
+// (`?status=for_control`, plus `kontroll=meg` for everyone but leaders, who see every one).
+export const followUpListPresetKeys = ['overdue', 'mine', 'control'] as const
+export type FollowUpListPresetKey = (typeof followUpListPresetKeys)[number]
+
+export type FollowUpListPreset = {
+  readonly key: FollowUpListPresetKey
+  readonly filters: FollowUpListFilters
+}
+
+const plainFollowUpList: FollowUpListFilters = {
+  status: defaultCaseListStatus,
+  involving: undefined,
+  owner: undefined,
+  controller: undefined,
+  due: defaultFollowUpListDue,
+  category: undefined,
+}
+
+export function followUpListPresets(
+  role: MemberRole,
+): readonly FollowUpListPreset[] {
+  return [
+    { key: 'overdue', filters: { ...plainFollowUpList, due: 'overdue' } },
+    { key: 'mine', filters: { ...plainFollowUpList, owner: caseListMe } },
+    {
+      key: 'control',
+      filters: {
+        ...plainFollowUpList,
+        status: 'for_control',
+        controller: leadsFollowUps(role) ? undefined : caseListMe,
+      },
+    },
+  ]
+}
+
+// The follow up filters as `listCases` runs them, for one viewer on one Oslo day. `today` is the
+// Oslo date of the edge's `now`, never the database clock. "Ansvarlig" is none, `meg`, or a
+// member id the edge has already found active.
+export function followUpCaseListFilters(
+  filters: FollowUpListFilters,
+  viewer: { readonly memberId: string; readonly role: MemberRole },
+  today: string,
+): CaseListFilters {
+  const involving = filters.involving ?? defaultCaseListInvolving(viewer.role)
+  const me = (value: string | undefined) =>
+    value === caseListMe ? viewer.memberId : value
+  const { status } = filters
+  return {
+    status: status === 'for_control' ? followUpControlStage : status,
+    step: status === 'for_control' ? followUpControl.to : undefined,
+    severity: [],
+    classCode: undefined,
+    category: filters.category,
+    involvingMemberId: involving === 'meg' ? viewer.memberId : undefined,
+    ownerMemberId: me(filters.owner),
+    controllerMemberId: me(filters.controller),
+    due: dueWindow(filters.due, today),
+  }
+}
+
+function dueWindow(
+  due: FollowUpListDue,
+  today: string,
+): CaseListDue | undefined {
+  switch (due) {
+    case 'overdue':
+      return { before: today }
+    case 'week':
+      return { from: today, through: addDays(today, followUpWeekDays) }
+    case 'all':
+      return undefined
+  }
+}
