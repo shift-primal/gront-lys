@@ -11,7 +11,13 @@ import { caseBadgeWord, nextStepLine } from './case-words'
 import { DescriptionSection } from './description-section'
 import { EntriesSection } from './entries-section'
 import { FactsSection } from './facts-section'
+import { SendToControlButton } from './follow-up-control'
+import {
+  FollowUpDescriptionSection,
+  SubtasksSection,
+} from './follow-up-sections'
 import { typeLabel } from './labels'
+import { LinkedCases } from './linked-cases'
 import { MoreMenu } from './more-menu'
 import { MoveButton, sectionAnchor } from './move-dialog'
 import { PeopleSection } from './people-section'
@@ -24,7 +30,9 @@ import {
 // /s/<slug>/sak/AVV-<n> (spec 0007, AC-9 to AC-14): the case as `readCase` lets the viewer see
 // it, and exactly the moves and edits `offeredActions` lists. The sections in the order of spec
 // 0018: "Hva det gjelder", "Fakta", "Uttalelser", "Parter", "Vurdering", "Konklusjon", then
-// "Historikk"; a section the viewer cannot read is left out.
+// "Historikk"; a section the viewer cannot read is left out. A follow up shows "Beskrivelse",
+// "Deloppgaver" and "Fremdrift" (spec 0019, AC-3). "Koblede saker" closes the side column on
+// every type (spec 0019, AC-11).
 export function CasePage({
   page,
   schoolSlug,
@@ -60,6 +68,24 @@ export function CasePage({
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <DescriptionSection page={page} schoolSlug={schoolSlug} />
+          {page.followUpDescription ? (
+            <SectionAnchor sectionKey="description">
+              <FollowUpDescriptionSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.followUpDescription}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.subtasks ? (
+            <SectionAnchor sectionKey="subtasks">
+              <SubtasksSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.subtasks}
+              />
+            </SectionAnchor>
+          ) : null}
           {page.entrySections.map((section) => (
             <EntriesSection
               key={section.key}
@@ -106,13 +132,14 @@ export function CasePage({
             <h2 className="text-xl">{m.case_next_heading()}</h2>
             <p>{nextStepLine(page)}</p>
             <div className="flex flex-wrap gap-3">
+              <SendToControlButton page={page} schoolSlug={schoolSlug} />
               {page.offered.moves.map((move, index) => (
                 <MoveButton
                   key={move.to}
                   page={page}
                   schoolSlug={schoolSlug}
                   move={move}
-                  primary={index === 0}
+                  primary={index === 0 && !page.offered.sendToControl}
                 />
               ))}
               <MoreMenu page={page} schoolSlug={schoolSlug} />
@@ -120,6 +147,7 @@ export function CasePage({
           </Card>
           <FactsSection page={page} schoolSlug={schoolSlug} />
           <PeopleSection page={page} schoolSlug={schoolSlug} />
+          <LinkedCases page={page} schoolSlug={schoolSlug} />
         </div>
       </div>
     </div>

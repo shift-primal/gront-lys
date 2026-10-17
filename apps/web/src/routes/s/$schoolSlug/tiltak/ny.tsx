@@ -1,15 +1,24 @@
 import { followUp } from '@gront-lys/core/cases'
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { z } from 'zod'
 import { FollowUpPage } from '#/features/cases/follow-up-page'
 import { followUpOptions } from '#/features/cases/server'
 
+// `fra` names the case "Opprett tiltak" was opened from (spec 0019, AC-10); anything but a case
+// id is left out, so the form opens empty.
+const search = z.object({ fra: z.uuid().optional().catch(undefined) })
+
 // "Nytt tiltak" (spec 0019, AC-2), only for the roles that may create a follow up; the server
-// checks again on save.
+// checks again on save. From a case the creator cannot see, or does not lead, it is not found.
 export const Route = createFileRoute('/s/$schoolSlug/tiltak/ny')({
-  loader: async ({ params, context }) => {
+  validateSearch: search,
+  loaderDeps: ({ search }) => ({ fra: search.fra }),
+  loader: async ({ params, context, deps }) => {
     if (!context.school) return undefined
     if (!followUp.creators.includes(context.school.role)) throw notFound()
-    const options = await followUpOptions({ data: { slug: params.schoolSlug } })
+    const options = await followUpOptions({
+      data: { slug: params.schoolSlug, sourceCaseId: deps.fra },
+    })
     if (!options.ok) throw notFound()
     return options.value
   },
@@ -22,10 +31,15 @@ function NewFollowUp() {
   if (!options) return null
   return (
     <FollowUpPage
+      // A new source is a new form, with its own id and prefill.
+      key={options.source?.caseId ?? 'none'}
       schoolSlug={schoolSlug}
       members={options.members}
+      teachers={options.teachers}
+      classes={options.classes}
       creatorMemberId={options.creatorMemberId}
       today={options.today}
+      source={options.source}
     />
   )
 }

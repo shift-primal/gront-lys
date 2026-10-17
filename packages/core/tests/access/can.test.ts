@@ -392,6 +392,25 @@ describe('canChange: what a change really does (AC-7, AC-12)', () => {
     })
   })
 
+  it('checks a link event as the link action, which a closed case allows (spec 0019, AC-9)', () => {
+    const linked = {
+      events: [
+        {
+          kind: 'link_added',
+          actor: { kind: 'member', memberId: teacherId },
+          body: { caseId: otherId, kind: 'created_from' },
+        },
+      ],
+    } as const
+    const closed = { ...owned, step: 'closed' }
+    expect(canChange(teacher, owned, linked).ok).toBe(true)
+    expect(canChange(teacher, closed, linked).ok).toBe(true)
+    expect(canChange(office, owned, linked)).toEqual({
+      ok: false,
+      error: 'forbidden',
+    })
+  })
+
   it('checks a class move against the new area', () => {
     const moved = {
       events: [

@@ -135,6 +135,12 @@ export function validateCaseType(
           : []),
       ],
     ),
+    ...(def.spawns ?? []).flatMap((key): string[] => [
+      ...(key === def.key ? [`spawns names the type itself`] : []),
+      ...(key !== def.key && !others.some((o) => o.key === key)
+        ? [`spawns names unknown type ${key}`]
+        : []),
+    ]),
   ].filter((p): p is string => typeof p === 'string')
 
   return problems.length === 0

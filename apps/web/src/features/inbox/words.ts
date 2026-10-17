@@ -1,4 +1,9 @@
-import type { InboxBadge, InboxGroup, InboxReason } from '@gront-lys/core/inbox'
+import type {
+  InboxAction,
+  InboxBadge,
+  InboxGroup,
+  InboxReason,
+} from '@gront-lys/core/inbox'
 import { m } from '@gront-lys/i18n/messages'
 import type { BadgeTone } from '@gront-lys/ui/badge'
 import { dayText, whenText } from '#/features/cases/labels'
@@ -9,6 +14,7 @@ import { dayText, whenText } from '#/features/cases/labels'
 export const groupWords: Readonly<Record<InboxGroup, () => string>> = {
   forfalt: () => m.inbox_group_forfalt(),
   snart: () => m.inbox_group_snart(),
+  kontroll: () => m.inbox_group_kontroll(),
   venter: () => m.inbox_group_venter(),
   planlagt: () => m.inbox_group_planlagt(),
 }
@@ -16,6 +22,7 @@ export const groupWords: Readonly<Record<InboxGroup, () => string>> = {
 export const groupTones: Readonly<Record<InboxGroup, BadgeTone>> = {
   forfalt: 'danger',
   snart: 'warning',
+  kontroll: 'info',
   venter: 'info',
   planlagt: 'neutral',
 }
@@ -40,12 +47,17 @@ export function badgeWord(badge: InboxBadge): string {
       return m.badge_new()
     case 'handling':
       return m.badge_handling()
+    case 'for_control':
+      return m.badge_for_control()
   }
 }
 
 export function reasonWords(reason: InboxReason, now: Date): string {
   const when = whenText(reason.at, now)
   if (reason.kind === 'handling') return m.inbox_reason_handling({ when })
+  if (reason.kind === 'for_control') {
+    return m.inbox_reason_for_control({ when })
+  }
   const name = reason.reporterName
   if (reason.kind === 'new_mine') {
     return name
@@ -57,8 +69,13 @@ export function reasonWords(reason: InboxReason, now: Date): string {
     : m.inbox_reason_new_unowned_unnamed({ when })
 }
 
-export function actionWord(action: 'vurder' | 'behandle'): string {
-  return action === 'vurder'
-    ? m.inbox_action_vurder()
-    : m.inbox_action_behandle()
+export function actionWord(action: InboxAction): string {
+  switch (action) {
+    case 'vurder':
+      return m.inbox_action_vurder()
+    case 'behandle':
+      return m.inbox_action_behandle()
+    case 'kontroller':
+      return m.inbox_action_kontroller()
+  }
 }

@@ -25,6 +25,7 @@ import {
   validateCaseType,
 } from '../../src/cases/registry.ts'
 import { deviation } from '../../src/cases/types/deviation.ts'
+import { followUp } from '../../src/cases/types/follow-up.ts'
 import { caseText } from '../../src/cases/values.ts'
 
 // Declared only here: a new type needs nothing but this declaration.
@@ -71,7 +72,7 @@ const inspection = defineCaseType({
   },
 })
 
-const types = registerCaseTypes([deviation, inspection])
+const types = registerCaseTypes([deviation, followUp, inspection])
 const leader = '0199a1b2-0000-7000-8000-00000000000a'
 const caseId = '0199a1b2-0000-7000-8000-000000000100'
 const ctx: CaseContext = {
@@ -240,7 +241,9 @@ describe('validateCaseType (AC-1)', () => {
 
   it('accepts the fixture and every registered type', () => {
     expect(broken({})).toMatchObject({ ok: true })
-    expect(validateCaseType(deviation, [deviation])).toMatchObject({ ok: true })
+    expect(validateCaseType(deviation, [deviation, followUp])).toMatchObject({
+      ok: true,
+    })
   })
 
   it('refuses each malformed piece with its own problem', () => {
@@ -617,5 +620,39 @@ describe('stepMovers (spec 0019, AC-6)', () => {
     expect(problems({ stepMovers: { reviewing: [] } })).toEqual([
       'stepMovers for reviewing lets nobody move',
     ])
+  })
+})
+
+describe('spawns (spec 0019, AC-10)', () => {
+  const problems = (patch: Partial<CaseTypeDefinition>) => {
+    const check = validateCaseType(
+      { ...(inspection as CaseTypeDefinition), ...patch },
+      [deviation, followUp],
+    )
+    return check.ok ? [] : check.error
+  }
+
+  it('takes the types it may make, or none', () => {
+    expect(problems({ spawns: ['follow_up', 'deviation'] })).toEqual([])
+    expect(problems({ spawns: [] })).toEqual([])
+    expect(problems({})).toEqual([])
+  })
+
+  it('refuses an unknown type and the type itself', () => {
+    expect(problems({ spawns: ['meeting'] })).toEqual([
+      'spawns names unknown type meeting',
+    ])
+    expect(problems({ spawns: ['inspection'] })).toEqual([
+      'spawns names the type itself',
+    ])
+  })
+
+  it('lets a deviation spawn follow ups, and a follow up nothing', () => {
+    expect(deviation.spawns).toEqual(['follow_up'])
+    expect(followUp.spawns).toEqual([])
+    expect(validateCaseType(deviation, [deviation])).toMatchObject({
+      ok: false,
+      error: ['spawns names unknown type follow_up'],
+    })
   })
 })

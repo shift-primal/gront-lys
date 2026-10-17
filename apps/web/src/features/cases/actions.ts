@@ -1,5 +1,6 @@
 import {
   type ChangeableField,
+  canSpawn,
   offeredActions,
   type SectionActionKey,
   timelineActor,
@@ -27,6 +28,11 @@ import {
   deviationPartiesSchema,
   deviationPartyRoles,
   deviationReport,
+  type FollowUpDescription,
+  type FollowUpSubtasks,
+  followUpControl,
+  followUpDescriptionSchema,
+  followUpSubtasksSchema,
   type MoveTarget,
   moveNeeds,
   moveWithNote,
@@ -35,6 +41,7 @@ import {
   type reportDeviationForm,
   type Severity,
   saveDeviationDocument,
+  saveFollowUpDocument,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import { err } from '@gront-lys/core/result'
@@ -42,9 +49,12 @@ import {
   activeLeaderId,
   activeMembers,
   activeTeachingMembers,
+  type CaseLinkRow,
   createCaseRecord,
   findCaseByReference,
   licenceClasses,
+  listCaseLinks,
+  loadCase,
   type MemberOption,
   memberNames,
   memberStatus,
@@ -129,6 +139,9 @@ export type TimelineLine = {
   // Who a person event names, and as what.
   readonly memberId?: string
   readonly role?: string
+  // The other case a link event names, as "Koblede saker" shows it (spec 0019, AC-9); only a
+  // case the viewer sees, since `caseView` drops the event otherwise.
+  readonly link?: Pick<CaseLinkRow, 'reference' | 'direction' | 'kind'>
 }
 
 // One entry of "Fakta" or "Uttalelser" as the viewer may read it (spec 0018, AC-7, AC-15).
@@ -199,6 +212,7 @@ export type CasePageData = {
   readonly category?: string
   readonly ownerMemberId: string
   // Absent when the viewer may not read it.
+  // A deviation's "Hva det gjelder"; a follow up's description is `followUpDescription`.
   readonly description?: DescriptionData
   // The entries sections the viewer sees, in the type's order (spec 0018, AC-7).
   readonly entrySections: readonly EntriesData[]
@@ -206,6 +220,10 @@ export type CasePageData = {
   readonly parties?: DocumentData<DeviationParties>
   readonly assessment?: DocumentData<DeviationAssessment>
   readonly conclusion?: DocumentData<DeviationConclusion>
+  // A follow up's "Beskrivelse" and "Deloppgaver" (spec 0019, AC-3, AC-4), each only when the
+  // viewer reads it; its "Fremdrift" is one of `entrySections`.
+  readonly followUpDescription?: DocumentData<FollowUpDescription>
+  readonly subtasks?: DocumentData<FollowUpSubtasks>
   // The people on the case the viewer may see: everyone for leaders and the owner, else only
   // their own place (spec 0004).
   readonly people: readonly CasePerson[]
@@ -223,12 +241,21 @@ export type CasePageData = {
     readonly case: readonly string[]
     readonly moves: readonly CaseMove[]
     readonly description: boolean
+    // "Send til kontroll" (spec 0019, AC-6): a follow up in progress, for its owner or a leader.
+    readonly sendToControl: boolean
   }
+  // Who may control it: every active member but the owner; only when `sendToControl` is offered.
+  readonly controllerOptions?: readonly MemberOption[]
   // Who the case may be given to; only when `changeOwner` is offered.
   readonly ownerOptions?: readonly MemberOption[]
   // Who the description may suggest and "Personer" may add (spec 0018, AC-6); only when the
   // viewer may edit the description or add people.
   readonly teacherOptions?: readonly MemberOption[]
+  // "Koblede saker" (spec 0019, AC-11): the linked cases the viewer can see, never a count.
+  readonly links: readonly CaseLinkRow[]
+  // "Opprett tiltak" (spec 0019, AC-10): from `canSpawn` on the case's full target, so only a
+  // leader of a deviation who may create follow ups sees it. The page never reads the registry.
+  readonly canSpawn: boolean
   // Europe/Oslo, by the server's clock: the latest "Når skjedde det?" may be.
   readonly today: string
   // Names only for the members this page shows; a missing id is a former member.
@@ -257,8 +284,19 @@ function descriptionOf(section: {
   }
 }
 
-function lineOf(event: ViewEvent): TimelineLine {
+// What a link event shows of its other case, from the links the viewer sees.
+type LinkedCases = ReadonlyMap<string, CaseLinkRow>
+
+function linkedCases(links: readonly CaseLinkRow[]): LinkedCases {
+  return new Map(links.map((link) => [link.caseId, link]))
+}
+
+function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
   const body = event.body ?? {}
+  const other =
+    event.kind === 'link_added' || event.kind === 'link_removed'
+      ? linked?.get(text(body.caseId) ?? '')
+      : undefined
   return {
     id: event.id,
     at: event.createdAt,
@@ -272,6 +310,15 @@ function lineOf(event: ViewEvent): TimelineLine {
     sectionKey: event.sectionKey,
     memberId: text(body.memberId),
     role: text(body.role),
+    ...(other
+      ? {
+          link: {
+            reference: other.reference,
+            direction: other.direction,
+            kind: other.kind,
+          },
+        }
+      : {}),
   }
 }
 
@@ -372,15 +419,27 @@ export async function caseByReferenceAction({
   const view = read.value
   const current = view.case
   const def = caseTypeOf(current.type)
-  const events = view.events.map(lineOf)
+  const links = await listCaseLinks(tx, { caseId })
+  const linked = linkedCases(links)
+  const events = view.events.map((e) => lineOf(e, linked))
   const created = view.created ? lineOf(view.created) : undefined
-  const section = view.sections.find((s) => s.key === 'description')
+  const isDeviation = current.type === 'deviation'
+  const section = isDeviation
+    ? view.sections.find((s) => s.key === 'description')
+    : undefined
   const description = section ? descriptionOf(section) : undefined
   const offered = offeredActions(view)
   const offers = (key: string, action: SectionActionKey) =>
     (offered.sections[key] ?? []).includes(action)
-  const editsDescription = offers('description', 'saveSection')
+  // "Hva det gjelder" on a deviation; a follow up's description has its own `canSave`.
+  const editsDescription =
+    current.type === 'deviation' && offers('description', 'saveSection')
   const addsPeople = offered.case.includes('addPerson')
+  // The same check `sendFollowUpToControl` runs: `changeStep` from the step control starts at.
+  const sendsToControl =
+    current.type === 'follow_up' &&
+    current.step === followUpControl.from &&
+    offered.case.includes('changeStep')
 
   const entrySections: EntriesData[] = Object.entries(def.sections).flatMap(
     ([key, s]) => {
@@ -417,9 +476,22 @@ export async function caseByReferenceAction({
       canSave: offers(key, 'saveSection'),
     }
   }
-  const parties = documentOf('parties', deviationPartiesSchema)
-  const assessment = documentOf('assessment', deviationAssessmentSchema)
-  const conclusion = documentOf('conclusion', deviationConclusionSchema)
+  const parties = isDeviation
+    ? documentOf('parties', deviationPartiesSchema)
+    : undefined
+  const assessment = isDeviation
+    ? documentOf('assessment', deviationAssessmentSchema)
+    : undefined
+  const conclusion = isDeviation
+    ? documentOf('conclusion', deviationConclusionSchema)
+    : undefined
+  const isFollowUp = current.type === 'follow_up'
+  const followUpDescription = isFollowUp
+    ? documentOf('description', followUpDescriptionSchema)
+    : undefined
+  const subtasks = isFollowUp
+    ? documentOf('subtasks', followUpSubtasksSchema)
+    : undefined
   const partyIds = partyMemberIds(parties?.content)
 
   // The suggested member's status is read only for a viewer who may add them (AC-5, AC-15).
@@ -445,8 +517,15 @@ export async function caseByReferenceAction({
     ),
     ...memberIdsOf([...events, ...(created ? [created] : [])]),
   ])
+  const members =
+    offered.case.includes('changeOwner') || sendsToControl
+      ? await activeMembers(tx)
+      : undefined
   const ownerOptions = offered.case.includes('changeOwner')
-    ? await activeMembers(tx)
+    ? members
+    : undefined
+  const controllerOptions = sendsToControl
+    ? members?.filter((option) => option.id !== current.ownerMemberId)
     : undefined
   const teacherOptions =
     editsDescription || addsPeople ? await activeTeachingMembers(tx) : undefined
@@ -474,6 +553,8 @@ export async function caseByReferenceAction({
     parties,
     assessment,
     conclusion,
+    followUpDescription,
+    subtasks,
     people: view.people,
     suggestedAffected,
     memberOptions,
@@ -486,9 +567,13 @@ export async function caseByReferenceAction({
       case: offered.case,
       moves: offered.steps.map((to) => movesOf(def, current.step, to, view)),
       description: editsDescription,
+      sendToControl: sendsToControl,
     },
     ownerOptions,
+    controllerOptions,
     teacherOptions,
+    links,
+    canSpawn: canSpawn(actor, view.target, 'follow_up').ok,
     today: osloDay(now),
     names,
     viewerIsReporter: view.people.some(
@@ -518,7 +603,8 @@ export async function olderCaseLinesAction({
     beforeEventId: data.beforeEventId,
   })
   if (!read.ok) return notFound
-  const events = read.value.events.map(lineOf)
+  const linked = linkedCases(await listCaseLinks(tx, { caseId: data.caseId }))
+  const events = read.value.events.map((e) => lineOf(e, linked))
   return {
     ok: true as const,
     value: {
@@ -545,7 +631,10 @@ export async function staleOf(
   seenEventId: string | undefined,
 ): Promise<{ ok: false; error: 'stale'; stale: StaleData }> {
   const { current, events } = answer.stale
-  const lines = events.map(lineOf).reverse()
+  const linked = linkedCases(
+    await listCaseLinks(tx, { caseId: current.case.id }),
+  )
+  const lines = events.map((e) => lineOf(e, linked)).reverse()
   return {
     ok: false,
     error: 'stale',
@@ -617,7 +706,13 @@ export async function moveCaseAction({
   }
   return {
     ok: true as const,
-    value: { step: result.value.case.step, stage: result.value.case.stage },
+    value: {
+      step: result.value.case.step,
+      stage: result.value.case.stage,
+      // A controller's move out of control takes them off the case (spec 0019, AC-6), and then
+      // they may no longer see it, so the page goes elsewhere instead of reloading it.
+      visible: (await loadCase(tx, { caseId: data.caseId })).ok,
+    },
   }
 }
 
@@ -700,7 +795,9 @@ export type SectionData = {
 // Spec 0018, AC-4: every document section of a deviation saves here. `can` checks the section's
 // writers, core the section's schema and the description's own rules (`date_in_future` against
 // today in Europe/Oslo, a newly suggested teacher). The suggested member is read only after
-// `can` passed.
+// `can` passed. A follow up's "Beskrivelse" and "Deloppgaver" save here too (spec 0019, AC-3,
+// AC-4), through `saveFollowUpDocument`: a tick's `doneOn` is today by this server's clock, and a
+// repeated tick writes nothing.
 export async function saveDeviationSectionAction({
   tx,
   actor,
@@ -714,6 +811,17 @@ export async function saveDeviationSectionAction({
     actor,
     action: { key: 'saveSection', section: data.key },
     act: async (state) => {
+      if (state.case.type === 'follow_up') {
+        return saveFollowUpDocument(
+          state,
+          {
+            key: data.key,
+            content: data.content,
+            expectedVersion: data.expectedSectionVersion,
+          },
+          ctx,
+        )
+      }
       if (state.case.type !== 'deviation') return err('unknown_section')
       return saveDeviationDocument(
         state,

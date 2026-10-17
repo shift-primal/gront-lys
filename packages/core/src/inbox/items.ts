@@ -6,7 +6,12 @@ import {
   caseReference,
   caseTypeOf,
 } from '../cases/registry.ts'
-import type { Audience, CaseStage, Severity } from '../cases/values.ts'
+import type {
+  Audience,
+  CasePersonRole,
+  CaseStage,
+  Severity,
+} from '../cases/values.ts'
 import type { DeputyArea } from '../tenancy/values.ts'
 
 // One open case as the inbox reads it (spec 0007): the spine, the reporter, and when it entered
@@ -31,9 +36,19 @@ export type InboxCase = {
   readonly createdAt: Date
   // The newest step_changed or reopened, else createdAt.
   readonly stepChangedAt: Date
+  // The viewer's own places on the case (`case_person` roles), for the step rule (spec 0019,
+  // AC-8): the controller of a follow up in control.
+  readonly viewerRoles: readonly CasePersonRole[]
 }
 
-export const inboxGroups = ['forfalt', 'snart', 'venter', 'planlagt'] as const
+// "Til kontroll" (spec 0019, AC-8) has its own group, before the cases waiting to be assessed.
+export const inboxGroups = [
+  'forfalt',
+  'snart',
+  'kontroll',
+  'venter',
+  'planlagt',
+] as const
 export type InboxGroup = (typeof inboxGroups)[number]
 
 export type InboxBadge =
@@ -46,6 +61,7 @@ export type InboxBadge =
     }
   | { readonly kind: 'new'; readonly tone: 'info' }
   | { readonly kind: 'handling'; readonly tone: 'neutral' }
+  | { readonly kind: 'for_control'; readonly tone: 'info' }
 
 export type InboxReason =
   // A new case the viewer owns, or one nobody has taken yet (the viewer leads but does not own it).
@@ -55,6 +71,8 @@ export type InboxReason =
       readonly at: Date
     }
   | { readonly kind: 'handling'; readonly at: Date }
+  // Sent to the viewer to check (spec 0019, AC-8), when it entered the step.
+  | { readonly kind: 'for_control'; readonly at: Date }
 
 export type InboxItem = {
   readonly caseId: string
@@ -65,8 +83,10 @@ export type InboxItem = {
   readonly group: InboxGroup
   readonly badge: InboxBadge
   readonly reason: InboxReason
-  readonly action: 'vurder' | 'behandle'
+  readonly action: InboxAction
 }
+
+export type InboxAction = 'vurder' | 'behandle' | 'kontroller'
 
 export type InboxViewer = Pick<MemberActor, 'memberId' | 'role' | 'deputyAreas'>
 
@@ -87,22 +107,38 @@ function isOpen(stage: CaseStage): stage is OpenStage {
   return stage === 'new' || stage === 'in_progress'
 }
 
-// AC-3: every open case the viewer owns, and for a faglig leder or deputy lead every new case
-// they may read but neither own nor reported, of a type whose new cases wait for a leader
-// (`inboxLeadersSeeNew`, spec 0019, AC-8). The database already left out what they may not read.
+// Why a case is in the viewer's inbox, the first rule that matches (spec 0007, AC-3; spec 0019,
+// AC-8): every open case the viewer owns; an open case whose current step lists in `stepMovers` a
+// place the viewer holds on it (the controller of a follow up in control); and for a faglig leder
+// or deputy lead every new case they may read but neither own nor reported, of a type whose new
+// cases wait for a leader (`inboxLeadersSeeNew`). One reason per case, so it shows once. The
+// database already left out what they may not read.
+type InboxPick = 'owned' | 'step' | 'new_unowned'
+
+function pickOf(
+  c: InboxCase,
+  viewer: InboxViewer,
+  types?: CaseTypeRegistry,
+): InboxPick | undefined {
+  if (!isOpen(c.stage)) return undefined
+  if (c.ownerMemberId === viewer.memberId) return 'owned'
+  const def = caseTypeOf(c.type, types)
+  const movers = def.stepMovers?.[c.step] ?? []
+  if (c.viewerRoles.some((role) => movers.includes(role))) return 'step'
+  return leadsInbox(viewer.role) &&
+    c.stage === 'new' &&
+    c.reporterMemberId !== viewer.memberId &&
+    def.inboxLeadersSeeNew !== false
+    ? 'new_unowned'
+    : undefined
+}
+
 export function picksCase(
   c: InboxCase,
   viewer: InboxViewer,
   types?: CaseTypeRegistry,
 ): boolean {
-  if (!isOpen(c.stage)) return false
-  if (c.ownerMemberId === viewer.memberId) return true
-  return (
-    leadsInbox(viewer.role) &&
-    c.stage === 'new' &&
-    c.reporterMemberId !== viewer.memberId &&
-    caseTypeOf(c.type, types).inboxLeadersSeeNew !== false
-  )
+  return pickOf(c, viewer, types) !== undefined
 }
 
 export function leadsInbox(role: InboxViewer['role']): boolean {
@@ -147,6 +183,7 @@ function openBadge(
 const groupOfBadge: Record<InboxBadge['kind'], InboxGroup> = {
   overdue: 'forfalt',
   due: 'snart',
+  for_control: 'kontroll',
   new: 'venter',
   handling: 'planlagt',
 }
@@ -211,15 +248,17 @@ export function inboxItems(
   },
 ): readonly InboxItem[] {
   const { viewer, now, types } = input
-  const ranked = cases
-    // picksCase takes open cases only; the guard says so to the type.
-    .filter(
-      (c): c is OpenCase => isOpen(c.stage) && picksCase(c, viewer, types),
-    )
-    .map((c): Ranked => {
-      const badge = openBadge(c, now)
-      const group = groupOfBadge[badge.kind]
-      return {
+  const ranked = cases.flatMap((c): Ranked[] => {
+    const pick = pickOf(c, viewer, types)
+    // pickOf takes open cases only; the guard says so to the type.
+    if (!pick || !isOpen(c.stage)) return []
+    const open: OpenCase = { ...c, stage: c.stage }
+    const control = pick === 'step'
+    const badge: InboxBadge = control
+      ? { kind: 'for_control', tone: 'info' }
+      : openBadge(open, now)
+    return [
+      {
         source: c,
         item: {
           caseId: c.id,
@@ -227,13 +266,20 @@ export function inboxItems(
           kind: c.type,
           classLabel: c.classLabel,
           title: c.title,
-          group,
+          group: groupOfBadge[badge.kind],
           badge,
-          reason: reasonOf(c, viewer, types),
-          action: c.stage === 'new' ? 'vurder' : 'behandle',
+          reason: control
+            ? { kind: 'for_control', at: c.stepChangedAt }
+            : reasonOf(c, viewer, types),
+          action: control
+            ? 'kontroller'
+            : c.stage === 'new'
+              ? 'vurder'
+              : 'behandle',
         },
-      }
-    })
+      },
+    ]
+  })
   return inboxGroups.flatMap((group) =>
     ranked
       .filter((r) => r.item.group === group)

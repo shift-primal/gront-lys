@@ -1,10 +1,14 @@
 import {
   type CaseListInvolving,
   type CaseListRow,
-  type CaseListStatus,
   caseListInvolving,
-  caseListStatuses,
-  defaultCaseListStatus,
+  caseListMe,
+  caseListNone,
+  type FollowUpListDue,
+  type FollowUpListFilters,
+  type FollowUpListStatus,
+  followUpListDues,
+  followUpListStatuses,
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
@@ -17,6 +21,7 @@ import { Plus } from '@gront-lys/ui/icons'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
+import { TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
 import {
   Table,
   TableBody,
@@ -28,8 +33,16 @@ import {
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { FollowUpList } from './follow-up-actions'
-import { dayText, severityLabel, stepLabel } from './labels'
-import { followUpStatusWords, nameText, stageTones } from './list-words'
+import { categoryLabel, dayText, severityLabel, stepLabel } from './labels'
+import {
+  followUpDueWords,
+  followUpFiltersOf,
+  followUpPresetWords,
+  followUpSearchOf,
+  followUpStatusWords,
+  nameText,
+  stageTones,
+} from './list-words'
 import { listFollowUps } from './server'
 
 type More = {
@@ -43,8 +56,10 @@ const involvingWords: Readonly<Record<CaseListInvolving, () => string>> = {
   alle: () => m.follow_ups_involving_all(),
 }
 
-// /s/<slug>/tiltak (spec 0019, AC-12): every follow up the viewer may see, newest first. "Gjelder
-// meg" by default for everyone but leaders; "Nytt tiltak" only for those who may create one.
+// /s/<slug>/tiltak (spec 0019, AC-12): every follow up the viewer may see, newest first, with the
+// three presets and the filters above. "Gjelder meg" by default for everyone but leaders; "Nytt
+// tiltak" only for those who may create one. At 390px each row is a card with reference, title,
+// owner, deadline and status.
 export function FollowUpListPage({
   schoolSlug,
   list,
@@ -110,7 +125,9 @@ export function FollowUpListPage({
         <PageHeader title={m.follow_ups_title()} lead={m.follow_ups_lead()} />
         <EmptyState
           heading={m.follow_ups_empty_heading()}
-          text={m.follow_ups_empty()}
+          text={
+            list.canCreate ? m.follow_ups_empty() : m.follow_ups_empty_member()
+          }
           action={
             create('primary') ?? (
               <Link
@@ -137,6 +154,7 @@ export function FollowUpListPage({
         lead={m.follow_ups_lead()}
         actions={create('secondary')}
       />
+      <Presets schoolSlug={schoolSlug} list={list} />
       <Filters schoolSlug={schoolSlug} list={list} />
       {rows.length === 0 ? (
         <EmptyState
@@ -255,8 +273,38 @@ function Row({
   )
 }
 
-// "Status" and "Gjelder" (AC-12); the rest of the filters come with the full list. Each change is
-// a new URL, and a value equal to its default is left out of it.
+// The three preset links above the filters (AC-12): each is a whole URL, marked as the current page
+// when the list shows exactly that. No counts: a count could tell of cases the viewer cannot see.
+function Presets({
+  schoolSlug,
+  list,
+}: {
+  readonly schoolSlug: string
+  readonly list: FollowUpList
+}) {
+  return (
+    <TabNav label={m.follow_ups_presets()}>
+      {list.presets.map((preset) => (
+        <Link
+          key={preset.key}
+          to="/s/$schoolSlug/tiltak"
+          params={{ schoolSlug }}
+          search={followUpSearchOf(preset.filters, list.defaultInvolving)}
+          activeOptions={{ exact: true, includeSearch: true }}
+          className={tabLinkStyles}
+        >
+          {followUpPresetWords[preset.key]()}
+        </Link>
+      ))}
+    </TabNav>
+  )
+}
+
+// "Ansvarlig", "Gjelder", "Status", "Frist" and "Hva slags" (AC-12). Each change is a new URL, a
+// value equal to its default left out of it; `kontroll=meg` from the preset goes once the status
+// leaves "Til kontroll", since no filter shows it.
+// A change builds on the URL as it is now, not on the rows last loaded, so two quick changes in a
+// row both hold.
 function Filters({
   schoolSlug,
   list,
@@ -266,32 +314,29 @@ function Filters({
 }) {
   const navigate = useNavigate()
   const { filters } = list
-  const go = (change: {
-    readonly status?: CaseListStatus
-    readonly involving?: CaseListInvolving
-  }) => {
-    const status = change.status ?? filters.status
-    const involving = change.involving ?? filters.involving
+  const go = (change: Partial<FollowUpListFilters>) =>
     void navigate({
       to: '/s/$schoolSlug/tiltak',
       params: { schoolSlug },
-      search: {
-        status: status === defaultCaseListStatus ? undefined : status,
-        involving: involving === list.defaultInvolving ? undefined : involving,
-      },
+      search: (current) =>
+        followUpSearchOf(
+          { ...followUpFiltersOf(current), ...change },
+          list.defaultInvolving,
+        ),
     })
-  }
   return (
-    <search className="grid gap-4 sm:grid-cols-3">
-      <Field label={m.deviations_filter_status()}>
+    <search className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Field label={m.follow_ups_filter_owner()}>
         <Select
-          name="status"
-          value={filters.status}
-          onChange={(e) => go({ status: e.target.value as CaseListStatus })}
+          name="ansvarlig"
+          value={filters.owner ?? ''}
+          onChange={(e) => go({ owner: e.target.value || undefined })}
         >
-          {caseListStatuses.map((s) => (
-            <option key={s} value={s}>
-              {followUpStatusWords[s]()}
+          <option value="">{m.follow_ups_owner_all()}</option>
+          <option value={caseListMe}>{m.follow_ups_owner_me()}</option>
+          {(list.members ?? []).map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
             </option>
           ))}
         </Select>
@@ -307,6 +352,47 @@ function Filters({
           {caseListInvolving.map((i) => (
             <option key={i} value={i}>
               {involvingWords[i]()}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label={m.deviations_filter_status()}>
+        <Select
+          name="status"
+          value={filters.status}
+          onChange={(e) => go({ status: e.target.value as FollowUpListStatus })}
+        >
+          {followUpListStatuses.map((s) => (
+            <option key={s} value={s}>
+              {followUpStatusWords[s]()}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label={m.follow_ups_filter_due()}>
+        <Select
+          name="frist"
+          value={filters.due}
+          onChange={(e) => go({ due: e.target.value as FollowUpListDue })}
+        >
+          {followUpListDues.map((d) => (
+            <option key={d} value={d}>
+              {followUpDueWords[d]()}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label={m.deviations_filter_category()}>
+        <Select
+          name="category"
+          value={filters.category ?? ''}
+          onChange={(e) => go({ category: e.target.value || undefined })}
+        >
+          <option value="">{m.follow_ups_category_all()}</option>
+          <option value={caseListNone}>{m.case_category_none()}</option>
+          {list.categories.map((c) => (
+            <option key={c} value={c}>
+              {categoryLabel('follow_up', c)}
             </option>
           ))}
         </Select>

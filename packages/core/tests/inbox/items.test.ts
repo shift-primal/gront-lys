@@ -46,6 +46,7 @@ function open(extra: Partial<InboxCase> = {}): InboxCase {
     reporterName: 'Tor Eriksen',
     createdAt: new Date('2026-10-02T08:00:00Z'),
     stepChangedAt: new Date('2026-10-02T08:00:00Z'),
+    viewerRoles: [],
     ...extra,
   }
 }
@@ -281,5 +282,84 @@ describe('caseBadge (spec 0007, AC-9)', () => {
       kind: 'handling',
       tone: 'neutral',
     })
+  })
+})
+
+describe('"Til kontroll" (spec 0019, AC-8)', () => {
+  const sent = new Date('2026-10-02T09:15:00Z')
+  const inControl = (extra: Partial<InboxCase> = {}) =>
+    open({
+      type: 'follow_up',
+      stage: 'in_progress',
+      step: 'for_control',
+      ownerMemberId: otherId,
+      reporterMemberId: leaderId,
+      dueOn: '2026-10-01',
+      stepChangedAt: sent,
+      viewerRoles: ['controller'],
+      ...extra,
+    })
+
+  it('lands with the controller in its own group, badge, reason and action', () => {
+    const c = inControl()
+    const [item, ...rest] = inboxItems([c], { viewer: teacher, now })
+    expect(rest).toEqual([])
+    expect(item).toMatchObject({
+      caseId: c.id,
+      reference: `TIL-${c.number}`,
+      group: 'kontroll',
+      badge: { kind: 'for_control', tone: 'info' },
+      reason: { kind: 'for_control', at: sent },
+      action: 'kontroller',
+    })
+  })
+
+  it('shows a case once, with the first reason that matches: the owner sees it as their own work', () => {
+    const owned = inControl({ ownerMemberId: teacherId })
+    const items = inboxItems([owned], { viewer: teacher, now })
+    expect(items).toHaveLength(1)
+    expect(items[0]?.reason.kind).toBe('handling')
+    expect(items[0]?.group).toBe('forfalt')
+  })
+
+  it('needs the place on the case at a step that lists it, so another role or step is not picked', () => {
+    expect(
+      inboxItems([inControl({ viewerRoles: ['affected'] })], {
+        viewer: teacher,
+        now,
+      }),
+    ).toEqual([])
+    expect(
+      inboxItems([inControl({ step: 'in_progress' })], {
+        viewer: teacher,
+        now,
+      }),
+    ).toEqual([])
+    expect(
+      inboxItems([inControl({ stage: 'closed', step: 'closed' })], {
+        viewer: teacher,
+        now,
+      }),
+    ).toEqual([])
+  })
+
+  it('gives a leader only the follow ups they control, never every one in control', () => {
+    expect(
+      inboxItems([inControl({ viewerRoles: [] })], { viewer: leader, now }),
+    ).toEqual([])
+    const mine = inboxItems([inControl()], { viewer: deputy, now })
+    expect(mine.map((i) => i.group)).toEqual(['kontroll'])
+  })
+
+  it('puts the group after the dated ones and before the waiting ones', () => {
+    const items = inboxItems(
+      [
+        open({ ownerMemberId: teacherId }),
+        inControl(),
+        open({ ownerMemberId: teacherId, dueOn: '2026-10-05' }),
+      ],
+      { viewer: teacher, now },
+    )
+    expect(items.map((i) => i.group)).toEqual(['snart', 'kontroll', 'venter'])
   })
 })

@@ -1,6 +1,11 @@
-import type { CaseChange } from '../cases/case.ts'
+import type { CaseChange, NewCaseEvent } from '../cases/case.ts'
+import { stepRoles } from '../cases/define.ts'
 import { type CaseTypeRegistry, caseTypeOf } from '../cases/registry.ts'
-import type { Audience, CaseEventKind } from '../cases/values.ts'
+import type {
+  Audience,
+  CaseEventKind,
+  CasePersonRole,
+} from '../cases/values.ts'
 import { err, ok, type Result } from '../result.ts'
 import type { DeputyArea } from '../tenancy/values.ts'
 import type { AccessActor, MemberActor } from './actor.ts'
@@ -22,6 +27,8 @@ export const caseActionKeys = [
   'addPerson',
   'removePerson',
   'redact',
+  // Linking to another case (spec 0019, AC-9): a pointer, not content, so also on a closed case.
+  'link',
 ] as const
 export const sectionActionKeys = [
   'saveSection',
@@ -46,7 +53,15 @@ export type ChangeableField = keyof typeof fieldActions
 
 export type CaseAction =
   | {
-      readonly key: Exclude<CaseActionKey, 'changeClass' | 'changeAudience'>
+      readonly key: Exclude<
+        CaseActionKey,
+        'changeClass' | 'changeAudience' | 'addPerson' | 'removePerson'
+      >
+    }
+  // `role` is the place the person takes or leaves; none when the caller does not say yet.
+  | {
+      readonly key: 'addPerson' | 'removePerson'
+      readonly role?: CasePersonRole
     }
   // `toArea` is the area of the new class; none when it is cleared or has no area.
   | { readonly key: 'changeClass'; readonly toArea?: DeputyArea }
@@ -159,9 +174,17 @@ function canCase(
     }
     case 'changeTitle':
     case 'changeDue':
+    // No frozen check anywhere for a link: "conclude, close, then create follow ups" (AC-9).
+    case 'link':
+      return leader || owner
+    // A place held only at one step (the controller, spec 0019 AC-6) comes and goes with the
+    // step move, never through a plain person change.
     case 'addPerson':
     case 'removePerson':
-      return leader || owner
+      return (
+        (action.role === undefined || !stepRoles(def).includes(action.role)) &&
+        (leader || owner)
+      )
     case 'cancel':
     case 'reopen':
     case 'changeSeverity':
@@ -216,6 +239,34 @@ function canCase(
   }
 }
 
+export type SpawnError = AccessError | 'cannot_spawn'
+
+// "Opprett tiltak" (spec 0019, AC-10): whether the actor may make a case of `type` from a source
+// case they can see, run on the source's full target. They must be a leader of the source (an
+// owner who leads nothing is refused), may link it, and may create the type at all; then the
+// source's type must list `type` in its `spawns`. `forbidden` comes before `cannot_spawn`. The
+// create itself still passes `can`'s create check.
+export function canSpawn(
+  actor: AccessActor,
+  source: CaseTarget,
+  type: string,
+  types?: CaseTypeRegistry,
+): Result<void, SpawnError> {
+  if (actor.kind === 'member') {
+    if (actor.access === 'read_only') return err('read_only')
+    const linked = can(
+      actor,
+      { kind: 'case', target: source, key: 'link' },
+      types,
+    )
+    if (!linked.ok) return linked
+    if (!isCaseLeader(actor, source)) return forbidden
+    if (!caseTypeOf(type, types).creators.includes(actor.role)) return forbidden
+  }
+  const spawns = caseTypeOf(source.type, types).spawns ?? []
+  return spawns.includes(type) ? allowed : err('cannot_spawn')
+}
+
 // The action each event of a change stands for. `created` is the create check's.
 const eventActions: Partial<
   Record<CaseEventKind, CaseActionKey | SectionActionKey>
@@ -239,6 +290,60 @@ const eventActions: Partial<
   entry_unshared: 'shareEntry',
   person_added: 'addPerson',
   person_removed: 'removePerson',
+  link_added: 'link',
+  link_removed: 'link',
+}
+
+// The action a change's step event stands for, if it moves the case at all.
+function stepActionOf(
+  events: readonly NewCaseEvent[],
+): 'changeStep' | 'cancel' | 'reopen' | undefined {
+  for (const event of events) {
+    const key = eventActions[event.kind]
+    if (key === 'changeStep' || key === 'cancel' || key === 'reopen') return key
+  }
+  return undefined
+}
+
+function roleOf(event: NewCaseEvent): CasePersonRole | undefined {
+  return event.kind === 'person_added' || event.kind === 'person_removed'
+    ? event.body.role
+    : undefined
+}
+
+// The action one event of a change is checked as. Two events go with the step move they ride on
+// (spec 0019, AC-6): a person in a role held only at a step (the controller added by "Send til
+// kontroll", removed by "Send tilbake", closing or cancelling), and a note on a move out of a
+// step the type lists in `stepMovers`, so the controller's two moves pass for the controller and
+// only for whoever may make that move. Anything else is checked as its own action.
+function eventAction(
+  event: NewCaseEvent,
+  stepAction: ReturnType<typeof stepActionOf>,
+  scoped: readonly CasePersonRole[],
+  movesOutOfStepMovers: boolean,
+): CaseAction | undefined {
+  const key = eventActions[event.kind]
+  if (!key) return undefined
+  const role = roleOf(event)
+  if (role !== undefined && scoped.includes(role) && stepAction) {
+    return { key: stepAction }
+  }
+  if (key === 'addPerson' || key === 'removePerson') return { key, role }
+  if (
+    key === 'addNote' &&
+    stepAction === 'changeStep' &&
+    movesOutOfStepMovers
+  ) {
+    return { key: 'changeStep' }
+  }
+  if (key === 'saveSection' || key === 'addEntry' || key === 'shareEntry') {
+    return { key, section: event.sectionKey ?? '' }
+  }
+  if (key === 'changeAudience') {
+    return { key, toAudience: (event.body as { to: Audience }).to }
+  }
+  if (key === 'changeClass') return { key }
+  return { key }
 }
 
 // Checks what a change really does, event by event, so a declared action can never carry
@@ -251,18 +356,24 @@ export function canChange(
   toArea?: DeputyArea,
   types?: CaseTypeRegistry,
 ): Result<void, AccessError> {
+  const def = caseTypeOf(target.type, types)
+  const stepAction = stepActionOf(change.events)
+  const scoped = stepRoles(def)
+  const movesOutOfStepMovers = def.stepMovers?.[target.step] !== undefined
   for (const event of change.events) {
-    const key = eventActions[event.kind]
-    if (!key) continue
-    const action: CaseAction =
-      key === 'saveSection' || key === 'addEntry' || key === 'shareEntry'
-        ? { key, section: event.sectionKey ?? '' }
-        : key === 'changeClass'
-          ? { key, toArea }
-          : key === 'changeAudience'
-            ? { key, toAudience: (event.body as { to: Audience }).to }
-            : { key }
-    const check = can(actor, { kind: 'case', target, ...action }, types)
+    const action = eventAction(event, stepAction, scoped, movesOutOfStepMovers)
+    if (!action) continue
+    const check = can(
+      actor,
+      {
+        kind: 'case',
+        target,
+        ...(action.key === 'changeClass'
+          ? { key: action.key, toArea }
+          : action),
+      },
+      types,
+    )
     if (!check.ok) return check
   }
   return allowed

@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { MemberActor } from '../../src/access/actor.ts'
 import {
+  type CaseListFilters,
   caseAgeDays,
   caseListCursor,
   caseListFiltersFor,
   caseListRow,
   caseListStages,
   defaultCaseListInvolving,
+  type FollowUpListFilters,
+  followUpCaseListFilters,
+  followUpListController,
   followUpListFilters,
+  followUpListPresets,
   isDefaultCaseList,
   type ListedCase,
   showsReporter,
@@ -240,16 +245,168 @@ describe('the follow up list filters (spec 0019, AC-12)', () => {
     expect(defaultCaseListInvolving('office')).toBe('meg')
   })
 
-  it('falls back to the defaults on a value it does not know', () => {
-    expect(followUpListFilters.parse({})).toEqual({
-      status: 'open',
-      involving: undefined,
+  it('reads every filter it knows', () => {
+    expect(
+      followUpListFilters.parse({
+        status: 'for_control',
+        involving: 'meg',
+        owner: ownerId,
+        controller: 'meg',
+        due: 'week',
+        category: 'equipment',
+      }),
+    ).toEqual({
+      status: 'for_control',
+      involving: 'meg',
+      owner: ownerId,
+      controller: 'meg',
+      due: 'week',
+      category: 'equipment',
     })
     expect(
-      followUpListFilters.parse({ status: 'nope', involving: 'deg' }),
-    ).toEqual({ status: 'open', involving: undefined })
+      followUpListFilters.parse({ owner: 'meg', category: '_none' }),
+    ).toMatchObject({ owner: 'meg', category: '_none' })
+  })
+
+  it('falls back to each default on a value it does not know, never an error', () => {
+    expect(followUpListFilters.parse({})).toEqual(plainFollowUps)
     expect(
-      followUpListFilters.parse({ status: 'closed', involving: 'meg' }),
-    ).toEqual({ status: 'closed', involving: 'meg' })
+      followUpListFilters.parse({
+        status: 'nope',
+        involving: 'deg',
+        owner: 'not-a-member',
+        controller: 'deg',
+        due: 'yesterday',
+        // A deviation's category is no follow up's.
+        category: 'near_miss',
+      }),
+    ).toEqual(plainFollowUps)
+    expect(
+      followUpListFilters.parse({ status: ['open', 'closed'], due: 7 }),
+    ).toEqual(plainFollowUps)
+  })
+
+  it('maps "Til kontroll" to its step inside the in progress stage', () => {
+    expect(mapped({ status: 'for_control' })).toMatchObject({
+      status: 'in_progress',
+      step: 'for_control',
+    })
+    expect(mapped({ status: 'in_progress' })).toMatchObject({
+      status: 'in_progress',
+      step: undefined,
+    })
+  })
+
+  it('reads "meg" as the viewer, so the URL never holds their id', () => {
+    expect(
+      mapped({ status: 'for_control', owner: 'meg', controller: 'meg' }),
+    ).toMatchObject({
+      ownerMemberId: leaderId,
+      controllerMemberId: leaderId,
+    })
+    expect(mapped({ owner: ownerId })).toMatchObject({
+      ownerMemberId: ownerId,
+      controllerMemberId: undefined,
+    })
+  })
+
+  it('drops `kontroll=meg` once the status is not "Til kontroll", since no filter shows it', () => {
+    for (const status of ['open', 'in_progress', 'closed', 'all'] as const) {
+      expect(
+        mapped({ status, controller: 'meg' }).controllerMemberId,
+      ).toBeUndefined()
+    }
+    expect(
+      followUpListController({ status: 'for_control', controller: 'meg' }),
+    ).toBe('meg')
+    expect(
+      followUpListController({ status: 'all', controller: 'meg' }),
+    ).toBeUndefined()
+  })
+
+  it('takes the viewer’s own "Gjelder" when none is given', () => {
+    expect(mapped({}, teacherViewer).involvingMemberId).toBe(leaderId)
+    expect(mapped({}).involvingMemberId).toBeUndefined()
+    expect(
+      mapped({ involving: 'alle' }, teacherViewer).involvingMemberId,
+    ).toBeUndefined()
+    expect(mapped({ involving: 'meg' }).involvingMemberId).toBe(leaderId)
+  })
+
+  it('puts "Frist" as a window around the today it is given: before it, or it through 7 days on', () => {
+    expect(mapped({ due: 'overdue' }).due).toEqual({ before: '2026-10-30' })
+    // Across a month's end and the end of summer time alike.
+    expect(mapped({ due: 'week' }).due).toEqual({
+      from: '2026-10-30',
+      through: '2026-11-06',
+    })
+    expect(mapped({ due: 'all' }).due).toBeUndefined()
+  })
+
+  it('narrows by category but never by severity or class, which this list does not filter', () => {
+    expect(mapped({ category: 'other' })).toMatchObject({
+      severity: [],
+      classCode: undefined,
+      category: 'other',
+    })
   })
 })
+
+describe('the follow up list presets (spec 0019, AC-12)', () => {
+  it('gives a leader "Forfalt", "Mine" and every follow up in control', () => {
+    expect(followUpListPresets('faglig_leder')).toEqual([
+      { key: 'overdue', filters: { ...plainFollowUps, due: 'overdue' } },
+      { key: 'mine', filters: { ...plainFollowUps, owner: 'meg' } },
+      {
+        key: 'control',
+        filters: { ...plainFollowUps, status: 'for_control' },
+      },
+    ])
+    expect(followUpListPresets('deputy_lead')).toEqual(
+      followUpListPresets('faglig_leder'),
+    )
+  })
+
+  it('gives everyone else "Til kontroll" for the follow ups they control', () => {
+    for (const role of ['teacher', 'office'] as const) {
+      expect(followUpListPresets(role)[2]).toEqual({
+        key: 'control',
+        filters: {
+          ...plainFollowUps,
+          status: 'for_control',
+          controller: 'meg',
+        },
+      })
+    }
+  })
+
+  it('makes each preset a set of filters the URL schema reads back unchanged', () => {
+    for (const preset of followUpListPresets('teacher')) {
+      expect(followUpListFilters.parse(preset.filters)).toEqual(preset.filters)
+    }
+  })
+})
+
+const plainFollowUps: FollowUpListFilters = {
+  status: 'open',
+  involving: undefined,
+  owner: undefined,
+  controller: undefined,
+  due: 'all',
+  category: undefined,
+}
+
+const leaderViewer = { memberId: leaderId, role: 'faglig_leder' } as const
+const teacherViewer = { memberId: leaderId, role: 'teacher' } as const
+
+// Friday 30 October 2026, a day the edge passed in.
+function mapped(
+  filters: Partial<FollowUpListFilters>,
+  viewer: typeof leaderViewer | typeof teacherViewer = leaderViewer,
+): CaseListFilters {
+  return followUpCaseListFilters(
+    { ...plainFollowUps, ...filters },
+    viewer,
+    '2026-10-30',
+  )
+}

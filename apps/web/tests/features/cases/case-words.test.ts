@@ -7,7 +7,9 @@ import {
   actorName,
   caseBadgeWord,
   caseErrorText,
+  controlMove,
   eventWords,
+  leftCase,
   memberName,
   moveLabel,
   movesTo,
@@ -51,9 +53,11 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     people: [],
     seenEventId: undefined,
     olderBeforeEventId: undefined,
-    offered: { case: [], moves: [], description: false },
+    offered: { case: [], moves: [], description: false, sendToControl: false },
     names,
     viewerIsReporter: false,
+    links: [],
+    canSpawn: false,
     today: '2026-10-03',
     now: new Date('2026-10-03T10:00:00Z'),
     ...fields,
@@ -99,6 +103,12 @@ describe('eventWords (AC-9, the timeline table)', () => {
     expect(words({ kind: 'created' })).toBe('Meldte avviket')
     expect(words({ kind: 'section_saved' })).toBe('Oppdaterte beskrivelsen')
     expect(words({ kind: 'closed' })).toBe('Lukket saken')
+  })
+
+  it('says a follow up was created, not reported (spec 0019)', () => {
+    expect(eventWords(line({ kind: 'created' }), 'follow_up', names)).toBe(
+      'Opprettet tiltaket',
+    )
   })
 
   it('names the step a case moved to (AC-10)', () => {
@@ -261,6 +271,7 @@ describe('nextStepLine', () => {
               { to: 'closed', stage: 'closed', needsReason: true },
             ],
             description: false,
+            sendToControl: false,
           },
         }),
       ),
@@ -365,5 +376,150 @@ describe('caseErrorText', () => {
   it('asks you to try again for anything unexpected, never showing the code', () => {
     expect(caseErrorText('id_conflict')).toBe('Kunne ikke lagre. Prøv igjen.')
     expect(caseErrorText('')).toBe('Kunne ikke lagre. Prøv igjen.')
+  })
+})
+
+describe('control words (spec 0019, AC-6)', () => {
+  const back = {
+    to: 'in_progress',
+    stage: 'in_progress',
+    needsReason: true,
+  } as const
+  const close = { to: 'closed', stage: 'closed', needsReason: false } as const
+  const inControl = page({
+    type: 'follow_up',
+    reference: 'TIL-1',
+    stage: 'in_progress',
+    step: 'for_control',
+  })
+
+  it('names the two moves out of control "Godkjenn og lukk" and "Send tilbake"', () => {
+    expect(controlMove(inControl, close)).toBe('approve')
+    expect(controlMove(inControl, back)).toBe('send_back')
+    expect(moveLabel(inControl, close)).toBe('Godkjenn og lukk')
+    expect(moveLabel(inControl, back)).toBe('Send tilbake')
+    // Closing straight from work stays "Lukk saken" (AC-7).
+    const working = { ...inControl, step: 'in_progress' }
+    expect(controlMove(working, close)).toBeUndefined()
+    expect(moveLabel(working, close)).toBe('Lukk saken')
+  })
+
+  it('reads a repeated move out of control that answers not_found as having left the case', () => {
+    expect(leftCase(inControl, close, 'not_found')).toBe(true)
+    expect(leftCase(inControl, back, 'not_found')).toBe(true)
+    // Any other refusal, and a not_found on any other move, stays a refusal.
+    expect(leftCase(inControl, close, 'stale')).toBe(false)
+    expect(
+      leftCase({ ...inControl, step: 'in_progress' }, close, 'not_found'),
+    ).toBe(false)
+    expect(leftCase(page({ step: 'in_progress' }), close, 'not_found')).toBe(
+      false,
+    )
+  })
+
+  it('tells the movers what to do and everyone else that it waits for the controller', () => {
+    expect(
+      nextStepLine({
+        ...inControl,
+        offered: { ...inControl.offered, moves: [back, close] },
+      }),
+    ).toBe(
+      'Tiltaket er sendt til kontroll. Godkjenn og lukk det, eller send det tilbake med det som må gjøres.',
+    )
+    expect(nextStepLine(inControl)).toBe(
+      'Tiltaket er sendt til kontroll og venter på kontrolløren.',
+    )
+  })
+
+  it('words the controller on the timeline and the owner refusal', () => {
+    expect(
+      eventWords(
+        line({ kind: 'person_added', memberId: kari, role: 'controller' }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Satte Kari Lærer som kontrollør')
+    expect(
+      eventWords(
+        line({ kind: 'person_removed', memberId: kari, role: 'controller' }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Kari Lærer er ikke lenger kontrollør')
+    expect(
+      eventWords(
+        line({
+          kind: 'step_changed',
+          from: 'for_control',
+          to: 'in_progress',
+          reason: 'Legg ved referatet',
+        }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Sendte tiltaket tilbake: Legg ved referatet')
+    expect(
+      eventWords(
+        line({ kind: 'closed', from: 'for_control', to: 'closed' }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Godkjente og lukket tiltaket')
+    expect(
+      eventWords(
+        line({ kind: 'closed', from: 'in_progress', to: 'closed' }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Lukket saken')
+    expect(caseErrorText('controller_is_owner')).toBe(
+      'Den ansvarlige kan ikke kontrollere sitt eget tiltak.',
+    )
+  })
+})
+
+// Spec 0019, AC-9: a link line names the other case as "Koblede saker" does.
+describe('link lines', () => {
+  it('words the follow up made from a deviation on both cases', () => {
+    expect(
+      eventWords(
+        line({
+          kind: 'link_added',
+          link: {
+            reference: 'TIL-3',
+            direction: 'incoming',
+            kind: 'created_from',
+          },
+        }),
+        'deviation',
+        names,
+      ),
+    ).toBe('Tiltak TIL-3 laget herfra')
+    expect(
+      eventWords(
+        line({
+          kind: 'link_added',
+          link: {
+            reference: 'AVV-2',
+            direction: 'outgoing',
+            kind: 'created_from',
+          },
+        }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Laget fra AVV-2')
+  })
+
+  it('falls back when the other case is not on the page', () => {
+    expect(eventWords(line({ kind: 'link_added' }), 'deviation', names)).toBe(
+      eventWords(line({ kind: 'title_changed' }), 'deviation', names),
+    )
+  })
+
+  it('words a refused spawn', () => {
+    expect(caseErrorText('cannot_spawn')).toBe(
+      'Det kan ikke lages tiltak fra denne saken.',
+    )
   })
 })

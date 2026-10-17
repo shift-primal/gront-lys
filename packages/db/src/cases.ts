@@ -2,13 +2,16 @@ import {
   type AccessActor,
   type AccessError,
   type CaseAction,
+  type CaseTarget,
   type CaseView,
   type ChangeableField,
   can,
   canChange,
+  canSpawn,
   caseTarget,
   caseView,
   type ShareEvent,
+  type SpawnError,
   sharedEntryIds,
   timelineActor,
   type ViewEvent,
@@ -29,6 +32,7 @@ import {
 import { err, ok, type Result } from '@gront-lys/core/result'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { listCaseLinks, writeCaseLink } from './case-links.ts'
 import { mapConstraintError } from './errors.ts'
 import { activeLeaderId } from './people.ts'
 import {
@@ -195,10 +199,13 @@ export async function loadCase(
 export type AccessFacts = {
   readonly shareEvents: readonly ShareEvent[]
   readonly everPersonIds: readonly string[]
+  // The other end of each link the member sees, so a link event to a hidden case is dropped.
+  readonly linkedCaseIds: readonly string[]
 }
 
 // What caseView needs beyond a page of events: every share in timeline order, and everyone
-// who has ever been on the case (so removing a reporter never unmasks them).
+// who has ever been on the case (so removing a reporter never unmasks them), and the cases this
+// one links to that the member can see (spec 0019, AC-9).
 export async function loadAccessFacts(
   tx: Tx,
   input: { caseId: string },
@@ -227,6 +234,9 @@ export async function loadAccessFacts(
         : [],
     ),
     everPersonIds: people.rows.map((r) => r.member_id),
+    linkedCaseIds: (await listCaseLinks(tx, { caseId: input.caseId })).map(
+      (link) => link.caseId,
+    ),
   }
 }
 
@@ -243,6 +253,9 @@ async function viewOf(
 // The only way a server function reads a case: the spine, and only the sections, people and
 // events the actor may read (spec 0004, AC-14).
 export type CaseReading = CaseView & {
+  // The case's full target, every person included, for checks a page runs before it offers an
+  // action (`canSpawn`, spec 0019 AC-10). Never sent to the browser.
+  readonly target: CaseTarget
   // Pass as `afterEventId` for the next page; none when the timeline is done.
   readonly nextAfterEventId: string | undefined
   // Newest first only: pass as `beforeEventId` for the older lines ("Vis eldre", spec 0007).
@@ -327,6 +340,7 @@ export async function readCase(
       const next = more ? events.at(-1)?.id : undefined
       return ok({
         ...view([]),
+        target: caseTarget(state.value),
         events,
         nextAfterEventId: newestFirst ? undefined : next,
         nextBeforeEventId: newestFirst ? next : undefined,
@@ -402,7 +416,7 @@ export async function eventsSince(
 
 type Applied = { case?: CaseRow; section?: CaseSection }
 
-// Only for changes that passed every check. People come before the section: a section's RLS
+// Only for changes that passed every check. New people come before the section: a section's RLS
 // policy needs its case visible, and for a teacher who reports, the reporter row is what makes
 // it visible (spec 0007). No change adds people to an existing case together with a section, so
 // a lost race for a first save still writes nothing. A constraint error here is a bug, so it throws.
@@ -479,17 +493,7 @@ async function applyCaseChange(
     if (!row) throw new Error('case patch missed its row')
     patched = toCaseRow(row)
   }
-  for (const person of change.removePeople ?? []) {
-    await tx
-      .delete(casePerson)
-      .where(
-        and(
-          eq(casePerson.caseId, caseId),
-          eq(casePerson.memberId, person.memberId),
-          eq(casePerson.role, person.role),
-        ),
-      )
-  }
+  let idTaken = false
   if (change.events.length > 0) {
     const inserted = await tx
       .insert(caseEvent)
@@ -510,9 +514,33 @@ async function applyCaseChange(
       // A note or entry carries the form's id; a repeat hits it here.
       .onConflictDoNothing({ target: caseEvent.id })
       .returning({ id: caseEvent.id })
-    if (inserted.length < change.events.length) return err('id_taken')
+    idTaken = inserted.length < change.events.length
   }
+  // Links after the case row and its people (spec 0019, AC-9), since the link's policy needs
+  // both ends visible. A hidden end here is a bug: the caller loaded it under RLS first.
+  for (const link of change.links ?? []) {
+    const linked = await writeCaseLink(tx, link)
+    if (!linked.ok) throw new Error('a checked link found a hidden end')
+  }
+  // People leave last: a member who removes their own place (the controller closing a follow up,
+  // spec 0019 AC-6) may no longer see the case, and its events' RLS needs it visible.
+  for (const person of change.removePeople ?? []) {
+    await tx
+      .delete(casePerson)
+      .where(
+        and(
+          eq(casePerson.caseId, caseId),
+          eq(casePerson.memberId, person.memberId),
+          eq(casePerson.role, person.role),
+        ),
+      )
+  }
+  if (idTaken) return err('id_taken')
   await notifyCase(tx, caseId)
+  for (const link of change.links ?? []) {
+    const other = link.fromCaseId === caseId ? link.toCaseId : link.fromCaseId
+    await notifyCase(tx, other)
+  }
   return ok({ case: patched, section })
 }
 
@@ -534,22 +562,52 @@ async function replayedCreate(
 
 // Inside withSchool or withSchoolJob. Every check runs before the first write, since
 // withSchool commits whatever its callback returns, errors included.
+// With a `source` ("Opprett tiltak", spec 0019 AC-10): the source is locked and loaded first (a
+// hidden one is `not_found`), then `canSpawn` runs on its full target (`forbidden`, then
+// `cannot_spawn`), all before the number, so a refusal takes none. The change's `links` may only
+// join the new case to that source; a replay answers before any of it and writes no second link.
 export async function createCaseRecord<E>(
   tx: Tx,
   input: {
     id: string
     type: CaseFileRow['type']
     actor: AccessActor
+    source?: { readonly caseId: string }
     build: () => Result<CaseChange, E>
   },
-): Promise<Result<Created, E | 'id_conflict' | 'invalid_class' | AccessError>> {
+): Promise<
+  Result<
+    Created,
+    E | 'id_conflict' | 'invalid_class' | 'not_found' | AccessError | SpawnError
+  >
+> {
   const earlier = await replayedCreate(tx, input)
   if (earlier) return earlier
+  const actor = input.actor
+  if (input.source) {
+    // A closed school's transaction is read only, where even the row lock fails (25006).
+    if (isReadOnly(actor)) return err('read_only')
+    const source = await loadCase(tx, {
+      caseId: input.source.caseId,
+      lock: true,
+    })
+    if (!source.ok) return source
+    const spawn = canSpawn(actor, caseTarget(source.value), input.type)
+    if (!spawn.ok) return spawn
+  }
   const change = input.build()
   if (!change.ok) return change
   const insert = change.value.insert
   if (!insert) throw new Error('a create without its case')
-  const actor = input.actor
+  for (const link of change.value.links ?? []) {
+    if (
+      link.fromCaseId !== input.id ||
+      link.toCaseId !== input.source?.caseId
+    ) {
+      throw new Error('a create links a case it did not check')
+    }
+    assertActor(actor, link.events)
+  }
   // A member creates as its reporter, which is also what lets them see the case they made.
   if (
     actor.kind === 'member' &&
@@ -720,6 +778,8 @@ export async function updateCase<E>(
   const change = await input.act(state.value)
   if (!change.ok) return change
   assertActor(input.actor, change.value.events)
+  // A link on an existing case needs both ends locked and checked (#27); only a create links now.
+  if (change.value.links?.length) throw new Error('updateCase writes no links')
   // What the change really does must pass too, event by event, with the class it really
   // moves to rather than the one declared.
   const patch = change.value.patch?.values

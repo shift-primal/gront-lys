@@ -437,8 +437,11 @@ describe('newFollowUpForm (spec 0019, AC-2)', () => {
     dueOn: '2026-10-20',
   }
 
-  it('takes a title, an owner and a deadline', () => {
-    expect(newFollowUpForm.parse(value)).toEqual(value)
+  it('takes a title, an owner and a deadline, and no details', () => {
+    expect(newFollowUpForm.parse(value)).toEqual({
+      ...value,
+      affectedMemberIds: [],
+    })
   })
 
   it('requires the owner and the deadline', () => {

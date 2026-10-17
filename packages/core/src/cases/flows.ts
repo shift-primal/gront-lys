@@ -16,11 +16,20 @@ import {
   cancel,
   changeStep,
   createCase,
+  linkCases,
+  type NewCaseEvent,
   reopen,
   saveSection,
 } from './case.ts'
+import { caseTypeOf } from './registry.ts'
 import { vehicleCategory } from './types/deviation.ts'
-import type { Severity } from './values.ts'
+import {
+  type FollowUpSubtask,
+  followUpControl,
+  followUpSubtasksInputSchema,
+  followUpSubtasksSchema,
+} from './types/follow-up.ts'
+import { isFrozen, type Severity } from './values.ts'
 
 // A member a deviation may concern, as the edge read it: absent when it found no such member.
 export type SuggestedMember = {
@@ -136,7 +145,10 @@ export function deviationReport(
 // the creator as its reporter. "Ansvarlig" is always sent; the creator is the default owner, so
 // only another owner needs a leader for the class (`can`). The deadline may not be before today
 // in Europe/Oslo by the server's clock (`due_in_past`); that is checked on create only, a later
-// move to a past date with a reason is allowed (spec 0003).
+// move to a past date with a reason is allowed (spec 0003). "Flere detaljer" adds, in the same
+// change: each affected teacher (`person_added`; only an active teaching member, else
+// `member_not_found`) and the description (`text`, and `foundOn` not after today:
+// `date_in_future`; a found date needs a text, since it is part of the description).
 export function followUpCreate(
   input: {
     readonly id: string
@@ -149,6 +161,16 @@ export function followUpCreate(
     readonly severity?: Severity
     readonly classCode?: string
     readonly category?: string
+    // "Beskrivelse" and "Når ble behovet oppdaget?".
+    readonly text?: string
+    readonly foundOn?: string
+    // "Gjelder lærere", with each member's status and role as the edge read them under the
+    // creator's RLS; a missing id is no member.
+    readonly affectedMemberIds?: readonly string[]
+    readonly affected?: Readonly<Record<string, SuggestedMember>>
+    // "Opprett tiltak" (AC-10): the case it is made from. The edge has locked it and run
+    // `canSpawn` on its full target before this runs.
+    readonly sourceCaseId?: string
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -168,10 +190,76 @@ export function followUpCreate(
     ctx,
   )
   if (!created.ok) return created
-  if (input.dueOn !== undefined && input.dueOn < osloDay(ctx.now)) {
+  const today = osloDay(ctx.now)
+  if (input.dueOn !== undefined && input.dueOn < today) {
     return err('due_in_past')
   }
-  return created
+  if (input.foundOn !== undefined && input.foundOn > today) {
+    return err('date_in_future')
+  }
+  if (input.foundOn !== undefined && input.text === undefined) {
+    return err('invalid_content')
+  }
+  const insert = created.value.insert
+  if (!insert) throw new Error('createCase made no case')
+  const state: CaseState = {
+    case: { ...insert, number: 0, closedAt: undefined, version: 0 },
+    area: undefined,
+    sections: [],
+    people: created.value.addPeople ?? [],
+  }
+  const affected = input.affected ?? {}
+  const people: CasePerson[] = []
+  const events: CaseChange['events'][number][] = []
+  for (const memberId of new Set(input.affectedMemberIds ?? [])) {
+    const member = Object.hasOwn(affected, memberId)
+      ? affected[memberId]
+      : undefined
+    if (!isTeachingMember(member)) return err('member_not_found')
+    const added = addPerson(state, { memberId, role: 'affected', member }, ctx)
+    if (!added.ok) return added
+    people.push(...(added.value.addPeople ?? []))
+    events.push(...added.value.events)
+  }
+  const section =
+    input.text === undefined
+      ? undefined
+      : saveSection(
+          state,
+          {
+            key: 'description',
+            content: withoutUndefined({
+              text: input.text,
+              foundOn: input.foundOn,
+            }),
+          },
+          ctx,
+        )
+  if (section && !section.ok) return section
+  // The link points from the follow up to the case it was made from, with `link_added` on both.
+  const link =
+    input.sourceCaseId === undefined
+      ? undefined
+      : linkCases(
+          {
+            fromCaseId: input.id,
+            toCaseId: input.sourceCaseId,
+            kind: 'created_from',
+          },
+          ctx,
+        )
+  if (link && !link.ok) return link
+  return ok({
+    ...created.value,
+    addPeople: [...(created.value.addPeople ?? []), ...people],
+    ...(section ? { section: section.value.section } : {}),
+    ...(link ? { links: [link.value] } : {}),
+    events: [
+      ...created.value.events,
+      ...events,
+      ...(section ? section.value.events : []),
+    ],
+  })
 }
 
 // The member ids "Parter" names (spec 0018, AC-8), from content that may not have passed its
@@ -240,6 +328,161 @@ export function saveDeviationDocument(
     ctx,
   )
   return problem ? err(problem) : saved
+}
+
+// The subtasks as saved, or none; content that no longer parses counts as none.
+function savedSubtasks(state: CaseState): readonly FollowUpSubtask[] {
+  const saved = state.sections.find((s) => s.key === 'subtasks')?.content
+  const parsed = followUpSubtasksSchema.safeParse(saved)
+  return parsed.success ? parsed.data.items : []
+}
+
+// One stored item with its keys in one order, so two lists compare as text.
+function subtaskOf(item: FollowUpSubtask): FollowUpSubtask {
+  return {
+    id: item.id,
+    text: item.text,
+    ...(item.dueOn !== undefined ? { dueOn: item.dueOn } : {}),
+    ...(item.doneOn !== undefined ? { doneOn: item.doneOn } : {}),
+  }
+}
+
+// "Deloppgaver" (spec 0019, AC-4): the whole list as the form sends it, each item `done` or not.
+// A newly done item takes today in Europe/Oslo from `ctx.now`; one already done keeps its saved
+// date; an undone one has none. The list may shrink and be reordered. A save that leaves the list
+// as saved (a repeated tick) is an empty change, so it writes nothing and is never stale.
+function subtasksChange(
+  state: CaseState,
+  input: { readonly content: unknown; readonly expectedVersion?: number },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  if (isFrozen(state.case.stage)) return err('case_frozen')
+  const parsed = followUpSubtasksInputSchema.safeParse(input.content)
+  if (!parsed.success) return err('invalid_content')
+  const before = savedSubtasks(state)
+  const doneBefore = new Map(
+    before.flatMap((item) =>
+      item.doneOn !== undefined ? [[item.id, item.doneOn] as const] : [],
+    ),
+  )
+  const today = osloDay(ctx.now)
+  const items = parsed.data.items.map((item) =>
+    subtaskOf({
+      id: item.id,
+      text: item.text,
+      dueOn: item.dueOn,
+      doneOn: item.done ? (doneBefore.get(item.id) ?? today) : undefined,
+    }),
+  )
+  const unchanged =
+    JSON.stringify(items) === JSON.stringify(before.map(subtaskOf))
+  if (unchanged) return ok({ events: [] })
+  return saveSection(
+    state,
+    {
+      key: 'subtasks',
+      content: { items },
+      expectedVersion: input.expectedVersion,
+    },
+    ctx,
+  )
+}
+
+// One save of a follow up's document section (spec 0019, AC-3, AC-4): the section's schema and
+// writers as for any section, plus "Når ble behovet oppdaget?" never after today in Europe/Oslo,
+// and the subtasks' own rules (`subtasksChange`).
+export function saveFollowUpDocument(
+  state: CaseState,
+  input: {
+    readonly key: string
+    readonly content: unknown
+    readonly expectedVersion?: number
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  if (input.key === 'subtasks') return subtasksChange(state, input, ctx)
+  const saved = saveSection(state, input, ctx)
+  if (!saved.ok || input.key !== 'description') return saved
+  const foundOn = saved.value.section?.content.foundOn
+  return typeof foundOn === 'string' && foundOn > osloDay(ctx.now)
+    ? err('date_in_future')
+    : saved
+}
+
+// "Send til kontroll" (spec 0019, AC-6): the only way into `for_control`, from `in_progress`, in
+// one change: the chosen member as the one `controller` and the step move. The controller must
+// be an active member (`member_not_found`) other than the owner (`controller_is_owner`). Any
+// other controller on the case leaves; the chosen one already there is kept, so re-picking the
+// same member writes no remove and add pair. Who may is `can`'s call on `changeStep` (the owner
+// or a leader), and `canChange` checks the controller with the move.
+export function sendToControl(
+  state: CaseState,
+  input: {
+    readonly expectedVersion: number
+    readonly controllerMemberId: string
+    // The member's status, read by the edge; absent when it found no such member.
+    readonly controller?: { readonly status: MemberStatus }
+    readonly reason?: string
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const current = state.case
+  if (isFrozen(current.stage)) return err('case_frozen')
+  const stage = caseTypeOf(current.type, ctx.types).steps[followUpControl.to]
+    ?.stage
+  if (
+    current.type !== 'follow_up' ||
+    current.step !== followUpControl.from ||
+    !stage
+  ) {
+    return err('invalid_transition')
+  }
+  if (input.controllerMemberId === current.ownerMemberId) {
+    return err('controller_is_owner')
+  }
+  if (input.controller?.status !== 'active') return err('member_not_found')
+  const role = followUpControl.role
+  const others = state.people.filter(
+    (p) => p.role === role && p.memberId !== input.controllerMemberId,
+  )
+  const kept = state.people.some(
+    (p) => p.role === role && p.memberId === input.controllerMemberId,
+  )
+  const chosen: CasePerson = { memberId: input.controllerMemberId, role }
+  const removed = others.map((p) => ({ memberId: p.memberId, role }))
+  const events: readonly NewCaseEvent[] = [
+    ...removed.map(
+      (body): NewCaseEvent => ({
+        kind: 'person_removed',
+        actor: ctx.actor,
+        body,
+      }),
+    ),
+    ...(kept
+      ? []
+      : [
+          {
+            kind: 'person_added',
+            actor: ctx.actor,
+            body: chosen,
+          } as const,
+        ]),
+    {
+      kind: 'step_changed',
+      actor: ctx.actor,
+      reason: input.reason?.trim() || undefined,
+      body: { from: current.step, to: followUpControl.to },
+    },
+  ]
+  return ok({
+    patch: {
+      expectedVersion: input.expectedVersion,
+      values: { step: followUpControl.to, stage },
+    },
+    ...(kept ? {} : { addPeople: [chosen] }),
+    ...(removed.length > 0 ? { removePeople: removed } : {}),
+    events,
+  })
 }
 
 // AC-5: the leader or owner adds an active teaching member as `affected` (the role and status

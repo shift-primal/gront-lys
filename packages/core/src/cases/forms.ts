@@ -10,6 +10,7 @@ import {
   deviationPartyRoles,
   maxDeviationParties,
 } from './types/deviation.ts'
+import { maxFollowUpAffected, maxFollowUpSubtasks } from './types/follow-up.ts'
 import {
   caseReasonSchema,
   caseText,
@@ -108,17 +109,37 @@ export const newFollowUpForm = z.object({
     }),
   ),
   dueOn: requiredDay,
+  // "Flere detaljer" (AC-2), all optional.
+  text: optionalText(10000),
+  foundOn: optional(z.iso.date()),
+  category: optional(categoryKeySchema),
+  severity: optional(severitySchema),
+  classCode: optional(classCodeSchema),
+  affectedMemberIds: z.array(z.uuid()).max(maxFollowUpAffected).default([]),
 })
 
-// The browser's form: also refuses a deadline before `today` (from `followUpOptions`). The server
-// checks again in core (`due_in_past`).
+// A found date is part of the description, so it needs the text (`invalid_content` in core).
+function foundNeedsText(
+  value: { readonly text?: string; readonly foundOn?: string },
+  ctx: z.RefinementCtx,
+) {
+  if (value.foundOn !== undefined && value.text === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['text'], message: 'required' })
+  }
+}
+
+// The browser's form: also refuses a deadline before `today` and a found date after it (both
+// from `followUpOptions`). The server checks again in core (`due_in_past`, `date_in_future`).
 export function newFollowUpFormFor(today: string) {
-  return newFollowUpForm.extend({
-    dueOn: requiredDay.refine(
-      (day) => typeof day === 'string' && day >= today,
-      { message: 'due_in_past' },
-    ),
-  })
+  return newFollowUpForm
+    .extend({
+      dueOn: requiredDay.refine(
+        (day) => typeof day === 'string' && day >= today,
+        { message: 'due_in_past' },
+      ),
+      foundOn: occurredOnUntil(today),
+    })
+    .superRefine(foundNeedsText)
 }
 
 export type NewFollowUpForm = z.input<typeof newFollowUpForm>
@@ -222,6 +243,34 @@ export const conclusionForm = z.object({
   outcome: requiredChoice(deviationOutcomes),
 })
 
+// "Beskrivelse" on a follow up (spec 0019, AC-3): what must be done, and "Når ble behovet
+// oppdaget?", which `followUpDescriptionFormFor` keeps from being after today.
+export const followUpDescriptionForm = z.object({
+  text: caseText(10000),
+  foundOn: optional(z.iso.date()),
+})
+
+export function followUpDescriptionFormFor(today: string) {
+  return followUpDescriptionForm.extend({ foundOn: occurredOnUntil(today) })
+}
+
+// "Deloppgaver" being edited (spec 0019, AC-3, AC-4): each row's id is made by the form when the
+// row is added, and `done` is carried through unchanged; ticking happens in the read view.
+export const subtasksForm = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        text: caseText(200),
+        dueOn: optional(z.iso.date()),
+        done: z.boolean(),
+      }),
+    )
+    .max(maxFollowUpSubtasks),
+})
+
+export type FollowUpDescriptionForm = z.input<typeof followUpDescriptionForm>
+export type SubtasksForm = z.input<typeof subtasksForm>
 export type FactEntryForm = z.input<typeof factEntryForm>
 export type StatementEntryForm = z.input<typeof statementEntryForm>
 export type PartiesForm = z.input<typeof partiesForm>

@@ -1,11 +1,12 @@
 import { err, ok, type Result } from '../result.ts'
 import type { DeputyArea, MemberStatus } from '../tenancy/values.ts'
-import type { CaseTypeDefinition, FieldRule } from './define.ts'
+import { type CaseTypeDefinition, type FieldRule, stepRoles } from './define.ts'
 import { type CaseTypeRegistry, caseTypeOf } from './registry.ts'
 import {
   type Audience,
   type CaseEventBody,
   type CaseEventKind,
+  type CaseLinkKind,
   type CasePersonRole,
   type CaseStage,
   isFrozen,
@@ -125,6 +126,17 @@ export type CaseChange = {
   readonly addPeople?: readonly CasePerson[]
   readonly removePeople?: readonly CasePerson[]
   readonly events: readonly NewCaseEvent[]
+  // Links to other cases, each with the `link_added` it writes on both ends (spec 0019, AC-9).
+  // Written after the case and its people; a link event never bumps a case's version.
+  readonly links?: readonly CaseLinkChange[]
+}
+
+// One link and its two events: `link_added` on each case, naming the other.
+export type CaseLinkChange = {
+  readonly fromCaseId: string
+  readonly toCaseId: string
+  readonly kind: CaseLinkKind
+  readonly events: readonly (NewCaseEvent & { readonly caseId: string })[]
 }
 
 export type CaseError =
@@ -149,6 +161,8 @@ export type CaseError =
   | 'invalid_category'
   | 'date_in_future'
   | 'due_in_past'
+  | 'controller_is_owner'
+  | 'invalid_link'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -326,6 +340,7 @@ export function changeStep(
 
   const stage = stageOf(def, input.to)
   const closing = stage === 'closed'
+  const leaving = leavingStep(def, state, ctx)
   return ok({
     patch: {
       expectedVersion: input.expectedVersion,
@@ -333,6 +348,7 @@ export function changeStep(
         ? { step: input.to, stage, closedAt: ctx.now }
         : { step: input.to, stage },
     },
+    ...leaving.change,
     events: [
       {
         kind: closing ? 'closed' : 'step_changed',
@@ -340,8 +356,34 @@ export function changeStep(
         reason,
         body: { from: current.step, to: input.to },
       },
+      ...leaving.events,
     ],
   })
+}
+
+// Who leaves with the step (spec 0019, AC-6): the people in a role the type's `stepMovers` names
+// for the step the case leaves, so "Send tilbake", closing and cancelling all remove the
+// controller, and a later send to control always picks one afresh.
+function leavingStep(
+  def: CaseTypeDefinition,
+  state: CaseState,
+  ctx: CaseContext,
+): {
+  readonly change: Pick<CaseChange, 'removePeople'>
+  readonly events: readonly NewCaseEvent[]
+} {
+  const roles = stepRoles(def, state.case.step)
+  const people = state.people
+    .filter((p) => roles.includes(p.role))
+    .map((p) => ({ memberId: p.memberId, role: p.role }))
+  return {
+    change: people.length > 0 ? { removePeople: people } : {},
+    events: people.map((body) => ({
+      kind: 'person_removed',
+      actor: ctx.actor,
+      body,
+    })),
+  }
 }
 
 function cancelledStep(def: CaseTypeDefinition): string {
@@ -361,12 +403,15 @@ export function cancel(
   if (isFrozen(current.stage)) return err('case_frozen')
   const reason = reasonOf(input.reason)
   if (!reason) return err('reason_required')
-  const step = cancelledStep(typeOf(current.type, ctx))
+  const def = typeOf(current.type, ctx)
+  const step = cancelledStep(def)
+  const leaving = leavingStep(def, state, ctx)
   return ok({
     patch: {
       expectedVersion: input.expectedVersion,
       values: { step, stage: 'cancelled', closedAt: ctx.now },
     },
+    ...leaving.change,
     events: [
       {
         kind: 'cancelled',
@@ -374,6 +419,7 @@ export function cancel(
         reason,
         body: { from: current.step, to: step },
       },
+      ...leaving.events,
     ],
   })
 }
@@ -460,6 +506,13 @@ export function changeFields(
       (fieldProblem(def.fields.category, category.to) ??
         categoryProblem(def, category.to)))
   if (problem) return err(problem)
+  // The controller checks the owner's work, so never owns it (spec 0019, AC-6).
+  if (
+    owner.changed &&
+    state.people.some((p) => p.role === 'controller' && p.memberId === owner.to)
+  ) {
+    return err('controller_is_owner')
+  }
   if (owner.changed && input.owner?.status !== 'active') {
     return err('owner_not_active')
   }
@@ -547,6 +600,7 @@ export function changeFields(
 
 export function isEmptyChange(change: CaseChange): boolean {
   return (
+    !change.links?.length &&
     !change.insert &&
     !change.patch &&
     !change.section &&
@@ -554,6 +608,41 @@ export function isEmptyChange(change: CaseChange): boolean {
     !change.removePeople?.length &&
     change.events.length === 0
   )
+}
+
+// A link from one case to another (spec 0019, AC-9), and `link_added` on both, each naming the
+// other case. Never a case to itself. Who may link, and whether both ends are visible, is `can`'s
+// and the database's call; a closed or cancelled case may still be linked, since a link adds a
+// pointer, not content.
+export function linkCases(
+  input: {
+    readonly fromCaseId: string
+    readonly toCaseId: string
+    readonly kind: CaseLinkKind
+  },
+  ctx: CaseContext,
+): Result<CaseLinkChange, 'invalid_link'> {
+  const { fromCaseId, toCaseId, kind } = input
+  if (fromCaseId === toCaseId) return err('invalid_link')
+  return ok({
+    fromCaseId,
+    toCaseId,
+    kind,
+    events: [
+      {
+        caseId: fromCaseId,
+        kind: 'link_added',
+        actor: ctx.actor,
+        body: { caseId: toCaseId, kind },
+      },
+      {
+        caseId: toCaseId,
+        kind: 'link_added',
+        actor: ctx.actor,
+        body: { caseId: fromCaseId, kind },
+      },
+    ],
+  })
 }
 
 export function addNote(

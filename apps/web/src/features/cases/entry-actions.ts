@@ -5,6 +5,7 @@ import {
   removePerson,
   shareEntry,
 } from '@gront-lys/core/cases'
+import { err } from '@gront-lys/core/result'
 import {
   findCaseEvent,
   loadAccessFacts,
@@ -125,7 +126,9 @@ export type PersonData = {
   readonly caseId: string
   readonly seenEventId?: string
   readonly memberId: string
-  readonly role: 'affected'
+  // Only the affected teacher; the controller is set by "Send til kontroll" alone, so `can`
+  // refuses it here with `forbidden` (spec 0019, AC-6).
+  readonly role: 'affected' | 'controller'
   readonly add: boolean
 }
 
@@ -141,22 +144,24 @@ export async function changeCasePersonAction({
     caseId: data.caseId,
     seenEventId: data.seenEventId,
     actor,
-    action: { key: data.add ? 'addPerson' : 'removePerson' },
+    action: { key: data.add ? 'addPerson' : 'removePerson', role: data.role },
     act: async (state) =>
-      data.add
-        ? addAffectedPerson(
-            state,
-            {
-              memberId: data.memberId,
-              member: await memberStatus(tx, { memberId: data.memberId }),
-            },
-            ctx,
-          )
-        : removePerson(
-            state,
-            { memberId: data.memberId, role: data.role },
-            ctx,
-          ),
+      data.role !== 'affected'
+        ? err('role_not_allowed')
+        : data.add
+          ? addAffectedPerson(
+              state,
+              {
+                memberId: data.memberId,
+                member: await memberStatus(tx, { memberId: data.memberId }),
+              },
+              ctx,
+            )
+          : removePerson(
+              state,
+              { memberId: data.memberId, role: data.role },
+              ctx,
+            ),
   })
   if (!result.ok) {
     return typeof result.error === 'string'

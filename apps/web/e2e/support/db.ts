@@ -229,6 +229,93 @@ export function e2eData() {
       )
     },
 
+    // A follow up sent to control (spec 0019, AC-6), as "Send til kontroll" leaves it: the
+    // member on it as `controller` and the case at `for_control`.
+    async followUpInControl(input: {
+      readonly schoolId: string
+      readonly number: number
+      readonly controllerMemberId: string
+    }): Promise<void> {
+      const row = await one<{ id: string }>(
+        `update case_file set step = 'for_control', stage = 'in_progress'
+         where school_id = $1 and type = 'follow_up' and number = $2 returning id`,
+        [input.schoolId, input.number],
+      )
+      await pool.query(
+        `insert into case_person (school_id, case_id, member_id, role)
+         values ($1, $2, $3, 'controller')`,
+        [input.schoolId, row.id, input.controllerMemberId],
+      )
+    },
+
+    // A follow up as the list reads it (spec 0019, AC-12): the spine, its reporter, and any
+    // affected teacher or controller, at any step and with any due date, a past one included,
+    // which "Nytt tiltak" refuses. For list tests only: it writes no timeline, so its case page
+    // has no history. Numbers follow the school's counter, so the app can create more after.
+    async followUp(input: {
+      readonly schoolId: string
+      readonly title: string
+      readonly reporterMemberId: string
+      readonly ownerMemberId: string
+      readonly dueOn: string
+      readonly step?:
+        | 'open'
+        | 'in_progress'
+        | 'for_control'
+        | 'closed'
+        | 'cancelled'
+      readonly severity?: 'low' | 'medium' | 'high' | 'critical'
+      readonly category?: string
+      readonly affectedMemberId?: string
+      readonly controllerMemberId?: string
+    }): Promise<string> {
+      const stages = {
+        open: 'new',
+        in_progress: 'in_progress',
+        for_control: 'in_progress',
+        closed: 'closed',
+        cancelled: 'cancelled',
+      } as const
+      const step = input.step ?? 'open'
+      const counter = await one<{ n: number }>(
+        `insert into case_counter (school_id, type, last_number) values ($1, 'follow_up', 1)
+         on conflict (school_id, type) do update set last_number = case_counter.last_number + 1
+         returning last_number as n`,
+        [input.schoolId],
+      )
+      const row = await one<{ id: string }>(
+        `insert into case_file (school_id, type, number, title, stage, step, severity,
+           owner_member_id, closed_at, audience, category, due_on)
+         values ($1, 'follow_up', $2, $3, $4, $5, $6, $7,
+           case when $4 in ('closed', 'cancelled') then now() end, 'standard', $8, $9)
+         returning id`,
+        [
+          input.schoolId,
+          counter.n,
+          input.title,
+          stages[step],
+          step,
+          input.severity ?? null,
+          input.ownerMemberId,
+          input.category ?? null,
+          input.dueOn,
+        ],
+      )
+      const person = (memberId: string, role: string) =>
+        pool.query(
+          `insert into case_person (school_id, case_id, member_id, role) values ($1, $2, $3, $4)`,
+          [input.schoolId, row.id, memberId, role],
+        )
+      await person(input.reporterMemberId, 'reporter')
+      if (input.affectedMemberId) {
+        await person(input.affectedMemberId, 'affected')
+      }
+      if (input.controllerMemberId) {
+        await person(input.controllerMemberId, 'controller')
+      }
+      return `TIL-${counter.n}`
+    },
+
     async sessionCount(userId: string): Promise<number> {
       const row = await one<{ n: number }>(
         'select count(*)::int as n from session where user_id = $1',

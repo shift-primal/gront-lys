@@ -1,10 +1,11 @@
 import type { z } from 'zod'
 import type { MemberRole } from '../tenancy/values.ts'
-import type {
-  Audience,
-  CasePersonRole,
-  CaseStage,
-  SectionKind,
+import {
+  type Audience,
+  type CasePersonRole,
+  type CaseStage,
+  casePersonRoles,
+  type SectionKind,
 } from './values.ts'
 
 export type FieldRule = 'required' | 'optional' | 'absent'
@@ -78,6 +79,9 @@ export type CaseTypeDefinition<
   // AC-3). True when left out; a follow up always has its owner, so it says false (spec 0019,
   // AC-8).
   readonly inboxLeadersSeeNew?: boolean
+  // The types a case of this type can be the source of, through "create from" (spec 0019,
+  // AC-10): a deviation spawns follow ups. None when left out; never the type itself.
+  readonly spawns?: readonly string[]
   // Roles that may create a case of this type.
   readonly creators: readonly MemberRole[]
   readonly defaultAudience: Audience
@@ -93,4 +97,19 @@ export function defineCaseType<
   const Section extends string,
 >(def: CaseTypeDefinition<Step, Section>): CaseTypeDefinition<Step, Section> {
   return def
+}
+
+// The person roles a type's `stepMovers` names (spec 0019, AC-6), for one step or for any: a
+// place on a case held only while it sits at that step, such as the controller in `for_control`.
+// Only the flow that enters the step sets it (`sendToControl`), leaving the step removes it, and
+// no plain person change may add or remove it.
+export function stepRoles(
+  def: Pick<CaseTypeDefinition, 'stepMovers'>,
+  step?: string,
+): readonly CasePersonRole[] {
+  const movers = def.stepMovers ?? {}
+  const audiences = Object.entries(movers).flatMap(([key, list]) =>
+    step === undefined || key === step ? (list ?? []) : [],
+  )
+  return casePersonRoles.filter((role) => audiences.includes(role))
 }
