@@ -88,14 +88,20 @@ function isOpen(stage: CaseStage): stage is OpenStage {
 }
 
 // AC-3: every open case the viewer owns, and for a faglig leder or deputy lead every new case
-// they may read but neither own nor reported. The database already left out what they may not read.
-export function picksCase(c: InboxCase, viewer: InboxViewer): boolean {
+// they may read but neither own nor reported, of a type whose new cases wait for a leader
+// (`inboxLeadersSeeNew`, spec 0019, AC-8). The database already left out what they may not read.
+export function picksCase(
+  c: InboxCase,
+  viewer: InboxViewer,
+  types?: CaseTypeRegistry,
+): boolean {
   if (!isOpen(c.stage)) return false
   if (c.ownerMemberId === viewer.memberId) return true
   return (
     leadsInbox(viewer.role) &&
     c.stage === 'new' &&
-    c.reporterMemberId !== viewer.memberId
+    c.reporterMemberId !== viewer.memberId &&
+    caseTypeOf(c.type, types).inboxLeadersSeeNew !== false
   )
 }
 
@@ -157,6 +163,7 @@ function reasonOf(
     actor,
     {
       type: c.type,
+      step: c.step,
       ownerMemberId: c.ownerMemberId,
       audience: c.audience,
       area: c.area,
@@ -206,7 +213,9 @@ export function inboxItems(
   const { viewer, now, types } = input
   const ranked = cases
     // picksCase takes open cases only; the guard says so to the type.
-    .filter((c): c is OpenCase => isOpen(c.stage) && picksCase(c, viewer))
+    .filter(
+      (c): c is OpenCase => isOpen(c.stage) && picksCase(c, viewer, types),
+    )
     .map((c): Ranked => {
       const badge = openBadge(c, now)
       const group = groupOfBadge[badge.kind]

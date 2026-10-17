@@ -9,6 +9,8 @@ export const testEnv = loadTestEnv()
 
 // Deleted in this order before members: every foreign key is RESTRICT.
 const caseTables = [
+  // Links before their cases (spec 0019, the purge order).
+  'case_link',
   'case_event',
   'case_section',
   'case_person',

@@ -41,11 +41,13 @@ export function InboxPage({
   items,
   now,
   readiness,
+  createsFollowUps,
 }: {
   readonly schoolSlug: string
   readonly items: readonly InboxItem[]
   readonly now: Date
   readonly readiness: ReadinessCounts | undefined
+  readonly createsFollowUps: boolean
 }) {
   const report = (variant: 'primary' | 'secondary') => (
     <Link
@@ -62,7 +64,24 @@ export function InboxPage({
       <PageHeader
         title={m.inbox_title()}
         lead={m.inbox_lead()}
-        actions={report('secondary')}
+        actions={
+          <>
+            {createsFollowUps ? (
+              <Link
+                to="/s/$schoolSlug/tiltak/ny"
+                params={{ schoolSlug }}
+                className={cn(
+                  buttonStyles({ variant: 'secondary' }),
+                  'no-underline',
+                )}
+              >
+                <Icon icon={Plus} />
+                {m.follow_up_new()}
+              </Link>
+            ) : null}
+            {report('secondary')}
+          </>
+        }
       />
       {readiness ? (
         <ReadinessSummary schoolSlug={schoolSlug} counts={readiness} />

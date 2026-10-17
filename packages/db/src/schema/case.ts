@@ -2,6 +2,7 @@ import {
   actorKinds,
   caseAudiences,
   caseEventKinds,
+  caseLinkKinds,
   casePersonRoles,
   caseStages,
   caseTypeCategories,
@@ -268,6 +269,8 @@ export const casePerson = schoolTable(
         foreignColumns: [member.schoolId, member.id],
       }).onDelete('restrict'),
       index('case_person_member_idx').on(t.schoolId, t.memberId),
+      // The inbox's controller rows (spec 0019, AC-8): the viewer's roles on a case.
+      index('case_person_member_role_idx').on(t.schoolId, t.memberId, t.role),
       check('case_person_role_valid', oneOf('role', casePersonRoles)),
     ],
   },
@@ -297,6 +300,61 @@ export const caseSection = schoolTable(
         foreignColumns: [caseFile.schoolId, caseFile.id],
       }).onDelete('restrict'),
       check('case_section_content_object', jsonObject('content')),
+    ],
+  },
+)
+
+// Both ends of a link must be visible (spec 0019, AC-9): each subquery runs under case_file's own
+// policies, so a link to a hidden case is no row, and a guessed id fails as no row, never as a
+// foreign key error.
+const linkIsVisible = sql.raw(
+  'exists (select 1 from case_file c where c.school_id = case_link.school_id and c.id = case_link.from_case_id) and exists (select 1 from case_file c where c.school_id = case_link.school_id and c.id = case_link.to_case_id)',
+)
+
+// A link between two cases of one school (spec 0003, spec 0019, AC-9): a follow up made from a
+// deviation (`created_from`, from the follow up to its source), or two related cases (`related`,
+// stored once and read both ways, #27). Never updated; only a `related` link is ever removed.
+export const caseLink = schoolTable(
+  'case_link',
+  {
+    fromCaseId: uuid('from_case_id').notNull(),
+    toCaseId: uuid('to_case_id').notNull(),
+    kind: text('kind', { enum: caseLinkKinds }).notNull(),
+  },
+  {
+    extras: (t) => [
+      pgPolicy('case_link_app_visible_select', {
+        as: 'restrictive',
+        for: 'select',
+        to: appRole,
+        using: linkIsVisible,
+      }),
+      pgPolicy('case_link_app_visible_insert', {
+        as: 'restrictive',
+        for: 'insert',
+        to: appRole,
+        withCheck: linkIsVisible,
+      }),
+      pgPolicy('case_link_app_visible_delete', {
+        as: 'restrictive',
+        for: 'delete',
+        to: appRole,
+        using: sql`${linkIsVisible} and kind = 'related'`,
+      }),
+      unique('case_link_unique').on(t.schoolId, t.fromCaseId, t.toCaseId),
+      foreignKey({
+        name: 'case_link_from_fk',
+        columns: [t.schoolId, t.fromCaseId],
+        foreignColumns: [caseFile.schoolId, caseFile.id],
+      }).onDelete('restrict'),
+      foreignKey({
+        name: 'case_link_to_fk',
+        columns: [t.schoolId, t.toCaseId],
+        foreignColumns: [caseFile.schoolId, caseFile.id],
+      }).onDelete('restrict'),
+      index('case_link_to_idx').on(t.schoolId, t.toCaseId),
+      check('case_link_kind_valid', oneOf('kind', caseLinkKinds)),
+      check('case_link_not_self', sql`from_case_id <> to_case_id`),
     ],
   },
 )

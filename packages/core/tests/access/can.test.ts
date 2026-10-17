@@ -46,6 +46,7 @@ const system: AccessActor = { kind: 'system' }
 function target(extra: Partial<CaseTarget> = {}): CaseTarget {
   return {
     type: 'deviation',
+    step: 'reported',
     ownerMemberId: leaderId,
     audience: 'standard',
     area: 'mc',

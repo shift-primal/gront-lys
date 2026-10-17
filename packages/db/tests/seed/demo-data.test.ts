@@ -5,6 +5,7 @@ import {
   demoCards,
   demoCases,
   demoClasses,
+  demoFollowUps,
   demoMembers,
   demoSchools,
   needsTwoFactor,
@@ -142,6 +143,16 @@ describe('the demo data (spec 0017)', () => {
     expect(
       nord.some((c) => c.dueDays === undefined && c.finalStep === 'reported'),
     ).toBe(true)
+  })
+
+  it('gives each follow up an active owner and a deadline ahead (spec 0019)', () => {
+    expect(new Set(demoFollowUps.map((f) => f.key)).size).toBe(
+      demoFollowUps.length,
+    )
+    for (const f of demoFollowUps) {
+      expect(memberAt(f.school, f.owner)?.status, f.key).toBe('active')
+      expect(f.dueDays, f.key).toBeGreaterThan(0)
+    }
   })
 
   it('holds admins and active leaders to two factor, no one else (AC-10)', () => {

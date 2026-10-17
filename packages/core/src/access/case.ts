@@ -7,6 +7,8 @@ import type { AccessActor } from './actor.ts'
 // What the rules need to know about a case the member can already see.
 export type CaseTarget = {
   readonly type: string
+  // The current step, for the type's `stepMovers` (spec 0019, AC-6).
+  readonly step: string
   readonly ownerMemberId: string
   readonly audience: Audience
   readonly area: DeputyArea | undefined
@@ -16,6 +18,7 @@ export type CaseTarget = {
 export function caseTarget(state: CaseState): CaseTarget {
   return {
     type: state.case.type,
+    step: state.case.step,
     ownerMemberId: state.case.ownerMemberId,
     audience: state.case.audience,
     area: state.area,

@@ -68,8 +68,10 @@ export const appendOnlyTriggerTables: readonly string[] = [
 // School tables the app role may delete from. Everything else is kept for the record.
 // `member_invite`: accepting a link deletes it (spec 0008). The teacher card tables: the leader
 // removes a health date or a competence typed by mistake (spec 0013), and a class authorisation
-// still waiting for its first check (spec 0015); policies keep it leader only.
+// still waiting for its first check (spec 0015); policies keep it leader only. `case_link`: only a
+// `related` link, both ends visible (spec 0019, AC-9).
 export const tablesAppMayDelete: readonly string[] = [
+  'case_link',
   'case_person',
   'class_authorisation',
   'member_invite',
@@ -172,6 +174,8 @@ export const requiredRestrictivePolicies: Readonly<
     'update',
   ]),
   case_person: visible('case_person', ['delete', 'select', 'update']),
+  // Both ends visible, and DELETE only for a `related` link (spec 0019, AC-9).
+  case_link: visible('case_link', ['delete', 'insert', 'select']),
 }
 
 // Restrictive UPDATE policies that need `WITH CHECK (true)`. Without it Postgres checks the new

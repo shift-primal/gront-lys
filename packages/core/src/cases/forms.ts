@@ -89,6 +89,40 @@ export function reportDeviationFormFor(today: string) {
   return reportDeviationForm.extend({ occurredOn: occurredOnUntil(today) })
 }
 
+// "Nytt tiltak" (spec 0019, AC-2): a title, the owner (always sent, the creator by default) and
+// the deadline. The id is made when the form mounts, so a double submit finds the first case.
+const requiredDay = z.preprocess(
+  (v) => (v === '' ? undefined : v),
+  z.iso.date({
+    error: (issue) => (issue.input === undefined ? 'required' : undefined),
+  }),
+)
+
+export const newFollowUpForm = z.object({
+  id: z.uuid(),
+  title: caseTitleSchema,
+  ownerMemberId: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.uuid({
+      error: (issue) => (issue.input === undefined ? 'required' : undefined),
+    }),
+  ),
+  dueOn: requiredDay,
+})
+
+// The browser's form: also refuses a deadline before `today` (from `followUpOptions`). The server
+// checks again in core (`due_in_past`).
+export function newFollowUpFormFor(today: string) {
+  return newFollowUpForm.extend({
+    dueOn: requiredDay.refine(
+      (day) => typeof day === 'string' && day >= today,
+      { message: 'due_in_past' },
+    ),
+  })
+}
+
+export type NewFollowUpForm = z.input<typeof newFollowUpForm>
+
 // The note a step move may carry, and the reason cancel and reopen need.
 export const moveCaseForm = z.object({
   note: optionalText(4000),

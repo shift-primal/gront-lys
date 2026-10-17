@@ -400,13 +400,18 @@ describe('the registered types (AC-1, AC-15)', () => {
     expect(caseReference('deviation', 42)).toBe('AVV-42')
   })
 
-  it('lists every deviation step with its stage for the generated CHECK', () => {
-    expect(caseTypeKeys).toEqual(['deviation'])
+  it('lists every step with its stage for the generated CHECK', () => {
+    expect(caseTypeKeys).toEqual(['deviation', 'follow_up'])
     expect(caseTypeSteps).toEqual([
       ['deviation', 'reported', 'new'],
       ['deviation', 'handling', 'in_progress'],
       ['deviation', 'closed', 'closed'],
       ['deviation', 'cancelled', 'cancelled'],
+      ['follow_up', 'open', 'new'],
+      ['follow_up', 'in_progress', 'in_progress'],
+      ['follow_up', 'for_control', 'in_progress'],
+      ['follow_up', 'closed', 'closed'],
+      ['follow_up', 'cancelled', 'cancelled'],
     ])
   })
 
@@ -465,6 +470,11 @@ describe('categories (spec 0018, AC-1, AC-2)', () => {
       ['deviation', 'broken_routine'],
       ['deviation', 'near_miss'],
       ['deviation', 'other'],
+      ['follow_up', 'training_guidance'],
+      ['follow_up', 'process_change'],
+      ['follow_up', 'documentation'],
+      ['follow_up', 'equipment'],
+      ['follow_up', 'other'],
     ])
   })
 
@@ -576,5 +586,36 @@ describe('parseReference (spec 0007, AC-9)', () => {
     ]) {
       expect(parseReference(text), text).toBeUndefined()
     }
+  })
+})
+
+describe('stepMovers (spec 0019, AC-6)', () => {
+  const problems = (patch: Partial<CaseTypeDefinition>) => {
+    const check = validateCaseType(
+      { ...(inspection as CaseTypeDefinition), ...patch },
+      [deviation],
+    )
+    return check.ok ? [] : check.error
+  }
+
+  it('takes known steps and audiences, a person role of the type included', () => {
+    expect(
+      problems({ stepMovers: { reviewing: ['leader', 'observer'] } }),
+    ).toEqual([])
+  })
+
+  it('refuses an unknown step, an unknown audience, a role the type lacks, and an empty list', () => {
+    expect(problems({ stepMovers: { judging: ['leader'] } })).toEqual([
+      'stepMovers names unknown step judging',
+    ])
+    expect(
+      problems({ stepMovers: { reviewing: ['boss' as 'leader'] } }),
+    ).toEqual(['stepMovers for reviewing names unknown audience boss'])
+    expect(problems({ stepMovers: { reviewing: ['controller'] } })).toEqual([
+      'stepMovers for reviewing names unknown audience controller',
+    ])
+    expect(problems({ stepMovers: { reviewing: [] } })).toEqual([
+      'stepMovers for reviewing lets nobody move',
+    ])
   })
 })

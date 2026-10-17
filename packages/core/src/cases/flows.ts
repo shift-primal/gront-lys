@@ -132,6 +132,48 @@ export function deviationReport(
   })
 }
 
+// The writes "Nytt tiltak" makes (spec 0019, AC-2): the follow up with its owner and deadline,
+// the creator as its reporter. "Ansvarlig" is always sent; the creator is the default owner, so
+// only another owner needs a leader for the class (`can`). The deadline may not be before today
+// in Europe/Oslo by the server's clock (`due_in_past`); that is checked on create only, a later
+// move to a past date with a reason is allowed (spec 0003).
+export function followUpCreate(
+  input: {
+    readonly id: string
+    readonly title: string
+    readonly reporterMemberId: string
+    readonly ownerMemberId: string
+    // The owner's status, read by the edge; absent when it found no such member.
+    readonly owner?: { readonly status: MemberStatus }
+    readonly dueOn?: string
+    readonly severity?: Severity
+    readonly classCode?: string
+    readonly category?: string
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const created = createCase(
+    {
+      id: input.id,
+      type: 'follow_up',
+      title: input.title,
+      reporterMemberId: input.reporterMemberId,
+      ownerMemberId: input.ownerMemberId,
+      owner: input.owner,
+      dueOn: input.dueOn,
+      severity: input.severity,
+      classCode: input.classCode,
+      category: input.category,
+    },
+    ctx,
+  )
+  if (!created.ok) return created
+  if (input.dueOn !== undefined && input.dueOn < osloDay(ctx.now)) {
+    return err('due_in_past')
+  }
+  return created
+}
+
 // The member ids "Parter" names (spec 0018, AC-8), from content that may not have passed its
 // schema yet, so the edge can read their status before core checks it.
 export function partyMemberIds(content: unknown): readonly string[] {

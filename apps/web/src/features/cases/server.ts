@@ -3,7 +3,9 @@ import {
   caseListCursor,
   caseListFiltersFor,
   deviation,
+  followUpListFilters,
   moveCaseForm,
+  newFollowUpForm,
   reportDeviationForm,
 } from '@gront-lys/core/cases'
 import { createServerFn } from '@tanstack/react-start'
@@ -23,6 +25,11 @@ import {
   changeCasePersonAction,
   shareCaseEntryAction,
 } from './entry-actions'
+import {
+  createFollowUpAction,
+  followUpOptionsAction,
+  listFollowUpsAction,
+} from './follow-up-actions'
 import { listDeviationsAction } from './list-actions'
 
 // The case server functions of spec 0007. The bodies live in `actions.ts`.
@@ -161,3 +168,17 @@ export const listDeviations = createServerFn({ method: 'GET' })
     ),
   )
   .handler(schoolHandler('case.list', listDeviationsAction))
+
+// "Nytt tiltak" (spec 0019, AC-2). The form's id makes a repeat land on the first case.
+export const createFollowUp = createServerFn({ method: 'POST' })
+  .validator(schoolInput(newFollowUpForm))
+  .handler(schoolHandler('case.create', createFollowUpAction))
+
+export const followUpOptions = createServerFn({ method: 'GET' })
+  .validator(schoolInput(z.object({})))
+  .handler(schoolHandler('case.create', followUpOptionsAction))
+
+// "Tiltak" (spec 0019, AC-12). Like the deviation list, a bad value falls back to its default.
+export const listFollowUps = createServerFn({ method: 'GET' })
+  .validator(schoolInput(followUpListFilters.extend({ after: caseListCursor })))
+  .handler(schoolHandler('case.list', listFollowUpsAction))

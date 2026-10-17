@@ -87,7 +87,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     expect(first.value.added).toMatchObject({
       schools: 6,
       'system admins': 2,
-      cases: 7,
+      cases: 8,
       'two factor': 6,
     })
     const after = await counts()
@@ -95,8 +95,8 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       schools: 6,
       members: 16,
       admins: 2,
-      cases: 7,
-      events: 29,
+      cases: 8,
+      events: 30,
       cards: 11,
       authorisations: 20,
       two_factor: 6,
@@ -124,6 +124,22 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     })
   })
 
+  it('gives a Nord teacher a follow up from the faglig leder, due ahead (spec 0019)', async () => {
+    const { rows } = await dbs.owner.query(
+      // Today in Europe/Oslo from this process, never the database clock.
+      `select c.number, c.step, c.due_on > $1::date as ahead, u.email as owner
+       from case_file c
+       join school s on s.id = c.school_id
+       join member m on m.id = c.owner_member_id
+       join "user" u on u.id = m.user_id
+       where s.slug = 'trafikkskole-nord' and c.type = 'follow_up'`,
+      [osloDay(new Date())],
+    )
+    expect(rows).toEqual([
+      { number: 1, step: 'open', ahead: true, owner: 'anders@example.no' },
+    ])
+  })
+
   it('lands Nord cases in every inbox group, written as their reporters (AC-9)', async () => {
     const { rows } = await dbs.owner.query<{
       step: string
@@ -136,7 +152,8 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
        join case_person p on p.case_id = c.id and p.role = 'reporter'
        join member m on m.id = p.member_id
        join "user" u on u.id = m.user_id
-       where s.slug = 'trafikkskole-nord' order by c.number`,
+       where s.slug = 'trafikkskole-nord' and c.type = 'deviation'
+       order by c.number`,
     )
     expect(rows.map((r) => r.step)).toEqual([
       'reported',

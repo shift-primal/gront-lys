@@ -9,6 +9,7 @@ import {
   entryAddedLabels,
   sectionSavedLabels,
   severityLabel,
+  startLabel,
   stepLabel,
 } from './labels'
 
@@ -117,6 +118,15 @@ export function caseBadgeWord(badge: CaseBadge): string {
 }
 
 export function nextStepLine(page: CasePageData): string {
+  // A follow up waits for its owner, not for a leader's assessment (spec 0019, AC-1).
+  if (page.type === 'follow_up' && page.stage === 'new') {
+    return page.offered.moves.length > 0
+      ? m.case_next_follow_up_open()
+      : m.case_next_follow_up_open_other()
+  }
+  if (page.type === 'follow_up' && page.stage === 'in_progress') {
+    return m.case_next_follow_up_in_progress()
+  }
   switch (page.stage) {
     case 'closed':
       return m.case_next_closed()
@@ -140,7 +150,7 @@ export function moveLabel(page: CasePageData, move: CaseMove): string {
       : m.case_move_close()
   }
   return move.stage === 'in_progress'
-    ? m.case_move_start()
+    ? startLabel(page.type)
     : stepLabel(page.type, move.to)
 }
 
@@ -170,6 +180,10 @@ export function caseErrorText(error: string): string {
       return m.case_error_invalid_category()
     case 'date_in_future':
       return m.case_error_date_in_future()
+    case 'due_in_past':
+      return m.case_error_due_in_past()
+    case 'field_required':
+      return m.case_error_field_required()
     case 'member_not_found':
       return m.case_error_member_not_found()
     case 'not_shareable':

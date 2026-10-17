@@ -549,6 +549,26 @@ export const demoCases: readonly DemoCase[] = [
   },
 ]
 
+// A follow up the faglig leder gave a teacher (spec 0019), so "Tiltak" and the teacher's inbox
+// show one. Written by the school's faglig leder.
+export type DemoFollowUp = {
+  readonly key: string
+  readonly school: string
+  readonly owner: string
+  readonly title: string
+  readonly dueDays: number
+}
+
+export const demoFollowUps: readonly DemoFollowUp[] = [
+  {
+    key: 'nord-tiltak-kryssovelse',
+    school: 'trafikkskole-nord',
+    owner: 'anders@example.no',
+    title: 'Mer kryssøving før førerprøven',
+    dueDays: 14,
+  },
+]
+
 // The accounts spec 0014 AC-4 holds to two factor: system admins and active faglige ledere.
 export function needsTwoFactor(email: string): boolean {
   const account = demoAccounts.find((a) => a.email === email)

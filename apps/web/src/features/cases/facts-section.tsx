@@ -22,7 +22,13 @@ import { EditableSection } from '#/features/shell/editable-section'
 import type { CasePageData } from './actions'
 import { actorName, memberName } from './case-words'
 import { fieldMessage } from './form-errors'
-import { categoryLabel, dayText, severityLabel, whenText } from './labels'
+import {
+  categoryLabel,
+  dayText,
+  severityLabel,
+  severityTerm,
+  whenText,
+} from './labels'
 import { saveAnswer } from './save-answer'
 import { updateCaseFields } from './server'
 
@@ -128,7 +134,7 @@ export function FactsSection({
             ]
           : []),
         {
-          term: m.case_fact_severity(),
+          term: severityTerm(page.type),
           detail: severityLabel(page.severity),
         },
         {
@@ -202,7 +208,12 @@ export function FactsSection({
               {(field) => (
                 <Field
                   label={m.case_fact_due()}
-                  hint={m.case_field_due_hint()}
+                  hint={
+                    typeDef.fields.due === 'required'
+                      ? m.case_field_due_required_hint()
+                      : m.case_field_due_hint()
+                  }
+                  required={typeDef.fields.due === 'required'}
                   error={fieldMessage(field.state.meta.errors)}
                 >
                   <Input
@@ -278,7 +289,7 @@ export function FactsSection({
             <form.Field name="severity">
               {(field) => (
                 <Field
-                  label={m.case_fact_severity()}
+                  label={severityTerm(page.type)}
                   error={fieldMessage(field.state.meta.errors)}
                 >
                   <Select

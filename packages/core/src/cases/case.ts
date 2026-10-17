@@ -148,6 +148,7 @@ export type CaseError =
   | 'invalid_share'
   | 'invalid_category'
   | 'date_in_future'
+  | 'due_in_past'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -210,8 +211,7 @@ export function createCase(
   if (problem) return err(problem)
 
   // The leader and the reporter are active by construction (withSchool admits only active members).
-  const ownerMemberId =
-    input.ownerMemberId ?? input.activeLeaderId ?? input.reporterMemberId
+  const ownerMemberId = input.ownerMemberId ?? defaultOwnerOf(def, input)
   if (!ownerMemberId) return err('no_owner')
   if (input.ownerMemberId && input.owner?.status !== 'active') {
     return err('owner_not_active')
@@ -253,6 +253,21 @@ export function createCase(
       },
     ],
   })
+}
+
+// The type's default owner (spec 0003, AC-3; spec 0019, AC-2): the school's active faglig
+// leder, else the reporter; or the reporter (the creator) for a type that says so. The create
+// check counts this owner as the default (`ownerIsDefault`).
+export function defaultOwnerOf(
+  def: Pick<CaseTypeDefinition, 'defaultOwner'>,
+  input: {
+    readonly activeLeaderId?: string
+    readonly reporterMemberId?: string
+  },
+): string | undefined {
+  return def.defaultOwner === 'creator'
+    ? input.reporterMemberId
+    : (input.activeLeaderId ?? input.reporterMemberId)
 }
 
 function stageOf(def: CaseTypeDefinition, step: string): CaseStage {

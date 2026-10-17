@@ -7,6 +7,7 @@ import {
   type CaseState,
   changeFields,
   deviationReport,
+  followUpCreate,
   moveWithNote,
   saveSection,
 } from '@gront-lys/core/cases'
@@ -20,11 +21,13 @@ import { activeLeaderId } from '../people.ts'
 import { accessActor, withSchool } from '../tenancy.ts'
 import {
   type DemoCase,
+  type DemoFollowUp,
   demoAccounts,
   demoAuthorisations,
   demoCards,
   demoCases,
   demoClasses,
+  demoFollowUps,
   demoMembers,
   demoSchools,
   needsTwoFactor,
@@ -95,6 +98,12 @@ export async function seedDemo(
       for (const demo of demoCases) {
         const users = await caseUsers(client, demo)
         if (await writeCase(app.db, users, demo, input.now)) count('cases', 1)
+      }
+      for (const demo of demoFollowUps) {
+        const people = await followUpPeople(client, demo)
+        if (await writeFollowUp(app.db, people, demo, input.now)) {
+          count('cases', 1)
+        }
       }
     } finally {
       await app.pool.end()
@@ -516,6 +525,67 @@ async function writeCase(
     )
   }
   return true
+}
+
+type FollowUpPeople = {
+  readonly leaderUser: string
+  readonly ownerMemberId: string
+}
+
+// A demo follow up, made by the faglig leder for its owner, as "Nytt tiltak" makes it. Returns
+// false when it was there already.
+async function writeFollowUp(
+  db: Db,
+  { leaderUser, ownerMemberId }: FollowUpPeople,
+  demo: DemoFollowUp,
+  now: Date,
+): Promise<boolean> {
+  const id = demoCaseId(demo.key)
+  const created = await withSchool(
+    db,
+    { userId: leaderUser, slug: demo.school },
+    (tx, scope) => {
+      const actor = accessActor(scope)
+      return createCaseRecord(tx, {
+        id,
+        type: 'follow_up',
+        actor,
+        build: () =>
+          followUpCreate(
+            {
+              id,
+              title: demo.title,
+              reporterMemberId: scope.memberId,
+              ownerMemberId,
+              owner: { status: 'active' },
+              dueOn: addDays(osloDay(now), demo.dueDays),
+            },
+            { now, actor: timelineActor(actor) },
+          ),
+      })
+    },
+  )
+  return !unwrap(created, demo.key).replayed
+}
+
+async function followUpPeople(
+  client: pg.PoolClient,
+  demo: DemoFollowUp,
+): Promise<FollowUpPeople> {
+  const { rows } = await client.query<{ owner: string; leader: string }>(
+    `select
+         (select m.id from member m join school s on s.id = m.school_id
+           join "user" u on u.id = m.user_id
+           where s.slug = $1 and lower(u.email) = lower($2)) as owner,
+         (select m.user_id from member m join school s on s.id = m.school_id
+           where s.slug = $1 and m.role = 'faglig_leder' and m.status = 'active') as leader`,
+    [demo.school, demo.owner],
+  )
+  const row = rows[0]
+  if (!row?.owner || !row.leader) {
+    throw new Error(`demo follow up ${demo.key} has no owner or leader`)
+  }
+  return { leaderUser: row.leader, ownerMemberId: row.owner }
 }
 
 type CaseUsers = { readonly reporterUser: string; readonly leaderUser: string }

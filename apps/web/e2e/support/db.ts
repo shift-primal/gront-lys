@@ -27,6 +27,8 @@ export function totpKeyOf(userId: string): string | undefined {
 }
 
 const caseTables = [
+  // Links before their cases (spec 0019, the purge order).
+  'case_link',
   'case_event',
   'case_section',
   'case_person',

@@ -1,3 +1,4 @@
+import { caseTypeKeys, caseTypeOf } from '@gront-lys/core/cases'
 import type { InboxCase } from '@gront-lys/core/inbox'
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
 import { memberNames } from './people.ts'
@@ -14,8 +15,14 @@ const reporterOf = sql<
   string | null
 >`(select p.member_id from case_person p where p.case_id = ${caseFile.id} and p.role = 'reporter' order by p.created_at, p.id limit 1)`
 
-// AC-3 as SQL: open cases the member owns, plus new cases they did not report. The same rule as
-// `picksCase` in core, so the count and the list agree. RLS leaves out what they may not read.
+// The types whose new cases wait in a leader's inbox (`inboxLeadersSeeNew`, spec 0019, AC-8).
+const leadersSeeNew = caseTypeKeys.filter(
+  (key) => caseTypeOf(key).inboxLeadersSeeNew !== false,
+)
+
+// AC-3 as SQL: open cases the member owns, plus new cases they did not report, of a type whose
+// new cases wait for a leader. The same rule as `picksCase` in core, so the count and the list
+// agree. RLS leaves out what they may not read.
 function picked(input: InboxQuery): SQL | undefined {
   const owned = eq(caseFile.ownerMemberId, input.memberId)
   const open = inArray(caseFile.stage, ['new', 'in_progress'])
@@ -26,6 +33,7 @@ function picked(input: InboxQuery): SQL | undefined {
       owned,
       and(
         eq(caseFile.stage, 'new'),
+        inArray(caseFile.type, leadersSeeNew),
         sql`not exists (select 1 from case_person p where p.case_id = ${caseFile.id} and p.member_id = ${input.memberId} and p.role = 'reporter')`,
       ),
     ),

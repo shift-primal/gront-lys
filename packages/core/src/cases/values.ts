@@ -24,6 +24,9 @@ export const caseEventKinds = [
   'entry_shared',
   'entry_unshared',
   'category_changed',
+  // A link to another case, written on both cases (spec 0019, AC-9).
+  'link_added',
+  'link_removed',
 ] as const
 // Kinds whose body is free text, so a redaction clears the body too.
 export const redactableKinds = [
@@ -42,7 +45,12 @@ export const casePersonRoles = [
   'participant',
   'observer',
   'observed',
+  // Checks a follow up's work and closes it or sends it back (spec 0019, AC-6).
+  'controller',
 ] as const
+// How two cases are linked (spec 0003, spec 0019, AC-9): a follow up made from a deviation, or
+// two related cases (#27).
+export const caseLinkKinds = ['created_from', 'related'] as const
 export const sectionKinds = ['document', 'entries'] as const
 // Who sees a case beyond its leaders and people (spec 0004): nobody else, the deputy for its
 // area, or also every teacher and deputy.
@@ -60,6 +68,7 @@ export type CaseEventKind = z.infer<typeof caseEventKindSchema>
 export type RedactableKind = (typeof redactableKinds)[number]
 export type ActorKind = (typeof actorKinds)[number]
 export type CasePersonRole = z.infer<typeof casePersonRoleSchema>
+export type CaseLinkKind = (typeof caseLinkKinds)[number]
 export type SectionKind = (typeof sectionKinds)[number]
 export type Audience = z.infer<typeof caseAudienceSchema>
 
@@ -138,6 +147,11 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.enum(['entry_shared', 'entry_unshared']),
     body: z.strictObject({ entryEventId: id }),
+  }),
+  // The other case and the link's kind; no reason, not redactable.
+  z.object({
+    kind: z.enum(['link_added', 'link_removed']),
+    body: z.strictObject({ caseId: id, kind: z.enum(caseLinkKinds) }),
   }),
 ])
 
