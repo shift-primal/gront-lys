@@ -1,0 +1,159 @@
+import {
+  type CaseListFilters,
+  type CaseTypeKey,
+  caseListNone,
+  caseListStages,
+  type ListedCase,
+  type Severity,
+  severities,
+} from '@gront-lys/core/cases'
+import { and, desc, eq, inArray, isNull, lt, or, type SQL } from 'drizzle-orm'
+import { memberNames } from './people.ts'
+import { caseFile, casePerson, licenceClass } from './schema/index.ts'
+import type { Tx } from './tenancy.ts'
+
+export type CaseListQuery = {
+  readonly type: CaseTypeKey
+  readonly filters: CaseListFilters
+  // The last row's number on the page before; none for the first page.
+  readonly after: number | undefined
+  readonly limit: number
+}
+
+// "none" (`_none`) is null in the column; anything else is the value itself.
+function oneOrNone(
+  column: typeof caseFile.classCode | typeof caseFile.category,
+  value: string,
+) {
+  return value === caseListNone ? isNull(column) : eq(column, value)
+}
+
+// AC-14 as SQL: every filter runs in the query, never after it, so a page is always full.
+function filtered(query: CaseListQuery): SQL | undefined {
+  const { filters } = query
+  const stages = caseListStages(filters.status)
+  const levels = filters.severity.filter((s): s is Severity =>
+    (severities as readonly string[]).includes(s),
+  )
+  const severity =
+    filters.severity.length === 0
+      ? undefined
+      : or(
+          levels.length > 0 ? inArray(caseFile.severity, levels) : undefined,
+          filters.severity.includes(caseListNone)
+            ? isNull(caseFile.severity)
+            : undefined,
+        )
+  return and(
+    eq(caseFile.type, query.type),
+    stages ? inArray(caseFile.stage, [...stages]) : undefined,
+    severity,
+    filters.classCode === undefined
+      ? undefined
+      : oneOrNone(caseFile.classCode, filters.classCode),
+    filters.category === undefined
+      ? undefined
+      : oneOrNone(caseFile.category, filters.category),
+    query.after === undefined ? undefined : lt(caseFile.number, query.after),
+  )
+}
+
+// The case list (spec 0018, AC-13): newest first by number, a keyset page on
+// `case_file_number_unique`, spine columns only. RLS leaves out every case the member may not see,
+// so nothing here counts or names one. One more query reads the page's people, so each row
+// has its full `CaseTarget` for "Meldt av", and one the names it may show.
+export async function listCases(
+  tx: Tx,
+  query: CaseListQuery,
+): Promise<{
+  readonly cases: ListedCase[]
+  readonly next: number | undefined
+}> {
+  const rows = await tx
+    .select({
+      id: caseFile.id,
+      type: caseFile.type,
+      number: caseFile.number,
+      title: caseFile.title,
+      stage: caseFile.stage,
+      step: caseFile.step,
+      severity: caseFile.severity,
+      audience: caseFile.audience,
+      category: caseFile.category,
+      ownerMemberId: caseFile.ownerMemberId,
+      createdAt: caseFile.createdAt,
+      classLabel: licenceClass.label,
+      area: licenceClass.deputyArea,
+    })
+    .from(caseFile)
+    .leftJoin(licenceClass, eq(licenceClass.code, caseFile.classCode))
+    .where(filtered(query))
+    .orderBy(desc(caseFile.number))
+    .limit(query.limit + 1)
+  const page = rows.slice(0, query.limit)
+  const people =
+    page.length === 0
+      ? []
+      : await tx
+          .select({
+            caseId: casePerson.caseId,
+            memberId: casePerson.memberId,
+            role: casePerson.role,
+          })
+          .from(casePerson)
+          .where(
+            inArray(
+              casePerson.caseId,
+              page.map((r) => r.id),
+            ),
+          )
+          .orderBy(casePerson.createdAt, casePerson.id)
+  const peopleOf = (caseId: string) =>
+    people
+      .filter((p) => p.caseId === caseId)
+      .map(({ memberId, role }) => ({ memberId, role }))
+  const reporterOf = (caseId: string) =>
+    people.find((p) => p.caseId === caseId && p.role === 'reporter')?.memberId
+  const names = await memberNames(tx, [
+    ...page.map((r) => r.ownerMemberId),
+    ...page.flatMap((r) => reporterOf(r.id) ?? []),
+  ])
+  const last = page.at(-1)
+  return {
+    cases: page.map((r) => {
+      const reporter = reporterOf(r.id)
+      return {
+        type: r.type,
+        number: r.number,
+        title: r.title,
+        stage: r.stage,
+        step: r.step,
+        severity: r.severity ?? undefined,
+        classLabel: r.classLabel ?? undefined,
+        area: r.area ?? undefined,
+        audience: r.audience,
+        category: r.category ?? undefined,
+        ownerMemberId: r.ownerMemberId,
+        ownerName: names.get(r.ownerMemberId),
+        createdAt: r.createdAt,
+        people: peopleOf(r.id),
+        reporterName: reporter ? names.get(reporter) : undefined,
+      }
+    }),
+    next: rows.length > query.limit && last ? last.number : undefined,
+  }
+}
+
+// Whether the member sees any case of the type at all, for the empty state: "none reported yet"
+// or "none match the filter" (AC-14). Under RLS, so it says nothing about cases they cannot see.
+export async function anyCases(
+  tx: Tx,
+  input: { readonly type: CaseTypeKey },
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: caseFile.id })
+    .from(caseFile)
+    .where(eq(caseFile.type, input.type))
+    .limit(1)
+  return row !== undefined
+}

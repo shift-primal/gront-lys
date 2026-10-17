@@ -63,9 +63,11 @@ describe('navItems', () => {
   // Spec 0007, AC-8: Innboks and Meld avvik for every role, until Oversikt arrives with #29.
   // Spec 0010, AC-2: Personer, beside Innboks, for the faglig leder only.
   // Spec 0011, AC-1: Skolen after it, for the faglig leder only.
-  it('shows Innboks and Meld avvik to every role, Personer, Skolen and Lærere to the faglig leder, and Mitt lærerkort to teachers and deputies', () => {
+  // Spec 0018, AC-13: Avvik, after Innboks, for every role.
+  it('shows Innboks, Avvik and Meld avvik to every role, Personer, Skolen and Lærere to the faglig leder, and Mitt lærerkort to teachers and deputies', () => {
     expect(navFor('faglig_leder').map((item) => item.label())).toEqual([
       'Innboks',
+      'Avvik',
       'Personer',
       'Skolen',
       'Lærere',
@@ -74,19 +76,23 @@ describe('navItems', () => {
     for (const role of ['deputy_lead', 'teacher'] as const) {
       expect(navFor(role).map((item) => item.label())).toEqual([
         'Innboks',
+        'Avvik',
         'Mitt lærerkort',
         'Meld avvik',
       ])
     }
     expect(navFor('office').map((item) => item.label())).toEqual([
       'Innboks',
+      'Avvik',
       'Meld avvik',
     ])
   })
 
   // Spec 0007, AC-7: only Innboks carries the count, and its words count right.
   it('shows the inbox count on Innboks only', () => {
-    const [inbox, people, report] = navItems
+    const [inbox, people, report] = navItems.filter(
+      (item) => item.to !== '/s/$schoolSlug/avvik',
+    )
     if (!inbox || !people || !report) throw new Error('no nav items')
     expect(navCount(people, { inboxCount: 3 })).toBe(0)
     expect(navCount(inbox, { inboxCount: 3 })).toBe(3)

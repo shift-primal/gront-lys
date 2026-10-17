@@ -1,6 +1,7 @@
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import {
+  Flag,
   GraduationCap,
   IdCard,
   Inbox,
@@ -28,6 +29,7 @@ const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 //   Kontor:              Innboks, Meld avvik, Rutiner
 //
 // School pages live under /s/<slug>/ (spec 0006), so each item is a route path with `$schoolSlug`.
+// Avvik (spec 0018, AC-13) is the deviation list of "Avvik og oppfølging", for every role.
 // Oversikt waits for #29; until then the school opens on Innboks (spec 0007, AC-8).
 export const navItems = [
   {
@@ -37,6 +39,14 @@ export const navItems = [
     roles: everyone,
     // Shows the inbox count beside it (spec 0007, AC-7).
     counts: 'inbox',
+  },
+  {
+    // Every deviation the member may see, with filters (spec 0018, AC-13).
+    to: '/s/$schoolSlug/avvik',
+    label: () => m.nav_deviations(),
+    icon: Flag,
+    roles: everyone,
+    counts: undefined,
   },
   {
     // The faglig leder's people page (spec 0010, AC-2).

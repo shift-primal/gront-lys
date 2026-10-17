@@ -29,6 +29,7 @@ import { Route as AdminSkolerNyRouteImport } from './routes/admin/skoler/ny'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiEmailEventsRouteImport } from './routes/api/email/events'
 import { Route as SSchoolSlugIndexRouteImport } from './routes/s/$schoolSlug/index'
+import { Route as SSchoolSlugAvvikRouteImport } from './routes/s/$schoolSlug/avvik'
 import { Route as SSchoolSlugInnboksRouteImport } from './routes/s/$schoolSlug/innboks'
 import { Route as SSchoolSlugMeldAvvikRouteImport } from './routes/s/$schoolSlug/meld-avvik'
 import { Route as SSchoolSlugMittLaererkortRouteImport } from './routes/s/$schoolSlug/mitt-laererkort'
@@ -139,6 +140,11 @@ const SSchoolSlugIndexRoute = SSchoolSlugIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SSchoolSlugRouteRoute,
 } as any)
+const SSchoolSlugAvvikRoute = SSchoolSlugAvvikRouteImport.update({
+  id: '/avvik',
+  path: '/avvik',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
 const SSchoolSlugInnboksRoute = SSchoolSlugInnboksRouteImport.update({
   id: '/innboks',
   path: '/innboks',
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/email/events': typeof ApiEmailEventsRoute
+  '/s/$schoolSlug/avvik': typeof SSchoolSlugAvvikRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/mitt-laererkort': typeof SSchoolSlugMittLaererkortRoute
@@ -237,6 +244,7 @@ export interface FileRoutesByTo {
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/email/events': typeof ApiEmailEventsRoute
+  '/s/$schoolSlug/avvik': typeof SSchoolSlugAvvikRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/mitt-laererkort': typeof SSchoolSlugMittLaererkortRoute
@@ -269,6 +277,7 @@ export interface FileRoutesById {
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/email/events': typeof ApiEmailEventsRoute
+  '/s/$schoolSlug/avvik': typeof SSchoolSlugAvvikRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/mitt-laererkort': typeof SSchoolSlugMittLaererkortRoute
@@ -302,6 +311,7 @@ export interface FileRouteTypes {
     | '/admin/skoler/ny'
     | '/api/auth/$'
     | '/api/email/events'
+    | '/s/$schoolSlug/avvik'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/mitt-laererkort'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/admin/skoler/ny'
     | '/api/auth/$'
     | '/api/email/events'
+    | '/s/$schoolSlug/avvik'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/mitt-laererkort'
@@ -362,6 +373,7 @@ export interface FileRouteTypes {
     | '/admin/skoler/ny'
     | '/api/auth/$'
     | '/api/email/events'
+    | '/s/$schoolSlug/avvik'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/mitt-laererkort'
@@ -535,6 +547,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSchoolSlugIndexRouteImport
       parentRoute: typeof SSchoolSlugRouteRoute
     }
+    '/s/$schoolSlug/avvik': {
+      id: '/s/$schoolSlug/avvik'
+      path: '/avvik'
+      fullPath: '/s/$schoolSlug/avvik'
+      preLoaderRoute: typeof SSchoolSlugAvvikRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
     '/s/$schoolSlug/innboks': {
       id: '/s/$schoolSlug/innboks'
       path: '/innboks'
@@ -618,6 +637,7 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 )
 
 interface SSchoolSlugRouteRouteChildren {
+  SSchoolSlugAvvikRoute: typeof SSchoolSlugAvvikRoute
   SSchoolSlugInnboksRoute: typeof SSchoolSlugInnboksRoute
   SSchoolSlugMeldAvvikRoute: typeof SSchoolSlugMeldAvvikRoute
   SSchoolSlugMittLaererkortRoute: typeof SSchoolSlugMittLaererkortRoute
@@ -631,6 +651,7 @@ interface SSchoolSlugRouteRouteChildren {
 }
 
 const SSchoolSlugRouteRouteChildren: SSchoolSlugRouteRouteChildren = {
+  SSchoolSlugAvvikRoute: SSchoolSlugAvvikRoute,
   SSchoolSlugInnboksRoute: SSchoolSlugInnboksRoute,
   SSchoolSlugMeldAvvikRoute: SSchoolSlugMeldAvvikRoute,
   SSchoolSlugMittLaererkortRoute: SSchoolSlugMittLaererkortRoute,

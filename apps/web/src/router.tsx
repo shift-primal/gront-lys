@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/tanstackstart-react'
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { readClientConfig } from '#/features/shell/client-config'
 import { PageError } from '#/features/shell/page-error'
+import { stringifySearch } from '#/features/shell/search-params'
 import { routeTree } from './routeTree.gen'
 
 export function getRouter() {
@@ -13,6 +14,8 @@ export function getRouter() {
     defaultPreloadStaleTime: 0,
     // Without it a failed load shows TanStack's English error box.
     defaultErrorComponent: PageError,
+    // Lists go in the URL as repeated params (spec 0018, AC-14).
+    stringifySearch,
   })
 
   // The server renders the DSN, environment and release into the page (spec 0012, AC-9).

@@ -45,6 +45,7 @@ export {
   readHeldAreas,
   removeAuthorisation,
 } from './authorisations.ts'
+export { anyCases, type CaseListQuery, listCases } from './case-list.ts'
 export {
   type AccessFacts,
   areaOf,

@@ -1,6 +1,7 @@
 // Every route the accessibility run visits (spec 0005, AC-13). A new page adds its route here in the same change.
 // A `signedIn` route is visited as the worker's faglig leder; `$schoolSlug` becomes their school (spec 0006, AC-16).
 // A route with `$reference` opens the worker's case file instead, in that case's school (spec 0007, AC-15).
+// A `withCase` route opens in that case's school too, so its list has a row (spec 0018, AC-13).
 // An `admin` route is visited as the worker's system admin; `$schoolId` becomes the leader's first school (spec 0008).
 export const routes = [
   { path: '/logg-inn' },
@@ -14,6 +15,7 @@ export const routes = [
   { path: '/konto', signedIn: true },
   { path: '/konto/to-trinn', signedIn: true },
   { path: '/s/$schoolSlug/innboks', signedIn: true },
+  { path: '/s/$schoolSlug/avvik', signedIn: true, withCase: true },
   { path: '/s/$schoolSlug/meld-avvik', signedIn: true },
   { path: '/s/$schoolSlug/personer', signedIn: true },
   { path: '/s/$schoolSlug/skole', signedIn: true },
@@ -38,6 +40,10 @@ export async function routeUrl(
     readonly reference: string
   }>,
 ): Promise<string> {
+  if ('withCase' in route) {
+    const { slug } = await caseFile()
+    return route.path.replace('$schoolSlug', slug)
+  }
   if (route.path.includes('$reference')) {
     const { slug, reference } = await caseFile()
     return route.path
