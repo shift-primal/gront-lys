@@ -47,6 +47,8 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     step: 'reported',
     ownerMemberId: ola,
     events: [],
+    entrySections: [],
+    people: [],
     seenEventId: undefined,
     olderBeforeEventId: undefined,
     offered: { case: [], steps: [], description: false },
@@ -181,15 +183,44 @@ describe('eventWords (AC-9, the timeline table)', () => {
     for (const kind of [
       'title_changed',
       'class_changed',
-      'entry_added',
-      'person_added',
-      'person_removed',
       'audience_changed',
-      'entry_shared',
-      'entry_unshared',
     ] as const) {
       expect(words({ kind }), kind).toBe('Endret saken')
     }
+    // An entry of a section with no words of its own.
+    expect(words({ kind: 'entry_added', sectionKey: 'nowhere' })).toBe(
+      'Endret saken',
+    )
+  })
+
+  it('words entries, shares, saved sections and people by section and role (spec 0018)', () => {
+    expect(words({ kind: 'entry_added', sectionKey: 'facts' })).toBe(
+      'La til et faktum',
+    )
+    expect(words({ kind: 'entry_added', sectionKey: 'statements' })).toBe(
+      'La til en uttalelse',
+    )
+    expect(words({ kind: 'entry_shared', sectionKey: 'facts' })).toBe(
+      'Delte en linje med berørt lærer',
+    )
+    expect(words({ kind: 'entry_unshared', sectionKey: 'statements' })).toBe(
+      'Sluttet å dele en linje med berørt lærer',
+    )
+    expect(words({ kind: 'section_saved', sectionKey: 'description' })).toBe(
+      'Oppdaterte beskrivelsen',
+    )
+    expect(words({ kind: 'section_saved', sectionKey: 'conclusion' })).toBe(
+      'Oppdaterte konklusjonen',
+    )
+    expect(
+      words({ kind: 'person_added', memberId: kari, role: 'affected' }),
+    ).toBe('La til Kari Lærer som berørt lærer')
+    expect(
+      words({ kind: 'person_removed', memberId: kari, role: 'affected' }),
+    ).toBe('Fjernet Kari Lærer som berørt lærer')
+    expect(
+      words({ kind: 'person_added', memberId: gone, role: 'reporter' }),
+    ).toBe('Meldt av Tidligere medlem')
   })
 
   it('reads a redacted line as "Innhold fjernet", whatever its kind (AC-9)', () => {

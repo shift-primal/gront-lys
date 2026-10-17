@@ -1,0 +1,314 @@
+import {
+  deviationPartyRoles,
+  factEntryForm,
+  statementEntryForm,
+} from '@gront-lys/core/cases'
+import { m } from '@gront-lys/i18n/messages'
+import { Badge } from '@gront-lys/ui/badge'
+import { Button } from '@gront-lys/ui/button'
+import { Card } from '@gront-lys/ui/card'
+import { Checkbox } from '@gront-lys/ui/checkbox'
+import { Field } from '@gront-lys/ui/field'
+import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { Textarea } from '@gront-lys/ui/input'
+import { Select } from '@gront-lys/ui/select'
+import { Timeline } from '@gront-lys/ui/timeline'
+import { toast } from '@gront-lys/ui/toast'
+import { useForm } from '@tanstack/react-form'
+import { useRouter } from '@tanstack/react-router'
+import { useId, useRef, useState } from 'react'
+import { z } from 'zod'
+import type { CasePageData, EntriesData, EntryData } from './actions'
+import { actorName, caseErrorText } from './case-words'
+import { fieldMessage } from './form-errors'
+import { partyRoleLabels, sectionLabel, whenText } from './labels'
+import { addDeviationEntry, shareCaseEntry } from './server'
+
+// The words that differ between "Fakta" and "Uttalelser".
+const entryWords: Readonly<
+  Record<string, { readonly add: () => string; readonly field: () => string }>
+> = {
+  facts: {
+    add: () => m.case_entry_add_facts(),
+    field: () => m.case_field_entry_facts(),
+  },
+  statements: {
+    add: () => m.case_entry_add_statements(),
+    field: () => m.case_field_entry_statements(),
+  },
+}
+
+type EntryValues = { text: string; givenBy: unknown; share: boolean }
+
+const statementValidator: z.ZodType<unknown, EntryValues> =
+  statementEntryForm.omit({ id: true })
+// A fact has no `givenBy`; the field stays empty and is never sent.
+const factValidator: z.ZodType<unknown, EntryValues> = factEntryForm
+  .omit({ id: true })
+  .extend({ givenBy: z.unknown() })
+
+// The first words of an entry, for "Du retter: …".
+function excerpt(text: string | undefined): string {
+  const words = (text ?? '').trim()
+  return words.length > 60 ? `${words.slice(0, 60)}…` : words
+}
+
+// "Fakta" and "Uttalelser" (spec 0018, AC-7; spec 0003): entries are never edited, a mistake is
+// corrected by a new entry pointing back. A leader shares single entries with the affected
+// teacher, who sees only those (spec 0004, AC-12).
+export function EntriesSection({
+  page,
+  schoolSlug,
+  section,
+}: {
+  readonly page: CasePageData
+  readonly schoolSlug: string
+  readonly section: EntriesData
+}) {
+  const router = useRouter()
+  const titleId = useId()
+  const title = sectionLabel(page.type, section.key)
+  const [failure, setFailure] = useState<string | undefined>()
+  const [correcting, setCorrecting] = useState<EntryData | undefined>()
+  const [busyShare, setBusyShare] = useState<string | undefined>()
+  // A new id for each entry, so a double submit adds one.
+  const entryId = useRef<string | undefined>(undefined)
+  const statements = section.key === 'statements'
+  const words = entryWords[section.key]
+
+  const form = useForm({
+    defaultValues: { text: '', givenBy: '', share: false } as EntryValues,
+    validators: { onSubmit: statements ? statementValidator : factValidator },
+    onSubmit: async ({ value }) => {
+      setFailure(undefined)
+      entryId.current ??= crypto.randomUUID()
+      const text = value.text.trim()
+      try {
+        const answer = await addDeviationEntry({
+          data: {
+            slug: schoolSlug,
+            caseId: page.caseId,
+            seenEventId: page.seenEventId,
+            id: entryId.current,
+            key: section.key,
+            content: statements ? { text, givenBy: value.givenBy } : { text },
+            share: section.canShare && value.share ? true : undefined,
+            correctsEventId: correcting?.id,
+          },
+        })
+        if (!answer.ok) {
+          setFailure(caseErrorText(answer.error))
+          return
+        }
+        entryId.current = undefined
+        setCorrecting(undefined)
+        form.reset()
+        await router.invalidate()
+      } catch {
+        setFailure(m.case_entry_failed())
+      }
+    },
+  })
+
+  async function share(entry: EntryData, shared: boolean) {
+    setFailure(undefined)
+    setBusyShare(entry.id)
+    try {
+      const answer = await shareCaseEntry({
+        data: {
+          slug: schoolSlug,
+          caseId: page.caseId,
+          seenEventId: page.seenEventId,
+          key: section.key,
+          entryEventId: entry.id,
+          shared,
+        },
+      })
+      if (!answer.ok) {
+        setFailure(caseErrorText(answer.error))
+        return
+      }
+      toast({
+        title: shared
+          ? m.case_entry_shared_done()
+          : m.case_entry_unshared_done(),
+      })
+      await router.invalidate()
+    } catch {
+      setFailure(m.case_error_failed())
+    } finally {
+      setBusyShare(undefined)
+    }
+  }
+
+  const empty = section.readsAll
+    ? m.case_entries_empty()
+    : m.case_entries_shared_empty()
+
+  return (
+    <Card
+      role="region"
+      aria-labelledby={titleId}
+      className="flex flex-col gap-4"
+    >
+      <h2 id={titleId} className="text-xl">
+        {title}
+      </h2>
+      {section.readsAll ? null : (
+        <p className="text-text-muted">{m.case_entries_shared_lead()}</p>
+      )}
+      {section.entries.length === 0 ? (
+        <p>{empty}</p>
+      ) : (
+        <Timeline
+          items={section.entries.map((entry) => ({
+            id: entry.id,
+            meta: m.case_event_meta({
+              when: whenText(entry.at, page.now),
+              who: actorName(entry.actor, page.names),
+            }),
+            text: (
+              <div className="flex flex-col gap-2">
+                {entry.correctsEventId ? (
+                  <p className="text-sm text-text-muted">
+                    {m.case_entry_corrects()}
+                  </p>
+                ) : null}
+                <p className="whitespace-pre-wrap break-words">
+                  {entry.redacted ? m.case_event_redacted() : entry.text}
+                </p>
+                {entry.givenBy && !entry.redacted ? (
+                  <p className="text-sm text-text-muted">
+                    {m.case_entry_given_by({
+                      who: partyRoleLabels[entry.givenBy](),
+                    })}
+                  </p>
+                ) : null}
+                {entry.shared ? (
+                  <div>
+                    <Badge tone="info">{m.case_entry_shared()}</Badge>
+                  </div>
+                ) : null}
+                {!entry.redacted && (section.canShare || section.canAdd) ? (
+                  <div className="flex flex-wrap gap-2">
+                    {section.canShare ? (
+                      <Button
+                        variant="secondary"
+                        disabled={busyShare === entry.id}
+                        onClick={() => void share(entry, !entry.shared)}
+                      >
+                        {entry.shared
+                          ? m.case_entry_unshare()
+                          : m.case_entry_share()}
+                      </Button>
+                    ) : null}
+                    {section.canAdd ? (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setCorrecting(entry)
+                          entryId.current = undefined
+                        }}
+                      >
+                        {m.case_entry_correct()}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ),
+          }))}
+        />
+      )}
+      {section.canAdd ? (
+        <form
+          aria-label={words?.add() ?? title}
+          className="flex flex-col gap-4 border-t border-border pt-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void form.handleSubmit()
+          }}
+        >
+          <h3 className="font-semibold">{words?.add() ?? title}</h3>
+          {correcting ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="min-w-0 text-sm">
+                {m.case_entry_correcting({ text: excerpt(correcting.text) })}
+              </p>
+              <Button variant="ghost" onClick={() => setCorrecting(undefined)}>
+                {m.case_entry_correcting_cancel()}
+              </Button>
+            </div>
+          ) : null}
+          <form.Field name="text">
+            {(field) => (
+              <Field
+                label={words?.field() ?? title}
+                hint={m.case_hint_health()}
+                error={fieldMessage(field.state.meta.errors)}
+                required
+              >
+                <Textarea
+                  name={field.name}
+                  rows={4}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
+              </Field>
+            )}
+          </form.Field>
+          {statements ? (
+            <form.Field name="givenBy">
+              {(field) => (
+                <Field
+                  label={m.case_field_given_by()}
+                  error={fieldMessage(field.state.meta.errors)}
+                  required
+                >
+                  <Select
+                    name={field.name}
+                    value={String(field.state.value ?? '')}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                  >
+                    <option value="">{m.case_choose()}</option>
+                    {deviationPartyRoles.map((role) => (
+                      <option key={role} value={role}>
+                        {partyRoleLabels[role]()}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+            </form.Field>
+          ) : null}
+          {section.canShare ? (
+            <form.Field name="share">
+              {(field) => (
+                <Field label={m.case_field_share()} layout="inline">
+                  <Checkbox
+                    name={field.name}
+                    checked={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.checked)}
+                  />
+                </Field>
+              )}
+            </form.Field>
+          ) : null}
+          <form.Subscribe selector={(s) => s.isSubmitting}>
+            {(busy) => (
+              <div>
+                <Button type="submit" disabled={busy}>
+                  {busy ? m.case_entry_busy() : m.case_entry_save()}
+                </Button>
+              </div>
+            )}
+          </form.Subscribe>
+        </form>
+      ) : null}
+      <InlineStatus tone="danger">{failure}</InlineStatus>
+    </Card>
+  )
+}

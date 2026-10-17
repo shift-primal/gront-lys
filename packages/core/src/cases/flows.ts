@@ -7,9 +7,11 @@ import {
 } from '../tenancy/values.ts'
 import {
   addNote,
+  addPerson,
   type CaseChange,
   type CaseContext,
   type CaseError,
+  type CasePerson,
   type CaseState,
   cancel,
   changeStep,
@@ -130,8 +132,36 @@ export function deviationReport(
   })
 }
 
-// One save of a deviation's document section (spec 0018, AC-4): the section's schema and
-// writers as for any section, plus the description's own rules.
+// The member ids "Parter" names (spec 0018, AC-8), from content that may not have passed its
+// schema yet, so the edge can read their status before core checks it.
+export function partyMemberIds(content: unknown): readonly string[] {
+  if (typeof content !== 'object' || content === null) return []
+  const parties = (content as { parties?: unknown }).parties
+  if (!Array.isArray(parties)) return []
+  return parties.flatMap((party: unknown) => {
+    const id =
+      typeof party === 'object' && party !== null
+        ? (party as { memberId?: unknown }).memberId
+        : undefined
+    return typeof id === 'string' ? [id] : []
+  })
+}
+
+// Every party member must be a member of the school, active or deactivated (an anonymised member
+// is deactivated). Another school's member is read as none, so it answers the same.
+function partiesProblem(
+  content: Record<string, unknown>,
+  members: Readonly<Record<string, { readonly status: MemberStatus }>>,
+): 'member_not_found' | undefined {
+  const known = (id: string) => {
+    const status = Object.hasOwn(members, id) ? members[id]?.status : undefined
+    return status === 'active' || status === 'deactivated'
+  }
+  return partyMemberIds(content).every(known) ? undefined : 'member_not_found'
+}
+
+// One save of a deviation's document section (spec 0018, AC-4, AC-8): the section's schema and
+// writers as for any section, plus the description's and the parties' own rules.
 export function saveDeviationDocument(
   state: CaseState,
   input: {
@@ -140,13 +170,22 @@ export function saveDeviationDocument(
     readonly expectedVersion?: number
     // The suggested member's status and role, read by the edge.
     readonly suggested?: SuggestedMember
+    // The status of each member "Parter" names, read by the edge; a missing id is none.
+    readonly partyMembers?: Readonly<
+      Record<string, { readonly status: MemberStatus }>
+    >
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
   const saved = saveSection(state, input, ctx)
-  if (!saved.ok || input.key !== 'description') return saved
+  if (!saved.ok) return saved
   const section = saved.value.section
   if (!section) throw new Error('saveSection made no section')
+  if (input.key === 'parties') {
+    const problem = partiesProblem(section.content, input.partyMembers ?? {})
+    return problem ? err(problem) : saved
+  }
+  if (input.key !== 'description') return saved
   const before = state.sections.find((s) => s.key === 'description')?.content
   const savedSuggestion = before?.suggestedAffectedMemberId
   const problem = descriptionProblem(
@@ -159,6 +198,43 @@ export function saveDeviationDocument(
     ctx,
   )
   return problem ? err(problem) : saved
+}
+
+// AC-5: the leader or owner adds an active teaching member as `affected` (the role and status
+// are checked again at that moment, read by the edge). The reporter may be added too.
+export function addAffectedPerson(
+  state: CaseState,
+  input: {
+    readonly memberId: string
+    // The member's status and role, read by the edge; absent when it found no such member.
+    readonly member?: SuggestedMember
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  if (!isTeachingMember(input.member)) return err('member_not_found')
+  return addPerson(
+    state,
+    { memberId: input.memberId, role: 'affected', member: input.member },
+    ctx,
+  )
+}
+
+// AC-5: whom "Foreslått berørt lærer" offers to add, if anyone: the description's suggestion,
+// while that member is still active and not already on the case as `affected`. Whether the
+// viewer may read the description and add people is `caseView`'s and `can`'s call.
+export function affectedSuggestion(input: {
+  readonly description: Record<string, unknown> | undefined
+  readonly people: readonly CasePerson[]
+  // The suggested member's status, read by the edge.
+  readonly suggested?: { readonly status: MemberStatus }
+}): string | undefined {
+  const id = input.description?.suggestedAffectedMemberId
+  if (typeof id !== 'string') return undefined
+  if (input.suggested?.status !== 'active') return undefined
+  const added = input.people.some(
+    (p) => p.memberId === id && p.role === 'affected',
+  )
+  return added ? undefined : id
 }
 
 function withoutUndefined(

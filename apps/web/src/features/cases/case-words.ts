@@ -3,7 +3,14 @@ import type { CaseBadge } from '@gront-lys/core/inbox'
 import { m } from '@gront-lys/i18n/messages'
 import { badgeWord } from '#/features/inbox/words'
 import type { CasePageData, TimelineLine } from './actions'
-import { categoryLabel, dayText, severityLabel, stepLabel } from './labels'
+import {
+  categoryLabel,
+  dayText,
+  entryAddedLabels,
+  sectionSavedLabels,
+  severityLabel,
+  stepLabel,
+} from './labels'
 
 // The words of the case page (spec 0007, AC-9, AC-10): who did what on the timeline, the status
 // badge, "Neste steg", and the label of each move.
@@ -40,7 +47,34 @@ export function eventWords(
     case 'created':
       return m.case_event_created()
     case 'section_saved':
-      return m.case_event_section_saved()
+      return (
+        sectionSavedLabels[`${type}.${line.sectionKey}`]?.() ??
+        m.case_event_section_saved()
+      )
+    case 'entry_added':
+      return (
+        entryAddedLabels[`${type}.${line.sectionKey}`]?.() ??
+        m.case_event_other()
+      )
+    case 'entry_shared':
+      return m.case_event_entry_shared()
+    case 'entry_unshared':
+      return m.case_event_entry_unshared()
+    case 'person_added': {
+      const name = memberName(names, line.memberId)
+      if (line.role === 'affected') {
+        return m.case_event_person_added_affected({ name })
+      }
+      return line.role === 'reporter'
+        ? m.case_event_person_added_reporter({ name })
+        : m.case_event_person_added({ name })
+    }
+    case 'person_removed': {
+      const name = memberName(names, line.memberId)
+      return line.role === 'affected'
+        ? m.case_event_person_removed_affected({ name })
+        : m.case_event_person_removed({ name })
+    }
     case 'step_changed':
       return m.case_event_step_changed({ step: stepLabel(type, line.to ?? '') })
     case 'closed':
@@ -138,6 +172,15 @@ export function caseErrorText(error: string): string {
       return m.case_error_date_in_future()
     case 'member_not_found':
       return m.case_error_member_not_found()
+    case 'not_shareable':
+    case 'invalid_share':
+      return m.case_error_not_shareable()
+    case 'person_not_found':
+      return m.case_error_person_not_found()
+    case 'invalid_correction':
+      return m.case_error_invalid_correction()
+    case 'invalid_content':
+      return m.case_error_invalid_content()
     default:
       return m.case_error_failed()
   }
