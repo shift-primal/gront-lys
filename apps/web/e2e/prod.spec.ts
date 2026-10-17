@@ -25,6 +25,18 @@ test('the production build sends a signed out visit to the sign in page', async 
   expect(await res.text()).toContain('Logg inn')
 })
 
+// A path with a broken percent escape (scanners send these) threw a URIError in h3 before any route
+// ran: Nitro logged it as an uncaught exception, Sentry as fatal, and the request never got an answer.
+// h3 2.0.1 (Nitro 3.0.260903-beta) answers 400 instead.
+test('the production build answers 400 on a malformed path', async ({
+  request,
+}) => {
+  for (const path of ['/%E0%A4%A', '/%', '/api/health%ZZ']) {
+    const res = await request.get(path, { timeout: 5_000 })
+    expect(res.status(), path).toBe(400)
+  }
+})
+
 // A CommonJS dep inlined by Vite keeps require('react') as a runtime require, which loads a second React
 // (or none in the Docker image) and every page answers 500. Fixed by making apps/web depend on @base-ui/react.
 test('the server bundle never requires React at runtime', () => {
