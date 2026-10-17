@@ -4,7 +4,7 @@ Deviations, reports from the office, and student feedback. Back to [the scope in
 
 ## Slice 4: Cases
 
-### 19. General deviations · in-progress
+### 19. General deviations · done
 The general deviation case type thickened from the Slice 1 thread (F-050, F-051, F-052): a list with filters, facts (each optionally shared with the affected teacher), assessments, statements, parties, and a conclusion that can create follow ups. Health data warnings on free text.
 **Done when:** any role allowed can report a deviation; the faglig leder can take it from reported to closed on one timeline; a shared fact is visible to the affected teacher and unshared ones are not; the list filters by status, severity, and class.
 **Carried in from #8** ([spec 0007](../specs/0007-core-loop-inbox/index.md#follow-up)): the Slice 1 report form is thin on purpose, so type, vehicle, how found, and the affected teacher land here, on top of #8's screens. Cases in handling owned by someone else never reach a leader's inbox, so this list is where the leader finds them.
@@ -15,7 +15,7 @@ The general deviation case type thickened from the Slice 1 thread (F-050, F-051,
   - [x] Affected teacher, sharing and the four new sections (AC-5, AC-7 to AC-10, AC-15)
   - [x] Conclusion before closing (AC-11)
   - [x] Deviation list with filters (AC-13, AC-14, AC-16)
-- [ ] Verify it: `/check verify general deviations`
+- [x] Verify it: `/check verify general deviations`
 - [x] Test it: `/test general deviations`
 
 ### 20. TEA deviations · in-progress

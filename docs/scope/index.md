@@ -40,7 +40,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 16 | [Teacher list and teacher card](people.md) | Slice 3 | done |
 | 17 | [Class authorisations and deputy areas](people.md) | Slice 3 | done |
 | 18 | [Compliance readiness board](people.md) | Slice 3 | planned |
-| 19 | [General deviations](quality.md) | Slice 4 | in-progress |
+| 19 | [General deviations](quality.md) | Slice 4 | done |
 | 20 | [TEA deviations](quality.md) | Slice 4 | in-progress |
 | 21 | [Follow ups](planning.md) | Slice 4 | in-progress |
 | 22 | [Meetings](planning.md) | Slice 4 | in-progress |
@@ -82,7 +82,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup, handover. 3 done, 5 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 7 planned.
-- [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 5 planned.
+- [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 1 done, 4 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
 - [Launch](launch.md): landing and legal pages, monitoring, report a problem. 3 planned.
 

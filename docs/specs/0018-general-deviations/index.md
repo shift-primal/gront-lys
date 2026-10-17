@@ -1,7 +1,7 @@
 # 0018. General deviations: a shared category on every case, the full report form, four new sections, a conclusion before closing, and the deviation list
 
 **Date**: 2026-10-16
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
