@@ -170,20 +170,31 @@ export const meeting = defineCaseType({
 })
 
 // Who may bring an agenda item (AC-4): the meeting's owner or one of its people (the organiser
-// and the participants), so an item never names someone who is not on the meeting.
+// and the participants), so an item never names someone who is not on the meeting. Someone the
+// saved agenda already names stays allowed after they leave the meeting (another owner, a
+// participant removed), so the agenda never becomes unsavable; nobody else off the meeting is.
 export function agendaOwnersOnMeeting(
   agenda: MeetingAgenda,
   meeting: {
     readonly ownerMemberId: string
     readonly people: readonly { readonly memberId: string }[]
+    readonly savedAgenda?: MeetingAgenda
   },
 ): boolean {
   const on = new Set([
     meeting.ownerMemberId,
     ...meeting.people.map((p) => p.memberId),
   ])
+  const named = new Set(
+    (meeting.savedAgenda?.items ?? []).flatMap((item) =>
+      item.ownerMemberId === undefined ? [] : [item.ownerMemberId],
+    ),
+  )
   return agenda.items.every(
-    (item) => item.ownerMemberId === undefined || on.has(item.ownerMemberId),
+    (item) =>
+      item.ownerMemberId === undefined ||
+      on.has(item.ownerMemberId) ||
+      named.has(item.ownerMemberId),
   )
 }
 

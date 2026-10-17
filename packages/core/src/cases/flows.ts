@@ -406,7 +406,9 @@ export function meetingCreate(
 
 // One save of a meeting's document section (spec 0020, AC-4): the section's schema and writers
 // as for any section, plus the agenda's own rule: an item is brought by the meeting's owner or
-// one of its people, else `invalid_content`. The plan moves with "Flytt møtet" (build task 3).
+// one of its people, or someone the saved agenda already names, else `invalid_content`. An
+// unchanged save is empty before that rule, as on every type. The plan moves with "Flytt møtet"
+// (build task 3).
 export function saveMeetingDocument(
   state: CaseState,
   input: {
@@ -418,11 +420,17 @@ export function saveMeetingDocument(
 ): Result<CaseChange, CaseError> {
   const saved = saveSection(state, input, ctx)
   if (!saved.ok || input.key !== 'agenda') return saved
+  // Nothing changed, so nothing is written and there is nothing new to check.
+  if (!saved.value.sections?.length) return saved
   const agenda = meetingAgendaSchema.safeParse(input.content)
   if (!agenda.success) return err('invalid_content')
+  const before = meetingAgendaSchema.safeParse(
+    state.sections.find((s) => s.key === 'agenda')?.content,
+  )
   return agendaOwnersOnMeeting(agenda.data, {
     ownerMemberId: state.case.ownerMemberId,
     people: state.people,
+    savedAgenda: before.success ? before.data : undefined,
   })
     ? saved
     : err('invalid_content')

@@ -532,8 +532,16 @@ export async function caseByReferenceAction({
   const leaderNote = isMeeting
     ? documentOf('leader_note', meetingLeaderNoteSchema)
     : undefined
+  // Plus whoever the saved agenda already names, who stays allowed after leaving the meeting
+  // (`agendaOwnersOnMeeting`), so the form shows the saved choice instead of a blank one.
   const agendaOwnerIds = [
-    ...new Set([current.ownerMemberId, ...view.people.map((p) => p.memberId)]),
+    ...new Set([
+      current.ownerMemberId,
+      ...view.people.map((p) => p.memberId),
+      ...(agenda?.content?.items ?? []).flatMap((item) =>
+        item.ownerMemberId ? [item.ownerMemberId] : [],
+      ),
+    ]),
   ]
   const partyIds = partyMemberIds(parties?.content)
 

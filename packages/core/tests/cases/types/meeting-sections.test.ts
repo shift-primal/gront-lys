@@ -301,6 +301,66 @@ describe('saving a meeting section (AC-4)', () => {
     ])
   })
 
+  it('keeps an owner the saved agenda names after they leave the meeting, but adds nobody else off it', () => {
+    // The outsider brought item A while they were on the meeting (an earlier owner, say).
+    const state = meetingState(leader, {
+      sections: [
+        {
+          key: 'agenda',
+          version: 2,
+          content: agenda([
+            { id: itemA, text: 'A', ownerMemberId: outsiderId },
+            { id: itemB, text: 'B' },
+          ]),
+        },
+      ],
+    })
+    // Saving it unchanged is an empty change, as on every type.
+    expect(
+      saveMeetingDocument(
+        state,
+        {
+          key: 'agenda',
+          content: agenda([
+            { id: itemA, text: 'A', ownerMemberId: outsiderId },
+            { id: itemB, text: 'B' },
+          ]),
+          expectedVersion: 2,
+        },
+        ctxOf(leaderId),
+      ),
+    ).toEqual({ ok: true, value: { events: [] } })
+    // Editing another item keeps the saved owner.
+    const edited = saveMeetingDocument(
+      state,
+      {
+        key: 'agenda',
+        content: agenda([
+          { id: itemA, text: 'A', ownerMemberId: outsiderId },
+          { id: itemB, text: 'B, endret', ownerMemberId: teacherId },
+        ]),
+        expectedVersion: 2,
+      },
+      ctxOf(leaderId),
+    )
+    expect(edited.ok && edited.value.sections?.[0]?.key).toBe('agenda')
+    // Someone the saved agenda does not name must still be on the meeting.
+    expect(
+      saveMeetingDocument(
+        state,
+        {
+          key: 'agenda',
+          content: agenda([
+            { id: itemA, text: 'A', ownerMemberId: outsiderId },
+            { id: itemB, text: 'B', ownerMemberId: deputyId },
+          ]),
+          expectedVersion: 2,
+        },
+        ctxOf(leaderId),
+      ),
+    ).toEqual({ ok: false, error: 'invalid_content' })
+  })
+
   it('saves the minutes with blank optional parts left out', () => {
     const state = meetingState(leader)
     const saved = saveMeetingDocument(
