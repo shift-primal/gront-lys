@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { routes, routeUrl } from './routes'
-import { expect, test } from './support/fixtures'
+import { expect, open, test } from './support/fixtures'
 
 const viewports = [
   { name: '390px', width: 390, height: 844 },
@@ -63,7 +63,10 @@ for (const route of routes) {
         })
 
         const url = await routeUrl(route, leader, caseFile)
-        await page.goto(url)
+        // Wait for hydration, not only the load event: on the dev server the client still loads
+        // its route modules after `goto` resolves, and on a busy run a page that moved on under
+        // the reads below failed with "Execution context was destroyed".
+        await open(page, url)
         expect(new URL(page.url()).pathname, 'no redirect').toBe(url)
         await page.evaluate(() => document.fonts.ready)
 
@@ -95,7 +98,7 @@ for (const route of routes) {
 test('the page has one h1, a header, a main and a skip link first', async ({
   page,
 }) => {
-  await page.goto('/')
+  await open(page, '/')
   await expect(page.locator('h1')).toHaveCount(1)
   await expect(page.locator('header')).toHaveCount(1)
   await expect(page.locator('main')).toHaveCount(1)

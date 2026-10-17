@@ -282,6 +282,8 @@ describe.skipIf(!testEnv)('meetings on the app role', () => {
       expect(await linked('leader')).toEqual({ ok: true, value: [decision] })
       // The participant sees the meeting, not the follow up, and still learns the decision has one.
       expect(await linked('first')).toEqual({ ok: true, value: [decision] })
+      // A member who cannot see the meeting learns nothing from its id.
+      expect(await linked('outsider')).toEqual({ ok: true, value: [] })
       expect(await sqlState(link(nth(1), first.caseId, decision))).toBe('23505')
     })
 

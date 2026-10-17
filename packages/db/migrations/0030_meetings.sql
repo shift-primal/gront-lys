@@ -18,17 +18,20 @@ ALTER TABLE "case_link" ADD CONSTRAINT "case_link_source_kind" CHECK (source_eve
 -- Hand written below (spec 0020, AC-8, AC-9). Which decisions of one meeting already have their
 -- follow up, past RLS, so a viewer who cannot see a follow up still gets the right answer: the
 -- linked `source_event_id`s of `created_from` links pointing to this case in the current school,
--- and nothing else (no case ids, titles or counts).
+-- and nothing else (no case ids, titles or counts). Only for a meeting the caller may see
+-- (`app_case_visible`, the same rule as `case_file`'s RLS), so a hidden case's id answers nothing.
 CREATE FUNCTION app_decision_linked(p_case_id uuid) RETURNS SETOF uuid
   LANGUAGE sql STABLE SECURITY DEFINER
-  SET search_path = pg_catalog, public
+  SET search_path = pg_catalog, public, pg_temp
   AS $$
     select l.source_event_id
     from public.case_link l
+    join public.case_file c on c.school_id = l.school_id and c.id = l.to_case_id
     where l.school_id = public.app_school_id()
       and l.to_case_id = p_case_id
       and l.kind = 'created_from'
       and l.source_event_id is not null
+      and public.app_case_visible(c.id, c.owner_member_id, c.audience, c.class_code)
   $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app_decision_linked(uuid) FROM PUBLIC;
