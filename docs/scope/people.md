@@ -31,7 +31,7 @@ spec [0013](../specs/0013-teacher-list-card/index.md)
 - [x] Verify it: `/check verify teacher list and teacher card`
 - [x] Test it: `/test teacher list and teacher card`
 
-### 17. Class authorisations and deputy areas · in-progress
+### 17. Class authorisations and deputy areas · done
 Record and confirm each teacher's class authorisations (F-032): what was shown, date checked, valid until, confirmed by. Assign deputy lead areas, at most one per area (F-033). The lifecycle is waiting for confirmation → active → historical.
 **Done when:** a faglig leder can confirm an authorisation in a small focused dialog; it turns historical when its date passes; assigning a deputy area asks for step up and refuses a second holder for the same area.
 spec [0015](../specs/0015-class-authorisations-deputy-areas/index.md). Build after #12 (one migration in flight at a time). Code in `packages/core/src/people/authorisation.ts` and `deputy.ts`, `packages/db/src/authorisations.ts`, `apps/web/src/features/teachers/`.
