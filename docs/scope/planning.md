@@ -4,7 +4,7 @@ Follow ups, meetings, and the year's legally required guidance and control. Back
 
 ## Slice 4: Cases
 
-### 21. Follow ups · in-progress
+### 21. Follow ups · done
 Follow ups (tiltak) as a case type (F-027, F-028, F-029): owner, deadline, priority, affected teachers, subtasks, and deadline changes that need a reason. Can be created from a deviation's conclusion or a meeting decision.
 **Done when:** a follow up can be created standalone or from another case (linked on its own), worked through its statuses, and closed; changing the deadline asks for a reason; the list filters by owner, status, and due date.
 **Spec:** [0019](../specs/0019-follow-ups/index.md)
@@ -15,7 +15,7 @@ Follow ups (tiltak) as a case type (F-027, F-028, F-029): owner, deadline, prior
   - [x] Control and inbox (AC-6 to AC-8)
   - [x] Case links and create from a deviation (AC-9 to AC-11)
   - [x] Full list with filters and presets (AC-12)
-- [ ] Verify it: `/check verify follow ups`
+- [x] Verify it: `/check verify follow ups`
 - [x] Test it: `/test follow ups` (core `tests/cases/` and `tests/access/`, the `cases-follow-up`, `case-links`, `case-list` and `inbox` integration tests, the web `follow-up-*` integration tests, and `apps/web/e2e/follow-ups.spec.ts` with axe at 390px and on desktop)
 
 ### 22. Meetings · in-progress
