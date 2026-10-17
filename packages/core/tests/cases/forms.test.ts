@@ -12,6 +12,8 @@ import {
   factEntryForm,
   moveCaseForm,
   moveCaseFormFor,
+  newFollowUpForm,
+  newFollowUpFormFor,
   partiesContent,
   partiesForm,
   reportDeviationForm,
@@ -423,5 +425,41 @@ describe('assessmentForm and conclusionForm (spec 0018, AC-9, AC-10)', () => {
     expect(
       conclusionForm.parse({ text: 'Ferdig', outcome: 'reclassified' }),
     ).toEqual({ text: 'Ferdig', outcome: 'reclassified' })
+  })
+})
+
+describe('newFollowUpForm (spec 0019, AC-2)', () => {
+  const owner = '0199a1b2-0000-7000-8000-00000000000b'
+  const value = {
+    id,
+    title: 'Veiledning i speilrutiner',
+    ownerMemberId: owner,
+    dueOn: '2026-10-20',
+  }
+
+  it('takes a title, an owner and a deadline', () => {
+    expect(newFollowUpForm.parse(value)).toEqual(value)
+  })
+
+  it('requires the owner and the deadline', () => {
+    const missing = newFollowUpForm.safeParse({
+      ...value,
+      ownerMemberId: '',
+      dueOn: '',
+    })
+    expect(missing.success).toBe(false)
+    expect(
+      missing.error?.issues.map((i) => [i.path.join('.'), i.message]),
+    ).toEqual([
+      ['ownerMemberId', 'required'],
+      ['dueOn', 'required'],
+    ])
+  })
+
+  it('refuses a deadline before today in the browser, and takes today', () => {
+    const form = newFollowUpFormFor('2026-10-03')
+    const past = form.safeParse({ ...value, dueOn: '2026-10-02' })
+    expect(past.error?.issues[0]?.message).toBe('due_in_past')
+    expect(form.safeParse({ ...value, dueOn: '2026-10-03' }).success).toBe(true)
   })
 })

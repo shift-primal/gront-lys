@@ -15,6 +15,7 @@ export function fieldMessage(errors: readonly unknown[]): string | undefined {
     // a choice left empty (spec 0018, AC-3).
     if (issue.message === 'required') return m.form_error_required()
     if (issue.message === 'date_in_future') return m.case_error_date_in_future()
+    if (issue.message === 'due_in_past') return m.case_error_due_in_past()
     if (issue.code === 'too_big' && typeof issue.maximum === 'number') {
       return m.form_error_too_long({ max: issue.maximum })
     }

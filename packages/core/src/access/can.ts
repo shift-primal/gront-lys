@@ -151,7 +151,12 @@ function canCase(
   const def = caseTypeOf(target.type, types)
 
   switch (action.key) {
-    case 'changeStep':
+    // At a step the type lists in `stepMovers`, those audiences replace leader or owner (spec
+    // 0019, AC-6): out of control, only the controller or a leader moves a follow up.
+    case 'changeStep': {
+      const movers = def.stepMovers?.[target.step]
+      return movers ? inAudience(actor, target, movers) : leader || owner
+    }
     case 'changeTitle':
     case 'changeDue':
     case 'addPerson':

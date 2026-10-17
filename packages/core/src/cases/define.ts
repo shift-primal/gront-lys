@@ -9,6 +9,9 @@ import type {
 
 export type FieldRule = 'required' | 'optional' | 'absent'
 
+export const defaultOwners = ['faglig_leder', 'creator'] as const
+export type DefaultOwner = (typeof defaultOwners)[number]
+
 export type StepDefinition<Step extends string> = {
   readonly stage: CaseStage
   readonly next: readonly Step[]
@@ -61,7 +64,20 @@ export type CaseTypeDefinition<
     readonly category: FieldRule
   }
   readonly personRoles: readonly CasePersonRole[]
-  readonly defaultOwner: 'faglig_leder'
+  // Who owns a new case the input names no owner for, and who counts as the default owner in the
+  // create check (`ownerIsDefault`, spec 0004 AC-8): the school's active faglig leder (else the
+  // creator), or the creator (spec 0019, AC-2; meetings later).
+  readonly defaultOwner: DefaultOwner
+  // Per step, the audiences who may move a case out of it (spec 0019, AC-6). At a step listed
+  // here this list replaces the leader-or-owner rule for `changeStep`; cancel and reopen stay
+  // leaders only. A step left out keeps the rule.
+  readonly stepMovers?: {
+    readonly [K in NoInfer<Step>]?: readonly CaseAudience[]
+  }
+  // Whether a new case nobody has taken yet lands in a leader's inbox as "vurder" (spec 0007,
+  // AC-3). True when left out; a follow up always has its owner, so it says false (spec 0019,
+  // AC-8).
+  readonly inboxLeadersSeeNew?: boolean
   // Roles that may create a case of this type.
   readonly creators: readonly MemberRole[]
   readonly defaultAudience: Audience

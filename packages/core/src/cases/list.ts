@@ -2,9 +2,9 @@ import { z } from 'zod'
 import type { AccessActor } from '../access/actor.ts'
 import { type CaseTarget, inAudience } from '../access/case.ts'
 import { osloDay } from '../oslo.ts'
-import type { DeputyArea } from '../tenancy/values.ts'
+import type { DeputyArea, MemberRole } from '../tenancy/values.ts'
 import type { CasePerson } from './case.ts'
-import { daysLeft } from './due.ts'
+import { daysLeft, isOverdue } from './due.ts'
 import {
   type CaseTypeRegistry,
   caseReference,
@@ -89,6 +89,9 @@ export function caseListFiltersFor(categories: readonly string[]) {
 
 export type CaseListFilters = {
   readonly status: CaseListStatus
+  // Only cases this member owns or is on as affected or controller (spec 0019, AC-12, "Gjelder
+  // meg"); none for every case the viewer sees.
+  readonly involvingMemberId?: string | undefined
   // Empty is every level, "Ikke satt" included.
   readonly severity: readonly CaseListSeverity[]
   // A class code, `_none`, or none for every class.
@@ -132,6 +135,7 @@ export type ListedCase = {
   readonly category: string | undefined
   readonly ownerMemberId: string
   readonly ownerName: string | undefined
+  readonly dueOn: string | undefined
   readonly createdAt: Date
   readonly people: readonly CasePerson[]
   readonly reporterName: string | undefined
@@ -151,6 +155,9 @@ export type CaseListRow = {
   readonly stage: CaseStage
   readonly step: string
   readonly ownerName: string | undefined
+  readonly dueOn: string | undefined
+  // Past its due date in Europe/Oslo while open (spec 0019, AC-12, the "Frist" badge).
+  readonly overdue: boolean
   // Calendar days since the created date in Europe/Oslo; open cases only.
   readonly ageDays: number | undefined
   readonly reporter: { readonly name: string | undefined } | undefined
@@ -159,6 +166,7 @@ export type CaseListRow = {
 function targetOf(listed: ListedCase): CaseTarget {
   return {
     type: listed.type,
+    step: listed.step,
     ownerMemberId: listed.ownerMemberId,
     audience: listed.audience,
     area: listed.area,
@@ -207,6 +215,11 @@ export function caseListRow(
     stage: listed.stage,
     step: listed.step,
     ownerName: listed.ownerName,
+    dueOn: listed.dueOn,
+    overdue:
+      !isFrozen(listed.stage) &&
+      listed.dueOn !== undefined &&
+      isOverdue(listed.dueOn, now),
     ageDays: isFrozen(listed.stage)
       ? undefined
       : caseAgeDays(listed.createdAt, now),
@@ -216,3 +229,25 @@ export function caseListRow(
         : undefined,
   }
 }
+
+// The follow up list (spec 0019, AC-12). "Gjelder": the cases the viewer owns or is on as
+// affected or controller (`meg`), or every case they see (`alle`). Left out of the URL it is
+// the viewer's default: every case for a leader, theirs for everyone else.
+export const caseListInvolving = ['meg', 'alle'] as const
+export type CaseListInvolving = (typeof caseListInvolving)[number]
+
+// The person roles "Gjelder meg" counts, beside owning the case.
+export const caseListInvolvingRoles = ['affected', 'controller'] as const
+
+export function defaultCaseListInvolving(role: MemberRole): CaseListInvolving {
+  return role === 'faglig_leder' || role === 'deputy_lead' ? 'alle' : 'meg'
+}
+
+// The follow up list's filters as the URL and the server function take them. Every field falls
+// back to its default on a value it does not know, like the deviation list's.
+export const followUpListFilters = z.object({
+  status: z.enum(caseListStatuses).catch(defaultCaseListStatus),
+  involving: z.enum(caseListInvolving).optional().catch(undefined),
+})
+
+export type FollowUpListFilters = z.output<typeof followUpListFilters>

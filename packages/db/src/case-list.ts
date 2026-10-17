@@ -1,13 +1,24 @@
 import {
   type CaseListFilters,
   type CaseTypeKey,
+  caseListInvolvingRoles,
   caseListNone,
   caseListStages,
   type ListedCase,
   type Severity,
   severities,
 } from '@gront-lys/core/cases'
-import { and, desc, eq, inArray, isNull, lt, or, type SQL } from 'drizzle-orm'
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import { memberNames } from './people.ts'
 import { caseFile, casePerson, licenceClass } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
@@ -54,7 +65,22 @@ function filtered(query: CaseListQuery): SQL | undefined {
     filters.category === undefined
       ? undefined
       : oneOrNone(caseFile.category, filters.category),
+    filters.involvingMemberId === undefined
+      ? undefined
+      : involving(filters.involvingMemberId),
     query.after === undefined ? undefined : lt(caseFile.number, query.after),
+  )
+}
+
+// "Gjelder meg" (spec 0019, AC-12): the member owns the case or is on it as affected or
+// controller. Served by `case_person_member_role_idx`.
+function involving(memberId: string): SQL | undefined {
+  return or(
+    eq(caseFile.ownerMemberId, memberId),
+    sql`exists (select 1 from case_person p where p.school_id = ${caseFile.schoolId} and p.case_id = ${caseFile.id} and p.member_id = ${memberId} and p.role in (${sql.join(
+      caseListInvolvingRoles.map((r) => sql`${r}`),
+      sql`, `,
+    )}))`,
   )
 }
 
@@ -81,6 +107,7 @@ export async function listCases(
       audience: caseFile.audience,
       category: caseFile.category,
       ownerMemberId: caseFile.ownerMemberId,
+      dueOn: caseFile.dueOn,
       createdAt: caseFile.createdAt,
       classLabel: licenceClass.label,
       area: licenceClass.deputyArea,
@@ -135,6 +162,7 @@ export async function listCases(
         category: r.category ?? undefined,
         ownerMemberId: r.ownerMemberId,
         ownerName: names.get(r.ownerMemberId),
+        dueOn: r.dueOn ?? undefined,
         createdAt: r.createdAt,
         people: peopleOf(r.id),
         reporterName: reporter ? names.get(reporter) : undefined,

@@ -1,6 +1,7 @@
 import type { CaseTypeDefinition } from './define.ts'
 import { deviation } from './types/deviation.ts'
-import { type CaseStage, caseAudiences } from './values.ts'
+import { followUp } from './types/follow-up.ts'
+import { type CaseStage, caseAudiences, casePersonRoles } from './values.ts'
 
 export type CaseTypeRegistry = Readonly<Record<string, CaseTypeDefinition>>
 
@@ -27,6 +28,13 @@ export function validateCaseType(
   const inStage = (stage: CaseStage) =>
     steps.filter(([, s]) => s.stage === stage)
   const rivals = others.filter((o) => o !== def && o.key !== def.key)
+  // An audience the type can mean: a leader, the owner, everyone, or one of its person roles.
+  const knownAudience = (a: string) =>
+    a === 'leader' ||
+    a === 'owner' ||
+    a === 'everyone' ||
+    ((casePersonRoles as readonly string[]).includes(a) &&
+      (def.personRoles as readonly string[]).includes(a))
 
   const moveProblems = steps.flatMap(([from, step]) =>
     step.next.flatMap((to): string[] => {
@@ -116,6 +124,17 @@ export function validateCaseType(
             `sectionRequired names ${section}, which is not a document section`,
           ]),
     ]),
+    ...Object.entries(def.stepMovers ?? {}).flatMap(
+      ([step, movers]): string[] => [
+        ...(def.steps[step] ? [] : [`stepMovers names unknown step ${step}`]),
+        ...((movers ?? []) as readonly string[])
+          .filter((a) => !knownAudience(a))
+          .map((a) => `stepMovers for ${step} names unknown audience ${a}`),
+        ...((movers ?? []).length === 0
+          ? [`stepMovers for ${step} lets nobody move`]
+          : []),
+      ],
+    ),
   ].filter((p): p is string => typeof p === 'string')
 
   return problems.length === 0
@@ -138,7 +157,7 @@ export function registerCaseTypes(
 }
 
 // Add a new type here, then run `pnpm db:generate` for the CHECKs it changes.
-const registered = [deviation] as const
+const registered = [deviation, followUp] as const
 
 export type CaseTypeKey = (typeof registered)[number]['key']
 

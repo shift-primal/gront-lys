@@ -149,6 +149,31 @@ describe('catalogProblems', () => {
     ).toEqual(['case_file: no restrictive policy case_file_app_visible_select'])
   })
 
+  it('flags a case link table that lost a visibility policy, and lets it delete (spec 0019, AC-9)', () => {
+    const caseLink = {
+      ...complete,
+      table: 'case_link',
+      appPrivileges: ['DELETE', 'INSERT', 'SELECT'],
+      restrictivePolicies: [
+        'case_link_app_visible_delete',
+        'case_link_app_visible_insert',
+        'case_link_app_visible_select',
+      ],
+    }
+    expect(catalogProblems([caseLink])).toEqual([])
+    expect(
+      catalogProblems([
+        {
+          ...caseLink,
+          restrictivePolicies: [
+            'case_link_app_visible_insert',
+            'case_link_app_visible_select',
+          ],
+        },
+      ]),
+    ).toEqual(['case_link: no restrictive policy case_link_app_visible_delete'])
+  })
+
   it('allows the listed account and reference tables to skip RLS', () => {
     const tables = ['user', 'system_admin', 'licence_class'].map((table) => ({
       ...plain,

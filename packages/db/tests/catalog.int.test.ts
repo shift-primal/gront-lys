@@ -306,6 +306,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       case_counter: ['INSERT', 'SELECT', 'UPDATE'],
       case_event: ['INSERT', 'SELECT', 'UPDATE'],
       case_file: ['INSERT', 'SELECT', 'UPDATE'],
+      // Never updated; only a related link is deleted, both ends visible (spec 0019).
+      case_link: ['DELETE', 'INSERT', 'SELECT'],
       case_person: ['DELETE', 'INSERT', 'SELECT'],
       case_section: ['INSERT', 'SELECT', 'UPDATE'],
       // The leader ends an authorisation, or deletes one still waiting; checks are only inserted
@@ -342,7 +344,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     })
   })
 
-  it('gives the app role DELETE or TRUNCATE on no school table but case_person, member_invite, a waiting class authorisation and the teacher card (members are never hard deleted)', async () => {
+  it('gives the app role DELETE or TRUNCATE on no school table but case_link, case_person, member_invite, a waiting class authorisation and the teacher card (members are never hard deleted)', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       canDelete: boolean
@@ -361,6 +363,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       expect.arrayContaining(['member', 'school']),
     )
     expect(rows.filter((r) => r.canDelete).map((r) => r.table)).toEqual([
+      'case_link',
       'case_person',
       'class_authorisation',
       'member_invite',

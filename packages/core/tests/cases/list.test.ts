@@ -6,6 +6,8 @@ import {
   caseListFiltersFor,
   caseListRow,
   caseListStages,
+  defaultCaseListInvolving,
+  followUpListFilters,
   isDefaultCaseList,
   type ListedCase,
   showsReporter,
@@ -43,6 +45,7 @@ function listed(extra: Partial<ListedCase> = {}): ListedCase {
     stage: 'new',
     step: 'reported',
     severity: 'high',
+    dueOn: undefined,
     classLabel: 'Klasse B',
     area: undefined,
     audience: 'standard',
@@ -176,9 +179,27 @@ describe('caseListRow (AC-13)', () => {
       stage: 'new',
       step: 'reported',
       ownerName: 'Olga Eier',
+      dueOn: undefined,
+      overdue: false,
       ageDays: 3,
       reporter: { name: 'Rita Melder' },
     })
+  })
+
+  it('marks an open case past its due date in Oslo, never a closed one (spec 0019, AC-12)', () => {
+    expect(
+      caseListRow(leader, listed({ dueOn: '2026-10-02' }), now),
+    ).toMatchObject({ dueOn: '2026-10-02', overdue: true })
+    expect(
+      caseListRow(leader, listed({ dueOn: '2026-10-03' }), now).overdue,
+    ).toBe(false)
+    expect(
+      caseListRow(
+        leader,
+        listed({ dueOn: '2026-10-02', stage: 'closed', step: 'closed' }),
+        now,
+      ).overdue,
+    ).toBe(false)
   })
 
   it('reads the created date in Europe/Oslo', () => {
@@ -208,5 +229,27 @@ describe('caseListRow (AC-13)', () => {
     )
     expect(row.reporter).toEqual({ name: undefined })
     expect(row.ownerName).toBeUndefined()
+  })
+})
+
+describe('the follow up list filters (spec 0019, AC-12)', () => {
+  it('defaults "Gjelder" to every case for leaders and to the viewer’s own for everyone else', () => {
+    expect(defaultCaseListInvolving('faglig_leder')).toBe('alle')
+    expect(defaultCaseListInvolving('deputy_lead')).toBe('alle')
+    expect(defaultCaseListInvolving('teacher')).toBe('meg')
+    expect(defaultCaseListInvolving('office')).toBe('meg')
+  })
+
+  it('falls back to the defaults on a value it does not know', () => {
+    expect(followUpListFilters.parse({})).toEqual({
+      status: 'open',
+      involving: undefined,
+    })
+    expect(
+      followUpListFilters.parse({ status: 'nope', involving: 'deg' }),
+    ).toEqual({ status: 'open', involving: undefined })
+    expect(
+      followUpListFilters.parse({ status: 'closed', involving: 'meg' }),
+    ).toEqual({ status: 'closed', involving: 'meg' })
   })
 })

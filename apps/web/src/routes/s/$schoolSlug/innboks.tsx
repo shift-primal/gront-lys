@@ -1,3 +1,4 @@
+import { followUp } from '@gront-lys/core/cases'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { InboxPage } from '#/features/inbox/inbox-page'
 import { myInbox } from '#/features/inbox/server'
@@ -24,6 +25,8 @@ export const Route = createFileRoute('/s/$schoolSlug/innboks')({
       return {
         ...inbox.value,
         readiness: readiness?.ok ? readiness.value : undefined,
+        // "Nytt tiltak" beside "Meld avvik" for those who may create one (spec 0019, AC-2).
+        createsFollowUps: followUp.creators.includes(context.school.role),
       }
     },
   },
@@ -40,6 +43,7 @@ function Inbox() {
       items={inbox.items}
       now={inbox.now}
       readiness={inbox.readiness}
+      createsFollowUps={inbox.createsFollowUps}
     />
   )
 }

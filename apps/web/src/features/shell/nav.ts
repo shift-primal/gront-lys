@@ -5,6 +5,7 @@ import {
   GraduationCap,
   IdCard,
   Inbox,
+  ListChecks,
   Plus,
   School,
   Users,
@@ -29,7 +30,8 @@ const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 //   Kontor:              Innboks, Meld avvik, Rutiner
 //
 // School pages live under /s/<slug>/ (spec 0006), so each item is a route path with `$schoolSlug`.
-// Avvik (spec 0018, AC-13) is the deviation list of "Avvik og oppfølging", for every role.
+// Avvik (spec 0018, AC-13) is the deviation list of "Avvik og oppfølging", for every role, and
+// Tiltak (spec 0019, AC-12) its follow up list, after it.
 // Oversikt waits for #29; until then the school opens on Innboks (spec 0007, AC-8).
 export const navItems = [
   {
@@ -45,6 +47,15 @@ export const navItems = [
     to: '/s/$schoolSlug/avvik',
     label: () => m.nav_deviations(),
     icon: Flag,
+    roles: everyone,
+    counts: undefined,
+  },
+  {
+    // Every follow up the member may see, "Gjelder meg" first for all but leaders (spec 0019,
+    // AC-12).
+    to: '/s/$schoolSlug/tiltak',
+    label: () => m.nav_follow_ups(),
+    icon: ListChecks,
     roles: everyone,
     counts: undefined,
   },

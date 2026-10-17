@@ -21,6 +21,8 @@ import {
   type CaseSection,
   type CaseState,
   caseEventBodySchema,
+  caseTypeOf,
+  defaultOwnerOf,
   isEmptyChange,
   type Redaction,
 } from '@gront-lys/core/cases'
@@ -557,9 +559,14 @@ export async function createCaseRecord<E>(
   ) {
     throw new Error('a member creates a case as its reporter')
   }
-  const defaultOwner =
-    (await activeLeaderId(tx)) ??
-    (actor.kind === 'member' ? actor.memberId : undefined)
+  // The type's default owner (spec 0003, AC-3; spec 0019, AC-2): the creator for a type that
+  // says so, else the active faglig leder, else the creator.
+  const def = caseTypeOf(input.type)
+  const defaultOwner = defaultOwnerOf(def, {
+    activeLeaderId:
+      def.defaultOwner === 'creator' ? undefined : await activeLeaderId(tx),
+    reporterMemberId: actor.kind === 'member' ? actor.memberId : undefined,
+  })
   const area = await areaOf(tx, insert.classCode)
   if (!area.ok) return area
   // Before the number, so a refused create takes none.

@@ -375,6 +375,35 @@ describe.skipIf(!testEnv)('the case list on the app role', () => {
     })
   })
 
+  it('narrows to "Gjelder meg": owned, or on the case as affected or controller (spec 0019, AC-12)', async () => {
+    const involving = async (viewer: string, memberId: string) => {
+      const r = await withSchool(
+        dbs.app.db,
+        { userId: users[viewer] ?? '', slug: a.slug },
+        (tx) =>
+          listCases(tx, {
+            type: 'deviation',
+            filters: {
+              ...parseFilters({ status: 'all' }),
+              involvingMemberId: memberId,
+            },
+            after: undefined,
+            limit: 50,
+          }),
+      )
+      if (!r.ok) throw new Error(r.error)
+      return r.value.cases.map((c) => c.title)
+    }
+    expect(await involving('leader', member('outsider'))).toEqual([
+      'Handling no category',
+    ])
+    expect(await involving('affected', member('affected'))).toEqual([
+      'Affected low',
+    ])
+    // Reporting a case alone is not being on it.
+    expect(await involving('reporter', member('reporter'))).toEqual([])
+  })
+
   it('tells an empty school from a filter with no match, under RLS', async () => {
     const inSchool = (name: string, slug: string) =>
       withSchool(dbs.app.db, { userId: users[name] ?? '', slug }, (tx) =>

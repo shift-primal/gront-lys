@@ -16,6 +16,7 @@ export {
   caseCounter,
   caseEvent,
   caseFile,
+  caseLink,
   casePerson,
   caseSection,
 } from './case.ts'

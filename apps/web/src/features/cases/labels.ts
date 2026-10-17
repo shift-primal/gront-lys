@@ -14,6 +14,7 @@ import { m } from '@gront-lys/i18n/messages'
 
 export const typeLabels: Readonly<Record<string, () => string>> = {
   deviation: () => m.case_type_deviation(),
+  follow_up: () => m.case_type_follow_up(),
 }
 
 export const stepLabels: Readonly<Record<string, () => string>> = {
@@ -21,6 +22,11 @@ export const stepLabels: Readonly<Record<string, () => string>> = {
   'deviation.handling': () => m.case_step_deviation_handling(),
   'deviation.closed': () => m.case_step_deviation_closed(),
   'deviation.cancelled': () => m.case_step_deviation_cancelled(),
+  'follow_up.open': () => m.case_step_follow_up_open(),
+  'follow_up.in_progress': () => m.case_step_follow_up_in_progress(),
+  'follow_up.for_control': () => m.case_step_follow_up_for_control(),
+  'follow_up.closed': () => m.case_step_follow_up_closed(),
+  'follow_up.cancelled': () => m.case_step_follow_up_cancelled(),
 }
 
 export const sectionLabels: Readonly<Record<string, () => string>> = {
@@ -66,6 +72,8 @@ export function personRoleLabel(role: CasePersonRole): string {
       return m.case_person_role_reporter()
     case 'affected':
       return m.case_person_role_affected()
+    case 'controller':
+      return m.case_person_role_controller()
     default:
       return m.case_person_role_other()
   }
@@ -96,6 +104,12 @@ export const categoryLabels: Readonly<Record<string, () => string>> = {
   'deviation.broken_routine': () => m.case_category_deviation_broken_routine(),
   'deviation.near_miss': () => m.case_category_deviation_near_miss(),
   'deviation.other': () => m.case_category_deviation_other(),
+  'follow_up.training_guidance': () =>
+    m.case_category_follow_up_training_guidance(),
+  'follow_up.process_change': () => m.case_category_follow_up_process_change(),
+  'follow_up.documentation': () => m.case_category_follow_up_documentation(),
+  'follow_up.equipment': () => m.case_category_follow_up_equipment(),
+  'follow_up.other': () => m.case_category_follow_up_other(),
 }
 
 // How a deviation was found (spec 0018, AC-3).
@@ -157,6 +171,24 @@ const severityLabels: Readonly<Record<Severity, () => string>> = {
   medium: () => m.severity_medium(),
   high: () => m.severity_high(),
   critical: () => m.severity_critical(),
+}
+
+// What the severity is called on a type: "Prioritet" on a follow up (spec 0019, AC-1).
+const severityTerms: Readonly<Record<string, () => string>> = {
+  follow_up: () => m.case_fact_priority(),
+}
+
+export function severityTerm(type: string): string {
+  return severityTerms[type]?.() ?? m.case_fact_severity()
+}
+
+// The first move into work, and what "Neste steg" says while the case waits for it.
+const startLabels: Readonly<Record<string, () => string>> = {
+  follow_up: () => m.case_move_start_follow_up(),
+}
+
+export function startLabel(type: string): string {
+  return startLabels[type]?.() ?? m.case_move_start()
 }
 
 export function severityLabel(severity: Severity | undefined): string {

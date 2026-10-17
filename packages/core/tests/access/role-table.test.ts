@@ -12,6 +12,7 @@ import {
 } from '../../src/cases/define.ts'
 import { registerCaseTypes } from '../../src/cases/registry.ts'
 import { deviation } from '../../src/cases/types/deviation.ts'
+import { followUp } from '../../src/cases/types/follow-up.ts'
 import { caseText } from '../../src/cases/values.ts'
 import type { DeputyArea, MemberRole } from '../../src/tenancy/values.ts'
 
@@ -137,6 +138,7 @@ const officeReport = fixture({
 
 const types = registerCaseTypes([
   deviation,
+  followUp,
   meeting,
   officeMeeting,
   hospitering,
@@ -172,6 +174,7 @@ const office = actor('office')
 function target(type: string, extra: Partial<CaseTarget> = {}): CaseTarget {
   return {
     type,
+    step: type === 'deviation' ? 'handling' : 'running',
     ownerMemberId: ids.faglig_leder,
     audience: 'standard',
     area: 'mc',
@@ -235,7 +238,7 @@ function person(role: MemberRole, as: CasePerson['role']): CasePerson {
 
 describe('the role table (AC-17)', () => {
   it('accepts every fixture declaration', () => {
-    expect(Object.keys(types)).toHaveLength(6)
+    expect(Object.keys(types)).toHaveLength(7)
   })
 
   it('Open the school: every role (spec 0006, AC-13)', () => {
@@ -354,6 +357,101 @@ describe('the role table (AC-17)', () => {
         key,
       ).toBe(false)
     }
+  })
+
+  it('Create a follow up: leader and deputy; a deputy owns one with no class, names another owner only in their area (spec 0019, AC-2)', () => {
+    const create = (
+      a: AccessActor,
+      ownerIsDefault: boolean,
+      area?: DeputyArea,
+    ) =>
+      can(
+        a,
+        {
+          kind: 'create',
+          type: 'follow_up',
+          audience: 'standard',
+          area,
+          ownerIsDefault,
+        },
+        types,
+      ).ok
+    expect(create(fl, true)).toBe(true)
+    expect(create(fl, false)).toBe(true)
+    expect(create(deputy, true)).toBe(true)
+    expect(create(deputy, false, 'mc')).toBe(true)
+    expect(create(deputy, false)).toBe(false)
+    expect(create(deputy, false, 'tractor')).toBe(false)
+    expect(create(teacher, true)).toBe(false)
+    expect(create(office, true)).toBe(false)
+  })
+
+  it('Move a follow up: owner and leader, but out of control only the controller and a leader (spec 0019, AC-6, AC-13)', () => {
+    const step = { key: 'changeStep' } as const
+    const people = [
+      person('faglig_leder', 'reporter'),
+      person('office', 'affected'),
+      person('deputy_lead', 'controller'),
+    ]
+    const working = target('follow_up', {
+      step: 'in_progress',
+      ownerMemberId: ids.teacher,
+      area: undefined,
+      people,
+    })
+    const inControl = { ...working, step: 'for_control' }
+    expect(allowed(teacher, step, working)).toBe(true)
+    expect(allowed(fl, step, working)).toBe(true)
+    // The controller has no move before control, and the deputy leads no case without a class.
+    expect(allowed(deputy, step, working)).toBe(false)
+    expect(allowed(office, step, working)).toBe(false)
+    expect(allowed(teacher, step, inControl)).toBe(false)
+    expect(allowed(deputy, step, inControl)).toBe(true)
+    expect(allowed(fl, step, inControl)).toBe(true)
+    expect(allowed(office, step, inControl)).toBe(false)
+    // Cancel and reopen stay the leader's, whoever controls.
+    for (const key of ['cancel', 'reopen'] as const) {
+      expect(allowed(fl, { key }, inControl), key).toBe(true)
+      expect(allowed(deputy, { key }, inControl), key).toBe(false)
+      expect(allowed(teacher, { key }, inControl), key).toBe(false)
+    }
+  })
+
+  it('Change a follow up: title and deadline for the owner; priority, category, owner and class for leaders; nothing for the affected teacher or the controller (spec 0019, AC-13)', () => {
+    const t = target('follow_up', {
+      step: 'in_progress',
+      ownerMemberId: ids.teacher,
+      people: [
+        person('faglig_leder', 'reporter'),
+        person('office', 'affected'),
+      ],
+    })
+    for (const key of ['changeTitle', 'changeDue'] as const) {
+      expect(allowed(teacher, { key }, t), key).toBe(true)
+      expect(allowed(office, { key }, t), key).toBe(false)
+    }
+    for (const key of [
+      'changeSeverity',
+      'changeCategory',
+      'changeOwner',
+    ] as const) {
+      expect(allowed(fl, { key }, t), key).toBe(true)
+      expect(allowed(deputy, { key }, t), key).toBe(true)
+      expect(allowed(teacher, { key }, t), key).toBe(false)
+      expect(allowed(office, { key }, t), key).toBe(false)
+    }
+    expect(allowed(teacher, { key: 'changeClass', toArea: 'mc' }, t)).toBe(
+      false,
+    )
+    expect(allowed(office, { key: 'addNote' }, t)).toBe(false)
+    expect(allowed(teacher, { key: 'addNote' }, t)).toBe(true)
+    // Office can own a follow up (F-028): a follow up for office staff needs no class.
+    const officeOwns = target('follow_up', {
+      step: 'open',
+      ownerMemberId: ids.office,
+      area: undefined,
+    })
+    expect(allowed(office, { key: 'changeStep' }, officeOwns)).toBe(true)
   })
 
   it('Create every meeting type: leader and deputy yes, teacher no, office only non sensitive', () => {
