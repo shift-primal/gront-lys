@@ -100,17 +100,17 @@ Cloudflare joins the processor list in the privacy page and the processing agree
 
 Run it once after setup, then every quarter (spec 0001), and after any change to `ops/backup/`. It proves the private key still opens the dumps and that a dump restores whole. Personal data goes into a scratch Neon branch and nowhere else; your machine only passes the encrypted file through.
 
-1. **The dump**: in the Cloudflare dashboard, open the bucket and download last night's `.dump.age` from `production/<year>/<month>/`.
-2. **The key**: from your vault, save the private key to `gront-lys-backup.key` next to it.
+1. **The dump**: make an empty folder outside the repo (`mkdir ~/gront-lys-backup`), so git never sees the key or the dump and `docker build` never copies them. In the Cloudflare dashboard, open the bucket and download last night's `.dump.age` from `production/<year>/<month>/` into it. The download is named after the whole path, `production_<year>_<month>_gront_lys-<stamp>.dump.age`.
+2. **The key**: from your vault, save the private key to `gront-lys-backup.key` next to it. The `AGE-SECRET-KEY-1…` line alone is enough. Once the image is built (step 4), `docker run --rm -i backup age-keygen -y < gront-lys-backup.key` must print the `BACKUP_AGE_RECIPIENT` in `.env.production`.
 3. **The target**: in Neon, create a branch `restore-drill` from `production`. On it, Databases, New database `restore_drill`, owner `gront_lys_owner`. Reset `gront_lys_owner`'s password on `restore-drill` (this changes only that branch), and copy its connection string for the `restore_drill` database (pooling off), ending in `sslmode=verify-full`.
-4. **Build the image** from the repo root: `docker build -f ops/backup/Dockerfile -t backup .`
-5. **Restore**, in the folder that holds the two files, pasting the connection string at the prompt so it stays out of your history:
+4. **Build the image** from the repo root, on an up to date `main`: `docker build -f ops/backup/Dockerfile -t backup .`
+5. **Restore**, in the folder that holds the two files. Run the two commands one at a time: `read` waits for you to paste the connection string and shows nothing while you do, which keeps it out of your history and out of any file:
    ```bash
    read -rs RESTORE_DATABASE_URL; export RESTORE_DATABASE_URL
    docker run --rm -v "$PWD:/work" -e RESTORE_DATABASE_URL backup /restore.sh \
-     /work/gront_lys-<stamp>.dump.age /work/gront-lys-backup.key
+     /work/production_<year>_<month>_gront_lys-<stamp>.dump.age /work/gront-lys-backup.key
    ```
-   It decrypts, restores in one transaction (all or nothing), and prints the rows per table.
+   It decrypts, restores in one transaction (all or nothing), and prints the rows per table. It skips the default privileges Neon keeps for its own internal role (`cloud_admin`), which only a superuser may set and which the new database already has; it says how many it skipped.
 6. **Compare**: in Neon's SQL editor on `restore-drill`, role `gront_lys_owner`, run [`ops/backup/counts.sql`](../../ops/backup/counts.sql) on database `gront_lys` (the branch's copy of production, the source side). The counts should match what the restore printed for `restore_drill`, give or take the rows written since 02:00.
    If the restore stops on an error (it runs as `gront_lys_owner`, not a superuser, so an extension or grant Neon keeps for itself can do that), nothing is half restored: note the statement, and fix `restore.sh` before calling the drill passed.
 7. **Clean up**: delete the `restore-drill` branch in Neon, delete the key file and the dump from your machine (`rm`, then empty the trash), `unset RESTORE_DATABASE_URL`. Note the date and the result below.

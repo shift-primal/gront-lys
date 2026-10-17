@@ -27,6 +27,8 @@ provider=Other region=us-east-1
 if [[ "$BACKUP_ENDPOINT" == *.r2.cloudflarestorage.com* ]]; then
   provider=Cloudflare region=auto
 fi
+# No config file at all, so rclone doesn't log that it found none.
+export RCLONE_CONFIG=/dev/null
 export RCLONE_CONFIG_BUCKET_TYPE=s3
 export RCLONE_CONFIG_BUCKET_PROVIDER="$provider"
 export RCLONE_CONFIG_BUCKET_ENDPOINT="$BACKUP_ENDPOINT"
