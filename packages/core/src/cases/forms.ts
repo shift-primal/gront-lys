@@ -10,6 +10,7 @@ import {
   deviationPartyRoles,
   maxDeviationParties,
 } from './types/deviation.ts'
+import { maxFollowUpSubtasks } from './types/follow-up.ts'
 import {
   caseReasonSchema,
   caseText,
@@ -222,6 +223,34 @@ export const conclusionForm = z.object({
   outcome: requiredChoice(deviationOutcomes),
 })
 
+// "Beskrivelse" on a follow up (spec 0019, AC-3): what must be done, and "Når ble behovet
+// oppdaget?", which `followUpDescriptionFormFor` keeps from being after today.
+export const followUpDescriptionForm = z.object({
+  text: caseText(10000),
+  foundOn: optional(z.iso.date()),
+})
+
+export function followUpDescriptionFormFor(today: string) {
+  return followUpDescriptionForm.extend({ foundOn: occurredOnUntil(today) })
+}
+
+// "Deloppgaver" being edited (spec 0019, AC-3, AC-4): each row's id is made by the form when the
+// row is added, and `done` is carried through unchanged; ticking happens in the read view.
+export const subtasksForm = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        text: caseText(200),
+        dueOn: optional(z.iso.date()),
+        done: z.boolean(),
+      }),
+    )
+    .max(maxFollowUpSubtasks),
+})
+
+export type FollowUpDescriptionForm = z.input<typeof followUpDescriptionForm>
+export type SubtasksForm = z.input<typeof subtasksForm>
 export type FactEntryForm = z.input<typeof factEntryForm>
 export type StatementEntryForm = z.input<typeof statementEntryForm>
 export type PartiesForm = z.input<typeof partiesForm>

@@ -229,6 +229,25 @@ export function e2eData() {
       )
     },
 
+    // A follow up sent to control (spec 0019, AC-6), as "Send til kontroll" will leave it: the
+    // member on it as `controller` and the case at `for_control`.
+    async followUpInControl(input: {
+      readonly schoolId: string
+      readonly number: number
+      readonly controllerMemberId: string
+    }): Promise<void> {
+      const row = await one<{ id: string }>(
+        `update case_file set step = 'for_control', stage = 'in_progress'
+         where school_id = $1 and type = 'follow_up' and number = $2 returning id`,
+        [input.schoolId, input.number],
+      )
+      await pool.query(
+        `insert into case_person (school_id, case_id, member_id, role)
+         values ($1, $2, $3, 'controller')`,
+        [input.schoolId, row.id, input.controllerMemberId],
+      )
+    },
+
     async sessionCount(userId: string): Promise<number> {
       const row = await one<{ n: number }>(
         'select count(*)::int as n from session where user_id = $1',

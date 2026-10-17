@@ -54,6 +54,7 @@ export {
   partyMemberIds,
   type SuggestedMember,
   saveDeviationDocument,
+  saveFollowUpDocument,
 } from './flows.ts'
 export {
   type AssessmentForm,
@@ -72,7 +73,10 @@ export {
   descriptionFormFor,
   dueNeedsReason,
   type FactEntryForm,
+  type FollowUpDescriptionForm,
   factEntryForm,
+  followUpDescriptionForm,
+  followUpDescriptionFormFor,
   moveCaseForm,
   moveCaseFormFor,
   type NewFollowUpForm,
@@ -86,7 +90,9 @@ export {
   reportDeviationForm,
   reportDeviationFormFor,
   type StatementEntryForm,
+  type SubtasksForm,
   statementEntryForm,
+  subtasksForm,
 } from './forms.ts'
 export {
   type CaseListFilters,
@@ -159,8 +165,19 @@ export {
 } from './types/deviation.ts'
 export {
   type FollowUpCategory,
+  type FollowUpDescription,
+  type FollowUpSubtask,
+  type FollowUpSubtasks,
+  type FollowUpSubtasksInput,
   followUp,
   followUpCategories,
+  followUpDescriptionSchema,
+  followUpProgressSchema,
+  followUpSubtaskSchema,
+  followUpSubtasksInputSchema,
+  followUpSubtasksSchema,
+  maxFollowUpSubtasks,
+  subtaskOverdue,
 } from './types/follow-up.ts'
 export {
   type ActorKind,

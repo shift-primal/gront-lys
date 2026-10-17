@@ -36,6 +36,9 @@ export const sectionLabels: Readonly<Record<string, () => string>> = {
   'deviation.parties': () => m.case_section_deviation_parties(),
   'deviation.assessment': () => m.case_section_deviation_assessment(),
   'deviation.conclusion': () => m.case_section_deviation_conclusion(),
+  'follow_up.description': () => m.case_section_follow_up_description(),
+  'follow_up.subtasks': () => m.case_section_follow_up_subtasks(),
+  'follow_up.progress': () => m.case_section_follow_up_progress(),
 }
 
 // Who a party is, and who gave a statement (spec 0018, AC-7, AC-8).
@@ -83,6 +86,7 @@ export function personRoleLabel(role: CasePersonRole): string {
 export const entryAddedLabels: Readonly<Record<string, () => string>> = {
   'deviation.facts': () => m.case_event_entry_added_facts(),
   'deviation.statements': () => m.case_event_entry_added_statements(),
+  'follow_up.progress': () => m.case_event_entry_added_progress(),
 }
 
 // The words of a timeline line for a saved document section. The description keeps its words
@@ -92,6 +96,8 @@ export const sectionSavedLabels: Readonly<Record<string, () => string>> = {
   'deviation.parties': () => m.case_event_section_saved_parties(),
   'deviation.assessment': () => m.case_event_section_saved_assessment(),
   'deviation.conclusion': () => m.case_event_section_saved_conclusion(),
+  'follow_up.description': () => m.case_event_section_saved(),
+  'follow_up.subtasks': () => m.case_event_section_saved_subtasks(),
 }
 
 // Keyed `<type>.<category>` (spec 0018, AC-2).

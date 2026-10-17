@@ -24,7 +24,7 @@ import { fieldMessage } from './form-errors'
 import { partyRoleLabels, sectionLabel, whenText } from './labels'
 import { addDeviationEntry, shareCaseEntry } from './server'
 
-// The words that differ between "Fakta" and "Uttalelser".
+// The words that differ between "Fakta", "Uttalelser" and a follow up's "Fremdrift".
 const entryWords: Readonly<
   Record<string, { readonly add: () => string; readonly field: () => string }>
 > = {
@@ -35,6 +35,10 @@ const entryWords: Readonly<
   statements: {
     add: () => m.case_entry_add_statements(),
     field: () => m.case_field_entry_statements(),
+  },
+  progress: {
+    add: () => m.case_entry_add_progress(),
+    field: () => m.case_field_entry_progress(),
   },
 }
 

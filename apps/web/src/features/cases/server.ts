@@ -87,17 +87,24 @@ export const updateCaseFields = createServerFn({ method: 'POST' })
   )
   .handler(schoolHandler('case.update', updateCaseFieldsAction))
 
-// Every document section of a deviation, the description first (spec 0018, AC-4). Core checks
-// the content against the section's schema, so the validator only bounds its shape.
+// Every document section of a deviation, the description first (spec 0018, AC-4), and a follow
+// up's description and subtasks (spec 0019, AC-3, AC-4). Core checks the content against the
+// section's schema, so the validator only bounds its shape.
 export const saveDeviationSection = createServerFn({ method: 'POST' })
   .validator(
     schoolInput(
       z.object({
         caseId: z.uuid(),
         seenEventId: z.uuid().optional(),
-        // The deviation's document sections (spec 0018, API surface); core refuses one the type
-        // does not declare yet.
-        key: z.enum(['description', 'parties', 'assessment', 'conclusion']),
+        // The document sections of the deviation (spec 0018, API surface) and the follow up
+        // (spec 0019); core refuses one the case's type does not declare.
+        key: z.enum([
+          'description',
+          'parties',
+          'assessment',
+          'conclusion',
+          'subtasks',
+        ]),
         content: z.record(z.string(), z.unknown()),
         expectedSectionVersion: z.number().int().nonnegative().optional(),
       }),
@@ -109,8 +116,8 @@ export const reportOptions = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))
   .handler(schoolHandler('case.create', reportOptionsAction))
 
-// "Fakta" and "Uttalelser" (spec 0018, AC-7): one new entry, shared at once when asked. Core
-// checks the content against the section's schema.
+// "Fakta" and "Uttalelser" (spec 0018, AC-7), and a follow up's "Fremdrift" (spec 0019, AC-3):
+// one new entry, shared at once when asked. Core checks the content against the section's schema.
 export const addDeviationEntry = createServerFn({ method: 'POST' })
   .validator(
     schoolInput(

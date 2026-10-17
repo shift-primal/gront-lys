@@ -27,6 +27,10 @@ import {
   deviationPartiesSchema,
   deviationPartyRoles,
   deviationReport,
+  type FollowUpDescription,
+  type FollowUpSubtasks,
+  followUpDescriptionSchema,
+  followUpSubtasksSchema,
   type MoveTarget,
   moveNeeds,
   moveWithNote,
@@ -35,6 +39,7 @@ import {
   type reportDeviationForm,
   type Severity,
   saveDeviationDocument,
+  saveFollowUpDocument,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import { err } from '@gront-lys/core/result'
@@ -199,6 +204,7 @@ export type CasePageData = {
   readonly category?: string
   readonly ownerMemberId: string
   // Absent when the viewer may not read it.
+  // A deviation's "Hva det gjelder"; a follow up's description is `followUpDescription`.
   readonly description?: DescriptionData
   // The entries sections the viewer sees, in the type's order (spec 0018, AC-7).
   readonly entrySections: readonly EntriesData[]
@@ -206,6 +212,10 @@ export type CasePageData = {
   readonly parties?: DocumentData<DeviationParties>
   readonly assessment?: DocumentData<DeviationAssessment>
   readonly conclusion?: DocumentData<DeviationConclusion>
+  // A follow up's "Beskrivelse" and "Deloppgaver" (spec 0019, AC-3, AC-4), each only when the
+  // viewer reads it; its "Fremdrift" is one of `entrySections`.
+  readonly followUpDescription?: DocumentData<FollowUpDescription>
+  readonly subtasks?: DocumentData<FollowUpSubtasks>
   // The people on the case the viewer may see: everyone for leaders and the owner, else only
   // their own place (spec 0004).
   readonly people: readonly CasePerson[]
@@ -374,12 +384,17 @@ export async function caseByReferenceAction({
   const def = caseTypeOf(current.type)
   const events = view.events.map(lineOf)
   const created = view.created ? lineOf(view.created) : undefined
-  const section = view.sections.find((s) => s.key === 'description')
+  const isDeviation = current.type === 'deviation'
+  const section = isDeviation
+    ? view.sections.find((s) => s.key === 'description')
+    : undefined
   const description = section ? descriptionOf(section) : undefined
   const offered = offeredActions(view)
   const offers = (key: string, action: SectionActionKey) =>
     (offered.sections[key] ?? []).includes(action)
-  const editsDescription = offers('description', 'saveSection')
+  // "Hva det gjelder" on a deviation; a follow up's description has its own `canSave`.
+  const editsDescription =
+    current.type === 'deviation' && offers('description', 'saveSection')
   const addsPeople = offered.case.includes('addPerson')
 
   const entrySections: EntriesData[] = Object.entries(def.sections).flatMap(
@@ -417,9 +432,22 @@ export async function caseByReferenceAction({
       canSave: offers(key, 'saveSection'),
     }
   }
-  const parties = documentOf('parties', deviationPartiesSchema)
-  const assessment = documentOf('assessment', deviationAssessmentSchema)
-  const conclusion = documentOf('conclusion', deviationConclusionSchema)
+  const parties = isDeviation
+    ? documentOf('parties', deviationPartiesSchema)
+    : undefined
+  const assessment = isDeviation
+    ? documentOf('assessment', deviationAssessmentSchema)
+    : undefined
+  const conclusion = isDeviation
+    ? documentOf('conclusion', deviationConclusionSchema)
+    : undefined
+  const isFollowUp = current.type === 'follow_up'
+  const followUpDescription = isFollowUp
+    ? documentOf('description', followUpDescriptionSchema)
+    : undefined
+  const subtasks = isFollowUp
+    ? documentOf('subtasks', followUpSubtasksSchema)
+    : undefined
   const partyIds = partyMemberIds(parties?.content)
 
   // The suggested member's status is read only for a viewer who may add them (AC-5, AC-15).
@@ -474,6 +502,8 @@ export async function caseByReferenceAction({
     parties,
     assessment,
     conclusion,
+    followUpDescription,
+    subtasks,
     people: view.people,
     suggestedAffected,
     memberOptions,
@@ -700,7 +730,9 @@ export type SectionData = {
 // Spec 0018, AC-4: every document section of a deviation saves here. `can` checks the section's
 // writers, core the section's schema and the description's own rules (`date_in_future` against
 // today in Europe/Oslo, a newly suggested teacher). The suggested member is read only after
-// `can` passed.
+// `can` passed. A follow up's "Beskrivelse" and "Deloppgaver" save here too (spec 0019, AC-3,
+// AC-4), through `saveFollowUpDocument`: a tick's `doneOn` is today by this server's clock, and a
+// repeated tick writes nothing.
 export async function saveDeviationSectionAction({
   tx,
   actor,
@@ -714,6 +746,17 @@ export async function saveDeviationSectionAction({
     actor,
     action: { key: 'saveSection', section: data.key },
     act: async (state) => {
+      if (state.case.type === 'follow_up') {
+        return saveFollowUpDocument(
+          state,
+          {
+            key: data.key,
+            content: data.content,
+            expectedVersion: data.expectedSectionVersion,
+          },
+          ctx,
+        )
+      }
       if (state.case.type !== 'deviation') return err('unknown_section')
       return saveDeviationDocument(
         state,

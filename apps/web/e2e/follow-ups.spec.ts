@@ -1,12 +1,15 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, open, signedInContext, test } from './support/fixtures'
+import { settled } from './support/settled'
 
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const phone = { width: 390, height: 844 }
 const desktop = { width: 1280, height: 800 }
 
 async function axeViolations(page: Page) {
+  // Contrast is read from the settled page, not a button mid transition.
+  await settled(page)
   const results = await new AxeBuilder({ page }).withTags(wcag).analyze()
   return results.violations.map((v) => `${v.id}: ${v.help}`)
 }
@@ -145,4 +148,160 @@ test('a leader creates a follow up for a teacher, who finds it on the Tiltak pag
     [],
   )
   await asOther.context.close()
+})
+
+// Spec 0019, AC-3 and AC-4: the owner writes the description, adds, reorders and ticks
+// subtasks, and logs progress at 390px; the controller reads it all on a desktop, writes progress
+// and cannot tick.
+test('the owner works a follow up through its sections, and the controller only adds progress', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const owner = await data.account()
+  const controller = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: owner.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  const controllerId = await data.member({
+    schoolId: school.id,
+    userId: controller.userId,
+    role: 'teacher',
+    givenName: 'Kari',
+    familyName: 'Kontroll',
+  })
+  const base = `/s/${school.slug}`
+
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: desktop,
+  })
+  await open(asLeader.page, `${base}/tiltak/ny`)
+  await asLeader.page.getByLabel('Tittel').fill('Øv på speilrutinen')
+  await asLeader.page
+    .getByLabel('Ansvarlig')
+    .selectOption({ label: 'Tor Lærer' })
+  await asLeader.page.getByLabel('Frist').fill('2099-06-01')
+  await asLeader.page.getByRole('button', { name: 'Opprett tiltak' }).click()
+  await asLeader.page.waitForURL(/\/sak\/TIL-1$/)
+  await asLeader.context.close()
+
+  const asOwner = await signedInContext(browser, baseURL ?? '', owner, {
+    viewport: phone,
+  })
+  const page = asOwner.page
+  await open(page, `${base}/sak/TIL-1`)
+
+  // "Beskrivelse": what must be done, with the health hint.
+  const description = page.getByRole('region', { name: 'Beskrivelse' })
+  await expect(description).toContainText('Ingen beskrivelse ennå.')
+  await description.getByRole('button', { name: 'Rediger' }).click()
+  await expect(
+    description.getByText(/Ikke skriv helseopplysninger/),
+  ).toBeVisible()
+  await description
+    .getByLabel(/^Hva skal gjøres/)
+    .fill('Tre økter med speil og skulderblikk.')
+  await description.getByRole('button', { name: 'Lagre' }).click()
+  await expect(description).toContainText(
+    'Tre økter med speil og skulderblikk.',
+  )
+
+  // "Deloppgaver": two added, the second moved up by keyboard.
+  const subtasks = page.getByRole('region', { name: 'Deloppgaver' })
+  await expect(subtasks).toContainText('Ingen deloppgaver ennå.')
+  await subtasks.getByRole('button', { name: 'Rediger' }).click()
+  await subtasks.getByRole('button', { name: 'Legg til deloppgave' }).click()
+  const first = subtasks.getByRole('group', { name: 'Deloppgave 1' })
+  await first.getByLabel(/^Hva skal gjøres/).fill('Les rutinen')
+  await subtasks.getByRole('button', { name: 'Legg til deloppgave' }).click()
+  const second = subtasks.getByRole('group', { name: 'Deloppgave 2' })
+  await second.getByLabel(/^Hva skal gjøres/).fill('Øv i bilen')
+  await second.getByLabel('Frist').fill('2020-01-01')
+  expect(await axeViolations(page), 'axe on the subtask form').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await second.getByRole('button', { name: 'Flytt deloppgave 2 opp' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(
+    subtasks
+      .getByRole('group', { name: 'Deloppgave 1' })
+      .getByLabel(/^Hva skal gjøres/),
+  ).toHaveValue('Øv i bilen')
+  await subtasks.getByRole('button', { name: 'Lagre' }).click()
+  const items = subtasks.getByRole('listitem')
+  await expect(items).toHaveCount(2)
+  await expect(items.first()).toContainText('Øv i bilen')
+  await expect(items.first()).toContainText('Frist 1. januar')
+  await expect(items.first()).toContainText('Forfalt')
+
+  // Ticked by keyboard: done today by the server's clock, and no longer overdue.
+  const tick = subtasks.getByRole('checkbox', { name: 'Øv i bilen' })
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(subtasks.getByText('Ferdig: Øv i bilen')).toBeVisible()
+  await expect(tick).toBeChecked()
+  await expect(items.first()).toContainText(/Ferdig \d+\. \p{L}+/u)
+  await expect(items.first()).not.toContainText('Forfalt')
+  await expect(
+    subtasks.getByRole('checkbox', { name: 'Les rutinen' }),
+  ).not.toBeChecked()
+
+  // "Fremdrift": one entry.
+  const progress = page.getByRole('region', { name: 'Fremdrift' })
+  await progress.getByLabel(/^Hva er gjort/).fill('Første økt holdt.')
+  await progress.getByRole('button', { name: 'Legg til' }).click()
+  await expect(progress).toContainText('Første økt holdt.')
+  await expect(progress.getByRole('button', { name: 'Legg til' })).toBeEnabled()
+  await expect(
+    page.getByRole('main').getByText('Oppdaterte deloppgavene').first(),
+  ).toBeVisible()
+  expect(await axeViolations(page), 'axe on the sections').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await asOwner.context.close()
+
+  // The controller reads every section, cannot tick or edit, and adds progress.
+  await data.followUpInControl({
+    schoolId: school.id,
+    number: 1,
+    controllerMemberId: controllerId,
+  })
+  const asController = await signedInContext(
+    browser,
+    baseURL ?? '',
+    controller,
+    { viewport: desktop },
+  )
+  const cp = asController.page
+  await open(cp, `${base}/sak/TIL-1`)
+  const theirSubtasks = cp.getByRole('region', { name: 'Deloppgaver' })
+  await expect(theirSubtasks).toContainText('Øv i bilen')
+  await expect(theirSubtasks).toContainText('Les rutinen')
+  await expect(theirSubtasks.getByRole('checkbox')).toHaveCount(0)
+  await expect(theirSubtasks.getByRole('button')).toHaveCount(0)
+  await expect(
+    cp.getByRole('region', { name: 'Beskrivelse' }).getByRole('button'),
+  ).toHaveCount(0)
+  const theirProgress = cp.getByRole('region', { name: 'Fremdrift' })
+  await theirProgress.getByLabel(/^Hva er gjort/).fill('Sett økt to.')
+  await theirProgress.getByRole('button', { name: 'Legg til' }).click()
+  await expect(theirProgress).toContainText('Sett økt to.')
+  await expect(
+    theirProgress.getByRole('button', { name: 'Legg til' }),
+  ).toBeEnabled()
+  expect(await axeViolations(cp), 'axe for the controller').toEqual([])
+  await cp.setViewportSize(phone)
+  expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await asController.context.close()
 })

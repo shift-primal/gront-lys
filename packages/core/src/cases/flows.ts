@@ -20,7 +20,12 @@ import {
   saveSection,
 } from './case.ts'
 import { vehicleCategory } from './types/deviation.ts'
-import type { Severity } from './values.ts'
+import {
+  type FollowUpSubtask,
+  followUpSubtasksInputSchema,
+  followUpSubtasksSchema,
+} from './types/follow-up.ts'
+import { isFrozen, type Severity } from './values.ts'
 
 // A member a deviation may concern, as the edge read it: absent when it found no such member.
 export type SuggestedMember = {
@@ -240,6 +245,85 @@ export function saveDeviationDocument(
     ctx,
   )
   return problem ? err(problem) : saved
+}
+
+// The subtasks as saved, or none; content that no longer parses counts as none.
+function savedSubtasks(state: CaseState): readonly FollowUpSubtask[] {
+  const saved = state.sections.find((s) => s.key === 'subtasks')?.content
+  const parsed = followUpSubtasksSchema.safeParse(saved)
+  return parsed.success ? parsed.data.items : []
+}
+
+// One stored item with its keys in one order, so two lists compare as text.
+function subtaskOf(item: FollowUpSubtask): FollowUpSubtask {
+  return {
+    id: item.id,
+    text: item.text,
+    ...(item.dueOn !== undefined ? { dueOn: item.dueOn } : {}),
+    ...(item.doneOn !== undefined ? { doneOn: item.doneOn } : {}),
+  }
+}
+
+// "Deloppgaver" (spec 0019, AC-4): the whole list as the form sends it, each item `done` or not.
+// A newly done item takes today in Europe/Oslo from `ctx.now`; one already done keeps its saved
+// date; an undone one has none. The list may shrink and be reordered. A save that leaves the list
+// as saved (a repeated tick) is an empty change, so it writes nothing and is never stale.
+function subtasksChange(
+  state: CaseState,
+  input: { readonly content: unknown; readonly expectedVersion?: number },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  if (isFrozen(state.case.stage)) return err('case_frozen')
+  const parsed = followUpSubtasksInputSchema.safeParse(input.content)
+  if (!parsed.success) return err('invalid_content')
+  const before = savedSubtasks(state)
+  const doneBefore = new Map(
+    before.flatMap((item) =>
+      item.doneOn !== undefined ? [[item.id, item.doneOn] as const] : [],
+    ),
+  )
+  const today = osloDay(ctx.now)
+  const items = parsed.data.items.map((item) =>
+    subtaskOf({
+      id: item.id,
+      text: item.text,
+      dueOn: item.dueOn,
+      doneOn: item.done ? (doneBefore.get(item.id) ?? today) : undefined,
+    }),
+  )
+  const unchanged =
+    JSON.stringify(items) === JSON.stringify(before.map(subtaskOf))
+  if (unchanged) return ok({ events: [] })
+  return saveSection(
+    state,
+    {
+      key: 'subtasks',
+      content: { items },
+      expectedVersion: input.expectedVersion,
+    },
+    ctx,
+  )
+}
+
+// One save of a follow up's document section (spec 0019, AC-3, AC-4): the section's schema and
+// writers as for any section, plus "Når ble behovet oppdaget?" never after today in Europe/Oslo,
+// and the subtasks' own rules (`subtasksChange`).
+export function saveFollowUpDocument(
+  state: CaseState,
+  input: {
+    readonly key: string
+    readonly content: unknown
+    readonly expectedVersion?: number
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  if (input.key === 'subtasks') return subtasksChange(state, input, ctx)
+  const saved = saveSection(state, input, ctx)
+  if (!saved.ok || input.key !== 'description') return saved
+  const foundOn = saved.value.section?.content.foundOn
+  return typeof foundOn === 'string' && foundOn > osloDay(ctx.now)
+    ? err('date_in_future')
+    : saved
 }
 
 // AC-5: the leader or owner adds an active teaching member as `affected` (the role and status
