@@ -62,6 +62,7 @@ const sourceDirs = [
 ]
 const sourceFiles = [
   'apps/web/playwright.config.ts',
+  'apps/web/playwright.staging.config.ts',
   'apps/web/vite.config.ts',
   'apps/worker/build.mjs',
   'vitest.config.ts',

@@ -1,0 +1,90 @@
+name: Staging smoke
+
+# After Railway deploys a commit to staging, a short signed out Playwright run against it
+# (apps/web/e2e/staging.spec.ts): the new commit is live, the sign in page renders with no errors
+# and passes axe, and an unknown email gets the refusal, which proves the database answers. Its only
+# secrets are the Cloudflare Access service token for staging; without them it runs as if staging
+# had no Access in front. Promoting a commit to production can require this run's success on its sha.
+#
+# Railway posts a commit status per service when a deploy finishes (context "<project> - web",
+# description "Success - <domain>"), and web's success on staging starts this run. Its GitHub
+# deployment statuses can't be relied on: on the first deploy only the waiting one arrived. A status
+# run always runs on main's head, so it only smoke tests a deploy of that head (an older deploy is
+# superseded anyway), and its sha is what Promote looks up. Railway's Wait for CI is already over
+# when this starts, so it never waits on it.
+run-name: Staging smoke ${{ github.sha }}
+
+on:
+  status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.state == 'success' && endsWith(github.event.context, ' - web') &&
+      contains(github.event.description, 'staging') && github.event.sha == github.sha)
+    # On the job, not the workflow: the skipped runs for other statuses must not cancel this one.
+    concurrency:
+      group: staging-smoke-${{ github.sha }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SMOKE_COMMIT: ${{ github.sha }}
+      CF_ACCESS_CLIENT_ID: ${{ secrets.STAGING_ACCESS_CLIENT_ID }}
+      CF_ACCESS_CLIENT_SECRET: ${{ secrets.STAGING_ACCESS_CLIENT_SECRET }}
+    steps:
+      - name: Deployment
+        env:
+          STATUS: ${{ github.event.context }} ${{ github.event.description }}
+        run: echo "Status '${STATUS:-manual run}', commit $SMOKE_COMMIT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SMOKE_COMMIT }}
+      # Staging's address is APP_URL in the committed .env.staging, so a domain change there moves this too.
+      - name: Staging URL
+        run: |
+          url="$(sed -n 's/^APP_URL=//p' .env.staging)"
+          [ -n "$url" ] || { echo "No APP_URL in .env.staging"; exit 1; }
+          echo "SMOKE_URL=$url" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps chromium
+      # The worker's deploy can report before web's, and a manual run may race a deploy.
+      - name: Wait until staging serves this commit
+        run: |
+          for _ in $(seq 1 60); do
+            code="$(curl -s -o health.json -w '%{http_code}' \
+              -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+              -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+              "$SMOKE_URL/api/health" || true)"
+            served="$(jq -r '.commit // empty' health.json 2>/dev/null || true)"
+            [ "$served" = "$SMOKE_COMMIT" ] && exit 0
+            sleep 5
+          done
+          if [ -n "$served" ]; then
+            echo "::error::$SMOKE_URL serves $served, not $SMOKE_COMMIT"
+          else
+            # 000 is no answer at all; a 302 or 403 is usually Cloudflare Access refusing the token.
+            echo "::error::No health answer from $SMOKE_URL/api/health (HTTP ${code:-000}); is APP_URL in .env.staging staging's address?"
+          fi
+          exit 1
+      - run: pnpm --filter web e2e:staging
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: staging-smoke-results
+          path: apps/web/test-results

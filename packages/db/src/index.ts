@@ -38,7 +38,11 @@ export {
   authorisationMemberId,
   type ConfirmAuthorisationError,
   confirmAuthorisation,
+  type EndAuthorisationError,
+  endAuthorisation,
   readAuthorisations,
+  readHeldAreas,
+  removeAuthorisation,
 } from './authorisations.ts'
 export {
   type AccessFacts,

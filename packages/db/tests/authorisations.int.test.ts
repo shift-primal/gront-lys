@@ -5,7 +5,10 @@ import {
   addAuthorisations,
   authorisationMemberId,
   confirmAuthorisation,
+  endAuthorisation,
   readAuthorisations,
+  readHeldAreas,
+  removeAuthorisation,
 } from '../src/authorisations.ts'
 import { type Tx, withSchool } from '../src/tenancy.ts'
 import {
@@ -342,6 +345,102 @@ describe.skipIf(!testEnv)('class authorisations (spec 0015)', () => {
       expect(await confirm(t.id, id, 3)).toEqual({ ok: false, error: 'ended' })
     })
 
+    const end = (
+      memberId: string,
+      id: string,
+      version: number,
+      endedOn = today,
+    ) =>
+      asLeader((tx) =>
+        endAuthorisation(tx, { ...byLeader(memberId), id, version, endedOn }),
+      )
+    const remove = (memberId: string, id: string, version: number) =>
+      asLeader((tx) =>
+        removeAuthorisation(tx, { ...byLeader(memberId), id, version }),
+      )
+
+    it('ends a row once, after which the class can be added again (AC-5)', async () => {
+      const { t, id } = await waiting()
+      expect(await end(t.id, id, 1, '2026-10-17')).toEqual({
+        ok: false,
+        error: 'in_future',
+      })
+      expect(await end(t.id, id, 1, '2026-10-15')).toEqual({
+        ok: false,
+        error: 'invalid_date',
+      })
+      expect(await end(t.id, id, 1)).toEqual({
+        ok: true,
+        value: { version: 2 },
+      })
+      expect(await end(t.id, id, 2)).toEqual({ ok: false, error: 'ended' })
+      const again = await asLeader((tx) =>
+        addAuthorisations(tx, {
+          ...byLeader(t.id),
+          classes: [{ code: 'B', validUntil: undefined }],
+          check: undefined,
+        }),
+      )
+      expect(again.ok).toBe(true)
+      expect(await events(t.id)).toEqual([
+        'authorisation_added',
+        'authorisation_ended',
+        'authorisation_added',
+      ])
+    })
+
+    it('ends no earlier than the latest check, and answers stale on an old version', async () => {
+      const { t, id } = await waiting()
+      await dbs.owner.query(
+        `update class_authorisation set created_at = '2026-09-01T10:00:00Z' where id = $1`,
+        [id],
+      )
+      expect((await confirm(t.id, id, 2)).ok).toBe(true)
+      expect(await end(t.id, id, 3, '2026-09-30')).toEqual({
+        ok: false,
+        error: 'before_check',
+      })
+      expect(await end(t.id, id, 2)).toEqual({ ok: false, error: 'stale' })
+      expect((await end(t.id, id, 3, '2026-10-01')).ok).toBe(true)
+    })
+
+    it('removes only a row with no check, leaving no class behind', async () => {
+      const { t, id } = await waiting()
+      expect(await remove(t.id, id, 2)).toEqual({ ok: false, error: 'stale' })
+      expect(await remove(t.id, id, 1)).toEqual({ ok: true, value: undefined })
+      const { rows } = await dbs.owner.query(
+        'select 1 from class_authorisation where id = $1',
+        [id],
+      )
+      expect(rows).toEqual([])
+      expect(await events(t.id)).toEqual([
+        'authorisation_added',
+        'authorisation_removed',
+      ])
+      const checked = await waiting()
+      expect((await confirm(checked.t.id, checked.id, 1)).ok).toBe(true)
+      expect(await remove(checked.t.id, checked.id, 2)).toEqual({
+        ok: false,
+        error: 'has_checks',
+      })
+    })
+
+    it('lets a confirm and an end of the same version race with one winner (AC-14)', async () => {
+      const { t, id } = await waiting()
+      const [confirmed, ended] = await Promise.all([
+        confirm(t.id, id, 1),
+        end(t.id, id, 1),
+      ])
+      expect([confirmed.ok, ended.ok].sort()).toEqual([false, true])
+      const { rows } = await dbs.owner.query(
+        `select count(*)::int as n from class_authorisation_check c
+         join class_authorisation a on a.id = c.authorisation_id
+         where a.id = $1 and a.ended_on is not null`,
+        [id],
+      )
+      expect(rows[0].n).toBe(0)
+    })
+
     it('finds the card through the row, and the stale row of another card gives nothing', async () => {
       const { t, id } = await waiting()
       expect(await asLeader((tx) => authorisationMemberId(tx, id))).toBe(t.id)
@@ -384,6 +483,45 @@ describe.skipIf(!testEnv)('class authorisations (spec 0015)', () => {
           return r.rows[0]?.n
         }),
       ).toBe(0)
+    })
+  })
+
+  describe('held areas (AC-5)', () => {
+    it('lists the member’s current areas with the classes the school offers in each', async () => {
+      const t = await newTeacher()
+      await dbs.owner.query(
+        `insert into class_offered (school_id, class_code, offered_from)
+         values ($1, 'A', '2026-01-01'), ($1, 'A2', '2026-01-01'), ($1, 'B', '2026-01-01')`,
+        [s.id],
+      )
+      await dbs.owner.query(
+        `insert into deputy_area_assignment (school_id, area, member_id, assigned_on, ended_on)
+         values ($1, 'am146', $2, '2026-01-01', '2026-02-01'),
+           ($1, 'tractor', $2, '2026-01-01', null)`,
+        [s.id, t.id],
+      )
+      expect(await asLeader((tx) => readHeldAreas(tx, t.id))).toEqual([
+        { area: 'tractor', offeredClasses: [] },
+      ])
+      await dbs.owner.query(
+        `update deputy_area_assignment set ended_on = '2026-10-01'
+         where member_id = $1 and ended_on is null`,
+        [t.id],
+      )
+      await dbs.owner.query(
+        `insert into deputy_area_assignment (school_id, area, member_id, assigned_on)
+         values ($1, 'mc', $2, '2026-10-01')`,
+        [s.id, t.id],
+      )
+      const held = await asLeader((tx) => readHeldAreas(tx, t.id))
+      expect(held.map((h) => [h.area, [...h.offeredClasses].sort()])).toEqual([
+        ['mc', ['A', 'A2']],
+      ])
+      await dbs.owner.query(
+        `update deputy_area_assignment set ended_on = '2026-10-16'
+         where member_id = $1 and ended_on is null`,
+        [t.id],
+      )
     })
   })
 

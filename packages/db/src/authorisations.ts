@@ -1,16 +1,22 @@
+import { osloDay } from '@gront-lys/core/oslo'
 import {
   type AuthorisationShown,
   canConfirm,
+  canEnd,
   canRecordCheck,
+  canRemove,
+  latestCheck,
 } from '@gront-lys/core/people'
 import { err, ok, type Result } from '@gront-lys/core/result'
-import type { MemberRole } from '@gront-lys/core/tenancy'
+import type { DeputyArea, MemberRole } from '@gront-lys/core/tenancy'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { mapConstraintError } from './errors.ts'
 import { recordMemberEvent } from './people-admin.ts'
 import {
   classAuthorisation,
   classAuthorisationCheck,
+  classOffered,
+  deputyAreaAssignment,
   licenceClass,
   member,
   teacherProfile,
@@ -179,7 +185,7 @@ function checkValues(
     checkedOn: check.checkedOn,
     validUntil,
     confirmedByMemberId: input.actorMemberId,
-    confirmedAt: sql`now()`,
+    confirmedAt: input.now,
   }
 }
 
@@ -234,6 +240,7 @@ export async function addAuthorisations(
             schoolId: input.schoolId,
             memberId: input.memberId,
             classCode: c.code,
+            createdAt: input.now,
           })),
         )
         .returning({
@@ -324,6 +331,143 @@ export async function confirmAuthorisation(
     .values(checkValues(input, row.id, input, input.validUntil))
   await recordEvents(tx, input, ['authorisation_confirmed'])
   return ok({ version: touched.version })
+}
+
+export type EndAuthorisationError =
+  | CardWriteError
+  | 'ended'
+  | 'in_future'
+  | 'invalid_date'
+  | 'before_check'
+
+// The row under the school lock, on the version the page loaded, with its checks.
+async function lockedAuthorisation(
+  tx: Tx,
+  input: AuthorisationWrite & { readonly id: string; readonly version: number },
+) {
+  const locked = await lockCard(tx, input)
+  if (!locked.ok) return locked
+  const [row] = await tx
+    .select()
+    .from(classAuthorisation)
+    .where(
+      and(
+        eq(classAuthorisation.id, input.id),
+        eq(classAuthorisation.memberId, input.memberId),
+      ),
+    )
+    .for('update')
+  if (!row) return err('stale')
+  const checks = await tx
+    .select({
+      id: classAuthorisationCheck.id,
+      confirmedAt: classAuthorisationCheck.confirmedAt,
+      checkedOn: classAuthorisationCheck.checkedOn,
+    })
+    .from(classAuthorisationCheck)
+    .where(eq(classAuthorisationCheck.authorisationId, row.id))
+  return ok({ row, checks })
+}
+
+// "Avslutt" (AC-5): sets the end day; the row moves to "Historikk" and the class can be added
+// again as a new row. The day is on or before today, not before the day the row was made, and
+// not before its latest check. Records `authorisation_ended`.
+export async function endAuthorisation(
+  tx: Tx,
+  input: AuthorisationWrite & {
+    readonly id: string
+    readonly version: number
+    readonly endedOn: string
+  },
+): Promise<Result<{ readonly version: number }, EndAuthorisationError>> {
+  const found = await lockedAuthorisation(tx, input)
+  if (!found.ok) return found
+  const { row, checks } = found.value
+  if (row.endedOn !== null) return err('ended')
+  if (row.version !== input.version) return err('stale')
+  const allowed = canEnd(
+    {
+      endedOn: undefined,
+      createdDay: osloDay(row.createdAt),
+      latestCheckedOn: latestCheck(checks)?.checkedOn,
+    },
+    input.endedOn,
+    input.today,
+  )
+  if (!allowed.ok) return allowed
+  const [written] = await tx
+    .update(classAuthorisation)
+    .set({ endedOn: input.endedOn })
+    .where(
+      and(
+        eq(classAuthorisation.id, row.id),
+        eq(classAuthorisation.version, row.version),
+        isNull(classAuthorisation.endedOn),
+      ),
+    )
+    .returning({ version: classAuthorisation.version })
+  if (!written) return err('stale')
+  await recordEvents(tx, input, ['authorisation_ended'])
+  return ok({ version: written.version })
+}
+
+// "Fjern" (AC-5): deletes a row still waiting for its first check, typed by mistake. A row with a
+// check is never deleted (the check's foreign key is the backstop). Records
+// `authorisation_removed`.
+export async function removeAuthorisation(
+  tx: Tx,
+  input: AuthorisationWrite & { readonly id: string; readonly version: number },
+): Promise<Result<void, CardWriteError | 'has_checks'>> {
+  const found = await lockedAuthorisation(tx, input)
+  if (!found.ok) return found
+  const { row, checks } = found.value
+  const allowed = canRemove(checks.length)
+  if (!allowed.ok) return allowed
+  if (row.version !== input.version) return err('stale')
+  const removed = await tx
+    .delete(classAuthorisation)
+    .where(
+      and(
+        eq(classAuthorisation.id, row.id),
+        eq(classAuthorisation.version, row.version),
+      ),
+    )
+    .returning({ id: classAuthorisation.id })
+  if (removed.length === 0) return err('stale')
+  await recordEvents(tx, input, ['authorisation_removed'])
+  return ok()
+}
+
+// The member's current deputy areas, each with the area's classes the school offers today, for
+// the warning on "Avslutt" (AC-5) and the deputy section.
+export async function readHeldAreas(
+  tx: Tx,
+  memberId: string,
+): Promise<
+  readonly {
+    readonly area: DeputyArea
+    readonly offeredClasses: readonly string[]
+  }[]
+> {
+  const held = await tx
+    .select({ area: deputyAreaAssignment.area })
+    .from(deputyAreaAssignment)
+    .where(
+      and(
+        eq(deputyAreaAssignment.memberId, memberId),
+        isNull(deputyAreaAssignment.endedOn),
+      ),
+    )
+  if (held.length === 0) return []
+  const offered = await tx
+    .select({ code: licenceClass.code, area: licenceClass.deputyArea })
+    .from(classOffered)
+    .innerJoin(licenceClass, eq(licenceClass.code, classOffered.classCode))
+    .where(isNull(classOffered.removedOn))
+  return held.map(({ area }) => ({
+    area,
+    offeredClasses: offered.filter((o) => o.area === area).map((o) => o.code),
+  }))
 }
 
 async function recordEvents(
