@@ -128,7 +128,10 @@ describe.skipIf(!testEnv)(
       expect(answer.ok).toBe(true)
     }
 
-    async function list(name: string, filters: Partial<TeaListFilters> = {}) {
+    async function list(
+      name: string,
+      filters: Partial<TeaListFilters> & { readonly after?: number } = {},
+    ) {
       const answer = await runSchoolAction(deps(name), {
         action: 'case.list',
         data: { slug: school.slug, status: 'all', ...filters },
@@ -138,8 +141,10 @@ describe.skipIf(!testEnv)(
       return answer.value
     }
 
-    const refs = async (name: string, filters: Partial<TeaListFilters> = {}) =>
-      (await list(name, filters)).rows.map((r) => r.reference)
+    const refs = async (
+      name: string,
+      filters: Partial<TeaListFilters> & { readonly after?: number } = {},
+    ) => (await list(name, filters)).rows.map((r) => r.reference)
 
     beforeAll(async () => {
       dbs = connectTestDbs()
@@ -304,6 +309,21 @@ describe.skipIf(!testEnv)(
       expect(
         await refs('deputy', { foundThrough: addDays(today, -5) }),
       ).toEqual([])
+      // "Vis flere" sends the applied filters back with `after`, and the next page holds them to
+      // the same rows: from after C on, still only A.
+      const afterC = Number(refC.split('-')[1]) + 1
+      expect(
+        await refs('deputy', {
+          teacher: id(members, 'colleague'),
+          after: afterC,
+        }),
+      ).toEqual([refA])
+      expect(
+        await refs('deputy', {
+          foundFrom: addDays(today, -6),
+          after: Number(refB.split('-')[1]),
+        }),
+      ).toEqual([refA])
     })
 
     it('makes a follow up and a meeting from the case for a leader of it, never for the reporter (AC-12)', async () => {
