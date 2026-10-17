@@ -486,7 +486,10 @@ test('a participant is invited, then confirms reading the minutes of the closed 
   await confirm.focus()
   await tp.keyboard.press('Enter')
   await expect(receipts).toContainText('1 av 1 har lest referatet.')
-  await expect(receipts).toContainText(/Lest i dag kl\. \d\d\.\d\d/)
+  // The receipt's time is `case_event.created_at`, the database's clock, and the page words it
+  // against the server's `now`: across Oslo midnight the two fall on different days, so either
+  // day is right here.
+  await expect(receipts).toContainText(/Lest i (dag|går) kl\. \d\d\.\d\d/)
   await expect(confirm).toHaveCount(0)
   await expect(
     tp.getByText('Bekreftet at referatet er lest (versjon 1).').first(),
