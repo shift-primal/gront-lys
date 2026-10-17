@@ -462,6 +462,7 @@ describe('the inbox (AC-8, `inboxLeadersSeeNew`)', () => {
       reporterMemberId: deputyId,
       createdAt: now,
       stepChangedAt: now,
+      viewerRoles: [],
     }
     expect(
       picksCase(row, {

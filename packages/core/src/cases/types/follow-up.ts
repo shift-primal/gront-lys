@@ -72,6 +72,13 @@ export type FollowUpSubtask = z.output<typeof followUpSubtaskSchema>
 export type FollowUpSubtasks = z.output<typeof followUpSubtasksSchema>
 export type FollowUpSubtasksInput = z.input<typeof followUpSubtasksInputSchema>
 
+// "Send til kontroll" (AC-6): the one way into control, from work, setting one controller.
+export const followUpControl = {
+  from: 'in_progress',
+  to: 'for_control',
+  role: 'controller',
+} as const
+
 // Who reads every section of a follow up (AC-3): the teachers it concerns and the controller too.
 const sectionReaders = ['leader', 'owner', 'affected', 'controller'] as const
 

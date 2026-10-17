@@ -11,6 +11,7 @@ import { caseBadgeWord, nextStepLine } from './case-words'
 import { DescriptionSection } from './description-section'
 import { EntriesSection } from './entries-section'
 import { FactsSection } from './facts-section'
+import { SendToControlButton } from './follow-up-control'
 import {
   FollowUpDescriptionSection,
   SubtasksSection,
@@ -129,13 +130,14 @@ export function CasePage({
             <h2 className="text-xl">{m.case_next_heading()}</h2>
             <p>{nextStepLine(page)}</p>
             <div className="flex flex-wrap gap-3">
+              <SendToControlButton page={page} schoolSlug={schoolSlug} />
               {page.offered.moves.map((move, index) => (
                 <MoveButton
                   key={move.to}
                   page={page}
                   schoolSlug={schoolSlug}
                   move={move}
-                  primary={index === 0}
+                  primary={index === 0 && !page.offered.sendToControl}
                 />
               ))}
               <MoreMenu page={page} schoolSlug={schoolSlug} />

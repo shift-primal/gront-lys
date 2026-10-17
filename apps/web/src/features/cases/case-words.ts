@@ -66,20 +66,36 @@ export function eventWords(
       if (line.role === 'affected') {
         return m.case_event_person_added_affected({ name })
       }
+      if (line.role === 'controller') {
+        return m.case_event_person_added_controller({ name })
+      }
       return line.role === 'reporter'
         ? m.case_event_person_added_reporter({ name })
         : m.case_event_person_added({ name })
     }
     case 'person_removed': {
       const name = memberName(names, line.memberId)
+      if (line.role === 'controller') {
+        return m.case_event_person_removed_controller({ name })
+      }
       return line.role === 'affected'
         ? m.case_event_person_removed_affected({ name })
         : m.case_event_person_removed({ name })
     }
-    case 'step_changed':
-      return m.case_event_step_changed({ step: stepLabel(type, line.to ?? '') })
+    case 'step_changed': {
+      // "Send tilbake" out of a follow up's control says what must be done (spec 0019, AC-6).
+      if (type === 'follow_up' && line.from === 'for_control') {
+        return m.case_event_follow_up_sent_back({ reason })
+      }
+      const step = stepLabel(type, line.to ?? '')
+      return line.reason
+        ? m.case_event_step_changed_reason({ step, reason })
+        : m.case_event_step_changed({ step })
+    }
     case 'closed':
-      return m.case_event_closed()
+      return type === 'follow_up' && line.from === 'for_control'
+        ? m.case_event_follow_up_approved()
+        : m.case_event_closed()
     case 'cancelled':
       return m.case_event_cancelled({ reason })
     case 'reopened':
@@ -124,6 +140,12 @@ export function nextStepLine(page: CasePageData): string {
       ? m.case_next_follow_up_open()
       : m.case_next_follow_up_open_other()
   }
+  // In control only the controller or a leader moves it (spec 0019, AC-6).
+  if (page.type === 'follow_up' && page.step === 'for_control') {
+    return page.offered.moves.length > 0
+      ? m.case_next_follow_up_for_control()
+      : m.case_next_follow_up_for_control_other()
+  }
   if (page.type === 'follow_up' && page.stage === 'in_progress') {
     return m.case_next_follow_up_in_progress()
   }
@@ -141,9 +163,22 @@ export function nextStepLine(page: CasePageData): string {
   }
 }
 
+// The two moves out of a follow up's control (spec 0019, AC-6): "Godkjenn og lukk" and "Send
+// tilbake", or none for any other move.
+export function controlMove(
+  page: Pick<CasePageData, 'type' | 'step'>,
+  move: CaseMove,
+): 'approve' | 'send_back' | undefined {
+  if (page.type !== 'follow_up' || page.step !== 'for_control') return undefined
+  return move.stage === 'closed' ? 'approve' : 'send_back'
+}
+
 // "Start behandling" into handling, "Lukk uten behandling" from a new case, "Lukk saken" after.
 // The move carries its stage, so this reads no registry (spec 0018, AC-11).
 export function moveLabel(page: CasePageData, move: CaseMove): string {
+  const control = controlMove(page, move)
+  if (control === 'approve') return m.follow_up_control_approve()
+  if (control === 'send_back') return m.follow_up_control_send_back()
   if (move.stage === 'closed') {
     return page.stage === 'new'
       ? m.case_move_close_unhandled()
@@ -182,6 +217,8 @@ export function caseErrorText(error: string): string {
       return m.case_error_date_in_future()
     case 'due_in_past':
       return m.case_error_due_in_past()
+    case 'controller_is_owner':
+      return m.case_error_controller_is_owner()
     case 'field_required':
       return m.case_error_field_required()
     case 'member_not_found':

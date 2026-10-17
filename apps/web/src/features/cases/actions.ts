@@ -29,6 +29,7 @@ import {
   deviationReport,
   type FollowUpDescription,
   type FollowUpSubtasks,
+  followUpControl,
   followUpDescriptionSchema,
   followUpSubtasksSchema,
   type MoveTarget,
@@ -50,6 +51,7 @@ import {
   createCaseRecord,
   findCaseByReference,
   licenceClasses,
+  loadCase,
   type MemberOption,
   memberNames,
   memberStatus,
@@ -233,7 +235,11 @@ export type CasePageData = {
     readonly case: readonly string[]
     readonly moves: readonly CaseMove[]
     readonly description: boolean
+    // "Send til kontroll" (spec 0019, AC-6): a follow up in progress, for its owner or a leader.
+    readonly sendToControl: boolean
   }
+  // Who may control it: every active member but the owner; only when `sendToControl` is offered.
+  readonly controllerOptions?: readonly MemberOption[]
   // Who the case may be given to; only when `changeOwner` is offered.
   readonly ownerOptions?: readonly MemberOption[]
   // Who the description may suggest and "Personer" may add (spec 0018, AC-6); only when the
@@ -396,6 +402,11 @@ export async function caseByReferenceAction({
   const editsDescription =
     current.type === 'deviation' && offers('description', 'saveSection')
   const addsPeople = offered.case.includes('addPerson')
+  // The same check `sendFollowUpToControl` runs: `changeStep` from the step control starts at.
+  const sendsToControl =
+    current.type === 'follow_up' &&
+    current.step === followUpControl.from &&
+    offered.case.includes('changeStep')
 
   const entrySections: EntriesData[] = Object.entries(def.sections).flatMap(
     ([key, s]) => {
@@ -473,8 +484,15 @@ export async function caseByReferenceAction({
     ),
     ...memberIdsOf([...events, ...(created ? [created] : [])]),
   ])
+  const members =
+    offered.case.includes('changeOwner') || sendsToControl
+      ? await activeMembers(tx)
+      : undefined
   const ownerOptions = offered.case.includes('changeOwner')
-    ? await activeMembers(tx)
+    ? members
+    : undefined
+  const controllerOptions = sendsToControl
+    ? members?.filter((option) => option.id !== current.ownerMemberId)
     : undefined
   const teacherOptions =
     editsDescription || addsPeople ? await activeTeachingMembers(tx) : undefined
@@ -516,8 +534,10 @@ export async function caseByReferenceAction({
       case: offered.case,
       moves: offered.steps.map((to) => movesOf(def, current.step, to, view)),
       description: editsDescription,
+      sendToControl: sendsToControl,
     },
     ownerOptions,
+    controllerOptions,
     teacherOptions,
     today: osloDay(now),
     names,
@@ -647,7 +667,13 @@ export async function moveCaseAction({
   }
   return {
     ok: true as const,
-    value: { step: result.value.case.step, stage: result.value.case.stage },
+    value: {
+      step: result.value.case.step,
+      stage: result.value.case.stage,
+      // A controller's move out of control takes them off the case (spec 0019, AC-6), and then
+      // they may no longer see it, so the page goes elsewhere instead of reloading it.
+      visible: (await loadCase(tx, { caseId: data.caseId })).ok,
+    },
   }
 }
 

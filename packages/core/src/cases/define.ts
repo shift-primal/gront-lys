@@ -1,10 +1,11 @@
 import type { z } from 'zod'
 import type { MemberRole } from '../tenancy/values.ts'
-import type {
-  Audience,
-  CasePersonRole,
-  CaseStage,
-  SectionKind,
+import {
+  type Audience,
+  type CasePersonRole,
+  type CaseStage,
+  casePersonRoles,
+  type SectionKind,
 } from './values.ts'
 
 export type FieldRule = 'required' | 'optional' | 'absent'
@@ -93,4 +94,19 @@ export function defineCaseType<
   const Section extends string,
 >(def: CaseTypeDefinition<Step, Section>): CaseTypeDefinition<Step, Section> {
   return def
+}
+
+// The person roles a type's `stepMovers` names (spec 0019, AC-6), for one step or for any: a
+// place on a case held only while it sits at that step, such as the controller in `for_control`.
+// Only the flow that enters the step sets it (`sendToControl`), leaving the step removes it, and
+// no plain person change may add or remove it.
+export function stepRoles(
+  def: Pick<CaseTypeDefinition, 'stepMovers'>,
+  step?: string,
+): readonly CasePersonRole[] {
+  const movers = def.stepMovers ?? {}
+  const audiences = Object.entries(movers).flatMap(([key, list]) =>
+    step === undefined || key === step ? (list ?? []) : [],
+  )
+  return casePersonRoles.filter((role) => audiences.includes(role))
 }

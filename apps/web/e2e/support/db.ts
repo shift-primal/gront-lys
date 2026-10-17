@@ -229,7 +229,7 @@ export function e2eData() {
       )
     },
 
-    // A follow up sent to control (spec 0019, AC-6), as "Send til kontroll" will leave it: the
+    // A follow up sent to control (spec 0019, AC-6), as "Send til kontroll" leaves it: the
     // member on it as `controller` and the case at `for_control`.
     async followUpInControl(input: {
       readonly schoolId: string

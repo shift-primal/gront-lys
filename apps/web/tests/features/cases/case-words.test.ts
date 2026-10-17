@@ -7,6 +7,7 @@ import {
   actorName,
   caseBadgeWord,
   caseErrorText,
+  controlMove,
   eventWords,
   memberName,
   moveLabel,
@@ -51,7 +52,7 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     people: [],
     seenEventId: undefined,
     olderBeforeEventId: undefined,
-    offered: { case: [], moves: [], description: false },
+    offered: { case: [], moves: [], description: false, sendToControl: false },
     names,
     viewerIsReporter: false,
     today: '2026-10-03',
@@ -261,6 +262,7 @@ describe('nextStepLine', () => {
               { to: 'closed', stage: 'closed', needsReason: true },
             ],
             description: false,
+            sendToControl: false,
           },
         }),
       ),
@@ -365,5 +367,91 @@ describe('caseErrorText', () => {
   it('asks you to try again for anything unexpected, never showing the code', () => {
     expect(caseErrorText('id_conflict')).toBe('Kunne ikke lagre. Prøv igjen.')
     expect(caseErrorText('')).toBe('Kunne ikke lagre. Prøv igjen.')
+  })
+})
+
+describe('control words (spec 0019, AC-6)', () => {
+  const back = {
+    to: 'in_progress',
+    stage: 'in_progress',
+    needsReason: true,
+  } as const
+  const close = { to: 'closed', stage: 'closed', needsReason: false } as const
+  const inControl = page({
+    type: 'follow_up',
+    reference: 'TIL-1',
+    stage: 'in_progress',
+    step: 'for_control',
+  })
+
+  it('names the two moves out of control "Godkjenn og lukk" and "Send tilbake"', () => {
+    expect(controlMove(inControl, close)).toBe('approve')
+    expect(controlMove(inControl, back)).toBe('send_back')
+    expect(moveLabel(inControl, close)).toBe('Godkjenn og lukk')
+    expect(moveLabel(inControl, back)).toBe('Send tilbake')
+    // Closing straight from work stays "Lukk saken" (AC-7).
+    const working = { ...inControl, step: 'in_progress' }
+    expect(controlMove(working, close)).toBeUndefined()
+    expect(moveLabel(working, close)).toBe('Lukk saken')
+  })
+
+  it('tells the movers what to do and everyone else that it waits for the controller', () => {
+    expect(
+      nextStepLine({
+        ...inControl,
+        offered: { ...inControl.offered, moves: [back, close] },
+      }),
+    ).toBe(
+      'Tiltaket er sendt til kontroll. Godkjenn og lukk det, eller send det tilbake med det som må gjøres.',
+    )
+    expect(nextStepLine(inControl)).toBe(
+      'Tiltaket er sendt til kontroll og venter på kontrolløren.',
+    )
+  })
+
+  it('words the controller on the timeline and the owner refusal', () => {
+    expect(
+      eventWords(
+        line({ kind: 'person_added', memberId: kari, role: 'controller' }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Satte Kari Lærer som kontrollør')
+    expect(
+      eventWords(
+        line({ kind: 'person_removed', memberId: kari, role: 'controller' }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Kari Lærer er ikke lenger kontrollør')
+    expect(
+      eventWords(
+        line({
+          kind: 'step_changed',
+          from: 'for_control',
+          to: 'in_progress',
+          reason: 'Legg ved referatet',
+        }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Sendte tiltaket tilbake: Legg ved referatet')
+    expect(
+      eventWords(
+        line({ kind: 'closed', from: 'for_control', to: 'closed' }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Godkjente og lukket tiltaket')
+    expect(
+      eventWords(
+        line({ kind: 'closed', from: 'in_progress', to: 'closed' }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Lukket saken')
+    expect(caseErrorText('controller_is_owner')).toBe(
+      'Den ansvarlige kan ikke kontrollere sitt eget tiltak.',
+    )
   })
 })

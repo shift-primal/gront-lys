@@ -402,7 +402,7 @@ export async function eventsSince(
 
 type Applied = { case?: CaseRow; section?: CaseSection }
 
-// Only for changes that passed every check. People come before the section: a section's RLS
+// Only for changes that passed every check. New people come before the section: a section's RLS
 // policy needs its case visible, and for a teacher who reports, the reporter row is what makes
 // it visible (spec 0007). No change adds people to an existing case together with a section, so
 // a lost race for a first save still writes nothing. A constraint error here is a bug, so it throws.
@@ -479,17 +479,7 @@ async function applyCaseChange(
     if (!row) throw new Error('case patch missed its row')
     patched = toCaseRow(row)
   }
-  for (const person of change.removePeople ?? []) {
-    await tx
-      .delete(casePerson)
-      .where(
-        and(
-          eq(casePerson.caseId, caseId),
-          eq(casePerson.memberId, person.memberId),
-          eq(casePerson.role, person.role),
-        ),
-      )
-  }
+  let idTaken = false
   if (change.events.length > 0) {
     const inserted = await tx
       .insert(caseEvent)
@@ -510,8 +500,22 @@ async function applyCaseChange(
       // A note or entry carries the form's id; a repeat hits it here.
       .onConflictDoNothing({ target: caseEvent.id })
       .returning({ id: caseEvent.id })
-    if (inserted.length < change.events.length) return err('id_taken')
+    idTaken = inserted.length < change.events.length
   }
+  // People leave last: a member who removes their own place (the controller closing a follow up,
+  // spec 0019 AC-6) may no longer see the case, and its events' RLS needs it visible.
+  for (const person of change.removePeople ?? []) {
+    await tx
+      .delete(casePerson)
+      .where(
+        and(
+          eq(casePerson.caseId, caseId),
+          eq(casePerson.memberId, person.memberId),
+          eq(casePerson.role, person.role),
+        ),
+      )
+  }
+  if (idTaken) return err('id_taken')
   await notifyCase(tx, caseId)
   return ok({ case: patched, section })
 }

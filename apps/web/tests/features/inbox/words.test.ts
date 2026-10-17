@@ -17,9 +17,10 @@ const today = new Date('2026-10-03T06:12:00Z')
 const lateYesterday = new Date('2026-10-02T21:59:00Z')
 
 describe('groupWords and groupTones (AC-4)', () => {
-  it('names the four groups as the inbox heads them', () => {
+  it('names the groups as the inbox heads them', () => {
     expect(groupWords.forfalt()).toBe('Forfalt')
     expect(groupWords.snart()).toBe('Snart frist')
+    expect(groupWords.kontroll()).toBe('Til kontroll')
     expect(groupWords.venter()).toBe('Venter på deg')
     expect(groupWords.planlagt()).toBe('Planlagt')
   })
@@ -28,6 +29,7 @@ describe('groupWords and groupTones (AC-4)', () => {
     expect(groupTones).toEqual({
       forfalt: 'danger',
       snart: 'warning',
+      kontroll: 'info',
       venter: 'info',
       planlagt: 'neutral',
     })
@@ -143,5 +145,17 @@ describe('actionWord (AC-5)', () => {
   it('says "Vurder" for a new case and "Behandle" for one under behandling', () => {
     expect(actionWord('vurder')).toBe('Vurder')
     expect(actionWord('behandle')).toBe('Behandle')
+  })
+})
+
+describe('"Til kontroll" (spec 0019, AC-8)', () => {
+  it('has its own badge, reason and button', () => {
+    expect(badgeWord({ kind: 'for_control', tone: 'info' })).toBe(
+      'Til kontroll',
+    )
+    expect(reasonWords({ kind: 'for_control', at: today }, now)).toBe(
+      'Sendt til deg for kontroll i dag kl. 08.12.',
+    )
+    expect(actionWord('kontroller')).toBe('Kontroller')
   })
 })

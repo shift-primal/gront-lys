@@ -417,6 +417,35 @@ describe('the role table (AC-17)', () => {
     }
   })
 
+  it('The controller comes and goes only with the step move: no role adds or removes it by hand (spec 0019, AC-6)', () => {
+    const people = [
+      person('faglig_leder', 'reporter'),
+      person('office', 'affected'),
+      person('deputy_lead', 'controller'),
+    ]
+    for (const step of ['in_progress', 'for_control']) {
+      const t = target('follow_up', {
+        step,
+        ownerMemberId: ids.teacher,
+        area: undefined,
+        people,
+      })
+      for (const key of ['addPerson', 'removePerson'] as const) {
+        for (const a of [fl, deputy, teacher, office]) {
+          expect(allowed(a, { key, role: 'controller' }, t), key).toBe(false)
+        }
+        // The affected teacher is still the owner's and the leader's to change.
+        expect(allowed(fl, { key, role: 'affected' }, t), key).toBe(true)
+        expect(allowed(teacher, { key, role: 'affected' }, t), key).toBe(true)
+        expect(allowed(office, { key, role: 'affected' }, t), key).toBe(false)
+        expect(allowed(deputy, { key, role: 'affected' }, t), key).toBe(false)
+      }
+    }
+    // A type with no step roles keeps every role it declares open to leader or owner.
+    const d = target('deviation', { ownerMemberId: ids.faglig_leder })
+    expect(allowed(fl, { key: 'addPerson', role: 'affected' }, d)).toBe(true)
+  })
+
   it('Change a follow up: title and deadline for the owner; priority, category, owner and class for leaders; nothing for the affected teacher or the controller (spec 0019, AC-13)', () => {
     const t = target('follow_up', {
       step: 'in_progress',

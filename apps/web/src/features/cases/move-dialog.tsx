@@ -7,11 +7,11 @@ import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Textarea } from '@gront-lys/ui/input'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
-import { useRouter } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import type { z } from 'zod'
 import type { CaseMove, CasePageData } from './actions'
-import { caseErrorText, moveLabel, movesTo } from './case-words'
+import { caseErrorText, controlMove, moveLabel, movesTo } from './case-words'
 import { fieldMessage } from './form-errors'
 import { sectionRequiredText } from './labels'
 import { moveCase } from './server'
@@ -38,6 +38,7 @@ export function MoveButton({
   readonly primary: boolean
 }) {
   const router = useRouter()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [noteId, setNoteId] = useState('')
   const [failure, setFailure] = useState<string | undefined>()
@@ -46,10 +47,30 @@ export function MoveButton({
   const label = moveLabel(page, move)
   const closing = movesTo(move) === 'closed'
   const missing = move.missingSection
+  // "Godkjenn og lukk" or "Send tilbake" out of a follow up's control (spec 0019, AC-6).
+  const control = controlMove(page, move)
   const reasonLabel =
-    closing && page.stage === 'new'
-      ? m.case_move_close_reason()
-      : m.case_field_reason()
+    control === 'send_back'
+      ? m.follow_up_control_send_back_reason()
+      : closing && page.stage === 'new'
+        ? m.case_move_close_reason()
+        : m.case_field_reason()
+  const warning =
+    control === 'approve'
+      ? m.follow_up_control_approve_warning()
+      : control === 'send_back'
+        ? m.follow_up_control_send_back_warning()
+        : closing
+          ? m.case_move_close_warning()
+          : undefined
+  const done =
+    control === 'approve'
+      ? m.follow_up_control_approved()
+      : control === 'send_back'
+        ? m.follow_up_control_sent_back()
+        : closing
+          ? m.case_moved_closed()
+          : m.case_moved_handling()
 
   const schema = moveCaseFormFor(move.needsReason)
   const defaultValues: z.input<typeof schema> = { note: '', reason: '' }
@@ -103,9 +124,12 @@ export function MoveButton({
         return
       }
       setOpen(false)
-      toast({
-        title: closing ? m.case_moved_closed() : m.case_moved_handling(),
-      })
+      toast({ title: done })
+      // A controller's move takes them off the case, which they may then no longer see.
+      if (!answer.value.visible) {
+        await navigate({ to: '/s/$schoolSlug/innboks', params: { schoolSlug } })
+        return
+      }
       await router.invalidate()
     } catch {
       setFailure(m.case_error_failed())
@@ -133,9 +157,7 @@ export function MoveButton({
             open={open}
             onOpenChange={setOpen}
             title={label}
-            description={
-              closing && !blocked ? m.case_move_close_warning() : undefined
-            }
+            description={blocked ? undefined : warning}
             holdsUnsavedInput={dirty}
             onClosed={() => {
               const target = jumpTo.current

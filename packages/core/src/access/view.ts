@@ -109,8 +109,13 @@ export function caseView(
           (readsSection(event.sectionKey) ||
             (sharedToMe(event.sectionKey) && shared.has(event.id)))
         )
+      // A note is also read by who wrote it: the controller's note on "Godkjenn og lukk" or
+      // "Send tilbake" (spec 0019, AC-6), though the controller reads no other notes.
       case 'note_added':
-        return readsNotes
+        return (
+          readsNotes ||
+          (event.actor.kind === 'member' && event.actor.memberId === me)
+        )
       case 'person_added':
       case 'person_removed':
         return readsPeople || aboutMe(event)

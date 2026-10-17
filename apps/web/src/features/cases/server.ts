@@ -29,6 +29,7 @@ import {
   createFollowUpAction,
   followUpOptionsAction,
   listFollowUpsAction,
+  sendFollowUpToControlAction,
 } from './follow-up-actions'
 import { listDeviationsAction } from './list-actions'
 
@@ -157,7 +158,8 @@ export const changeCasePerson = createServerFn({ method: 'POST' })
         caseId: z.uuid(),
         seenEventId: z.uuid().optional(),
         memberId: z.uuid(),
-        role: z.literal('affected'),
+        // The controller is named so that `can` refuses it (spec 0019, AC-6).
+        role: z.enum(['affected', 'controller']),
         add: z.boolean(),
       }),
     ),
@@ -189,3 +191,17 @@ export const followUpOptions = createServerFn({ method: 'GET' })
 export const listFollowUps = createServerFn({ method: 'GET' })
   .validator(schoolInput(followUpListFilters.extend({ after: caseListCursor })))
   .handler(schoolHandler('case.list', listFollowUpsAction))
+
+// "Send til kontroll" (spec 0019, AC-6): the one way into control, naming its controller.
+export const sendFollowUpToControl = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      z.object({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        expectedVersion: z.number().int().nonnegative(),
+        controllerMemberId: z.uuid(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', sendFollowUpToControlAction))

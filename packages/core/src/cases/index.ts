@@ -42,6 +42,7 @@ export {
   type FieldRule,
   type SectionDefinition,
   type StepDefinition,
+  stepRoles,
 } from './define.ts'
 export { daysLeft, isOverdue } from './due.ts'
 export {
@@ -55,6 +56,7 @@ export {
   type SuggestedMember,
   saveDeviationDocument,
   saveFollowUpDocument,
+  sendToControl,
 } from './flows.ts'
 export {
   type AssessmentForm,
@@ -171,6 +173,7 @@ export {
   type FollowUpSubtasksInput,
   followUp,
   followUpCategories,
+  followUpControl,
   followUpDescriptionSchema,
   followUpProgressSchema,
   followUpSubtaskSchema,

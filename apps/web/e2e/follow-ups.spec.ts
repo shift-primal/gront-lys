@@ -388,3 +388,190 @@ test('a leader adds more details to a new follow up, and the teacher it concerns
   expect(await axeViolations(tp), 'axe for the teacher').toEqual([])
   await asTeacher.context.close()
 })
+
+// Spec 0019, AC-6 to AC-8: the owner sends a follow up to control at 390px; the controller finds
+// it under "Til kontroll" in the inbox on a desktop, sends it back with what must be done, and,
+// sent again, approves and closes it at 390px. Each move takes the controller off the case.
+test('the owner sends a follow up to control, and the controller sends it back, then approves it', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const owner = await data.account()
+  const controller = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: owner.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: controller.userId,
+    role: 'teacher',
+    givenName: 'Kari',
+    familyName: 'Kontroll',
+  })
+  const base = `/s/${school.slug}`
+
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: desktop,
+  })
+  await open(asLeader.page, `${base}/tiltak/ny`)
+  await asLeader.page.getByLabel('Tittel').fill('Øv på speilrutinen')
+  await asLeader.page
+    .getByLabel('Ansvarlig')
+    .selectOption({ label: 'Tor Lærer' })
+  await asLeader.page.getByLabel('Frist').fill('2099-06-01')
+  await asLeader.page.getByRole('button', { name: 'Opprett tiltak' }).click()
+  await asLeader.page.waitForURL(/\/sak\/TIL-1$/)
+  await asLeader.context.close()
+
+  // The owner starts the work, then sends it to control by keyboard at 390px.
+  const asOwner = await signedInContext(browser, baseURL ?? '', owner, {
+    viewport: phone,
+  })
+  const op = asOwner.page
+  await open(op, `${base}/sak/TIL-1`)
+  await op.getByRole('button', { name: 'Start arbeidet' }).click()
+  await op
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Start arbeidet' })
+    .click()
+  await expect(op.getByRole('dialog', { name: 'Start arbeidet' })).toHaveCount(
+    0,
+  )
+  const sendToControl = async () => {
+    await op.getByRole('button', { name: 'Send til kontroll' }).click()
+    const dialog = op.getByRole('dialog', { name: 'Send til kontroll' })
+    await expect(dialog).toBeVisible()
+    // The owner is not offered as controller.
+    await expect(
+      dialog
+        .getByLabel(/^Kontrollør/)
+        .locator('option', { hasText: 'Tor Lærer' }),
+    ).toHaveCount(0)
+    return dialog
+  }
+  let dialog = await sendToControl()
+  await dialog.getByRole('button', { name: 'Send til kontroll' }).click()
+  await expect(dialog.getByText('Fyll ut dette feltet.')).toBeVisible()
+  expect(await axeViolations(op), 'axe on the send dialog').toEqual([])
+  expect(await sideways(op), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await dialog.getByLabel(/^Kontrollør/).focus()
+  await dialog
+    .getByLabel(/^Kontrollør/)
+    .selectOption({ label: 'Kari Kontroll' })
+  await dialog.getByRole('button', { name: 'Send til kontroll' }).focus()
+  await op.keyboard.press('Enter')
+  await expect(
+    op.getByRole('dialog', { name: 'Send til kontroll' }),
+  ).toHaveCount(0)
+  const main = op.getByRole('main')
+  await expect(
+    main.getByText('Tiltaket er sendt til kontroll og venter på kontrolløren.'),
+  ).toBeVisible()
+  await expect(
+    main.getByText('Satte Kari Kontroll som kontrollør'),
+  ).toBeVisible()
+  // In control the owner neither closes nor sends back.
+  await expect(
+    op.getByRole('button', { name: 'Godkjenn og lukk' }),
+  ).toHaveCount(0)
+  await expect(op.getByRole('button', { name: 'Send tilbake' })).toHaveCount(0)
+  await expect(op.getByRole('button', { name: 'Lukk saken' })).toHaveCount(0)
+  expect(await axeViolations(op), 'axe in control, for the owner').toEqual([])
+
+  // The controller finds it under "Til kontroll" in the inbox, on a desktop.
+  const asController = await signedInContext(
+    browser,
+    baseURL ?? '',
+    controller,
+    { viewport: desktop },
+  )
+  const cp = asController.page
+  await open(cp, `${base}/innboks`)
+  const group = cp.getByRole('region', { name: /^Til kontroll/ })
+  await expect(group).toContainText('Øv på speilrutinen')
+  await expect(group).toContainText('Sendt til deg for kontroll')
+  expect(await axeViolations(cp), 'axe on the inbox').toEqual([])
+  await group
+    .getByRole('link', { name: 'Kontroller: Øv på speilrutinen' })
+    .click()
+  await cp.waitForURL(/\/sak\/TIL-1$/)
+  await expect(
+    cp
+      .getByRole('main')
+      .getByText(/Godkjenn og lukk det, eller send det tilbake/),
+  ).toBeVisible()
+
+  // "Send tilbake" asks what must be done.
+  await cp.getByRole('button', { name: 'Send tilbake' }).click()
+  const back = cp.getByRole('dialog', { name: 'Send tilbake' })
+  await back.getByRole('button', { name: 'Send tilbake' }).click()
+  await expect(back.getByText('Fyll ut dette feltet.').first()).toBeVisible()
+  expect(await axeViolations(cp), 'axe on send back').toEqual([])
+  await back
+    .getByLabel(/^Hva må gjøres/)
+    .fill('Legg ved referatet fra veiledningen.')
+  await back.getByRole('button', { name: 'Send tilbake' }).click()
+  // Off the case now, the controller lands in the inbox, where it is gone.
+  await cp.waitForURL(`**${base}/innboks`)
+  await expect(cp.getByText('Tiltaket er sendt tilbake').first()).toBeVisible()
+  await expect(
+    cp.getByRole('main').getByText('Øv på speilrutinen'),
+  ).toHaveCount(0)
+
+  // The owner reads why, and sends it to control again.
+  await open(op, `${base}/sak/TIL-1`)
+  await expect(
+    main.getByText('Legg ved referatet fra veiledningen.').first(),
+  ).toBeVisible()
+  await expect(
+    main.getByText('Kari Kontroll er ikke lenger kontrollør'),
+  ).toBeVisible()
+  dialog = await sendToControl()
+  await dialog
+    .getByLabel(/^Kontrollør/)
+    .selectOption({ label: 'Kari Kontroll' })
+  await dialog.getByRole('button', { name: 'Send til kontroll' }).click()
+  await expect(
+    op.getByRole('dialog', { name: 'Send til kontroll' }),
+  ).toHaveCount(0)
+
+  // At 390px the controller approves and closes it, with a note.
+  await cp.setViewportSize(phone)
+  await open(cp, `${base}/sak/TIL-1`)
+  await cp.getByRole('button', { name: 'Godkjenn og lukk' }).click()
+  const approve = cp.getByRole('dialog', { name: 'Godkjenn og lukk' })
+  await expect(approve).toContainText('kontrolløren fjernes fra det')
+  await approve.getByLabel(/^Notat/).fill('Godt dokumentert.')
+  expect(await axeViolations(cp), 'axe on approve').toEqual([])
+  expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await approve.getByRole('button', { name: 'Godkjenn og lukk' }).focus()
+  await cp.keyboard.press('Enter')
+  await cp.waitForURL(`**${base}/innboks`)
+  await expect(
+    cp.getByText('Tiltaket er godkjent og lukket').first(),
+  ).toBeVisible()
+  expect(await axeViolations(cp), 'axe on the inbox after').toEqual([])
+  await asController.context.close()
+
+  // The owner sees it closed, with the controller's note.
+  await open(op, `${base}/sak/TIL-1`)
+  await expect(main.getByText('Saken er lukket.')).toBeVisible()
+  await expect(main.getByText('Godt dokumentert.').first()).toBeVisible()
+  expect(await axeViolations(op), 'axe on the closed follow up').toEqual([])
+  expect(await sideways(op), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await asOwner.context.close()
+})

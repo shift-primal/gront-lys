@@ -1,4 +1,9 @@
-import { caseTypeKeys, caseTypeOf } from '@gront-lys/core/cases'
+import {
+  type CasePersonRole,
+  caseTypeKeys,
+  caseTypeOf,
+  stepRoles,
+} from '@gront-lys/core/cases'
 import type { InboxCase } from '@gront-lys/core/inbox'
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
 import { memberNames } from './people.ts'
@@ -20,17 +25,43 @@ const leadersSeeNew = caseTypeKeys.filter(
   (key) => caseTypeOf(key).inboxLeadersSeeNew !== false,
 )
 
-// AC-3 as SQL: open cases the member owns, plus new cases they did not report, of a type whose
-// new cases wait for a leader. The same rule as `picksCase` in core, so the count and the list
-// agree. RLS leaves out what they may not read.
+// Every (type, step, person role) where a person in that role moves the case out of that step
+// (`stepMovers`, spec 0019, AC-8): the controller of a follow up in control. From the registry,
+// passed as parameters.
+const stepRoleTriples = caseTypeKeys.flatMap((type) => {
+  const def = caseTypeOf(type)
+  return Object.keys(def.stepMovers ?? {}).flatMap((step) =>
+    stepRoles(def, step).map((role) => ({ type, step, role })),
+  )
+})
+
+// The member holds, on this case, a place its current step lists as a mover. Served by
+// case_person_member_role_idx.
+function holdsStepRole(memberId: string): SQL | undefined {
+  if (stepRoleTriples.length === 0) return undefined
+  const triples = sql.join(
+    stepRoleTriples.map(
+      (t) => sql`(${t.type}::text, ${t.step}::text, ${t.role}::text)`,
+    ),
+    sql`, `,
+  )
+  return sql`exists (select 1 from case_person p where p.case_id = ${caseFile.id} and p.member_id = ${memberId} and (${caseFile.type}::text, ${caseFile.step}::text, p.role::text) in (${triples}))`
+}
+
+// AC-3 as SQL: open cases the member owns, open cases at a step where the member's place on the
+// case moves it (spec 0019, AC-8), plus new cases they did not report, of a type whose new cases
+// wait for a leader. The same rule as `picksCase` in core, so the count and the list agree; one
+// row per case, so a case counts once. RLS leaves out what they may not read.
 function picked(input: InboxQuery): SQL | undefined {
   const owned = eq(caseFile.ownerMemberId, input.memberId)
   const open = inArray(caseFile.stage, ['new', 'in_progress'])
-  if (!input.includeNewUnowned) return and(open, owned)
+  const moves = holdsStepRole(input.memberId)
+  if (!input.includeNewUnowned) return and(open, or(owned, moves))
   return and(
     open,
     or(
       owned,
+      moves,
       and(
         eq(caseFile.stage, 'new'),
         inArray(caseFile.type, leadersSeeNew),
@@ -52,6 +83,10 @@ export async function listInboxCases(
       classLabel: licenceClass.label,
       area: licenceClass.deputyArea,
       reporterMemberId: reporterOf,
+      // The viewer's own places on the case, for core's step rule.
+      viewerRoles: sql<
+        CasePersonRole[]
+      >`coalesce((select array_agg(p.role::text order by p.role) from case_person p where p.case_id = ${caseFile.id} and p.member_id = ${input.memberId}), '{}')`,
       // When the case entered its current stage.
       stepChangedAt:
         sql`coalesce((select max(e.created_at) from case_event e where e.case_id = ${caseFile.id} and e.kind in ('step_changed', 'reopened')), ${caseFile.createdAt})`.mapWith(
@@ -85,6 +120,7 @@ export async function listInboxCases(
       : undefined,
     createdAt: row.createdAt,
     stepChangedAt: r.stepChangedAt,
+    viewerRoles: r.viewerRoles,
   }))
 }
 

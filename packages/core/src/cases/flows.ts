@@ -16,12 +16,15 @@ import {
   cancel,
   changeStep,
   createCase,
+  type NewCaseEvent,
   reopen,
   saveSection,
 } from './case.ts'
+import { caseTypeOf } from './registry.ts'
 import { vehicleCategory } from './types/deviation.ts'
 import {
   type FollowUpSubtask,
+  followUpControl,
   followUpSubtasksInputSchema,
   followUpSubtasksSchema,
 } from './types/follow-up.ts'
@@ -386,6 +389,82 @@ export function saveFollowUpDocument(
   return typeof foundOn === 'string' && foundOn > osloDay(ctx.now)
     ? err('date_in_future')
     : saved
+}
+
+// "Send til kontroll" (spec 0019, AC-6): the only way into `for_control`, from `in_progress`, in
+// one change: the chosen member as the one `controller` and the step move. The controller must
+// be an active member (`member_not_found`) other than the owner (`controller_is_owner`). Any
+// other controller on the case leaves; the chosen one already there is kept, so re-picking the
+// same member writes no remove and add pair. Who may is `can`'s call on `changeStep` (the owner
+// or a leader), and `canChange` checks the controller with the move.
+export function sendToControl(
+  state: CaseState,
+  input: {
+    readonly expectedVersion: number
+    readonly controllerMemberId: string
+    // The member's status, read by the edge; absent when it found no such member.
+    readonly controller?: { readonly status: MemberStatus }
+    readonly reason?: string
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const current = state.case
+  if (isFrozen(current.stage)) return err('case_frozen')
+  const stage = caseTypeOf(current.type, ctx.types).steps[followUpControl.to]
+    ?.stage
+  if (
+    current.type !== 'follow_up' ||
+    current.step !== followUpControl.from ||
+    !stage
+  ) {
+    return err('invalid_transition')
+  }
+  if (input.controllerMemberId === current.ownerMemberId) {
+    return err('controller_is_owner')
+  }
+  if (input.controller?.status !== 'active') return err('member_not_found')
+  const role = followUpControl.role
+  const others = state.people.filter(
+    (p) => p.role === role && p.memberId !== input.controllerMemberId,
+  )
+  const kept = state.people.some(
+    (p) => p.role === role && p.memberId === input.controllerMemberId,
+  )
+  const chosen: CasePerson = { memberId: input.controllerMemberId, role }
+  const removed = others.map((p) => ({ memberId: p.memberId, role }))
+  const events: readonly NewCaseEvent[] = [
+    ...removed.map(
+      (body): NewCaseEvent => ({
+        kind: 'person_removed',
+        actor: ctx.actor,
+        body,
+      }),
+    ),
+    ...(kept
+      ? []
+      : [
+          {
+            kind: 'person_added',
+            actor: ctx.actor,
+            body: chosen,
+          } as const,
+        ]),
+    {
+      kind: 'step_changed',
+      actor: ctx.actor,
+      reason: input.reason?.trim() || undefined,
+      body: { from: current.step, to: followUpControl.to },
+    },
+  ]
+  return ok({
+    patch: {
+      expectedVersion: input.expectedVersion,
+      values: { step: followUpControl.to, stage },
+    },
+    ...(kept ? {} : { addPeople: [chosen] }),
+    ...(removed.length > 0 ? { removePeople: removed } : {}),
+    events,
+  })
 }
 
 // AC-5: the leader or owner adds an active teaching member as `affected` (the role and status

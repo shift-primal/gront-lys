@@ -11,6 +11,7 @@ import {
   followUp,
   followUpCreate,
   type newFollowUpForm,
+  sendToControl,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import {
@@ -23,9 +24,11 @@ import {
   type MemberOption,
   memberStatus,
   memberStatuses,
+  updateCase,
 } from '@gront-lys/db'
 import type { z } from 'zod'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
+import { staleOf } from './actions'
 
 // The follow up server function bodies (spec 0019), run by `schoolHandler` inside the school's
 // transaction after the school action's check.
@@ -175,4 +178,48 @@ export async function listFollowUpsAction({
     today: osloDay(now),
   }
   return { ok: true as const, value }
+}
+
+export type SendToControlData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  readonly expectedVersion: number
+  readonly controllerMemberId: string
+}
+
+// "Send til kontroll" (AC-6): the controller and the move to `for_control` in one change, through
+// `updateCase`. `can` checks the move (the owner or a leader of the case) and `canChange` the
+// controller with it. The controller's status is read only after `can` passed, so a refused
+// sender learns nothing about a member id.
+export async function sendFollowUpToControlAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<SendToControlData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    action: { key: 'changeStep' },
+    act: async (state) =>
+      sendToControl(
+        state,
+        {
+          expectedVersion: data.expectedVersion,
+          controllerMemberId: data.controllerMemberId,
+          controller: await memberStatus(tx, {
+            memberId: data.controllerMemberId,
+          }),
+        },
+        ctx,
+      ),
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { step: result.value.case.step } }
 }

@@ -1,6 +1,7 @@
 export {
   type CaseBadge,
   caseBadge,
+  type InboxAction,
   type InboxBadge,
   type InboxCase,
   type InboxGroup,

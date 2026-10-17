@@ -299,7 +299,10 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
         noteId: randomUUID(),
         note: 'Ringer læreren',
       }),
-    ).toEqual({ ok: true, value: { step: 'handling', stage: 'in_progress' } })
+    ).toEqual({
+      ok: true,
+      value: { step: 'handling', stage: 'in_progress', visible: true },
+    })
     const handling = await page(leaderUser, reference)
     if (!handling) throw new Error('the leader reads the case')
     expect(handling.events.slice(0, 2).map((e) => e.kind)).toEqual([
@@ -332,7 +335,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     const closed = await move(leaderUser, concluded, { to: 'closed' })
     expect(closed).toEqual({
       ok: true,
-      value: { step: 'closed', stage: 'closed' },
+      value: { step: 'closed', stage: 'closed', visible: true },
     })
     expect(await move(leaderUser, concluded, { to: 'closed' })).toEqual(closed)
     expect(
@@ -528,7 +531,10 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     expect(refused).toMatchObject({ ok: false, error: 'stale' })
     expect(
       await move(leaderUser, await leaderPage(), { to: 'closed' }),
-    ).toEqual({ ok: true, value: { step: 'closed', stage: 'closed' } })
+    ).toEqual({
+      ok: true,
+      value: { step: 'closed', stage: 'closed', visible: true },
+    })
   })
 
   it('offers a closed case only reopen, and cancel and reopen need a reason (AC-11, AC-14)', async () => {
@@ -540,7 +546,10 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     })
     expect(
       await move(leaderUser, closed, { to: 'reopen', reason: 'Ny opplysning' }),
-    ).toEqual({ ok: true, value: { step: 'handling', stage: 'in_progress' } })
+    ).toEqual({
+      ok: true,
+      value: { step: 'handling', stage: 'in_progress', visible: true },
+    })
 
     const open = await leaderPage()
     expect(open.offered.case).not.toContain('reopen')
@@ -861,7 +870,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     ])
     expect(await move(teacherUser, concluded, { to: 'closed' })).toEqual({
       ok: true,
-      value: { step: 'closed', stage: 'closed' },
+      value: { step: 'closed', stage: 'closed', visible: true },
     })
 
     // Reopen keeps the conclusion, so closing again needs no new save.
@@ -891,7 +900,10 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
         to: 'closed',
         reason: ' Meldt to ganger ',
       }),
-    ).toEqual({ ok: true, value: { step: 'closed', stage: 'closed' } })
+    ).toEqual({
+      ok: true,
+      value: { step: 'closed', stage: 'closed', visible: true },
+    })
     expect((await page(leaderUser, otherRef))?.events[0]).toMatchObject({
       kind: 'closed',
       reason: 'Meldt to ganger',
