@@ -326,8 +326,8 @@ describe.skipIf(!testEnv)(
         error: 'section_required',
       })
       const resaved = await save('deputy', reference, 'correction', correction)
-      // The spoofed save above stored the same content, so it wrote no version; this re-save after
-      // the send back writes the second.
+      // The spoofed save above was the first, version 1; this re-save of the same content after the
+      // send back writes version 2.
       expect(resaved.ok && resaved.value.sectionVersion).toBe(2)
       expect((await move('deputy', reference, 'notifying')).ok).toBe(true)
       expect(await move('deputy', reference, 'verifying')).toEqual({
