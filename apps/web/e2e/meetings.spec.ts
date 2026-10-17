@@ -497,3 +497,191 @@ test('a participant is invited, then confirms reading the minutes of the closed 
   ).toHaveCount(0)
   await asTeacher.context.close()
 })
+
+// Spec 0020, AC-13 and AC-14 at 390px: a teacher reports a deviation that concerns a colleague;
+// the leader takes it up in a meeting with "Ta opp i møte" by keyboard, prefilled with the kind,
+// the class and the colleague ("<Navn> får se møtet"); both cases show the link in "Koblede saker"
+// by type; the leader closes the meeting and finds it under "Tidligere" with "Lest av", filters
+// by "Status" and "Deltaker" in the URL, and the reporter, who is not on the meeting, never sees it.
+test('a leader takes a deviation up in a meeting and finds it under "Tidligere"', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const reporter = await data.account()
+  const colleague = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: reporter.userId,
+    role: 'teacher',
+    givenName: 'Åse',
+    familyName: 'Annen',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: colleague.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  const base = `/s/${school.slug}`
+
+  const asReporter = await signedInContext(browser, baseURL ?? '', reporter, {
+    viewport: phone,
+  })
+  const rp = asReporter.page
+  await open(rp, `${base}/meld-avvik`)
+  await rp
+    .getByLabel('Hva slags avvik?')
+    .selectOption({ label: 'Nestenulykke' })
+  await rp.getByLabel('Kort tittel').fill('Bremset sent')
+  await rp
+    .getByLabel('Gjelder det en lærer?')
+    .selectOption({ label: 'Tor Lærer' })
+  await rp.getByLabel('Hva skjedde?').fill('Elev E-4821 bremset for sent.')
+  await rp.getByRole('button', { name: 'Meld avvik' }).click()
+  await rp.waitForURL(`**${base}/sak/AVV-1`)
+  // The reporter leads nothing, so cannot take it up in a meeting.
+  await expect(rp.getByRole('link', { name: 'Ta opp i møte' })).toHaveCount(0)
+
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: phone,
+  })
+  const page = asLeader.page
+  await open(page, `${base}/sak/AVV-1`)
+  const people = page.getByRole('region', { name: 'Personer' })
+  await people.getByRole('button', { name: 'Legg til som berørt' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Legg til som berørt' })
+  await confirm.getByRole('button', { name: 'Legg til som berørt' }).click()
+  await expect(confirm).toBeHidden()
+  await expect(people).toContainText('Tor Lærer · Berørt lærer')
+
+  // "Ta opp i møte", by keyboard, opens "Nytt møte" filled in from the deviation.
+  const escalate = page.getByRole('link', { name: 'Ta opp i møte' }).first()
+  await escalate.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForURL(`**${base}/moter/ny?fra=*`)
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Nytt møte' }),
+  ).toBeVisible()
+  await expect(page.getByText('Tas opp fra AVV-1: Bremset sent')).toBeVisible()
+  await expect(page.getByLabel('Hva slags møte?')).toHaveValue(
+    'escalated_deviation',
+  )
+  await expect(page.getByRole('checkbox', { name: 'Tor Lærer' })).toBeChecked()
+  await expect(page.getByText('Tor Lærer får se møtet')).toBeVisible()
+  await expect(page.getByText('Avviket forblir skjult')).toHaveCount(0)
+  expect(await axeViolations(page), 'axe on the prefilled form').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await page.getByLabel('Dato').fill('2020-05-04')
+  await page.getByLabel('Klokkeslett').fill('10:00')
+  await expect(page.getByLabel('Tittel')).toHaveValue(
+    'Avvik tatt opp i møte 04.05.2020',
+  )
+  await page.getByRole('button', { name: 'Lagre møtet' }).focus()
+  await page.keyboard.press('Enter')
+  await page.waitForURL(meetingUrl(1))
+
+  // "Koblede saker" groups by type: the deviation it came from, under "Avvik".
+  const linked = page.getByRole('region', { name: 'Koblede saker' })
+  await expect(linked.getByRole('heading', { name: 'Avvik' })).toBeVisible()
+  await expect(linked.getByRole('link', { name: 'AVV-1' })).toBeVisible()
+  await expect(linked).toContainText('Laget fra')
+  await expect(page.getByRole('main')).toContainText('Laget fra AVV-1')
+  expect(await axeViolations(page), 'axe on the meeting').toEqual([])
+
+  // Minutes and close in one save.
+  const minutes = page.getByRole('region', { name: 'Referat' })
+  await minutes.getByRole('button', { name: 'Rediger' }).click()
+  await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom bremsingen.')
+  await minutes.getByRole('button', { name: 'Lagre referat og lukk' }).click()
+  await expect(page.getByText('Lukket').first()).toBeVisible()
+
+  // The deviation lists the meeting under "Møter", and its line names it as a meeting.
+  await linked.getByRole('link', { name: 'AVV-1' }).click()
+  await page.waitForURL(`**${base}/sak/AVV-1`)
+  const madeHere = page.getByRole('region', { name: 'Koblede saker' })
+  await expect(madeHere.getByRole('heading', { name: 'Møter' })).toBeVisible()
+  await expect(madeHere.getByRole('link', { name: 'MØT-1' })).toBeVisible()
+  await expect(madeHere).toContainText('Laget herfra')
+  await expect(madeHere).toContainText('Status: Lukket')
+  await expect(page.getByRole('main')).toContainText('Møte MØT-1 laget herfra')
+  expect(await axeViolations(page), 'axe on the deviation').toEqual([])
+
+  // "Møter": nothing upcoming, so the way on is "Tidligere".
+  await open(page, `${base}/moter`)
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Kommende', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('Ingen kommende møter')).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Kommende', exact: true }),
+  ).toHaveAttribute('aria-current', 'page')
+  expect(await axeViolations(page), 'axe on the empty tab').toEqual([])
+  await page
+    .getByRole('navigation', { name: 'Kommende og tidligere møter' })
+    .getByRole('link', { name: 'Tidligere' })
+    .click()
+  await page.waitForURL(`**${base}/moter?fane=tidligere`)
+  const past = page.getByRole('table', {
+    name: 'Tidligere møter, det siste først',
+  })
+  // At 390px the header row is hidden, so the one row is the meeting.
+  await expect(past.getByRole('row')).toHaveCount(1)
+  await expect(past).toContainText('Avvik tatt opp i møte')
+  await expect(past).toContainText('Tor Lærer')
+  await expect(past).toContainText('Lukket')
+  await expect(past).toContainText('Lest av')
+  await expect(past).toContainText('0 av 1')
+  expect(await axeViolations(page), 'axe on "Tidligere"').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+
+  // "Status" within the tab, in the URL; then reset, keeping the tab.
+  await page.getByLabel('Status').selectOption({ label: 'Avlyst' })
+  await page.waitForURL(`**${base}/moter?fane=tidligere&status=cancelled`)
+  await expect(page.getByText('Ingen møter passer filteret.')).toBeVisible()
+  expect(await axeViolations(page), 'axe on the empty filter').toEqual([])
+  await page.getByRole('link', { name: 'Nullstill filter' }).click()
+  await page.waitForURL(`**${base}/moter?fane=tidligere`)
+  // "Deltaker": the organiser takes part, a teacher on it too.
+  await page.getByLabel('Deltaker').selectOption({ label: 'Meg' })
+  await page.waitForURL(`**${base}/moter?fane=tidligere&deltaker=meg`)
+  await expect(past.getByRole('row')).toHaveCount(1)
+  await page.getByLabel('Deltaker').selectOption({ label: 'Åse Annen' })
+  await expect(page.getByText('Ingen møter passer filteret.')).toBeVisible()
+  // The tab carries "Deltaker" back to "Kommende".
+  await page.getByRole('link', { name: 'Kommende', exact: true }).click()
+  await expect(page).toHaveURL(/\/moter\?deltaker=/)
+  await asLeader.context.close()
+
+  // The colleague, a participant, sees the meeting and its count; the reporter sees no meeting.
+  const asColleague = await signedInContext(browser, baseURL ?? '', colleague, {
+    viewport: phone,
+  })
+  const cp = asColleague.page
+  await open(cp, `${base}/moter?fane=tidligere`)
+  await expect(cp.getByText('0 av 1')).toBeVisible()
+  expect(await axeViolations(cp), 'axe for the participant').toEqual([])
+  expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await asColleague.context.close()
+
+  await open(rp, `${base}/moter?fane=tidligere`)
+  await expect(
+    rp.getByRole('heading', { name: 'Ingen kommende møter' }),
+  ).toBeVisible()
+  await open(rp, `${base}/sak/AVV-1`)
+  await expect(rp.getByRole('region', { name: 'Koblede saker' })).toContainText(
+    'Ingen koblede saker.',
+  )
+  await expect(rp.getByRole('main')).not.toContainText('MØT-1')
+  await asReporter.context.close()
+})

@@ -57,7 +57,7 @@ function oneOrNone(
 // AC-14 as SQL: every filter runs in the query, never after it, so a page is always full.
 function filtered(query: CaseListQuery): SQL | undefined {
   const { filters } = query
-  const stages = caseListStages(filters.status)
+  const stages = filters.stages ?? caseListStages(filters.status)
   const levels = filters.severity.filter((s): s is Severity =>
     (severities as readonly string[]).includes(s),
   )
@@ -90,6 +90,9 @@ function filtered(query: CaseListQuery): SQL | undefined {
     filters.controllerMemberId === undefined
       ? undefined
       : onCaseAs(filters.controllerMemberId, ['controller']),
+    filters.attendingMemberId === undefined
+      ? undefined
+      : attending(filters.attendingMemberId),
     filters.due === undefined ? undefined : dueWithin(filters.due),
     query.dueOrder ? dueKeyset(query.dueOrder) : undefined,
     query.after === undefined || query.dueOrder
@@ -127,6 +130,14 @@ function involving(memberId: string): SQL | undefined {
   return or(
     eq(caseFile.ownerMemberId, memberId),
     onCaseAs(memberId, caseListInvolvingRoles),
+  )
+}
+
+// "Deltaker" on meetings (spec 0020, AC-14): the member owns the meeting or takes part in it.
+function attending(memberId: string): SQL | undefined {
+  return or(
+    eq(caseFile.ownerMemberId, memberId),
+    onCaseAs(memberId, ['participant']),
   )
 }
 

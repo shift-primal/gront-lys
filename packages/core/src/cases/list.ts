@@ -90,6 +90,9 @@ export function caseListFiltersFor(categories: readonly string[]) {
 
 export type CaseListFilters = {
   readonly status: CaseListStatus
+  // The stages to keep, in place of `status`'s (spec 0020, AC-14: "Tidligere" keeps closed and
+  // cancelled meetings together); none to use `status`.
+  readonly stages?: readonly CaseStage[] | undefined
   // Only cases this member owns or is on as affected or controller (spec 0019, AC-12, "Gjelder
   // meg"); none for every case the viewer sees.
   readonly involvingMemberId?: string | undefined
@@ -105,6 +108,9 @@ export type CaseListFilters = {
   readonly ownerMemberId?: string | undefined
   // Only cases this member is on as controller (`kontroll=meg`).
   readonly controllerMemberId?: string | undefined
+  // Only meetings this member takes part in: they own it or are on it as participant (spec 0020,
+  // AC-14, "Deltaker").
+  readonly attendingMemberId?: string | undefined
   // A due date window on open cases only: before a day (overdue), or from one day through
   // another (the next 7 days). Any window leaves out closed and cancelled cases, and those with
   // no due date.

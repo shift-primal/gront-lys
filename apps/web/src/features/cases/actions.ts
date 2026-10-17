@@ -163,7 +163,7 @@ export type TimelineLine = {
   readonly role?: string
   // The other case a link event names, as "Koblede saker" shows it (spec 0019, AC-9); only a
   // case the viewer sees, since `caseView` drops the event otherwise.
-  readonly link?: Pick<CaseLinkRow, 'reference' | 'direction' | 'kind'>
+  readonly link?: Pick<CaseLinkRow, 'reference' | 'direction' | 'kind' | 'type'>
   // The minutes version a read receipt names (spec 0020, AC-11).
   readonly version?: number
 }
@@ -333,6 +333,9 @@ export type CasePageData = {
   // "Opprett tiltak" (spec 0019, AC-10): from `canSpawn` on the case's full target, so only a
   // leader of a deviation who may create follow ups sees it. The page never reads the registry.
   readonly canSpawn: boolean
+  // "Ta opp i møte" (spec 0020, AC-13): from `canSpawn` for a meeting, so only a leader of a
+  // deviation who may create meetings sees it.
+  readonly canEscalate: boolean
   // Europe/Oslo, by the server's clock: the latest "Når skjedde det?" may be.
   readonly today: string
   // Names only for the members this page shows; a missing id is a former member.
@@ -396,6 +399,7 @@ function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
             reference: other.reference,
             direction: other.direction,
             kind: other.kind,
+            type: other.type,
           },
         }
       : {}),
@@ -790,6 +794,7 @@ export async function caseByReferenceAction({
     teacherOptions,
     links,
     canSpawn: canSpawn(actor, view.target, 'follow_up').ok,
+    canEscalate: canSpawn(actor, view.target, 'meeting').ok,
     today: osloDay(now),
     names,
     viewerIsReporter: view.people.some(

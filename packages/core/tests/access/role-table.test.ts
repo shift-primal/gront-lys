@@ -526,9 +526,26 @@ describe('the role table (AC-17)', () => {
       ok: false,
       error: 'cannot_spawn',
     })
-    expect(spawn(fl, inArea, 'meeting')).toEqual({
+    expect(spawn(fl, inArea, 'deviation')).toEqual({
       ok: false,
       error: 'cannot_spawn',
+    })
+    // "Ta opp i møte" (spec 0020, AC-13): a deviation spawns meetings too, for the same leaders.
+    expect(spawn(fl, inArea, 'meeting').ok).toBe(true)
+    expect(spawn(deputy, inArea, 'meeting').ok).toBe(true)
+    expect(spawn(teacher, inArea, 'meeting')).toEqual({
+      ok: false,
+      error: 'forbidden',
+    })
+    expect(spawn(office, inArea, 'meeting')).toEqual({
+      ok: false,
+      error: 'forbidden',
+    })
+    expect(
+      spawn(deputy, { ...inArea, audience: 'restricted' }, 'meeting'),
+    ).toEqual({
+      ok: false,
+      error: 'forbidden',
     })
     // A closed deviation still spawns: "conclude, close, then create follow ups".
     expect(spawn(fl, { ...inArea, step: 'closed' }).ok).toBe(true)

@@ -18,6 +18,13 @@ export const typeLabels: Readonly<Record<string, () => string>> = {
   meeting: () => m.case_type_meeting(),
 }
 
+// "Koblede saker" groups the linked cases under these, one heading per type (spec 0020, AC-13).
+export const typeGroupLabels: Readonly<Record<string, () => string>> = {
+  deviation: () => m.case_links_group_deviation(),
+  follow_up: () => m.case_links_group_follow_up(),
+  meeting: () => m.case_links_group_meeting(),
+}
+
 export const stepLabels: Readonly<Record<string, () => string>> = {
   'deviation.reported': () => m.case_step_deviation_reported(),
   'deviation.handling': () => m.case_step_deviation_handling(),

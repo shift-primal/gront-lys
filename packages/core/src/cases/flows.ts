@@ -47,7 +47,7 @@ import {
   isPedagogicalMeeting,
   meetingAgendaSchema,
 } from './types/meeting.ts'
-import { isFrozen, type Severity } from './values.ts'
+import { type Audience, isFrozen, type Severity } from './values.ts'
 
 // A member a deviation may concern, as the edge read it: absent when it found no such member.
 export type SuggestedMember = {
@@ -306,7 +306,9 @@ export function followUpCreate(
 // must take part (`participant_required`). A deputy lead organising a pedagogical meeting (any
 // category but `all_staff` and `other`) must give a class (`field_required`) in an area they hold
 // (`forbidden`), so they lead the meeting they organise (AC-2). The date may be in the past, for
-// a meeting recorded after it was held. Every check runs here, before any write.
+// a meeting recorded after it was held. Made from a deviation ("Ta opp i møte", AC-13), it also
+// links the meeting to that deviation (`created_from`, with `link_added` on both), and a meeting
+// made from a `restricted` deviation is `restricted` too. Every check runs here, before any write.
 export function meetingCreate(
   input: {
     readonly id: string
@@ -339,6 +341,9 @@ export function meetingCreate(
       readonly text: string
       readonly ownerMemberId?: string
     }[]
+    // The deviation the meeting is made from (AC-13), as the edge loaded it under its lock: its
+    // id and its audience, never the browser's word for either.
+    readonly source?: { readonly caseId: string; readonly audience: Audience }
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError | 'forbidden'> {
@@ -351,6 +356,8 @@ export function meetingCreate(
       dueOn: input.dueOn,
       classCode: input.classCode,
       category: input.category,
+      audience:
+        input.source?.audience === 'restricted' ? 'restricted' : undefined,
     },
     ctx,
   )
@@ -419,6 +426,18 @@ export function meetingCreate(
         )
       : undefined
   if (agenda && !agenda.ok) return agenda
+  const link =
+    input.source === undefined
+      ? undefined
+      : linkCases(
+          {
+            fromCaseId: input.id,
+            toCaseId: input.source.caseId,
+            kind: 'created_from',
+          },
+          ctx,
+        )
+  if (link && !link.ok) return link
   return ok({
     ...created.value,
     addPeople: [...(created.value.addPeople ?? []), ...people],
@@ -426,6 +445,7 @@ export function meetingCreate(
       ...(plan.value.sections ?? []),
       ...(agenda?.value.sections ?? []),
     ],
+    ...(link ? { links: [link.value] } : {}),
     events: [
       ...created.value.events,
       ...events,

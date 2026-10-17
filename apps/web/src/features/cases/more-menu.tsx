@@ -32,7 +32,8 @@ const words = {
 
 // "Flere valg" (spec 0007, AC-11): cancel an open case or reopen a closed or cancelled one, each
 // with a reason that shows on the timeline. Only the moves `offeredActions` lists appear. On a
-// deviation its leaders also find "Opprett tiltak" here (spec 0019, AC-10), open or closed.
+// deviation its leaders also find "Opprett tiltak" here (spec 0019, AC-10) and "Ta opp i møte"
+// (spec 0020, AC-13), open or closed.
 export function MoreMenu({
   page,
   schoolSlug,
@@ -45,7 +46,7 @@ export function MoreMenu({
   )
   const [open, setOpen] = useState<Kind | undefined>()
   const navigate = useNavigate()
-  if (kinds.length === 0 && !page.canSpawn) return null
+  if (kinds.length === 0 && !page.canSpawn && !page.canEscalate) return null
   return (
     <>
       <Menu>
@@ -62,6 +63,19 @@ export function MoreMenu({
               }
             >
               {m.case_spawn_follow_up()}
+            </MenuItem>
+          ) : null}
+          {page.canEscalate ? (
+            <MenuItem
+              onClick={() =>
+                void navigate({
+                  to: '/s/$schoolSlug/moter/ny',
+                  params: { schoolSlug },
+                  search: { fra: page.caseId },
+                })
+              }
+            >
+              {m.case_escalate_meeting()}
             </MenuItem>
           ) : null}
           {kinds.map((kind) => (

@@ -3,9 +3,14 @@ import type { MemberActor } from '../../src/access/actor.ts'
 import type { CaseTypeDefinition } from '../../src/cases/define.ts'
 import type { ListedCase } from '../../src/cases/list.ts'
 import {
+  meetingCaseListFilters,
   meetingListCursor,
+  meetingListFilters,
   meetingListRow,
+  meetingListStatus,
+  meetingListStepsOf,
   meetingParticipantIds,
+  meetingReadCountNumbers,
 } from '../../src/cases/meeting-list.ts'
 import { registerCaseTypes } from '../../src/cases/registry.ts'
 import { deviation } from '../../src/cases/types/deviation.ts'
@@ -169,5 +174,189 @@ describe('meetingListCursor', () => {
     expect(
       meetingListCursor.parse({ dueOn: '2026-10-20', number: 0 }),
     ).toBeUndefined()
+  })
+})
+
+describe('"Lest av" on a row (spec 0020, AC-14)', () => {
+  const closed = { stage: 'closed', step: 'closed' } as const
+
+  it('gives the receipt count of a closed meeting', () => {
+    const row = meetingListRow(
+      member(firstId, 'teacher'),
+      {
+        listed: listed(closed),
+        startsAt: '09:30',
+        names,
+        reads: { read: 1, participants: 2 },
+      },
+      today,
+    )
+    expect(row.readBy).toEqual({ read: 1, participants: 2 })
+  })
+
+  it('reads a closed meeting with no count yet as none read of its participants', () => {
+    const row = meetingListRow(
+      member(firstId, 'teacher'),
+      { listed: listed(closed), startsAt: undefined, names },
+      today,
+    )
+    expect(row.readBy).toEqual({ read: 0, participants: 1 })
+  })
+
+  it('has no count on an open or a cancelled meeting', () => {
+    for (const extra of [
+      {},
+      { stage: 'in_progress', step: 'held' },
+      { stage: 'cancelled', step: 'cancelled' },
+    ] as const) {
+      expect(
+        meetingListRow(
+          member(organiserId, 'faglig_leder'),
+          {
+            listed: listed(extra),
+            startsAt: undefined,
+            names,
+            reads: { read: 1, participants: 1 },
+          },
+          today,
+        ).readBy,
+      ).toBeUndefined()
+    }
+  })
+
+  it('leaves out the count for a viewer outside the people readers', () => {
+    const narrow = registerCaseTypes([
+      deviation,
+      followUp,
+      {
+        ...(meeting as CaseTypeDefinition),
+        peopleReaders: ['leader', 'owner'],
+      },
+    ])
+    expect(
+      meetingListRow(
+        member(outsiderId, 'teacher'),
+        {
+          listed: listed(closed),
+          startsAt: undefined,
+          names,
+          reads: { read: 1, participants: 1 },
+        },
+        today,
+        narrow,
+      ).readBy,
+    ).toBeUndefined()
+  })
+})
+
+describe('meetingReadCountNumbers', () => {
+  it('names only the closed meetings of a page', () => {
+    expect(
+      meetingReadCountNumbers([
+        listed({ number: 1 }),
+        listed({ number: 2, stage: 'closed', step: 'closed' }),
+        listed({ number: 3, stage: 'cancelled', step: 'cancelled' }),
+      ]),
+    ).toEqual([2])
+  })
+})
+
+describe('meetingListFilters (spec 0020, AC-14)', () => {
+  it('falls back to "Kommende" and to no filter on a value it does not know', () => {
+    expect(meetingListFilters.parse({})).toEqual({ tab: 'kommende' })
+    expect(
+      meetingListFilters.parse({
+        tab: 'gamle',
+        status: 'reported',
+        participant: 'deg',
+        category: 'near_miss',
+      }),
+    ).toEqual({
+      tab: 'kommende',
+      status: undefined,
+      participant: undefined,
+      category: undefined,
+    })
+    expect(
+      meetingListFilters.parse({
+        tab: 'tidligere',
+        status: 'closed',
+        participant: 'meg',
+        category: 'all_staff',
+      }),
+    ).toEqual({
+      tab: 'tidligere',
+      status: 'closed',
+      participant: 'meg',
+      category: 'all_staff',
+    })
+    expect(meetingListFilters.parse({ participant: firstId }).participant).toBe(
+      firstId,
+    )
+  })
+
+  it('keeps a status only within its own tab', () => {
+    expect(meetingListStatus({ tab: 'kommende', status: 'held' })).toBe('held')
+    expect(
+      meetingListStatus({ tab: 'kommende', status: 'closed' }),
+    ).toBeUndefined()
+    expect(meetingListStatus({ tab: 'tidligere', status: 'cancelled' })).toBe(
+      'cancelled',
+    )
+    expect(
+      meetingListStatus({ tab: 'tidligere', status: 'planned' }),
+    ).toBeUndefined()
+    expect(meetingListStepsOf('kommende')).toEqual(['planned', 'held'])
+    expect(meetingListStepsOf('tidligere')).toEqual(['closed', 'cancelled'])
+  })
+})
+
+describe('meetingCaseListFilters', () => {
+  const viewer = { memberId: organiserId }
+
+  it('runs "Kommende" on the open stages, the earliest first', () => {
+    expect(meetingCaseListFilters({ tab: 'kommende' }, viewer)).toEqual({
+      filters: {
+        status: 'all',
+        stages: ['new', 'in_progress'],
+        step: undefined,
+        severity: [],
+        category: undefined,
+        attendingMemberId: undefined,
+      },
+      direction: 'asc',
+    })
+  })
+
+  it('runs "Tidligere" on closed and cancelled, the latest first, with its status as the step', () => {
+    expect(
+      meetingCaseListFilters(
+        { tab: 'tidligere', status: 'cancelled', category: 'guidance' },
+        viewer,
+      ),
+    ).toEqual({
+      filters: {
+        status: 'all',
+        stages: ['closed', 'cancelled'],
+        step: 'cancelled',
+        severity: [],
+        category: 'guidance',
+        attendingMemberId: undefined,
+      },
+      direction: 'desc',
+    })
+  })
+
+  it('reads "Meg" as the viewer and a member id as that member, and drops a status of the other tab', () => {
+    const me = meetingCaseListFilters(
+      { tab: 'kommende', participant: 'meg', status: 'closed' },
+      viewer,
+    )
+    expect(me.filters.attendingMemberId).toBe(organiserId)
+    expect(me.filters.step).toBeUndefined()
+    expect(
+      meetingCaseListFilters({ tab: 'kommende', participant: firstId }, viewer)
+        .filters.attendingMemberId,
+    ).toBe(firstId)
   })
 })

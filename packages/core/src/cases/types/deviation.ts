@@ -144,8 +144,9 @@ export const deviation = defineCaseType({
   },
   personRoles: ['reporter', 'affected'],
   defaultOwner: 'faglig_leder',
-  // "Opprett tiltak" (spec 0019, AC-10): a follow up made from a deviation stays linked to it.
-  spawns: ['follow_up'],
+  // "Opprett tiltak" (spec 0019, AC-10) and "Ta opp i møte" (spec 0020, AC-13): a follow up or a
+  // meeting made from a deviation stays linked to it.
+  spawns: ['follow_up', 'meeting'],
   creators: ['faglig_leder', 'deputy_lead', 'teacher', 'office'],
   defaultAudience: 'standard',
   // The affected teacher reads neither the notes nor who else is on the case (who reported).

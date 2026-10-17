@@ -1,44 +1,44 @@
+import { caseTypeKeys } from '@gront-lys/core/cases'
 import type { CaseLinkRow } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { buttonStyles } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
 import { cn } from '@gront-lys/ui/cn'
 import { Icon } from '@gront-lys/ui/icon'
-import { Plus } from '@gront-lys/ui/icons'
+import { Calendar, Plus } from '@gront-lys/ui/icons'
 import { Link } from '@tanstack/react-router'
 import { useId } from 'react'
 import type { CasePageData } from './actions'
-import { stepLabel, typeLabel } from './labels'
+import { stepLabel, typeGroupLabels, typeLabel } from './labels'
 
-type Group = {
-  readonly key: string
-  readonly heading: () => string
-  readonly picks: (link: CaseLinkRow) => boolean
+// How a linked case relates to this one: the case this one was made from ("Laget fra"), one made
+// from this one ("Laget herfra"), or a related case (#27).
+function relationWord(link: CaseLinkRow): string {
+  if (link.kind === 'related') return m.case_links_related()
+  return link.direction === 'outgoing'
+    ? m.case_links_created_from()
+    : m.case_links_spawned()
 }
 
-// "Laget fra" lists the `created_from` links from this case, "Tiltak laget herfra" those
-// pointing to it (spec 0019, AC-11); `related` (#27) has its own group.
-const groups: readonly Group[] = [
-  {
-    key: 'created_from',
-    heading: () => m.case_links_created_from(),
-    picks: (l) => l.kind === 'created_from' && l.direction === 'outgoing',
-  },
-  {
-    key: 'spawned',
-    heading: () => m.case_links_spawned(),
-    picks: (l) => l.kind === 'created_from' && l.direction === 'incoming',
-  },
-  {
-    key: 'related',
-    heading: () => m.case_links_related(),
-    picks: (l) => l.kind === 'related',
-  },
-]
+// The groups in the registry's order of types, so "Avvik" comes before "Tiltak" and "Møter".
+function groupsOf(links: readonly CaseLinkRow[]): readonly {
+  readonly type: string
+  readonly links: readonly CaseLinkRow[]
+}[] {
+  const known = caseTypeKeys as readonly string[]
+  const types = [...new Set(links.map((l) => l.type))].sort(
+    (a, b) => known.indexOf(a) - known.indexOf(b),
+  )
+  return types.map((type) => ({
+    type,
+    links: links.filter((l) => l.type === type),
+  }))
+}
 
-// "Koblede saker" on every case page (spec 0019, AC-11): the linked cases the viewer can see,
-// each with its reference, type, title and status. A link to a case they cannot see never
-// reaches the page, and nothing here counts links.
+// "Koblede saker" on every case page (spec 0019, AC-11), grouped by the other case's type (spec
+// 0020, AC-13): the linked cases the viewer can see, each with its reference, how it relates to
+// this case, its title and status. A link to a case they cannot see never reaches the page, and
+// nothing here counts links.
 export function LinkedCases({
   page,
   schoolSlug,
@@ -47,9 +47,7 @@ export function LinkedCases({
   readonly schoolSlug: string
 }) {
   const titleId = useId()
-  const shown = groups
-    .map((group) => ({ group, links: page.links.filter(group.picks) }))
-    .filter(({ links }) => links.length > 0)
+  const shown = groupsOf(page.links)
   return (
     <Card
       role="region"
@@ -60,14 +58,14 @@ export function LinkedCases({
         {m.case_links_heading()}
       </h2>
       {shown.length === 0 ? <p>{m.case_links_none()}</p> : null}
-      {shown.map(({ group, links }) => (
+      {shown.map(({ type, links }) => (
         <section
-          key={group.key}
-          aria-labelledby={`${titleId}-${group.key}`}
+          key={type}
+          aria-labelledby={`${titleId}-${type}`}
           className="flex flex-col gap-2"
         >
-          <h3 id={`${titleId}-${group.key}`} className="font-medium">
-            {group.heading()}
+          <h3 id={`${titleId}-${type}`} className="font-medium">
+            {typeGroupLabels[type]?.() ?? typeLabel(type)}
           </h3>
           <ul className="flex flex-col gap-3">
             {links.map((link) => (
@@ -82,7 +80,7 @@ export function LinkedCases({
                   </Link>
                   <span className="text-text-muted">
                     {' · '}
-                    {typeLabel(link.type)}
+                    {relationWord(link)}
                   </span>
                 </span>
                 <span className="break-words">{link.title}</span>
@@ -121,6 +119,29 @@ export function SpawnFollowUpLink({
     >
       <Icon icon={Plus} />
       {m.case_spawn_follow_up()}
+    </Link>
+  )
+}
+
+// "Ta opp i møte" (spec 0020, AC-13): to "Nytt møte" with this deviation as its source, only when
+// `canSpawn` says the viewer leads it and may create meetings.
+export function EscalateMeetingLink({
+  page,
+  schoolSlug,
+}: {
+  readonly page: CasePageData
+  readonly schoolSlug: string
+}) {
+  if (!page.canEscalate) return null
+  return (
+    <Link
+      to="/s/$schoolSlug/moter/ny"
+      params={{ schoolSlug }}
+      search={{ fra: page.caseId }}
+      className={cn(buttonStyles({ variant: 'secondary' }), 'no-underline')}
+    >
+      <Icon icon={Calendar} />
+      {m.case_escalate_meeting()}
     </Link>
   )
 }

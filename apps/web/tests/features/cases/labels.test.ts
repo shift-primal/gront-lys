@@ -23,6 +23,7 @@ import {
   sectionRequiredText,
   sectionSavedLabels,
   stepLabels,
+  typeGroupLabels,
   typeLabels,
   whenText,
 } from '../../../src/features/cases/labels'
@@ -32,6 +33,7 @@ describe('case labels', () => {
   it('names every registered type, step and section', () => {
     for (const def of Object.values(caseTypes)) {
       expect(typeLabels[def.key], def.key).toBeDefined()
+      expect(typeGroupLabels[def.key], def.key).toBeDefined()
       for (const step of Object.keys(def.steps)) {
         expect(stepLabels[`${def.key}.${step}`], step).toBeDefined()
       }

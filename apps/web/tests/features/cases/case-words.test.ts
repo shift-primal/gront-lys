@@ -58,6 +58,7 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     viewerIsReporter: false,
     links: [],
     canSpawn: false,
+    canEscalate: false,
     today: '2026-10-03',
     now: new Date('2026-10-03T10:00:00Z'),
     ...fields,
@@ -489,6 +490,7 @@ describe('link lines', () => {
             reference: 'TIL-3',
             direction: 'incoming',
             kind: 'created_from',
+            type: 'follow_up',
           },
         }),
         'deviation',
@@ -503,12 +505,32 @@ describe('link lines', () => {
             reference: 'AVV-2',
             direction: 'outgoing',
             kind: 'created_from',
+            type: 'deviation',
           },
         }),
         'follow_up',
         names,
       ),
     ).toBe('Laget fra AVV-2')
+  })
+
+  // Spec 0020, AC-13: a meeting made from a deviation names itself as a meeting there.
+  it('words the meeting made from a deviation by its own type', () => {
+    expect(
+      eventWords(
+        line({
+          kind: 'link_added',
+          link: {
+            reference: 'MØT-1',
+            direction: 'incoming',
+            kind: 'created_from',
+            type: 'meeting',
+          },
+        }),
+        'deviation',
+        names,
+      ),
+    ).toBe('Møte MØT-1 laget herfra')
   })
 
   it('falls back when the other case is not on the page', () => {

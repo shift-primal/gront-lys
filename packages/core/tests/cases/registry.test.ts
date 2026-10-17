@@ -26,6 +26,7 @@ import {
 } from '../../src/cases/registry.ts'
 import { deviation } from '../../src/cases/types/deviation.ts'
 import { followUp } from '../../src/cases/types/follow-up.ts'
+import { meeting } from '../../src/cases/types/meeting.ts'
 import { caseText } from '../../src/cases/values.ts'
 
 // Declared only here: a new type needs nothing but this declaration.
@@ -72,7 +73,7 @@ const inspection = defineCaseType({
   },
 })
 
-const types = registerCaseTypes([deviation, followUp, inspection])
+const types = registerCaseTypes([deviation, followUp, meeting, inspection])
 const leader = '0199a1b2-0000-7000-8000-00000000000a'
 const caseId = '0199a1b2-0000-7000-8000-000000000100'
 const ctx: CaseContext = {
@@ -241,7 +242,9 @@ describe('validateCaseType (AC-1)', () => {
 
   it('accepts the fixture and every registered type', () => {
     expect(broken({})).toMatchObject({ ok: true })
-    expect(validateCaseType(deviation, [deviation, followUp])).toMatchObject({
+    expect(
+      validateCaseType(deviation, [deviation, followUp, meeting]),
+    ).toMatchObject({
       ok: true,
     })
   })
@@ -658,12 +661,15 @@ describe('spawns (spec 0019, AC-10)', () => {
     ])
   })
 
-  it('lets a deviation spawn follow ups, and a follow up nothing', () => {
-    expect(deviation.spawns).toEqual(['follow_up'])
+  it('lets a deviation spawn follow ups and meetings (spec 0020, AC-13), and a follow up nothing', () => {
+    expect(deviation.spawns).toEqual(['follow_up', 'meeting'])
     expect(followUp.spawns).toEqual([])
     expect(validateCaseType(deviation, [deviation])).toMatchObject({
       ok: false,
-      error: ['spawns names unknown type follow_up'],
+      error: [
+        'spawns names unknown type follow_up',
+        'spawns names unknown type meeting',
+      ],
     })
   })
 })
@@ -723,6 +729,7 @@ describe('creatorCategories and refusePastDue (spec 0020, AC-1, AC-3)', () => {
     const strict = registerCaseTypes([
       followUp,
       deviation,
+      meeting,
       { ...(inspection as CaseTypeDefinition), refusePastDue: true },
     ])
     expect(createCase(base, { ...ctx, types: strict })).toEqual({

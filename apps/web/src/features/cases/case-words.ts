@@ -12,6 +12,7 @@ import {
   severityLabel,
   startLabel,
   stepLabel,
+  typeLabel,
 } from './labels'
 
 // The words of the case page (spec 0007, AC-9, AC-10): who did what on the timeline, the status
@@ -146,7 +147,7 @@ function linkWords(line: TimelineLine): string {
   if (link.kind === 'related') return m.case_event_link_related({ reference })
   return link.direction === 'outgoing'
     ? m.case_event_link_created_from({ reference })
-    : m.case_event_link_spawned({ reference })
+    : m.case_event_link_spawned({ type: typeLabel(link.type), reference })
 }
 
 export function caseBadgeWord(badge: CaseBadge, type?: string): string {

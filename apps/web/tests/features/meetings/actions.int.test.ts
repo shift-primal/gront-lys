@@ -122,7 +122,7 @@ describe.skipIf(!testEnv)('meetings through the server functions', () => {
   async function upcoming(name: string) {
     const answer = await runSchoolAction(deps(id(users, name)), {
       action: 'case.list',
-      data: { slug: school.slug },
+      data: { slug: school.slug, tab: 'kommende' },
       handler: listMeetingsAction,
     })
     if (!answer.ok) throw new Error('refused')

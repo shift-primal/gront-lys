@@ -606,3 +606,65 @@ describe('the "Nytt møte" form (AC-3)', () => {
     }
   })
 })
+
+describe('"Ta opp i møte" (AC-13)', () => {
+  const deviationId = '0199a1b2-0000-7000-8000-000000000200'
+
+  it('links the meeting to the deviation it is made from, with `link_added` on both', () => {
+    const change = created(leader, {
+      category: 'escalated_deviation',
+      source: { caseId: deviationId, audience: 'standard' },
+    })
+    expect(change.insert?.audience).toBe('standard')
+    expect(change.links).toEqual([
+      {
+        fromCaseId: caseId,
+        toCaseId: deviationId,
+        kind: 'created_from',
+        events: [
+          {
+            caseId,
+            kind: 'link_added',
+            actor: { kind: 'member', memberId: leaderId },
+            body: { caseId: deviationId, kind: 'created_from' },
+          },
+          {
+            caseId: deviationId,
+            kind: 'link_added',
+            actor: { kind: 'member', memberId: leaderId },
+            body: { caseId, kind: 'created_from' },
+          },
+        ],
+      },
+    ])
+  })
+
+  it('makes a meeting from a restricted deviation restricted, and the `created` event says so', () => {
+    const change = created(leader, {
+      category: 'escalated_deviation',
+      source: { caseId: deviationId, audience: 'restricted' },
+    })
+    expect(change.insert?.audience).toBe('restricted')
+    expect(change.events[0]).toMatchObject({
+      kind: 'created',
+      body: { audience: 'restricted' },
+    })
+  })
+
+  it('keeps the default audience from a team deviation, and links nothing without a source', () => {
+    expect(
+      created(leader, { source: { caseId: deviationId, audience: 'team' } })
+        .insert?.audience,
+    ).toBe('standard')
+    expect(created(leader).links).toBeUndefined()
+  })
+
+  it('refuses a link to the meeting itself', () => {
+    expect(
+      meetingCreate(
+        { ...base(leader), source: { caseId, audience: 'standard' } },
+        ctxOf(leaderId),
+      ),
+    ).toEqual({ ok: false, error: 'invalid_link' })
+  })
+})

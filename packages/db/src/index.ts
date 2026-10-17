@@ -142,7 +142,7 @@ export {
   type SendEmailPayload,
   sendEmailPayloadSchema,
 } from './jobs.ts'
-export { meetingStartTimes } from './meetings.ts'
+export { meetingReadCounts, meetingStartTimes } from './meetings.ts'
 export { lockLeaderContext, memberColumns } from './member.ts'
 export {
   migrationApplied,
