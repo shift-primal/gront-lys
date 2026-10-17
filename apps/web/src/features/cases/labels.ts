@@ -171,6 +171,10 @@ export const sectionRequiredLabels: Readonly<
     line: () => m.case_move_needs_deviation_conclusion(),
     link: () => m.case_move_needs_deviation_conclusion_link(),
   },
+  'meeting.minutes': {
+    line: () => m.case_move_needs_meeting_minutes(),
+    link: () => m.case_move_needs_meeting_minutes_link(),
+  },
 }
 
 export function sectionRequiredText(

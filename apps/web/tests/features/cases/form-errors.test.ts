@@ -1,5 +1,6 @@
 import {
   caseFieldsFormFor,
+  moveMeetingFormFor,
   newMeetingForm,
   reportDeviationForm,
   reportDeviationFormFor,
@@ -156,5 +157,31 @@ describe('fieldMessage on "Nytt møte" (spec 0020, AC-3)', () => {
     expect(fieldMessage(meetingIssues({ startsAt: '25:00' }, 'startsAt'))).toBe(
       'Sjekk dette feltet.',
     )
+  })
+})
+
+describe('fieldMessage for "Flytt møtet" (spec 0020, AC-7)', () => {
+  const move = (dueOn: string, reason = '') =>
+    moveMeetingFormFor({
+      dueOn: '2026-10-03',
+      held: true,
+      today: '2026-10-03',
+    }).safeParse({
+      dueOn,
+      startsAt: '09:00',
+      durationMinutes: '60',
+      place: '',
+      purpose: '',
+      reason,
+    })
+
+  it('words a date after today on a held meeting, and asks why a date moves', () => {
+    expect(fieldMessage(issuesOf(move('2026-10-04', 'Ny dato'), 'dueOn'))).toBe(
+      'Møtet er ikke holdt ennå.',
+    )
+    expect(fieldMessage(issuesOf(move('2026-10-01'), 'reason'))).toBe(
+      'Fyll ut dette feltet.',
+    )
+    expect(move('2026-10-03').success).toBe(true)
   })
 })

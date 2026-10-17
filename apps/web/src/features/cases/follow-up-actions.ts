@@ -9,11 +9,15 @@ import {
 import {
   type CaseListInvolving,
   type CaseListRow,
+  type CasePersonRole,
+  type CaseState,
   caseListMe,
   caseListPageSize,
   caseListRow,
   caseReference,
+  decisionSource,
   defaultCaseListInvolving,
+  entryChains,
   type FollowUpListFilters,
   type FollowUpListPreset,
   followUp,
@@ -21,7 +25,9 @@ import {
   followUpCreate,
   followUpListController,
   followUpListPresets,
+  meetingDecisionsSection,
   type newFollowUpForm,
+  type StepFacts,
   sendToControl,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
@@ -31,8 +37,10 @@ import {
   anyCases,
   createCaseRecord,
   licenceClasses,
+  linkedDecisionIds,
   listCases,
   loadCase,
+  loadSectionEntries,
   type MemberOption,
   memberStatus,
   memberStatuses,
@@ -55,6 +63,16 @@ export type NewFollowUpData = Omit<
   readonly affectedMemberIds?: readonly string[]
   // "Opprett tiltak" (AC-10): the case the follow up is made from.
   readonly sourceCaseId?: string
+  // "Opprett tiltak" on one meeting decision (spec 0020, AC-8, AC-9).
+  readonly sourceEventId?: string
+}
+
+// A meeting's decisions and the roots that have their follow up (spec 0020, AC-8, AC-9).
+async function decisionFacts(tx: Tx, caseId: string): Promise<StepFacts> {
+  return {
+    entries: await loadSectionEntries(tx, caseId, meetingDecisionsSection),
+    links: await linkedDecisionIds(tx, caseId),
+  }
 }
 
 // "Nytt tiltak" (AC-2): the case and its reporter, the creator, in one write. "Ansvarlig" is
@@ -66,7 +84,9 @@ export type NewFollowUpData = Omit<
 // core writes each as `affected` and the description section; a found date after today is
 // `date_in_future`. Made from a case (AC-10), `createCaseRecord` locks and loads the source
 // first (`not_found` when hidden), runs `canSpawn` on it (`forbidden`, then `cannot_spawn`), and
-// writes the `created_from` link with `link_added` on both in the same transaction.
+// writes the `created_from` link with `link_added` on both in the same transaction. Made from a
+// meeting decision (spec 0020, AC-9), the decisions and their linked roots are read under that
+// lock, and core links the follow up to the decision's root or answers `invalid_source`.
 export async function createFollowUpAction({
   tx,
   actor,
@@ -84,7 +104,7 @@ export async function createFollowUpAction({
       data.sourceCaseId === undefined
         ? undefined
         : { caseId: data.sourceCaseId },
-    build: () =>
+    build: async (source: CaseState | undefined) =>
       followUpCreate(
         {
           id: data.id,
@@ -101,6 +121,11 @@ export async function createFollowUpAction({
           affectedMemberIds,
           affected,
           sourceCaseId: data.sourceCaseId,
+          sourceEventId: data.sourceEventId,
+          sourceDecisions:
+            data.sourceEventId !== undefined && source
+              ? await decisionFacts(tx, source.case.id)
+              : undefined,
         },
         ctx,
       ),
@@ -113,28 +138,70 @@ export async function createFollowUpAction({
 }
 
 // What "Opprett tiltak" fills in from its source (AC-10): the source's class, and as affected
-// teachers its current `affected` people who are active teaching members, all read under the
-// creator's RLS and through `caseView`, so it shows only people the creator may see. The title
-// stays empty.
+// teachers its people in the source type's role who are active teaching members, all read under
+// the creator's RLS and through `caseView`, so it shows only people the creator may see. The
+// prefill is role aware (spec 0020, AC-8): a deviation's `affected`, a meeting's `participant`,
+// and nobody from a staff meeting. From a meeting decision it also names the decision (its chain
+// root) and fills in its current text as the description. The title stays empty.
 export type FollowUpSource = {
   readonly caseId: string
   readonly reference: string
   readonly title: string
   readonly classCode?: string
   readonly affectedMemberIds: readonly string[]
+  readonly decisionEventId?: string
+  readonly text?: string
+}
+
+// Whose places on the source become the follow up's affected teachers (spec 0020, AC-8).
+function prefillRole(state: CaseState): CasePersonRole | undefined {
+  if (state.case.type === 'deviation') return 'affected'
+  if (state.case.type === 'meeting') {
+    return state.case.category === 'all_staff' ? undefined : 'participant'
+  }
+  return undefined
+}
+
+// The decision a follow up is made from, as the form shows it: its root, and its current text
+// unless it was redacted. `invalid_source` for an event that is no decision of this meeting, or a
+// decision that has its follow up (AC-9).
+async function decisionPrefill(tx: Tx, caseId: string, eventId: string) {
+  const facts = await decisionFacts(tx, caseId)
+  const root = decisionSource({ sourceCaseId: caseId, eventId, ...facts })
+  if (!root.ok) return root
+  const current = entryChains(facts.entries, meetingDecisionsSection).find(
+    (chain) => chain.rootId === root.value,
+  )?.current
+  const content = current?.redaction ? undefined : current?.body?.content
+  const text =
+    typeof content === 'object' && content !== null
+      ? (content as { text?: unknown }).text
+      : undefined
+  return {
+    ok: true as const,
+    value: {
+      decisionEventId: root.value,
+      ...(typeof text === 'string' ? { text } : {}),
+    },
+  }
 }
 
 async function spawnSource(
   tx: Tx,
   actor: AccessActor,
-  caseId: string,
+  input: { readonly caseId: string; readonly eventId?: string },
   teachers: readonly MemberOption[],
 ) {
-  const loaded = await loadCase(tx, { caseId })
+  const loaded = await loadCase(tx, { caseId: input.caseId })
   if (!loaded.ok) return loaded
   const state = loaded.value
   const spawn = canSpawn(actor, caseTarget(state), 'follow_up')
   if (!spawn.ok) return spawn
+  const decision =
+    input.eventId === undefined
+      ? undefined
+      : await decisionPrefill(tx, state.case.id, input.eventId)
+  if (decision && !decision.ok) return decision
   const view = caseView(actor, {
     state,
     events: [],
@@ -142,6 +209,7 @@ async function spawnSource(
     everPersonIds: [],
   })
   const teaching = new Set(teachers.map((t) => t.id))
+  const role = prefillRole(state)
   const source: FollowUpSource = {
     caseId: state.case.id,
     reference: caseReference(state.case.type, state.case.number),
@@ -150,10 +218,11 @@ async function spawnSource(
     affectedMemberIds: [
       ...new Set(
         view.people
-          .filter((p) => p.role === 'affected' && teaching.has(p.memberId))
+          .filter((p) => p.role === role && teaching.has(p.memberId))
           .map((p) => p.memberId),
       ),
     ],
+    ...decision?.value,
   }
   return { ok: true as const, value: source }
 }
@@ -172,6 +241,7 @@ export async function followUpOptionsAction({
 }: SchoolHandlerContext<{
   readonly slug: string
   readonly sourceCaseId?: string
+  readonly sourceEventId?: string
 }>) {
   const allowed = can(actor, {
     kind: 'create',
@@ -184,7 +254,12 @@ export async function followUpOptionsAction({
   const members: readonly MemberOption[] = await activeMembers(tx)
   const teachers = await activeTeachingMembers(tx)
   const source = data.sourceCaseId
-    ? await spawnSource(tx, actor, data.sourceCaseId, teachers)
+    ? await spawnSource(
+        tx,
+        actor,
+        { caseId: data.sourceCaseId, eventId: data.sourceEventId },
+        teachers,
+      )
     : undefined
   if (source && !source.ok) return { ok: false as const, error: source.error }
   return {

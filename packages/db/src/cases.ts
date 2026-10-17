@@ -84,7 +84,8 @@ function toSection(row: typeof caseSection.$inferSelect): CaseSection {
   return { key: row.sectionKey, content: row.content, version: row.version }
 }
 
-function toCaseEvent(row: typeof caseEvent.$inferSelect): CaseEvent {
+// One `case_event` row as core reads it; `case-entries.ts` reads them too.
+export function toCaseEvent(row: typeof caseEvent.$inferSelect): CaseEvent {
   return {
     id: row.id,
     caseId: row.caseId,
@@ -572,7 +573,11 @@ export async function createCaseRecord<E>(
     type: CaseFileRow['type']
     actor: AccessActor
     source?: { readonly caseId: string }
-    build: () => Result<CaseChange, E>
+    // Gets the locked source, so it may read what the create depends on under that lock (a
+    // meeting's decisions, spec 0020 AC-9); may be async for that read.
+    build: (
+      source: CaseState | undefined,
+    ) => Result<CaseChange, E> | Promise<Result<CaseChange, E>>
   },
 ): Promise<
   Result<
@@ -583,6 +588,7 @@ export async function createCaseRecord<E>(
   const earlier = await replayedCreate(tx, input)
   if (earlier) return earlier
   const actor = input.actor
+  let locked: CaseState | undefined
   if (input.source) {
     // A closed school's transaction is read only, where even the row lock fails (25006).
     if (isReadOnly(actor)) return err('read_only')
@@ -593,8 +599,9 @@ export async function createCaseRecord<E>(
     if (!source.ok) return source
     const spawn = canSpawn(actor, caseTarget(source.value), input.type)
     if (!spawn.ok) return spawn
+    locked = source.value
   }
-  const change = input.build()
+  const change = await input.build(locked)
   if (!change.ok) return change
   const insert = change.value.insert
   if (!insert) throw new Error('a create without its case')

@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import type { MemberRole } from '../tenancy/values.ts'
+import type { CaseError, CaseEvent, CaseState } from './case.ts'
 import {
   type Audience,
   type CasePersonRole,
@@ -41,7 +42,21 @@ export type CaseTypeDefinition<
   // Step keys are inferred from `steps` alone, so a typo elsewhere is a type error.
   readonly steps: { readonly [K in Step]: StepDefinition<NoInfer<Step>> }
   readonly initialStep: NoInfer<Step>
-  readonly reopenStep: NoInfer<Step>
+  // Where reopen lands: a step in `in_progress`, or a pure function of the case and today in
+  // Europe/Oslo (spec 0020, AC-7: a meeting reopens to `planned` while its date is still ahead,
+  // else to `held`).
+  readonly reopenStep:
+    | NoInfer<Step>
+    | ((state: CaseState, today: string) => NoInfer<Step>)
+  // A type's own rule for a step move (spec 0020, AC-10), run by `changeStep` after
+  // `section_required` and before `reason_required`. Pure: it gets the case, the target step and
+  // the facts the edge loaded under the row lock for a type that declares it (the linked source
+  // event ids and the entries of its entries sections), plus `now`; an error refuses the move.
+  readonly stepCheck?: (
+    state: CaseState,
+    to: string,
+    input: StepCheckInput,
+  ) => CaseError | undefined
   // Moves the type wants explained.
   readonly reasonRequired: readonly {
     readonly from: NoInfer<Step>
@@ -98,6 +113,21 @@ export type CaseTypeDefinition<
   readonly peopleReaders: readonly CaseAudience[]
   readonly sections: Readonly<Record<Section, SectionDefinition>>
 }
+
+// What a type's entries sections hold for a check (spec 0020, AC-8): their `entry_added` events,
+// corrections and redactions included, as `loadSectionEntries` reads them under the row lock.
+export type SectionEntries = readonly CaseEvent[]
+
+// The facts `stepCheck` gets besides the case: the `source_event_id`s linked to the case
+// (`app_decision_linked`), the loaded entries and the server's clock.
+export type StepCheckInput = {
+  readonly links: readonly string[]
+  readonly entries: SectionEntries
+  readonly now: Date
+}
+
+// The part of `StepCheckInput` the edge loads; `now` comes from the action's context.
+export type StepFacts = Omit<StepCheckInput, 'now'>
 
 // Labels never live here: the UI reads Paraglide messages keyed by type, step and section.
 export function defineCaseType<

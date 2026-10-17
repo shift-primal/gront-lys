@@ -77,7 +77,11 @@ export function CasePage({
           <DescriptionSection page={page} schoolSlug={schoolSlug} />
           {page.meetingPlan ? (
             <SectionAnchor sectionKey="plan">
-              <MeetingPlanSection doc={page.meetingPlan} />
+              <MeetingPlanSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.meetingPlan}
+              />
             </SectionAnchor>
           ) : null}
           {page.agenda ? (
@@ -108,12 +112,13 @@ export function CasePage({
             </SectionAnchor>
           ) : null}
           {page.entrySections.map((section) => (
-            <EntriesSection
-              key={section.key}
-              page={page}
-              schoolSlug={schoolSlug}
-              section={section}
-            />
+            <SectionAnchor key={section.key} sectionKey={section.key}>
+              <EntriesSection
+                page={page}
+                schoolSlug={schoolSlug}
+                section={section}
+              />
+            </SectionAnchor>
           ))}
           {page.minutes ? (
             <SectionAnchor sectionKey="minutes">

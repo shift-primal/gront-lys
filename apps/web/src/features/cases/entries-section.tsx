@@ -6,20 +6,28 @@ import {
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
-import { Button } from '@gront-lys/ui/button'
+import { Button, buttonStyles } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
+import { cn } from '@gront-lys/ui/cn'
 import { Field } from '@gront-lys/ui/field'
+import { Icon } from '@gront-lys/ui/icon'
+import { Plus } from '@gront-lys/ui/icons'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Textarea } from '@gront-lys/ui/input'
 import { Select } from '@gront-lys/ui/select'
 import { Timeline } from '@gront-lys/ui/timeline'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
-import { useRouter } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { z } from 'zod'
-import type { CasePageData, EntriesData, EntryData } from './actions'
+import type {
+  CasePageData,
+  DecisionData,
+  EntriesData,
+  EntryData,
+} from './actions'
 import { actorName, caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
 import { partyRoleLabels, sectionLabel, whenText } from './labels'
@@ -67,6 +75,62 @@ const decisionValidator: z.ZodType<unknown, EntryValues> = decisionEntryForm
   .omit({ id: true })
   .extend({ givenBy: z.unknown(), share: z.boolean() })
 
+// Where a decision stands (spec 0020, AC-8), on its chain's current entry: an open one offers
+// "Opprett tiltak" to a viewer who may make a follow up from the meeting (`canSpawn`, a leader of
+// it) and hints "Be faglig leder opprette tiltak" to anyone else; a settled one names its follow
+// up when the viewer can see it, and says one is made when they cannot.
+function DecisionStatus({
+  page,
+  schoolSlug,
+  decision,
+}: {
+  readonly page: CasePageData
+  readonly schoolSlug: string
+  readonly decision: DecisionData | undefined
+}) {
+  if (!decision) return null
+  if (decision.linked) {
+    return (
+      <p className="text-sm">
+        {decision.followUpReference ? (
+          <>
+            {m.meeting_decision_follow_up_made()}{' '}
+            <Link
+              to="/s/$schoolSlug/sak/$reference"
+              params={{ schoolSlug, reference: decision.followUpReference }}
+            >
+              {decision.followUpReference}
+            </Link>
+          </>
+        ) : (
+          m.meeting_decision_follow_up_made()
+        )}
+      </p>
+    )
+  }
+  if (!decision.open) return null
+  if (!page.canSpawn) {
+    return (
+      <p className="text-sm text-text-muted">
+        {m.meeting_decision_ask_leader()}
+      </p>
+    )
+  }
+  return (
+    <div>
+      <Link
+        to="/s/$schoolSlug/tiltak/ny"
+        params={{ schoolSlug }}
+        search={{ fra: page.caseId, vedtak: decision.rootId }}
+        className={cn(buttonStyles({ variant: 'secondary' }), 'no-underline')}
+      >
+        <Icon icon={Plus} />
+        {m.case_spawn_follow_up()}
+      </Link>
+    </div>
+  )
+}
+
 // The first words of an entry, for "Du retter: …".
 function excerpt(text: string | undefined): string {
   const words = (text ?? '').trim()
@@ -98,6 +162,9 @@ export function EntriesSection({
   const statements = section.key === 'statements'
   const decisions = section.key === 'decisions'
   const words = entryWords[section.key]
+  // The decision whose current entry this is; none for an older entry of its chain.
+  const decisionOf = (id: string): DecisionData | undefined =>
+    decisions ? page.decisions?.find((d) => d.eventId === id) : undefined
 
   const form = useForm({
     defaultValues: {
@@ -234,9 +301,15 @@ export function EntriesSection({
                     <Badge tone="info">{m.case_entry_shared()}</Badge>
                   </div>
                 ) : null}
-                {!entry.redacted && (section.canShare || section.canAdd) ? (
+                <DecisionStatus
+                  page={page}
+                  schoolSlug={schoolSlug}
+                  decision={decisionOf(entry.id)}
+                />
+                {(!entry.redacted || section.correctsRedacted) &&
+                (section.canShare || section.canAdd) ? (
                   <div className="flex flex-wrap gap-2">
-                    {section.canShare ? (
+                    {section.canShare && !entry.redacted ? (
                       <Button
                         variant="secondary"
                         disabled={busyShare === entry.id}

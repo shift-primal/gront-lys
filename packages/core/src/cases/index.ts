@@ -32,6 +32,7 @@ export {
   redact,
   removePerson,
   reopen,
+  reopenStepOf,
   type SectionWrite,
   sameContent,
   saveSection,
@@ -45,17 +46,25 @@ export {
   defineCaseType,
   type FieldRule,
   type SectionDefinition,
+  type SectionEntries,
+  type StepCheckInput,
   type StepDefinition,
+  type StepFacts,
   stepRoles,
 } from './define.ts'
 export { daysLeft, isOverdue } from './due.ts'
+export { chainRootOf, type EntryChain, entryChains } from './entries.ts'
 export {
   addAffectedPerson,
+  addMeetingDecision,
   affectedSuggestion,
   deviationReport,
   followUpCreate,
+  type MinutesSaved,
   type MoveTarget,
   meetingCreate,
+  meetingMove,
+  meetingSaveMinutes,
   moveWithNote,
   partyMemberIds,
   type SuggestedMember,
@@ -92,9 +101,12 @@ export {
   type LeaderNoteForm,
   leaderNoteForm,
   type MinutesForm,
+  type MoveMeetingForm,
   minutesForm,
   moveCaseForm,
   moveCaseFormFor,
+  moveMeetingForm,
+  moveMeetingFormFor,
   type NewFollowUpForm,
   type NewMeetingForm,
   newFollowUpForm,
@@ -151,6 +163,16 @@ export {
   type ListedCase,
   showsReporter,
 } from './list.ts'
+export {
+  type DecisionState,
+  decisionSource,
+  decisionStates,
+  meetingDecisionsSection,
+  meetingInFuture,
+  meetingReopenStep,
+  meetingStepCheck,
+  openDecisions,
+} from './meeting.ts'
 export {
   type MeetingListCursor,
   type MeetingListRow,

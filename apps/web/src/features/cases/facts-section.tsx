@@ -61,7 +61,8 @@ export function FactsSection({
   const hasSeverity = typeDef.fields.severity !== 'absent'
   const canSeverity = offered.includes('changeSeverity') && hasSeverity
   const canOwner = offered.includes('changeOwner') && !!page.ownerOptions
-  const canDue = offered.includes('changeDue')
+  // A meeting's date moves only through "Flytt møtet" (spec 0020, AC-7), with its time and length.
+  const canDue = offered.includes('changeDue') && page.type !== 'meeting'
   const canCategory =
     offered.includes('changeCategory') && typeDef.categories.length > 0
 

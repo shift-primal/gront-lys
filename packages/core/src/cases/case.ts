@@ -1,7 +1,12 @@
 import { osloDay } from '../oslo.ts'
 import { err, ok, type Result } from '../result.ts'
-import type { DeputyArea, MemberStatus } from '../tenancy/values.ts'
-import { type CaseTypeDefinition, type FieldRule, stepRoles } from './define.ts'
+import type { DeputyArea, MemberRole, MemberStatus } from '../tenancy/values.ts'
+import {
+  type CaseTypeDefinition,
+  type FieldRule,
+  type StepFacts,
+  stepRoles,
+} from './define.ts'
 import { type CaseTypeRegistry, caseTypeOf } from './registry.ts'
 import {
   type Audience,
@@ -142,6 +147,8 @@ export type CaseLinkChange = {
   readonly fromCaseId: string
   readonly toCaseId: string
   readonly kind: CaseLinkKind
+  // The root of the meeting decision a follow up was made from (spec 0020, AC-9).
+  readonly sourceEventId?: string
   readonly events: readonly (NewCaseEvent & { readonly caseId: string })[]
 }
 
@@ -171,6 +178,14 @@ export type CaseError =
   | 'invalid_link'
   // A meeting needs at least one participant besides its organiser (spec 0020, AC-3).
   | 'participant_required'
+  // A meeting dated after today is not held yet (spec 0020, AC-7).
+  | 'meeting_in_future'
+  // A meeting closes only once every decision that needs a follow up has one (AC-10).
+  | 'decisions_open'
+  // A follow up's decision is no decision of its meeting, or has its follow up (AC-9).
+  | 'invalid_source'
+  // The category is one the owner's role may not create (AC-2): take over the owner first.
+  | 'owner_category_mismatch'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -336,6 +351,9 @@ export function changeStep(
     readonly to: string
     readonly expectedVersion: number
     readonly reason?: string
+    // What the type's `stepCheck` reads, loaded by the edge under the row lock (spec 0020,
+    // AC-10); required for a type that declares one.
+    readonly facts?: StepFacts
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -351,6 +369,15 @@ export function changeStep(
     state.sections.map((s) => s.key),
   )
   if (needs.missingSection) return err('section_required')
+  if (def.stepCheck) {
+    // A move that skipped the facts would pass a check it never ran, so that is a bug.
+    if (!input.facts) throw new Error(`${def.key} moves need their facts`)
+    const refused = def.stepCheck(state, input.to, {
+      ...input.facts,
+      now: ctx.now,
+    })
+    if (refused) return err(refused)
+  }
   const reason = reasonOf(input.reason)
   if (needs.reason && !reason) return err('reason_required')
 
@@ -450,7 +477,7 @@ export function reopen(
   const reason = reasonOf(input.reason)
   if (!reason) return err('reason_required')
   const def = typeOf(current.type, ctx)
-  const step = def.reopenStep
+  const step = reopenStepOf(def, state, ctx)
   return ok({
     patch: {
       expectedVersion: input.expectedVersion,
@@ -467,6 +494,24 @@ export function reopen(
   })
 }
 
+// The step reopen lands on: the type's own, or the one its function picks from the case and
+// today in Europe/Oslo (spec 0020, AC-7). Never a closed or cancelled step (a bug otherwise).
+export function reopenStepOf(
+  def: CaseTypeDefinition,
+  state: CaseState,
+  ctx: Pick<CaseContext, 'now'>,
+): string {
+  const step =
+    typeof def.reopenStep === 'function'
+      ? def.reopenStep(state, osloDay(ctx.now))
+      : def.reopenStep
+  const stage = stageOf(def, step)
+  if (stage === 'closed' || stage === 'cancelled') {
+    throw new Error(`${def.key} reopens to ${step}, which is ${stage}`)
+  }
+  return step
+}
+
 // `null` clears a field, a key left out keeps it (this input only: null at the boundary).
 export type ChangeFieldsInput = {
   readonly expectedVersion: number
@@ -480,6 +525,9 @@ export type ChangeFieldsInput = {
   readonly category?: string | null
   // Needed when a set due date moves or is cleared.
   readonly reason?: string
+  // The role of the owner the case has after this change, read by the edge when the category
+  // changes on a type with `creatorCategories` (spec 0020, AC-2); absent when it found none.
+  readonly ownerRole?: MemberRole
 }
 
 type FieldTarget<T> =
@@ -522,6 +570,20 @@ export function changeFields(
       (fieldProblem(def.fields.category, category.to) ??
         categoryProblem(def, category.to)))
   if (problem) return err(problem)
+  // An owner whose role may not create the new category never holds it (spec 0020, AC-2): an
+  // office organiser never owns a pedagogical meeting, so a leader takes it over first.
+  const ownerCategories =
+    input.ownerRole === undefined
+      ? undefined
+      : def.creatorCategories?.[input.ownerRole]
+  if (
+    category.changed &&
+    category.to !== undefined &&
+    ownerCategories !== undefined &&
+    !ownerCategories.includes(category.to)
+  ) {
+    return err('owner_category_mismatch')
+  }
   // The controller checks the owner's work, so never owns it (spec 0019, AC-6).
   if (
     owner.changed &&
@@ -635,27 +697,35 @@ export function linkCases(
     readonly fromCaseId: string
     readonly toCaseId: string
     readonly kind: CaseLinkKind
+    // The decision of `toCaseId` a follow up is made from (spec 0020, AC-9), on `created_from`
+    // only, already normalised to its chain root; both events name it.
+    readonly sourceEventId?: string
   },
   ctx: CaseContext,
 ): Result<CaseLinkChange, 'invalid_link'> {
-  const { fromCaseId, toCaseId, kind } = input
+  const { fromCaseId, toCaseId, kind, sourceEventId } = input
   if (fromCaseId === toCaseId) return err('invalid_link')
+  if (sourceEventId !== undefined && kind !== 'created_from') {
+    return err('invalid_link')
+  }
+  const source = sourceEventId === undefined ? {} : { sourceEventId }
   return ok({
     fromCaseId,
     toCaseId,
     kind,
+    ...source,
     events: [
       {
         caseId: fromCaseId,
         kind: 'link_added',
         actor: ctx.actor,
-        body: { caseId: toCaseId, kind },
+        body: { caseId: toCaseId, kind, ...source },
       },
       {
         caseId: toCaseId,
         kind: 'link_added',
         actor: ctx.actor,
-        body: { caseId: fromCaseId, kind },
+        body: { caseId: fromCaseId, kind, ...source },
       },
     ],
   })
@@ -769,6 +839,10 @@ export function addEntry(
     >
     // Share the new entry with the affected people at once (spec 0004).
     readonly share?: boolean
+    // A redacted entry may be corrected too: only a meeting decision, by a leader of it (spec
+    // 0020, AC-8; `addMeetingDecision`), so a redacted decision can be settled. Spec 0003 keeps
+    // every other correction to an unredacted entry.
+    readonly correctsRedacted?: boolean
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -784,7 +858,7 @@ export function addEntry(
       corrected.caseId !== state.case.id ||
       corrected.kind !== 'entry_added' ||
       corrected.sectionKey !== input.key ||
-      corrected.redaction)
+      (corrected.redaction && !input.correctsRedacted))
   ) {
     return err('invalid_correction')
   }

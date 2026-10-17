@@ -46,6 +46,11 @@ export {
   removeAuthorisation,
 } from './authorisations.ts'
 export {
+  linkedDecisionIds,
+  loadSectionEntries,
+  loadStepFacts,
+} from './case-entries.ts'
+export {
   type CaseLinkDirection,
   type CaseLinkRow,
   caseLinkDirections,

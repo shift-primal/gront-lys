@@ -30,9 +30,12 @@ export type CaseLinkRow = {
   readonly title: string
   readonly step: string
   readonly stage: CaseStage
+  // The meeting decision a follow up was made from (spec 0020, AC-8), on a `created_from` link.
+  readonly sourceEventId?: string
 }
 
 type LinkRecord = {
+  source_event_id: string | null
   kind: string
   outgoing: boolean
   case_id: string
@@ -64,7 +67,7 @@ export async function listCaseLinks(
         ? sql`and l.to_case_id = ${id}`
         : sql``
   const result = await tx.execute<LinkRecord>(sql`
-    select l.kind, l.from_case_id = ${id} as outgoing, c.id as case_id, c.type, c.number,
+    select l.kind, l.source_event_id, l.from_case_id = ${id} as outgoing, c.id as case_id, c.type, c.number,
       c.title, c.step, c.stage
     from case_link l
     join case_file c on c.school_id = l.school_id
@@ -87,6 +90,7 @@ export async function listCaseLinks(
         title: row.title,
         step: row.step,
         stage,
+        ...(row.source_event_id ? { sourceEventId: row.source_event_id } : {}),
       },
     ]
   })
@@ -112,6 +116,7 @@ export async function writeCaseLink(
         fromCaseId: link.fromCaseId,
         toCaseId: link.toCaseId,
         kind: link.kind,
+        sourceEventId: link.sourceEventId,
       })
     })
   } catch (error) {

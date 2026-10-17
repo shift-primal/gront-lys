@@ -591,3 +591,21 @@ describe('meeting words (spec 0020, AC-1, AC-14)', () => {
     )
   })
 })
+
+describe('caseErrorText for a meeting (spec 0020, AC-2, AC-7 to AC-10)', () => {
+  it('words the date, decision and owner refusals', () => {
+    expect(caseErrorText('meeting_in_future')).toBe('Møtet er ikke holdt ennå.')
+    expect(caseErrorText('invalid_source')).toBe(
+      'Vedtaket kan ikke få et nytt tiltak.',
+    )
+    expect(caseErrorText('owner_category_mismatch')).toBe(
+      'Ta over som ansvarlig før du endrer hva slags møte det er.',
+    )
+    expect(caseErrorText('decisions_open')).toBe(
+      'Opprett tiltak for 1 vedtak før møtet lukkes.',
+    )
+    expect(caseErrorText('field_not_allowed')).toBe(
+      'Dette kan ikke endres her.',
+    )
+  })
+})

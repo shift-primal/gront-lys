@@ -4,6 +4,7 @@ import {
   caseListFiltersFor,
   deviation,
   followUpListFilters,
+  meetingPlanSchema,
   moveCaseForm,
   newFollowUpForm,
   reportDeviationForm,
@@ -14,10 +15,12 @@ import { schoolHandler, schoolInput } from '#/features/access/school-fn'
 import {
   caseByReferenceAction,
   moveCaseAction,
+  moveMeetingAction,
   olderCaseLinesAction,
   reportDeviationAction,
   reportOptionsAction,
   saveDeviationSectionAction,
+  saveMinutesAndCloseAction,
   updateCaseFieldsAction,
 } from './actions'
 import {
@@ -106,7 +109,7 @@ export const saveDeviationSection = createServerFn({ method: 'POST' })
           'assessment',
           'conclusion',
           'subtasks',
-          // A meeting's (spec 0020, AC-4, AC-5); its plan moves with "Flytt møtet" (task 3).
+          // A meeting's (spec 0020, AC-4, AC-5); its plan moves with "Flytt møtet".
           'agenda',
           'minutes',
           'leader_note',
@@ -117,6 +120,41 @@ export const saveDeviationSection = createServerFn({ method: 'POST' })
     ),
   )
   .handler(schoolHandler('case.update', saveDeviationSectionAction))
+
+// "Flytt møtet" (spec 0020, AC-7): the date and the plan in one save; a new date needs a reason.
+// Core checks the plan against its schema.
+export const moveMeeting = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      z.object({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        expectedVersion: z.number().int().nonnegative(),
+        expectedPlanVersion: z.number().int().nonnegative().optional(),
+        dueOn: z.iso.date(),
+        plan: meetingPlanSchema,
+        reason: z.string().max(1000).optional(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', moveMeetingAction))
+
+// "Referat" saved, and with `close` the meeting closed in the same change when nothing blocks
+// (spec 0020, AC-10, "Lagre referat og lukk"). Core checks the content against the schema.
+export const saveMinutesAndClose = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      z.object({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        expectedVersion: z.number().int().nonnegative(),
+        expectedSectionVersion: z.number().int().nonnegative().optional(),
+        content: z.record(z.string(), z.unknown()),
+        close: z.boolean(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', saveMinutesAndCloseAction))
 
 export const reportOptions = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))
@@ -188,13 +226,26 @@ export const listDeviations = createServerFn({ method: 'GET' })
 // Made from a case ("Opprett tiltak", AC-10), it names the source.
 export const createFollowUp = createServerFn({ method: 'POST' })
   .validator(
-    schoolInput(newFollowUpForm.extend({ sourceCaseId: z.uuid().optional() })),
+    schoolInput(
+      newFollowUpForm.extend({
+        sourceCaseId: z.uuid().optional(),
+        // The meeting decision it is made from (spec 0020, AC-9).
+        sourceEventId: z.uuid().optional(),
+      }),
+    ),
   )
   .handler(schoolHandler('case.create', createFollowUpAction))
 
 // With a source, also the prefill "Opprett tiltak" opens with (spec 0019, AC-10).
 export const followUpOptions = createServerFn({ method: 'GET' })
-  .validator(schoolInput(z.object({ sourceCaseId: z.uuid().optional() })))
+  .validator(
+    schoolInput(
+      z.object({
+        sourceCaseId: z.uuid().optional(),
+        sourceEventId: z.uuid().optional(),
+      }),
+    ),
+  )
   .handler(schoolHandler('case.create', followUpOptionsAction))
 
 // "Tiltak" (spec 0019, AC-12). Like the deviation list, a bad value falls back to its default.

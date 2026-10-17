@@ -299,6 +299,17 @@ export function caseErrorText(error: string): string {
       return m.case_error_invalid_correction()
     case 'invalid_content':
       return m.case_error_invalid_content()
+    case 'meeting_in_future':
+      return m.case_error_meeting_in_future()
+    case 'invalid_source':
+      return m.case_error_invalid_source()
+    case 'owner_category_mismatch':
+      return m.case_error_owner_category_mismatch()
+    case 'field_not_allowed':
+      return m.case_error_field_not_allowed()
+    // The count is on the page (`CasePageData.decisions`); a write refused for it reloads it.
+    case 'decisions_open':
+      return m.case_error_decisions_open({ n: 1 })
     default:
       return m.case_error_failed()
   }

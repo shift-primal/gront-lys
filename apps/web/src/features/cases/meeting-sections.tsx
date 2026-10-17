@@ -16,21 +16,24 @@ import { Button } from '@gront-lys/ui/button'
 import { Card } from '@gront-lys/ui/card'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Field } from '@gront-lys/ui/field'
+import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
 import { Select } from '@gront-lys/ui/select'
+import { toast } from '@gront-lys/ui/toast'
 import { useForm, useStore } from '@tanstack/react-form'
 import { type AnyRouter, useRouter } from '@tanstack/react-router'
-import { type ReactNode, useId, useRef } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import { EditableSection } from '#/features/shell/editable-section'
 import type { CasePageData, DocumentData } from './actions'
 import { fieldMessage } from './form-errors'
 import { sectionLabel } from './labels'
+import { MoveMeetingButton } from './meeting-move'
 import { saveAnswer } from './save-answer'
-import { saveDeviationSection } from './server'
+import { saveDeviationSection, saveMinutesAndClose } from './server'
 
-// A meeting's sections (spec 0020, AC-4, AC-5). "Tid og sted" is a read view until "Flytt møtet"
-// (build task 3). "Dagsorden", "Referat" and "Leders notat" are document sections the organiser
+// A meeting's sections (spec 0020, AC-4, AC-5). "Tid og sted" is a read view that changes only
+// through "Flytt møtet" (AC-7). "Dagsorden", "Referat" and "Leders notat" are document sections the organiser
 // (the owner) and leaders write, each saved on its own through spec 0018's `saveDeviationSection`
 // against the section's own version; saving what is already saved writes nothing. "Vedtak" is an
 // entries section and uses `EntriesSection`. The page shows "Leders notat" only when the server
@@ -99,16 +102,28 @@ function ReadOnly({
 }
 
 // "Tid og sted" (AC-4): the time, the length, where and what for, as "Nytt møte" saved them. The
-// date is "Dato" in "Ansvar og frist".
+// date is "Dato" in "Ansvar og frist". "Flytt møtet" (AC-7) changes them, the date included.
 export function MeetingPlanSection({
+  page,
+  schoolSlug,
   doc,
-}: {
-  readonly doc: DocumentData<MeetingPlan>
-}) {
+}: Props & { readonly doc: DocumentData<MeetingPlan> }) {
   const plan = doc.content
+  const titleId = useId()
   return (
-    <Card className="flex flex-col gap-4">
-      <h2 className="text-xl">{sectionLabel('meeting', 'plan')}</h2>
+    <Card
+      role="region"
+      aria-labelledby={titleId}
+      className="flex flex-col gap-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id={titleId} className="text-xl">
+          {sectionLabel('meeting', 'plan')}
+        </h2>
+        {page.canMoveMeeting ? (
+          <MoveMeetingButton page={page} schoolSlug={schoolSlug} doc={doc} />
+        ) : null}
+      </div>
       <DescriptionList
         items={[
           {
@@ -371,24 +386,70 @@ const minutesFields = [
 ] as const
 
 // "Referat" (AC-4): the summary, the main points and the conclusion. Everyone on the meeting
-// reads it; the organiser and leaders write it.
+// reads it; the organiser and leaders write it. "Lagre referat og lukk" (AC-10) saves and closes
+// in one change through `saveMinutesAndClose`, offered while "Neste steg" offers the close and
+// the meeting is held (its date not after today); with decisions still open it saves alone and
+// says how many need their follow up, beside the section.
 export function MinutesSection(
   props: Props & { readonly doc: DocumentData<MeetingMinutes> },
 ) {
   const { page, doc } = props
   const router = useRouter()
   const answer = useRef<SectionSaveResult | undefined>(undefined)
+  // Set by "Lagre referat og lukk" just before it submits the section's form.
+  const closing = useRef(false)
+  const [openLeft, setOpenLeft] = useState<number | undefined>()
+  const closeMove = page.offered.moves.find(
+    (move) => move.to === 'closed' && move.blocked !== 'meeting_in_future',
+  )
+
+  async function saveAndClose(
+    content: Record<string, unknown>,
+  ): Promise<SectionSaveResult> {
+    let left = 0
+    let closed = false
+    const result = await saveAnswer(
+      async () => {
+        const reply = await saveMinutesAndClose({
+          data: {
+            slug: props.schoolSlug,
+            caseId: page.caseId,
+            seenEventId: page.seenEventId,
+            expectedVersion: page.version,
+            expectedSectionVersion: doc.version,
+            content,
+            close: true,
+          },
+        })
+        if (reply.ok) {
+          left = reply.value.openDecisions
+          closed = reply.value.closed
+        }
+        return reply
+      },
+      { page, router },
+    )
+    if (result.ok) {
+      setOpenLeft(left > 0 ? left : undefined)
+      if (closed) toast({ title: m.meeting_minutes_closed() })
+    }
+    return result
+  }
+
   const form = useForm({
     defaultValues: minutesFormOf(doc.content),
     validators: { onSubmit: minutesForm },
     onSubmit: async ({ value }) => {
       const parsed = minutesForm.parse(value)
-      answer.current = await save(
-        { ...props, router },
-        'minutes',
-        doc.version,
-        defined(parsed),
-      )
+      setOpenLeft(undefined)
+      answer.current = closing.current
+        ? await saveAndClose(defined(parsed))
+        : await save(
+            { ...props, router },
+            'minutes',
+            doc.version,
+            defined(parsed),
+          )
       if (answer.current.ok) {
         form.reset(value)
         await router.invalidate()
@@ -419,48 +480,73 @@ export function MinutesSection(
 
   async function onSave(): Promise<SectionSaveResult> {
     answer.current = undefined
-    await form.handleSubmit()
+    try {
+      await form.handleSubmit()
+    } finally {
+      closing.current = false
+    }
     return answer.current ?? notSent()
   }
 
   return (
-    <EditableSection
-      title={title}
-      isDirty={dirty}
-      renderRead={read}
-      renderEdit={() => (
-        <div className="flex flex-col gap-4">
-          {minutesFields.map((f) => (
-            <form.Field key={f.name} name={f.name}>
-              {(field) => (
-                <Field
-                  label={f.label()}
-                  hint={m.case_hint_health()}
-                  error={fieldMessage(field.state.meta.errors)}
-                  required={f.required}
+    <div className="flex flex-col gap-2">
+      <EditableSection
+        title={title}
+        isDirty={dirty}
+        renderRead={read}
+        renderEdit={() => (
+          <div className="flex flex-col gap-4">
+            {minutesFields.map((f) => (
+              <form.Field key={f.name} name={f.name}>
+                {(field) => (
+                  <Field
+                    label={f.label()}
+                    hint={m.case_hint_health()}
+                    error={fieldMessage(field.state.meta.errors)}
+                    required={f.required}
+                  >
+                    <Textarea
+                      name={field.name}
+                      rows={f.rows}
+                      maxLength={f.max}
+                      value={String(field.state.value ?? '')}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                  </Field>
+                )}
+              </form.Field>
+            ))}
+            {closeMove ? (
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={(event) => {
+                    closing.current = true
+                    event.currentTarget.form?.requestSubmit()
+                  }}
                 >
-                  <Textarea
-                    name={field.name}
-                    rows={f.rows}
-                    maxLength={f.max}
-                    value={String(field.state.value ?? '')}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                </Field>
-              )}
-            </form.Field>
-          ))}
-        </div>
-      )}
-      onSave={onSave}
-      onKeepMine={onSave}
-      onCancel={() => {
-        form.reset(minutesFormOf(doc.content))
-        void router.invalidate()
-      }}
-      labels={{ conflict: m.case_conflict() }}
-    />
+                  {m.meeting_minutes_save_close()}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        )}
+        onSave={onSave}
+        onKeepMine={onSave}
+        onCancel={() => {
+          form.reset(minutesFormOf(doc.content))
+          void router.invalidate()
+        }}
+        labels={{ conflict: m.case_conflict() }}
+      />
+      {/* Always in the page, so the count is announced when it appears. */}
+      <InlineStatus tone="warning">
+        {openLeft === undefined
+          ? undefined
+          : m.case_error_decisions_open({ n: openLeft })}
+      </InlineStatus>
+    </div>
   )
 }
 

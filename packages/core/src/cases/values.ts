@@ -150,10 +150,15 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
     kind: z.enum(['entry_shared', 'entry_unshared']),
     body: z.strictObject({ entryEventId: id }),
   }),
-  // The other case and the link's kind; no reason, not redactable.
+  // The other case and the link's kind; no reason, not redactable. A follow up made from a
+  // meeting decision also names the decision's chain root (spec 0020, AC-9).
   z.object({
     kind: z.enum(['link_added', 'link_removed']),
-    body: z.strictObject({ caseId: id, kind: z.enum(caseLinkKinds) }),
+    body: z.strictObject({
+      caseId: id,
+      kind: z.enum(caseLinkKinds),
+      sourceEventId: id.optional(),
+    }),
   }),
   // The minutes version read (spec 0020, AC-11); no reason, not redactable.
   z.object({

@@ -71,7 +71,9 @@ export function validateCaseType(
       `prefix ${def.prefix} is used by another type`,
     stageOf(def.initialStep) !== 'new' &&
       `initial step ${def.initialStep} is not a step in new`,
-    stageOf(def.reopenStep) !== 'in_progress' &&
+    // A function picks its step from the case (spec 0020, AC-7); `reopen` checks that it names one.
+    typeof def.reopenStep === 'string' &&
+      stageOf(def.reopenStep) !== 'in_progress' &&
       `reopen step ${def.reopenStep} is not a step in in_progress`,
     inStage('cancelled').length !== 1 &&
       'there must be exactly one step in cancelled',

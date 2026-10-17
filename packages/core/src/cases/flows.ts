@@ -7,14 +7,17 @@ import {
   teachingRoles,
 } from '../tenancy/values.ts'
 import {
+  addEntry,
   addNote,
   addPerson,
   type CaseChange,
   type CaseContext,
   type CaseError,
+  type CaseEvent,
   type CasePerson,
   type CaseState,
   cancel,
+  changeFields,
   changeStep,
   createCase,
   linkCases,
@@ -22,6 +25,13 @@ import {
   reopen,
   saveSection,
 } from './case.ts'
+import type { StepFacts } from './define.ts'
+import {
+  type DecisionState,
+  decisionSource,
+  meetingInFuture,
+  openDecisions,
+} from './meeting.ts'
 import { caseTypeOf } from './registry.ts'
 import { vehicleCategory } from './types/deviation.ts'
 import {
@@ -178,6 +188,10 @@ export function followUpCreate(
     // "Opprett tiltak" (AC-10): the case it is made from. The edge has locked it and run
     // `canSpawn` on its full target before this runs.
     readonly sourceCaseId?: string
+    // "Opprett tiltak" on one meeting decision (spec 0020, AC-8, AC-9): the decision's event, and
+    // the source's `decisions` entries and linked roots, loaded under the source's lock.
+    readonly sourceEventId?: string
+    readonly sourceDecisions?: StepFacts
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -240,6 +254,20 @@ export function followUpCreate(
           ctx,
         )
   if (section && !section.ok) return section
+  // A decision names its chain root, and only one with no follow up yet (spec 0020, AC-9).
+  let sourceEventId: string | undefined
+  if (input.sourceEventId !== undefined) {
+    if (input.sourceCaseId === undefined || !input.sourceDecisions) {
+      return err('invalid_source')
+    }
+    const root = decisionSource({
+      sourceCaseId: input.sourceCaseId,
+      eventId: input.sourceEventId,
+      ...input.sourceDecisions,
+    })
+    if (!root.ok) return root
+    sourceEventId = root.value
+  }
   // The link points from the follow up to the case it was made from, with `link_added` on both.
   const link =
     input.sourceCaseId === undefined
@@ -249,6 +277,7 @@ export function followUpCreate(
             fromCaseId: input.id,
             toCaseId: input.sourceCaseId,
             kind: 'created_from',
+            sourceEventId,
           },
           ctx,
         )
@@ -426,6 +455,170 @@ export function saveMeetingDocument(
   })
     ? saved
     : err('invalid_content')
+}
+
+// "Flytt møtet" (spec 0020, AC-7): the date, time and length in one change, the due change
+// (`due_changed`, with its reason) and the `plan` save together. Changing only the time, the
+// length, the place or the purpose needs no reason and writes the `plan` save alone; changing
+// nothing is an empty change. While the meeting is held or closed, a date after today in
+// Europe/Oslo is `meeting_in_future`, so a held or closed meeting never has a future date.
+export function meetingMove(
+  state: CaseState,
+  input: {
+    readonly expectedVersion: number
+    // The `plan` version the form loaded; none when no plan was saved yet.
+    readonly expectedPlanVersion?: number
+    readonly dueOn: string
+    readonly plan: {
+      readonly startsAt: string
+      readonly durationMinutes: number
+      readonly place?: string
+      readonly purpose?: string
+    }
+    readonly reason?: string
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const current = state.case
+  if (current.type !== 'meeting') return err('invalid_transition')
+  const held = current.stage === 'in_progress' || current.stage === 'closed'
+  if (held && meetingInFuture(input, osloDay(ctx.now))) {
+    return err('meeting_in_future')
+  }
+  const due = changeFields(
+    state,
+    {
+      expectedVersion: input.expectedVersion,
+      dueOn: input.dueOn,
+      reason: input.reason,
+    },
+    ctx,
+  )
+  if (!due.ok) return due
+  const plan = saveMeetingDocument(
+    state,
+    {
+      key: 'plan',
+      content: withoutUndefined({ ...input.plan }),
+      expectedVersion: input.expectedPlanVersion,
+    },
+    ctx,
+  )
+  if (!plan.ok) return plan
+  return ok({
+    ...due.value,
+    ...(plan.value.sections?.length ? { sections: plan.value.sections } : {}),
+    events: [...due.value.events, ...plan.value.events],
+  })
+}
+
+// What "Lagre referat og lukk" answers besides its change: the decisions that kept the meeting
+// open, none when it closed or was not asked to.
+export type MinutesSaved = {
+  readonly change: CaseChange
+  readonly openDecisions: readonly DecisionState[]
+}
+
+// "Lagre referat og lukk" (spec 0020, AC-10): the minutes save, and with `close` the close,
+// checked against the meeting as it is with the new minutes saved. When nothing blocks it saves
+// and closes in one change; when decisions are still open it saves alone and answers those
+// decisions as a normal result; any other refusal (`meeting_in_future`) saves nothing.
+export function meetingSaveMinutes(
+  state: CaseState,
+  input: {
+    readonly content: unknown
+    // The minutes version the form loaded; none for a first save.
+    readonly expectedSectionVersion?: number
+    readonly expectedVersion: number
+    readonly close: boolean
+  },
+  facts: StepFacts,
+  ctx: CaseContext,
+): Result<MinutesSaved, CaseError> {
+  const saved = saveMeetingDocument(
+    state,
+    {
+      key: 'minutes',
+      content: input.content,
+      expectedVersion: input.expectedSectionVersion,
+    },
+    ctx,
+  )
+  if (!saved.ok) return saved
+  if (!input.close) return ok({ change: saved.value, openDecisions: [] })
+  const written = saved.value.sections?.[0]
+  const before = state.sections.find((x) => x.key === 'minutes')
+  // The meeting as it will be once the minutes are saved; unchanged minutes are saved already.
+  const withMinutes: CaseState = written
+    ? {
+        ...state,
+        sections: [
+          ...state.sections.filter((x) => x.key !== 'minutes'),
+          {
+            key: 'minutes',
+            content: written.content,
+            version: (before?.version ?? 0) + 1,
+          },
+        ],
+      }
+    : state
+  const closed = changeStep(
+    withMinutes,
+    { to: 'closed', expectedVersion: input.expectedVersion, facts },
+    ctx,
+  )
+  if (!closed.ok) {
+    return closed.error === 'decisions_open'
+      ? ok({
+          change: saved.value,
+          openDecisions: openDecisions(facts.entries, facts.links),
+        })
+      : closed
+  }
+  return ok({
+    change: {
+      ...closed.value,
+      ...(saved.value.sections?.length
+        ? { sections: saved.value.sections }
+        : {}),
+      events: [...saved.value.events, ...closed.value.events],
+    },
+    openDecisions: [],
+  })
+}
+
+// One new decision on a meeting (spec 0020, AC-4, AC-8): an entry like any other, corrected by a
+// new entry that keeps or changes `needsFollowUp`. A leader of the meeting may also correct a
+// redacted decision, the one way besides a follow up to settle it; anyone else gets
+// `invalid_correction` for that, as spec 0003 says for every other section.
+export function addMeetingDecision(
+  state: CaseState,
+  input: {
+    readonly id: string
+    readonly content: unknown
+    readonly correctsEventId?: string
+    // The event `correctsEventId` names, read by the edge; absent when it found none.
+    readonly corrected?: Pick<
+      CaseEvent,
+      'caseId' | 'kind' | 'sectionKey' | 'redaction'
+    >
+    // Whether the writer leads the meeting (`isCaseLeader`), read by the edge.
+    readonly byLeader: boolean
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  return addEntry(
+    state,
+    {
+      id: input.id,
+      key: 'decisions',
+      content: input.content,
+      correctsEventId: input.correctsEventId,
+      corrected: input.corrected,
+      correctsRedacted: input.byLeader,
+    },
+    ctx,
+  )
 }
 
 // The member ids "Parter" names (spec 0018, AC-8), from content that may not have passed its
@@ -714,6 +907,9 @@ export function moveWithNote(
     readonly reason?: string
     // A blank note is no note; a note needs the id the dialog made.
     readonly note?: { readonly id: string; readonly text: string }
+    // What the type's `stepCheck` reads, loaded by the edge under the row lock (spec 0020,
+    // AC-10); a step move on a type that declares one needs it.
+    readonly facts?: StepFacts
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -729,6 +925,7 @@ export function moveWithNote(
             to: target.to,
             expectedVersion: input.expectedVersion,
             reason: input.reason,
+            facts: input.facts,
           },
           ctx,
         )

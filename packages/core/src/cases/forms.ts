@@ -229,6 +229,45 @@ export const newMeetingForm = z.object({
 
 export type NewMeetingForm = z.input<typeof newMeetingForm>
 
+// "Flytt møtet" (spec 0020, AC-7): the date, the time and the length in one save, with the place
+// and the purpose of "Tid og sted" beside them. A new date needs a reason; the time, the length,
+// the place and the purpose need none.
+export const moveMeetingForm = z.object({
+  dueOn: newMeetingForm.shape.dueOn,
+  startsAt: newMeetingForm.shape.startsAt,
+  durationMinutes: newMeetingForm.shape.durationMinutes,
+  place: optionalText(200),
+  purpose: optionalText(500),
+  reason: optionalText(1000),
+})
+
+export type MoveMeetingForm = z.input<typeof moveMeetingForm>
+
+// The browser's "Flytt møtet": a changed date needs the reason, and while the meeting is held a
+// date after `today` is refused (`meeting_in_future`); the server checks both again in core.
+export function moveMeetingFormFor(base: {
+  readonly dueOn: string | undefined
+  readonly held: boolean
+  readonly today: string
+}) {
+  return moveMeetingForm.superRefine((value, ctx) => {
+    if (
+      base.held &&
+      typeof value.dueOn === 'string' &&
+      value.dueOn > base.today
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dueOn'],
+        message: 'meeting_in_future',
+      })
+    }
+    if (value.dueOn !== base.dueOn && !value.reason) {
+      ctx.addIssue({ code: 'custom', path: ['reason'], message: 'required' })
+    }
+  })
+}
+
 // The note a step move may carry, and the reason cancel and reopen need.
 export const moveCaseForm = z.object({
   note: optionalText(4000),

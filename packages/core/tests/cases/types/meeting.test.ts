@@ -170,16 +170,37 @@ describe('the meeting type (spec 0020, AC-1)', () => {
   })
 
   it('moves from planned to held or straight to closed, and from held to closed', () => {
-    const planned = stateOf(leader)
+    // Held today, with its minutes saved (AC-7, AC-10).
+    const minutes = { key: 'minutes', content: { summary: 'Ok' }, version: 1 }
+    const today = (step: 'planned' | 'held'): CaseState => {
+      const state = stateOf(leader, step)
+      return {
+        ...state,
+        case: { ...state.case, dueOn: '2026-10-03' },
+        sections: [...state.sections, minutes],
+      }
+    }
+    const facts = { links: [], entries: [] }
     for (const to of ['held', 'closed']) {
       expect(
-        changeStep(planned, { to, expectedVersion: 1 }, ctxOf(leaderId)).ok,
+        changeStep(
+          today('planned'),
+          { to, expectedVersion: 1, facts },
+          ctxOf(leaderId),
+        ).ok,
       ).toBe(true)
     }
     expect(
       changeStep(
+        today('held'),
+        { to: 'closed', expectedVersion: 1, facts },
+        ctxOf(leaderId),
+      ).ok,
+    ).toBe(true)
+    expect(
+      changeStep(
         stateOf(leader, 'held'),
-        { to: 'planned', expectedVersion: 1 },
+        { to: 'planned', expectedVersion: 1, facts },
         ctxOf(leaderId),
       ),
     ).toEqual({ ok: false, error: 'invalid_transition' })

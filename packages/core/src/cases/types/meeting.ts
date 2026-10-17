@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineCaseType } from '../define.ts'
+import { meetingReopenStep, meetingStepCheck } from '../meeting.ts'
 import { caseText } from '../values.ts'
 
 // The value lists of a meeting (spec 0020, AC-1). Their words live in the UI, keyed by these.
@@ -109,11 +110,17 @@ export const meeting = defineCaseType({
     cancelled: { stage: 'cancelled', next: [] },
   },
   initialStep: 'planned',
-  // A closed meeting is never dated after today (AC-7), so it reopens to `held`; reopening a
-  // cancelled future meeting to `planned` comes with `reopenStep` as a function (build task 3).
-  reopenStep: 'held',
+  // `planned` while the date is after today, else `held` (AC-7): a closed meeting is never dated
+  // after today, so it reopens to `held`; a cancelled future meeting reopens to `planned`.
+  reopenStep: meetingReopenStep,
   reasonRequired: [],
-  sectionRequired: [],
+  // Closing needs the minutes, from `held` and from `planned` (AC-10).
+  sectionRequired: [
+    { from: 'held', to: 'closed', section: 'minutes' },
+    { from: 'planned', to: 'closed', section: 'minutes' },
+  ],
+  // Never held or closed before its date, never closed with an open decision (AC-7, AC-10).
+  stepCheck: meetingStepCheck,
   inboxLeadersSeeNew: false,
   // Decisions become follow ups (AC-8).
   spawns: ['follow_up'],

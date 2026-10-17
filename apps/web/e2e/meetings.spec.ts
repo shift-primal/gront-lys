@@ -244,7 +244,7 @@ test('a leader runs a meeting from its agenda to its minutes, and the leader not
   await expect(minutes).toContainText('Referatet er ikke skrevet ennå.')
   await minutes.getByRole('button', { name: 'Rediger' }).click()
   await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom timene.')
-  await minutes.getByRole('button', { name: 'Lagre' }).click()
+  await minutes.getByRole('button', { name: 'Lagre', exact: true }).click()
   await expect(minutes).toContainText('Vi gikk gjennom timene.')
   const note = page.getByRole('region', { name: 'Leders notat' })
   await note.getByRole('button', { name: 'Rediger' }).click()
@@ -278,4 +278,117 @@ test('a leader runs a meeting from its agenda to its minutes, and the leader not
   await expect(tp.getByText('Endret leders notat')).toHaveCount(0)
   expect(await axeViolations(tp), 'axe for the participant').toEqual([])
   await asTeacher.context.close()
+})
+
+// Spec 0020, AC-7 to AC-10 at 390px: "Flytt møtet" moves the time with no reason and the date
+// only with one; the meeting is marked held; "Lagre referat og lukk" with a decision still open
+// saves alone and says so; "Opprett tiltak" on that decision opens "Nytt tiltak" with its text,
+// links the follow up to it, and the meeting then closes.
+test('a leader moves, holds and closes a meeting once its decision has a follow up', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const teacher = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  const base = `/s/${school.slug}`
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: phone,
+  })
+  const page = asLeader.page
+  await open(page, `${base}/moter/ny`)
+  await page.getByLabel('Hva slags møte?').selectOption({ label: 'Veiledning' })
+  await page.getByLabel('Tor Lærer').check()
+  await page.getByLabel('Dato').fill('2020-05-04')
+  await page.getByLabel('Klokkeslett').fill('10:00')
+  await page.getByRole('button', { name: 'Lagre møtet' }).click()
+  await page.waitForURL(meetingUrl(1))
+
+  // "Flytt møtet": a new time needs no reason.
+  const plan = page.getByRole('region', { name: 'Tid og sted' })
+  await plan.getByRole('button', { name: 'Flytt møtet' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Flytt møtet' })
+  await dialog.getByLabel('Klokkeslett').fill('11:15')
+  await expect(dialog.getByLabel(/^Hvorfor flyttes møtet/)).toHaveCount(0)
+  expect(await axeViolations(page), 'axe on "Flytt møtet"').toEqual([])
+  await dialog.getByRole('button', { name: 'Lagre' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(plan).toContainText('11:15')
+  // A new date asks why.
+  await plan.getByRole('button', { name: 'Flytt møtet' }).click()
+  await dialog.getByLabel('Dato').fill('2020-05-05')
+  await dialog.getByRole('button', { name: 'Lagre' }).click()
+  await expect(dialog.getByText('Fyll ut dette feltet.')).toBeVisible()
+  await dialog.getByLabel(/^Hvorfor flyttes møtet/).fill('Sykdom')
+  await dialog.getByRole('button', { name: 'Lagre' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  // Held, then a decision that needs a follow up.
+  await page.getByRole('button', { name: 'Marker som gjennomført' }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Marker som gjennomført' })
+    .click()
+  await expect(
+    page.getByText('Gjennomført, referat skrives').first(),
+  ).toBeVisible()
+  const decisions = page.getByRole('region', { name: 'Vedtak' })
+  await decisions.getByLabel(/^Hva ble vedtatt/).fill('Tor kjører en time til.')
+  await decisions.getByLabel('Trenger tiltak').check()
+  await decisions.getByRole('button', { name: 'Legg til' }).click()
+  await expect(decisions).toContainText('Tor kjører en time til.')
+
+  // "Lagre referat og lukk" with the decision open: saved, still open, and it says why.
+  const minutes = page.getByRole('region', { name: 'Referat' })
+  await minutes.getByRole('button', { name: 'Rediger' }).click()
+  await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom timene.')
+  await minutes.getByRole('button', { name: 'Lagre referat og lukk' }).click()
+  await expect(minutes).toContainText('Vi gikk gjennom timene.')
+  await expect(
+    page.getByText('Opprett tiltak for 1 vedtak før møtet lukkes.').first(),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Gjennomført, referat skrives').first(),
+  ).toBeVisible()
+  expect(await axeViolations(page), 'axe with an open decision').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+
+  // "Opprett tiltak" on the decision: its text is the description.
+  await decisions.getByRole('link', { name: 'Opprett tiltak' }).click()
+  await page.waitForURL(/\/tiltak\/ny\?/)
+  await expect(page.getByLabel('Beskrivelse')).toHaveValue(
+    'Tor kjører en time til.',
+  )
+  await page.getByLabel('Tittel').fill('En time til med Tor')
+  await page.getByLabel('Frist').fill('2099-06-01')
+  await page.getByRole('button', { name: 'Opprett tiltak' }).click()
+  await page.waitForURL(/\/sak\/TIL-1$/)
+
+  // Back on the meeting the decision names its follow up, and the meeting closes.
+  await open(page, `${base}/sak/MØT-1`)
+  await expect(decisions).toContainText('Tiltak opprettet')
+  await expect(decisions.getByRole('link', { name: 'TIL-1' })).toBeVisible()
+  await page.getByRole('button', { name: 'Lukk saken' }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Lukk saken' })
+    .click()
+  await expect(page.getByText('Lukket').first()).toBeVisible()
+  expect(await axeViolations(page), 'axe on the closed meeting').toEqual([])
+  await asLeader.context.close()
 })

@@ -1,6 +1,7 @@
 import {
   type ChangeableField,
   canSpawn,
+  isCaseLeader,
   offeredActions,
   type SectionActionKey,
   timelineActor,
@@ -8,6 +9,7 @@ import {
 } from '@gront-lys/core/access'
 import {
   affectedSuggestion,
+  type CaseError,
   type CaseEventKind,
   type CaseFieldsChange,
   type CasePerson,
@@ -17,11 +19,13 @@ import {
   caseTypeKeys,
   caseTypeOf,
   changeFields,
+  type DecisionState,
   type DeviationAssessment,
   type DeviationConclusion,
   type DeviationFoundBy,
   type DeviationParties,
   type DeviationPartyRole,
+  decisionStates,
   deviationAssessmentSchema,
   deviationConclusionSchema,
   deviationFoundBy,
@@ -41,13 +45,16 @@ import {
   meetingAgendaSchema,
   meetingLeaderNoteSchema,
   meetingMinutesSchema,
+  meetingMove,
   meetingPlanSchema,
+  meetingSaveMinutes,
   moveNeeds,
   moveWithNote,
   parseReference,
   partyMemberIds,
   type reportDeviationForm,
   type Severity,
+  type StepFacts,
   saveDeviationDocument,
   saveFollowUpDocument,
   saveMeetingDocument,
@@ -64,6 +71,7 @@ import {
   licenceClasses,
   listCaseLinks,
   loadCase,
+  loadStepFacts,
   type MemberOption,
   memberNames,
   memberStatus,
@@ -177,6 +185,9 @@ export type EntriesData = {
   readonly readsAll: boolean
   readonly canAdd: boolean
   readonly canShare: boolean
+  // A meeting's "Vedtak" (spec 0020, AC-8): a leader of the meeting may correct a redacted
+  // decision with a new entry, which settles it; nobody else, and no other section.
+  readonly correctsRedacted: boolean
 }
 
 // A document section the viewer reads (spec 0018, AC-8 to AC-10): its saved content and version,
@@ -206,6 +217,25 @@ export type CaseMove = {
   readonly missingSection?: string
   // The move is in `reasonRequired`, so the dialog asks why.
   readonly needsReason: boolean
+  // What the type's `stepCheck` refuses the move for right now (spec 0020, AC-10): the dialog
+  // says so in place of the move button.
+  readonly blocked?: MoveBlock
+}
+
+// The refusals of a type's `stepCheck` the move dialog words (spec 0020, AC-7, AC-10).
+export const moveBlocks = ['decisions_open', 'meeting_in_future'] as const
+export type MoveBlock = (typeof moveBlocks)[number]
+
+// One meeting decision by its chain (spec 0020, AC-8): the chain's current entry, whether it still
+// needs its follow up, and that follow up's reference when the viewer can see it.
+export type DecisionData = {
+  readonly rootId: string
+  // The chain's current entry, where "Opprett tiltak" or its follow up shows.
+  readonly eventId: string
+  readonly open: boolean
+  // A follow up is made, whether or not the viewer can see it.
+  readonly linked: boolean
+  readonly followUpReference?: string
 }
 
 export type CasePageData = {
@@ -245,6 +275,10 @@ export type CasePageData = {
   // Who an agenda item may name as bringing it: the meeting's owner and people; only when the
   // viewer may save the agenda.
   readonly agendaOwnerOptions?: readonly MemberOption[]
+  // A meeting's decisions by chain (spec 0020, AC-8), for a reader of "Vedtak".
+  readonly decisions?: readonly DecisionData[]
+  // "Flytt møtet" (AC-7): for a leader or the owner of an open meeting.
+  readonly canMoveMeeting?: boolean
   // The people on the case the viewer may see: everyone for leaders and the owner, else only
   // their own place (spec 0004).
   readonly people: readonly CasePerson[]
@@ -380,12 +414,14 @@ function entryOf(event: ViewEvent, shared: boolean | undefined): EntryData {
 const uuid = z.uuid()
 
 // Only a leader or the owner moves a case, and they read every section a deviation requires, so
-// the sections they read are the sections saved.
+// the sections they read are the sections saved. A type with a `stepCheck` (a meeting) also says
+// what that check refuses now, from the facts the page loaded.
 function movesOf(
   def: CaseTypeDefinition,
   from: string,
   to: string,
   view: { readonly sections: readonly { readonly key: string }[] },
+  check?: (to: string) => CaseError | undefined,
 ): CaseMove {
   const needs = moveNeeds(
     def,
@@ -395,12 +431,38 @@ function movesOf(
   const stage = def.steps[to]?.stage
   // `offeredActions` only offers steps of the type.
   if (!stage) throw new Error(`Unknown step ${to} in ${def.key}`)
+  const refused = check?.(to)
+  const blocked = moveBlocks.find((block) => block === refused)
   return {
     to,
     stage,
     missingSection: needs.missingSection,
     needsReason: needs.reason,
+    ...(blocked ? { blocked } : {}),
   }
+}
+
+// Each decision chain as the page shows it (spec 0020, AC-8): open or settled, and the follow up
+// made from it when the viewer sees that follow up (`links` lists only visible ones).
+function decisionsOf(
+  states: readonly DecisionState[],
+  links: readonly CaseLinkRow[],
+): DecisionData[] {
+  return states.map((d) => {
+    const followUp = links.find(
+      (link) =>
+        link.kind === 'created_from' &&
+        link.direction === 'incoming' &&
+        link.sourceEventId === d.rootId,
+    )
+    return {
+      rootId: d.rootId,
+      eventId: d.current.id,
+      open: d.open,
+      linked: d.linked,
+      ...(followUp ? { followUpReference: followUp.reference } : {}),
+    }
+  })
 }
 
 async function namesOf(
@@ -480,6 +542,11 @@ export async function caseByReferenceAction({
           readsAll,
           canAdd: offers(key, 'addEntry'),
           canShare,
+          correctsRedacted:
+            current.type === 'meeting' &&
+            key === 'decisions' &&
+            offers(key, 'addEntry') &&
+            isCaseLeader(actor, view.target),
           entries: view.entries
             .filter((e) => e.sectionKey === key)
             .map((e) =>
@@ -532,6 +599,22 @@ export async function caseByReferenceAction({
   const leaderNote = isMeeting
     ? documentOf('leader_note', meetingLeaderNoteSchema)
     : undefined
+  // The facts a meeting's `stepCheck` reads, for the moves' `blocked` and the decisions (AC-8,
+  // AC-10). The entries go only to core; the page gets ids and states.
+  const fullState = def.stepCheck ? await loadCase(tx, { caseId }) : undefined
+  const facts =
+    fullState?.ok === true
+      ? await loadStepFacts(tx, fullState.value)
+      : undefined
+  const now = new Date()
+  const check =
+    fullState?.ok === true && facts
+      ? (to: string) => def.stepCheck?.(fullState.value, to, { ...facts, now })
+      : undefined
+  const decisions =
+    isMeeting && facts && view.readsSections.includes('decisions')
+      ? decisionsOf(decisionStates(facts.entries, facts.links), links)
+      : undefined
   const agendaOwnerIds = [
     ...new Set([current.ownerMemberId, ...view.people.map((p) => p.memberId)]),
   ]
@@ -581,7 +664,6 @@ export async function caseByReferenceAction({
         names[id] ? [{ id, name: names[id] }] : [],
       )
     : undefined
-  const now = new Date()
   const classLabel = current.classCode
     ? (await licenceClasses(tx)).find((c) => c.code === current.classCode)
         ?.label
@@ -611,6 +693,12 @@ export async function caseByReferenceAction({
     minutes,
     leaderNote,
     agendaOwnerOptions,
+    decisions,
+    // The same check `moveMeeting` runs: the plan's writers, on a meeting not closed or cancelled.
+    canMoveMeeting:
+      isMeeting && meetingPlan !== undefined
+        ? offers('plan', 'saveSection') && offered.case.includes('changeDue')
+        : undefined,
     people: view.people,
     suggestedAffected,
     memberOptions,
@@ -621,7 +709,9 @@ export async function caseByReferenceAction({
     created: created ? { at: created.at, actor: created.actor } : undefined,
     offered: {
       case: offered.case,
-      moves: offered.steps.map((to) => movesOf(def, current.step, to, view)),
+      moves: offered.steps.map((to) =>
+        movesOf(def, current.step, to, view, check),
+      ),
       description: editsDescription,
       sendToControl: sendsToControl,
     },
@@ -743,7 +833,9 @@ export async function moveCaseAction({
     replay: note ? { id: note.id, kind: 'note_added' } : undefined,
     action:
       target.kind === 'step' ? { key: 'changeStep' } : { key: target.kind },
-    act: (state) =>
+    // A type with a `stepCheck` (a meeting, spec 0020 AC-10) has its facts loaded here, under
+    // the row lock `updateCase` took and after `can` passed.
+    act: async (state) =>
       moveWithNote(
         state,
         {
@@ -751,6 +843,8 @@ export async function moveCaseAction({
           expectedVersion: data.expectedVersion,
           reason: data.reason,
           note,
+          facts:
+            target.kind === 'step' ? await loadStepFacts(tx, state) : undefined,
         },
         ctx,
       ),
@@ -811,24 +905,41 @@ export async function updateCaseFieldsAction({
     actor,
     action: { key: 'changeFields', fields: keys },
     // The owner's status is read only once `can` passed, so it tells nobody else whether a
-    // member id exists.
-    act: async (state) =>
-      changeFields(
+    // member id exists. A category change on a type that limits its creators' categories also
+    // reads the role of the owner the case will have (spec 0020, AC-2).
+    act: async (state) => {
+      // A meeting's date moves only with "Flytt møtet" (spec 0020, AC-7).
+      if (state.case.type === 'meeting' && fields.dueOn !== undefined) {
+        return err('field_not_allowed')
+      }
+      const owner =
+        ownerMemberId !== undefined
+          ? await memberStatus(tx, { memberId: ownerMemberId })
+          : undefined
+      const limits =
+        fields.category !== undefined &&
+        caseTypeOf(state.case.type).creatorCategories !== undefined
+      const ownerRole = limits
+        ? ownerMemberId !== undefined
+          ? owner?.role
+          : (await memberStatus(tx, { memberId: state.case.ownerMemberId }))
+              ?.role
+        : undefined
+      return changeFields(
         state,
         {
           expectedVersion: data.expectedVersion,
           severity: fields.severity,
           category: fields.category,
           ownerMemberId,
-          owner:
-            ownerMemberId !== undefined
-              ? await memberStatus(tx, { memberId: ownerMemberId })
-              : undefined,
+          owner,
+          ownerRole,
           dueOn: fields.dueOn,
           reason: fields.reason,
         },
         ctx,
-      ),
+      )
+    },
   })
   if (!result.ok) {
     return typeof result.error === 'string'
@@ -924,6 +1035,122 @@ export async function saveDeviationSectionAction({
     ok: true as const,
     // None for a save that changed nothing (spec 0020, AC-4): no new version was written.
     value: { sectionVersion: result.value.sections?.[0]?.version },
+  }
+}
+
+export type MoveMeetingData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  readonly expectedVersion: number
+  // The `plan` version the dialog loaded; none when no plan was saved.
+  readonly expectedPlanVersion?: number
+  readonly dueOn: string
+  readonly plan: {
+    readonly startsAt: string
+    readonly durationMinutes: number
+    readonly place?: string
+    readonly purpose?: string
+  }
+  readonly reason?: string
+}
+
+// "Flytt møtet" (spec 0020, AC-7): core's `meetingMove`, one change with the due change and the
+// `plan` save, through `updateCase`. `can` checks the plan's writers, and `canChange` the date
+// change (`changeDue`, a leader or the owner) it carries.
+export async function moveMeetingAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<MoveMeetingData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    action: { key: 'saveSection', section: 'plan' },
+    act: (state) =>
+      meetingMove(
+        state,
+        {
+          expectedVersion: data.expectedVersion,
+          expectedPlanVersion: data.expectedPlanVersion,
+          dueOn: data.dueOn,
+          plan: data.plan,
+          reason: data.reason,
+        },
+        ctx,
+      ),
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { version: result.value.case.version } }
+}
+
+export type SaveMinutesData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  readonly expectedVersion: number
+  // The minutes version the form loaded; none for a first save.
+  readonly expectedSectionVersion?: number
+  readonly content: Record<string, unknown>
+  readonly close: boolean
+}
+
+// "Lagre referat og lukk" (spec 0020, AC-10): core's `meetingSaveMinutes` with the decisions and
+// their links loaded under the row lock, through `updateCase`. When nothing blocks it saves and
+// closes in one change; with decisions still open it saves alone and answers how many are open,
+// which the page shows. `can` checks the minutes' writers, and `canChange` the close it carries.
+export async function saveMinutesAndCloseAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<SaveMinutesData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  let open = 0
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    action: { key: 'saveSection', section: 'minutes' },
+    act: async (state) => {
+      if (state.case.type !== 'meeting') return err('unknown_section')
+      const facts: StepFacts = (await loadStepFacts(tx, state)) ?? {
+        entries: [],
+        links: [],
+      }
+      const saved = meetingSaveMinutes(
+        state,
+        {
+          content: data.content,
+          expectedSectionVersion: data.expectedSectionVersion,
+          expectedVersion: data.expectedVersion,
+          close: data.close,
+        },
+        facts,
+        ctx,
+      )
+      if (!saved.ok) return saved
+      open = saved.value.openDecisions.length
+      return { ok: true as const, value: saved.value.change }
+    },
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return {
+    ok: true as const,
+    value: {
+      sectionVersion: result.value.sections?.[0]?.version,
+      closed: result.value.case.stage === 'closed',
+      openDecisions: open,
+    },
   }
 }
 
