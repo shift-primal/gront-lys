@@ -45,6 +45,13 @@ export {
   readHeldAreas,
   removeAuthorisation,
 } from './authorisations.ts'
+export {
+  type CaseLinkDirection,
+  type CaseLinkRow,
+  caseLinkDirections,
+  listCaseLinks,
+  writeCaseLink,
+} from './case-links.ts'
 export { anyCases, type CaseListQuery, listCases } from './case-list.ts'
 export {
   type AccessFacts,

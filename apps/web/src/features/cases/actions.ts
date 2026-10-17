@@ -1,5 +1,6 @@
 import {
   type ChangeableField,
+  canSpawn,
   offeredActions,
   type SectionActionKey,
   timelineActor,
@@ -48,9 +49,11 @@ import {
   activeLeaderId,
   activeMembers,
   activeTeachingMembers,
+  type CaseLinkRow,
   createCaseRecord,
   findCaseByReference,
   licenceClasses,
+  listCaseLinks,
   loadCase,
   type MemberOption,
   memberNames,
@@ -136,6 +139,9 @@ export type TimelineLine = {
   // Who a person event names, and as what.
   readonly memberId?: string
   readonly role?: string
+  // The other case a link event names, as "Koblede saker" shows it (spec 0019, AC-9); only a
+  // case the viewer sees, since `caseView` drops the event otherwise.
+  readonly link?: Pick<CaseLinkRow, 'reference' | 'direction' | 'kind'>
 }
 
 // One entry of "Fakta" or "Uttalelser" as the viewer may read it (spec 0018, AC-7, AC-15).
@@ -245,6 +251,11 @@ export type CasePageData = {
   // Who the description may suggest and "Personer" may add (spec 0018, AC-6); only when the
   // viewer may edit the description or add people.
   readonly teacherOptions?: readonly MemberOption[]
+  // "Koblede saker" (spec 0019, AC-11): the linked cases the viewer can see, never a count.
+  readonly links: readonly CaseLinkRow[]
+  // "Opprett tiltak" (spec 0019, AC-10): from `canSpawn` on the case's full target, so only a
+  // leader of a deviation who may create follow ups sees it. The page never reads the registry.
+  readonly canSpawn: boolean
   // Europe/Oslo, by the server's clock: the latest "Når skjedde det?" may be.
   readonly today: string
   // Names only for the members this page shows; a missing id is a former member.
@@ -273,8 +284,19 @@ function descriptionOf(section: {
   }
 }
 
-function lineOf(event: ViewEvent): TimelineLine {
+// What a link event shows of its other case, from the links the viewer sees.
+type LinkedCases = ReadonlyMap<string, CaseLinkRow>
+
+function linkedCases(links: readonly CaseLinkRow[]): LinkedCases {
+  return new Map(links.map((link) => [link.caseId, link]))
+}
+
+function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
   const body = event.body ?? {}
+  const other =
+    event.kind === 'link_added' || event.kind === 'link_removed'
+      ? linked?.get(text(body.caseId) ?? '')
+      : undefined
   return {
     id: event.id,
     at: event.createdAt,
@@ -288,6 +310,15 @@ function lineOf(event: ViewEvent): TimelineLine {
     sectionKey: event.sectionKey,
     memberId: text(body.memberId),
     role: text(body.role),
+    ...(other
+      ? {
+          link: {
+            reference: other.reference,
+            direction: other.direction,
+            kind: other.kind,
+          },
+        }
+      : {}),
   }
 }
 
@@ -388,7 +419,9 @@ export async function caseByReferenceAction({
   const view = read.value
   const current = view.case
   const def = caseTypeOf(current.type)
-  const events = view.events.map(lineOf)
+  const links = await listCaseLinks(tx, { caseId })
+  const linked = linkedCases(links)
+  const events = view.events.map((e) => lineOf(e, linked))
   const created = view.created ? lineOf(view.created) : undefined
   const isDeviation = current.type === 'deviation'
   const section = isDeviation
@@ -539,6 +572,8 @@ export async function caseByReferenceAction({
     ownerOptions,
     controllerOptions,
     teacherOptions,
+    links,
+    canSpawn: canSpawn(actor, view.target, 'follow_up').ok,
     today: osloDay(now),
     names,
     viewerIsReporter: view.people.some(
@@ -568,7 +603,8 @@ export async function olderCaseLinesAction({
     beforeEventId: data.beforeEventId,
   })
   if (!read.ok) return notFound
-  const events = read.value.events.map(lineOf)
+  const linked = linkedCases(await listCaseLinks(tx, { caseId: data.caseId }))
+  const events = read.value.events.map((e) => lineOf(e, linked))
   return {
     ok: true as const,
     value: {
@@ -595,7 +631,10 @@ export async function staleOf(
   seenEventId: string | undefined,
 ): Promise<{ ok: false; error: 'stale'; stale: StaleData }> {
   const { current, events } = answer.stale
-  const lines = events.map(lineOf).reverse()
+  const linked = linkedCases(
+    await listCaseLinks(tx, { caseId: current.case.id }),
+  )
+  const lines = events.map((e) => lineOf(e, linked)).reverse()
   return {
     ok: false,
     error: 'stale',

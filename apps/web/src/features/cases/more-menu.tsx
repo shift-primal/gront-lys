@@ -8,7 +8,7 @@ import { Textarea } from '@gront-lys/ui/input'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@gront-lys/ui/menu'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
-import { useRouter } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { CasePageData } from './actions'
 import { caseErrorText } from './case-words'
@@ -31,7 +31,8 @@ const words = {
 } as const
 
 // "Flere valg" (spec 0007, AC-11): cancel an open case or reopen a closed or cancelled one, each
-// with a reason that shows on the timeline. Only the moves `offeredActions` lists appear.
+// with a reason that shows on the timeline. Only the moves `offeredActions` lists appear. On a
+// deviation its leaders also find "Opprett tiltak" here (spec 0019, AC-10), open or closed.
 export function MoreMenu({
   page,
   schoolSlug,
@@ -43,12 +44,26 @@ export function MoreMenu({
     page.offered.case.includes(kind),
   )
   const [open, setOpen] = useState<Kind | undefined>()
-  if (kinds.length === 0) return null
+  const navigate = useNavigate()
+  if (kinds.length === 0 && !page.canSpawn) return null
   return (
     <>
       <Menu>
         <MenuTrigger variant="ghost">{m.case_more()}</MenuTrigger>
         <MenuContent align="end">
+          {page.canSpawn ? (
+            <MenuItem
+              onClick={() =>
+                void navigate({
+                  to: '/s/$schoolSlug/tiltak/ny',
+                  params: { schoolSlug },
+                  search: { fra: page.caseId },
+                })
+              }
+            >
+              {m.case_spawn_follow_up()}
+            </MenuItem>
+          ) : null}
           {kinds.map((kind) => (
             <MenuItem key={kind} onClick={() => setOpen(kind)}>
               {words[kind].action()}

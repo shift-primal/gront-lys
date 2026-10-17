@@ -27,6 +27,8 @@ export const caseActionKeys = [
   'addPerson',
   'removePerson',
   'redact',
+  // Linking to another case (spec 0019, AC-9): a pointer, not content, so also on a closed case.
+  'link',
 ] as const
 export const sectionActionKeys = [
   'saveSection',
@@ -172,6 +174,8 @@ function canCase(
     }
     case 'changeTitle':
     case 'changeDue':
+    // No frozen check anywhere for a link: "conclude, close, then create follow ups" (AC-9).
+    case 'link':
       return leader || owner
     // A place held only at one step (the controller, spec 0019 AC-6) comes and goes with the
     // step move, never through a plain person change.
@@ -235,6 +239,34 @@ function canCase(
   }
 }
 
+export type SpawnError = AccessError | 'cannot_spawn'
+
+// "Opprett tiltak" (spec 0019, AC-10): whether the actor may make a case of `type` from a source
+// case they can see, run on the source's full target. They must be a leader of the source (an
+// owner who leads nothing is refused), may link it, and may create the type at all; then the
+// source's type must list `type` in its `spawns`. `forbidden` comes before `cannot_spawn`. The
+// create itself still passes `can`'s create check.
+export function canSpawn(
+  actor: AccessActor,
+  source: CaseTarget,
+  type: string,
+  types?: CaseTypeRegistry,
+): Result<void, SpawnError> {
+  if (actor.kind === 'member') {
+    if (actor.access === 'read_only') return err('read_only')
+    const linked = can(
+      actor,
+      { kind: 'case', target: source, key: 'link' },
+      types,
+    )
+    if (!linked.ok) return linked
+    if (!isCaseLeader(actor, source)) return forbidden
+    if (!caseTypeOf(type, types).creators.includes(actor.role)) return forbidden
+  }
+  const spawns = caseTypeOf(source.type, types).spawns ?? []
+  return spawns.includes(type) ? allowed : err('cannot_spawn')
+}
+
 // The action each event of a change stands for. `created` is the create check's.
 const eventActions: Partial<
   Record<CaseEventKind, CaseActionKey | SectionActionKey>
@@ -258,6 +290,8 @@ const eventActions: Partial<
   entry_unshared: 'shareEntry',
   person_added: 'addPerson',
   person_removed: 'removePerson',
+  link_added: 'link',
+  link_removed: 'link',
 }
 
 // The action a change's step event stands for, if it moves the case at all.

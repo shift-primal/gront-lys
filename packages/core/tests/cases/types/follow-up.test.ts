@@ -231,6 +231,64 @@ describe('creating a follow up (AC-2)', () => {
   })
 })
 
+describe('a follow up made from a deviation (AC-9, AC-10)', () => {
+  const sourceId = '0199a1b2-0000-7000-8000-000000000200'
+  const base = {
+    id: caseId,
+    title: 'Veiledning i speilrutiner',
+    reporterMemberId: leaderId,
+    ownerMemberId: ownerId,
+    owner: { status: 'active' as const },
+    dueOn: '2026-10-20',
+  }
+
+  it('links the follow up to its source, with link_added on both, in the same change', () => {
+    const created = followUpCreate({ ...base, sourceCaseId: sourceId }, ctx)
+    if (!created.ok) throw new Error(created.error)
+    expect(created.value.links).toEqual([
+      {
+        fromCaseId: caseId,
+        toCaseId: sourceId,
+        kind: 'created_from',
+        events: [
+          {
+            caseId,
+            kind: 'link_added',
+            actor: ctx.actor,
+            body: { caseId: sourceId, kind: 'created_from' },
+          },
+          {
+            caseId: sourceId,
+            kind: 'link_added',
+            actor: ctx.actor,
+            body: { caseId, kind: 'created_from' },
+          },
+        ],
+      },
+    ])
+    // The case's own events stay its own; the link carries both of its events.
+    expect(created.value.events.map((e) => e.kind)).toEqual(['created'])
+  })
+
+  it('writes no link without a source, and refuses a source that is the case itself', () => {
+    const plain = followUpCreate(base, ctx)
+    expect(plain.ok && plain.value.links).toBeUndefined()
+    expect(followUpCreate({ ...base, sourceCaseId: caseId }, ctx)).toEqual({
+      ok: false,
+      error: 'invalid_link',
+    })
+  })
+
+  it('still checks the follow up itself first', () => {
+    expect(
+      followUpCreate(
+        { ...base, dueOn: '2026-10-02', sourceCaseId: sourceId },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'due_in_past' })
+  })
+})
+
 describe('"Flere detaljer" on a new follow up (AC-2)', () => {
   const base = {
     id: caseId,

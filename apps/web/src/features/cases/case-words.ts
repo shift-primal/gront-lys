@@ -122,9 +122,25 @@ export function eventWords(
         to: due(line.to),
         reason,
       })
+    // A link event reaches the page only with its other case (spec 0019, AC-9).
+    case 'link_added':
+    case 'link_removed':
+      return linkWords(line)
     default:
       return m.case_event_other()
   }
+}
+
+function linkWords(line: TimelineLine): string {
+  const link = line.link
+  if (!link) return m.case_event_other()
+  const { reference } = link
+  if (line.kind === 'link_removed')
+    return m.case_event_link_removed({ reference })
+  if (link.kind === 'related') return m.case_event_link_related({ reference })
+  return link.direction === 'outgoing'
+    ? m.case_event_link_created_from({ reference })
+    : m.case_event_link_spawned({ reference })
 }
 
 export function caseBadgeWord(badge: CaseBadge): string {
@@ -219,6 +235,8 @@ export function caseErrorText(error: string): string {
       return m.case_error_due_in_past()
     case 'controller_is_owner':
       return m.case_error_controller_is_owner()
+    case 'cannot_spawn':
+      return m.case_error_cannot_spawn()
     case 'field_required':
       return m.case_error_field_required()
     case 'member_not_found':

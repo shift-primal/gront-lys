@@ -575,3 +575,138 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   expect(await sideways(op), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await asOwner.context.close()
 })
+
+// Spec 0019, AC-9 to AC-11: a teacher reports a deviation that concerns a colleague; the leader
+// makes a follow up from it with "Opprett tiltak", prefilled with the colleague and "<Navn> får se
+// saken", at 390px and by keyboard; both cases show "Koblede saker" and the link line on a
+// desktop, and the reporter, who cannot see the follow up, sees neither.
+test('a leader creates a follow up from a deviation, and both cases show the link', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const reporter = await data.account()
+  const colleague = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: reporter.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: colleague.userId,
+    role: 'teacher',
+    givenName: 'Kari',
+    familyName: 'Kollega',
+  })
+  const base = `/s/${school.slug}`
+
+  const asReporter = await signedInContext(browser, baseURL ?? '', reporter, {
+    viewport: phone,
+  })
+  const rp = asReporter.page
+  await open(rp, `${base}/meld-avvik`)
+  await rp
+    .getByLabel('Hva slags avvik?')
+    .selectOption({ label: 'Nestenulykke' })
+  await rp.getByLabel('Kort tittel').fill('Bremset sent')
+  await rp
+    .getByLabel('Gjelder det en lærer?')
+    .selectOption({ label: 'Kari Kollega' })
+  await rp.getByLabel('Hva skjedde?').fill('Elev E-4821 bremset for sent.')
+  await rp.getByRole('button', { name: 'Meld avvik' }).click()
+  await rp.waitForURL(`**${base}/sak/AVV-1`)
+  // The reporter leads nothing, so is offered no follow up.
+  await expect(rp.getByRole('link', { name: 'Opprett tiltak' })).toHaveCount(0)
+
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: phone,
+  })
+  const page = asLeader.page
+  await open(page, `${base}/sak/AVV-1`)
+  const people = page.getByRole('region', { name: 'Personer' })
+  await people.getByRole('button', { name: 'Legg til som berørt' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Legg til som berørt' })
+  await confirm.getByRole('button', { name: 'Legg til som berørt' }).click()
+  await expect(confirm).toBeHidden()
+  await expect(people).toContainText('Kari Kollega · Berørt lærer')
+  const linked = page.getByRole('region', { name: 'Koblede saker' })
+  await expect(linked).toContainText('Ingen koblede saker.')
+
+  // "Opprett tiltak" in the conclusion, by keyboard, opens the prefilled form.
+  const spawn = page.getByRole('link', { name: 'Opprett tiltak' }).first()
+  await spawn.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForURL(`**${base}/tiltak/ny?fra=*`)
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Nytt tiltak' }),
+  ).toBeVisible()
+  await expect(page.getByText('Lages fra AVV-1: Bremset sent')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Flere detaljer' }),
+  ).toHaveAttribute('aria-expanded', 'true')
+  await expect(
+    page.getByRole('checkbox', { name: 'Kari Kollega' }),
+  ).toBeChecked()
+  await expect(page.getByText('Kari Kollega får se saken')).toBeVisible()
+  await expect(page.getByLabel('Tittel')).toHaveValue('')
+  expect(await axeViolations(page), 'axe on the prefilled form').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+
+  await page.getByLabel('Tittel').fill('Øv på bremsing')
+  await page.getByLabel('Frist').fill('2099-06-01')
+  await page.getByRole('button', { name: 'Opprett tiltak' }).focus()
+  await page.keyboard.press('Enter')
+  await page.waitForURL(/\/sak\/TIL-1$/)
+  const fromRegion = page.getByRole('region', { name: 'Koblede saker' })
+  await expect(fromRegion).toContainText('Laget fra')
+  await expect(fromRegion.getByRole('link', { name: 'AVV-1' })).toBeVisible()
+  await expect(fromRegion).toContainText('Bremset sent')
+  await expect(page.getByRole('main')).toContainText('Laget fra AVV-1')
+  await expect(
+    page.getByRole('main').getByText('Kari Kollega').first(),
+  ).toBeVisible()
+  expect(await axeViolations(page), 'axe on the follow up').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+
+  // On a desktop the deviation lists the follow up made from it, and its line.
+  await page.setViewportSize(desktop)
+  await fromRegion.getByRole('link', { name: 'AVV-1' }).click()
+  await page.waitForURL(`**${base}/sak/AVV-1`)
+  const madeHere = page.getByRole('region', { name: 'Koblede saker' })
+  await expect(madeHere).toContainText('Tiltak laget herfra')
+  await expect(madeHere.getByRole('link', { name: 'TIL-1' })).toBeVisible()
+  await expect(madeHere).toContainText('Øv på bremsing')
+  await expect(madeHere).toContainText('Status: Åpen')
+  await expect(page.getByRole('main')).toContainText(
+    'Tiltak TIL-1 laget herfra',
+  )
+  await page.getByRole('button', { name: 'Flere valg' }).click()
+  await expect(
+    page.getByRole('menuitem', { name: 'Opprett tiltak' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  expect(await axeViolations(page), 'axe on the deviation').toEqual([])
+  await asLeader.context.close()
+
+  // The reporter cannot see the follow up, so sees no link and no line about it.
+  await rp.reload()
+  await expect(rp.getByRole('region', { name: 'Koblede saker' })).toContainText(
+    'Ingen koblede saker.',
+  )
+  await expect(rp.getByRole('main')).not.toContainText('TIL-1')
+  expect(await axeViolations(rp), 'axe for the reporter').toEqual([])
+  expect(await sideways(rp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await asReporter.context.close()
+})

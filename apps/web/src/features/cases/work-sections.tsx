@@ -38,6 +38,7 @@ import {
   partyRoleLabels,
   sectionLabel,
 } from './labels'
+import { SpawnFollowUpLink } from './linked-cases'
 import { saveAnswer } from './save-answer'
 import { saveDeviationSection } from './server'
 
@@ -503,22 +504,31 @@ export function ConclusionSection(
   const title = sectionLabel(page.type, 'conclusion')
   const content = doc.content
 
-  const read = () =>
-    content ? (
-      <div className="flex flex-col gap-4">
-        <p className="whitespace-pre-wrap break-words">{content.text}</p>
-        <DescriptionList
-          items={[
-            {
-              term: m.case_detail_outcome(),
-              detail: outcomeLabels[content.outcome](),
-            },
-          ]}
-        />
-      </div>
-    ) : (
-      <p>{m.case_document_empty()}</p>
-    )
+  // What the deviation concluded often needs doing: "Opprett tiltak" (spec 0019, AC-10).
+  const read = () => (
+    <div className="flex flex-col gap-4">
+      {content ? (
+        <>
+          <p className="whitespace-pre-wrap break-words">{content.text}</p>
+          <DescriptionList
+            items={[
+              {
+                term: m.case_detail_outcome(),
+                detail: outcomeLabels[content.outcome](),
+              },
+            ]}
+          />
+        </>
+      ) : (
+        <p>{m.case_document_empty()}</p>
+      )}
+      {page.canSpawn ? (
+        <div>
+          <SpawnFollowUpLink page={page} schoolSlug={props.schoolSlug} />
+        </div>
+      ) : null}
+    </div>
+  )
 
   if (!doc.canSave) return <ReadOnly title={title}>{read()}</ReadOnly>
 

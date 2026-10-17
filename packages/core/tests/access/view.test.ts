@@ -317,6 +317,81 @@ describe('caseView (AC-10 to AC-15)', () => {
   })
 })
 
+// Spec 0019, AC-9: a link event tells of another case, so it shows only to a viewer who sees that
+// case too, as `listCaseLinks` under RLS says.
+describe('caseView link events (spec 0019, AC-9)', () => {
+  const followUpId = '0199a1b2-0000-7000-8000-000000000200'
+  const otherId = '0199a1b2-0000-7000-8000-000000000300'
+  const linked = event('link_added', leaderId, {
+    body: { caseId: followUpId, kind: 'created_from' },
+  })
+  const unlinked = event('link_removed', leaderId, {
+    body: { caseId: otherId, kind: 'related' },
+  })
+  const linkView = (actor: AccessActor, linkedCaseIds?: readonly string[]) =>
+    caseView(actor, {
+      state,
+      events: [created, linked, unlinked, moved],
+      shareEvents: [],
+      everPersonIds: [reporterId, affectedId],
+      linkedCaseIds,
+    })
+
+  it('shows a link event to a viewer who sees the other case', () => {
+    expect(linkView(leader, [followUpId]).events.map((e) => e.id)).toEqual([
+      created.id,
+      linked.id,
+      moved.id,
+    ])
+    expect(
+      linkView(leader, [followUpId, otherId]).events.map((e) => e.id),
+    ).toEqual([created.id, linked.id, unlinked.id, moved.id])
+  })
+
+  it('drops "tiltak lagt til" for the reporter, who cannot see the follow up', () => {
+    const v = linkView(reporter, [])
+    expect(v.events.map((e) => e.id)).toEqual([created.id, moved.id])
+    expect(JSON.stringify(v)).not.toContain(followUpId)
+  })
+
+  it('drops every link event when no visible links are given', () => {
+    expect(
+      linkView(leader).events.some(
+        (e) => e.kind === 'link_added' || e.kind === 'link_removed',
+      ),
+    ).toBe(false)
+  })
+
+  it('drops a link event that names no case', () => {
+    const odd = event('link_added', leaderId, { body: undefined })
+    const v = caseView(leader, {
+      state,
+      events: [odd],
+      shareEvents: [],
+      everPersonIds: [],
+      linkedCaseIds: [followUpId],
+    })
+    expect(v.events).toEqual([])
+  })
+
+  it('lists `link` for a leader and the owner of a closed case too, never for the reporter', () => {
+    expect(view(leader).allowed.case).toContain('link')
+    expect(view(reporter).allowed.case).not.toContain('link')
+    const closed: CaseState = {
+      ...state,
+      case: { ...state.case, stage: 'closed', step: 'closed' },
+    }
+    expect(
+      caseView(leader, {
+        state: closed,
+        events: [],
+        shareEvents: [],
+        everPersonIds: [],
+      }).allowed.case,
+    ).toContain('link')
+  })
+})
+
 describe('sharedEntryIds', () => {
   it('lets the latest share event win', () => {
     const id = factOne.id

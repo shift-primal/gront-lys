@@ -1415,5 +1415,19 @@
   "inbox_action_kontroller": "Kontroller",
   "case_event_step_changed_reason": "Flyttet saken til {step}: {reason}",
   "case_event_follow_up_sent_back": "Sendte tiltaket tilbake: {reason}",
-  "case_event_follow_up_approved": "Godkjente og lukket tiltaket"
+  "case_event_follow_up_approved": "Godkjente og lukket tiltaket",
+  "case_links_heading": "Koblede saker",
+  "case_links_none": "Ingen koblede saker.",
+  "case_links_created_from": "Laget fra",
+  "case_links_spawned": "Tiltak laget herfra",
+  "case_links_related": "Relaterte saker",
+  "case_links_status": "Status: {step}",
+  "case_event_link_created_from": "Laget fra {reference}",
+  "case_event_link_spawned": "Tiltak {reference} laget herfra",
+  "case_event_link_related": "Koblet til {reference}",
+  "case_event_link_removed": "Fjernet koblingen til {reference}",
+  "case_spawn_follow_up": "Opprett tiltak",
+  "case_error_cannot_spawn": "Det kan ikke lages tiltak fra denne saken.",
+  "follow_up_from_source": "Lages fra {reference}: {title}",
+  "follow_up_from_source_hint": "Klassen og de berørte lærerne fra saken er fylt inn. Sjekk dem før du lagrer."
 }

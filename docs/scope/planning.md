@@ -13,7 +13,7 @@ Follow ups (tiltak) as a case type (F-027, F-028, F-029): owner, deadline, prior
   - [x] Thin thread: type, controller role, `step` on `CaseTarget`, `stepMovers`, create, case page, list default (AC-1, AC-2, AC-5, AC-12, AC-13)
   - [x] Sections: description, subtasks, progress (AC-3, AC-4)
   - [x] Control and inbox (AC-6 to AC-8)
-  - [ ] Case links and create from a deviation (AC-9 to AC-11)
+  - [x] Case links and create from a deviation (AC-9 to AC-11)
   - [ ] Full list with filters and presets (AC-12)
 - [ ] Verify it: `/check verify follow ups`
 - [ ] Test it: `/test follow ups`

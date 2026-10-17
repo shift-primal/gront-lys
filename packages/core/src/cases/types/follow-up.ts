@@ -104,6 +104,8 @@ export const followUp = defineCaseType({
   stepMovers: { for_control: ['leader', 'controller'] },
   // An open follow up always has its owner, so it never waits in other leaders' inboxes (AC-8).
   inboxLeadersSeeNew: false,
+  // Nothing is made from a follow up (AC-10); deviations spawn them.
+  spawns: [],
   categories: followUpCategories,
   fields: {
     // "Prioritet" on a follow up: the case's severity, not a second scale.

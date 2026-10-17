@@ -55,6 +55,8 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     offered: { case: [], moves: [], description: false, sendToControl: false },
     names,
     viewerIsReporter: false,
+    links: [],
+    canSpawn: false,
     today: '2026-10-03',
     now: new Date('2026-10-03T10:00:00Z'),
     ...fields,
@@ -452,6 +454,52 @@ describe('control words (spec 0019, AC-6)', () => {
     ).toBe('Lukket saken')
     expect(caseErrorText('controller_is_owner')).toBe(
       'Den ansvarlige kan ikke kontrollere sitt eget tiltak.',
+    )
+  })
+})
+
+// Spec 0019, AC-9: a link line names the other case as "Koblede saker" does.
+describe('link lines', () => {
+  it('words the follow up made from a deviation on both cases', () => {
+    expect(
+      eventWords(
+        line({
+          kind: 'link_added',
+          link: {
+            reference: 'TIL-3',
+            direction: 'incoming',
+            kind: 'created_from',
+          },
+        }),
+        'deviation',
+        names,
+      ),
+    ).toBe('Tiltak TIL-3 laget herfra')
+    expect(
+      eventWords(
+        line({
+          kind: 'link_added',
+          link: {
+            reference: 'AVV-2',
+            direction: 'outgoing',
+            kind: 'created_from',
+          },
+        }),
+        'follow_up',
+        names,
+      ),
+    ).toBe('Laget fra AVV-2')
+  })
+
+  it('falls back when the other case is not on the page', () => {
+    expect(eventWords(line({ kind: 'link_added' }), 'deviation', names)).toBe(
+      eventWords(line({ kind: 'title_changed' }), 'deviation', names),
+    )
+  })
+
+  it('words a refused spawn', () => {
+    expect(caseErrorText('cannot_spawn')).toBe(
+      'Det kan ikke lages tiltak fra denne saken.',
     )
   })
 })

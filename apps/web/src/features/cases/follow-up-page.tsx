@@ -19,6 +19,7 @@ import { useForm } from '@tanstack/react-form'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { caseErrorText } from './case-words'
+import type { FollowUpSource } from './follow-up-actions'
 import { fieldMessage } from './form-errors'
 import { categoryLabel, severityLabel } from './labels'
 import { createFollowUp } from './server'
@@ -31,6 +32,7 @@ const explained: readonly string[] = [
   'member_not_found',
   'invalid_category',
   'forbidden',
+  'cannot_spawn',
 ]
 
 function createFailure(error: string): string {
@@ -54,7 +56,9 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '')
 // "Når ble behovet oppdaget?" (not after today), "Hva slags", "Prioritet", "Klasse" and "Gjelder
 // lærere" (any number of active teaching members, each with "<Navn> får se saken"). The browser
 // makes the case id when the form mounts, so a double click or a retry lands on the one case it
-// made.
+// made. Opened by "Opprett tiltak" (spec 0019, AC-10) it names its source, with the source's
+// class and its affected teachers filled in and "Flere detaljer" open so they show; the title
+// stays empty. Saving links the follow up to the source.
 export function FollowUpPage({
   schoolSlug,
   members,
@@ -62,6 +66,7 @@ export function FollowUpPage({
   classes,
   creatorMemberId,
   today,
+  source,
 }: {
   readonly schoolSlug: string
   readonly members: readonly MemberOption[]
@@ -69,13 +74,17 @@ export function FollowUpPage({
   readonly classes: readonly ClassOption[]
   readonly creatorMemberId: string
   readonly today: string
+  readonly source?: FollowUpSource
 }) {
   const navigate = useNavigate()
   const detailsId = useId()
   const affectedId = useId()
   const [id, setId] = useState(() => crypto.randomUUID())
   const [failure, setFailure] = useState<string | undefined>()
-  const [detailsOpen, setDetailsOpen] = useState(false)
+  const prefilled =
+    source !== undefined &&
+    (source.classCode !== undefined || source.affectedMemberIds.length > 0)
+  const [detailsOpen, setDetailsOpen] = useState(prefilled)
 
   const defaultValues: NewFollowUpForm = {
     id,
@@ -86,8 +95,8 @@ export function FollowUpPage({
     foundOn: '',
     category: '',
     severity: '',
-    classCode: '',
-    affectedMemberIds: [],
+    classCode: source?.classCode ?? '',
+    affectedMemberIds: [...(source?.affectedMemberIds ?? [])],
   }
   const form = useForm({
     defaultValues,
@@ -105,7 +114,12 @@ export function FollowUpPage({
       setFailure(undefined)
       const parsed = newFollowUpFormFor(today).parse(value)
       const answer = await createFollowUp({
-        data: { ...parsed, id, slug: schoolSlug },
+        data: {
+          ...parsed,
+          id,
+          slug: schoolSlug,
+          sourceCaseId: source?.caseId,
+        },
       }).catch(() => undefined)
       if (!answer?.ok) {
         setFailure(
@@ -135,7 +149,22 @@ export function FollowUpPage({
         title={m.follow_up_new_title()}
         lead={m.follow_up_new_lead()}
       />
-      <Card className="max-w-text">
+      <Card className="flex max-w-text flex-col gap-5">
+        {source ? (
+          <div className="flex flex-col gap-1">
+            <p className="font-medium break-words">
+              {m.follow_up_from_source({
+                reference: source.reference,
+                title: source.title,
+              })}
+            </p>
+            {prefilled ? (
+              <p className="text-sm text-text-muted">
+                {m.follow_up_from_source_hint()}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         <form
           method="post"
           noValidate

@@ -16,6 +16,7 @@ import {
   cancel,
   changeStep,
   createCase,
+  linkCases,
   type NewCaseEvent,
   reopen,
   saveSection,
@@ -167,6 +168,9 @@ export function followUpCreate(
     // creator's RLS; a missing id is no member.
     readonly affectedMemberIds?: readonly string[]
     readonly affected?: Readonly<Record<string, SuggestedMember>>
+    // "Opprett tiltak" (AC-10): the case it is made from. The edge has locked it and run
+    // `canSpawn` on its full target before this runs.
+    readonly sourceCaseId?: string
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -232,10 +236,24 @@ export function followUpCreate(
           ctx,
         )
   if (section && !section.ok) return section
+  // The link points from the follow up to the case it was made from, with `link_added` on both.
+  const link =
+    input.sourceCaseId === undefined
+      ? undefined
+      : linkCases(
+          {
+            fromCaseId: input.id,
+            toCaseId: input.sourceCaseId,
+            kind: 'created_from',
+          },
+          ctx,
+        )
+  if (link && !link.ok) return link
   return ok({
     ...created.value,
     addPeople: [...(created.value.addPeople ?? []), ...people],
     ...(section ? { section: section.value.section } : {}),
+    ...(link ? { links: [link.value] } : {}),
     events: [
       ...created.value.events,
       ...events,

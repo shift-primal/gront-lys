@@ -179,12 +179,16 @@ export const listDeviations = createServerFn({ method: 'GET' })
   .handler(schoolHandler('case.list', listDeviationsAction))
 
 // "Nytt tiltak" (spec 0019, AC-2). The form's id makes a repeat land on the first case.
+// Made from a case ("Opprett tiltak", AC-10), it names the source.
 export const createFollowUp = createServerFn({ method: 'POST' })
-  .validator(schoolInput(newFollowUpForm))
+  .validator(
+    schoolInput(newFollowUpForm.extend({ sourceCaseId: z.uuid().optional() })),
+  )
   .handler(schoolHandler('case.create', createFollowUpAction))
 
+// With a source, also the prefill "Opprett tiltak" opens with (spec 0019, AC-10).
 export const followUpOptions = createServerFn({ method: 'GET' })
-  .validator(schoolInput(z.object({})))
+  .validator(schoolInput(z.object({ sourceCaseId: z.uuid().optional() })))
   .handler(schoolHandler('case.create', followUpOptionsAction))
 
 // "Tiltak" (spec 0019, AC-12). Like the deviation list, a bad value falls back to its default.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { AccessActor, MemberActor } from '../../src/access/actor.ts'
-import { type CaseAction, can } from '../../src/access/can.ts'
+import { type CaseAction, can, canSpawn } from '../../src/access/can.ts'
 import type { CaseTarget } from '../../src/access/case.ts'
 import { caseView } from '../../src/access/view.ts'
 import type { CasePerson, CaseState } from '../../src/cases/case.ts'
@@ -481,6 +481,61 @@ describe('the role table (AC-17)', () => {
       area: undefined,
     })
     expect(allowed(office, { key: 'changeStep' }, officeOwns)).toBe(true)
+  })
+
+  it('Link a case: leaders and the owner, also on a closed case; nobody merely on it (spec 0019, AC-9)', () => {
+    const link = { key: 'link' } as const
+    const ownedByTeacher = target('deviation', {
+      ownerMemberId: ids.teacher,
+      area: 'tractor',
+      people: [person('office', 'reporter')],
+    })
+    const closed = { ...ownedByTeacher, step: 'closed' }
+    for (const t of [ownedByTeacher, closed]) {
+      expect(allowed(fl, link, t)).toBe(true)
+      expect(allowed(teacher, link, t)).toBe(true)
+      expect(allowed(office, link, t)).toBe(false)
+      expect(allowed(deputy, link, t)).toBe(false)
+    }
+    expect(allowed(deputy, link, target('deviation'))).toBe(true)
+  })
+
+  it('Create a follow up from a deviation: only a leader of it who creates follow ups (spec 0019, AC-10)', () => {
+    const spawn = (a: AccessActor, t: CaseTarget, type = 'follow_up') =>
+      canSpawn(a, t, type, types)
+    const inArea = target('deviation', { ownerMemberId: ids.teacher })
+    expect(spawn(fl, inArea)).toEqual({ ok: true, value: undefined })
+    expect(spawn(deputy, inArea).ok).toBe(true)
+    // The owner who leads nothing, a deputy outside the area, and a restricted case.
+    expect(spawn(teacher, inArea)).toEqual({ ok: false, error: 'forbidden' })
+    expect(spawn(office, inArea)).toEqual({ ok: false, error: 'forbidden' })
+    expect(spawn(deputy, { ...inArea, area: 'tractor' })).toEqual({
+      ok: false,
+      error: 'forbidden',
+    })
+    expect(spawn(deputy, { ...inArea, audience: 'restricted' })).toEqual({
+      ok: false,
+      error: 'forbidden',
+    })
+    // Forbidden comes first; then a type that spawns no follow ups, or a type it does not list.
+    expect(spawn(teacher, target('follow_up'))).toEqual({
+      ok: false,
+      error: 'forbidden',
+    })
+    expect(spawn(fl, target('follow_up', { step: 'open' }))).toEqual({
+      ok: false,
+      error: 'cannot_spawn',
+    })
+    expect(spawn(fl, inArea, 'meeting')).toEqual({
+      ok: false,
+      error: 'cannot_spawn',
+    })
+    // A closed deviation still spawns: "conclude, close, then create follow ups".
+    expect(spawn(fl, { ...inArea, step: 'closed' }).ok).toBe(true)
+    expect(spawn({ ...fl, access: 'read_only' }, inArea)).toEqual({
+      ok: false,
+      error: 'read_only',
+    })
   })
 
   it('Create every meeting type: leader and deputy yes, teacher no, office only non sensitive', () => {

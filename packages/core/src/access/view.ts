@@ -56,6 +56,10 @@ export type CaseViewInput = {
   readonly shareEvents: readonly ShareEvent[]
   // Everyone who has been on the case: current people plus every `person_added`.
   readonly everPersonIds: readonly string[]
+  // The other end of every link the actor sees (`listCaseLinks` under RLS, which shows a link
+  // only when both cases are visible). A link event naming any other case is dropped (spec 0019,
+  // AC-9); none given means none seen.
+  readonly linkedCaseIds?: readonly string[]
 }
 
 // Latest wins, per entry: a Map keeps the last kind given for each key.
@@ -96,6 +100,7 @@ export function caseView(
     )
   }
   const aboutMe = (event: CaseEvent) => event.body?.memberId === me
+  const linked = new Set(input.linkedCaseIds ?? [])
 
   const readable = (event: CaseEvent): boolean => {
     switch (event.kind) {
@@ -119,6 +124,13 @@ export function caseView(
       case 'person_added':
       case 'person_removed':
         return readsPeople || aboutMe(event)
+      // A link tells of another case, so it shows only to who sees that case too: a deviation's
+      // reporter never learns of a follow up they cannot see (spec 0019, AC-9).
+      case 'link_added':
+      case 'link_removed': {
+        const other = event.body?.caseId
+        return typeof other === 'string' && linked.has(other)
+      }
       default:
         return true
     }

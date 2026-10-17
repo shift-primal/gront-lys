@@ -1,4 +1,11 @@
-import { can, timelineActor } from '@gront-lys/core/access'
+import {
+  type AccessActor,
+  can,
+  canSpawn,
+  caseTarget,
+  caseView,
+  timelineActor,
+} from '@gront-lys/core/access'
 import {
   type CaseListFilters,
   type CaseListInvolving,
@@ -21,9 +28,11 @@ import {
   createCaseRecord,
   licenceClasses,
   listCases,
+  loadCase,
   type MemberOption,
   memberStatus,
   memberStatuses,
+  type Tx,
   updateCase,
 } from '@gront-lys/db'
 import type { z } from 'zod'
@@ -40,6 +49,8 @@ export type NewFollowUpData = Omit<
 > & {
   readonly slug: string
   readonly affectedMemberIds?: readonly string[]
+  // "Opprett tiltak" (AC-10): the case the follow up is made from.
+  readonly sourceCaseId?: string
 }
 
 // "Nytt tiltak" (AC-2): the case and its reporter, the creator, in one write. "Ansvarlig" is
@@ -49,7 +60,9 @@ export type NewFollowUpData = Omit<
 // "Flere detaljer" (AC-2) goes into the same change: the affected teachers' status and role are
 // read here under the creator's RLS (every member sees the teaching members, spec 0018 AC-6), and
 // core writes each as `affected` and the description section; a found date after today is
-// `date_in_future`.
+// `date_in_future`. Made from a case (AC-10), `createCaseRecord` locks and loads the source
+// first (`not_found` when hidden), runs `canSpawn` on it (`forbidden`, then `cannot_spawn`), and
+// writes the `created_from` link with `link_added` on both in the same transaction.
 export async function createFollowUpAction({
   tx,
   actor,
@@ -63,6 +76,10 @@ export async function createFollowUpAction({
     id: data.id,
     type: 'follow_up',
     actor,
+    source:
+      data.sourceCaseId === undefined
+        ? undefined
+        : { caseId: data.sourceCaseId },
     build: () =>
       followUpCreate(
         {
@@ -79,6 +96,7 @@ export async function createFollowUpAction({
           foundOn: data.foundOn,
           affectedMemberIds,
           affected,
+          sourceCaseId: data.sourceCaseId,
         },
         ctx,
       ),
@@ -90,14 +108,67 @@ export async function createFollowUpAction({
   }
 }
 
+// What "Opprett tiltak" fills in from its source (AC-10): the source's class, and as affected
+// teachers its current `affected` people who are active teaching members, all read under the
+// creator's RLS and through `caseView`, so it shows only people the creator may see. The title
+// stays empty.
+export type FollowUpSource = {
+  readonly caseId: string
+  readonly reference: string
+  readonly title: string
+  readonly classCode?: string
+  readonly affectedMemberIds: readonly string[]
+}
+
+async function spawnSource(
+  tx: Tx,
+  actor: AccessActor,
+  caseId: string,
+  teachers: readonly MemberOption[],
+) {
+  const loaded = await loadCase(tx, { caseId })
+  if (!loaded.ok) return loaded
+  const state = loaded.value
+  const spawn = canSpawn(actor, caseTarget(state), 'follow_up')
+  if (!spawn.ok) return spawn
+  const view = caseView(actor, {
+    state,
+    events: [],
+    shareEvents: [],
+    everPersonIds: [],
+  })
+  const teaching = new Set(teachers.map((t) => t.id))
+  const source: FollowUpSource = {
+    caseId: state.case.id,
+    reference: caseReference(state.case.type, state.case.number),
+    title: state.case.title,
+    classCode: state.case.classCode,
+    affectedMemberIds: [
+      ...new Set(
+        view.people
+          .filter((p) => p.role === 'affected' && teaching.has(p.memberId))
+          .map((p) => p.memberId),
+      ),
+    ],
+  }
+  return { ok: true as const, value: source }
+}
+
 // What the form offers: every active member as "Ansvarlig", the creator first chosen, today in
 // Europe/Oslo as the earliest deadline and the latest found date, and for "Flere detaljer" the
 // licence classes and the active teaching members "Gjelder lærere" may name. Only for a member who may create a follow up (AC-2):
 // `case.create` admits every role, and the roster is no one else's business.
+// With `sourceCaseId` it also answers the prefill, or the source's refusal: `not_found` when the
+// creator cannot see it, `forbidden` when they do not lead it, `cannot_spawn` for a type that
+// spawns no follow ups.
 export async function followUpOptionsAction({
   tx,
   actor,
-}: SchoolHandlerContext<{ readonly slug: string }>) {
+  data,
+}: SchoolHandlerContext<{
+  readonly slug: string
+  readonly sourceCaseId?: string
+}>) {
   const allowed = can(actor, {
     kind: 'create',
     type: 'follow_up',
@@ -107,11 +178,17 @@ export async function followUpOptionsAction({
   })
   if (!allowed.ok) return { ok: false as const, error: allowed.error }
   const members: readonly MemberOption[] = await activeMembers(tx)
+  const teachers = await activeTeachingMembers(tx)
+  const source = data.sourceCaseId
+    ? await spawnSource(tx, actor, data.sourceCaseId, teachers)
+    : undefined
+  if (source && !source.ok) return { ok: false as const, error: source.error }
   return {
     ok: true as const,
     value: {
       members,
-      teachers: await activeTeachingMembers(tx),
+      teachers,
+      source: source?.value,
       classes: await licenceClasses(tx),
       creatorMemberId: actor.memberId,
       today: osloDay(new Date()),

@@ -79,6 +79,9 @@ export type CaseTypeDefinition<
   // AC-3). True when left out; a follow up always has its owner, so it says false (spec 0019,
   // AC-8).
   readonly inboxLeadersSeeNew?: boolean
+  // The types a case of this type can be the source of, through "create from" (spec 0019,
+  // AC-10): a deviation spawns follow ups. None when left out; never the type itself.
+  readonly spawns?: readonly string[]
   // Roles that may create a case of this type.
   readonly creators: readonly MemberRole[]
   readonly defaultAudience: Audience

@@ -6,6 +6,7 @@ import {
   type Audience,
   type CaseEventBody,
   type CaseEventKind,
+  type CaseLinkKind,
   type CasePersonRole,
   type CaseStage,
   isFrozen,
@@ -125,6 +126,17 @@ export type CaseChange = {
   readonly addPeople?: readonly CasePerson[]
   readonly removePeople?: readonly CasePerson[]
   readonly events: readonly NewCaseEvent[]
+  // Links to other cases, each with the `link_added` it writes on both ends (spec 0019, AC-9).
+  // Written after the case and its people; a link event never bumps a case's version.
+  readonly links?: readonly CaseLinkChange[]
+}
+
+// One link and its two events: `link_added` on each case, naming the other.
+export type CaseLinkChange = {
+  readonly fromCaseId: string
+  readonly toCaseId: string
+  readonly kind: CaseLinkKind
+  readonly events: readonly (NewCaseEvent & { readonly caseId: string })[]
 }
 
 export type CaseError =
@@ -150,6 +162,7 @@ export type CaseError =
   | 'date_in_future'
   | 'due_in_past'
   | 'controller_is_owner'
+  | 'invalid_link'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -587,6 +600,7 @@ export function changeFields(
 
 export function isEmptyChange(change: CaseChange): boolean {
   return (
+    !change.links?.length &&
     !change.insert &&
     !change.patch &&
     !change.section &&
@@ -594,6 +608,41 @@ export function isEmptyChange(change: CaseChange): boolean {
     !change.removePeople?.length &&
     change.events.length === 0
   )
+}
+
+// A link from one case to another (spec 0019, AC-9), and `link_added` on both, each naming the
+// other case. Never a case to itself. Who may link, and whether both ends are visible, is `can`'s
+// and the database's call; a closed or cancelled case may still be linked, since a link adds a
+// pointer, not content.
+export function linkCases(
+  input: {
+    readonly fromCaseId: string
+    readonly toCaseId: string
+    readonly kind: CaseLinkKind
+  },
+  ctx: CaseContext,
+): Result<CaseLinkChange, 'invalid_link'> {
+  const { fromCaseId, toCaseId, kind } = input
+  if (fromCaseId === toCaseId) return err('invalid_link')
+  return ok({
+    fromCaseId,
+    toCaseId,
+    kind,
+    events: [
+      {
+        caseId: fromCaseId,
+        kind: 'link_added',
+        actor: ctx.actor,
+        body: { caseId: toCaseId, kind },
+      },
+      {
+        caseId: toCaseId,
+        kind: 'link_added',
+        actor: ctx.actor,
+        body: { caseId: fromCaseId, kind },
+      },
+    ],
+  })
 }
 
 export function addNote(

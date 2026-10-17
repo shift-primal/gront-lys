@@ -7,9 +7,11 @@ export {
   type ChangeableField,
   can,
   canChange,
+  canSpawn,
   caseActionKeys,
   fieldActions,
   type SectionActionKey,
+  type SpawnError,
   sectionActionKeys,
 } from './can.ts'
 export {
