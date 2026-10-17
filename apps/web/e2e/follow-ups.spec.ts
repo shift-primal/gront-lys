@@ -558,9 +558,25 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   await approve.getByLabel(/^Notat/).fill('Godt dokumentert.')
   expect(await axeViolations(cp), 'axe on approve').toEqual([])
   expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  // The first answer is lost after the server took the move. Sent again, the repeat answers
+  // `not_found` now the controller is off the case, and they still land in the inbox.
+  let lost = false
+  await cp.route('**/_serverFn/**', async (route) => {
+    const sent = route.request().postData() ?? ''
+    if (lost || !sent.includes('Godt dokumentert.')) {
+      await route.continue()
+      return
+    }
+    lost = true
+    await route.fetch()
+    await route.abort()
+  })
   await approve.getByRole('button', { name: 'Godkjenn og lukk' }).focus()
   await cp.keyboard.press('Enter')
+  await expect(approve.getByText('Kunne ikke lagre. Prøv igjen.')).toBeVisible()
+  await approve.getByRole('button', { name: 'Godkjenn og lukk' }).click()
   await cp.waitForURL(`**${base}/innboks`)
+  await cp.unrouteAll({ behavior: 'wait' })
   await expect(
     cp.getByText('Tiltaket er godkjent og lukket').first(),
   ).toBeVisible()

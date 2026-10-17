@@ -47,7 +47,7 @@ No new code reads it. `sendFollowUpToControlAction` takes `now` from the edge li
 
 ## Minor
 
-### 🟡 A repeated move out of control answers `not_found` for a controller who left, `apps/web/src/features/cases/actions.ts:648`
+### ✅ Fixed: a repeated move out of control answers `not_found` for a controller who left, `apps/web/src/features/cases/actions.ts:648` (the move dialog now reads it as having left the case, through `leftCase` in `case-words.ts`, and goes to the inbox as for `visible: false`)
 **Problem**: `moveCaseAction` passes the note id as `replay`, so a repeat of the same form answers with the first result (spec 0003, AC-11). `replayedWrite` reads `case_event` under RLS. After a teacher controller's "Godkjenn og lukk" or "Send tilbake" with a note, they no longer see the case, so the lookup finds nothing, `loadCase` answers `not_found`, and the dialog shows "not found" for a move that went through.
 **Why it matters**: only when the first answer was lost and the browser sends the same form again (a dropped connection, a double send). Nothing is written twice, but the controller is told the move failed.
 **Suggested fix**: either let the move dialog treat `not_found` on a control move as having left the case (go to the inbox, as `visible: false` already does), or give the replay lookup a way to find the actor's own event (a small `SECURITY DEFINER` lookup like the invite one). The first is a UI choice, the second a migration, so this review leaves the choice to you.
