@@ -25,10 +25,12 @@ import {
   reopen,
   saveSection,
 } from './case.ts'
-import type { StepFacts } from './define.ts'
+import type { SectionEntries, StepFacts } from './define.ts'
+import { entryChains } from './entries.ts'
 import {
   type DecisionState,
   decisionSource,
+  meetingDecisionsSection,
   meetingInFuture,
   openDecisions,
 } from './meeting.ts'
@@ -598,7 +600,9 @@ export function meetingSaveMinutes(
 // One new decision on a meeting (spec 0020, AC-4, AC-8): an entry like any other, corrected by a
 // new entry that keeps or changes `needsFollowUp`. A leader of the meeting may also correct a
 // redacted decision, the one way besides a follow up to settle it; anyone else gets
-// `invalid_correction` for that, as spec 0003 says for every other section.
+// `invalid_correction` for that, as spec 0003 says for every other section, and also for an
+// older entry of a chain whose current entry is redacted, since that correction would become the
+// chain's current state and settle it all the same.
 export function addMeetingDecision(
   state: CaseState,
   input: {
@@ -612,9 +616,19 @@ export function addMeetingDecision(
     >
     // Whether the writer leads the meeting (`isCaseLeader`), read by the edge.
     readonly byLeader: boolean
+    // The meeting's `decisions` entries, read by the edge under the row lock; only a correction
+    // reads them, so a new decision may pass none.
+    readonly entries: SectionEntries
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
+  if (input.correctsEventId !== undefined && !input.byLeader) {
+    const corrects = input.correctsEventId
+    const chain = entryChains(input.entries, meetingDecisionsSection).find(
+      (c) => c.entries.some((e) => e.id === corrects),
+    )
+    if (chain?.current.redaction) return err('invalid_correction')
+  }
   return addEntry(
     state,
     {

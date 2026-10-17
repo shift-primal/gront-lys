@@ -15,6 +15,7 @@ import { err } from '@gront-lys/core/result'
 import {
   findCaseEvent,
   loadAccessFacts,
+  loadSectionEntries,
   memberStatus,
   updateCase,
 } from '@gront-lys/db'
@@ -75,6 +76,10 @@ export async function addDeviationEntryAction({
             correctsEventId: data.correctsEventId,
             corrected,
             byLeader: isCaseLeader(actor, caseTarget(state)),
+            // Under the row lock `updateCase` took, so the chain is the one the write lands on.
+            entries: data.correctsEventId
+              ? await loadSectionEntries(tx, state.case.id, 'decisions')
+              : [],
           },
           ctx,
         )

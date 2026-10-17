@@ -322,6 +322,20 @@ describe.skipIf(!testEnv)('closing a meeting on the app role', () => {
         handler: updateCaseFieldsAction,
       }),
     ).toEqual({ ok: false, error: 'owner_category_mismatch' })
+    // Nor is a pedagogical meeting handed to office (the spec's invariant).
+    const guidance = await page('leader', guidanceRef)
+    expect(
+      await runSchoolAction(deps('leader'), {
+        action: 'case.update',
+        data: {
+          slug: school.slug,
+          caseId: guidanceId,
+          expectedVersion: guidance.version,
+          fields: { ownerMemberId: who('office') },
+        },
+        handler: updateCaseFieldsAction,
+      }),
+    ).toEqual({ ok: false, error: 'owner_category_mismatch' })
   })
 
   it('holds a meeting dated today, then refuses a date after today (AC-7)', async () => {
@@ -521,6 +535,59 @@ describe.skipIf(!testEnv)('closing a meeting on the app role', () => {
         (d) => d.rootId === redacted,
       ),
     ).toMatchObject({ open: false })
+  })
+
+  it('refuses the office organiser settling a redacted decision through an older entry (AC-8)', async () => {
+    const first = await decide('office', staffId, {
+      text: 'Nøklene samles inn',
+      needsFollowUp: true,
+    })
+    const second = await decide(
+      'office',
+      staffId,
+      { text: 'Nøklene samles inn fredag', needsFollowUp: true },
+      first,
+    )
+    const done = await withSchool(
+      dbs.app.db,
+      { userId: users.leader ?? '', slug: school.slug },
+      (tx, scope) =>
+        redactEvent(tx, {
+          caseId: staffId,
+          eventId: second,
+          actor: accessActor(scope),
+          act: (e) =>
+            redact(
+              e,
+              { reason: 'Navn på elev' },
+              {
+                now: new Date(),
+                actor: { kind: 'member', memberId: who('leader') },
+              },
+            ),
+        }),
+    )
+    expect(done).toMatchObject({ ok: true, value: { ok: true } })
+    // The first entry is not redacted, but correcting it would settle the chain.
+    expect(
+      await runSchoolAction(deps('office'), {
+        action: 'case.update',
+        data: {
+          slug: school.slug,
+          caseId: staffId,
+          id: randomUUID(),
+          key: 'decisions',
+          content: { text: 'Ingen tiltak', needsFollowUp: false },
+          correctsEventId: first,
+        },
+        handler: addDeviationEntryAction,
+      }),
+    ).toEqual({ ok: false, error: 'invalid_correction' })
+    expect(
+      (await page('office', staffRef)).decisions?.find(
+        (d) => d.rootId === first,
+      ),
+    ).toMatchObject({ open: true })
   })
 
   it('closes with "Lagre referat og lukk" once nothing is open (AC-10)', async () => {

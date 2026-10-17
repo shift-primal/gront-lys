@@ -601,8 +601,12 @@ describe('caseErrorText for a meeting (spec 0020, AC-2, AC-7 to AC-10)', () => {
     expect(caseErrorText('owner_category_mismatch')).toBe(
       'Ta over som ansvarlig før du endrer hva slags møte det er.',
     )
+    // A refused move knows no count, so it names none.
     expect(caseErrorText('decisions_open')).toBe(
-      'Opprett tiltak for 1 vedtak før møtet lukkes.',
+      'Opprett tiltak for vedtakene som trenger det før møtet lukkes.',
+    )
+    expect(caseErrorText('owner_category_mismatch_owner')).toBe(
+      'Denne personen kan ikke være ansvarlig for denne typen møte.',
     )
     expect(caseErrorText('field_not_allowed')).toBe(
       'Dette kan ikke endres her.',

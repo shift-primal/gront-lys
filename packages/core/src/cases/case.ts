@@ -525,8 +525,9 @@ export type ChangeFieldsInput = {
   readonly category?: string | null
   // Needed when a set due date moves or is cleared.
   readonly reason?: string
-  // The role of the owner the case has after this change, read by the edge when the category
-  // changes on a type with `creatorCategories` (spec 0020, AC-2); absent when it found none.
+  // The role of the owner the case has after this change, read by the edge when the category or
+  // the owner changes on a type with `creatorCategories` (spec 0020, AC-2); absent when it found
+  // none.
   readonly ownerRole?: MemberRole
 }
 
@@ -570,17 +571,19 @@ export function changeFields(
       (fieldProblem(def.fields.category, category.to) ??
         categoryProblem(def, category.to)))
   if (problem) return err(problem)
-  // An owner whose role may not create the new category never holds it (spec 0020, AC-2): an
-  // office organiser never owns a pedagogical meeting, so a leader takes it over first.
+  // An owner whose role may not create the case's category never holds it (spec 0020, AC-2 and
+  // its invariant): an office organiser never owns a pedagogical meeting, so a leader takes it
+  // over before changing the kind, and never hands a pedagogical meeting to office.
   const ownerCategories =
     input.ownerRole === undefined
       ? undefined
       : def.creatorCategories?.[input.ownerRole]
+  const categoryAfter = category.changed ? category.to : current.category
   if (
-    category.changed &&
-    category.to !== undefined &&
+    (category.changed || owner.changed) &&
+    categoryAfter !== undefined &&
     ownerCategories !== undefined &&
-    !ownerCategories.includes(category.to)
+    !ownerCategories.includes(categoryAfter)
   ) {
     return err('owner_category_mismatch')
   }
