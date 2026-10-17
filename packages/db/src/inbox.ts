@@ -3,6 +3,9 @@ import {
   caseTypeKeys,
   caseTypeOf,
   stepRoles,
+  teaBackfillKey,
+  teaBackfillSection,
+  teaDeviation,
 } from '@gront-lys/core/cases'
 import {
   type InboxCase,
@@ -18,6 +21,9 @@ type InboxQuery = {
   readonly memberId: string
   // A faglig leder or deputy lead also gets new cases they do not own (spec 0007, AC-3).
   readonly includeNewUnowned: boolean
+  // The school's active faglig leder also gets every open case at a step only they leave
+  // (`stepMovers` listing `faglig_leder`, spec 0021, AC-11), whoever owns it.
+  readonly fagligLeder: boolean
   // The server's clock, passed in: a receipt is asked for within 60 days of the latest close
   // (spec 0020, AC-12), never by the database's clock.
   readonly now: Date
@@ -41,6 +47,29 @@ const stepRoleTriples = caseTypeKeys.flatMap((type) => {
     stepRoles(def, step).map((role) => ({ type, step, role })),
   )
 })
+
+// Every (type, step) whose `stepMovers` lists the `faglig_leder` audience (spec 0021, AC-11): a
+// TEA deviation at `verifying`. From the registry, passed as parameters.
+const fagligLederSteps = caseTypeKeys.flatMap((type) =>
+  Object.entries(caseTypeOf(type).stepMovers ?? {}).flatMap(([step, movers]) =>
+    (movers ?? []).includes('faglig_leder') ? [{ type, step }] : [],
+  ),
+)
+
+function atFagligLederStep(): SQL | undefined {
+  if (fagligLederSteps.length === 0) return undefined
+  const pairs = sql.join(
+    fagligLederSteps.map((t) => sql`(${t.type}::text, ${t.step}::text)`),
+    sql`, `,
+  )
+  return sql`(${caseFile.type}::text, ${caseFile.step}::text) in (${pairs})`
+}
+
+// A TEA deviation's `report.registrationType` (spec 0021, AC-5), the one report value the inbox
+// reads, so "Etterregistrering" shows here as on the case page; core decides who sees it.
+const registrationTypeOf = sql<
+  string | null
+>`(select s.content ->> ${teaBackfillKey}::text from case_section s where s.case_id = ${caseFile.id} and s.section_key = ${teaBackfillSection} and ${caseFile.type} = ${teaDeviation.key})`
 
 // The member holds, on this case, a place its current step lists as a mover. Served by
 // case_person_member_role_idx.
@@ -88,14 +117,18 @@ function meetingPicked(input: InboxQuery): SQL | undefined {
 }
 
 // AC-3 as SQL: open cases the member owns, open cases at a step where the member's place on the
-// case moves it (spec 0019, AC-8), the meetings of `meetingPicked`, plus new cases they did not
+// case moves it (spec 0019, AC-8) or, for the faglig leder, a step only they leave (spec 0021,
+// AC-11), the meetings of `meetingPicked`, plus new cases they did not
 // report, of a type whose new cases wait for a leader. The same rule as `picksCase` in core, so
 // the count and the list agree; one row per case, so a case counts once. RLS leaves out what they
 // may not read.
 function picked(input: InboxQuery): SQL | undefined {
   const owned = eq(caseFile.ownerMemberId, input.memberId)
   const open = inArray(caseFile.stage, ['new', 'in_progress'])
-  const moves = holdsStepRole(input.memberId)
+  const moves = or(
+    holdsStepRole(input.memberId),
+    input.fagligLeder ? atFagligLederStep() : undefined,
+  )
   const meetings = meetingPicked(input)
   if (!input.includeNewUnowned) return or(and(open, or(owned, moves)), meetings)
   return or(
@@ -139,6 +172,7 @@ export async function listInboxCases(
       // Only a meeting has minutes and receipts; null for every other case.
       minutesVersion: minutesVersionOf,
       minutesReadVersion: minutesReadVersionOf(input.memberId),
+      registrationType: registrationTypeOf,
     })
     .from(caseFile)
     .leftJoin(licenceClass, eq(licenceClass.code, caseFile.classCode))
@@ -171,6 +205,9 @@ export async function listInboxCases(
     closedAt: row.closedAt ?? undefined,
     minutesVersion: r.minutesVersion ?? undefined,
     minutesReadVersion: r.minutesReadVersion ?? undefined,
+    ...(r.registrationType === null
+      ? {}
+      : { registrationType: r.registrationType }),
   }))
 }
 

@@ -13,6 +13,7 @@ export async function myInboxAction({
   const cases = await listInboxCases(tx, {
     memberId: actor.memberId,
     includeNewUnowned: leadsInbox(actor.role),
+    fagligLeder: actor.role === 'faglig_leder',
     now,
   })
   return {
@@ -30,6 +31,7 @@ export async function myInboxCountAction({
   const count = await countInboxCases(tx, {
     memberId: actor.memberId,
     includeNewUnowned: leadsInbox(actor.role),
+    fagligLeder: actor.role === 'faglig_leder',
     now: new Date(),
   })
   return { ok: true as const, value: { count } }

@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import type { AccessActor } from '../access/actor.ts'
-import { type CaseTarget, inAudience } from '../access/case.ts'
+import {
+  type AudienceMatch,
+  type CaseTarget,
+  inAudience,
+} from '../access/case.ts'
 import { addDays, osloDay } from '../oslo.ts'
 import type { DeputyArea, MemberRole } from '../tenancy/values.ts'
 import type { CasePerson } from './case.ts'
@@ -115,6 +119,24 @@ export type CaseListFilters = {
   // another (the next 7 days). Any window leaves out closed and cancelled cases, and those with
   // no due date.
   readonly due?: CaseListDue | undefined
+  // Only cases whose section holds these values (spec 0021, AC-10: the TEA list's "Lærer" and
+  // "Oppdaget"), on rows where the viewer reads that section; none for every case.
+  readonly section?: CaseListSectionMatch | undefined
+}
+
+// A match on one section's saved content: each key equal to its value, and one date key within a
+// range (ISO dates, both ends included). `readers` keeps only the rows where the viewer reads the
+// section, so a filter never sorts rows by a value the viewer cannot see (`audienceMatch` of the
+// section's readers).
+export type CaseListSectionMatch = {
+  readonly key: string
+  readonly equals?: Readonly<Record<string, string>>
+  readonly range?: {
+    readonly key: string
+    readonly from?: string | undefined
+    readonly through?: string | undefined
+  }
+  readonly readers: AudienceMatch
 }
 
 export type CaseListDue = {
@@ -162,6 +184,11 @@ export type ListedCase = {
   readonly createdAt: Date
   readonly people: readonly CasePerson[]
   readonly reporterName: string | undefined
+  // The few section values a list asked for (spec 0021, AC-10), by section and key, text only: a
+  // section not saved, or a key not in it, is absent. Core decides per row who sees them.
+  readonly sectionValues?: Readonly<
+    Record<string, Readonly<Record<string, string>>>
+  >
 }
 
 // One row the viewer sees (AC-13). `ownerName` none reads "Navn fjernet". `reporter` is there

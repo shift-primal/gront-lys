@@ -307,3 +307,132 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   expect(await axeViolations(tp), 'axe on the reporter’s page').toEqual([])
   await asTeacher.context.close()
 })
+
+function daysBefore(day: string, days: number): string {
+  const date = new Date(`${day}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() - days)
+  return date.toISOString().slice(0, 10)
+}
+
+// Spec 0021, AC-10 to AC-12 at 390px: a teacher reports a historic registration and finds it in
+// "TEA-avvik" with their own elevnummer and none of the leader filters; the faglig leder sees
+// "Etterregistrering" in the inbox and on the list, filters by teacher and by the found date with
+// no elevnummer in the URL, and makes a follow up from the case.
+test('"TEA-avvik" lists TEA deviations, with the leader filters for the faglig leder only', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const reporter = await data.account()
+  const teacher = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: reporter.userId,
+    role: 'teacher',
+    givenName: 'Rita',
+    familyName: 'Melder',
+  })
+  const teacherId = await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  const base = `/s/${school.slug}`
+  const today = osloDay(new Date())
+
+  // Rita reports a historic registration, ten days after the training: past its four days.
+  const asReporter = await signedInContext(browser, baseURL ?? '', reporter, {
+    viewport: phone,
+  })
+  const rp = asReporter.page
+  await open(rp, `${base}/tea-avvik/ny`)
+  await rp.getByLabel('Elevnummer').fill('40213')
+  await rp.getByLabel('Klasse').selectOption({ label: 'Klasse B' })
+  await rp.getByLabel('Hva er feil?').selectOption({ label: 'Ikke meldt inn' })
+  await rp
+    .getByLabel('Når ble opplæringen gjennomført?')
+    .fill(daysBefore(today, 10))
+  await rp
+    .getByLabel('Lærer som hadde opplæringen')
+    .selectOption({ label: 'Tor Lærer' })
+  await rp
+    .getByLabel('Hvor ble feilen oppdaget?')
+    .selectOption({ label: 'Ved innmelding' })
+  await rp
+    .getByLabel('Registreringstype')
+    .selectOption({ label: 'Historisk etterregistrering' })
+  await rp.getByRole('button', { name: 'Meld TEA-avvik' }).click()
+  await expect(rp.getByText('Referanse: TEA-1')).toBeVisible()
+
+  // The reporter's list: their own report with its elevnummer, no leader filters.
+  await open(rp, `${base}/tea-avvik`)
+  const theirs = rp.getByRole('main')
+  await expect(
+    theirs.getByRole('heading', { level: 1, name: 'TEA-avvik' }),
+  ).toBeVisible()
+  await expect(theirs.getByRole('link', { name: 'TEA-1' })).toBeVisible()
+  await expect(theirs.getByText('40213')).toBeVisible()
+  await expect(theirs.getByText('Etterregistrering')).toBeVisible()
+  await expect(theirs.getByLabel('Lærer', { exact: true })).toHaveCount(0)
+  await expect(theirs.getByLabel('Oppdaget fra')).toHaveCount(0)
+  expect(await axeViolations(rp), 'axe on the reporter’s list').toEqual([])
+  expect(await sideways(rp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await asReporter.context.close()
+
+  // The faglig leder: "Etterregistrering" in the inbox, never the elevnummer.
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: phone,
+  })
+  const page = asLeader.page
+  await open(page, `${base}/innboks`)
+  const inbox = page.getByRole('main')
+  await expect(inbox.getByText('Etterregistrering')).toBeVisible()
+  await expect(inbox.getByText('40213')).toHaveCount(0)
+
+  // The list, with the leader filters.
+  await open(page, `${base}/tea-avvik`)
+  const main = page.getByRole('main')
+  await expect(main.getByRole('link', { name: 'TEA-1' })).toBeVisible()
+  await expect(main.getByText('40213')).toBeVisible()
+  await expect(main.getByText('Etterregistrering')).toBeVisible()
+  expect(await axeViolations(page), 'axe on the leader’s list').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+
+  await main
+    .getByLabel('Lærer', { exact: true })
+    .selectOption({ label: 'Tor Lærer' })
+  await page.waitForURL(new RegExp(`laerer=${teacherId}`))
+  await expect(main.getByRole('link', { name: 'TEA-1' })).toBeVisible()
+
+  // Found no later than yesterday: nothing, since it was found today.
+  await main.getByLabel('Oppdaget til').fill(daysBefore(today, 1))
+  await page.waitForURL(/oppdaget_til=/)
+  await expect(main.getByText('Ingen TEA-avvik passer filteret.')).toBeVisible()
+  expect(page.url()).not.toContain('40213')
+  expect(await axeViolations(page), 'axe on the empty filter').toEqual([])
+
+  // "Opprett tiltak" from the case (AC-12), linked back to it.
+  await open(page, `${base}/sak/TEA-1`)
+  await page.getByRole('button', { name: 'Flere valg' }).click()
+  await page.getByRole('menuitem', { name: 'Opprett tiltak' }).click()
+  await page.waitForURL(/\/tiltak\/ny\?fra=/)
+  await page.getByLabel('Tittel').fill('Gå gjennom TSK-rutinen')
+  await page.getByLabel('Frist').fill('2099-06-01')
+  await page.getByRole('button', { name: 'Opprett tiltak' }).click()
+  await page.waitForURL(/\/sak\/TIL-1$/)
+  await expect(
+    page.getByRole('main').getByRole('link', { name: /TEA-1/ }),
+  ).toBeVisible()
+  await asLeader.context.close()
+})

@@ -14,7 +14,6 @@ import {
   moveLabel,
   movesTo,
   nextStepLine,
-  teaBadgeTone,
 } from '../../../src/features/cases/case-words'
 
 // Spec 0007, AC-9 to AC-11 and AC-14: the words of the case page. Expected strings are the ones
@@ -275,17 +274,19 @@ describe('a TEA deviation’s words (spec 0021)', () => {
         today: days === 0,
         days,
       }) as const
-    const tea = (b: Parameters<typeof caseBadgeWord>[0], backfill = false) =>
-      caseBadgeWord(b, 'tea_deviation', { backfill })
+    const tea = (b: Parameters<typeof caseBadgeWord>[0]) =>
+      caseBadgeWord(b, 'tea_deviation')
     expect(tea(due(3))).toBe('3 dager igjen')
     expect(tea(due(1))).toBe('1 dag igjen')
     expect(tea(due(0))).toBe('Frist i dag')
     const overdue = { kind: 'overdue', tone: 'danger', days: 2 } as const
     expect(tea(overdue)).toBe('2 dager over fristen')
     expect(tea({ ...overdue, days: 1 })).toBe('1 dag over fristen')
-    expect(tea(overdue, true)).toBe('Etterregistrering')
-    expect(teaBadgeTone(overdue, true)).toBe('neutral')
-    expect(teaBadgeTone(overdue, false)).toBe('danger')
+    // Core's backfill badge, neutral, in place of the red one.
+    expect(tea({ kind: 'backfill', tone: 'neutral' })).toBe('Etterregistrering')
+    expect(caseBadgeWord({ kind: 'backfill', tone: 'neutral' })).toBe(
+      'Etterregistrering',
+    )
     expect(tea({ kind: 'cancelled', tone: 'neutral' })).toBe('Avbrutt')
   })
 

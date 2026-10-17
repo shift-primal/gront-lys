@@ -321,6 +321,7 @@ describe.skipIf(!testEnv)('read receipts and the inbox on the app role', () => {
           listInboxCases(tx, {
             memberId: scope.memberId,
             includeNewUnowned: false,
+            fagligLeder: false,
             now,
           }),
       )

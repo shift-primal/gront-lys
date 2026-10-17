@@ -159,6 +159,7 @@ export {
   type CaseListFilters,
   type CaseListInvolving,
   type CaseListRow,
+  type CaseListSectionMatch,
   type CaseListSeverity,
   type CaseListStatus,
   caseAgeDays,
@@ -251,6 +252,24 @@ export {
   teaDeviationCreate,
   teaReport,
 } from './tea.ts'
+export {
+  teaBackfillKey,
+  teaBackfillSection,
+  teaBackfillShown,
+  teaBackfillValue,
+} from './tea-backfill.ts'
+export {
+  leadsTeaList,
+  type TeaListFilters,
+  type TeaListRow,
+  teaCaseListFilters,
+  teaListApplied,
+  teaListFilters,
+  teaListHasLeaderFilter,
+  teaListRow,
+  teaListSectionKeys,
+  teaListTeacherIds,
+} from './tea-list.ts'
 export {
   type CaseTrail,
   caseTrail,

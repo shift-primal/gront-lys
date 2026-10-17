@@ -140,8 +140,8 @@ export async function createFollowUpAction({
 // What "Opprett tiltak" fills in from its source (AC-10): the source's class, and as affected
 // teachers its people in the source type's role who are active teaching members, all read under
 // the creator's RLS and through `caseView`, so it shows only people the creator may see. The
-// prefill is role aware (spec 0020, AC-8): a deviation's `affected`, a meeting's `participant`,
-// and nobody from a staff meeting. From a meeting decision it also names the decision (its chain
+// prefill is role aware (spec 0020, AC-8): a deviation's or a TEA deviation's `affected`, a
+// meeting's `participant`, and nobody from a staff meeting. From a meeting decision it also names the decision (its chain
 // root) and fills in its current text as the description. The title stays empty.
 export type FollowUpSource = {
   readonly caseId: string
@@ -155,7 +155,10 @@ export type FollowUpSource = {
 
 // Whose places on the source become the follow up's affected teachers (spec 0020, AC-8).
 function prefillRole(state: CaseState): CasePersonRole | undefined {
-  if (state.case.type === 'deviation') return 'affected'
+  // A TEA deviation's affected teacher too (spec 0021, AC-12), added by a leader by hand.
+  if (state.case.type === 'deviation' || state.case.type === 'tea_deviation') {
+    return 'affected'
+  }
   if (state.case.type === 'meeting') {
     return state.case.category === 'all_staff' ? undefined : 'participant'
   }

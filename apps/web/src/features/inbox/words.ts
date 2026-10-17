@@ -51,6 +51,8 @@ export function badgeWord(badge: InboxBadge): string {
       return m.badge_new()
     case 'handling':
       return m.badge_handling()
+    case 'backfill':
+      return m.tea_badge_backfill()
     case 'for_control':
       return m.badge_for_control()
     case 'planned':

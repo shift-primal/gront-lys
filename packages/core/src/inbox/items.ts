@@ -1,5 +1,5 @@
-import type { MemberActor } from '../access/actor.ts'
-import { inAudience } from '../access/case.ts'
+import type { AccessActor, MemberActor } from '../access/actor.ts'
+import { type CaseTarget, inAudience } from '../access/case.ts'
 import { daysLeft, isOverdue } from '../cases/due.ts'
 import { receiptDays } from '../cases/minutes-receipts.ts'
 import {
@@ -7,6 +7,7 @@ import {
   caseReference,
   caseTypeOf,
 } from '../cases/registry.ts'
+import { teaBackfillShown } from '../cases/tea-backfill.ts'
 import type {
   Audience,
   CasePersonRole,
@@ -46,6 +47,9 @@ export type InboxCase = {
   // confirmed reading, none when they never did (AC-11, AC-12).
   readonly minutesVersion?: number
   readonly minutesReadVersion?: number
+  // A TEA deviation's `report.registrationType` (spec 0021, AC-5), the one report value the inbox
+  // reads; core shows "Etterregistrering" from it only to a viewer who reads `report`.
+  readonly registrationType?: string
 }
 
 // "Til kontroll" (spec 0019, AC-8) has its own group, before the cases waiting to be assessed.
@@ -75,6 +79,8 @@ export type InboxBadge =
     }
   | { readonly kind: 'new'; readonly tone: 'info' }
   | { readonly kind: 'handling'; readonly tone: 'neutral' }
+  // Past its due date, but a historic registration (spec 0021, AC-5): "Etterregistrering", not red.
+  | { readonly kind: 'backfill'; readonly tone: 'neutral' }
   | { readonly kind: 'for_control'; readonly tone: 'info' }
   // The organiser's own planned meeting (spec 0020, AC-12): "Planlagt", never "Ny".
   | { readonly kind: 'planned'; readonly tone: 'neutral' }
@@ -187,9 +193,14 @@ function pickOf(
   types?: CaseTypeRegistry,
 ): InboxPick | undefined {
   if (isOpen(c.stage)) {
-    if (c.ownerMemberId === viewer.memberId) return 'owned'
     const def = caseTypeOf(c.type, types)
     const movers = def.stepMovers?.[c.step] ?? []
+    // A step only the faglig leder leaves waits for them as "Til kontroll" (spec 0021, AC-11),
+    // whoever owns the case, the faglig leder included: checking it is what is asked of them.
+    if (viewer.role === 'faglig_leder' && movers.includes('faglig_leder')) {
+      return 'step'
+    }
+    if (c.ownerMemberId === viewer.memberId) return 'owned'
     if (c.viewerRoles.some((role) => movers.includes(role))) return 'step'
   }
   if (isParticipant(c) && c.step === inboxMeeting.invitedStep) {
@@ -218,29 +229,35 @@ export function leadsInbox(role: InboxViewer['role']): boolean {
 }
 
 // A case's status as a badge (spec 0007, AC-5, AC-9): overdue, due within a week, new or in
-// handling while open; closed or cancelled after.
+// handling while open; closed or cancelled after. `backfill` (spec 0021, AC-5) turns an overdue
+// badge into "Etterregistrering"; the caller passes it only where the viewer may know it.
 export type CaseBadge =
   | InboxBadge
   | { readonly kind: 'closed'; readonly tone: 'ok' }
   | { readonly kind: 'cancelled'; readonly tone: 'neutral' }
 
 export function caseBadge(
-  c: Pick<InboxCase, 'stage' | 'dueOn'>,
+  c: Pick<InboxCase, 'stage' | 'dueOn'> & { readonly backfill?: boolean },
   now: Date,
 ): CaseBadge {
   if (c.stage === 'closed') return { kind: 'closed', tone: 'ok' }
   if (c.stage === 'cancelled') return { kind: 'cancelled', tone: 'neutral' }
-  return openBadge({ stage: c.stage, dueOn: c.dueOn }, now)
+  return openBadge(
+    { stage: c.stage, dueOn: c.dueOn, backfill: c.backfill === true },
+    now,
+  )
 }
 
 function openBadge(
-  c: Pick<OpenCase, 'stage' | 'dueOn'>,
+  c: Pick<OpenCase, 'stage' | 'dueOn'> & { readonly backfill: boolean },
   now: Date,
 ): InboxBadge {
   if (c.dueOn !== undefined) {
     const left = daysLeft(c.dueOn, now)
     if (isOverdue(c.dueOn, now)) {
-      return { kind: 'overdue', tone: 'danger', days: -left }
+      return c.backfill
+        ? { kind: 'backfill', tone: 'neutral' }
+        : { kind: 'overdue', tone: 'danger', days: -left }
     }
     if (left <= soonDays) {
       return {
@@ -257,8 +274,13 @@ function openBadge(
     : { kind: 'handling', tone: 'neutral' }
 }
 
-// The group follows the badge, so a row's group and its badge never disagree.
-const groupOfBadge: Record<InboxBadge['kind'], InboxGroup> = {
+// The group follows the badge, so a row's group and its badge never disagree. A historic
+// registration past its deadline is not late (spec 0021, AC-5): it waits with the cases of its
+// stage, a new one for its assessment.
+const groupOfBadge: Record<
+  Exclude<InboxBadge['kind'], 'backfill'>,
+  InboxGroup
+> = {
   overdue: 'forfalt',
   due: 'snart',
   for_control: 'kontroll',
@@ -269,6 +291,33 @@ const groupOfBadge: Record<InboxBadge['kind'], InboxGroup> = {
   handling: 'planlagt',
 }
 
+function groupOf(badge: InboxBadge, stage: CaseStage): InboxGroup {
+  if (badge.kind === 'backfill') return stage === 'new' ? 'venter' : 'planlagt'
+  return groupOfBadge[badge.kind]
+}
+
+// The case as the access rules see it from an inbox row: the reporter and the viewer's own places
+// are the people the row knows of, which is all `inAudience` needs for this viewer.
+function inboxTarget(c: InboxCase, viewer: InboxViewer): CaseTarget {
+  return {
+    type: c.type,
+    step: c.step,
+    ownerMemberId: c.ownerMemberId,
+    audience: c.audience,
+    area: c.area,
+    people: [
+      ...(c.reporterMemberId
+        ? [{ memberId: c.reporterMemberId, role: 'reporter' as const }]
+        : []),
+      ...c.viewerRoles.map((role) => ({ memberId: viewer.memberId, role })),
+    ],
+  }
+}
+
+function memberActor(viewer: InboxViewer): AccessActor {
+  return { kind: 'member', access: 'full', ...viewer }
+}
+
 // The reporter's name only for someone who reads the case's people (the type's `peopleReaders`).
 function reasonOf(
   c: InboxCase,
@@ -276,19 +325,9 @@ function reasonOf(
   types: CaseTypeRegistry | undefined,
 ): InboxReason {
   if (c.stage !== 'new') return { kind: 'handling', at: c.stepChangedAt }
-  const actor: MemberActor = { kind: 'member', access: 'full', ...viewer }
   const readsPeople = inAudience(
-    actor,
-    {
-      type: c.type,
-      step: c.step,
-      ownerMemberId: c.ownerMemberId,
-      audience: c.audience,
-      area: c.area,
-      people: c.reporterMemberId
-        ? [{ memberId: c.reporterMemberId, role: 'reporter' }]
-        : [],
-    },
+    memberActor(viewer),
+    inboxTarget(c, viewer),
     caseTypeOf(c.type, types).peopleReaders,
   )
   return {
@@ -332,7 +371,12 @@ function itemOf(
       action: 'kontroller',
     }
   }
-  const badge = openBadge({ stage: c.stage, dueOn: c.dueOn }, now)
+  const backfill = teaBackfillShown(
+    memberActor(viewer),
+    inboxTarget(c, viewer),
+    c.registrationType,
+  )
+  const badge = openBadge({ stage: c.stage, dueOn: c.dueOn, backfill }, now)
   if (c.type === inboxMeeting.type && c.step === inboxMeeting.invitedStep) {
     return {
       badge:
@@ -392,7 +436,7 @@ export function inboxItems(
           kind: c.type,
           classLabel: c.classLabel,
           title: c.title,
-          group: groupOfBadge[shown.badge.kind],
+          group: groupOf(shown.badge, c.stage),
           ...shown,
         },
       },

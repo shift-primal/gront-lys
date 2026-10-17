@@ -1,4 +1,8 @@
-import { teaReportForm } from '@gront-lys/core/cases'
+import {
+  caseListCursor,
+  teaListFilters,
+  teaReportForm,
+} from '@gront-lys/core/cases'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
@@ -7,6 +11,7 @@ import {
   createTeaDeviationAction,
   teaReportOptionsAction,
 } from './actions'
+import { listTeaDeviationsAction } from './list-actions'
 
 // The TEA deviation server functions of spec 0021. The bodies live in `actions.ts`; the case page
 // saves the step sections ("Meldingen" to "Kontroll i TEA") through `saveDeviationSection`, like
@@ -43,3 +48,10 @@ export const addTeaEntry = createServerFn({ method: 'POST' })
     ),
   )
   .handler(schoolHandler('case.update', addTeaEntryAction))
+
+// "TEA-avvik" (AC-10). A malformed `after` is page one and a bad filter value falls back to its
+// default, so this never fails validation. Its query string holds filters only, never an
+// elevnummer.
+export const listTeaDeviations = createServerFn({ method: 'GET' })
+  .validator(schoolInput(teaListFilters.extend({ after: caseListCursor })))
+  .handler(schoolHandler('case.list', listTeaDeviationsAction))

@@ -497,3 +497,115 @@ describe('meetings in the inbox (spec 0020, AC-12)', () => {
     ).toEqual([])
   })
 })
+
+describe('TEA deviations in the inbox (spec 0021, AC-11, AC-5)', () => {
+  const verifying = (extra: Partial<InboxCase> = {}) =>
+    open({
+      type: 'tea_deviation',
+      stage: 'in_progress',
+      step: 'verifying',
+      area: 'mc',
+      stepChangedAt: new Date('2026-10-02T09:00:00Z'),
+      ...extra,
+    })
+
+  it('puts a case at "Kontrolleres i TEA" in the faglig leder’s inbox as "Til kontroll", whoever owns it', () => {
+    for (const owner of [deputyId, leaderId]) {
+      const [item] = inboxItems([verifying({ ownerMemberId: owner })], {
+        viewer: leader,
+        now,
+      })
+      expect(item).toMatchObject({
+        group: 'kontroll',
+        badge: { kind: 'for_control', tone: 'info' },
+        reason: {
+          kind: 'for_control',
+          at: new Date('2026-10-02T09:00:00Z'),
+        },
+        action: 'kontroller',
+      })
+    }
+  })
+
+  it('leaves it with the deputy who owns it as their own case, never as theirs to check', () => {
+    const [item] = inboxItems([verifying({ ownerMemberId: deputyId })], {
+      viewer: deputy,
+      now,
+    })
+    expect(item?.action).toBe('behandle')
+    expect(item?.group).not.toBe('kontroll')
+  })
+
+  it('gives the reporter no item, and nobody a case at another step they do not own', () => {
+    expect(
+      inboxItems([verifying({ ownerMemberId: deputyId })], {
+        viewer: teacher,
+        now,
+      }),
+    ).toEqual([])
+    const correcting = verifying({ step: 'correcting', ownerMemberId: otherId })
+    expect(picksCase(correcting, deputy, now)).toBe(false)
+    expect(picksCase(correcting, leader, now)).toBe(false)
+  })
+
+  it('words a historic registration past its deadline as "Etterregistrering", grouped by its stage, not as late', () => {
+    const backfill = (extra: Partial<InboxCase>) =>
+      open({
+        type: 'tea_deviation',
+        dueOn: '2026-10-01',
+        registrationType: 'backfill',
+        ...extra,
+      })
+    const [fresh] = inboxItems([backfill({})], { viewer: leader, now })
+    expect(fresh).toMatchObject({
+      group: 'venter',
+      badge: { kind: 'backfill', tone: 'neutral' },
+    })
+    const [working] = inboxItems(
+      [backfill({ stage: 'in_progress', step: 'investigating' })],
+      { viewer: leader, now },
+    )
+    expect(working).toMatchObject({
+      group: 'planlagt',
+      badge: { kind: 'backfill', tone: 'neutral' },
+    })
+    // An ordinary registration past its deadline is late.
+    const [late] = inboxItems([backfill({ registrationType: 'ordinary' })], {
+      viewer: leader,
+      now,
+    })
+    expect(late).toMatchObject({
+      group: 'forfalt',
+      badge: { kind: 'overdue', tone: 'danger', days: 2 },
+    })
+  })
+
+  it('keeps the flag from a viewer who does not read the report: a deputy outside the area sees the date’s own chip', () => {
+    const outside = open({
+      type: 'tea_deviation',
+      dueOn: '2026-10-01',
+      registrationType: 'backfill',
+      area: 'tractor',
+      ownerMemberId: otherId,
+      viewerRoles: ['affected'],
+    })
+    const [item] = inboxItems([outside], { viewer: deputy, now })
+    expect(item?.badge).toEqual({ kind: 'overdue', tone: 'danger', days: 2 })
+  })
+
+  it('ignores the flag on any other type, and in `caseBadge` without it', () => {
+    expect(
+      caseBadge({ stage: 'new', dueOn: '2026-10-01', backfill: true }, now),
+    ).toEqual({ kind: 'backfill', tone: 'neutral' })
+    expect(caseBadge({ stage: 'new', dueOn: '2026-10-01' }, now)).toEqual({
+      kind: 'overdue',
+      tone: 'danger',
+      days: 2,
+    })
+    const [deviationItem] = inboxItems(
+      [open({ dueOn: '2026-10-01', registrationType: 'backfill' })],
+      { viewer: leader, now },
+    )
+    expect(deviationItem?.badge.kind).toBe('overdue')
+  })
+})

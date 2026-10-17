@@ -166,14 +166,9 @@ function linkWords(line: TimelineLine): string {
     : m.case_event_link_spawned({ type: typeLabel(link.type), reference })
 }
 
-export function caseBadgeWord(
-  badge: CaseBadge,
-  type?: string,
-  // A TEA deviation registered afterwards (spec 0021, AC-5): "Etterregistrering", not red.
-  tea?: { readonly backfill: boolean },
-): string {
+export function caseBadgeWord(badge: CaseBadge, type?: string): string {
   if (type === 'meeting') return meetingBadgeWord(badge)
-  if (type === 'tea_deviation') return teaBadgeWord(badge, tea?.backfill)
+  if (type === 'tea_deviation') return teaBadgeWord(badge)
   if (badge.kind === 'closed') return m.badge_closed()
   if (badge.kind === 'cancelled') return m.badge_cancelled()
   return badgeWord(badge)
@@ -202,17 +197,17 @@ function meetingBadgeWord(badge: CaseBadge): string {
     case 'for_control':
     case 'invited':
     case 'confirm_minutes':
+    case 'backfill':
       return badgeWord(badge)
   }
 }
 
 // A TEA deviation's four day deadline as its chip (spec 0021, AC-5): "<n> dager igjen", "Frist i
-// dag", or, in red, "<n> dager over fristen", and "Etterregistrering" in place of the red chip for
-// a historic registration.
-function teaBadgeWord(badge: CaseBadge, backfill = false): string {
+// dag", or, in red, "<n> dager over fristen"; core's `backfill` badge, "Etterregistrering", takes
+// the red chip's place for a historic registration, on the case page, the list and the inbox.
+function teaBadgeWord(badge: CaseBadge): string {
   switch (badge.kind) {
     case 'overdue':
-      if (backfill) return m.tea_badge_backfill()
       return badge.days === 1
         ? m.tea_badge_overdue_one()
         : m.tea_badge_overdue({ days: badge.days })
@@ -228,14 +223,6 @@ function teaBadgeWord(badge: CaseBadge, backfill = false): string {
     default:
       return badgeWord(badge)
   }
-}
-
-// The chip's tone: a historic registration past its deadline is not red (spec 0021, AC-5).
-export function teaBadgeTone(
-  badge: CaseBadge,
-  backfill: boolean,
-): CaseBadge['tone'] {
-  return badge.kind === 'overdue' && backfill ? 'neutral' : badge.tone
 }
 
 export function nextStepLine(page: CasePageData): string {

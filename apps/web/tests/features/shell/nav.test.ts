@@ -66,12 +66,14 @@ describe('navItems', () => {
   // Spec 0018, AC-13: Avvik, after Innboks, for every role.
   // Spec 0019, AC-12: Tiltak, after Avvik, for every role.
   // Spec 0020, AC-14: Møter, after Tiltak, for every role.
-  it('shows Innboks, Avvik, Tiltak, Møter and Meld avvik to every role, Personer, Skolen and Lærere to the faglig leder, and Mitt lærerkort to teachers and deputies', () => {
+  // Spec 0021, AC-10: TEA-avvik, after Møter, for every role.
+  it('shows Innboks, Avvik, Tiltak, Møter, TEA-avvik and Meld avvik to every role, Personer, Skolen and Lærere to the faglig leder, and Mitt lærerkort to teachers and deputies', () => {
     expect(navFor('faglig_leder').map((item) => item.label())).toEqual([
       'Innboks',
       'Avvik',
       'Tiltak',
       'Møter',
+      'TEA-avvik',
       'Personer',
       'Skolen',
       'Lærere',
@@ -83,6 +85,7 @@ describe('navItems', () => {
         'Avvik',
         'Tiltak',
         'Møter',
+        'TEA-avvik',
         'Mitt lærerkort',
         'Meld avvik',
       ])
@@ -92,6 +95,7 @@ describe('navItems', () => {
       'Avvik',
       'Tiltak',
       'Møter',
+      'TEA-avvik',
       'Meld avvik',
     ])
   })
@@ -102,7 +106,8 @@ describe('navItems', () => {
       (item) =>
         item.to !== '/s/$schoolSlug/avvik' &&
         item.to !== '/s/$schoolSlug/tiltak' &&
-        item.to !== '/s/$schoolSlug/moter',
+        item.to !== '/s/$schoolSlug/moter' &&
+        item.to !== '/s/$schoolSlug/tea-avvik',
     )
     if (!inbox || !people || !report) throw new Error('no nav items')
     expect(navCount(people, { inboxCount: 3 })).toBe(0)

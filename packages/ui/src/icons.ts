@@ -10,6 +10,7 @@ export {
   Circle,
   CircleAlert,
   CircleUser,
+  ClipboardList,
   Clock,
   Download,
   Eye,
