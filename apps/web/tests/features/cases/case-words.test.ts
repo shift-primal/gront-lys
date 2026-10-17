@@ -609,3 +609,26 @@ describe('caseErrorText for a meeting (spec 0020, AC-2, AC-7 to AC-10)', () => {
     )
   })
 })
+
+describe('read receipt words (spec 0020, AC-11, AC-12)', () => {
+  it('words a receipt on the timeline with the version read', () => {
+    expect(
+      eventWords(line({ kind: 'minutes_read', version: 2 }), 'meeting', names),
+    ).toBe('Bekreftet at referatet er lest (versjon 2).')
+    expect(eventWords(line({ kind: 'minutes_read' }), 'meeting', names)).toBe(
+      'Bekreftet at referatet er lest.',
+    )
+  })
+
+  it('words the inbox badges a meeting may carry', () => {
+    expect(caseBadgeWord({ kind: 'planned', tone: 'neutral' }, 'meeting')).toBe(
+      'Planlagt',
+    )
+    expect(caseBadgeWord({ kind: 'invited', tone: 'info' }, 'meeting')).toBe(
+      'Invitert',
+    )
+    expect(
+      caseBadgeWord({ kind: 'confirm_minutes', tone: 'warning' }, 'meeting'),
+    ).toBe('Ikke bekreftet')
+  })
+})

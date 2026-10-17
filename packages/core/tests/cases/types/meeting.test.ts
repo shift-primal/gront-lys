@@ -419,7 +419,7 @@ describe('what a meeting lets each viewer do (AC-15)', () => {
     }
   }
 
-  it('lets the participants read every section but the leader note, and every person on it, and write nothing', () => {
+  it('lets the participants read every section but the leader note, and every person on it, and write nothing but their receipt', () => {
     const state = stateOf(leader)
     const view = caseView(teacher, {
       state,
@@ -436,7 +436,8 @@ describe('what a meeting lets each viewer do (AC-15)', () => {
     expect(view.sections.map((s) => s.key)).toEqual(['plan'])
     expect(view.people).toEqual(state.people)
     const allowed = allowedActions(teacher, state)
-    expect(allowed.case).toEqual([])
+    // A participant only confirms reading the minutes (AC-11, AC-15).
+    expect(allowed.case).toEqual(['confirmMinutes'])
     expect(allowed.sections).toEqual({
       plan: [],
       agenda: [],
@@ -517,8 +518,8 @@ describe('what a meeting lets each viewer do (AC-15)', () => {
       stepChangedAt: now,
       viewerRoles: [],
     }
-    expect(picksCase(inboxCase, office)).toBe(true)
-    expect(picksCase(inboxCase, leader)).toBe(false)
+    expect(picksCase(inboxCase, office, now)).toBe(true)
+    expect(picksCase(inboxCase, leader, now)).toBe(false)
   })
 })
 

@@ -392,3 +392,108 @@ test('a leader moves, holds and closes a meeting once its decision has a follow 
   expect(await axeViolations(page), 'axe on the closed meeting').toEqual([])
   await asLeader.context.close()
 })
+
+// Spec 0020, AC-11 and AC-12 at 390px: the participant finds the planned meeting under "Invitert
+// til møte", the organiser under "Planlagt"; once the leader saves the minutes and closes, the
+// participant is asked under "Bekreft referat", confirms on the closed meeting, reads "Lest" on
+// "Lest av", and the inbox stops asking.
+test('a participant is invited, then confirms reading the minutes of the closed meeting', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const teacher = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  const base = `/s/${school.slug}`
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: phone,
+  })
+  const page = asLeader.page
+  await open(page, `${base}/moter/ny`)
+  await page.getByLabel('Hva slags møte?').selectOption({ label: 'Veiledning' })
+  await page.getByLabel('Tor Lærer').check()
+  await page.getByLabel('Dato').fill('2020-05-04')
+  await page.getByLabel('Klokkeslett').fill('10:00')
+  await page.getByRole('button', { name: 'Lagre møtet' }).click()
+  await page.waitForURL(meetingUrl(1))
+  // Nothing to read yet: the participant has not read anything.
+  const leaderReceipts = page.getByRole('region', { name: 'Lest av' })
+  await expect(leaderReceipts).toContainText('Referatet er ikke skrevet ennå.')
+  await expect(leaderReceipts).toContainText('Tor Lærer')
+  await expect(leaderReceipts).toContainText('Ikke lest')
+  await expect(leaderReceipts.getByRole('button')).toHaveCount(0)
+
+  // The organiser's own planned meeting is theirs to open, never to "Vurder"; dated in the
+  // past, it waits as "Referat mangler".
+  await open(page, `${base}/innboks`)
+  await expect(page.getByRole('link', { name: /^Åpne:/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Vurder:/ })).toHaveCount(0)
+  await expect(page.getByText('Du har planlagt møtet 4. mai')).toBeVisible()
+
+  const asTeacher = await signedInContext(browser, baseURL ?? '', teacher, {
+    viewport: phone,
+  })
+  const tp = asTeacher.page
+  await open(tp, `${base}/innboks`)
+  await expect(
+    tp.getByRole('heading', { level: 2, name: /^Invitert til møte/ }),
+  ).toBeVisible()
+  await expect(tp.getByText('Du er invitert til møtet 4. mai')).toBeVisible()
+  expect(await axeViolations(tp), 'axe on the invited inbox').toEqual([])
+  expect(await sideways(tp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+
+  // The leader writes the minutes and closes in one save.
+  await open(page, `${base}/sak/MØT-1`)
+  const minutes = page.getByRole('region', { name: 'Referat' })
+  await minutes.getByRole('button', { name: 'Rediger' }).click()
+  await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom timene.')
+  await minutes.getByRole('button', { name: 'Lagre referat og lukk' }).click()
+  await expect(page.getByText('Lukket').first()).toBeVisible()
+  await expect(leaderReceipts).toContainText('0 av 1 har lest referatet.')
+  await asLeader.context.close()
+
+  // The participant is asked to confirm, and confirms on the closed meeting.
+  await open(tp, `${base}/innboks`)
+  await expect(
+    tp.getByRole('heading', { level: 2, name: /^Bekreft referat/ }),
+  ).toBeVisible()
+  await expect(tp.getByText('Bekreft at du har lest referatet.')).toBeVisible()
+  expect(await axeViolations(tp), 'axe on the receipt inbox').toEqual([])
+  await tp.getByRole('link', { name: /^Bekreft:/ }).click()
+  await tp.waitForURL(meetingUrl(1))
+  const receipts = tp.getByRole('region', { name: 'Lest av' })
+  await expect(receipts).toContainText('Ikke lest')
+  expect(await axeViolations(tp), 'axe on "Lest av"').toEqual([])
+  expect(await sideways(tp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  const confirm = receipts.getByRole('button', {
+    name: 'Jeg har lest referatet',
+  })
+  await confirm.focus()
+  await tp.keyboard.press('Enter')
+  await expect(receipts).toContainText('1 av 1 har lest referatet.')
+  await expect(receipts).toContainText(/Lest i dag kl\. \d\d\.\d\d/)
+  await expect(confirm).toHaveCount(0)
+  await expect(
+    tp.getByText('Bekreftet at referatet er lest (versjon 1).').first(),
+  ).toBeVisible()
+  await open(tp, `${base}/innboks`)
+  await expect(
+    tp.getByRole('heading', { level: 2, name: /^Bekreft referat/ }),
+  ).toHaveCount(0)
+  await asTeacher.context.close()
+})

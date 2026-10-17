@@ -663,9 +663,9 @@ export async function createCaseRecord<E>(
 }
 
 export type Replay = {
-  // The id the form made for a note or entry.
+  // The id the form made for a note, an entry or a read receipt (spec 0020, AC-11).
   readonly id: string
-  readonly kind: 'note_added' | 'entry_added'
+  readonly kind: 'note_added' | 'entry_added' | 'minutes_read'
 }
 
 async function replayedWrite(
@@ -812,7 +812,7 @@ export async function updateCase<E>(
   const applied = await applyCaseChange(tx, input.caseId, change.value)
   if (!applied.ok) {
     if (applied.error === 'stale') return stale()
-    // Only a note or entry has its own id, and nothing else was written with it.
+    // Only a note, entry or receipt has its own id, and nothing else was written with it.
     const earlier = input.replay
       ? await replayedWrite(tx, input.caseId, input.replay)
       : undefined

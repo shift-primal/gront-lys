@@ -24,6 +24,7 @@ import {
   MeetingPlanSection,
   MinutesSection,
 } from './meeting-sections'
+import { MinutesReceiptsSection } from './minutes-receipts'
 import { MoreMenu } from './more-menu'
 import { MoveButton, sectionAnchor } from './move-dialog'
 import { PeopleSection } from './people-section'
@@ -38,7 +39,7 @@ import {
 // 0018: "Hva det gjelder", "Fakta", "Uttalelser", "Parter", "Vurdering", "Konklusjon", then
 // "Historikk"; a section the viewer cannot read is left out. A follow up shows "Beskrivelse",
 // "Deloppgaver" and "Fremdrift" (spec 0019, AC-3), a meeting "Tid og sted", "Dagsorden", "Vedtak",
-// "Referat" and, for a leader of it, "Leders notat" (spec 0020, AC-4, AC-5).
+// "Referat" with "Lest av" (AC-11) and, for a leader of it, "Leders notat" (spec 0020, AC-4, AC-5).
 // "Koblede saker" closes the side column on every type (spec 0019, AC-11).
 export function CasePage({
   page,
@@ -128,6 +129,13 @@ export function CasePage({
                 doc={page.minutes}
               />
             </SectionAnchor>
+          ) : null}
+          {page.receipts ? (
+            <MinutesReceiptsSection
+              page={page}
+              schoolSlug={schoolSlug}
+              receipts={page.receipts}
+            />
           ) : null}
           {page.leaderNote ? (
             <SectionAnchor sectionKey="leader_note">

@@ -127,6 +127,11 @@ export function eventWords(
     case 'link_added':
     case 'link_removed':
       return linkWords(line)
+    // A participant's read receipt names the minutes version read (spec 0020, AC-11).
+    case 'minutes_read':
+      return line.version === undefined
+        ? m.case_event_minutes_read_unversioned()
+        : m.case_event_minutes_read({ version: line.version })
     default:
       return m.case_event_other()
   }
@@ -169,7 +174,11 @@ function meetingBadgeWord(badge: CaseBadge): string {
       return stepLabel('meeting', 'cancelled')
     case 'closed':
       return m.badge_closed()
+    case 'planned':
+      return stepLabel('meeting', 'planned')
     case 'for_control':
+    case 'invited':
+    case 'confirm_minutes':
       return badgeWord(badge)
   }
 }

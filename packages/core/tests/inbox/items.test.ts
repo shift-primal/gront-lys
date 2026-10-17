@@ -4,6 +4,8 @@ import {
   type InboxCase,
   type InboxViewer,
   inboxItems,
+  picksCase,
+  receiptsSince,
 } from '../../src/inbox/items.ts'
 
 const leaderId = '0199a1b2-0000-7000-8000-00000000000a'
@@ -361,5 +363,135 @@ describe('"Til kontroll" (spec 0019, AC-8)', () => {
       { viewer: teacher, now },
     )
     expect(items.map((i) => i.group)).toEqual(['snart', 'kontroll', 'venter'])
+  })
+})
+
+describe('meetings in the inbox (spec 0020, AC-12)', () => {
+  const day = 24 * 60 * 60 * 1000
+  const planned = (extra: Partial<InboxCase> = {}) =>
+    open({
+      type: 'meeting',
+      stage: 'new',
+      step: 'planned',
+      ownerMemberId: leaderId,
+      reporterMemberId: leaderId,
+      dueOn: '2026-10-20',
+      viewerRoles: ['participant'],
+      ...extra,
+    })
+  const closedAt = new Date(now.getTime() - 10 * day)
+  const closedMeeting = (extra: Partial<InboxCase> = {}) =>
+    planned({
+      stage: 'closed',
+      step: 'closed',
+      dueOn: '2026-09-20',
+      closedAt,
+      minutesVersion: 2,
+      ...extra,
+    })
+
+  it('invites a participant to a planned meeting, in its own group, badge, reason and action', () => {
+    const c = planned()
+    const items = inboxItems([c], { viewer: teacher, now })
+    expect(items).toEqual([
+      expect.objectContaining({
+        caseId: c.id,
+        reference: `MØT-${c.number}`,
+        group: 'invitert',
+        badge: { kind: 'invited', tone: 'info' },
+        reason: { kind: 'invited', dueOn: '2026-10-20' },
+        action: 'apne',
+      }),
+    ])
+    expect(picksCase(c, teacher, now)).toBe(true)
+    // Held, the meeting no longer invites anyone.
+    expect(
+      inboxItems([planned({ stage: 'in_progress', step: 'held' })], {
+        viewer: teacher,
+        now,
+      }),
+    ).toEqual([])
+    // Only a participant: someone off the meeting is not invited.
+    expect(picksCase(planned({ viewerRoles: [] }), teacher, now)).toBe(false)
+  })
+
+  it('shows the organiser their own planned meeting as "Planlagt" with "Åpne", never "Vurder"', () => {
+    const [item] = inboxItems([planned({ viewerRoles: ['reporter'] })], {
+      viewer: leader,
+      now,
+    })
+    expect(item).toMatchObject({
+      group: 'planlagt',
+      badge: { kind: 'planned', tone: 'neutral' },
+      reason: { kind: 'meeting_planned', dueOn: '2026-10-20' },
+      action: 'apne',
+    })
+    // Its date still counts: soon, it waits as "Snart frist".
+    const [soon] = inboxItems(
+      [planned({ viewerRoles: ['reporter'], dueOn: '2026-10-05' })],
+      { viewer: leader, now },
+    )
+    expect(soon).toMatchObject({
+      group: 'snart',
+      badge: { kind: 'due' },
+      action: 'apne',
+    })
+  })
+
+  it('asks a current participant to confirm the current minutes of a closed meeting', () => {
+    const c = closedMeeting()
+    const [item] = inboxItems([c], { viewer: teacher, now })
+    expect(item).toMatchObject({
+      group: 'referat',
+      badge: { kind: 'confirm_minutes', tone: 'warning' },
+      reason: { kind: 'confirm_minutes', at: closedAt },
+      action: 'bekreft',
+    })
+    // An older receipt asks again; a receipt for the current version does not.
+    expect(
+      picksCase(closedMeeting({ minutesReadVersion: 1 }), teacher, now),
+    ).toBe(true)
+    expect(
+      picksCase(closedMeeting({ minutesReadVersion: 2 }), teacher, now),
+    ).toBe(false)
+    // A removed participant has no place on it, so nothing is asked.
+    expect(picksCase(closedMeeting({ viewerRoles: [] }), teacher, now)).toBe(
+      false,
+    )
+    // No minutes, nothing to confirm; cancelled is not closed.
+    expect(
+      picksCase(closedMeeting({ minutesVersion: undefined }), teacher, now),
+    ).toBe(false)
+    expect(
+      picksCase(
+        closedMeeting({ stage: 'cancelled', step: 'cancelled' }),
+        teacher,
+        now,
+      ),
+    ).toBe(false)
+  })
+
+  it('stops asking 60 days after the latest close', () => {
+    const at = (days: number) => new Date(now.getTime() - days * day)
+    expect(picksCase(closedMeeting({ closedAt: at(60) }), teacher, now)).toBe(
+      true,
+    )
+    expect(
+      picksCase(
+        closedMeeting({ closedAt: new Date(at(60).getTime() - 1) }),
+        teacher,
+        now,
+      ),
+    ).toBe(false)
+    expect(receiptsSince(now)).toEqual(at(60))
+  })
+
+  it('never shows a meeting to another leader as new and unowned', () => {
+    expect(
+      inboxItems([planned({ viewerRoles: [], ownerMemberId: otherId })], {
+        viewer: leader,
+        now,
+      }),
+    ).toEqual([])
   })
 })

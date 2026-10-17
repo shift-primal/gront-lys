@@ -95,9 +95,11 @@ export function MoveMeetingButton({
           if (answer.error === 'stale') await router.invalidate()
           return
         }
+        // Reload first, so the page behind the dialog has the new version when it closes and the
+        // next write (a move) does not go out against the old one.
+        await router.invalidate()
         setOpen(false)
         toast({ title: m.meeting_move_done() })
-        await router.invalidate()
       } catch {
         setFailure(m.case_error_failed())
       }

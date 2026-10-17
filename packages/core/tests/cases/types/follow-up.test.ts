@@ -523,20 +523,29 @@ describe('the inbox (AC-8, `inboxLeadersSeeNew`)', () => {
       viewerRoles: [],
     }
     expect(
-      picksCase(row, {
-        memberId: leaderId,
-        role: 'faglig_leder',
-        deputyAreas: [],
-      }),
+      picksCase(
+        row,
+        {
+          memberId: leaderId,
+          role: 'faglig_leder',
+          deputyAreas: [],
+        },
+        now,
+      ),
     ).toBe(false)
     expect(
-      picksCase(row, { memberId: ownerId, role: 'teacher', deputyAreas: [] }),
+      picksCase(
+        row,
+        { memberId: ownerId, role: 'teacher', deputyAreas: [] },
+        now,
+      ),
     ).toBe(true)
     // A deviation still waits for the leader.
     expect(
       picksCase(
         { ...row, type: 'deviation', step: 'reported' },
         { memberId: leaderId, role: 'faglig_leder', deputyAreas: [] },
+        now,
       ),
     ).toBe(true)
   })

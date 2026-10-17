@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
 import {
   caseByReferenceAction,
+  confirmMinutesAction,
   moveCaseAction,
   moveMeetingAction,
   olderCaseLinesAction,
@@ -155,6 +156,21 @@ export const saveMinutesAndClose = createServerFn({ method: 'POST' })
     ),
   )
   .handler(schoolHandler('case.update', saveMinutesAndCloseAction))
+
+// "Jeg har lest referatet" (spec 0020, AC-11): a participant's receipt for the minutes version
+// the page showed. `case.read` lets every member in; `can`'s `confirmMinutes` decides.
+export const confirmMinutes = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      z.object({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        receiptId: z.uuid(),
+        sectionVersion: z.number().int().min(1),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.read', confirmMinutesAction))
 
 export const reportOptions = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))

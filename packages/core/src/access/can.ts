@@ -29,6 +29,9 @@ export const caseActionKeys = [
   'redact',
   // Linking to another case (spec 0019, AC-9): a pointer, not content, so also on a closed case.
   'link',
+  // A participant confirms reading the current minutes of a meeting (spec 0020, AC-11): a
+  // receipt, not content, so also on a closed case.
+  'confirmMinutes',
 ] as const
 export const sectionActionKeys = [
   'saveSection',
@@ -247,6 +250,12 @@ function canCase(
     }
     case 'shareEntry':
       return leader
+    // Only a current participant confirms, for their own reading (spec 0020, AC-11, AC-15);
+    // nobody confirms for someone else, a leader or the organiser included.
+    case 'confirmMinutes':
+      return target.people.some(
+        (p) => p.memberId === actor.memberId && p.role === 'participant',
+      )
   }
 }
 
@@ -303,6 +312,7 @@ const eventActions: Partial<
   person_removed: 'removePerson',
   link_added: 'link',
   link_removed: 'link',
+  minutes_read: 'confirmMinutes',
 }
 
 // The action a change's step event stands for, if it moves the case at all.

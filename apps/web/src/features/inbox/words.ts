@@ -15,7 +15,9 @@ export const groupWords: Readonly<Record<InboxGroup, () => string>> = {
   forfalt: () => m.inbox_group_forfalt(),
   snart: () => m.inbox_group_snart(),
   kontroll: () => m.inbox_group_kontroll(),
+  referat: () => m.inbox_group_referat(),
   venter: () => m.inbox_group_venter(),
+  invitert: () => m.inbox_group_invitert(),
   planlagt: () => m.inbox_group_planlagt(),
 }
 
@@ -23,7 +25,9 @@ export const groupTones: Readonly<Record<InboxGroup, BadgeTone>> = {
   forfalt: 'danger',
   snart: 'warning',
   kontroll: 'info',
+  referat: 'warning',
   venter: 'info',
+  invitert: 'info',
   planlagt: 'neutral',
 }
 
@@ -49,10 +53,28 @@ export function badgeWord(badge: InboxBadge): string {
       return m.badge_handling()
     case 'for_control':
       return m.badge_for_control()
+    case 'planned':
+      return m.badge_planned()
+    case 'invited':
+      return m.badge_invited()
+    case 'confirm_minutes':
+      return m.badge_confirm_minutes()
   }
 }
 
 export function reasonWords(reason: InboxReason, now: Date): string {
+  // A meeting's own lines (spec 0020, AC-12) name its date, or ask for the receipt.
+  if (reason.kind === 'invited') {
+    return reason.dueOn
+      ? m.inbox_reason_invited({ date: dayText(reason.dueOn) })
+      : m.inbox_reason_invited_undated()
+  }
+  if (reason.kind === 'meeting_planned') {
+    return reason.dueOn
+      ? m.inbox_reason_meeting_planned({ date: dayText(reason.dueOn) })
+      : m.inbox_reason_meeting_planned_undated()
+  }
+  if (reason.kind === 'confirm_minutes') return m.inbox_reason_confirm_minutes()
   const when = whenText(reason.at, now)
   if (reason.kind === 'handling') return m.inbox_reason_handling({ when })
   if (reason.kind === 'for_control') {
@@ -77,5 +99,9 @@ export function actionWord(action: InboxAction): string {
       return m.inbox_action_behandle()
     case 'kontroller':
       return m.inbox_action_kontroller()
+    case 'apne':
+      return m.inbox_action_apne()
+    case 'bekreft':
+      return m.inbox_action_bekreft()
   }
 }

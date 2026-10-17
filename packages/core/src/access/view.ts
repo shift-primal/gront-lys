@@ -180,8 +180,11 @@ export type OfferedActions = AllowedActions & {
   readonly steps: readonly string[]
 }
 
+// What a frozen case still offers: reopen, and a participant's read receipt (spec 0020, AC-11).
+const frozenCaseKeys: readonly CaseActionKey[] = ['reopen', 'confirmMinutes']
+
 // What a page offers (spec 0007, AC-14): `allowed` narrowed by the stage. An open case never
-// offers reopen; a closed or cancelled case offers only reopen.
+// offers reopen; a closed or cancelled case offers only reopen and the read receipt.
 export function offeredActions(
   view: Pick<CaseView, 'case' | 'allowed'>,
   types?: CaseTypeRegistry,
@@ -189,7 +192,7 @@ export function offeredActions(
   const { case: current, allowed } = view
   if (isFrozen(current.stage)) {
     return {
-      case: allowed.case.filter((key) => key === 'reopen'),
+      case: allowed.case.filter((key) => frozenCaseKeys.includes(key)),
       sections: Object.fromEntries(
         Object.keys(allowed.sections).map((key) => [key, []]),
       ),

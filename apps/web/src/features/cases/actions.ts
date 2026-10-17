@@ -19,6 +19,7 @@ import {
   caseTypeKeys,
   caseTypeOf,
   changeFields,
+  confirmMinutesRead,
   type DecisionState,
   type DeviationAssessment,
   type DeviationConclusion,
@@ -41,6 +42,7 @@ import {
   type MeetingLeaderNote,
   type MeetingMinutes,
   type MeetingPlan,
+  type MinutesReceipt,
   type MoveTarget,
   meetingAgendaSchema,
   meetingLeaderNoteSchema,
@@ -48,6 +50,8 @@ import {
   meetingMove,
   meetingPlanSchema,
   meetingSaveMinutes,
+  minutesReceipts,
+  minutesSection,
   moveNeeds,
   moveWithNote,
   parseReference,
@@ -71,6 +75,7 @@ import {
   licenceClasses,
   listCaseLinks,
   loadCase,
+  loadSectionEntries,
   loadStepFacts,
   type MemberOption,
   memberNames,
@@ -159,6 +164,8 @@ export type TimelineLine = {
   // The other case a link event names, as "Koblede saker" shows it (spec 0019, AC-9); only a
   // case the viewer sees, since `caseView` drops the event otherwise.
   readonly link?: Pick<CaseLinkRow, 'reference' | 'direction' | 'kind'>
+  // The minutes version a read receipt names (spec 0020, AC-11).
+  readonly version?: number
 }
 
 // One entry of "Fakta" or "Uttalelser" as the viewer may read it (spec 0018, AC-7, AC-15).
@@ -238,6 +245,19 @@ export type DecisionData = {
   readonly followUpReference?: string
 }
 
+// A meeting's read receipts (spec 0020, AC-11), for a reader of "Referat": each current
+// participant's state the viewer may see, and whether the viewer may confirm now.
+export type ReceiptsData = {
+  // The saved minutes version; none while nothing is saved.
+  readonly minutesVersion?: number
+  readonly participants: readonly MinutesReceipt[]
+  // The viewer's own state, when they are a current participant.
+  readonly mine?: MinutesReceipt['state']
+  // "Jeg har lest referatet": a participant, with minutes saved that they have not confirmed at
+  // this version. `confirmMinutes` runs the same checks.
+  readonly canConfirm: boolean
+}
+
 export type CasePageData = {
   readonly reference: string
   readonly caseId: string
@@ -277,6 +297,8 @@ export type CasePageData = {
   readonly agendaOwnerOptions?: readonly MemberOption[]
   // A meeting's decisions by chain (spec 0020, AC-8), for a reader of "Vedtak".
   readonly decisions?: readonly DecisionData[]
+  // Its read receipts (AC-11), for a reader of "Referat".
+  readonly receipts?: ReceiptsData
   // "Flytt møtet" (AC-7): for a leader or the owner of an open meeting.
   readonly canMoveMeeting?: boolean
   // The people on the case the viewer may see: everyone for leaders and the owner, else only
@@ -365,6 +387,9 @@ function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
     sectionKey: event.sectionKey,
     memberId: text(body.memberId),
     role: text(body.role),
+    ...(event.kind === 'minutes_read' && typeof body.sectionVersion === 'number'
+      ? { version: body.sectionVersion }
+      : {}),
     ...(other
       ? {
           link: {
@@ -463,6 +488,29 @@ function decisionsOf(
       ...(followUp ? { followUpReference: followUp.reference } : {}),
     }
   })
+}
+
+// The receipts as the page shows them (AC-11), and whether the viewer's own confirm would pass:
+// offered `confirmMinutes`, minutes saved, and not already confirmed at this version.
+function receiptsOf(input: {
+  readonly minutesVersion: number | undefined
+  readonly people: readonly CasePerson[]
+  readonly receipts: Parameters<typeof minutesReceipts>[0]['receipts']
+  readonly confirms: boolean
+  readonly memberId: string
+}): ReceiptsData {
+  const participants = minutesReceipts(input)
+  const mine = participants.find((p) => p.memberId === input.memberId)
+  return {
+    minutesVersion: input.minutesVersion,
+    participants,
+    ...(mine ? { mine: mine.state } : {}),
+    canConfirm:
+      input.confirms &&
+      input.minutesVersion !== undefined &&
+      mine !== undefined &&
+      mine.state !== 'read',
+  }
 }
 
 async function namesOf(
@@ -615,6 +663,19 @@ export async function caseByReferenceAction({
     isMeeting && facts && view.readsSections.includes('decisions')
       ? decisionsOf(decisionStates(facts.entries, facts.links), links)
       : undefined
+  // The receipts (AC-11), for the people the viewer may see: everyone on a meeting, since its
+  // `peopleReaders` is everyone; anyone else would see only their own place.
+  const receipts = minutes
+    ? receiptsOf({
+        minutesVersion: minutes.version,
+        people: view.people,
+        receipts: (await loadSectionEntries(tx, caseId, minutesSection)).filter(
+          (e) => e.kind === 'minutes_read',
+        ),
+        confirms: offered.case.includes('confirmMinutes'),
+        memberId: actor.memberId,
+      })
+    : undefined
   // Plus whoever the saved agenda already names, who stays allowed after leaving the meeting
   // (`agendaOwnersOnMeeting`), so the form shows the saved choice instead of a blank one.
   const agendaOwnerIds = [
@@ -702,6 +763,7 @@ export async function caseByReferenceAction({
     leaderNote,
     agendaOwnerOptions,
     decisions,
+    receipts,
     // The same check `moveMeeting` runs: the plan's writers, on a meeting not closed or cancelled.
     canMoveMeeting:
       isMeeting && meetingPlan !== undefined
@@ -1160,6 +1222,54 @@ export async function saveMinutesAndCloseAction({
       openDecisions: open,
     },
   }
+}
+
+export type ConfirmMinutesData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  // Made by the page, so a repeated click finds the first receipt.
+  readonly receiptId: string
+  // The minutes version the page showed.
+  readonly sectionVersion: number
+}
+
+// "Jeg har lest referatet" (spec 0020, AC-11): core's `confirmMinutesRead` with the receipts
+// loaded under the row lock `updateCase` took, after `can` passed `confirmMinutes` (a current
+// participant, also on a closed meeting). A repeat of the same click answers the first receipt
+// (`replay` on its id); a second confirm of the same version writes nothing; a changed version is
+// `stale`, and the page reloads to show the new minutes.
+export async function confirmMinutesAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<ConfirmMinutesData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    replay: { id: data.receiptId, kind: 'minutes_read' },
+    action: { key: 'confirmMinutes' },
+    act: async (state) =>
+      confirmMinutesRead(
+        state,
+        {
+          id: data.receiptId,
+          sectionVersion: data.sectionVersion,
+          receipts: (
+            await loadSectionEntries(tx, state.case.id, minutesSection)
+          ).filter((e) => e.kind === 'minutes_read'),
+        },
+        ctx,
+      ),
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { replayed: result.value.replayed } }
 }
 
 // The choices on Meld avvik (spec 0007, AC-1; spec 0018, AC-3, AC-6): the licence classes in
