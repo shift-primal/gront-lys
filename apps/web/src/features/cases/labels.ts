@@ -45,6 +45,10 @@ export const sectionLabels: Readonly<Record<string, () => string>> = {
   'follow_up.subtasks': () => m.case_section_follow_up_subtasks(),
   'follow_up.progress': () => m.case_section_follow_up_progress(),
   'meeting.plan': () => m.case_section_meeting_plan(),
+  'meeting.agenda': () => m.case_section_meeting_agenda(),
+  'meeting.decisions': () => m.case_section_meeting_decisions(),
+  'meeting.minutes': () => m.case_section_meeting_minutes(),
+  'meeting.leader_note': () => m.case_section_meeting_leader_note(),
 }
 
 // Who a party is, and who gave a statement (spec 0018, AC-7, AC-8).
@@ -95,6 +99,7 @@ export const entryAddedLabels: Readonly<Record<string, () => string>> = {
   'deviation.facts': () => m.case_event_entry_added_facts(),
   'deviation.statements': () => m.case_event_entry_added_statements(),
   'follow_up.progress': () => m.case_event_entry_added_progress(),
+  'meeting.decisions': () => m.case_event_entry_added_decisions(),
 }
 
 // The words of a timeline line for a saved document section. The description keeps its words
@@ -107,6 +112,9 @@ export const sectionSavedLabels: Readonly<Record<string, () => string>> = {
   'follow_up.description': () => m.case_event_section_saved(),
   'follow_up.subtasks': () => m.case_event_section_saved_subtasks(),
   'meeting.plan': () => m.case_event_section_saved_plan(),
+  'meeting.agenda': () => m.case_event_section_saved_agenda(),
+  'meeting.minutes': () => m.case_event_section_saved_minutes(),
+  'meeting.leader_note': () => m.case_event_section_saved_leader_note(),
 }
 
 // Keyed `<type>.<category>` (spec 0018, AC-2).

@@ -1,4 +1,5 @@
 import {
+  decisionEntryForm,
   deviationPartyRoles,
   factEntryForm,
   statementEntryForm,
@@ -24,7 +25,8 @@ import { fieldMessage } from './form-errors'
 import { partyRoleLabels, sectionLabel, whenText } from './labels'
 import { addDeviationEntry, shareCaseEntry } from './server'
 
-// The words that differ between "Fakta", "Uttalelser" and a follow up's "Fremdrift".
+// The words that differ between "Fakta", "Uttalelser", a follow up's "Fremdrift" and a meeting's
+// "Vedtak".
 const entryWords: Readonly<
   Record<string, { readonly add: () => string; readonly field: () => string }>
 > = {
@@ -40,16 +42,30 @@ const entryWords: Readonly<
     add: () => m.case_entry_add_progress(),
     field: () => m.case_field_entry_progress(),
   },
+  decisions: {
+    add: () => m.case_entry_add_decisions(),
+    field: () => m.case_field_entry_decisions(),
+  },
 }
 
-type EntryValues = { text: string; givenBy: unknown; share: boolean }
+type EntryValues = {
+  text: string
+  givenBy: unknown
+  share: boolean
+  needsFollowUp: boolean
+}
 
-const statementValidator: z.ZodType<unknown, EntryValues> =
-  statementEntryForm.omit({ id: true })
+const statementValidator: z.ZodType<unknown, EntryValues> = statementEntryForm
+  .omit({ id: true })
+  .extend({ needsFollowUp: z.boolean() })
 // A fact has no `givenBy`; the field stays empty and is never sent.
 const factValidator: z.ZodType<unknown, EntryValues> = factEntryForm
   .omit({ id: true })
-  .extend({ givenBy: z.unknown() })
+  .extend({ givenBy: z.unknown(), needsFollowUp: z.boolean() })
+// A decision (spec 0020, AC-4) says whether it needs a follow up; it has no `givenBy` or share.
+const decisionValidator: z.ZodType<unknown, EntryValues> = decisionEntryForm
+  .omit({ id: true })
+  .extend({ givenBy: z.unknown(), share: z.boolean() })
 
 // The first words of an entry, for "Du retter: …".
 function excerpt(text: string | undefined): string {
@@ -59,7 +75,9 @@ function excerpt(text: string | undefined): string {
 
 // "Fakta" and "Uttalelser" (spec 0018, AC-7; spec 0003): entries are never edited, a mistake is
 // corrected by a new entry pointing back. A leader shares single entries with the affected
-// teacher, who sees only those (spec 0004, AC-12).
+// teacher, who sees only those (spec 0004, AC-12). A meeting's "Vedtak" (spec 0020, AC-4) works
+// the same way, each decision saying whether it needs a follow up; a correction starts from the
+// corrected decision's answer, and may keep or change it.
 export function EntriesSection({
   page,
   schoolSlug,
@@ -78,11 +96,23 @@ export function EntriesSection({
   // A new id for each entry, so a double submit adds one.
   const entryId = useRef<string | undefined>(undefined)
   const statements = section.key === 'statements'
+  const decisions = section.key === 'decisions'
   const words = entryWords[section.key]
 
   const form = useForm({
-    defaultValues: { text: '', givenBy: '', share: false } as EntryValues,
-    validators: { onSubmit: statements ? statementValidator : factValidator },
+    defaultValues: {
+      text: '',
+      givenBy: '',
+      share: false,
+      needsFollowUp: false,
+    } as EntryValues,
+    validators: {
+      onSubmit: statements
+        ? statementValidator
+        : decisions
+          ? decisionValidator
+          : factValidator,
+    },
     onSubmit: async ({ value }) => {
       setFailure(undefined)
       entryId.current ??= crypto.randomUUID()
@@ -95,7 +125,11 @@ export function EntriesSection({
             seenEventId: page.seenEventId,
             id: entryId.current,
             key: section.key,
-            content: statements ? { text, givenBy: value.givenBy } : { text },
+            content: statements
+              ? { text, givenBy: value.givenBy }
+              : decisions
+                ? { text, needsFollowUp: value.needsFollowUp }
+                : { text },
             share: section.canShare && value.share ? true : undefined,
             correctsEventId: correcting?.id,
           },
@@ -188,6 +222,13 @@ export function EntriesSection({
                     })}
                   </p>
                 ) : null}
+                {decisions && entry.needsFollowUp && !entry.redacted ? (
+                  <div>
+                    <Badge tone="warning">
+                      {m.meeting_decision_follow_up()}
+                    </Badge>
+                  </div>
+                ) : null}
                 {entry.shared ? (
                   <div>
                     <Badge tone="info">{m.case_entry_shared()}</Badge>
@@ -212,6 +253,12 @@ export function EntriesSection({
                         onClick={() => {
                           setCorrecting(entry)
                           entryId.current = undefined
+                          if (decisions) {
+                            form.setFieldValue(
+                              'needsFollowUp',
+                              entry.needsFollowUp ?? false,
+                            )
+                          }
                         }}
                       >
                         {m.case_entry_correct()}
@@ -283,6 +330,24 @@ export function EntriesSection({
                       </option>
                     ))}
                   </Select>
+                </Field>
+              )}
+            </form.Field>
+          ) : null}
+          {decisions ? (
+            <form.Field name="needsFollowUp">
+              {(field) => (
+                <Field
+                  label={m.meeting_decision_field_follow_up()}
+                  hint={m.meeting_decision_hint_follow_up()}
+                  layout="inline"
+                >
+                  <Checkbox
+                    name={field.name}
+                    checked={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.checked)}
+                  />
                 </Field>
               )}
             </form.Field>

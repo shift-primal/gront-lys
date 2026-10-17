@@ -97,7 +97,7 @@ function apply(state: CaseState | undefined, change: CaseChange): CaseState {
     sections: [],
     people: [],
   }
-  const section = change.section
+  const section = change.sections?.[0]
   return {
     area: base.area,
     case: change.patch

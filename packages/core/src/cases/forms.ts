@@ -12,6 +12,7 @@ import {
 } from './types/deviation.ts'
 import { maxFollowUpAffected, maxFollowUpSubtasks } from './types/follow-up.ts'
 import {
+  maxMeetingAgendaItems,
   maxMeetingParticipants,
   meetingCategories,
   meetingDuration,
@@ -155,6 +156,42 @@ export type NewFollowUpForm = z.input<typeof newFollowUpForm>
 // and a title the page prefills from the kind and the date. The id is made when the form mounts,
 // so a double submit finds the first meeting. The organiser is never a participant; core leaves
 // them out and refuses a meeting with nobody else (`participant_required`).
+// "Dagsorden" as a form holds it (spec 0020, AC-4): each row's id is made by the form when the
+// row is added (or the template fills it in), and "Hvem tar det opp" is optional.
+const agendaItems = z
+  .array(
+    z.object({
+      id: z.uuid(),
+      text: caseText(500),
+      ownerMemberId: optional(z.uuid()),
+    }),
+  )
+  .max(maxMeetingAgendaItems)
+
+export const agendaForm = z.object({ items: agendaItems })
+
+// One decision (spec 0020, AC-4): its id made by the form, so a repeated submit adds one.
+export const decisionEntryForm = z.object({
+  id: z.uuid(),
+  text: caseText(2000),
+  needsFollowUp: z.boolean(),
+})
+
+// "Referat" (spec 0020, AC-4): the summary, then the optional main points and conclusion.
+export const minutesForm = z.object({
+  summary: caseText(10000),
+  mainPoints: optionalText(10000),
+  conclusion: optionalText(4000),
+})
+
+// "Leders notat" (spec 0020, AC-5).
+export const leaderNoteForm = z.object({ text: caseText(10000) })
+
+export type AgendaForm = z.input<typeof agendaForm>
+export type DecisionEntryForm = z.input<typeof decisionEntryForm>
+export type MinutesForm = z.input<typeof minutesForm>
+export type LeaderNoteForm = z.input<typeof leaderNoteForm>
+
 export const newMeetingForm = z.object({
   id: z.uuid(),
   category: requiredChoice(meetingCategories),
@@ -186,6 +223,8 @@ export const newMeetingForm = z.object({
   purpose: optionalText(500),
   classCode: optional(classCodeSchema),
   title: caseTitleSchema,
+  // "Dagsorden" (AC-3, AC-6): filled in from the kind's template, editable before saving.
+  agenda: agendaItems.default([]),
 })
 
 export type NewMeetingForm = z.input<typeof newMeetingForm>

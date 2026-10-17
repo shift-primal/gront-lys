@@ -118,18 +118,23 @@ export type CaseChange = {
     readonly expectedVersion: number
     readonly values: CasePatch
   }
-  readonly section?: {
-    readonly key: string
-    readonly content: Record<string, unknown>
-    // Undefined for the first save of a section.
-    readonly expectedVersion: number | undefined
-  }
+  // Document section saves, each against its own version; one key at most once. A create may
+  // save several (a meeting's plan and agenda, spec 0020 AC-3).
+  readonly sections?: readonly SectionWrite[]
   readonly addPeople?: readonly CasePerson[]
   readonly removePeople?: readonly CasePerson[]
   readonly events: readonly NewCaseEvent[]
   // Links to other cases, each with the `link_added` it writes on both ends (spec 0019, AC-9).
   // Written after the case and its people; a link event never bumps a case's version.
   readonly links?: readonly CaseLinkChange[]
+}
+
+// One document section save: the full content and the version the form loaded.
+export type SectionWrite = {
+  readonly key: string
+  readonly content: Record<string, unknown>
+  // Undefined for the first save of a section.
+  readonly expectedVersion: number | undefined
 }
 
 // One link and its two events: `link_added` on each case, naming the other.
@@ -614,7 +619,7 @@ export function isEmptyChange(change: CaseChange): boolean {
     !change.links?.length &&
     !change.insert &&
     !change.patch &&
-    !change.section &&
+    !change.sections?.length &&
     !change.addPeople?.length &&
     !change.removePeople?.length &&
     change.events.length === 0
@@ -692,7 +697,10 @@ function sectionOf(
   return parsed.success ? ok(parsed.data) : err('invalid_content')
 }
 
-// A document section: each save raises its version and snapshots the full content.
+// A document section: each save raises its version and snapshots the full content. Saving
+// content identical to the current version is an empty change for every section of every type
+// (spec 0020, AC-4): no event and no new version, so nothing that points at the version (a read
+// receipt) is reset, and it is never stale.
 export function saveSection(
   state: CaseState,
   input: {
@@ -705,12 +713,18 @@ export function saveSection(
 ): Result<CaseChange, CaseError> {
   const content = sectionOf(state, input.key, 'document', input.content, ctx)
   if (!content.ok) return content
+  const current = state.sections.find((s) => s.key === input.key)
+  if (current && sameContent(current.content, content.value)) {
+    return ok({ events: [] })
+  }
   return ok({
-    section: {
-      key: input.key,
-      content: content.value,
-      expectedVersion: input.expectedVersion,
-    },
+    sections: [
+      {
+        key: input.key,
+        content: content.value,
+        expectedVersion: input.expectedVersion,
+      },
+    ],
     events: [
       {
         kind: 'section_saved',
@@ -720,6 +734,24 @@ export function saveSection(
       },
     ],
   })
+}
+
+// Whether two section contents hold the same values, whatever order their keys come in (the
+// database's jsonb keeps its own order). A key holding `undefined` counts as absent.
+export function sameContent(a: unknown, b: unknown): boolean {
+  return canonical(a) === canonical(b)
+}
+
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    typeof v === 'object' && v !== null && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([x], [y]) =>
+            x < y ? -1 : x > y ? 1 : 0,
+          ),
+        )
+      : v,
+  )
 }
 
 // An entries section is never updated: a correction is a new entry pointing back.

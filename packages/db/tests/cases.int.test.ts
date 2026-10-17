@@ -466,11 +466,13 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       )
 
     expect(await save('Første')).toMatchObject({
-      value: { value: { section: { key: 'description', version: 1 } } },
+      value: { value: { sections: [{ key: 'description', version: 1 }] } },
     })
     const seen = await newestEventId(caseId)
     expect(await save('Andre', 1)).toMatchObject({
-      value: { value: { section: { version: 2, content: { text: 'Andre' } } } },
+      value: {
+        value: { sections: [{ version: 2, content: { text: 'Andre' } }] },
+      },
     })
     await update(leaderUser, caseId, (s, c) =>
       addNote(s, { id: randomUUID(), text: 'Notat' }, c),

@@ -34,8 +34,9 @@ export type NewMeetingData = z.output<typeof newMeetingForm> & {
   readonly slug: string
 }
 
-// "Nytt møte" (AC-3): the meeting, its organiser as reporter and owner, its participants and its
-// "Tid og sted" in one write, with the form's id for repeats. The participants' status and role
+// "Nytt møte" (AC-3): the meeting, its organiser as reporter and owner, its participants, its
+// "Tid og sted" and its "Dagsorden" in one write, with the form's id for repeats (the form made
+// the agenda item ids too, so a repeat sends the same ones). The participants' status and role
 // are read under the organiser's RLS (every member sees who is active, as on "Nytt tiltak"), and
 // the class's area for a deputy organiser (AC-2), before core checks them; `createCaseRecord`
 // then runs `can` with the category, so office creates only its two kinds (`forbidden`).
@@ -71,6 +72,7 @@ export async function createMeetingAction({
           },
           participantMemberIds: data.participantMemberIds,
           participants,
+          agenda: data.agenda,
         },
         ctx,
       ),

@@ -152,7 +152,7 @@ describe('the follow up sections (spec 0019, AC-3)', () => {
       },
       ctx,
     )
-    expect(saved.ok && saved.value.section).toEqual({
+    expect(saved.ok && saved.value.sections?.[0]).toEqual({
       key: 'description',
       content: { text: 'Øv på speil', foundOn: today },
       expectedVersion: undefined,
@@ -204,7 +204,7 @@ describe('subtasks (AC-4)', () => {
       [{ id: a, text: 'Les rutinen', done: true, doneOn: '2020-01-01' }],
       4,
     )
-    expect(ticked.ok && ticked.value.section).toEqual({
+    expect(ticked.ok && ticked.value.sections?.[0]).toEqual({
       key: 'subtasks',
       content: { items: [{ id: a, text: 'Les rutinen', doneOn: today }] },
       expectedVersion: 4,
@@ -232,7 +232,7 @@ describe('subtasks (AC-4)', () => {
       ],
       4,
     )
-    expect(tickB.ok && tickB.value.section?.content).toEqual({
+    expect(tickB.ok && tickB.value.sections?.[0]?.content).toEqual({
       items: [
         { id: a, text: 'Les rutinen', doneOn: '2026-10-01' },
         { id: b, text: 'Øv i bilen', doneOn: today },
@@ -246,7 +246,7 @@ describe('subtasks (AC-4)', () => {
       ],
       4,
     )
-    expect(untick.ok && untick.value.section?.content).toEqual({
+    expect(untick.ok && untick.value.sections?.[0]?.content).toEqual({
       items: [
         { id: a, text: 'Les rutinen' },
         { id: b, text: 'Øv i bilen' },
@@ -268,7 +268,7 @@ describe('subtasks (AC-4)', () => {
       ],
       4,
     )
-    expect(moved.ok && moved.value.section?.content).toEqual({
+    expect(moved.ok && moved.value.sections?.[0]?.content).toEqual({
       items: [
         { id: b, text: 'Øv i bilen', dueOn: '2026-10-10' },
         { id: a, text: 'Les rutinen', doneOn: '2026-10-01' },
@@ -276,12 +276,16 @@ describe('subtasks (AC-4)', () => {
     })
     // An emptied list is a save too.
     const emptied = subtasks(s, [], 4)
-    expect(emptied.ok && emptied.value.section?.content).toEqual({ items: [] })
+    expect(emptied.ok && emptied.value.sections?.[0]?.content).toEqual({
+      items: [],
+    })
   })
 
   it('saves the first list with no version, and an empty first list as nothing', () => {
     const first = subtasks(state(), [{ id: a, text: 'Les', done: false }])
-    expect(first.ok && first.value.section?.expectedVersion).toBeUndefined()
+    expect(
+      first.ok && first.value.sections?.[0]?.expectedVersion,
+    ).toBeUndefined()
     expect(subtasks(state(), [])).toEqual({ ok: true, value: { events: [] } })
   })
 

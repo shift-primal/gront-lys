@@ -328,7 +328,7 @@ describe('"Flere detaljer" on a new follow up (AC-2)', () => {
       { memberId: affectedId, role: 'affected' },
       { memberId: controllerId, role: 'affected' },
     ])
-    expect(created.value.section).toEqual({
+    expect(created.value.sections?.[0]).toEqual({
       key: 'description',
       content: { text: 'Tre økter med speil.', foundOn: '2026-10-03' },
       expectedVersion: undefined,
@@ -343,7 +343,7 @@ describe('"Flere detaljer" on a new follow up (AC-2)', () => {
 
   it('writes no description and nobody affected when the details are left out', () => {
     const created = followUpCreate(base, ctx)
-    expect(created.ok && created.value.section).toBeUndefined()
+    expect(created.ok && created.value.sections?.[0]).toBeUndefined()
     expect(created.ok && created.value.addPeople).toHaveLength(1)
   })
 

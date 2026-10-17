@@ -218,7 +218,7 @@ describe('changeStep, closing a deviation (spec 0018, AC-11)', () => {
       ok: true,
       value: { patch: { values: { step: 'handling' } } },
     })
-    expect(reopened.ok && reopened.value.section).toBeUndefined()
+    expect(reopened.ok && reopened.value.sections?.[0]).toBeUndefined()
     expect(
       changeStep(
         { ...handling, sections: [conclusion] },
@@ -600,11 +600,13 @@ describe('saveSection (AC-9, AC-10)', () => {
     expect(change).toEqual({
       ok: true,
       value: {
-        section: {
-          key: 'description',
-          content: { text: 'Hva skjedde' },
-          expectedVersion: undefined,
-        },
+        sections: [
+          {
+            key: 'description',
+            content: { text: 'Hva skjedde' },
+            expectedVersion: undefined,
+          },
+        ],
         events: [
           {
             kind: 'section_saved',
@@ -623,7 +625,7 @@ describe('saveSection (AC-9, AC-10)', () => {
       { key: 'description', content: { text: 'Andre' }, expectedVersion: 4 },
       ctx,
     )
-    expect(change.ok && change.value.section?.expectedVersion).toBe(4)
+    expect(change.ok && change.value.sections?.[0]?.expectedVersion).toBe(4)
   })
 
   it.each([
@@ -699,7 +701,7 @@ describe('addEntry corrections (AC-9)', () => {
       ok: true,
       value: { events: [{ kind: 'entry_added', correctsEventId: earlier }] },
     })
-    expect(corrected.ok && corrected.value.section).toBeUndefined()
+    expect(corrected.ok && corrected.value.sections?.[0]).toBeUndefined()
   })
 
   it.each([

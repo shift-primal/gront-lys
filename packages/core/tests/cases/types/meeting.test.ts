@@ -100,9 +100,11 @@ function stateOf(
       version: 1,
     },
     area: undefined,
-    sections: change.section
-      ? [{ key: 'plan', content: change.section.content, version: 1 }]
-      : [],
+    sections: (change.sections ?? []).map((s) => ({
+      key: s.key,
+      content: s.content,
+      version: 1,
+    })),
     people: change.addPeople ?? [],
   }
 }
@@ -228,7 +230,7 @@ describe('creating a meeting (AC-2, AC-3)', () => {
       { memberId: leaderId, role: 'reporter' },
       { memberId: teacherId, role: 'participant' },
     ])
-    expect(change.section).toEqual({
+    expect(change.sections?.[0]).toEqual({
       key: 'plan',
       content: {
         startsAt: '14:30',
@@ -396,7 +398,7 @@ describe('what a meeting lets each viewer do (AC-15)', () => {
     }
   }
 
-  it('lets the participants read the plan and every person on it, and write nothing', () => {
+  it('lets the participants read every section but the leader note, and every person on it, and write nothing', () => {
     const state = stateOf(leader)
     const view = caseView(teacher, {
       state,
@@ -404,18 +406,33 @@ describe('what a meeting lets each viewer do (AC-15)', () => {
       shareEvents: [],
       everPersonIds: [],
     })
-    expect(view.readsSections).toEqual(['plan'])
+    expect(view.readsSections).toEqual([
+      'plan',
+      'agenda',
+      'decisions',
+      'minutes',
+    ])
     expect(view.sections.map((s) => s.key)).toEqual(['plan'])
     expect(view.people).toEqual(state.people)
     const allowed = allowedActions(teacher, state)
     expect(allowed.case).toEqual([])
-    expect(allowed.sections).toEqual({ plan: [] })
+    expect(allowed.sections).toEqual({
+      plan: [],
+      agenda: [],
+      decisions: [],
+      minutes: [],
+    })
   })
 
-  it('lets the organiser write the plan and move the steps, and only leaders cancel and reopen', () => {
+  it('lets the organiser write every section but the leader note and move the steps, and only leaders cancel and reopen', () => {
     const state = officeMeeting()
     const allowed = allowedActions(office, state)
-    expect(allowed.sections).toEqual({ plan: ['saveSection'] })
+    expect(allowed.sections).toEqual({
+      plan: ['saveSection'],
+      agenda: ['saveSection'],
+      decisions: ['addEntry'],
+      minutes: ['saveSection'],
+    })
     expect(allowed.case).toContain('changeStep')
     expect(allowed.case).toContain('changeDue')
     expect(allowed.case).not.toContain('cancel')
@@ -530,6 +547,7 @@ describe('the "Nytt møte" form (AC-3)', () => {
       place: undefined,
       purpose: undefined,
       classCode: undefined,
+      agenda: [],
     })
   })
 

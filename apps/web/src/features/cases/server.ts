@@ -88,9 +88,10 @@ export const updateCaseFields = createServerFn({ method: 'POST' })
   )
   .handler(schoolHandler('case.update', updateCaseFieldsAction))
 
-// Every document section of a deviation, the description first (spec 0018, AC-4), and a follow
-// up's description and subtasks (spec 0019, AC-3, AC-4). Core checks the content against the
-// section's schema, so the validator only bounds its shape.
+// Every document section of a deviation, the description first (spec 0018, AC-4), a follow up's
+// description and subtasks (spec 0019, AC-3, AC-4), and a meeting's agenda, minutes and leader
+// note (spec 0020, AC-4, AC-5). Core checks the content against the section's schema, so the
+// validator only bounds its shape.
 export const saveDeviationSection = createServerFn({ method: 'POST' })
   .validator(
     schoolInput(
@@ -105,6 +106,10 @@ export const saveDeviationSection = createServerFn({ method: 'POST' })
           'assessment',
           'conclusion',
           'subtasks',
+          // A meeting's (spec 0020, AC-4, AC-5); its plan moves with "Flytt møtet" (task 3).
+          'agenda',
+          'minutes',
+          'leader_note',
         ]),
         content: z.record(z.string(), z.unknown()),
         expectedSectionVersion: z.number().int().nonnegative().optional(),
@@ -117,8 +122,9 @@ export const reportOptions = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))
   .handler(schoolHandler('case.create', reportOptionsAction))
 
-// "Fakta" and "Uttalelser" (spec 0018, AC-7), and a follow up's "Fremdrift" (spec 0019, AC-3):
-// one new entry, shared at once when asked. Core checks the content against the section's schema.
+// "Fakta" and "Uttalelser" (spec 0018, AC-7), a follow up's "Fremdrift" (spec 0019, AC-3) and a
+// meeting's "Vedtak" (spec 0020, AC-4): one new entry, shared at once when asked. Core checks the
+// content against the section's schema.
 export const addDeviationEntry = createServerFn({ method: 'POST' })
   .validator(
     schoolInput(

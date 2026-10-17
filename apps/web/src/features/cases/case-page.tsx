@@ -18,7 +18,12 @@ import {
 } from './follow-up-sections'
 import { typeLabel } from './labels'
 import { LinkedCases } from './linked-cases'
-import { MeetingPlanSection } from './meeting-sections'
+import {
+  AgendaSection,
+  LeaderNoteSection,
+  MeetingPlanSection,
+  MinutesSection,
+} from './meeting-sections'
 import { MoreMenu } from './more-menu'
 import { MoveButton, sectionAnchor } from './move-dialog'
 import { PeopleSection } from './people-section'
@@ -32,7 +37,8 @@ import {
 // it, and exactly the moves and edits `offeredActions` lists. The sections in the order of spec
 // 0018: "Hva det gjelder", "Fakta", "Uttalelser", "Parter", "Vurdering", "Konklusjon", then
 // "Historikk"; a section the viewer cannot read is left out. A follow up shows "Beskrivelse",
-// "Deloppgaver" and "Fremdrift" (spec 0019, AC-3), a meeting "Tid og sted" (spec 0020, AC-4).
+// "Deloppgaver" and "Fremdrift" (spec 0019, AC-3), a meeting "Tid og sted", "Dagsorden", "Vedtak",
+// "Referat" and, for a leader of it, "Leders notat" (spec 0020, AC-4, AC-5).
 // "Koblede saker" closes the side column on every type (spec 0019, AC-11).
 export function CasePage({
   page,
@@ -74,6 +80,15 @@ export function CasePage({
               <MeetingPlanSection doc={page.meetingPlan} />
             </SectionAnchor>
           ) : null}
+          {page.agenda ? (
+            <SectionAnchor sectionKey="agenda">
+              <AgendaSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.agenda}
+              />
+            </SectionAnchor>
+          ) : null}
           {page.followUpDescription ? (
             <SectionAnchor sectionKey="description">
               <FollowUpDescriptionSection
@@ -100,6 +115,24 @@ export function CasePage({
               section={section}
             />
           ))}
+          {page.minutes ? (
+            <SectionAnchor sectionKey="minutes">
+              <MinutesSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.minutes}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.leaderNote ? (
+            <SectionAnchor sectionKey="leader_note">
+              <LeaderNoteSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.leaderNote}
+              />
+            </SectionAnchor>
+          ) : null}
           {page.parties ? (
             <SectionAnchor sectionKey="parties">
               <PartiesSection

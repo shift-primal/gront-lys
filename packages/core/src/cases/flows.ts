@@ -30,7 +30,11 @@ import {
   followUpSubtasksInputSchema,
   followUpSubtasksSchema,
 } from './types/follow-up.ts'
-import { isPedagogicalMeeting } from './types/meeting.ts'
+import {
+  agendaOwnersOnMeeting,
+  isPedagogicalMeeting,
+  meetingAgendaSchema,
+} from './types/meeting.ts'
 import { isFrozen, type Severity } from './values.ts'
 
 // A member a deviation may concern, as the edge read it: absent when it found no such member.
@@ -132,13 +136,13 @@ export function deviationReport(
     ctx,
   )
   if (!section.ok) return section
-  const saved = section.value.section
+  const saved = section.value.sections?.[0]
   if (!saved) throw new Error('saveSection made no section')
   const problem = descriptionProblem(saved.content, input, ctx)
   if (problem) return err(problem)
   return ok({
     ...created.value,
-    section: saved,
+    sections: [saved],
     events: [...created.value.events, ...section.value.events],
   })
 }
@@ -252,7 +256,7 @@ export function followUpCreate(
   return ok({
     ...created.value,
     addPeople: [...(created.value.addPeople ?? []), ...people],
-    ...(section ? { section: section.value.section } : {}),
+    ...(section ? { sections: section.value.sections } : {}),
     ...(link ? { links: [link.value] } : {}),
     events: [
       ...created.value.events,
@@ -264,8 +268,9 @@ export function followUpCreate(
 
 // The writes "Nytt møte" makes (spec 0020, AC-3): the meeting with its date, category and class,
 // the organiser as its reporter and (the type's `defaultOwner: 'creator'`) its owner, each
-// participant as a `participant` person, and the time, duration, place and purpose as the `plan`
-// section, in one change. Every participant must be an active member (`member_not_found`); the
+// participant as a `participant` person, the time, duration, place and purpose as the `plan`
+// section, and the form's agenda as the `agenda` section (`saveMeetingDocument`'s rules), in one
+// change. Every participant must be an active member (`member_not_found`); the
 // organiser is on the meeting already, so naming them is left out, and at least one other person
 // must take part (`participant_required`). A deputy lead organising a pedagogical meeting (any
 // category but `all_staff` and `other`) must give a class (`field_required`) in an area they hold
@@ -296,6 +301,13 @@ export function meetingCreate(
     // organiser's RLS; a missing id is no member.
     readonly participantMemberIds: readonly string[]
     readonly participants: Readonly<Record<string, SuggestedMember>>
+    // "Dagsorden" as the form holds it, filled in from the kind's template (AC-6). The form
+    // makes each item's id, so a replayed create writes the same ones. None or empty saves none.
+    readonly agenda?: readonly {
+      readonly id: string
+      readonly text: string
+      readonly ownerMemberId?: string
+    }[]
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError | 'forbidden'> {
@@ -352,18 +364,68 @@ export function meetingCreate(
     people.push(...(added.value.addPeople ?? []))
     events.push(...added.value.events)
   }
-  const section = saveSection(
+  const plan = saveSection(
     state,
     { key: 'plan', content: withoutUndefined({ ...input.plan }) },
     ctx,
   )
-  if (!section.ok) return section
+  if (!plan.ok) return plan
+  const agendaItems = input.agenda ?? []
+  const agenda =
+    agendaItems.length > 0
+      ? saveMeetingDocument(
+          {
+            ...state,
+            people: [...state.people, ...people],
+          },
+          {
+            key: 'agenda',
+            content: {
+              items: agendaItems.map((item) => withoutUndefined(item)),
+            },
+          },
+          ctx,
+        )
+      : undefined
+  if (agenda && !agenda.ok) return agenda
   return ok({
     ...created.value,
     addPeople: [...(created.value.addPeople ?? []), ...people],
-    section: section.value.section,
-    events: [...created.value.events, ...events, ...section.value.events],
+    sections: [
+      ...(plan.value.sections ?? []),
+      ...(agenda?.value.sections ?? []),
+    ],
+    events: [
+      ...created.value.events,
+      ...events,
+      ...plan.value.events,
+      ...(agenda?.value.events ?? []),
+    ],
   })
+}
+
+// One save of a meeting's document section (spec 0020, AC-4): the section's schema and writers
+// as for any section, plus the agenda's own rule: an item is brought by the meeting's owner or
+// one of its people, else `invalid_content`. The plan moves with "Flytt møtet" (build task 3).
+export function saveMeetingDocument(
+  state: CaseState,
+  input: {
+    readonly key: string
+    readonly content: unknown
+    readonly expectedVersion?: number
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const saved = saveSection(state, input, ctx)
+  if (!saved.ok || input.key !== 'agenda') return saved
+  const agenda = meetingAgendaSchema.safeParse(input.content)
+  if (!agenda.success) return err('invalid_content')
+  return agendaOwnersOnMeeting(agenda.data, {
+    ownerMemberId: state.case.ownerMemberId,
+    people: state.people,
+  })
+    ? saved
+    : err('invalid_content')
 }
 
 // The member ids "Parter" names (spec 0018, AC-8), from content that may not have passed its
@@ -413,8 +475,9 @@ export function saveDeviationDocument(
 ): Result<CaseChange, CaseError> {
   const saved = saveSection(state, input, ctx)
   if (!saved.ok) return saved
-  const section = saved.value.section
-  if (!section) throw new Error('saveSection made no section')
+  const section = saved.value.sections?.[0]
+  // Nothing changed, so nothing is written and there is nothing new to check.
+  if (!section) return saved
   if (input.key === 'parties') {
     const problem = partiesProblem(section.content, input.partyMembers ?? {})
     return problem ? err(problem) : saved
@@ -478,6 +541,7 @@ function subtasksChange(
       doneOn: item.done ? (doneBefore.get(item.id) ?? today) : undefined,
     }),
   )
+  // A list left as saved (a repeated tick), or an empty first list, writes nothing.
   const unchanged =
     JSON.stringify(items) === JSON.stringify(before.map(subtaskOf))
   if (unchanged) return ok({ events: [] })
@@ -507,7 +571,7 @@ export function saveFollowUpDocument(
   if (input.key === 'subtasks') return subtasksChange(state, input, ctx)
   const saved = saveSection(state, input, ctx)
   if (!saved.ok || input.key !== 'description') return saved
-  const foundOn = saved.value.section?.content.foundOn
+  const foundOn = saved.value.sections?.[0]?.content.foundOn
   return typeof foundOn === 'string' && foundOn > osloDay(ctx.now)
     ? err('date_in_future')
     : saved

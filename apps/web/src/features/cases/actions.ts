@@ -33,8 +33,14 @@ import {
   followUpControl,
   followUpDescriptionSchema,
   followUpSubtasksSchema,
+  type MeetingAgenda,
+  type MeetingLeaderNote,
+  type MeetingMinutes,
   type MeetingPlan,
   type MoveTarget,
+  meetingAgendaSchema,
+  meetingLeaderNoteSchema,
+  meetingMinutesSchema,
   meetingPlanSchema,
   moveNeeds,
   moveWithNote,
@@ -44,6 +50,7 @@ import {
   type Severity,
   saveDeviationDocument,
   saveFollowUpDocument,
+  saveMeetingDocument,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import { err } from '@gront-lys/core/result'
@@ -154,6 +161,8 @@ export type EntryData = {
   readonly redacted: boolean
   readonly text?: string
   readonly givenBy?: DeviationPartyRole
+  // A meeting decision's "Trenger tiltak" (spec 0020, AC-4).
+  readonly needsFollowUp?: boolean
   readonly correctsEventId?: string
   // Only for a viewer offered `shareEntry` on the section.
   readonly shared?: boolean
@@ -226,8 +235,16 @@ export type CasePageData = {
   // viewer reads it; its "Fremdrift" is one of `entrySections`.
   readonly followUpDescription?: DocumentData<FollowUpDescription>
   readonly subtasks?: DocumentData<FollowUpSubtasks>
-  // A meeting's "Tid og sted" (spec 0020, AC-4); everyone who sees the meeting reads it.
+  // A meeting's "Tid og sted", "Dagsorden" and "Referat" (spec 0020, AC-4), which everyone who
+  // sees the meeting reads, and "Leders notat" (AC-5), only for a leader of it: for anyone else
+  // the key is absent, as it is from `offered`. Its "Vedtak" is one of `entrySections`.
   readonly meetingPlan?: DocumentData<MeetingPlan>
+  readonly agenda?: DocumentData<MeetingAgenda>
+  readonly minutes?: DocumentData<MeetingMinutes>
+  readonly leaderNote?: DocumentData<MeetingLeaderNote>
+  // Who an agenda item may name as bringing it: the meeting's owner and people; only when the
+  // viewer may save the agenda.
+  readonly agendaOwnerOptions?: readonly MemberOption[]
   // The people on the case the viewer may see: everyone for leaders and the owner, else only
   // their own place (spec 0004).
   readonly people: readonly CasePerson[]
@@ -351,6 +368,10 @@ function entryOf(event: ViewEvent, shared: boolean | undefined): EntryData {
     redacted: event.redaction !== undefined,
     text: text(values.text),
     givenBy: deviationPartyRoles.find((key) => key === values.givenBy),
+    needsFollowUp:
+      typeof values.needsFollowUp === 'boolean'
+        ? values.needsFollowUp
+        : undefined,
     correctsEventId: event.correctsEventId,
     shared,
   }
@@ -498,10 +519,22 @@ export async function caseByReferenceAction({
   const subtasks = isFollowUp
     ? documentOf('subtasks', followUpSubtasksSchema)
     : undefined
-  const meetingPlan =
-    current.type === 'meeting'
-      ? documentOf('plan', meetingPlanSchema)
-      : undefined
+  const isMeeting = current.type === 'meeting'
+  const meetingPlan = isMeeting
+    ? documentOf('plan', meetingPlanSchema)
+    : undefined
+  const agenda = isMeeting
+    ? documentOf('agenda', meetingAgendaSchema)
+    : undefined
+  const minutes = isMeeting
+    ? documentOf('minutes', meetingMinutesSchema)
+    : undefined
+  const leaderNote = isMeeting
+    ? documentOf('leader_note', meetingLeaderNoteSchema)
+    : undefined
+  const agendaOwnerIds = [
+    ...new Set([current.ownerMemberId, ...view.people.map((p) => p.memberId)]),
+  ]
   const partyIds = partyMemberIds(parties?.content)
 
   // The suggested member's status is read only for a viewer who may add them (AC-5, AC-15).
@@ -520,6 +553,9 @@ export async function caseByReferenceAction({
     ...(suggestionId ? [suggestionId] : []),
     ...view.people.map((p) => p.memberId),
     ...partyIds,
+    ...(agenda?.content?.items ?? []).flatMap((item) =>
+      item.ownerMemberId ? [item.ownerMemberId] : [],
+    ),
     ...entrySections.flatMap((s) =>
       s.entries.flatMap((e) =>
         e.actor.kind === 'member' ? [e.actor.memberId] : [],
@@ -540,6 +576,11 @@ export async function caseByReferenceAction({
   const teacherOptions =
     editsDescription || addsPeople ? await activeTeachingMembers(tx) : undefined
   const memberOptions = parties?.canSave ? await activeMembers(tx) : undefined
+  const agendaOwnerOptions = agenda?.canSave
+    ? agendaOwnerIds.flatMap((id) =>
+        names[id] ? [{ id, name: names[id] }] : [],
+      )
+    : undefined
   const now = new Date()
   const classLabel = current.classCode
     ? (await licenceClasses(tx)).find((c) => c.code === current.classCode)
@@ -566,6 +607,10 @@ export async function caseByReferenceAction({
     followUpDescription,
     subtasks,
     meetingPlan,
+    agenda,
+    minutes,
+    leaderNote,
+    agendaOwnerOptions,
     people: view.people,
     suggestedAffected,
     memberOptions,
@@ -808,7 +853,9 @@ export type SectionData = {
 // today in Europe/Oslo, a newly suggested teacher). The suggested member is read only after
 // `can` passed. A follow up's "Beskrivelse" and "Deloppgaver" save here too (spec 0019, AC-3,
 // AC-4), through `saveFollowUpDocument`: a tick's `doneOn` is today by this server's clock, and a
-// repeated tick writes nothing.
+// repeated tick writes nothing. A meeting's "Dagsorden", "Referat" and "Leders notat" save here
+// too (spec 0020, AC-4, AC-5), through `saveMeetingDocument`. Any save whose content equals the
+// saved version writes nothing.
 export async function saveDeviationSectionAction({
   tx,
   actor,
@@ -824,6 +871,17 @@ export async function saveDeviationSectionAction({
     act: async (state) => {
       if (state.case.type === 'follow_up') {
         return saveFollowUpDocument(
+          state,
+          {
+            key: data.key,
+            content: data.content,
+            expectedVersion: data.expectedSectionVersion,
+          },
+          ctx,
+        )
+      }
+      if (state.case.type === 'meeting') {
+        return saveMeetingDocument(
           state,
           {
             key: data.key,
@@ -864,7 +922,8 @@ export async function saveDeviationSectionAction({
   }
   return {
     ok: true as const,
-    value: { sectionVersion: result.value.section?.version },
+    // None for a save that changed nothing (spec 0020, AC-4): no new version was written.
+    value: { sectionVersion: result.value.sections?.[0]?.version },
   }
 }
 

@@ -414,9 +414,9 @@ export async function eventsSince(
   return newest.reverse()
 }
 
-type Applied = { case?: CaseRow; section?: CaseSection }
+type Applied = { case?: CaseRow; sections?: readonly CaseSection[] }
 
-// Only for changes that passed every check. New people come before the section: a section's RLS
+// Only for changes that passed every check. New people come before the sections: a section's RLS
 // policy needs its case visible, and for a teacher who reports, the reporter row is what makes
 // it visible (spec 0007). No change adds people to an existing case together with a section, so
 // a lost race for a first save still writes nothing. A constraint error here is a bug, so it throws.
@@ -427,7 +427,7 @@ async function applyCaseChange(
   number?: number,
 ): Promise<Result<Applied, 'stale' | 'id_taken'>> {
   if (isEmptyChange(change)) return ok({})
-  let section: CaseSection | undefined
+  const sections: CaseSection[] = []
   let patched: CaseRow | undefined
   if (change.insert) {
     if (number === undefined) throw new Error('a new case needs its number')
@@ -444,8 +444,7 @@ async function applyCaseChange(
       })),
     )
   }
-  if (change.section) {
-    const { key, content, expectedVersion } = change.section
+  for (const { key, content, expectedVersion } of change.sections ?? []) {
     const [row] =
       expectedVersion === undefined
         ? await tx
@@ -476,7 +475,7 @@ async function applyCaseChange(
             )
             .returning()
     if (!row) return err('stale')
-    section = toSection(row)
+    sections.push(toSection(row))
   }
   if (change.patch) {
     const [row] = await tx
@@ -541,7 +540,7 @@ async function applyCaseChange(
     const other = link.fromCaseId === caseId ? link.toCaseId : link.fromCaseId
     await notifyCase(tx, other)
   }
-  return ok({ case: patched, section })
+  return ok({ case: patched, sections })
 }
 
 type Created = { caseId: string; number: number; replayed: boolean }
@@ -686,10 +685,11 @@ function isStale(state: CaseState, change: CaseChange): boolean {
   if (change.patch && change.patch.expectedVersion !== state.case.version) {
     return true
   }
-  const section = change.section
-  if (!section) return false
-  const current = state.sections.find((s) => s.key === section.key)
-  return current?.version !== section.expectedVersion
+  return (change.sections ?? []).some(
+    (section) =>
+      state.sections.find((s) => s.key === section.key)?.version !==
+      section.expectedVersion,
+  )
 }
 
 function isReadOnly(actor: AccessActor): boolean {
@@ -746,7 +746,7 @@ export async function updateCase<E>(
   },
 ): Promise<
   Result<
-    { case: CaseRow; section?: CaseSection; replayed: boolean },
+    { case: CaseRow; sections?: readonly CaseSection[]; replayed: boolean },
     | E
     | 'not_found'
     | 'id_conflict'
@@ -813,7 +813,7 @@ export async function updateCase<E>(
   }
   return ok({
     case: applied.value.case ?? state.value.case,
-    section: applied.value.section,
+    sections: applied.value.sections,
     replayed: false,
   })
 }

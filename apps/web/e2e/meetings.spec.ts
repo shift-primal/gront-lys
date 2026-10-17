@@ -152,3 +152,130 @@ test('a leader plans a meeting with a teacher, who finds it on the Møter page',
   ).toHaveCount(0)
   await asTeacher.context.close()
 })
+
+// Spec 0020, AC-3 to AC-6: "Nytt møte" fills in the agenda from the kind, the organiser edits it
+// before saving, and on the case page records a decision, writes the minutes and (as a leader)
+// the private note, at 390px. The participant reads the agenda, the decision and the minutes,
+// may change none of them, and never sees the leader note.
+test('a leader runs a meeting from its agenda to its minutes, and the leader note stays private', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const teacher = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Tor',
+    familyName: 'Lærer',
+  })
+  const base = `/s/${school.slug}`
+
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
+    viewport: phone,
+  })
+  const page = asLeader.page
+  await open(page, `${base}/moter/ny`)
+  await expect(
+    page.getByText('Velg hva slags møte først, så fylles dagsordenen inn.'),
+  ).toBeVisible()
+  // The kind fills in its agenda; another kind replaces it until the organiser edits it.
+  await page
+    .getByLabel('Hva slags møte?')
+    .selectOption({ label: 'Personalmøte' })
+  await expect(page.getByLabel('Punkt 3')).toHaveValue('Eventuelt')
+  await page.getByLabel('Hva slags møte?').selectOption({ label: 'Veiledning' })
+  await expect(page.getByLabel('Punkt 1')).toHaveValue(
+    'Hvordan har det gått siden sist',
+  )
+  await expect(page.getByLabel('Punkt 4')).toHaveValue('Neste steg')
+  await page.getByRole('button', { name: 'Fjern punkt 2' }).click()
+  await page.getByLabel('Punkt 3').fill('Neste steg og ny time')
+  // Edited, so a new kind leaves the agenda alone.
+  await page.getByLabel('Hva slags møte?').selectOption({ label: 'Avklaring' })
+  await page.getByLabel('Hva slags møte?').selectOption({ label: 'Veiledning' })
+  await expect(page.getByLabel('Punkt 3')).toHaveValue('Neste steg og ny time')
+  expect(await axeViolations(page), 'axe on the agenda').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await page.getByLabel('Tor Lærer').check()
+  await page.getByLabel('Dato').fill('2020-05-04')
+  await page.getByLabel('Klokkeslett').fill('10:00')
+  await page.getByRole('button', { name: 'Lagre møtet' }).click()
+  await page.waitForURL(meetingUrl(1))
+
+  // "Dagsorden" as saved, then an owner for one item and a move.
+  const agenda = page.getByRole('region', { name: 'Dagsorden' })
+  const items = agenda.getByRole('listitem')
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(0)).toContainText('Hvordan har det gått siden sist')
+  await expect(items.nth(2)).toContainText('Neste steg og ny time')
+  await agenda.getByRole('button', { name: 'Rediger' }).click()
+  await agenda
+    .getByLabel('Hvem tar det opp?')
+    .first()
+    .selectOption({ label: 'Tor Lærer' })
+  await agenda.getByRole('button', { name: 'Flytt punkt 3 opp' }).click()
+  await agenda.getByRole('button', { name: 'Lagre' }).click()
+  await expect(items.nth(0)).toContainText('Tas opp av Tor Lærer')
+  await expect(items.nth(1)).toContainText('Neste steg og ny time')
+
+  // "Vedtak": one that needs a follow up.
+  const decisions = page.getByRole('region', { name: 'Vedtak' })
+  await decisions.getByLabel(/^Hva ble vedtatt/).fill('Tor kjører en time til.')
+  await decisions.getByLabel('Trenger tiltak').check()
+  await decisions.getByRole('button', { name: 'Legg til' }).click()
+  await expect(decisions).toContainText('Tor kjører en time til.')
+  await expect(
+    decisions.getByRole('listitem').getByText('Trenger tiltak'),
+  ).toBeVisible()
+
+  // "Referat" and "Leders notat".
+  const minutes = page.getByRole('region', { name: 'Referat' })
+  await expect(minutes).toContainText('Referatet er ikke skrevet ennå.')
+  await minutes.getByRole('button', { name: 'Rediger' }).click()
+  await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom timene.')
+  await minutes.getByRole('button', { name: 'Lagre' }).click()
+  await expect(minutes).toContainText('Vi gikk gjennom timene.')
+  const note = page.getByRole('region', { name: 'Leders notat' })
+  await note.getByRole('button', { name: 'Rediger' }).click()
+  await note.getByLabel(/^Notat/).fill('Følg med på speilrutinen.')
+  await note.getByRole('button', { name: 'Lagre' }).click()
+  await expect(note).toContainText('Følg med på speilrutinen.')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Lagret referatet').first()).toBeVisible()
+  await expect(main.getByText('Endret leders notat').first()).toBeVisible()
+  expect(await axeViolations(page), 'axe on the sections').toEqual([])
+  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await asLeader.context.close()
+
+  // The participant reads everything but the note, and changes nothing.
+  const asTeacher = await signedInContext(browser, baseURL ?? '', teacher, {
+    viewport: phone,
+  })
+  const tp = asTeacher.page
+  await open(tp, `${base}/sak/MØT-1`)
+  const theirAgenda = tp.getByRole('region', { name: 'Dagsorden' })
+  await expect(theirAgenda).toContainText('Tas opp av Tor Lærer')
+  await expect(theirAgenda.getByRole('button')).toHaveCount(0)
+  const theirDecisions = tp.getByRole('region', { name: 'Vedtak' })
+  await expect(theirDecisions).toContainText('Tor kjører en time til.')
+  await expect(theirDecisions.getByRole('button')).toHaveCount(0)
+  await expect(tp.getByRole('region', { name: 'Referat' })).toContainText(
+    'Vi gikk gjennom timene.',
+  )
+  await expect(tp.getByRole('region', { name: 'Leders notat' })).toHaveCount(0)
+  await expect(tp.getByText('Følg med på speilrutinen.')).toHaveCount(0)
+  await expect(tp.getByText('Endret leders notat')).toHaveCount(0)
+  expect(await axeViolations(tp), 'axe for the participant').toEqual([])
+  await asTeacher.context.close()
+})
