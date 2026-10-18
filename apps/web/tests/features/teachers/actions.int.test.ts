@@ -314,6 +314,28 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
     ).toEqual({ ok: true, value: undefined })
   })
 
+  // Spec 0023, AC-13: the health column's delivery and its state from the board's own rule.
+  it('lists the health delivery with Mangler or Skal leveres', async () => {
+    await dbs.owner.query(
+      `insert into teacher_approval_period (school_id, member_id, period_ends_on)
+       values ($1, $2, '2025-12-31'), ($1, $3, '2026-12-31')`,
+      [school.id, otherTeacher, leader],
+    )
+    const listed = await list(leaderUser)
+    if (!listed.ok) throw new Error(listed.error)
+    const row = (id: string) => listed.value.rows.find((r) => r.id === id)
+    expect(row(teacher)).toMatchObject({
+      healthDeliveredOn: '2026-08-31',
+      healthState: 'done',
+    })
+    expect(row(otherTeacher)).toMatchObject({
+      healthDeliveredOn: undefined,
+      healthState: 'missing',
+    })
+    expect(row(leader)?.healthState).toBe('due')
+    expect(row(office)).toBeUndefined()
+  })
+
   it('answers read_only to a write in a closed school, and still opens the card', async () => {
     expect((await open(leaderUser, closedTeacher, closed.slug)).ok).toBe(true)
     expect(

@@ -24,7 +24,7 @@ spec [0023](../specs/0023-approval-period-etterutdanning/index.md) · build afte
 - [ ] Build it: `/develop approval period and etterutdanning`
   - [x] Data and core: the migration, the period and part rules, reads and writes with RLS (AC-2, AC-4, AC-6, AC-16, AC-17)
   - [x] Card: "Godkjenning og etterutdanning", the reworded "Helseattest", server functions (AC-1, AC-3, AC-5, AC-14, AC-15)
-  - [ ] Board and list: the new gaps and rules, the scope note, the health column (AC-7 to AC-13)
+  - [x] Board and list: the new gaps and rules, the scope note, the health column (AC-7 to AC-13)
   - [ ] Prove it: Playwright and axe on the card and the board, demo seed (AC-1 to AC-18)
 - [ ] Verify it: `/check verify approval period and etterutdanning`
 - [ ] Test it: `/test approval period and etterutdanning`
