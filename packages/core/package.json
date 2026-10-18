@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./access": "./src/access/index.ts",
+    "./audit": "./src/audit/index.ts",
     "./auth": "./src/auth/index.ts",
     "./cases": "./src/cases/index.ts",
     "./email": "./src/email/index.ts",

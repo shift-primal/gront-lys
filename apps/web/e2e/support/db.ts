@@ -357,6 +357,13 @@ export function e2eData() {
                and m.school_id = e.school_id and m.id = e.actor_member_id)`,
           [schools, users],
         )
+        // The school log's reads, before member (spec 0016).
+        await client.query(
+          `delete from audit_event e where e.school_id = any ($1)
+             or exists (select 1 from member m where m.user_id = any ($2)
+               and m.school_id = e.school_id and m.id in (e.actor_member_id, e.subject_member_id))`,
+          [schools, users],
+        )
         // Class authorisation checks are append only too (spec 0015).
         await client.query(
           'delete from class_authorisation_check where school_id = any ($1)',

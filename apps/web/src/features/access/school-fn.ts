@@ -4,10 +4,12 @@ import {
   type MemberActor,
   type SchoolActionKey,
 } from '@gront-lys/core/access'
+import { type AuditEventKind, isRecordedRead } from '@gront-lys/core/audit'
 import { slugSchema } from '@gront-lys/core/tenancy'
 import {
   accessActor,
   type Db,
+  recordAuditEvent,
   type SchoolScope,
   type Tx,
   withSchool,
@@ -73,6 +75,14 @@ const refusals: readonly string[] = [
   'read_only',
 ]
 
+function failed(result: unknown): boolean {
+  return (
+    typeof result === 'object' &&
+    result !== null &&
+    (result as { ok?: unknown }).ok === false
+  )
+}
+
 function refusalOf(result: unknown): string | undefined {
   if (typeof result !== 'object' || result === null) return undefined
   const r = result as { ok?: unknown; error?: unknown }
@@ -97,6 +107,9 @@ export async function runSchoolAction<D extends SchoolData, T>(
     readonly hideForbidden?: boolean
     // A sensitive action: the session must be confirmed in the last 10 minutes (spec 0014, AC-8).
     readonly stepUp?: boolean
+    // A read the school log records, once per session (spec 0016, AC-5, AC-6). A teacher card
+    // read's subject is `targetId`.
+    readonly audit?: AuditEventKind
     readonly handler: (ctx: SchoolHandlerContext<D>) => Promise<T>
   },
 ): Promise<T | SchoolRefusal> {
@@ -161,6 +174,25 @@ export async function runSchoolAction<D extends SchoolData, T>(
       })
       const refusal = refusalOf(result)
       if (refusal) denied(refusal, scope)
+      // After `can`, the gates and the body, in the same transaction, so a refused or failed read
+      // records nothing. A closed school's transaction is read only, and records nothing (AC-5).
+      if (input.audit && !failed(result) && scope.access !== 'read_only') {
+        const subject =
+          input.audit === 'teacher_card_viewed' ? input.targetId : undefined
+        const needsSubject = input.audit === 'teacher_card_viewed'
+        if (
+          (!needsSubject || subject) &&
+          isRecordedRead(scope.memberId, subject)
+        ) {
+          await recordAuditEvent(tx, {
+            schoolId: scope.schoolId,
+            actorMemberId: scope.memberId,
+            kind: input.audit,
+            subjectMemberId: subject,
+            sessionId,
+          })
+        }
+      }
       return result
     },
   )
@@ -186,6 +218,11 @@ export function schoolHandler<D extends SchoolData, T>(
     readonly hideForbidden?: boolean
     // True, or a test of the input for an action that is sensitive only sometimes.
     readonly stepUp?: boolean | ((data: D) => boolean)
+    // The read the school log records (spec 0016), and when, if only for some inputs.
+    readonly audit?: {
+      readonly kind: AuditEventKind
+      readonly when?: (data: D) => boolean
+    }
   } = {},
 ) {
   return async ({ data }: { data: D }): Promise<T | SchoolRefusal> => {
@@ -201,6 +238,10 @@ export function schoolHandler<D extends SchoolData, T>(
         typeof options.stepUp === 'function'
           ? options.stepUp(data)
           : options.stepUp,
+      audit:
+        options.audit && (options.audit.when?.(data) ?? true)
+          ? options.audit.kind
+          : undefined,
       handler,
     })
   }

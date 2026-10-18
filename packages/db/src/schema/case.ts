@@ -217,6 +217,8 @@ export const caseEvent = schoolTable(
         t.createdAt,
         t.id,
       ),
+      // The school log's newest first scan (spec 0016).
+      index('case_event_school_idx').on(t.schoolId, t.createdAt),
       check('case_event_kind_valid', oneOf('kind', caseEventKinds)),
       check('case_event_actor_kind_valid', oneOf('actor_kind', actorKinds)),
       check(

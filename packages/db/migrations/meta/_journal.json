@@ -239,6 +239,13 @@
       "when": 1792330175902,
       "tag": "0033_approval_period",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1792357729446,
+      "tag": "0034_audit_log",
+      "breakpoints": true
     }
   ]
 }

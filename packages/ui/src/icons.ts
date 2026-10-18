@@ -18,6 +18,7 @@ export {
   FileText,
   Flag,
   GraduationCap,
+  History,
   House,
   IdCard,
   Inbox,

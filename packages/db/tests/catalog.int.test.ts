@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   catalogProblems,
   definerFunctionProblems,
+  pruneOwnerProblems,
   readCatalog,
   readDefinerFunctions,
 } from '../src/catalog.ts'
@@ -304,6 +305,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     const all = ['DELETE', 'INSERT', 'SELECT', 'UPDATE']
     expect(reachable).toEqual({
       account_event: ['INSERT', 'SELECT'],
+      // Append only: members record their own reads, the leader reads them (spec 0016).
+      audit_event: ['INSERT', 'SELECT'],
       auth_credential: all,
       case_counter: ['INSERT', 'SELECT', 'UPDATE'],
       case_event: ['INSERT', 'SELECT', 'UPDATE'],
@@ -330,6 +333,8 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       member_event: ['INSERT', 'SELECT'],
       // Accepting a link deletes it (spec 0008); the faglig leder writes invites (spec 0010).
       member_invite: all,
+      // Five columns for the school log, never `actor_user_id` (spec 0016, AC-7).
+      platform_event: ['SELECT'],
       rate_limit: all,
       school: ['SELECT', 'UPDATE'],
       // Append only, leader policies (spec 0011).
@@ -396,5 +401,34 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
 
     expect(kindsIn(rows[0]?.fn)).toEqual(expected)
     expect(kindsIn(rows[0]?.check)).toEqual(expected)
+  })
+
+  // Spec 0016, AC-7 and AC-8.
+  it('finds prune_audit_log owned by the owner of the four logs', async () => {
+    expect(await pruneOwnerProblems(dbs.owner)).toEqual([])
+  })
+
+  it('catches a grant of the platform log column that names the admin', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query(
+        'grant select (actor_user_id) on platform_event to gront_lys_app',
+      )
+      return problemsOf(client, 'platform_event')
+    })
+
+    expect(problems).toEqual([
+      'platform_event: gront_lys_app may read more of a platform log than the school log shows',
+    ])
+  })
+
+  it('catches a missing audit_event append only trigger', async () => {
+    const problems = await inRolledBackTransaction(async (client) => {
+      await client.query('drop trigger audit_event_append_only on audit_event')
+      return problemsOf(client, 'audit_event')
+    })
+
+    expect(problems).toEqual([
+      'audit_event: no audit_event_append_only trigger',
+    ])
   })
 })
