@@ -14,7 +14,7 @@ Node 24, bundled with esbuild (`build.mjs`) to `dist/`, run in dev with `tsx --w
 |---|---|
 | `src/instrument.ts` | Parses env (server, email and `RETENTION_MODE`) and inits Sentry; must stay the first import in `index.ts` |
 | `src/index.ts` | Boot, connection and RLS role checks, the Graphile runner (`taskList` and `crontab`), graceful shutdown on SIGTERM/SIGINT |
-| `src/tasks/` | One file per task: `send-email.ts`, `auth-cleanup.ts`, `retention.ts` (pseudonymises leavers and purges closed schools whose five years are over, on the owner pool; `RETENTION_MODE` `apply`, `report` (counts only, production's setting until Kasper switches it) or `off`) |
+| `src/tasks/` | One file per task: `send-email.ts`, `auth-cleanup.ts`, `retention.ts` (pseudonymises leavers and purges closed schools whose five years are over, on the owner pool; `RETENTION_MODE` `apply`, `report` (counts only, a dry run) or `off`) |
 | `src/email/` | `transport.ts` (the `EmailTransport` port, the outbox (`.json` plus `.html`) for dev and test, `disabledTransport`, and the `RetryableSendError` and `RejectedSendError` classes), `mailjet.ts` (`mailjetTransport`, [spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
 | `build.mjs` | esbuild bundle |
 

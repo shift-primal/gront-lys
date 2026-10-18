@@ -26,7 +26,7 @@ Visual language, layout, and base components for a calm, trustworthy tool: plain
 Move every secret out of the password manager and into Bitwarden Secrets Manager, read locally by Varlock through a machine account token in the login keyring, and pushed from there to GitHub Actions and Coolify. No master password prompt blocks hooks or scripts. Done · spec [0001](../specs/0001-stack-architecture/index.md) · runbook [secrets manager](../runbooks/secrets-manager.md) · code in `.env.schema`, `scripts/`
 
 ### 54. Redaction and retention, wired · done
-"Fjern innhold" on the case page for the faglig leder, and a nightly job that pseudonymises leavers and purges closed schools after five years (production reports only until switched on). Done · spec [0024](../specs/0024-redaction-retention/index.md) · code in `packages/db/src/retention.ts`, `apps/worker/src/tasks/retention.ts`, `apps/web/src/features/cases/`
+"Fjern innhold" on the case page for the faglig leder, and a nightly job that pseudonymises leavers and purges closed schools after five years. Done · spec [0024](../specs/0024-redaction-retention/index.md) · code in `packages/db/src/retention.ts`, `apps/worker/src/tasks/retention.ts`, `apps/web/src/features/cases/`
 
 ### 50. Local development and Railway environments · in-progress
 Development runs only on your machine against Postgres in Docker with no secrets; staging and production run on Railway from one image, each with its own Neon branch and its own read only Bitwarden token. CI needs no secrets. Coolify, the Hetzner server, the self hosted runner and the helper scripts go away.
