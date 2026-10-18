@@ -18,7 +18,6 @@ export const employmentStatuses = ['active', 'substitute', 'left'] as const
 export const competenceKinds = [
   'teacher_training',
   'class_extension',
-  'continuing_education',
   'faglig_leder_training',
   'safety_course_instructor',
   'first_aid_instructor',
@@ -131,8 +130,9 @@ export const teacherEmploymentParts = z.object(employmentShape)
 export const teacherEmploymentFields =
   teacherEmploymentParts.superRefine(employmentIsWhole)
 
-// "Helseattest" (AC-7): the form always holds a date; removing sends none.
-export const teacherHealthFields = z.object({ validUntil: day })
+// "Helseattest" (spec 0023, AC-3): the date it was delivered to Statens vegvesen. The form always
+// holds a date; removing sends none.
+export const teacherHealthFields = z.object({ deliveredOn: day })
 
 // "Undervisning" (AC-10).
 export const teacherTeachingFields = z.object({
@@ -185,7 +185,7 @@ export const teacherEmploymentForm = z
 export const teacherHealthForm = z.object({
   memberId,
   version: version.optional(),
-  validUntil: day.optional(),
+  deliveredOn: day.optional(),
 })
 export const teacherTeachingForm = teacherTeachingFields.extend({
   memberId,
@@ -250,17 +250,6 @@ export type CardActor = {
   readonly role: MemberRole
 }
 
-// AC-7: "Utløpt" before today, "Utløper snart" on or before today plus 6 calendar months.
-export function healthWarning(
-  validUntil: string | undefined,
-  today: string,
-): 'expired' | 'expiring' | undefined {
-  if (validUntil === undefined) return undefined
-  if (validUntil < today) return 'expired'
-  if (validUntil <= addMonths(today, 6)) return 'expiring'
-  return undefined
-}
-
 // AC-10: started on or before today and not yet ended.
 export function isCurrentCompetence(
   row: Pick<CompetencePeriod, 'validFrom' | 'validTo'>,
@@ -319,6 +308,8 @@ export type CardSection =
   | 'competences'
   // "Klassegodkjenninger" (spec 0015, AC-1): the leader only.
   | 'authorisations'
+  // "Godkjenning og etterutdanning" (spec 0023, AC-1): the leader only.
+  | 'approval'
 
 export type CardEditable = Readonly<Record<CardSection, boolean>>
 
@@ -329,6 +320,7 @@ const nothingEditable: CardEditable = {
   teaching: false,
   competences: false,
   authorisations: false,
+  approval: false,
 }
 
 // Who may press "Endre" on which section (AC-4 to AC-11). A closed school or a deactivated
@@ -349,6 +341,7 @@ export function editableSections(
       teaching: true,
       competences: true,
       authorisations: true,
+      approval: true,
     }
   }
   const self =
@@ -426,14 +419,6 @@ export function employmentChange(
     },
     leaving,
   })
-}
-
-// AC-7 and AC-17: a health date within the card's bounds.
-export function canSetHealthDate(
-  validUntil: string,
-  today: string,
-): Result<void, 'invalid_date'> {
-  return withinDateBounds(validUntil, today) ? ok() : err('invalid_date')
 }
 
 // AC-11 and AC-17: a competence starts on or before today, and every date is within bounds.

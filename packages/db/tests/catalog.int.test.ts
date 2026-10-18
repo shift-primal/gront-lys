@@ -336,7 +336,9 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       school_event: ['INSERT', 'SELECT'],
       session: all,
       // The leader writes and deletes; the person reads, and updates their own mobile (spec 0013).
+      teacher_approval_period: all,
       teacher_competence: all,
+      teacher_continuing_education: all,
       teacher_health: all,
       teacher_profile: all,
       // Better Auth's two factor row (spec 0014).
@@ -346,7 +348,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     })
   })
 
-  it('gives the app role DELETE or TRUNCATE on no school table but case_link, case_person, member_invite, a waiting class authorisation and the teacher card (members are never hard deleted)', async () => {
+  it('gives the app role DELETE or TRUNCATE on no school table but case_link, case_person, member_invite, a waiting class authorisation and the teacher card, approval period and etterutdanning included (members are never hard deleted)', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       canDelete: boolean
@@ -369,7 +371,9 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       'case_person',
       'class_authorisation',
       'member_invite',
+      'teacher_approval_period',
       'teacher_competence',
+      'teacher_continuing_education',
       'teacher_health',
       'teacher_profile',
     ])

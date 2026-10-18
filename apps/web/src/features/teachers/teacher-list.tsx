@@ -25,7 +25,7 @@ import { useState } from 'react'
 import { roleWord } from '#/features/people/words'
 import type { TeacherListRow } from './actions'
 import { TeachersTabs } from './teachers-tabs'
-import { day, healthWord, statusWord } from './words'
+import { day, healthStateWord, statusWord } from './words'
 
 const filterWords: Readonly<Record<TeacherListStatus, () => string>> = {
   current: m.teachers_filter_current,
@@ -226,7 +226,7 @@ function TeacherRow({
   readonly row: TeacherListRow
 }) {
   const status = statusWord(row.status)
-  const health = healthWord(row.healthWarning)
+  const health = healthStateWord(row.healthState)
   const markers = teachingMarkers(row)
   return (
     <TableRow>
@@ -248,12 +248,12 @@ function TeacherRow({
         <Badge tone={status.tone}>{status.text}</Badge>
       </TableCell>
       <TableCell label={m.teachers_col_health()}>
-        {row.healthValidUntil ? (
-          <span className="flex flex-col items-start gap-1">
-            {day(row.healthValidUntil)}
-            {health ? <Badge tone={health.tone}>{health.text}</Badge> : null}
-          </span>
-        ) : null}
+        <span className="flex flex-col items-start gap-1">
+          {row.healthDeliveredOn
+            ? m.teachers_health_delivered({ date: day(row.healthDeliveredOn) })
+            : null}
+          {health ? <Badge tone={health.tone}>{health.text}</Badge> : null}
+        </span>
       </TableCell>
       <TableCell label={m.teachers_col_teaching()}>
         <span className="flex flex-wrap gap-1">

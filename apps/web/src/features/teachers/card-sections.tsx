@@ -432,7 +432,7 @@ export function HealthSection({ schoolSlug, card }: SectionProps) {
   const [removing, setRemoving] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
   const startOf = (c: TeacherCardView) => ({
-    validUntil: c.health?.validUntil ?? '',
+    deliveredOn: c.health?.deliveredOn ?? '',
   })
   const form = useForm({
     defaultValues: startOf(card),
@@ -443,7 +443,7 @@ export function HealthSection({ schoolSlug, card }: SectionProps) {
           slug: schoolSlug,
           memberId: card.memberId,
           version: card.health?.version,
-          validUntil: value.validUntil,
+          deliveredOn: value.deliveredOn,
         },
       }).catch(() => undefined)
       answer.current = sectionResult(sent)
@@ -470,7 +470,7 @@ export function HealthSection({ schoolSlug, card }: SectionProps) {
       return
     }
     setRemoving(false)
-    form.reset({ validUntil: '' })
+    form.reset({ deliveredOn: '' })
     await router.invalidate()
   }
 
@@ -482,7 +482,7 @@ export function HealthSection({ schoolSlug, card }: SectionProps) {
       <DescriptionList
         items={[
           {
-            term: m.teachers_field_valid_until(),
+            term: m.teachers_field_delivered_on(),
             detail: <HealthDate card={card} />,
           },
         ]}
@@ -515,11 +515,11 @@ export function HealthSection({ schoolSlug, card }: SectionProps) {
         renderRead={read}
         renderEdit={() => (
           <div className="flex flex-col gap-4">
-            <form.Field name="validUntil">
+            <form.Field name="deliveredOn">
               {(field) => (
                 <DateField
                   field={field}
-                  label={m.teachers_field_valid_until()}
+                  label={m.teachers_field_delivered_on()}
                   required
                   today={card.today}
                 />

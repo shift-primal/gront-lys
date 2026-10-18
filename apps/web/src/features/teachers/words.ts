@@ -2,7 +2,9 @@ import type {
   AuthorisationShown,
   AuthorisationState,
   CompetenceKind,
+  ContinuingEducationPart,
   EmploymentStatus,
+  RequirementState,
 } from '@gront-lys/core/people'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
@@ -37,17 +39,34 @@ export function statusWord(status: EmploymentStatus): {
   return { text: statusWords[status](), tone: statusTones[status] }
 }
 
-// "Utløpt" or "Utløper snart" beside a health date (AC-7).
-export function healthWord(
-  warning: 'expired' | 'expiring' | undefined,
+// The teacher list's "Mangler" or "Skal leveres" beside a health delivery (spec 0023, AC-13),
+// from the same core state the board reads.
+export function healthStateWord(
+  state: RequirementState | undefined,
 ): { readonly text: string; readonly tone: BadgeTone } | undefined {
-  if (warning === 'expired') {
-    return { text: m.teachers_health_expired(), tone: 'danger' }
+  if (state === 'missing') {
+    return { text: m.teachers_requirement_missing(), tone: 'danger' }
   }
-  if (warning === 'expiring') {
-    return { text: m.teachers_health_expiring(), tone: 'warning' }
+  if (state === 'due') {
+    return { text: m.teachers_requirement_due(), tone: 'warning' }
   }
   return undefined
+}
+
+// An etterutdanning part's name with its days (spec 0023, AC-4).
+const partWords: Readonly<Record<ContinuingEducationPart, () => string>> = {
+  general: m.teachers_part_general,
+  mc: m.teachers_part_mc,
+  am146: m.teachers_part_am146,
+  be: m.teachers_part_be,
+  heavy: m.teachers_part_heavy,
+  s: m.teachers_part_s,
+  t: m.teachers_part_t,
+  leader: m.teachers_part_leader,
+}
+
+export function partWord(part: ContinuingEducationPart): string {
+  return partWords[part]()
 }
 
 // "Fra …", "Fra … til …", or "Ikke registrert" (AC-4).
@@ -65,7 +84,6 @@ export function periodText(
 const kindWords: Readonly<Record<CompetenceKind, () => string>> = {
   teacher_training: m.teachers_kind_teacher_training,
   class_extension: m.teachers_kind_class_extension,
-  continuing_education: m.teachers_kind_continuing_education,
   faglig_leder_training: m.teachers_kind_faglig_leder_training,
   safety_course_instructor: m.teachers_kind_safety_course_instructor,
   first_aid_instructor: m.teachers_kind_first_aid_instructor,
@@ -88,6 +106,7 @@ const refusals: Readonly<Record<string, () => string>> = {
   end_before_start: m.teachers_error_end_before_start,
   invalid_date: m.teachers_error_invalid_date,
   in_future: m.teachers_error_in_future,
+  duplicate: m.teachers_error_duplicate,
   not_eligible: m.teachers_deputy_error_not_eligible,
 }
 
@@ -114,7 +133,7 @@ export function teacherFieldError(
   if (
     issue.code !== 'too_big' &&
     issue.code !== 'too_small' &&
-    /^(employed|valid)/.test(name)
+    /^(employed|valid|delivered|periodEnds|completed)/.test(name)
   ) {
     return m.teachers_error_invalid_date()
   }

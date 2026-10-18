@@ -89,9 +89,19 @@ describe('the demo data (spec 0017)', () => {
       expect(card.competences.length).toBeGreaterThan(0)
     }
     const nord = demoCards.filter((c) => c.school === 'trafikkskole-nord')
-    expect(nord.some((c) => (c.healthMonths ?? 99) < 0)).toBe(true)
+    // Spec 0023: a period that ended last year (red), one ending this year (yellow), and a
+    // person with no period end at all.
+    expect(nord.some((c) => c.periodEndsYears === -1)).toBe(true)
     expect(
-      nord.some((c) => (c.healthMonths ?? 0) > 0 && (c.healthMonths ?? 0) < 6),
+      nord.filter((c) => c.periodEndsYears === 0).length,
+    ).toBeGreaterThanOrEqual(2)
+    expect(nord.some((c) => c.periodEndsYears === undefined)).toBe(true)
+    expect(
+      nord.some(
+        (c) =>
+          c.healthDeliveredDays !== undefined &&
+          (c.continuingEducation ?? []).some((p) => p.part === 'leader'),
+      ),
     ).toBe(true)
     expect(nord.some((c) => c.employmentStatus === 'substitute')).toBe(true)
     expect(nord.some((c) => !c.teachesFirstAid)).toBe(true)

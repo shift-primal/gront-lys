@@ -1,7 +1,10 @@
 import {
   addCompetenceForm,
+  addContinuingEducationForm,
+  approvalPeriodForm,
   authorisableClassSchema,
   removeCompetenceForm,
+  removeContinuingEducationForm,
   saveCompetenceForm,
   teacherContactForm,
   teacherEmploymentForm,
@@ -13,11 +16,14 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
 import {
+  addContinuingEducationAction,
   addTeacherCompetenceAction,
   getMyTeacherCardAction,
   getTeacherCardAction,
   listTeachersAction,
+  removeContinuingEducationAction,
   removeTeacherCompetenceAction,
+  saveApprovalPeriodAction,
   saveTeacherCompetenceAction,
   saveTeacherContactAction,
   saveTeacherEmploymentAction,
@@ -96,6 +102,36 @@ export const saveTeacherHealth = createServerFn({ method: 'POST' })
       ...hide,
       target: (data) => data.memberId,
     }),
+  )
+
+// "Godkjenning og etterutdanning" (spec 0023, AC-14): the leader's writes, on the card's person.
+export const saveApprovalPeriod = createServerFn({ method: 'POST' })
+  .validator(schoolInput(approvalPeriodForm))
+  .handler(
+    schoolHandler('teacher.editCard', (ctx) => saveApprovalPeriodAction(ctx), {
+      ...hide,
+      target: (data) => data.memberId,
+    }),
+  )
+
+export const addContinuingEducation = createServerFn({ method: 'POST' })
+  .validator(schoolInput(addContinuingEducationForm))
+  .handler(
+    schoolHandler(
+      'teacher.editCard',
+      (ctx) => addContinuingEducationAction(ctx),
+      { ...hide, target: (data) => data.memberId },
+    ),
+  )
+
+export const removeContinuingEducation = createServerFn({ method: 'POST' })
+  .validator(schoolInput(removeContinuingEducationForm))
+  .handler(
+    schoolHandler(
+      'teacher.editCard',
+      (ctx) => removeContinuingEducationAction(ctx),
+      { ...hide, target: (data) => data.memberId },
+    ),
   )
 
 export const saveTeacherTeaching = createServerFn({ method: 'POST' })

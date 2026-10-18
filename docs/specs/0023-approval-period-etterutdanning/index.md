@@ -1,7 +1,7 @@
 # 0023. Approval period and etterutdanning: one period end date per person, the health certificate as a delivery date in its window, and each etterutdanning part on the teacher card and the readiness board
 
 **Date**: 2026-10-18
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

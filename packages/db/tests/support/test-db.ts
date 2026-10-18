@@ -19,7 +19,9 @@ const caseTables = [
   'deputy_area_assignment',
   // Class authorisations (spec 0015): the checks go first in purgeMemberEvents.
   'class_authorisation',
-  // The teacher card (spec 0013).
+  // The teacher card (spec 0013), and the approval period and etterutdanning (spec 0023).
+  'teacher_approval_period',
+  'teacher_continuing_education',
   'teacher_competence',
   'teacher_health',
   'teacher_profile',

@@ -1,5 +1,6 @@
 import { can } from '@gront-lys/core/access'
 import { osloDay } from '@gront-lys/core/oslo'
+import type { ContinuingEducationPart } from '@gront-lys/core/people'
 import {
   type CardSection,
   type ClassCover,
@@ -50,6 +51,8 @@ export type ReadinessGapView<K extends string> = {
   readonly name: string | undefined
   readonly classLabel: string | undefined
   readonly date: string | undefined
+  // The etterutdanning part the words name (spec 0023, AC-9).
+  readonly part: ContinuingEducationPart | undefined
 }
 
 export type ClassRowView = {
@@ -126,6 +129,7 @@ export async function getReadinessAction(
     name: name(gap.memberId),
     classLabel: label(gap.classCode),
     date: gap.date,
+    part: gap.part,
   })
   const roles = new Map(read.facts.members.map((m) => [m.id, m.role]))
   const view: ReadinessView = {
