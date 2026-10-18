@@ -91,7 +91,7 @@ test('a faglig leder keeps a teacher card on a phone', async ({
 
   const health = section(page, 'Helseattest')
   await health.getByRole('button', { name: 'Endre' }).click()
-  await health.getByLabel('Gyldig til').fill(yearsAhead(5))
+  await health.getByLabel('Levert til Statens vegvesen').fill('2026-01-15')
   await health.getByRole('button', { name: 'Lagre' }).click()
   await expect(
     health.getByRole('button', { name: 'Fjern datoen' }),

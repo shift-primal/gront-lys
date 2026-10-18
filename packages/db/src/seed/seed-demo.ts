@@ -15,7 +15,7 @@ import {
   shareEntry,
   teaDeviationCreate,
 } from '@gront-lys/core/cases'
-import { addDays, addMonths, osloDay } from '@gront-lys/core/oslo'
+import { addDays, osloDay } from '@gront-lys/core/oslo'
 import type { Result } from '@gront-lys/core/result'
 import { hashPassword, symmetricEncrypt } from 'better-auth/crypto'
 import type pg from 'pg'
@@ -323,12 +323,28 @@ async function fillIn(
         card.teachesFirstAid ?? false,
       ],
     )
-    if (card.healthMonths !== undefined) {
+    if (card.periodEndsYears !== undefined) {
+      await write(
+        'approval periods',
+        `insert into teacher_approval_period (school_id, member_id, period_ends_on)
+         values ($1, $2, $3) on conflict (school_id, member_id) do nothing`,
+        [sid, mid, `${Number(today.slice(0, 4)) + card.periodEndsYears}-12-31`],
+      )
+    }
+    if (card.healthDeliveredDays !== undefined) {
       await write(
         'health certificates',
-        `insert into teacher_health (school_id, member_id, certificate_valid_until)
+        `insert into teacher_health (school_id, member_id, delivered_on)
          values ($1, $2, $3) on conflict (school_id, member_id) do nothing`,
-        [sid, mid, addMonths(today, card.healthMonths)],
+        [sid, mid, day(card.healthDeliveredDays)],
+      )
+    }
+    for (const done of card.continuingEducation ?? []) {
+      await write(
+        'etterutdanning',
+        `insert into teacher_continuing_education (school_id, member_id, part, completed_on)
+         values ($1, $2, $3, $4) on conflict do nothing`,
+        [sid, mid, done.part, day(done.completedDays)],
       )
     }
     for (const c of card.competences) {

@@ -50,6 +50,11 @@ export const memberEventKinds = [
   'authorisation_removed',
   'deputy_area_assigned',
   'deputy_area_ended',
+  // The approval period and etterutdanning (spec 0023, AC-16): ids and kinds only.
+  'approval_period_changed',
+  'approval_period_removed',
+  'continuing_education_added',
+  'continuing_education_removed',
 ] as const
 export const schoolStatuses = ['active', 'suspended', 'closed'] as const
 export const deputyAreas = ['mc', 'am146', 'tractor'] as const

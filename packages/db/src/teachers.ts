@@ -3,10 +3,12 @@ import {
   type CardMember,
   type CompetenceKind,
   type CompetenceValues,
+  type ContinuingEducationPart,
   canHaveTeacherProfile,
+  canRecordDoneOn,
   canSaveCompetence,
   canSaveOwnContact,
-  canSetHealthDate,
+  canSetPeriodEnd,
   competenceChanged,
   type EmploymentError,
   employmentChange,
@@ -46,7 +48,9 @@ import {
 import {
   deputyAreaAssignment,
   member,
+  teacherApprovalPeriod,
   teacherCompetence,
+  teacherContinuingEducation,
   teacherHealth,
   teacherProfile,
   user,
@@ -74,7 +78,10 @@ export type TeacherRow = {
   readonly status: MemberStatus
   readonly email: string | undefined
   readonly profile: TeacherProfile
-  readonly healthValidUntil: string | undefined
+  // Spec 0023: the health certificate's delivery day and the approval period's end, which the
+  // health column reads through core's `healthState` (AC-13).
+  readonly healthDeliveredOn: string | undefined
+  readonly approvalPeriodEndsOn: string | undefined
   // The member's first aid instructor approvals, for `firstAidMissing`.
   readonly firstAidApprovals: readonly {
     readonly kind: CompetenceKind
@@ -201,12 +208,17 @@ export async function listTeachers(
       member,
       email: user.email,
       profile: teacherProfile,
-      healthValidUntil: teacherHealth.certificateValidUntil,
+      healthDeliveredOn: teacherHealth.deliveredOn,
+      approvalPeriodEndsOn: teacherApprovalPeriod.periodEndsOn,
     })
     .from(member)
     .leftJoin(user, eq(user.id, member.userId))
     .leftJoin(teacherProfile, eq(teacherProfile.memberId, member.id))
     .leftJoin(teacherHealth, eq(teacherHealth.memberId, member.id))
+    .leftJoin(
+      teacherApprovalPeriod,
+      eq(teacherApprovalPeriod.memberId, member.id),
+    )
     .where(where)
     .orderBy(
       asc(sql`${member.familyName} collate "nb-NO-x-icu"`),
@@ -244,7 +256,8 @@ export async function listTeachers(
       status: r.member.status,
       email: r.email ?? undefined,
       profile: profileOf(r.profile),
-      healthValidUntil: r.healthValidUntil ?? undefined,
+      healthDeliveredOn: r.healthDeliveredOn ?? undefined,
+      approvalPeriodEndsOn: r.approvalPeriodEndsOn ?? undefined,
       firstAidApprovals: approvals
         .filter((a) => a.memberId === r.member.id)
         .map((a) => ({
@@ -294,9 +307,20 @@ export type TeacherCard = {
   readonly profileVersion: number | undefined
   // Only when the caller may see the health date (`teacher.viewHealth`).
   readonly health:
-    | { readonly validUntil: string; readonly version: number }
+    | { readonly deliveredOn: string; readonly version: number }
     | undefined
+  // Spec 0023, read with the health date and under the same rule (AC-14).
+  readonly approvalPeriod:
+    | { readonly endsOn: string; readonly version: number }
+    | undefined
+  readonly continuingEducation: readonly ContinuingEducationRecord[]
   readonly competences: readonly CompetenceRow[]
+}
+
+export type ContinuingEducationRecord = {
+  readonly id: string
+  readonly part: ContinuingEducationPart
+  readonly completedOn: string
 }
 
 // One card (AC-4, AC-5): the header, every section's values and versions, and the competences.
@@ -306,29 +330,51 @@ export async function readTeacherCard(
 ): Promise<TeacherCard | undefined> {
   const target = await findCardMember(tx, input.memberId)
   if (!target) return undefined
-  const [account, [profile], health, competences] = await Promise.all([
-    target.userId
-      ? tx
-          .select({ email: user.email })
-          .from(user)
-          .where(eq(user.id, target.userId))
-      : Promise.resolve([]),
-    tx
-      .select()
-      .from(teacherProfile)
-      .where(eq(teacherProfile.memberId, target.id)),
-    input.withHealth
-      ? tx
-          .select()
-          .from(teacherHealth)
-          .where(eq(teacherHealth.memberId, target.id))
-      : Promise.resolve([]),
-    tx
-      .select()
-      .from(teacherCompetence)
-      .where(eq(teacherCompetence.memberId, target.id)),
-  ])
+  const [account, [profile], health, period, parts, competences] =
+    await Promise.all([
+      target.userId
+        ? tx
+            .select({ email: user.email })
+            .from(user)
+            .where(eq(user.id, target.userId))
+        : Promise.resolve([]),
+      tx
+        .select()
+        .from(teacherProfile)
+        .where(eq(teacherProfile.memberId, target.id)),
+      input.withHealth
+        ? tx
+            .select()
+            .from(teacherHealth)
+            .where(eq(teacherHealth.memberId, target.id))
+        : Promise.resolve([]),
+      input.withHealth
+        ? tx
+            .select()
+            .from(teacherApprovalPeriod)
+            .where(eq(teacherApprovalPeriod.memberId, target.id))
+        : Promise.resolve([]),
+      input.withHealth
+        ? tx
+            .select({
+              id: teacherContinuingEducation.id,
+              part: teacherContinuingEducation.part,
+              completedOn: teacherContinuingEducation.completedOn,
+            })
+            .from(teacherContinuingEducation)
+            .where(eq(teacherContinuingEducation.memberId, target.id))
+            .orderBy(
+              asc(teacherContinuingEducation.completedOn),
+              asc(teacherContinuingEducation.id),
+            )
+        : Promise.resolve([]),
+      tx
+        .select()
+        .from(teacherCompetence)
+        .where(eq(teacherCompetence.memberId, target.id)),
+    ])
   const [healthRow] = health
+  const [periodRow] = period
   return {
     member: target,
     email: account[0]?.email ?? undefined,
@@ -336,10 +382,14 @@ export async function readTeacherCard(
     profileVersion: profile?.version,
     health: healthRow
       ? {
-          validUntil: healthRow.certificateValidUntil,
+          deliveredOn: healthRow.deliveredOn,
           version: healthRow.version,
         }
       : undefined,
+    approvalPeriod: periodRow
+      ? { endsOn: periodRow.periodEndsOn, version: periodRow.version }
+      : undefined,
+    continuingEducation: parts,
     competences: competences.map(competenceOf),
   }
 }
@@ -493,7 +543,8 @@ async function saveProfile<E extends string>(
   return ok({ version })
 }
 
-// AC-9: the health date goes, and the member stops reaching the school through spec 0010's own
+// AC-9: the health date goes (the approval period and etterutdanning rows stay, spec 0023
+// AC-15), and the member stops reaching the school through spec 0010's own
 // paths, which record their own events. An invited member is withdrawn first.
 async function leave(
   sp: Tx,
@@ -586,23 +637,23 @@ export function saveTeacherTeaching(
   )
 }
 
-// "Helseattest" (AC-7): set, change, or remove the date (no `validUntil`). Records
-// `health_changed` or `health_removed`.
+// "Helseattest" (AC-7, spec 0023 AC-3): set, change, or remove the delivery date (no
+// `deliveredOn`). Records `health_changed` or `health_removed`.
 export async function saveTeacherHealth(
   tx: Tx,
   input: CardWrite & {
     readonly version: number | undefined
-    readonly validUntil: string | undefined
+    readonly deliveredOn: string | undefined
     readonly today: string
   },
 ): Promise<
   Result<
     { readonly version: number | undefined },
-    CardWriteError | 'invalid_date'
+    CardWriteError | 'invalid_date' | 'in_future'
   >
 > {
-  if (input.validUntil !== undefined) {
-    const allowed = canSetHealthDate(input.validUntil, input.today)
+  if (input.deliveredOn !== undefined) {
+    const allowed = canRecordDoneOn(input.deliveredOn, input.today)
     if (!allowed.ok) return allowed
   }
   const locked = await lockCard(tx, input)
@@ -611,12 +662,12 @@ export async function saveTeacherHealth(
     .select()
     .from(teacherHealth)
     .where(eq(teacherHealth.memberId, input.memberId))
-  if (row?.certificateValidUntil === input.validUntil) {
+  if (row?.deliveredOn === input.deliveredOn) {
     return ok({ version: row?.version })
   }
-  if (!row && input.validUntil === undefined) return ok({ version: undefined })
+  if (!row && input.deliveredOn === undefined) return ok({ version: undefined })
   if (row?.version !== input.version) return err('stale')
-  if (row && input.validUntil === undefined) {
+  if (row && input.deliveredOn === undefined) {
     const removed = await tx
       .delete(teacherHealth)
       .where(
@@ -630,14 +681,14 @@ export async function saveTeacherHealth(
     await recordEvents(tx, input, ['health_removed'])
     return ok({ version: undefined })
   }
-  const validUntil = input.validUntil
-  if (validUntil === undefined) return ok({ version: undefined })
+  const deliveredOn = input.deliveredOn
+  if (deliveredOn === undefined) return ok({ version: undefined })
   let version: number
   try {
     const [written] = row
       ? await tx
           .update(teacherHealth)
-          .set({ certificateValidUntil: validUntil })
+          .set({ deliveredOn })
           .where(
             and(
               eq(teacherHealth.id, row.id),
@@ -651,7 +702,7 @@ export async function saveTeacherHealth(
             .values({
               schoolId: input.schoolId,
               memberId: input.memberId,
-              certificateValidUntil: validUntil,
+              deliveredOn,
             })
             .returning({ version: teacherHealth.version }),
         )
@@ -795,5 +846,159 @@ export async function removeTeacherCompetence(
     .returning({ id: teacherCompetence.id })
   if (removed.length === 0) return err('stale')
   await recordEvents(tx, input, ['competence_removed'])
+  return ok()
+}
+
+// "Godkjenningsperioden slutter" (spec 0023, AC-1): set, change, or remove the end (no
+// `periodEndsOn`). Records `approval_period_changed` or `approval_period_removed`.
+export async function saveApprovalPeriod(
+  tx: Tx,
+  input: CardWrite & {
+    readonly version: number | undefined
+    readonly periodEndsOn: string | undefined
+    readonly today: string
+  },
+): Promise<
+  Result<
+    { readonly version: number | undefined },
+    CardWriteError | 'invalid_date'
+  >
+> {
+  if (input.periodEndsOn !== undefined) {
+    const allowed = canSetPeriodEnd(input.periodEndsOn, input.today)
+    if (!allowed.ok) return allowed
+  }
+  const locked = await lockCard(tx, input)
+  if (!locked.ok) return locked
+  const [row] = await tx
+    .select()
+    .from(teacherApprovalPeriod)
+    .where(eq(teacherApprovalPeriod.memberId, input.memberId))
+  if (row?.periodEndsOn === input.periodEndsOn) {
+    return ok({ version: row?.version })
+  }
+  if (row?.version !== input.version) return err('stale')
+  const periodEndsOn = input.periodEndsOn
+  if (row && periodEndsOn === undefined) {
+    const removed = await tx
+      .delete(teacherApprovalPeriod)
+      .where(
+        and(
+          eq(teacherApprovalPeriod.id, row.id),
+          eq(teacherApprovalPeriod.version, row.version),
+        ),
+      )
+      .returning({ id: teacherApprovalPeriod.id })
+    if (removed.length === 0) return err('stale')
+    await recordEvents(tx, input, ['approval_period_removed'])
+    return ok({ version: undefined })
+  }
+  if (periodEndsOn === undefined) return ok({ version: undefined })
+  let version: number
+  try {
+    const [written] = row
+      ? await tx
+          .update(teacherApprovalPeriod)
+          .set({ periodEndsOn })
+          .where(
+            and(
+              eq(teacherApprovalPeriod.id, row.id),
+              eq(teacherApprovalPeriod.version, row.version),
+            ),
+          )
+          .returning({ version: teacherApprovalPeriod.version })
+      : await tx.transaction((sp) =>
+          sp
+            .insert(teacherApprovalPeriod)
+            .values({
+              schoolId: input.schoolId,
+              memberId: input.memberId,
+              periodEndsOn,
+            })
+            .returning({ version: teacherApprovalPeriod.version }),
+        )
+    if (!written) return err('stale')
+    version = written.version
+  } catch (error) {
+    if (
+      mapConstraintError(error).constraint ===
+      'teacher_approval_period_school_id_member_id_unique'
+    ) {
+      return err('stale')
+    }
+    throw error
+  }
+  await recordEvents(tx, input, ['approval_period_changed'])
+  return ok({ version })
+}
+
+export type ContinuingEducationError =
+  | CardWriteError
+  | 'invalid_date'
+  | 'in_future'
+  | 'duplicate'
+
+// "Registrer fullført del" (spec 0023, AC-5): one new row. The same part on the same day twice
+// is `duplicate`. Records `continuing_education_added`, never the part or the date (AC-16).
+export async function addContinuingEducation(
+  tx: Tx,
+  input: CardWrite & {
+    readonly part: ContinuingEducationPart
+    readonly completedOn: string
+    readonly today: string
+  },
+): Promise<Result<{ readonly id: string }, ContinuingEducationError>> {
+  const allowed = canRecordDoneOn(input.completedOn, input.today)
+  if (!allowed.ok) return allowed
+  const locked = await lockCard(tx, input)
+  if (!locked.ok) return locked
+  let id: string
+  try {
+    const [row] = await tx.transaction((sp) =>
+      sp
+        .insert(teacherContinuingEducation)
+        .values({
+          schoolId: input.schoolId,
+          memberId: input.memberId,
+          part: input.part,
+          completedOn: input.completedOn,
+        })
+        .returning({ id: teacherContinuingEducation.id }),
+    )
+    if (!row)
+      throw new Error('teacher_continuing_education insert returned no row')
+    id = row.id
+  } catch (error) {
+    if (
+      mapConstraintError(error).constraint ===
+      'teacher_continuing_education_part_day_unique'
+    ) {
+      return err('duplicate')
+    }
+    throw error
+  }
+  await recordEvents(tx, input, ['continuing_education_added'])
+  return ok({ id })
+}
+
+// "Fjern" on a part row typed by mistake (spec 0023, AC-5). A row already gone is `stale`.
+// Records `continuing_education_removed`.
+export async function removeContinuingEducation(
+  tx: Tx,
+  input: CardWrite & { readonly id: string },
+): Promise<Result<void, CardWriteError>> {
+  const locked = await lockCard(tx, input)
+  if (!locked.ok) return locked
+  const removed = await tx
+    .delete(teacherContinuingEducation)
+    .where(
+      and(
+        eq(teacherContinuingEducation.id, input.id),
+        eq(teacherContinuingEducation.memberId, input.memberId),
+      ),
+    )
+    .returning({ id: teacherContinuingEducation.id })
+  if (removed.length === 0) return err('stale')
+  await recordEvents(tx, input, ['continuing_education_removed'])
   return ok()
 }

@@ -1,4 +1,9 @@
 import {
+  approvalStatus,
+  type ContinuingEducationPart,
+  type ContinuingEducationRow,
+} from '../people/approval-period.ts'
+import {
   type AuthorisationCheck,
   type AuthorisationState,
   authorisationState,
@@ -9,7 +14,6 @@ import {
   type CompetencePeriod,
   type EmploymentStatus,
   firstAidMissing,
-  healthWarning,
   isCurrentCompetence,
 } from '../people/teacher.ts'
 import type { DeputyArea, MemberRole, MemberStatus } from '../tenancy/values.ts'
@@ -35,7 +39,11 @@ export type ReadinessMember = {
   readonly status: MemberStatus
   readonly employmentStatus: EmploymentStatus
   readonly teachesFirstAid: boolean
-  readonly healthValidUntil: string | undefined
+  // Spec 0023: the period end SVV set, the health certificate's delivery and the etterutdanning
+  // rows.
+  readonly approvalPeriodEndsOn: string | undefined
+  readonly healthDeliveredOn: string | undefined
+  readonly continuingEducation: readonly ContinuingEducationRow[]
   readonly competences: readonly CompetencePeriod[]
   readonly authorisations: readonly ReadinessAuthorisation[]
 }
@@ -66,6 +74,10 @@ export type ReadinessRule =
   | 'tof_5_2'
   | 'tlf_18'
   | 'tlf_18_5'
+  | 'tlf_20'
+  | 'tlf_19_1'
+  | 'tlf_19_2'
+  | 'tlf_19_3'
   | 'tof_6_1_5'
   | 'tof_6_6_5'
   | 'tlf_5_1'
@@ -74,6 +86,7 @@ export type CardSection =
   | 'klassegodkjenninger'
   | 'kompetanse'
   | 'helseattest'
+  | 'godkjenning'
   | 'faglig-medansvarlig'
 
 export type ReadinessFix =
@@ -99,8 +112,11 @@ export type PersonGapKind =
   | 'authorisation_expiring'
   | 'authorisation_waiting'
   | 'first_aid_instructor_missing'
-  | 'health_expired'
-  | 'health_expiring'
+  | 'approval_period_missing'
+  | 'health_due'
+  | 'health_missing'
+  | 'continuing_education_due'
+  | 'continuing_education_missing'
   | 'deputy_without_area'
   | 'leader_course_missing'
 
@@ -115,6 +131,8 @@ export type ReadinessGap<K extends string> = {
   readonly authorisationId?: string
   // The date the words carry ("utløper <date>").
   readonly date?: string
+  // The etterutdanning part a gap names (spec 0023, AC-9).
+  readonly part?: ContinuingEducationPart
 }
 
 export type ClassCover =
@@ -364,19 +382,7 @@ function personReadiness(
       memberId: member.id,
     })
   }
-  const health = healthWarning(member.healthValidUntil, today)
-  if (health && member.healthValidUntil) {
-    // Without a valid certificate the approval is lost (tlf § 20), for a faglig leder too, so an
-    // expired one is red; the delivery window (tlf § 18 (5)) is yellow.
-    gaps.push({
-      kind: health === 'expired' ? 'health_expired' : 'health_expiring',
-      tone: health === 'expired' ? 'danger' : 'warning',
-      rule: 'tlf_18_5',
-      fix: { kind: 'card', memberId: member.id, section: 'helseattest' },
-      memberId: member.id,
-      date: member.healthValidUntil,
-    })
-  }
+  gaps.push(...approvalGaps(member, held, today))
   if (member.role === 'deputy_lead' && !holdsArea) {
     gaps.push({
       kind: 'deputy_without_area',
@@ -410,6 +416,83 @@ function personReadiness(
     ...gaps.filter((g) => g.tone === 'warning'),
   ]
   return { memberId: member.id, gaps: ordered, tone: worst(ordered) }
+}
+
+const partRule: Readonly<Record<ContinuingEducationPart, ReadinessRule>> = {
+  general: 'tlf_19_1',
+  mc: 'tlf_19_2',
+  am146: 'tlf_19_2',
+  be: 'tlf_19_2',
+  heavy: 'tlf_19_2',
+  s: 'tlf_19_2',
+  t: 'tlf_19_2',
+  leader: 'tlf_19_3',
+}
+
+// Spec 0023, AC-7 to AC-9: without a period end, one yellow gap and nothing else; with one, the
+// health certificate and each part owed, yellow in its warning window and red once the period
+// has ended without it (the approval is lost, tlf § 19 and § 20).
+function approvalGaps(
+  member: ReadinessMember,
+  held: readonly Held[],
+  today: string,
+): readonly ReadinessGap<PersonGapKind>[] {
+  const end = member.approvalPeriodEndsOn
+  const fix = {
+    kind: 'card',
+    memberId: member.id,
+    section: 'godkjenning',
+  } as const
+  if (end === undefined) {
+    return [
+      {
+        kind: 'approval_period_missing',
+        tone: 'warning',
+        rule: 'tlf_18',
+        fix,
+        memberId: member.id,
+      },
+    ]
+  }
+  const status = approvalStatus(
+    {
+      role: member.role,
+      periodEndsOn: end,
+      healthDeliveredOn: member.healthDeliveredOn,
+      rows: member.continuingEducation,
+      activeClassCodes: held
+        .filter((h) => h.active)
+        .map((h) => h.row.classCode),
+    },
+    today,
+  )
+  const gaps: ReadinessGap<PersonGapKind>[] = []
+  if (status.health === 'due' || status.health === 'missing') {
+    gaps.push({
+      kind: status.health === 'due' ? 'health_due' : 'health_missing',
+      tone: status.health === 'due' ? 'warning' : 'danger',
+      rule: status.health === 'due' ? 'tlf_18_5' : 'tlf_20',
+      fix: { kind: 'card', memberId: member.id, section: 'helseattest' },
+      memberId: member.id,
+      date: end,
+    })
+  }
+  for (const { part, state } of status.parts) {
+    if (state !== 'due' && state !== 'missing') continue
+    gaps.push({
+      kind:
+        state === 'due'
+          ? 'continuing_education_due'
+          : 'continuing_education_missing',
+      tone: state === 'due' ? 'warning' : 'danger',
+      rule: partRule[part],
+      fix,
+      memberId: member.id,
+      date: end,
+      part,
+    })
+  }
+  return gaps
 }
 
 // Counts rows, not gaps: a class or a person with a red gap is one "må fikses", one with only

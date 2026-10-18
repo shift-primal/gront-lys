@@ -36,7 +36,9 @@ const caseTables = [
   'case_counter',
   'deputy_area_assignment',
   'class_authorisation',
-  // The teacher card (spec 0013).
+  // The teacher card (spec 0013), and the approval period and etterutdanning (spec 0023).
+  'teacher_approval_period',
+  'teacher_continuing_education',
   'teacher_competence',
   'teacher_health',
   'teacher_profile',
@@ -226,6 +228,19 @@ export function e2eData() {
         `insert into teacher_competence (school_id, member_id, kind, valid_from)
          values ($1, $2, 'faglig_leder_training', date '2020-01-01')`,
         [schoolId, memberId],
+      )
+    },
+
+    // The approval period's end on a member's card (spec 0023), 31 December `years` from now.
+    async approvalPeriod(
+      schoolId: string,
+      memberId: string,
+      years = 3,
+    ): Promise<void> {
+      await pool.query(
+        `insert into teacher_approval_period (school_id, member_id, period_ends_on)
+         values ($1, $2, $3)`,
+        [schoolId, memberId, `${new Date().getUTCFullYear() + years}-12-31`],
       )
     },
 

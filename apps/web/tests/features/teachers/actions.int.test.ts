@@ -155,14 +155,16 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
       action: 'teacher.editCard',
       hideForbidden: true,
       targetId: teacher,
-      data: { slug: school.slug, memberId: teacher, validUntil: '2027-01-31' },
+      data: { slug: school.slug, memberId: teacher, deliveredOn: '2026-08-31' },
       handler: (ctx) => saveTeacherHealthAction(ctx, now),
     })
     expect(saved).toEqual({ ok: true, value: { version: 1 } })
     const asLeader = await open(leaderUser, teacher)
     if (!asLeader.ok) throw new Error(asLeader.error)
-    expect(asLeader.value.health?.validUntil).toBe('2027-01-31')
-    expect(asLeader.value.healthWarning).toBe('expiring')
+    expect(asLeader.value.health?.deliveredOn).toBe('2026-08-31')
+    // No period end yet, so nothing counts and nothing is owed (spec 0023, AC-7).
+    expect(asLeader.value.approval?.period).toBeUndefined()
+    expect(asLeader.value.approval?.healthCounted).toBe(false)
     expect(asLeader.value.canList).toBe(true)
     const mine = await runSchoolAction(deps(teacherUser), {
       action: 'school.open',
@@ -172,7 +174,8 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
     })
     if (!mine.ok) throw new Error(mine.error)
     expect(mine.value.memberId).toBe(teacher)
-    expect(mine.value.health?.validUntil).toBe('2027-01-31')
+    expect(mine.value.health?.deliveredOn).toBe('2026-08-31')
+    expect(mine.value.approval).toBeDefined()
     expect(mine.value.canList).toBe(false)
     expect(mine.value.editable).toEqual({
       contact: false,
@@ -181,6 +184,7 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
       teaching: false,
       competences: false,
       authorisations: false,
+      approval: false,
     })
     const teaching = await runSchoolAction(deps(teacherUser), {
       action: 'teacher.editCard',

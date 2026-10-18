@@ -2,8 +2,12 @@ import { can } from '@gront-lys/core/access'
 import { osloDay } from '@gront-lys/core/oslo'
 import {
   type AddCompetenceForm,
+  type AddContinuingEducationForm,
+  type ApprovalPeriodForm,
+  type ApprovalStatus,
   type AuthorisationShown,
   type AuthorisationState,
+  approvalStatus,
   areasNeedingClass,
   authorisableClasses,
   authorisationState,
@@ -13,10 +17,13 @@ import {
   type EmploymentStatus,
   editableSections,
   firstAidMissing,
-  healthWarning,
+  healthState,
+  isActiveAuthorisation,
   latestCheck,
   leaderCoversArea,
   type RemoveCompetenceForm,
+  type RemoveContinuingEducationForm,
+  type RequirementState,
   type SaveCompetenceForm,
   shownEmploymentStatus,
   sortAuthorisations,
@@ -36,8 +43,10 @@ import type {
 } from '@gront-lys/core/tenancy'
 import {
   type AuthorisationRow,
+  addContinuingEducation,
   addTeacherCompetence,
   type CompetenceRow,
+  type ContinuingEducationRecord,
   competenceMemberId,
   type DeputySection,
   licenceClasses,
@@ -46,7 +55,9 @@ import {
   readAuthorisationsOf,
   readDeputySection,
   readTeacherCard,
+  removeContinuingEducation,
   removeTeacherCompetence,
+  saveApprovalPeriod,
   saveTeacherCompetence,
   saveTeacherContact,
   saveTeacherEmployment,
@@ -61,8 +72,6 @@ import type { SchoolHandlerContext } from '#/features/access/school-fn'
 
 type Ctx<D> = SchoolHandlerContext<D>
 
-type HealthWarning = 'expired' | 'expiring' | undefined
-
 export type TeacherListRow = {
   readonly id: string
   readonly name: string
@@ -70,8 +79,10 @@ export type TeacherListRow = {
   readonly email: string | undefined
   readonly mobile: string | undefined
   readonly status: EmploymentStatus
-  readonly healthValidUntil: string | undefined
-  readonly healthWarning: HealthWarning
+  // Spec 0023, AC-13: the delivery day, and "Mangler" or "Skal leveres" from core's
+  // `healthState`, the board's own rule; none for someone who has left.
+  readonly healthDeliveredOn: string | undefined
+  readonly healthState: RequirementState | undefined
   readonly tgk: boolean
   readonly tim: boolean
   readonly firstAid: boolean
@@ -128,8 +139,11 @@ export async function listTeachersAction(
       email: row.email,
       mobile: row.profile.mobile,
       status: shownEmploymentStatus(row, row.profile),
-      healthValidUntil: row.healthValidUntil,
-      healthWarning: healthWarning(row.healthValidUntil, today),
+      healthDeliveredOn: row.healthDeliveredOn,
+      healthState:
+        shownEmploymentStatus(row, row.profile) === 'left'
+          ? undefined
+          : healthState(row.healthDeliveredOn, row.approvalPeriodEndsOn, today),
       tgk: row.profile.teachesTgk,
       tim: row.profile.teachesTim,
       firstAid: row.profile.teachesFirstAid,
@@ -358,9 +372,12 @@ export type TeacherCardView = {
   readonly profileVersion: number | undefined
   readonly showHealth: boolean
   readonly health:
-    | { readonly validUntil: string; readonly version: number }
+    | { readonly deliveredOn: string; readonly version: number }
     | undefined
-  readonly healthWarning: HealthWarning
+  // "Godkjenning og etterutdanning" (spec 0023), shown with the health date to the leader and the
+  // person only (AC-14): the period worked out in core, what each part owed stands at, and
+  // whether the delivery counts for this period.
+  readonly approval: ApprovalView | undefined
   readonly firstAidMissing: boolean
   readonly competences: {
     readonly current: readonly CompetenceRow[]
@@ -374,6 +391,10 @@ export type TeacherCardView = {
   readonly canList: boolean
   readonly readOnly: boolean
   readonly today: string
+}
+
+export type ApprovalView = ApprovalStatus<ContinuingEducationRecord> & {
+  readonly version: number | undefined
 }
 
 async function cardFor(
@@ -418,7 +439,29 @@ async function cardFor(
     profileVersion: card.profileVersion,
     showHealth,
     health: card.health,
-    healthWarning: healthWarning(card.health?.validUntil, today),
+    approval: showHealth
+      ? {
+          ...approvalStatus(
+            {
+              role: card.member.role,
+              periodEndsOn: card.approvalPeriod?.endsOn,
+              healthDeliveredOn: card.health?.deliveredOn,
+              rows: card.continuingEducation,
+              activeClassCodes: authorisations
+                .filter((row) =>
+                  isActiveAuthorisation(
+                    authorisationState(row, row.checks, today),
+                    card.member,
+                    card.profile,
+                  ),
+                )
+                .map((row) => row.classCode),
+            },
+            today,
+          ),
+          version: card.approvalPeriod?.version,
+        }
+      : undefined,
     firstAidMissing: firstAidMissing(
       card.profile.teachesFirstAid,
       card.competences,
@@ -510,7 +553,7 @@ export function saveTeacherEmploymentAction(
   })
 }
 
-// "Helseattest" (AC-7): no `validUntil` removes the date.
+// "Helseattest" (AC-7, spec 0023 AC-3): no `deliveredOn` removes the date.
 export function saveTeacherHealthAction(
   { tx, scope, data }: Ctx<TeacherHealthForm>,
   now = new Date(),
@@ -518,8 +561,45 @@ export function saveTeacherHealthAction(
   return saveTeacherHealth(tx, {
     ...writer(scope, data.memberId, now),
     version: data.version,
-    validUntil: data.validUntil,
+    deliveredOn: data.deliveredOn,
     today: osloDay(now),
+  })
+}
+
+// "Godkjenningsperioden slutter" (spec 0023, AC-1): no `periodEndsOn` removes the date.
+export function saveApprovalPeriodAction(
+  { tx, scope, data }: Ctx<ApprovalPeriodForm>,
+  now = new Date(),
+) {
+  return saveApprovalPeriod(tx, {
+    ...writer(scope, data.memberId, now),
+    version: data.version,
+    periodEndsOn: data.periodEndsOn,
+    today: osloDay(now),
+  })
+}
+
+// "Registrer fullført del" (spec 0023, AC-5).
+export function addContinuingEducationAction(
+  { tx, scope, data }: Ctx<AddContinuingEducationForm>,
+  now = new Date(),
+) {
+  return addContinuingEducation(tx, {
+    ...writer(scope, data.memberId, now),
+    part: data.part,
+    completedOn: data.completedOn,
+    today: osloDay(now),
+  })
+}
+
+// "Fjern" on a part row (spec 0023, AC-5).
+export function removeContinuingEducationAction(
+  { tx, scope, data }: Ctx<RemoveContinuingEducationForm>,
+  now = new Date(),
+) {
+  return removeContinuingEducation(tx, {
+    ...writer(scope, data.memberId, now),
+    id: data.id,
   })
 }
 

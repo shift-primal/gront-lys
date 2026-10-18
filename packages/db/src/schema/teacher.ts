@@ -1,4 +1,8 @@
-import { competenceKinds, employmentStatuses } from '@gront-lys/core/people'
+import {
+  competenceKinds,
+  continuingEducationParts,
+  employmentStatuses,
+} from '@gront-lys/core/people'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
@@ -103,13 +107,14 @@ export const teacherProfile = schoolTable(
   },
 )
 
-// The health certificate's "valid until" date, apart so the policies hide it whole: only the
-// leader and the person read it, only the leader writes it, and leaving deletes it (AC-7, AC-9).
+// The day the health certificate was delivered to Statens vegvesen (spec 0023, AC-3), apart so
+// the policies hide it whole: only the leader and the person read it, only the leader writes it,
+// and leaving deletes it (spec 0013, AC-7, AC-9).
 export const teacherHealth = schoolTable(
   'teacher_health',
   {
     memberId: uuid('member_id').notNull(),
-    certificateValidUntil: date('certificate_valid_until').notNull(),
+    deliveredOn: date('delivered_on').notNull(),
   },
   {
     appPolicies: [
@@ -180,6 +185,76 @@ export const teacherCompetence = schoolTable(
       check(
         'teacher_competence_valid_to_after_from',
         sql`valid_to is null or valid_to >= valid_from`,
+      ),
+    ],
+  },
+)
+
+// The end of the person's approval period as SVV set it (spec 0023, AC-1); the start, the health
+// window and the etterutdanning warning are worked out from it in core. One row per person.
+export const teacherApprovalPeriod = schoolTable(
+  'teacher_approval_period',
+  {
+    memberId: uuid('member_id').notNull(),
+    periodEndsOn: date('period_ends_on').notNull(),
+  },
+  {
+    appPolicies: [
+      ...leaderWrites('teacher_approval_period'),
+      pgPolicy('teacher_approval_period_app_update', {
+        for: 'update',
+        to: appRole,
+        using: leader,
+        withCheck: leader,
+      }),
+    ],
+    extras: (t) => [
+      foreignKey({
+        name: memberFk('teacher_approval_period'),
+        columns: [t.schoolId, t.memberId],
+        foreignColumns: [member.schoolId, member.id],
+      }).onDelete('restrict'),
+      uniqueIndex('teacher_approval_period_school_id_member_id_unique').on(
+        t.schoolId,
+        t.memberId,
+      ),
+      check(
+        'teacher_approval_period_ends_on_range',
+        sql`period_ends_on between '1950-01-01' and '2100-12-31'`,
+      ),
+    ],
+  },
+)
+
+// One completed etterutdanning part (spec 0023, AC-5): only inserted and deleted, never updated.
+export const teacherContinuingEducation = schoolTable(
+  'teacher_continuing_education',
+  {
+    memberId: uuid('member_id').notNull(),
+    part: text('part', { enum: continuingEducationParts }).notNull(),
+    completedOn: date('completed_on').notNull(),
+  },
+  {
+    appPolicies: leaderWrites('teacher_continuing_education'),
+    extras: (t) => [
+      foreignKey({
+        name: memberFk('teacher_continuing_education'),
+        columns: [t.schoolId, t.memberId],
+        foreignColumns: [member.schoolId, member.id],
+      }).onDelete('restrict'),
+      uniqueIndex('teacher_continuing_education_part_day_unique').on(
+        t.schoolId,
+        t.memberId,
+        t.part,
+        t.completedOn,
+      ),
+      index('teacher_continuing_education_member_idx').on(
+        t.schoolId,
+        t.memberId,
+      ),
+      check(
+        'teacher_continuing_education_part_valid',
+        oneOf('part', continuingEducationParts),
       ),
     ],
   },

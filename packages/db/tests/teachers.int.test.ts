@@ -2,11 +2,14 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeMemberRole } from '../src/people-admin.ts'
 import {
+  addContinuingEducation,
   addTeacherCompetence,
   competenceMemberId,
   listTeachers,
   readTeacherCard,
+  removeContinuingEducation,
   removeTeacherCompetence,
+  saveApprovalPeriod,
   saveTeacherCompetence,
   saveTeacherContact,
   saveTeacherEmployment,
@@ -288,7 +291,9 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         sql`update teacher_profile set teacher_can_edit_contact = false where member_id = ${teacher}`,
         sql`update teacher_profile set member_id = ${other} where member_id = ${teacher}`,
         sql`insert into teacher_profile (school_id, member_id) values (${s.id}, ${teacher})`,
-        sql`insert into teacher_health (school_id, member_id, certificate_valid_until) values (${s.id}, ${teacher}, ${today})`,
+        sql`insert into teacher_health (school_id, member_id, delivered_on) values (${s.id}, ${teacher}, ${today})`,
+        sql`insert into teacher_approval_period (school_id, member_id, period_ends_on) values (${s.id}, ${teacher}, '2026-12-31')`,
+        sql`insert into teacher_continuing_education (school_id, member_id, part, completed_on) values (${s.id}, ${teacher}, 'general', ${today})`,
         sql`insert into teacher_competence (school_id, member_id, kind, valid_from) values (${s.id}, ${teacher}, 'other', ${today})`,
       ]) {
         expect(await stateAs(teacherAccount, statement)).toBe('42501')
@@ -327,7 +332,7 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         saveTeacherHealth(tx, {
           ...byLeader(other),
           version: undefined,
-          validUntil: '2030-01-01',
+          deliveredOn: '2026-08-01',
           today,
         }),
       )
@@ -362,34 +367,39 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
     })
   })
 
-  describe('health (AC-7)', () => {
+  describe('health (AC-7, spec 0023 AC-3)', () => {
     it('sets, changes, keeps and removes the date, one event each', async () => {
       const fresh = await newTeacher()
-      const save = (version: number | undefined, validUntil?: string) =>
+      const save = (version: number | undefined, deliveredOn?: string) =>
         asLeader((tx) =>
           saveTeacherHealth(tx, {
             ...byLeader(fresh),
             version,
-            validUntil,
+            deliveredOn,
             today,
           }),
         )
-      expect(await save(undefined, '2030-01-01')).toEqual({
+      expect(await save(undefined, '2026-08-01')).toEqual({
         ok: true,
         value: { version: 1 },
       })
-      expect(await save(1, '2031-01-01')).toEqual({
+      expect(await save(1, '2026-09-01')).toEqual({
         ok: true,
         value: { version: 2 },
       })
-      expect(await save(2, '2031-01-01')).toEqual({
+      expect(await save(2, '2026-09-01')).toEqual({
         ok: true,
         value: { version: 2 },
       })
-      expect(await save(1, '2032-01-01')).toEqual({ ok: false, error: 'stale' })
+      expect(await save(1, '2026-09-15')).toEqual({ ok: false, error: 'stale' })
       expect(await save(2, '2047-01-01')).toEqual({
         ok: false,
         error: 'invalid_date',
+      })
+      // Spec 0023, AC-3: a delivery is never after today.
+      expect(await save(2, '2026-10-15')).toEqual({
+        ok: false,
+        error: 'in_future',
       })
       expect(await save(2)).toEqual({ ok: true, value: { version: undefined } })
       expect(await events(fresh)).toEqual([
@@ -397,6 +407,215 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         'health_changed',
         'health_removed',
       ])
+    })
+  })
+
+  describe('approval period and etterutdanning (spec 0023)', () => {
+    it('sets, changes, keeps and removes the period end, one event each (AC-1, AC-16)', async () => {
+      const fresh = await newTeacher()
+      const save = (version: number | undefined, periodEndsOn?: string) =>
+        asLeader((tx) =>
+          saveApprovalPeriod(tx, {
+            ...byLeader(fresh),
+            version,
+            periodEndsOn,
+            today,
+          }),
+        )
+      expect(await save(undefined, '2026-12-31')).toEqual({
+        ok: true,
+        value: { version: 1 },
+      })
+      expect(await save(1, '2031-12-31')).toEqual({
+        ok: true,
+        value: { version: 2 },
+      })
+      expect(await save(2, '2031-12-31')).toEqual({
+        ok: true,
+        value: { version: 2 },
+      })
+      expect(await save(1, '2030-12-31')).toEqual({ ok: false, error: 'stale' })
+      expect(await save(2, '2047-12-31')).toEqual({
+        ok: false,
+        error: 'invalid_date',
+      })
+      expect(await save(2)).toEqual({ ok: true, value: { version: undefined } })
+      expect(await save(undefined)).toEqual({
+        ok: true,
+        value: { version: undefined },
+      })
+      expect(await events(fresh)).toEqual([
+        'approval_period_changed',
+        'approval_period_changed',
+        'approval_period_removed',
+      ])
+    })
+
+    it('adds and removes a part, refusing a duplicate and a future day (AC-5, AC-16)', async () => {
+      const fresh = await newTeacher()
+      const add = (part: 'general' | 'mc', completedOn: string) =>
+        asLeader((tx) =>
+          addContinuingEducation(tx, {
+            ...byLeader(fresh),
+            part,
+            completedOn,
+            today,
+          }),
+        )
+      const first = await add('general', '2025-03-01')
+      if (!first.ok) throw new Error(first.error)
+      expect(await add('general', '2025-03-01')).toEqual({
+        ok: false,
+        error: 'duplicate',
+      })
+      expect((await add('general', '2026-02-01')).ok).toBe(true)
+      expect(await add('mc', '2026-10-15')).toEqual({
+        ok: false,
+        error: 'in_future',
+      })
+      const remove = (id: string) =>
+        asLeader((tx) =>
+          removeContinuingEducation(tx, { ...byLeader(fresh), id }),
+        )
+      expect(await remove(first.value.id)).toEqual({
+        ok: true,
+        value: undefined,
+      })
+      expect(await remove(first.value.id)).toEqual({
+        ok: false,
+        error: 'stale',
+      })
+      // A row of another member is never removed through this card.
+      const elsewhere = await newTeacher()
+      const theirs = await asLeader((tx) =>
+        addContinuingEducation(tx, {
+          ...byLeader(elsewhere),
+          part: 'general',
+          completedOn: '2025-03-01',
+          today,
+        }),
+      )
+      if (!theirs.ok) throw new Error(theirs.error)
+      expect(await remove(theirs.value.id)).toEqual({
+        ok: false,
+        error: 'stale',
+      })
+      expect(await events(fresh)).toEqual([
+        'continuing_education_added',
+        'continuing_education_added',
+        'continuing_education_removed',
+      ])
+      const card = await asLeader((tx) =>
+        readTeacherCard(tx, { memberId: fresh, withHealth: true }),
+      )
+      expect(card?.continuingEducation.map((r) => r.completedOn)).toEqual([
+        '2026-02-01',
+      ])
+    })
+
+    it('reads the period, health and parts on the card, and only with the health rule (AC-14)', async () => {
+      const fresh = await newTeacher()
+      await asLeader(async (tx) => {
+        await saveApprovalPeriod(tx, {
+          ...byLeader(fresh),
+          version: undefined,
+          periodEndsOn: '2026-12-31',
+          today,
+        })
+        await saveTeacherHealth(tx, {
+          ...byLeader(fresh),
+          version: undefined,
+          deliveredOn: '2026-08-01',
+          today,
+        })
+        await addContinuingEducation(tx, {
+          ...byLeader(fresh),
+          part: 'general',
+          completedOn: '2025-05-01',
+          today,
+        })
+      })
+      const card = await asLeader((tx) =>
+        readTeacherCard(tx, { memberId: fresh, withHealth: true }),
+      )
+      expect(card?.approvalPeriod).toEqual({ endsOn: '2026-12-31', version: 1 })
+      expect(card?.health).toEqual({ deliveredOn: '2026-08-01', version: 1 })
+      expect(
+        card?.continuingEducation.map((r) => [r.part, r.completedOn]),
+      ).toEqual([['general', '2025-05-01']])
+      const hidden = await asLeader((tx) =>
+        readTeacherCard(tx, { memberId: fresh, withHealth: false }),
+      )
+      expect(hidden?.approvalPeriod).toBeUndefined()
+      expect(hidden?.continuingEducation).toEqual([])
+      const listed = await asLeader((tx) =>
+        listTeachers(tx, { q: undefined, status: 'current', page: 1 }),
+      )
+      expect(listed.rows.find((r) => r.id === fresh)).toMatchObject({
+        healthDeliveredOn: '2026-08-01',
+        approvalPeriodEndsOn: '2026-12-31',
+      })
+    })
+
+    it('shows the person their own rows and hides another person’s (AC-14)', async () => {
+      await asLeader(async (tx) => {
+        for (const memberId of [teacher, other]) {
+          await saveApprovalPeriod(tx, {
+            ...byLeader(memberId),
+            version: undefined,
+            periodEndsOn: '2027-12-31',
+            today,
+          })
+          await addContinuingEducation(tx, {
+            ...byLeader(memberId),
+            part: 't',
+            completedOn: '2026-03-03',
+            today,
+          })
+        }
+      })
+      for (const table of [
+        'teacher_approval_period',
+        'teacher_continuing_education',
+      ]) {
+        const seen = await run(teacherAccount, (tx) =>
+          tx.execute(sql.raw(`select member_id from ${table}`)),
+        )
+        expect(seen.rows, table).toEqual([{ member_id: teacher }])
+        const asOffice = await run(officeAccount, (tx) =>
+          tx.execute(sql.raw(`select 1 from ${table}`)),
+        )
+        expect(asOffice.rows, table).toEqual([])
+        expect(
+          await stateAs(
+            teacherAccount,
+            sql.raw(`update ${table} set member_id = member_id`),
+          ),
+        ).toBe('ok')
+        expect(
+          await sqlState(
+            dbs.platform.db.execute(sql.raw(`select 1 from ${table}`)),
+          ),
+        ).toBe('42501')
+      }
+      // The self update above touched nothing: no UPDATE policy lets the person through.
+      const { rows } = await dbs.owner.query(
+        'select version from teacher_approval_period where member_id = $1',
+        [teacher],
+      )
+      expect(rows[0]).toEqual({ version: 1 })
+      expect(
+        await stateAs(
+          leaderAccount,
+          sql`insert into teacher_approval_period (school_id, member_id, period_ends_on) values (${s.id}, ${office}, '2026-12-31')`,
+        ),
+      ).toBe('23514')
+      expect(
+        await stateAs(
+          leaderAccount,
+          sql`insert into teacher_continuing_education (school_id, member_id, part, completed_on) values (${s.id}, ${teacher}, 'unknown', ${today})`,
+        ),
+      ).toBe('23514')
     })
   })
 
@@ -419,9 +638,20 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         saveTeacherHealth(tx, {
           ...byLeader(fresh),
           version: undefined,
-          validUntil: '2030-01-01',
+          deliveredOn: '2026-08-01',
           today,
         }),
+      )
+      // Spec 0023, AC-15: the period end and the part rows stay.
+      await dbs.owner.query(
+        `insert into teacher_approval_period (school_id, member_id, period_ends_on)
+         values ($1, $2, '2026-12-31')`,
+        [s.id, fresh],
+      )
+      await dbs.owner.query(
+        `insert into teacher_continuing_education (school_id, member_id, part, completed_on)
+         values ($1, $2, 'general', '2025-05-01')`,
+        [s.id, fresh],
       )
       expect(await leave(fresh, undefined)).toEqual({
         ok: true,
@@ -434,6 +664,12 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         [fresh],
       )
       expect(rows[0]).toEqual({ status: 'deactivated', health: 0 })
+      const { rows: kept } = await dbs.owner.query(
+        `select (select count(*)::int from teacher_approval_period where member_id = $1) as period,
+           (select count(*)::int from teacher_continuing_education where member_id = $1) as parts`,
+        [fresh],
+      )
+      expect(kept[0]).toEqual({ period: 1, parts: 1 })
       expect(await events(fresh)).toEqual([
         'health_changed',
         'employment_changed',
@@ -536,7 +772,7 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         saveTeacherHealth(tx, {
           ...byLeader(fresh),
           version: undefined,
-          validUntil: '2027-06-30',
+          deliveredOn: '2026-07-01',
           today,
         }),
       )

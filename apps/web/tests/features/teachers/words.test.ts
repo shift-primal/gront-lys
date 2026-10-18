@@ -1,12 +1,16 @@
-import { competenceKinds } from '@gront-lys/core/people'
+import {
+  competenceKinds,
+  continuingEducationParts,
+} from '@gront-lys/core/people'
 import { describe, expect, it } from 'vitest'
 import { teachingMarkers } from '../../../src/features/teachers/teacher-list.tsx'
 import {
   areaWord,
   authorisationRefusalText,
   authorisationStateWord,
-  healthWord,
+  healthStateWord,
   kindWord,
+  partWord,
   periodText,
   refusalText,
   shownText,
@@ -22,10 +26,24 @@ describe('teacher words', () => {
     expect(statusWord('left').text).toBe('Sluttet')
   })
 
-  it('says Utløpt or Utløper snart beside a health date (AC-7)', () => {
-    expect(healthWord('expired')?.text).toBe('Utløpt')
-    expect(healthWord('expiring')?.text).toBe('Utløper snart')
-    expect(healthWord(undefined)).toBeUndefined()
+  it('says Mangler or Skal leveres beside a health delivery (spec 0023, AC-13)', () => {
+    expect(healthStateWord('missing')).toEqual({
+      text: 'Mangler',
+      tone: 'danger',
+    })
+    expect(healthStateWord('due')).toEqual({
+      text: 'Skal leveres',
+      tone: 'warning',
+    })
+    expect(healthStateWord('done')).toBeUndefined()
+    expect(healthStateWord(undefined)).toBeUndefined()
+  })
+
+  it('names every etterutdanning part with its days (spec 0023, AC-4)', () => {
+    for (const part of continuingEducationParts) {
+      expect(partWord(part), part).toMatch(/\(\d dager\)$/)
+    }
+    expect(partWord('heavy')).toBe('Klasse C og D (2 dager)')
   })
 
   it('words the employment period, or Ikke registrert (AC-4)', () => {

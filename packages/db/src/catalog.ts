@@ -75,7 +75,9 @@ export const tablesAppMayDelete: readonly string[] = [
   'case_person',
   'class_authorisation',
   'member_invite',
+  'teacher_approval_period',
   'teacher_competence',
+  'teacher_continuing_education',
   'teacher_health',
   'teacher_profile',
 ]

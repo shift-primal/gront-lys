@@ -32,6 +32,8 @@ test('a faglig leder gets the school ready from the Klasser tab', async ({
     userId: leader.userId,
   })
   await data.leaderCourse(school.id, leaderId)
+  // Far enough ahead that nothing is owed yet (spec 0023).
+  await data.approvalPeriod(school.id, leaderId)
   await data.offerClass(school.id, 'B')
   await data.authorisation({
     schoolId: school.id,

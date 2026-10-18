@@ -5,13 +5,11 @@ import {
   type CardMember,
   canSaveCompetence,
   canSaveOwnContact,
-  canSetHealthDate,
   competenceChanged,
   competenceKinds,
   editableSections,
   employmentChange,
   firstAidMissing,
-  healthWarning,
   isCurrentCompetence,
   noProfile,
   profileChanges,
@@ -32,25 +30,6 @@ const issues = (result: {
   readonly success: boolean
   readonly error?: { readonly issues: readonly { readonly message: string }[] }
 }) => (result.error?.issues ?? []).map((i) => i.message)
-
-describe('healthWarning (AC-7)', () => {
-  it('says expired before today, nothing on today itself past the window', () => {
-    expect(healthWarning('2026-10-13', today)).toBe('expired')
-    expect(healthWarning(today, today)).toBe('expiring')
-    expect(healthWarning(undefined, today)).toBeUndefined()
-  })
-
-  it('says expiring up to and including today plus 6 months', () => {
-    expect(healthWarning('2027-04-14', today)).toBe('expiring')
-    expect(healthWarning('2027-04-15', today)).toBeUndefined()
-  })
-
-  it('clamps a month end, so 31 August reaches 28 or 29 February', () => {
-    expect(healthWarning('2027-02-28', '2026-08-31')).toBe('expiring')
-    expect(healthWarning('2027-03-01', '2026-08-31')).toBeUndefined()
-    expect(healthWarning('2028-02-29', '2027-08-31')).toBe('expiring')
-  })
-})
 
 describe('competences (AC-10, AC-11)', () => {
   const aid = (validFrom: string, validTo?: string) =>
@@ -98,8 +77,8 @@ describe('competences (AC-10, AC-11)', () => {
     expect(expired).toEqual([rows[3]])
   })
 
-  it('has the nine kinds in the spec order', () => {
-    expect(competenceKinds).toHaveLength(9)
+  it('has the eight kinds (etterutdanning moved out, spec 0023) in the spec order', () => {
+    expect(competenceKinds).toHaveLength(8)
     expect(competenceKinds[0]).toBe('teacher_training')
     expect(competenceKinds.at(-1)).toBe('other')
   })
@@ -228,7 +207,7 @@ describe('editableSections (AC-4 to AC-11)', () => {
   it('lets the leader edit every section of a live card', () => {
     expect(
       Object.values(editableSections(leader, teacher, noProfile, false)),
-    ).toEqual([true, true, true, true, true, true])
+    ).toEqual([true, true, true, true, true, true, true])
   })
 
   it('edits nothing in a closed school or on a deactivated member', () => {
@@ -255,6 +234,7 @@ describe('editableSections (AC-4 to AC-11)', () => {
       teaching: false,
       competences: false,
       authorisations: false,
+      approval: false,
     })
     expect(
       editableSections({ memberId: 'x', role: 'teacher' }, teacher, on, false)
@@ -396,14 +376,6 @@ describe('employmentChange (AC-8, AC-9)', () => {
         today,
       ),
     ).toEqual({ ok: false, error: 'end_before_start' })
-  })
-
-  it('bounds the health date too (AC-17)', () => {
-    expect(canSetHealthDate('2031-10-14', today).ok).toBe(true)
-    expect(canSetHealthDate('2046-10-15', today)).toEqual({
-      ok: false,
-      error: 'invalid_date',
-    })
   })
 })
 

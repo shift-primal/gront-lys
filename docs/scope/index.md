@@ -74,7 +74,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 50 | [Local development and Railway environments](foundations.md) | Foundation | in-progress |
 | 51 | [Faglig leder handover and leaving](people.md) | Next | planned |
 | 52 | [Demo data for development and staging](foundations.md) | Foundation | done |
-| 53 | [Approval period and etterutdanning](people.md) | Slice 3 | planned |
+| 53 | [Approval period and etterutdanning](people.md) | Slice 3 | in-progress |
 
 ## Epics
 

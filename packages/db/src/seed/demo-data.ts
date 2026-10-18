@@ -3,7 +3,11 @@ import type {
   DeviationConclusion,
   Severity,
 } from '@gront-lys/core/cases'
-import type { CompetenceKind, EmploymentStatus } from '@gront-lys/core/people'
+import type {
+  CompetenceKind,
+  ContinuingEducationPart,
+  EmploymentStatus,
+} from '@gront-lys/core/people'
 import type {
   MemberRole,
   MemberStatus,
@@ -79,8 +83,15 @@ export type DemoCard = {
   readonly teachesTgk?: boolean
   readonly teachesTim?: boolean
   readonly teachesFirstAid?: boolean
-  // Months from today the health certificate is valid to; negative has ended.
-  readonly healthMonths?: number
+  // Spec 0023: the approval period ends 31 December this many years after this year; none is
+  // "Ikke registrert". The health certificate was delivered this many days from today, and each
+  // etterutdanning part completed this many days from today.
+  readonly periodEndsYears?: number
+  readonly healthDeliveredDays?: number
+  readonly continuingEducation?: readonly {
+    readonly part: ContinuingEducationPart
+    readonly completedDays: number
+  }[]
   readonly competences: readonly DemoCompetence[]
 }
 
@@ -308,7 +319,14 @@ export const demoCards: readonly DemoCard[] = [
     employedFromDays: -8 * year,
     teachesTgk: true,
     teachesFirstAid: true,
-    healthMonths: 30,
+    periodEndsYears: 0,
+    healthDeliveredDays: -20,
+    continuingEducation: [
+      { part: 'general', completedDays: -300 },
+      { part: 'mc', completedDays: -250 },
+      { part: 'be', completedDays: -200 },
+      { part: 'leader', completedDays: -150 },
+    ],
     competences: [
       firstAidInstructor,
       teacherTraining(12),
@@ -328,10 +346,11 @@ export const demoCards: readonly DemoCard[] = [
     employedFromDays: -5 * year,
     teachesTim: true,
     teachesFirstAid: true,
-    healthMonths: 40,
+    periodEndsYears: 2,
     competences: [firstAidInstructor, teacherTraining(6)],
   },
-  // The health certificate ends within six months: the card warns.
+  // Spec 0023: the period ends this year with the class A part and the health certificate
+  // still owed, so the board shows yellow.
   {
     school: 'trafikkskole-nord',
     person: 'anders@example.no',
@@ -340,7 +359,8 @@ export const demoCards: readonly DemoCard[] = [
     employedFromDays: -3 * year,
     teachesTgk: true,
     teachesFirstAid: true,
-    healthMonths: 3,
+    periodEndsYears: 0,
+    continuingEducation: [{ part: 'general', completedDays: -100 }],
     competences: [
       firstAidInstructor,
       teacherTraining(4),
@@ -352,24 +372,25 @@ export const demoCards: readonly DemoCard[] = [
       },
     ],
   },
-  // A substitute whose health certificate has ended and who has no first aid.
+  // A substitute whose period ended last year with nothing delivered (red), and no first aid. The
+  // old BE part shows under "Annen registrert etterutdanning", since her BE has run out.
   {
     school: 'trafikkskole-nord',
     person: 'maria@example.no',
     mobile: '+4791000004',
     employmentStatus: 'substitute',
     employedFromDays: -1 * year,
-    healthMonths: -1,
+    periodEndsYears: -1,
+    continuingEducation: [{ part: 'be', completedDays: -800 }],
     competences: [teacherTraining(2)],
   },
-  // Teaches first aid without the instructor competence: the card warns.
+  // Teaches first aid without the instructor competence: the card warns. No period end recorded.
   {
     school: 'trafikkskole-nord',
     person: 'Per Hansen',
     employmentStatus: 'active',
     employedFromDays: -10 * year,
     teachesFirstAid: true,
-    healthMonths: 18,
     competences: [
       teacherTraining(15),
       {
@@ -389,7 +410,7 @@ export const demoCards: readonly DemoCard[] = [
     employedFromDays: -9 * year,
     teachesTgk: true,
     teachesFirstAid: true,
-    healthMonths: 40,
+    periodEndsYears: 1,
     competences: [firstAidInstructor, teacherTraining(6)],
   },
   {
@@ -400,7 +421,7 @@ export const demoCards: readonly DemoCard[] = [
     employedFromDays: -2 * year,
     teachesTim: true,
     teachesFirstAid: true,
-    healthMonths: 24,
+    periodEndsYears: 3,
     competences: [
       firstAidInstructor,
       teacherTraining(3),
@@ -417,7 +438,7 @@ export const demoCards: readonly DemoCard[] = [
     person: 'Tor Eriksen',
     employmentStatus: 'active',
     employedFromDays: -6 * year,
-    healthMonths: 12,
+    periodEndsYears: 2,
     competences: [teacherTraining(7)],
   },
   {
@@ -428,7 +449,7 @@ export const demoCards: readonly DemoCard[] = [
     employedFromDays: -4 * year,
     teachesTgk: true,
     teachesFirstAid: true,
-    healthMonths: 28,
+    periodEndsYears: 4,
     competences: [
       firstAidInstructor,
       teacherTraining(10),
@@ -447,7 +468,7 @@ export const demoCards: readonly DemoCard[] = [
     employmentStatus: 'active',
     employedFromDays: -1 * year,
     teachesFirstAid: true,
-    healthMonths: 20,
+    periodEndsYears: 2,
     competences: [firstAidInstructor, teacherTraining(1)],
   },
   {
@@ -455,7 +476,7 @@ export const demoCards: readonly DemoCard[] = [
     person: 'Sander Berg',
     employmentStatus: 'substitute',
     employedFromDays: -200,
-    healthMonths: 9,
+    periodEndsYears: 3,
     competences: [teacherTraining(5)],
   },
 ]

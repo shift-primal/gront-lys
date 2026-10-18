@@ -5,7 +5,7 @@ import type {
   ReadinessTone,
 } from '@gront-lys/core/readiness'
 import { m } from '@gront-lys/i18n/messages'
-import { day } from '#/features/teachers/words'
+import { day, partWord } from '#/features/teachers/words'
 import type { ReadinessGapView } from './actions'
 
 // The board's words (spec 0022): every gap kind and rule code from core, worded here (AC-5, AC-6,
@@ -15,6 +15,7 @@ type Gap = ReadinessGapView<ClassGapKind | PersonGapKind>
 
 const dateOf = (gap: Gap) => (gap.date ? day(gap.date) : '')
 const classOf = (gap: Gap) => gap.classLabel ?? ''
+const partOf = (gap: Gap) => (gap.part ? partWord(gap.part) : '')
 
 const gapWords: Readonly<
   Record<ClassGapKind | PersonGapKind, (gap: Gap) => string>
@@ -44,10 +45,20 @@ const gapWords: Readonly<
   authorisation_waiting: (gap) =>
     m.readiness_gap_authorisation_waiting({ klasse: classOf(gap) }),
   first_aid_instructor_missing: () => m.readiness_gap_first_aid(),
-  health_expired: (gap) =>
-    m.readiness_gap_health_expired({ date: dateOf(gap) }),
-  health_expiring: (gap) =>
-    m.readiness_gap_health_expiring({ date: dateOf(gap) }),
+  approval_period_missing: () => m.readiness_gap_approval_period_missing(),
+  health_due: (gap) => m.readiness_gap_health_due({ date: dateOf(gap) }),
+  health_missing: (gap) =>
+    m.readiness_gap_health_missing({ date: dateOf(gap) }),
+  continuing_education_due: (gap) =>
+    m.readiness_gap_continuing_education_due({
+      part: partOf(gap),
+      date: dateOf(gap),
+    }),
+  continuing_education_missing: (gap) =>
+    m.readiness_gap_continuing_education_missing({
+      part: partOf(gap),
+      date: dateOf(gap),
+    }),
   deputy_without_area: () => m.readiness_gap_deputy_without_area(),
   leader_course_missing: () => m.readiness_gap_leader_course(),
 }
@@ -63,6 +74,10 @@ export const ruleWords: Readonly<Record<ReadinessRule, () => string>> = {
   tof_5_2: m.readiness_rule_tof_5_2,
   tlf_18: m.readiness_rule_tlf_18,
   tlf_18_5: m.readiness_rule_tlf_18_5,
+  tlf_20: m.readiness_rule_tlf_20,
+  tlf_19_1: m.readiness_rule_tlf_19_1,
+  tlf_19_2: m.readiness_rule_tlf_19_2,
+  tlf_19_3: m.readiness_rule_tlf_19_3,
   tof_6_1_5: m.readiness_rule_tof_6_1_5,
   tof_6_6_5: m.readiness_rule_tof_6_6_5,
   tlf_5_1: m.readiness_rule_tlf_5_1,

@@ -32,7 +32,9 @@ export { appRole, platformRole } from './roles.ts'
 export { school } from './school.ts'
 export { schoolEvent } from './school-event.ts'
 export {
+  teacherApprovalPeriod,
   teacherCompetence,
+  teacherContinuingEducation,
   teacherHealth,
   teacherProfile,
 } from './teacher.ts'

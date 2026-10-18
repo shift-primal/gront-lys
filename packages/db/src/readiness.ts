@@ -1,4 +1,7 @@
-import type { CompetencePeriod } from '@gront-lys/core/people'
+import type {
+  CompetencePeriod,
+  ContinuingEducationRow,
+} from '@gront-lys/core/people'
 import type { ReadinessFacts, ReadinessMember } from '@gront-lys/core/readiness'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
 import { and, asc, eq, isNull, ne } from 'drizzle-orm'
@@ -10,7 +13,9 @@ import {
   deputyAreaAssignment,
   licenceClass,
   member,
+  teacherApprovalPeriod,
   teacherCompetence,
+  teacherContinuingEducation,
   teacherHealth,
   teacherProfile,
 } from './schema/index.ts'
@@ -58,7 +63,8 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
       familyName: member.familyName,
       employmentStatus: teacherProfile.employmentStatus,
       teachesFirstAid: teacherProfile.teachesFirstAid,
-      healthValidUntil: teacherHealth.certificateValidUntil,
+      healthDeliveredOn: teacherHealth.deliveredOn,
+      approvalPeriodEndsOn: teacherApprovalPeriod.periodEndsOn,
     })
     .from(member)
     .leftJoin(
@@ -75,6 +81,13 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
         eq(teacherHealth.memberId, member.id),
       ),
     )
+    .leftJoin(
+      teacherApprovalPeriod,
+      and(
+        eq(teacherApprovalPeriod.schoolId, member.schoolId),
+        eq(teacherApprovalPeriod.memberId, member.id),
+      ),
+    )
     .where(ne(member.role, 'office'))
     // The board lists people by family name within a tone (AC-6); the core sort keeps this order.
     .orderBy(asc(member.familyName), asc(member.givenName), asc(member.id))
@@ -86,6 +99,15 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
       validTo: teacherCompetence.validTo,
     })
     .from(teacherCompetence)
+  // Spec 0023: every completed etterutdanning part; core decides which ones count.
+  const parts = await tx
+    .select({
+      id: teacherContinuingEducation.id,
+      memberId: teacherContinuingEducation.memberId,
+      part: teacherContinuingEducation.part,
+      completedOn: teacherContinuingEducation.completedOn,
+    })
+    .from(teacherContinuingEducation)
   const authorisationsOf = await readAuthorisationsOf(
     tx,
     members.map((m) => m.id),
@@ -108,13 +130,21 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
     })
     competencesOf.set(c.memberId, list)
   }
+  const partsOf = new Map<string, ContinuingEducationRow[]>()
+  for (const p of parts) {
+    const list = partsOf.get(p.memberId) ?? []
+    list.push({ id: p.id, part: p.part, completedOn: p.completedOn })
+    partsOf.set(p.memberId, list)
+  }
   const readinessMembers: ReadinessMember[] = members.map((m) => ({
     id: m.id,
     role: m.role,
     status: m.status,
     employmentStatus: m.employmentStatus ?? 'active',
     teachesFirstAid: m.teachesFirstAid ?? false,
-    healthValidUntil: m.healthValidUntil ?? undefined,
+    approvalPeriodEndsOn: m.approvalPeriodEndsOn ?? undefined,
+    healthDeliveredOn: m.healthDeliveredOn ?? undefined,
+    continuingEducation: partsOf.get(m.id) ?? [],
     competences: competencesOf.get(m.id) ?? [],
     authorisations: (authorisationsOf.get(m.id) ?? []).map((a) => ({
       id: a.id,

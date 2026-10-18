@@ -16,13 +16,13 @@ Record and confirm each teacher's class authorisations (F-032): what was shown, 
 ### 18. Compliance readiness board · done · GA
 One computation of whether the school is lawfully set up (F-088), covering the school check (F-007) and class coverage (F-071): offered classes, faglig leder and deputy cover, confirmed authorisations, TEA confirmation, recertifications, health certificates, first aid, routines, and unreported changes. A grid of classes and people in green, yellow, or red, where every red cell links to the exact fix. A summary sits on top of the inbox. Done · spec [0022](../specs/0022-compliance-readiness-board/index.md) · code in `packages/core/src/readiness/`, `packages/db/src/readiness.ts`, `apps/web/src/features/readiness/`
 
-### 53. Approval period and etterutdanning · planned · GA
+### 53. Approval period and etterutdanning · in-progress · GA
 Each trafikklærer's and faglig leder's approval period end date, the health certificate as the date it was delivered in the period's last six months, and each etterutdanning part (general, each class group held, faglig leder) with its completion date, on the teacher card and the readiness board: yellow a year before the end (six months for health), red once the period has ended with something missing. Split out of #18 by the pre-ship review on 2026-10-18; group 1's first period ends 31 December 2026 (trafikklærerforskriften § 36).
 **Done when:** every active teacher and the faglig leder shows their period, health delivery and parts on the card; the board shows each missing one in the right tone with its rule; a person with no period shows "Godkjenningsperioden er ikke registrert"; nothing beyond dates is stored.
 spec [0023](../specs/0023-approval-period-etterutdanning/index.md) · build after #102 (migration `0033`, one migration in flight at a time) · code in `packages/core/src/people/`, `packages/core/src/readiness/`, `packages/db/src/teachers.ts`, `packages/db/src/readiness.ts`, `apps/web/src/features/teachers/`, `apps/web/src/features/readiness/`
 - [x] Design it (spec): `/architect approval period and etterutdanning`
 - [ ] Build it: `/develop approval period and etterutdanning`
-  - [ ] Data and core: the migration, the period and part rules, reads and writes with RLS (AC-2, AC-4, AC-6, AC-16, AC-17)
+  - [x] Data and core: the migration, the period and part rules, reads and writes with RLS (AC-2, AC-4, AC-6, AC-16, AC-17)
   - [ ] Card: "Godkjenning og etterutdanning", the reworded "Helseattest", server functions (AC-1, AC-3, AC-5, AC-14, AC-15)
   - [ ] Board and list: the new gaps and rules, the scope note, the health column (AC-7 to AC-13)
   - [ ] Prove it: Playwright and axe on the card and the board, demo seed (AC-1 to AC-18)

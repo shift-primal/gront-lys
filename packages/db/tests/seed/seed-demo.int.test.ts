@@ -190,5 +190,29 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       ['BE', 'ok'],
       ['C1', 'danger'],
     ])
+    // Spec 0023: Maria's period ended last year with nothing delivered, Anders owes his class A
+    // part this year, Per has no period end, and Silje has every part.
+    const { rows: people } = await dbs.owner.query<{
+      id: string
+      name: string
+    }>(
+      `select m.id, m.given_name as name from member m join school s on s.id = m.school_id
+       where s.slug = 'trafikkskole-nord'`,
+    )
+    const gapsOf = (name: string) =>
+      result.value.people
+        .find((p) => p.memberId === people.find((r) => r.name === name)?.id)
+        ?.gaps.map((g) => (g.part ? `${g.kind}:${g.part}` : g.kind)) ?? []
+    expect(gapsOf('Maria')).toEqual(
+      expect.arrayContaining([
+        'health_missing',
+        'continuing_education_missing:general',
+      ]),
+    )
+    expect(gapsOf('Anders')).toContain('continuing_education_due:mc')
+    expect(gapsOf('Per')).toContain('approval_period_missing')
+    expect(
+      gapsOf('Silje').filter((k) => k.startsWith('continuing_education')),
+    ).toEqual([])
   })
 })
