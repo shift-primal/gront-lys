@@ -9,6 +9,7 @@ import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
 import { roleWord } from '#/features/people/words'
 import type { TeacherCardView } from './actions'
+import { ApprovalSection } from './approval-section'
 import { AuthorisationSection } from './authorisation-section'
 import {
   ContactSection,
@@ -19,11 +20,11 @@ import {
 import { CompetenceSection } from './competences'
 import { DeputySection } from './deputy-section'
 import { HealthDate } from './health-date'
-import { periodText, statusWord } from './words'
+import { day, periodText, statusWord } from './words'
 
 // /s/<slug>/laerere/<memberId> and /s/<slug>/mitt-laererkort (spec 0013, AC-4, AC-5): who the
-// person is, then one section at a time. The health date shows only to the leader and the
-// person (AC-7).
+// person is, then one section at a time. The health date, the approval period and etterutdanning
+// show only to the leader and the person (AC-7, spec 0023 AC-14).
 export function TeacherCardPage({
   schoolSlug,
   card,
@@ -97,6 +98,12 @@ export function TeacherCardPage({
             ...(card.showHealth
               ? [
                   {
+                    term: m.teachers_field_period_ends(),
+                    detail: card.approval?.period
+                      ? day(card.approval.period.end)
+                      : m.teachers_approval_none(),
+                  },
+                  {
                     term: m.teachers_field_health(),
                     detail: <HealthDate card={card} />,
                   },
@@ -108,7 +115,10 @@ export function TeacherCardPage({
       <ContactSection schoolSlug={schoolSlug} card={card} />
       <EmploymentSection schoolSlug={schoolSlug} card={card} />
       {card.showHealth ? (
-        <HealthSection schoolSlug={schoolSlug} card={card} />
+        <>
+          <ApprovalSection schoolSlug={schoolSlug} card={card} />
+          <HealthSection schoolSlug={schoolSlug} card={card} />
+        </>
       ) : null}
       <TeachingSection schoolSlug={schoolSlug} card={card} />
       <AuthorisationSection schoolSlug={schoolSlug} card={card} />

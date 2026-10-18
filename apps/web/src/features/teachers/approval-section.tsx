@@ -1,0 +1,560 @@
+import {
+  approvalPeriodFields,
+  type ContinuingEducationPart,
+  continuingEducationFields,
+  continuingEducationParts,
+  earliestCardDay,
+  endsOnNewYearsEve,
+  type RequirementState,
+} from '@gront-lys/core/people'
+import type { ContinuingEducationRecord } from '@gront-lys/db'
+import { m } from '@gront-lys/i18n/messages'
+import { Badge, type BadgeTone } from '@gront-lys/ui/badge'
+import { Button } from '@gront-lys/ui/button'
+import { DescriptionList } from '@gront-lys/ui/description-list'
+import { Dialog } from '@gront-lys/ui/dialog'
+import { Field } from '@gront-lys/ui/field'
+import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { Input } from '@gront-lys/ui/input'
+import { Select } from '@gront-lys/ui/select'
+import { useForm, useStore } from '@tanstack/react-form'
+import { useRouter } from '@tanstack/react-router'
+import { useState } from 'react'
+import { EditableSection } from '#/features/shell/editable-section'
+import type { ApprovalView, TeacherCardView } from './actions'
+import { DateField, ReadCard, useSave } from './card-sections'
+import {
+  addContinuingEducation,
+  removeContinuingEducation,
+  saveApprovalPeriod,
+} from './server'
+import {
+  day,
+  partWord,
+  refusalText,
+  sectionResult,
+  teacherFieldError,
+} from './words'
+
+// "Godkjenning og etterutdanning" (spec 0023, AC-1, AC-2, AC-5): the period end the leader types
+// from Statens vegvesen, the period worked out from it, and each etterutdanning part owed with
+// the completion that counts for this period. Shown only to the leader and the person (AC-14).
+
+type Answer =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly error: string }
+
+type SectionProps = {
+  readonly schoolSlug: string
+  readonly card: TeacherCardView
+}
+
+type Open =
+  | { readonly kind: 'add' }
+  | { readonly kind: 'remove'; readonly row: ContinuingEducationRecord }
+  | { readonly kind: 'clear' }
+
+export function ApprovalSection({ schoolSlug, card }: SectionProps) {
+  const approval = card.approval
+  const router = useRouter()
+  const editable = card.editable.approval
+  const [open, setOpen] = useState<Open | undefined>()
+  // A new key per opening, so a dialog starts empty.
+  const [key, setKey] = useState(0)
+  const start = (next: Open) => {
+    setKey((k) => k + 1)
+    setOpen(next)
+  }
+  const close = (isOpen: boolean) => {
+    if (!isOpen) setOpen(undefined)
+  }
+  const startOf = (view: ApprovalView | undefined) => ({
+    periodEndsOn: view?.period?.end ?? '',
+  })
+  const form = useForm({
+    defaultValues: startOf(approval),
+    validators: { onSubmit: approvalPeriodFields },
+    onSubmit: async ({ value }) => {
+      const sent = await saveApprovalPeriod({
+        data: {
+          slug: schoolSlug,
+          memberId: card.memberId,
+          version: approval?.version,
+          periodEndsOn: value.periodEndsOn,
+        },
+      }).catch(() => undefined)
+      answer.current = sectionResult(sent)
+      if (answer.current.ok) {
+        form.reset(value)
+        await router.invalidate()
+      }
+    },
+  })
+  const { answer, save } = useSave(form)
+  const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const typed = useStore(form.store, (s) => s.values.periodEndsOn)
+  if (!approval) return null
+
+  const read = () => (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        <DescriptionList
+          items={[
+            {
+              term: m.teachers_field_period_ends(),
+              detail: approval.period ? (
+                <span className="flex flex-col gap-1">
+                  {day(approval.period.end)}
+                  <span className="text-sm text-text-muted">
+                    {m.teachers_approval_period({
+                      from: day(approval.period.start),
+                      to: day(approval.period.end),
+                    })}
+                  </span>
+                </span>
+              ) : (
+                m.teachers_approval_none()
+              ),
+            },
+          ]}
+        />
+        <p className="text-sm text-text-muted">{m.teachers_approval_note()}</p>
+        {editable && approval.period ? (
+          <div>
+            <Button
+              variant="secondary"
+              onClick={() => start({ kind: 'clear' })}
+            >
+              {m.teachers_approval_remove()}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <ContinuingEducation
+        approval={approval}
+        editable={editable}
+        onAdd={() => start({ kind: 'add' })}
+        onRemove={(row) => start({ kind: 'remove', row })}
+      />
+    </div>
+  )
+
+  return (
+    <>
+      {editable ? (
+        <EditableSection
+          id="godkjenning"
+          title={m.teachers_approval_heading()}
+          isDirty={dirty}
+          labels={{ edit: m.teachers_edit() }}
+          renderRead={read}
+          renderEdit={() => (
+            <div className="flex flex-col gap-4">
+              <form.Field name="periodEndsOn">
+                {(field) => (
+                  <DateField
+                    field={field}
+                    label={m.teachers_field_period_ends()}
+                    required
+                    today={card.today}
+                  />
+                )}
+              </form.Field>
+              {/^\d{4}-\d{2}-\d{2}$/.test(typed) &&
+              !endsOnNewYearsEve(typed) ? (
+                <InlineStatus tone="warning">
+                  {m.teachers_approval_not_new_years_eve()}
+                </InlineStatus>
+              ) : null}
+              <p className="text-sm text-text-muted">
+                {m.teachers_approval_note()}
+              </p>
+            </div>
+          )}
+          onSave={save}
+          onKeepMine={save}
+          onCancel={() => form.reset(startOf(approval))}
+        />
+      ) : (
+        <ReadCard id="godkjenning" title={m.teachers_approval_heading()}>
+          {read()}
+        </ReadCard>
+      )}
+      {editable && open?.kind === 'add' ? (
+        <AddPartDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          card={card}
+          approval={approval}
+          onOpenChange={close}
+        />
+      ) : null}
+      {editable && open?.kind === 'remove' ? (
+        <RemovePartDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          memberId={card.memberId}
+          row={open.row}
+          onOpenChange={close}
+        />
+      ) : null}
+      {editable && open?.kind === 'clear' ? (
+        <ClearPeriodDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          memberId={card.memberId}
+          version={approval.version}
+          onOpenChange={close}
+          onRemoved={() => form.reset({ periodEndsOn: '' })}
+        />
+      ) : null}
+    </>
+  )
+}
+
+// A part's state as a badge beside it: the deadline while it is due, "Mangler" once the period
+// has ended without it (AC-8, AC-9); nothing before the warning starts or once done.
+function stateBadge(
+  state: RequirementState | undefined,
+  end: string | undefined,
+): { readonly text: string; readonly tone: BadgeTone } | undefined {
+  if (state === 'due' && end) {
+    return { text: m.teachers_ce_due({ date: day(end) }), tone: 'warning' }
+  }
+  if (state === 'missing')
+    return { text: m.teachers_ce_missing(), tone: 'danger' }
+  return undefined
+}
+
+function ContinuingEducation({
+  approval,
+  editable,
+  onAdd,
+  onRemove,
+}: {
+  readonly approval: ApprovalView
+  readonly editable: boolean
+  readonly onAdd: () => void
+  readonly onRemove: (row: ContinuingEducationRecord) => void
+}) {
+  const end = approval.period?.end
+  const remove = (row: ContinuingEducationRecord) =>
+    editable ? (
+      <Button
+        variant="secondary"
+        aria-label={m.teachers_ce_remove_label({
+          part: partWord(row.part),
+          date: day(row.completedOn),
+        })}
+        onClick={() => onRemove(row)}
+      >
+        {m.teachers_ce_remove()}
+      </Button>
+    ) : null
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-lg">{m.teachers_ce_heading()}</h3>
+        {editable ? (
+          <Button variant="secondary" onClick={onAdd}>
+            {m.teachers_ce_add()}
+          </Button>
+        ) : null}
+      </div>
+      {approval.period ? null : (
+        <p className="text-sm text-text-muted">{m.teachers_ce_no_period()}</p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {approval.parts.map(({ part, row, state }) => {
+          const badge = stateBadge(state, end)
+          return (
+            <li
+              key={part}
+              className="flex flex-col gap-2 rounded-control border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="font-medium">{partWord(part)}</p>
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  {row
+                    ? m.teachers_ce_done({ date: day(row.completedOn) })
+                    : m.teachers_ce_none()}
+                  {badge ? <Badge tone={badge.tone}>{badge.text}</Badge> : null}
+                </p>
+              </div>
+              {row ? <div className="shrink-0">{remove(row)}</div> : null}
+            </li>
+          )
+        })}
+      </ul>
+      {approval.otherRows.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          <h4 className="font-semibold">{m.teachers_ce_other()}</h4>
+          <ul className="flex flex-col gap-3">
+            {approval.otherRows.map((row) => (
+              <li
+                key={row.id}
+                className="flex flex-col gap-2 rounded-control border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="font-medium">{partWord(row.part)}</p>
+                  <p className="text-sm">
+                    {m.teachers_ce_done({ date: day(row.completedOn) })}
+                  </p>
+                </div>
+                <div className="shrink-0">{remove(row)}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <p className="text-sm text-text-muted">{m.teachers_ce_note()}</p>
+    </div>
+  )
+}
+
+// Runs one write and closes on success after the page reloads; a refusal stays in the dialog.
+function useSubmit(onOpenChange: (open: boolean) => void) {
+  const router = useRouter()
+  const [failure, setFailure] = useState<string | undefined>()
+  async function run(send: () => Promise<Answer>) {
+    setFailure(undefined)
+    const answer = await send().catch(() => undefined)
+    if (!answer) {
+      setFailure(m.admin_failed())
+      return
+    }
+    if (!answer.ok) {
+      setFailure(refusalText(answer.error))
+      return
+    }
+    await router.invalidate()
+    onOpenChange(false)
+  }
+  return { failure, run }
+}
+
+// "Registrer fullført del" (AC-5): every part, the owed ones first, the first one still owed
+// chosen; a day not after today.
+function AddPartDialog({
+  schoolSlug,
+  card,
+  approval,
+  onOpenChange,
+}: {
+  readonly schoolSlug: string
+  readonly card: TeacherCardView
+  readonly approval: ApprovalView
+  readonly onOpenChange: (open: boolean) => void
+}) {
+  const { failure, run } = useSubmit(onOpenChange)
+  const owed = approval.parts.map((p) => p.part)
+  const choices: readonly ContinuingEducationPart[] = [
+    ...owed,
+    ...continuingEducationParts.filter((p) => !owed.includes(p)),
+  ]
+  const form = useForm({
+    defaultValues: {
+      part:
+        approval.parts.find((p) => p.row === undefined)?.part ??
+        choices[0] ??
+        'general',
+      completedOn: '',
+    },
+    validators: { onSubmit: continuingEducationFields },
+    onSubmit: ({ value }) =>
+      run(() =>
+        addContinuingEducation({
+          data: { ...value, slug: schoolSlug, memberId: card.memberId },
+        }),
+      ),
+  })
+  return (
+    <Dialog
+      open
+      onOpenChange={onOpenChange}
+      title={m.teachers_ce_add()}
+      holdsUnsavedInput
+    >
+      <form
+        method="post"
+        noValidate
+        className="flex flex-col gap-5"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void form.handleSubmit()
+        }}
+      >
+        <form.Field name="part">
+          {(field) => (
+            <Field label={m.teachers_field_part()} required>
+              <Select
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) =>
+                  field.handleChange(e.target.value as ContinuingEducationPart)
+                }
+              >
+                {choices.map((part) => (
+                  <option key={part} value={part}>
+                    {partWord(part)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="completedOn">
+          {(field) => (
+            <Field
+              label={m.teachers_field_completed_on()}
+              required
+              error={teacherFieldError(field.name, field.state.meta.errors)}
+            >
+              <Input
+                type="date"
+                name={field.name}
+                min={earliestCardDay}
+                max={card.today}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" disabled={submitting}>
+                {m.teachers_ce_save()}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={submitting}
+                onClick={() => onOpenChange(false)}
+              >
+                {m.teachers_cancel()}
+              </Button>
+            </div>
+          )}
+        </form.Subscribe>
+      </form>
+    </Dialog>
+  )
+}
+
+// "Fjern" on a part row typed by mistake (AC-5), after a confirm.
+function RemovePartDialog({
+  schoolSlug,
+  memberId,
+  row,
+  onOpenChange,
+}: {
+  readonly schoolSlug: string
+  readonly memberId: string
+  readonly row: ContinuingEducationRecord
+  readonly onOpenChange: (open: boolean) => void
+}) {
+  const { failure, run } = useSubmit(onOpenChange)
+  const [busy, setBusy] = useState(false)
+  return (
+    <Dialog
+      open
+      onOpenChange={onOpenChange}
+      title={m.teachers_ce_remove_title()}
+      description={m.teachers_ce_remove_body()}
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => onOpenChange(false)}
+          >
+            {m.teachers_cancel()}
+          </Button>
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              await run(() =>
+                removeContinuingEducation({
+                  data: { slug: schoolSlug, memberId, id: row.id },
+                }),
+              )
+              setBusy(false)
+            }}
+          >
+            {m.teachers_ce_remove()}
+          </Button>
+        </>
+      }
+    >
+      <p className="font-medium">
+        {partWord(row.part)},{' '}
+        {m.teachers_ce_done({ date: day(row.completedOn) })}
+      </p>
+      <InlineStatus tone="danger">{failure}</InlineStatus>
+    </Dialog>
+  )
+}
+
+// "Fjern datoen" on the period end (AC-1), after a confirm.
+function ClearPeriodDialog({
+  schoolSlug,
+  memberId,
+  version,
+  onOpenChange,
+  onRemoved,
+}: {
+  readonly schoolSlug: string
+  readonly memberId: string
+  readonly version: number | undefined
+  readonly onOpenChange: (open: boolean) => void
+  // Called only once the date is gone, so a cancelled confirm leaves the form as it was.
+  readonly onRemoved: () => void
+}) {
+  const { failure, run } = useSubmit((open) => {
+    if (!open) onRemoved()
+    onOpenChange(open)
+  })
+  const [busy, setBusy] = useState(false)
+  return (
+    <Dialog
+      open
+      onOpenChange={onOpenChange}
+      title={m.teachers_approval_remove_title()}
+      description={m.teachers_approval_remove_body()}
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => onOpenChange(false)}
+          >
+            {m.teachers_cancel()}
+          </Button>
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              await run(() =>
+                saveApprovalPeriod({
+                  data: { slug: schoolSlug, memberId, version },
+                }),
+              )
+              setBusy(false)
+            }}
+          >
+            {m.teachers_approval_remove()}
+          </Button>
+        </>
+      }
+    >
+      <InlineStatus tone="danger">{failure}</InlineStatus>
+    </Dialog>
+  )
+}

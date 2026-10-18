@@ -14,6 +14,7 @@ import {
   getReadinessAction,
   readinessSummaryAction,
 } from '../../../src/features/readiness/actions.ts'
+import { gapText } from '../../../src/features/readiness/words.ts'
 import { signedInAs } from '../../support/signed-in'
 
 // Spec 0022 through the school handler: the leader alone sees the board (AC-1), the board and
@@ -179,6 +180,37 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
       expect(await board(userId)).toEqual({ ok: false, error: 'not_found' })
       expect(await summary(userId)).toEqual({ ok: false, error: 'not_found' })
     }
+  })
+
+  // Spec 0023, AC-8, AC-9: with a period ending this year, the leader owes the health
+  // certificate, the general part and the leader part, each linking to the card.
+  it('lists what the approval period still owes, worded, with the card section', async () => {
+    await dbs.owner.query(
+      `insert into teacher_approval_period (school_id, member_id, period_ends_on)
+       values ($1, $2, '2026-12-31')`,
+      [school.id, leader],
+    )
+    await dbs.owner.query(
+      `insert into teacher_continuing_education (school_id, member_id, part, completed_on)
+       values ($1, $2, 'general', '2026-03-01')`,
+      [school.id, leader],
+    )
+    const answer = await board(leaderUser)
+    if (!answer.ok) throw new Error(answer.error)
+    const mine = answer.value.people.find((p) => p.memberId === leader)
+    expect(
+      mine?.gaps.map((g) => [g.kind, g.tone, g.rule, g.part ?? '']),
+    ).toEqual([
+      ['health_due', 'warning', 'tlf_18_5', ''],
+      ['continuing_education_due', 'warning', 'tlf_19_3', 'leader'],
+      ['leader_course_missing', 'warning', 'tlf_5_1', ''],
+    ])
+    const [health, part] = mine?.gaps ?? []
+    expect(health?.fix).toMatchObject({ kind: 'card', section: 'helseattest' })
+    expect(part?.fix).toMatchObject({ kind: 'card', section: 'godkjenning' })
+    expect(part && gapText(part)).toBe(
+      'Faglig leder (3 dager) er ikke registrert som fullført. Fristen er 31. desember 2026',
+    )
   })
 
   it('shows a closed school read only', async () => {

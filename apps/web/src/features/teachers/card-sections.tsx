@@ -34,6 +34,7 @@ import {
   saveTeacherTeaching,
 } from './server'
 import {
+  day,
   periodText,
   refusalText,
   sectionResult,
@@ -64,7 +65,7 @@ type FieldApi<V> = {
   readonly handleChange: (value: V) => void
 }
 
-function ReadCard({
+export function ReadCard({
   id,
   title,
   children,
@@ -93,7 +94,7 @@ function ReadCard({
 const yesNo = (value: boolean) => (value ? m.teachers_yes() : m.teachers_no())
 
 // Runs a form's submit and answers the `Section` with what the save said.
-function useSave(form: {
+export function useSave(form: {
   handleSubmit: () => Promise<void>
   state: { isValid: boolean }
 }) {
@@ -113,16 +114,19 @@ function useSave(form: {
   return { answer, save }
 }
 
-function DateField<V extends string | undefined>({
+export function DateField<V extends string | undefined>({
   field,
   label,
   required,
   today,
+  max,
 }: {
   readonly field: FieldApi<V>
   readonly label: string
   readonly required?: boolean
   readonly today: string
+  // The latest day offered; the card's bound (today plus 20 years) when left out.
+  readonly max?: string
 }) {
   return (
     <Field
@@ -134,7 +138,7 @@ function DateField<V extends string | undefined>({
         type="date"
         name={field.name}
         min={earliestCardDay}
-        max={latestCardDay(today)}
+        max={max ?? latestCardDay(today)}
         value={field.state.value ?? ''}
         onBlur={field.handleBlur}
         onChange={(e) => field.handleChange(e.target.value as V)}
@@ -426,7 +430,8 @@ export function EmploymentSection({ schoolSlug, card }: SectionProps) {
   )
 }
 
-// "Helseattest" (AC-7): the date only, never the certificate. "Fjern datoen" asks first.
+// "Helseattest" (AC-7, spec 0023 AC-3): the delivery date only, never the certificate. "Fjern
+// datoen" asks first.
 export function HealthSection({ schoolSlug, card }: SectionProps) {
   const router = useRouter()
   const [removing, setRemoving] = useState(false)
@@ -474,8 +479,20 @@ export function HealthSection({ schoolSlug, card }: SectionProps) {
     await router.invalidate()
   }
 
+  // Spec 0023, AC-3: with a period end, when the delivery is due.
+  const period = card.approval?.period
   const note = () => (
-    <p className="text-sm text-text-muted">{m.teachers_health_note()}</p>
+    <div className="flex flex-col gap-2">
+      {period ? (
+        <p>
+          {m.teachers_health_window({
+            from: day(period.healthWindowStart),
+            to: day(period.end),
+          })}
+        </p>
+      ) : null}
+      <p className="text-sm text-text-muted">{m.teachers_health_note()}</p>
+    </div>
   )
   const read = () => (
     <div className="flex flex-col gap-4">
@@ -522,6 +539,7 @@ export function HealthSection({ schoolSlug, card }: SectionProps) {
                   label={m.teachers_field_delivered_on()}
                   required
                   today={card.today}
+                  max={card.today}
                 />
               )}
             </form.Field>

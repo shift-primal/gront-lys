@@ -1,3 +1,4 @@
+import { m } from '@gront-lys/i18n/messages'
 import { describe, expect, it } from 'vitest'
 import {
   gapKinds,
@@ -47,5 +48,18 @@ describe('the readiness words', () => {
     for (const words of Object.values(ruleWords)) {
       expect(words()).toMatch(/forskriften § \d/)
     }
+  })
+
+  // Spec 0023, AC-11 and AC-12: the new rules cite their paragraph, and the scope note names
+  // what the board now checks.
+  it('words the approval period rules and lists them in the scope note', () => {
+    expect(ruleWords.tlf_20()).toContain('trafikklærerforskriften § 20')
+    expect(ruleWords.tlf_19_1()).toContain('§ 19 (1) og § 23')
+    expect(ruleWords.tlf_19_2()).toContain('§ 19 (2) og § 24')
+    expect(ruleWords.tlf_19_3()).toContain('§ 19 (3) og § 25')
+    expect(ruleWords.tlf_18()).toContain('§ 18 og § 36')
+    expect(m.readiness_scope_note()).toContain(
+      'godkjenningsperiode, helseattest, etterutdanning',
+    )
   })
 })
