@@ -72,7 +72,7 @@ test('a faglig leder invites a teacher by email, and the teacher lands in the sc
   const email = `e2e-laerer-${crypto.randomUUID().slice(0, 8)}@example.no`
   const dialog = await fillInvite(page, email)
   await expect(
-    dialog.getByText('Lærere må være godkjent av Statens vegvesen'),
+    dialog.getByText('Trafikkskolen skal bruke godkjente trafikklærere'),
   ).toBeVisible()
   await noAxeViolations(page)
   await dialog

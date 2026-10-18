@@ -104,6 +104,7 @@ test('the deviation list filters in the URL, shows a teacher only theirs, and ha
   expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
 
   // A category filter lives in the URL and runs on the server.
+  await page.getByLabel('Hva slags').focus()
   await page.getByLabel('Hva slags').selectOption({ label: 'Nestenulykke' })
   await expect(page).toHaveURL(/category=near_miss/)
   await expect(rows).toHaveCount(2)
