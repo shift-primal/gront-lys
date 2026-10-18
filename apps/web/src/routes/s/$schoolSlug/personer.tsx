@@ -1,7 +1,9 @@
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { z } from 'zod'
 import { PeoplePage } from '#/features/people/people-page'
 import { listPeople } from '#/features/people/server'
+import { pageHead } from '#/features/shell/page-head'
 
 const search = z.object({
   side: z.coerce.number().int().min(1).optional().catch(undefined),
@@ -10,6 +12,7 @@ const search = z.object({
 
 // The faglig leder's people page (spec 0010). Anyone else gets the not found page (AC-2).
 export const Route = createFileRoute('/s/$schoolSlug/personer')({
+  head: () => pageHead(m.people_title()),
   validateSearch: search,
   loaderDeps: ({ search: { side, visDeaktiverte } }) => ({
     page: side ?? 1,

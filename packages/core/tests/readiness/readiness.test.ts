@@ -284,14 +284,14 @@ describe('people (spec 0022, AC-6)', () => {
     })
   })
 
-  it('flags first aid without an instructor approval as red, health only as yellow', () => {
+  it('flags first aid without an instructor approval and an expired health certificate as red, an expiring one as yellow', () => {
     const [p] = peopleOf([
       leader(),
       member('t', { teachesFirstAid: true, healthValidUntil: '2026-01-01' }),
     ])
     expect(p?.gaps.map((g) => [g.kind, g.tone])).toEqual([
       ['first_aid_instructor_missing', 'danger'],
-      ['health_expired', 'warning'],
+      ['health_expired', 'danger'],
     ])
     const [soon] = peopleOf([
       leader(),

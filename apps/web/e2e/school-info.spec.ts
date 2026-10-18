@@ -169,7 +169,7 @@ test('the postal address copies the place of business, and a TEA date can be cle
 }) => {
   const { context, page } = await schoolPage(browser, baseURL, leader, data)
   const hint =
-    'Endringer i foretaksnavn, organisasjonsnummer eller forretningssted skal meldes skriftlig til Statens vegvesen straks (trafikkopplæringsforskriften § 5-3).'
+    'Endringer i foretaksnavn, organisasjonsnummer eller forretningssted kan være meldepliktige og bør da meldes skriftlig til Statens vegvesen straks (trafikkopplæringsforskriften § 5-3 (6)).'
   await expect(
     section(page, 'Navn og godkjenning').getByText(hint),
   ).toBeVisible()

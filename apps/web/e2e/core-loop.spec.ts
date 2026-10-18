@@ -81,7 +81,7 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await expect(waiting).toContainText('Venter på din vurdering.')
   await waiting.getByRole('link', { name: `Vurder: ${title}` }).click()
   await page.waitForURL(`**${base}/sak/AVV-1`)
-  await expect(page).toHaveTitle('Sak AVV-1')
+  await expect(page).toHaveTitle('Sak AVV-1 – Grønt Lys')
   await expect(page.getByText('Høy', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Start behandling' }).click()

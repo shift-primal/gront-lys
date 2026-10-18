@@ -90,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Migration `0028_general_deviations` adds `case_file.category` with a CHECK generated from the case types, and the `category_changed` event kind. The description of a deviation now saves through `saveDeviationSection`; `updateCaseFields` keeps only "Ansvar og frist".
 
 ### Security
+- Setting a member to "Sluttet" on the teacher card asks for step up (spec 0014 AC-8), and an email with a link off the app's origin is refused and reported (`link_refused`).
 - Guessing is slowed down instead of locking accounts: at most 5 sign in attempts a minute per IP, then a limit per email and IP, and a limit per email from all IPs. A wrong password and an unknown email get the same answer. An attempt one IP already had refused does not count toward the limit for all IPs, so one machine cannot lock an email out for everyone (see [the review](https://github.com/shift-primal/gront-lys-app/blob/58181ff1248b1e781a7cc3a03b034c7948a3bc8a/docs/reviews/2026-10-03-claude-sync-sb35bj.md)).
 - Only four Better Auth endpoints answer (`sign-in/email`, `sign-out`, `request-password-reset`, `reset-password`); every other one gives 404, so there is no sign up from the web. The session token never reaches the browser.
 - A `token` value in a URL (the reset link) is scrubbed from every log line and from Sentry events and breadcrumbs.
@@ -104,5 +105,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two factor secrets and recovery codes are stored encrypted. Email change links are stored only as their SHA-256 hash.
 
 ### Fixed
+- Pre-ship review fixes (PR #102): an expired health certificate is red on the readiness board (tlf § 20), and the legal hints on the board, the teacher card, the people page and the school page cite the right paragraphs; the email worker tries 8 times, ends a row `attempts_exhausted` on the last attempt instead of leaving it `queued`, and never sends a mail twice; a crashed worker runner exits so Railway restarts it; `/velg-skole` and `/konto` no longer loop for an account that owes two factor setup; every page has its own browser title; list filters keep keyboard focus.
 - A waiting faglig leder invite can no longer get stuck. A handover to an active teacher or deputy lead withdraws it in the same transaction, so the new leader can invite their own successor; when the leader who sent it has left, the platform can withdraw or relink it, or the successor can still accept it; and reactivating a former leader beside it answers `faglig_leder_invite_pending` (spec 0002, #3).
 - Support's leader reset clears the leader's reset email limit first, so the reset email always goes out, even after someone else has asked for 3 resets for that address ([the review](https://github.com/shift-primal/gront-lys-app/blob/58181ff1248b1e781a7cc3a03b034c7948a3bc8a/docs/reviews/2026-10-16-feat-two-factor-step-up-account.md)).

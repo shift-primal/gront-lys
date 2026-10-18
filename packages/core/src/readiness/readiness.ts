@@ -366,10 +366,11 @@ function personReadiness(
   }
   const health = healthWarning(member.healthValidUntil, today)
   if (health && member.healthValidUntil) {
-    // The teacher's own duty (tlf § 3 (6)), so never red.
+    // Without a valid certificate the approval is lost (tlf § 20), for a faglig leder too, so an
+    // expired one is red; the delivery window (tlf § 18 (5)) is yellow.
     gaps.push({
       kind: health === 'expired' ? 'health_expired' : 'health_expiring',
-      tone: 'warning',
+      tone: health === 'expired' ? 'danger' : 'warning',
       rule: 'tlf_18_5',
       fix: { kind: 'card', memberId: member.id, section: 'helseattest' },
       memberId: member.id,

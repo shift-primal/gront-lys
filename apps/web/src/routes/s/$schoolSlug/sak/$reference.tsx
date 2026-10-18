@@ -2,6 +2,7 @@ import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { CasePage } from '#/features/cases/case-page'
 import { caseByReference } from '#/features/cases/server'
+import { pageHead } from '#/features/shell/page-head'
 
 // A reference that is malformed, unknown, too large or hidden is the same not found (AC-9).
 export const Route = createFileRoute('/s/$schoolSlug/sak/$reference')({
@@ -14,11 +15,10 @@ export const Route = createFileRoute('/s/$schoolSlug/sak/$reference')({
     if (!found.ok) throw notFound()
     return found.value
   },
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? [{ title: m.case_document_title({ reference: loaderData.reference }) }]
-      : [],
-  }),
+  head: ({ loaderData }) =>
+    loaderData
+      ? pageHead(m.case_document_title({ reference: loaderData.reference }))
+      : { meta: [] },
   component: Case,
 })
 

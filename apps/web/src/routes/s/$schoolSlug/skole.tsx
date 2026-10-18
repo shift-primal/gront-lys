@@ -1,9 +1,12 @@
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { SchoolInfoPage } from '#/features/school-info/school-page'
 import { getSchoolInfo } from '#/features/school-info/server'
+import { pageHead } from '#/features/shell/page-head'
 
 // The faglig leder's school page (spec 0011). Anyone else gets the not found page (AC-1).
 export const Route = createFileRoute('/s/$schoolSlug/skole')({
+  head: () => pageHead(m.schoolinfo_title()),
   loader: async ({ params, context }) => {
     // A paused school shows its notice from the layout; there is nothing to load.
     if (!context.school) return undefined

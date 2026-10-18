@@ -23,6 +23,7 @@ import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useId, useRef, useState } from 'react'
 import type { z } from 'zod'
+import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
 import { EditableSection } from '#/features/shell/editable-section'
 import type { TeacherCardView } from './actions'
 import { HealthDate } from './health-date'
@@ -271,6 +272,7 @@ const notice = () => (
 // "Ansettelse" (AC-8, AC-9). "Sluttet" asks first: it deactivates the person and deletes the
 // health date.
 export function EmploymentSection({ schoolSlug, card }: SectionProps) {
+  const stepUp = useStepUp()
   const router = useRouter()
   const [asking, setAsking] = useState<((yes: boolean) => void) | undefined>()
   const startOf = (
@@ -294,14 +296,23 @@ export function EmploymentSection({ schoolSlug, card }: SectionProps) {
           return
         }
       }
-      const sent = await saveTeacherEmployment({
-        data: {
-          slug: schoolSlug,
-          memberId: card.memberId,
-          version: card.profileVersion,
-          ...value,
-        },
-      }).catch(() => undefined)
+      // "Sluttet" deactivates the member, so the server asks for step up (spec 0014, AC-8).
+      const sent = await stepUp
+        .withStepUp(() =>
+          saveTeacherEmployment({
+            data: {
+              slug: schoolSlug,
+              memberId: card.memberId,
+              version: card.profileVersion,
+              ...value,
+            },
+          }),
+        )
+        .catch(() => undefined)
+      if (sent === stepUpCancelled) {
+        answer.current = { ok: false, kind: 'error', message: '' }
+        return
+      }
       answer.current = sectionResult(sent)
       if (answer.current.ok) {
         form.reset(value)
@@ -410,6 +421,7 @@ export function EmploymentSection({ schoolSlug, card }: SectionProps) {
           </>
         }
       />
+      {stepUp.dialog}
     </>
   )
 }

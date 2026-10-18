@@ -82,6 +82,8 @@ const stepUpFunctions: Readonly<Record<string, readonly string[]>> = {
   ],
   'features/account/email-change.ts': ['requestEmailChange'],
   'features/teachers/deputy-areas.ts': ['assignDeputyArea', 'endDeputyArea'],
+  // Only "Sluttet", which deactivates: `stepUp` tests the input.
+  'features/teachers/server.ts': ['saveTeacherEmployment'],
   'features/admin/server.ts': [
     'pauseSchool',
     'resumeSchool',
@@ -106,7 +108,7 @@ function stepUpProblems(raw: string, file: string): string[] {
   return (stepUpFunctions[file] ?? []).flatMap((name) => {
     const chain = chainOf(raw, name)
     if (chain === undefined) return [`${file}: ${name} not found`]
-    return /stepUp:\s*true/.test(chain)
+    return /stepUp:\s*(true|\()/.test(chain)
       ? []
       : [`${file}: ${name} lacks stepUp: true`]
   })

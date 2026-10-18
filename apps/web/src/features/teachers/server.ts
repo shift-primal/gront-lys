@@ -80,7 +80,12 @@ export const saveTeacherEmployment = createServerFn({ method: 'POST' })
     schoolHandler(
       'teacher.editCard',
       (ctx) => saveTeacherEmploymentAction(ctx),
-      { ...hide, target: (data) => data.memberId },
+      {
+        ...hide,
+        target: (data) => data.memberId,
+        // "Sluttet" deactivates the member, which steps up on Personer too (spec 0014, AC-8).
+        stepUp: (data) => data.status === 'left',
+      },
     ),
   )
 

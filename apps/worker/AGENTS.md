@@ -30,12 +30,13 @@ pnpm --filter worker build
 - The worker uses the direct connection (`DATABASE_URL_UNPOOLED`) only for Graphile Worker; ordinary queries use the pooled client.
 - Tasks are idempotent and use Graphile's `jobKey` where a duplicate would be wrong. Heavy tasks run on named serial queues (`pdf`). Database backups are not a worker task: they run as the `backup` cron service in production (`ops/backup/`, [runbook](../../docs/runbooks/backups.md)).
 - Every cron task records its last successful run in the database and sends a Sentry Crons check in.
-- `send_email` owns its `email_delivery` row on the platform role: it skips a row that is no longer `queued`, makes an invite's token right before sending, and ends the row `sent` or `failed`. A transport never touches the database; it throws `RetryableSendError` (Graphile retries) or `RejectedSendError` (final), carrying codes only, never an address or Mailjet's own text.
+- `send_email` owns its `email_delivery` row on the platform role: it skips a row that is no longer `queued`, makes an invite's token right before sending, and ends the row `sent` or `failed`. A transport never touches the database; it throws `RetryableSendError` (Graphile retries) or `RejectedSendError` (final), carrying codes only, never an address or Mailjet's own text. A job has 8 attempts (about half an hour); on the last one any error ends the row `attempts_exhausted`, an off origin link ends it at once as `link_refused`, both reported to Sentry, and a failure to save `sent` after the mail went is retried and logged (`email_sent_not_saved`), never thrown, so a mail is never sent twice.
 - A school job carries its `schoolId` in the payload and runs through `withSchoolJob`. A cron that touches every school lists ids with `listSchoolIds` on the platform db, then queues one job per school.
 
 ## Gotchas
 
 - `src/index.ts` opts out of Biome's import sorting (the `biome-ignore-all` line) so `instrument.ts` stays first. Keep that line.
+- A runner that stops on its own exits the process with 1 and reports to Sentry, so Railway restarts it; a job's final failure is reported by ids only (`job:failed`). Shutdown has a 25 second hard exit.
 - Keep shutdown graceful: close pools and flush Sentry before exiting, or Railway restarts lose in flight work. The image starts `varlock run -- node`, and varlock passes SIGTERM on.
 - Give Graphile's logger only its message, never its metadata: that can hold a job's payload, such as an email address.
 - Graphile cron has no time zones; schedules are in UTC.

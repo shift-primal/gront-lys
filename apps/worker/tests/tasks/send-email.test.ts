@@ -21,9 +21,9 @@ const { RejectedSendError, RetryableSendError } = await import(
   '../../src/email/transport.ts'
 )
 
-// Graphile's helpers: the running attempt, of at most 5.
+// Graphile's helpers: the running attempt, of at most 8.
 const attempt = (n: number) =>
-  ({ job: { attempts: n, max_attempts: 5 } }) as never
+  ({ job: { attempts: n, max_attempts: 8 } }) as never
 const helpers = attempt(1)
 const appUrl = 'http://localhost:3000'
 const now = new Date('2026-10-04T10:00:00Z')
@@ -215,15 +215,58 @@ describe('send_email (spec 0009, AC-1, AC-3, AC-7)', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('refuses a link that is not on the app origin, and sends nothing', async () => {
+  it('refuses a link that is not on the app origin at once, ends the row link_refused and reports it', async () => {
     const send = sentOk()
-    await expect(
-      task(send)({
-        ...reset,
-        fields: { link: 'https://evil.example/tilbakestill-passord?token=abc' },
-      }),
-    ).rejects.toThrow('send_email: link is not on the app origin')
+    const report = vi.fn()
+    await task(
+      send,
+      vi.fn(),
+      report,
+    )({
+      ...reset,
+      fields: { link: 'https://evil.example/tilbakestill-passord?token=abc' },
+    })
     expect(send).not.toHaveBeenCalled()
+    expect(markFailed).toHaveBeenCalledWith('platform', {
+      deliveryId,
+      now,
+      reason: 'link_refused',
+    })
+    expect(report.mock.calls[0]?.[0]).toMatchObject({
+      level: 'error',
+      tags: { reason: 'link_refused', code: 'link_off_origin' },
+    })
+  })
+
+  it('lets any other error throw before the last attempt, and ends the row attempts_exhausted on it', async () => {
+    readDeliveryStatus.mockRejectedValue(
+      Object.assign(new Error('connection lost'), { code: '57P01' }),
+    )
+    await expect(task(sentOk())(reset)).rejects.toThrow('connection lost')
+    expect(markFailed).not.toHaveBeenCalled()
+
+    const report = vi.fn()
+    await task(sentOk(), vi.fn(), report, attempt(8))(reset)
+    expect(markFailed).toHaveBeenCalledWith('platform', {
+      deliveryId,
+      now,
+      reason: 'attempts_exhausted',
+    })
+    expect(report.mock.calls[0]?.[0]).toMatchObject({
+      level: 'error',
+      tags: { reason: 'attempts_exhausted', code: '57P01' },
+    })
+  })
+
+  it('never throws once the email went, so a failed save never sends it twice', async () => {
+    markSent.mockRejectedValue(new Error('connection lost'))
+    const send = sentOk()
+    const report = vi.fn()
+    await task(send, vi.fn(), report)(reset)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(markSent).toHaveBeenCalledTimes(3)
+    expect(markFailed).not.toHaveBeenCalled()
+    expect(report.mock.calls[0]?.[0]).toMatchObject({ level: 'warning' })
   })
 
   it('lets a failed send throw, for a retry, and leaves the row queued', async () => {
@@ -350,7 +393,7 @@ describe('send_email failures (spec 0009, AC-5)', () => {
     )
   })
 
-  it('ends a retryable error on attempt 5 of 5 as attempts_exhausted, without throwing', async () => {
+  it('ends a retryable error on attempt 8 of 8 as attempts_exhausted, without throwing', async () => {
     const report = vi.fn()
     await task(
       async () => {
@@ -358,7 +401,7 @@ describe('send_email failures (spec 0009, AC-5)', () => {
       },
       vi.fn(),
       report,
-      attempt(5),
+      attempt(8),
     )(reset)
     expect(markFailed).toHaveBeenCalledWith('platform', {
       deliveryId,

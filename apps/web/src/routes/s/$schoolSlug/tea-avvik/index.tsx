@@ -1,4 +1,6 @@
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { pageHead } from '#/features/shell/page-head'
 import { TeaListPage } from '#/features/tea/list-page'
 import { teaListFiltersOf, teaListSearch } from '#/features/tea/list-words'
 import { listTeaDeviations } from '#/features/tea/server'
@@ -6,6 +8,7 @@ import { listTeaDeviations } from '#/features/tea/server'
 // "TEA-avvik" (spec 0021, AC-10), for every role. The filters live in the URL; the page cursor
 // does not, so going back shows the first page again.
 export const Route = createFileRoute('/s/$schoolSlug/tea-avvik/')({
+  head: () => pageHead(m.tea_list_title()),
   validateSearch: teaListSearch,
   loaderDeps: ({ search }) => teaListFiltersOf(search),
   loader: {
