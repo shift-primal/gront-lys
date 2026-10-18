@@ -74,13 +74,14 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 50 | [Local development and Railway environments](foundations.md) | Foundation | in-progress |
 | 51 | [Faglig leder handover and leaving](people.md) | Next | planned |
 | 52 | [Demo data for development and staging](foundations.md) | Foundation | done |
+| 53 | [Approval period and etterutdanning](people.md) | Slice 3 | planned |
 
 ## Epics
 
 - [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets, demo data. 8 done.
 - [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 4 done, 4 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
-- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, change notice, approvals matrix, guided setup, handover. 4 done, 4 planned.
+- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 4 done, 5 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 2 done, 5 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
@@ -91,7 +92,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - **Foundation (1 to 6, 49):** the ground every slice stands on.
 - **Slice 1 (7, 8):** the walking skeleton. A faglig leder signs in, reports a general deviation, sees it in the inbox, works it, and every step lands on the case timeline. Real tenancy, real permissions, real UI, narrow.
 - **Slice 2 (9 to 14):** more people in the school, and the account security a SaaS needs.
-- **Slice 3 (15 to 18):** is the school lawfully set up? One readiness answer.
+- **Slice 3 (15 to 18, and 53):** is the school lawfully set up? One readiness answer.
 - **Slice 4 (19 to 22):** the rest of the case types that deviations spin off.
 - **Slice 5 (23 to 25):** the year's guidance and control.
 - **Slice 6 (26, 27):** find anything, connect cases without typing IDs.
