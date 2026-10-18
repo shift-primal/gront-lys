@@ -12,9 +12,12 @@ import {
   type SchoolDeps,
 } from '../../../src/features/access/school-fn.ts'
 import {
+  addContinuingEducationAction,
   getMyTeacherCardAction,
   getTeacherCardAction,
   listTeachersAction,
+  removeContinuingEducationAction,
+  saveApprovalPeriodAction,
   saveTeacherContactAction,
   saveTeacherHealthAction,
   saveTeacherTeachingAction,
@@ -225,6 +228,90 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
     if (!card.ok) throw new Error(card.error)
     expect(card.value.profile.mobile).toBe('91234567')
     expect(card.value.editable.contact).toBe(true)
+  })
+
+  // Spec 0023, AC-1, AC-5, AC-14: the leader records the period and a part; the person reads
+  // them on their own card; nobody else writes them.
+  it('records the approval period and a part for the leader only, shown to the person', async () => {
+    const write = <D extends { memberId: string }, R>(
+      userId: string,
+      data: D,
+      handler: Parameters<
+        typeof runSchoolAction<D & { slug: string }, R>
+      >[1]['handler'],
+    ) =>
+      runSchoolAction(deps(userId), {
+        action: 'teacher.editCard',
+        hideForbidden: true,
+        targetId: data.memberId,
+        data: { slug: school.slug, ...data },
+        handler,
+      })
+    const period = { memberId: teacher, periodEndsOn: '2026-12-31' }
+    expect(
+      await write(teacherUser, period, (ctx) =>
+        saveApprovalPeriodAction(ctx, now),
+      ),
+    ).toEqual({ ok: false, error: 'not_found' })
+    expect(
+      await write(leaderUser, period, (ctx) =>
+        saveApprovalPeriodAction(ctx, now),
+      ),
+    ).toEqual({ ok: true, value: { version: 1 } })
+    const part = {
+      memberId: teacher,
+      part: 'general' as const,
+      completedOn: '2025-06-01',
+    }
+    expect(
+      await write(teacherUser, part, (ctx) =>
+        addContinuingEducationAction(ctx, now),
+      ),
+    ).toEqual({ ok: false, error: 'not_found' })
+    const added = await write(leaderUser, part, (ctx) =>
+      addContinuingEducationAction(ctx, now),
+    )
+    if (!added.ok) throw new Error(added.error)
+    expect(
+      await write(leaderUser, part, (ctx) =>
+        addContinuingEducationAction(ctx, now),
+      ),
+    ).toEqual({ ok: false, error: 'duplicate' })
+
+    const mine = await runSchoolAction(deps(teacherUser), {
+      action: 'school.open',
+      hideForbidden: true,
+      data: { slug: school.slug },
+      handler: (ctx) => getMyTeacherCardAction(ctx, now),
+    })
+    if (!mine.ok) throw new Error(mine.error)
+    expect(mine.value.approval).toMatchObject({
+      version: 1,
+      period: { start: '2025-01-01', end: '2026-12-31' },
+      healthCounted: true,
+      health: 'done',
+      parts: [{ part: 'general', state: 'done' }],
+      otherRows: [],
+    })
+    expect(mine.value.editable.approval).toBe(false)
+    const asLeader = await open(leaderUser, teacher)
+    if (!asLeader.ok) throw new Error(asLeader.error)
+    expect(asLeader.value.editable.approval).toBe(true)
+
+    expect(
+      await write(
+        teacherUser,
+        { memberId: teacher, id: added.value.id },
+        (ctx) => removeContinuingEducationAction(ctx, now),
+      ),
+    ).toEqual({ ok: false, error: 'not_found' })
+    expect(
+      await write(
+        leaderUser,
+        { memberId: teacher, id: added.value.id },
+        (ctx) => removeContinuingEducationAction(ctx, now),
+      ),
+    ).toEqual({ ok: true, value: undefined })
   })
 
   it('answers read_only to a write in a closed school, and still opens the card', async () => {
