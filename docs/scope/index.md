@@ -75,7 +75,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 51 | [Faglig leder handover and leaving](people.md) | Next | planned |
 | 52 | [Demo data for development and staging](foundations.md) | Foundation | done |
 | 53 | [Approval period and etterutdanning](people.md) | Slice 3 | done |
-| 54 | [Retention, purge and redaction](launch.md) | Slice 9 | planned |
+| 54 | [Retention, purge and redaction](launch.md) | Slice 9 | in-progress |
 | 55 | [Strict Content Security Policy](launch.md) | Slice 9 | planned |
 
 ## Epics
@@ -87,7 +87,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 2 done, 5 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
-- [Launch](launch.md): landing and legal pages, monitoring, retention and redaction, the content security policy, report a problem. 5 planned.
+- [Launch](launch.md): landing and legal pages, monitoring, retention and redaction, the content security policy, report a problem. 1 in progress, 4 planned.
 
 ## Phases
 
