@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
+import { periodStart } from '@gront-lys/core/people'
 import type { Page } from '@playwright/test'
 import {
   expect,
@@ -25,6 +26,16 @@ function today(): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo' }).format(
     new Date(),
   )
+}
+
+// A YYYY-MM-DD day as the app writes it, such as 1. januar 2025.
+function long(value: string): string {
+  return new Intl.DateTimeFormat('nb-NO', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${value}T00:00:00Z`))
 }
 
 // Spec 0023 (AC-1, AC-3, AC-5, AC-7, AC-9, AC-14): the board says a teacher has no approval
@@ -55,6 +66,8 @@ test('a faglig leder records the approval period, the health delivery and etteru
   })
   const year = Number(today().slice(0, 4))
   const end = `${year}-12-31`
+  // A first period starts the year before its end, a later one (from 2031) five years back (AC-2).
+  const period = `Periode: ${long(periodStart(end))} til 31. desember ${year}`
 
   const context = await browser.newContext({
     baseURL,
@@ -87,11 +100,7 @@ test('a faglig leder records the approval period, the health delivery and etteru
   ).toHaveCount(0)
   await noAxeViolations(page)
   await approval.getByRole('button', { name: 'Lagre' }).click()
-  await expect(
-    approval.getByText(
-      `Periode: 1. januar ${year - 1} til 31. desember ${year}`,
-    ),
-  ).toBeVisible()
+  await expect(approval.getByText(period)).toBeVisible()
   await expect(
     approval.getByText(`Frist 31. desember ${year}`).first(),
   ).toBeVisible()
@@ -114,7 +123,7 @@ test('a faglig leder records the approval period, the health delivery and etteru
   await health.getByRole('button', { name: 'Endre' }).click()
   await health.getByLabel('Levert til Statens vegvesen').fill(today())
   await health.getByRole('button', { name: 'Lagre' }).click()
-  // A delivery before 1 July is outside this period's window.
+  // A delivery before 1 July is outside this period's window, which has not opened yet then.
   await expect(
     health.getByText(
       today() >= `${year}-07-01`
@@ -145,18 +154,14 @@ test('a faglig leder records the approval period, the health delivery and etteru
   await expect(
     page.getByText(/Generell del \(5 dager\) er ikke registrert/),
   ).toHaveCount(0)
-  if (today() >= `${year}-07-01`) {
-    await expect(page.getByText('Ingen mangler hos lærerne.')).toBeVisible()
-  }
+  await expect(page.getByText('Ingen mangler hos lærerne.')).toBeVisible()
   await context.close()
 
   const own = await signedInContext(browser, baseURL ?? '', teacher)
   await own.page.setViewportSize({ width: 1280, height: 900 })
   await open(own.page, `/s/${school.slug}/mitt-laererkort`)
   const mine = section(own.page, 'Godkjenning og etterutdanning')
-  await expect(
-    mine.getByText(`Periode: 1. januar ${year - 1} til 31. desember ${year}`),
-  ).toBeVisible()
+  await expect(mine.getByText(period)).toBeVisible()
   await expect(mine.getByText('Generell del (5 dager)')).toBeVisible()
   await expect(
     own.page.getByRole('button', { name: 'Registrer fullført del' }),
@@ -164,6 +169,78 @@ test('a faglig leder records the approval period, the health delivery and etteru
   await expect(mine.getByRole('button', { name: 'Fjern' })).toHaveCount(0)
   await noAxeViolations(own.page)
   await own.context.close()
+})
+
+// AC-8, AC-6 and AC-1: a period that ended last year without a health delivery is red on the
+// board; on the card the leader removes a part registered by mistake, cancels removing the end
+// (the date stays), then removes it.
+test('a faglig leder sees an ended period in red and removes it', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const school = await data.school()
+  const leaderId = await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+  })
+  await data.leaderCourse(school.id, leaderId)
+  await data.approvalPeriod(school.id, leaderId)
+  const teacher = await data.account()
+  const teacherId = await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+  })
+  await data.approvalPeriod(school.id, teacherId, -1)
+  const ended = `${new Date().getUTCFullYear() - 1}-12-31`
+
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/laerere/klasser`)
+  await expect(
+    page.getByText(
+      `Helseattesten ble ikke levert i perioden som sluttet ${long(ended)}`,
+    ),
+  ).toBeVisible()
+
+  await open(page, `/s/${school.slug}/laerere/${teacherId}`)
+  const approval = section(page, 'Godkjenning og etterutdanning')
+  await approval.getByRole('button', { name: 'Registrer fullført del' }).click()
+  const add = page.getByRole('dialog', { name: 'Registrer fullført del' })
+  await add.getByLabel('Fullført dato').fill(`${ended.slice(0, 4)}-06-01`)
+  await add.getByRole('button', { name: 'Lagre' }).click()
+  await expect(add).toBeHidden()
+  await approval.getByRole('button', { name: /^Fjern Generell del/ }).click()
+  const removePart = page.getByRole('dialog', {
+    name: 'Fjerne denne registreringen?',
+  })
+  await removePart.getByRole('button', { name: 'Fjern' }).click()
+  await expect(removePart).toBeHidden()
+  await expect(approval.getByText(/^Fullført /)).toHaveCount(0)
+
+  const clear = page.getByRole('dialog', {
+    name: 'Fjerne sluttdatoen for godkjenningsperioden?',
+  })
+  await approval.getByRole('button', { name: 'Fjern datoen' }).click()
+  await clear.getByRole('button', { name: 'Avbryt' }).click()
+  await expect(clear).toBeHidden()
+  await approval.getByRole('button', { name: 'Endre' }).click()
+  await expect(approval.getByLabel('Godkjenningsperioden slutter')).toHaveValue(
+    ended,
+  )
+  await approval.getByRole('button', { name: 'Avbryt' }).click()
+  await approval.getByRole('button', { name: 'Fjern datoen' }).click()
+  await clear.getByRole('button', { name: 'Fjern datoen' }).click()
+  await expect(clear).toBeHidden()
+  await expect(approval.getByText('Ikke registrert').first()).toBeVisible()
+  await context.close()
 })
 
 // AC-14: a teacher opening a colleague's card sees no approval period, health or etterutdanning.

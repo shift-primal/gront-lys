@@ -204,10 +204,8 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
           schoolSlug={schoolSlug}
           memberId={card.memberId}
           version={approval.version}
-          onOpenChange={(isOpen) => {
-            close(isOpen)
-            if (!isOpen) form.reset({ periodEndsOn: '' })
-          }}
+          onOpenChange={close}
+          onRemoved={() => form.reset({ periodEndsOn: '' })}
         />
       ) : null}
     </>
@@ -509,13 +507,19 @@ function ClearPeriodDialog({
   memberId,
   version,
   onOpenChange,
+  onRemoved,
 }: {
   readonly schoolSlug: string
   readonly memberId: string
   readonly version: number | undefined
   readonly onOpenChange: (open: boolean) => void
+  // Called only once the date is gone, so a cancelled confirm leaves the form as it was.
+  readonly onRemoved: () => void
 }) {
-  const { failure, run } = useSubmit(onOpenChange)
+  const { failure, run } = useSubmit((open) => {
+    if (!open) onRemoved()
+    onOpenChange(open)
+  })
   const [busy, setBusy] = useState(false)
   return (
     <Dialog

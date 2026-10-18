@@ -788,6 +788,45 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         ),
       ).toEqual({ ok: false, error: 'teacher_card_open' })
     })
+
+    it('is refused while a period or a part exists with no profile row (spec 0023)', async () => {
+      const toOffice = (memberId: string) =>
+        asLeader((tx) =>
+          changeMemberRole(tx, {
+            schoolId: s.id,
+            actorMemberId: leader,
+            memberId,
+            to: 'office',
+            now,
+          }),
+        )
+      const withPeriod = await newTeacher()
+      await asLeader((tx) =>
+        saveApprovalPeriod(tx, {
+          ...byLeader(withPeriod),
+          version: undefined,
+          periodEndsOn: '2026-12-31',
+          today,
+        }),
+      )
+      expect(await toOffice(withPeriod)).toEqual({
+        ok: false,
+        error: 'teacher_card_open',
+      })
+      const withPart = await newTeacher()
+      await asLeader((tx) =>
+        addContinuingEducation(tx, {
+          ...byLeader(withPart),
+          part: 'general',
+          completedOn: '2025-03-01',
+          today,
+        }),
+      )
+      expect(await toOffice(withPart)).toEqual({
+        ok: false,
+        error: 'teacher_card_open',
+      })
+    })
   })
 
   describe('competences (AC-11)', () => {

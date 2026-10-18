@@ -119,11 +119,14 @@ export function DateField<V extends string | undefined>({
   label,
   required,
   today,
+  max,
 }: {
   readonly field: FieldApi<V>
   readonly label: string
   readonly required?: boolean
   readonly today: string
+  // The latest day offered; the card's bound (today plus 20 years) when left out.
+  readonly max?: string
 }) {
   return (
     <Field
@@ -135,7 +138,7 @@ export function DateField<V extends string | undefined>({
         type="date"
         name={field.name}
         min={earliestCardDay}
-        max={latestCardDay(today)}
+        max={max ?? latestCardDay(today)}
         value={field.state.value ?? ''}
         onBlur={field.handleBlur}
         onChange={(e) => field.handleChange(e.target.value as V)}
@@ -536,6 +539,7 @@ export function HealthSection({ schoolSlug, card }: SectionProps) {
                   label={m.teachers_field_delivered_on()}
                   required
                   today={card.today}
+                  max={card.today}
                 />
               )}
             </form.Field>

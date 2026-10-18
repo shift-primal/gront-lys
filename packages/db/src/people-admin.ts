@@ -42,6 +42,8 @@ import {
   memberEvent,
   memberInvite,
   school,
+  teacherApprovalPeriod,
+  teacherContinuingEducation,
   teacherHealth,
   teacherProfile,
   user,
@@ -730,6 +732,29 @@ export async function changeMemberRole(
       .from(teacherHealth)
       .where(eq(teacherHealth.memberId, input.memberId))
     if ((health?.n ?? 0) > 0) return err('teacher_card_open')
+    // So are an approval period and etterutdanning parts (spec 0023) with no profile row: leaving
+    // through the card keeps them (AC-15), so they pass only once the profile reads `left`.
+    const [left] = await tx
+      .select({ n: count() })
+      .from(teacherProfile)
+      .where(
+        and(
+          eq(teacherProfile.memberId, input.memberId),
+          eq(teacherProfile.employmentStatus, 'left'),
+        ),
+      )
+    if ((left?.n ?? 0) === 0) {
+      const [period] = await tx
+        .select({ n: count() })
+        .from(teacherApprovalPeriod)
+        .where(eq(teacherApprovalPeriod.memberId, input.memberId))
+      const [parts] = await tx
+        .select({ n: count() })
+        .from(teacherContinuingEducation)
+        .where(eq(teacherContinuingEducation.memberId, input.memberId))
+      if ((period?.n ?? 0) + (parts?.n ?? 0) > 0)
+        return err('teacher_card_open')
+    }
     // An office member holds no class authorisation (spec 0015), expired ones included.
     const [held] = await tx
       .select({ n: count() })
