@@ -103,7 +103,7 @@ What the app expects from Mailjet, checked against its docs while building (spec
 
 ## 7. The live checks
 
-These are the checks spec 0009 owes until real mail flows ([verify.md](../specs/0009-transactional-email/verify.md), *Live*). Each status shows in the Neon SQL editor on `production`:
+These are the checks spec 0009 owes until real mail flows (the Open list in [spec 0009](../specs/0009-transactional-email/index.md#open)). Each status shows in the Neon SQL editor on `production`:
 
 ```sql
 select template, status, fail_reason, bounce_hard, problem, sent_at, delivered_at
@@ -115,7 +115,7 @@ from email_delivery order by queued_at desc limit 5;
 3. **A bounce.** Mailjet has no bounce test address, so use a mailbox that does not exist: on the test school, **Trekk tilbake**, then invite again with **Send invitasjon på e-post** to a made up address on a domain that rejects unknown mailboxes (for example `ingen-slik-person-<random>@gmail.com`). Expect the row to end `bounced` with `bounce_hard` true and a `problem` code, and the school page to show "E-posten kom ikke fram". Then **Trekk tilbake**, and **Avslutt skolen** on the test school. Closing is final, so it stays in the list as "Avsluttet". Each invite also made an account with no password for its address (spec 0008). Nobody can sign in to one; they stay until #44 brings account deletion.
 4. **Privacy.** In Railway's logs for both services around these checks, the email lines carry delivery ids, templates and codes only: no `@`, no subject, no link. In Sentry, nothing new from these checks (a bounce sends no Sentry event).
 
-Tick each step in verify.md as it passes.
+Tick each item in spec 0009's Open list as it passes.
 
 ## Watching it after go live
 

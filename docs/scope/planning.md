@@ -5,32 +5,10 @@ Follow ups, meetings, and the year's legally required guidance and control. Back
 ## Slice 4: Cases
 
 ### 21. Follow ups · done
-Follow ups (tiltak) as a case type (F-027, F-028, F-029): owner, deadline, priority, affected teachers, subtasks, and deadline changes that need a reason. Can be created from a deviation's conclusion or a meeting decision.
-**Done when:** a follow up can be created standalone or from another case (linked on its own), worked through its statuses, and closed; changing the deadline asks for a reason; the list filters by owner, status, and due date.
-**Spec:** [0019](../specs/0019-follow-ups/index.md)
-- [x] Design it (spec): `/architect follow ups`
-- [x] Build it: `/develop follow ups`
-  - [x] Thin thread: type, controller role, `step` on `CaseTarget`, `stepMovers`, create, case page, list default (AC-1, AC-2, AC-5, AC-12, AC-13)
-  - [x] Sections: description, subtasks, progress (AC-3, AC-4)
-  - [x] Control and inbox (AC-6 to AC-8)
-  - [x] Case links and create from a deviation (AC-9 to AC-11)
-  - [x] Full list with filters and presets (AC-12)
-- [x] Verify it: `/check verify follow ups`
-- [x] Test it: `/test follow ups` (core `tests/cases/` and `tests/access/`, the `cases-follow-up`, `case-links`, `case-list` and `inbox` integration tests, the web `follow-up-*` integration tests, and `apps/web/e2e/follow-ups.spec.ts` with axe at 390px and on desktop)
+Follow ups (tiltak) as a case type (F-027, F-028, F-029): owner, deadline, priority, affected teachers, subtasks, and deadline changes that need a reason. Can be created from a deviation's conclusion or a meeting decision. Done · spec [0019](../specs/0019-follow-ups/index.md)
 
 ### 22. Meetings · done
-Meetings as a case type (F-023 to F-026): participants, type, agenda points, decisions that can spawn follow ups, minutes, a private leader note, read receipts, and close, move, or cancel with a reason.
-**Done when:** a meeting can be planned, held, and closed; a decision can create a linked follow up; teachers and office staff never see the private note; participants can confirm they read the minutes.
-**Spec:** [0020](../specs/0020-meetings/index.md)
-- [x] Design it (spec): `/architect meetings`
-- [x] Build it: `/develop meetings`
-  - [x] Thin thread: type, creator ownership, office limits, create form, list (AC-1 to AC-3, AC-14, AC-15) (core `tests/cases/types/meeting.test.ts`, `meeting-list.test.ts` and `registry.test.ts`, the db `meetings.int.test.ts`, the web `features/meetings/actions.int.test.ts`, and `apps/web/e2e/meetings.spec.ts` with axe at 390px and on desktop)
-  - [x] Sections: agenda, decisions, minutes, leader note (AC-4 to AC-6) (core `tests/cases/types/meeting-sections.test.ts` and `tests/access/view.test.ts`, the web `features/cases/meeting-sections.int.test.ts` and `features/meetings/agenda-template.test.ts`, and the second test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
-  - [x] Dates and closing: move, open decisions, one follow up per decision (AC-7 to AC-10) (core `tests/cases/meeting.test.ts` and `entries.test.ts`, the db `case-entries.int.test.ts`, the web `features/cases/meeting-closing.int.test.ts`, `case-words.test.ts` and `form-errors.test.ts`, and the third test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
-  - [x] Read receipts and inbox (AC-11, AC-12) (core `tests/cases/minutes-receipts.test.ts`, `tests/inbox/items.test.ts` and `tests/cases/types/meeting.test.ts`, the web `features/cases/meeting-receipts.int.test.ts`, `case-words.test.ts` and `features/inbox/words.test.ts`, and the fourth test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
-  - [x] Escalate a deviation and the full list (AC-13, AC-14) (core `tests/cases/types/meeting.test.ts`, `meeting-list.test.ts`, `registry.test.ts` and `tests/access/role-table.test.ts`, the web `features/meetings/list-escalate.int.test.ts`, `list-words.test.ts`, `features/cases/case-words.test.ts`, `labels.test.ts` and `follow-up-links.int.test.ts`, and the fifth test in `apps/web/e2e/meetings.spec.ts` with axe at 390px)
-- [x] Verify it: `/check verify meetings`
-- [x] Test it: `/test meetings` (`pnpm test` 184 files, 2690 tests, integration against Postgres; `pnpm e2e` 402 tests in Chromium, axe at 390px and 1280px)
+Meetings as a case type (F-023 to F-026): participants, type, agenda points, decisions that can spawn follow ups, minutes, a private leader note, read receipts, and close, move, or cancel with a reason. Done · spec [0020](../specs/0020-meetings/index.md)
 
 ## Slice 5: The year's guidance and control
 
