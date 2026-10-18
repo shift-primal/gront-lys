@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('../src/instrument.ts', () => ({
   env: mocks.env,
   emailEnv: { EMAIL_TRANSPORT: 'disabled', OUTBOX_DIR: '.outbox' },
+  retentionEnv: { RETENTION_MODE: 'report' },
 }))
 vi.mock('@sentry/node', () => ({
   close: mocks.sentryClose,
@@ -111,12 +112,12 @@ describe('worker boot (AC-9)', { timeout: 20_000 }, () => {
       ['platform-url', 'platform'],
     ])
     expect(mocks.log.info).toHaveBeenCalledWith(
-      { env: 'development', email: 'disabled' },
+      { env: 'development', email: 'disabled', retention: 'report' },
       'worker ready',
     )
   })
 
-  it('runs Graphile Worker on the direct pool with send_email, auth_cleanup and its daily cron (spec 0006)', async () => {
+  it('runs Graphile Worker on the direct pool with send_email and the daily auth_cleanup and retention crons (spec 0006, spec 0024)', async () => {
     vi.spyOn(process, 'on').mockImplementation((() => process) as never)
 
     await import('../src/index.ts')
@@ -126,9 +127,12 @@ describe('worker boot (AC-9)', { timeout: 20_000 }, () => {
     expect(options.pgPool.url).toBe('direct-url')
     expect(Object.keys(options.taskList).sort()).toEqual([
       'auth_cleanup',
+      'retention',
       'send_email',
     ])
-    expect(options.crontab).toBe('17 1 * * * auth_cleanup')
+    expect(options.crontab).toBe(
+      '17 1 * * * auth_cleanup\n47 1 * * * retention',
+    )
     expect(options.noHandleSignals).toBe(true)
   })
 

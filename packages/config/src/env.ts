@@ -102,6 +102,15 @@ export const authEnvSchema = z.object({
 
 export type AuthEnv = z.infer<typeof authEnvSchema>
 
+// The worker's nightly retention (spec 0024): `apply` pseudonymises leavers and purges closed
+// schools once their five years are over, `report` only logs what it would do, `off` skips it.
+// Production stays on `report` until the owner turns it on (spec 0024, AC-8).
+export const retentionEnvSchema = z.object({
+  RETENTION_MODE: z.enum(['off', 'report', 'apply']).default('report'),
+})
+
+export type RetentionEnv = z.infer<typeof retentionEnvSchema>
+
 // The sender: `Grønt Lys <ikke-svar@<product domain>>`, a display name and an address.
 const emailFrom = z
   .string()

@@ -9,7 +9,12 @@ import {
 } from '../cases/case.ts'
 import type { CaseTypeDefinition } from '../cases/define.ts'
 import { type CaseTypeRegistry, caseTypeOf } from '../cases/registry.ts'
-import { type Audience, caseAudiences, isFrozen } from '../cases/values.ts'
+import {
+  type Audience,
+  caseAudiences,
+  isFrozen,
+  redactableKinds,
+} from '../cases/values.ts'
 import type { DeputyArea } from '../tenancy/values.ts'
 import type { AccessActor } from './actor.ts'
 import {
@@ -121,7 +126,16 @@ export function caseView(
   // read its notes, like a TEA deviation's reporter (spec 0021, AC-13).
   const hidesReasons = def.reasonReaders === 'notes' && !readsNotes
   const withReason = (event: ViewEvent): ViewEvent => {
-    if (!hidesReasons || event.reason === undefined) return event
+    if (!hidesReasons) return event
+    // A kind with no free text body had only its reason redacted, so why it was removed is
+    // hidden from them too (spec 0024, AC-3).
+    if (
+      event.redaction &&
+      !(redactableKinds as readonly string[]).includes(event.kind)
+    ) {
+      return { ...event, reasonHidden: true }
+    }
+    if (event.reason === undefined) return event
     return { ...event, reason: undefined, reasonHidden: true }
   }
 
@@ -192,13 +206,18 @@ export type OfferedActions = AllowedActions & {
   readonly steps: readonly string[]
 }
 
-// What a frozen case still offers: reopen, and a participant's read receipt (spec 0020, AC-11).
-const frozenCaseKeys: readonly CaseActionKey[] = ['reopen', 'confirmMinutes']
+// What a frozen case still offers: reopen, a participant's read receipt (spec 0020, AC-11), and
+// redaction (spec 0003, AC-8; spec 0024, AC-4).
+const frozenCaseKeys: readonly CaseActionKey[] = [
+  'reopen',
+  'confirmMinutes',
+  'redact',
+]
 
 // What a page offers (spec 0007, AC-14): `allowed` narrowed by the stage. An open case never
-// offers reopen; a closed or cancelled case offers only reopen and the read receipt, plus a
-// section the type marks `writableWhenFrozen` at a step it is written at (spec 0021, AC-9: the
-// final report). A section the type writes only at some steps offers nothing at any other step
+// offers reopen; a closed or cancelled case offers only reopen, the read receipt and redaction,
+// plus a section the type marks `writableWhenFrozen` at a step it is written at (spec 0021, AC-9:
+// the final report). A section the type writes only at some steps offers nothing at any other step
 // (spec 0021, AC-4).
 export function offeredActions(
   view: Pick<CaseView, 'case' | 'allowed'>,

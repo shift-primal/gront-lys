@@ -81,6 +81,8 @@ const stepUpFunctions: Readonly<Record<string, readonly string[]>> = {
     'resetMemberTwoFactor',
   ],
   'features/account/email-change.ts': ['requestEmailChange'],
+  // Spec 0024, AC-1: removing a timeline event's text cannot be undone.
+  'features/cases/server.ts': ['redactCaseEvent'],
   'features/teachers/deputy-areas.ts': ['assignDeputyArea', 'endDeputyArea'],
   // Only "Sluttet", which deactivates: `stepUp` tests the input.
   'features/teachers/server.ts': ['saveTeacherEmployment'],

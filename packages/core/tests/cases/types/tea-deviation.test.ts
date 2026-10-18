@@ -650,6 +650,23 @@ describe('what the reporter sees (spec 0021, AC-3, AC-13)', () => {
     expect(shown?.reason).toBe('Ikke en TEA-feil: allerede meldt inn.')
     expect(shown?.reasonHidden).toBe(undefined)
   })
+
+  it('sees who removed a hidden reason, never why (spec 0024, AC-3)', () => {
+    const redacted = {
+      ...cancelled,
+      reason: undefined,
+      redaction: { at: new Date(), byMemberId: teacherId, reason: 'Navn' },
+    }
+    const read = (actor: MemberActor) =>
+      caseView(actor, {
+        state: triaged,
+        events: [redacted],
+        shareEvents: [],
+        everPersonIds: [teacherId],
+      }).events[0]
+    expect(read(teacher)?.reasonHidden).toBe(true)
+    expect(read(leader)?.reasonHidden).toBe(undefined)
+  })
 })
 
 const triageTea = { isTeaError: true, text: 'Gjelder TSK.' }

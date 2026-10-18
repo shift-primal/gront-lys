@@ -32,6 +32,7 @@ import type {
 import { actorName, caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
 import { partyRoleLabels, sectionLabel, whenText } from './labels'
+import { RedactDialog, RedactedNote } from './redact-dialog'
 import { addDeviationEntry, shareCaseEntry } from './server'
 
 // The words that differ between "Fakta", "Uttalelser", a follow up's "Fremdrift" and a meeting's
@@ -179,6 +180,8 @@ export function EntriesSection({
   const [failure, setFailure] = useState<string | undefined>()
   const [correcting, setCorrecting] = useState<EntryData | undefined>()
   const [busyShare, setBusyShare] = useState<string | undefined>()
+  // The entry "Fjern innhold" was pressed on (spec 0024, AC-2).
+  const [redacting, setRedacting] = useState<string | undefined>()
   // A new id for each entry, so a double submit adds one.
   const entryId = useRef<string | undefined>(undefined)
   const statements = section.key === 'statements'
@@ -308,6 +311,13 @@ export function EntriesSection({
                 <p className="whitespace-pre-wrap break-words">
                   {entry.redacted ? m.case_event_redacted() : entry.text}
                 </p>
+                {entry.redaction ? (
+                  <RedactedNote
+                    redaction={entry.redaction}
+                    page={page}
+                    names={page.names}
+                  />
+                ) : null}
                 {entry.givenBy && !entry.redacted ? (
                   <p className="text-sm text-text-muted">
                     {m.case_entry_given_by({
@@ -332,8 +342,9 @@ export function EntriesSection({
                   schoolSlug={schoolSlug}
                   decision={decisionOf(entry.id)}
                 />
-                {(!entry.redacted || section.correctsRedacted) &&
-                (section.canShare || section.canAdd) ? (
+                {((!entry.redacted || section.correctsRedacted) &&
+                  (section.canShare || section.canAdd)) ||
+                (page.canRedact && entry.redactable) ? (
                   <div className="flex flex-wrap gap-2">
                     {section.canShare && !entry.redacted ? (
                       <Button
@@ -359,6 +370,14 @@ export function EntriesSection({
                         }}
                       >
                         {m.case_entry_correct()}
+                      </Button>
+                    ) : null}
+                    {page.canRedact && entry.redactable ? (
+                      <Button
+                        variant="ghost"
+                        onClick={() => setRedacting(entry.id)}
+                      >
+                        {m.case_redact()}
                       </Button>
                     ) : null}
                   </div>
@@ -475,6 +494,14 @@ export function EntriesSection({
         </form>
       ) : null}
       <InlineStatus tone="danger">{failure}</InlineStatus>
+      {page.canRedact ? (
+        <RedactDialog
+          eventId={redacting}
+          onClose={() => setRedacting(undefined)}
+          page={page}
+          schoolSlug={schoolSlug}
+        />
+      ) : null}
     </Card>
   )
 }

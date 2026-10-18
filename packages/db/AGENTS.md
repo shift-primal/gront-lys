@@ -41,6 +41,7 @@ Drizzle ORM 0.45 with `drizzle-kit`, `pg` (node-postgres over TCP).
 | `src/authorisations.ts`, `src/deputy-areas.ts`, `src/schema/authorisation.ts` | Class authorisations and deputy areas on the app role ([spec 0015](../../docs/specs/0015-class-authorisations-deputy-areas/index.md)): `readAuthorisations` and `readAuthorisationsOf` (many members at once), add, check, end and remove; `readDeputySection`, `assignDeputyArea` (the takeover ends the holder's row in the same savepoint), `endDeputyArea`, and `followAreas` (the member's role follows the areas held, with a `role_changed` event). Tables `class_authorisation` and the append only `class_authorisation_check` |
 | `src/readiness.ts` | `readReadinessFacts`: every fact the readiness board needs in a fixed number of reads (spec 0022, AC-12), plus the labels, names and rows its fix dialogs need. Members come by family name, which the board keeps within a tone |
 | `src/admin.ts` | `admin:create` on the owner connection: `findAdminAccount`, `createSystemAdmin` |
+| `src/retention.ts` | The nightly retention on the owner pool ([spec 0024](../../docs/specs/0024-redaction-retention/index.md)): `anonymiseLeavers` (core's `anonymise` decides; names and login go, the teacher card rows are deleted) and `purgeClosedSchools` (one transaction per school, `app.purge` on, every table in `purgeOrder` then the school), each with `apply: false` to count only. `tests/retention.int.test.ts` fails when a school owned table is missing from `purgeOrder` |
 | `src/schema/invite.ts`, `src/schema/platform-event.ts` | `member_invite` (one time links, token hash only) and the append only `platform_event` log of admin actions |
 | `src/jobs.ts` | `queueEmail`: the `email_delivery` row and its `send_email` job in one transaction (through `app_queue_send_email`), `sendEmailPayloadSchema` and `emailFieldSchemas` (each template's own strict fields), `deleteFailedEmailJobs` |
 | `src/schema/email.ts`, `src/email-delivery.ts` | `email_delivery` (one row per email, no address or body) and its platform role writes: `readDeliveryStatus`, `markSent`, `markFailed`, `issueInviteForEmail`, `applyEvent`, `deleteOldDeliveries` ([spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
@@ -63,7 +64,8 @@ pnpm db:seed        # fill in the demo data (adds only what is missing; safe to 
 ## Gotchas
 
 - Pooled client (`DATABASE_URL`, Neon PgBouncer in transaction mode): never give a query a `name` or call `.prepare('name')`. Named statements break across connections.
-- Direct connection (`DATABASE_URL_UNPOOLED`) is only for Graphile Worker, the web LISTEN connection, migrations, the seed, and backups.
+- Direct connection (`DATABASE_URL_UNPOOLED`) is only for Graphile Worker, the web LISTEN connection, migrations, the seed, the retention job, and backups.
+- A new school owned table joins `purgeOrder` in `src/retention.ts` (children before parents), or the retention test fails.
 - The owner connection bypasses RLS, and helpers like `activeLeaderId` rely on RLS to pick the school, so the seed writes cases on the app role through `withSchool` and the case helpers, never on the owner.
 - Writes others should see call `pg_notify('school_events', ...)` inside the same transaction, with ids and a kind only, never names or text.
 - Tenancy is shared tables plus Postgres RLS ([spec 0002](../../docs/specs/0002-data-model-tenancy/index.md)). RLS reads `app.user_id` and `app.school_id`, set transaction locally by the `src/tenancy.ts` helpers only; never use a session `SET`.

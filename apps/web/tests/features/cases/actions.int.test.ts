@@ -537,9 +537,12 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     })
   })
 
-  it('offers a closed case only reopen, and cancel and reopen need a reason (AC-11, AC-14)', async () => {
+  it('offers a closed case only reopen and redaction, and cancel and reopen need a reason (AC-11, AC-14)', async () => {
     const closed = await leaderPage()
-    expect(closed.offered).toMatchObject({ case: ['reopen'], moves: [] })
+    expect(closed.offered).toMatchObject({
+      case: ['reopen', 'redact'],
+      moves: [],
+    })
     expect(await move(leaderUser, closed, { to: 'reopen' })).toEqual({
       ok: false,
       error: 'reason_required',
@@ -569,7 +572,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     expect(
       await save(leaderUser, cancelled, { fields: { severity: 'low' } }),
     ).toEqual({ ok: false, error: 'case_frozen' })
-    expect(cancelled.offered.case).toEqual(['reopen'])
+    expect(cancelled.offered.case).toEqual(['reopen', 'redact'])
   })
 
   // A viewer who can read no line has no seen event; their writes still go through (review

@@ -57,6 +57,7 @@ import {
   moveWithNote,
   parseReference,
   partyMemberIds,
+  redactable,
   type reportDeviationForm,
   type Severity,
   type StepFacts,
@@ -159,6 +160,14 @@ export async function reportDeviationAction({
   }
 }
 
+// Who removed an event's text, when and why (spec 0003, AC-8), shown to everyone who reads it.
+export type RedactionData = {
+  readonly at: Date
+  readonly byMemberId: string
+  // None for a viewer who may not read the reason that was removed (spec 0021, AC-13).
+  readonly reason?: string
+}
+
 // One line of "Historikk", with only the plain values its words need.
 export type TimelineLine = {
   readonly id: string
@@ -168,6 +177,9 @@ export type TimelineLine = {
     | { readonly kind: 'member'; readonly memberId: string }
     | { readonly kind: 'system' | 'masked' }
   readonly redacted: boolean
+  readonly redaction?: RedactionData
+  // The event still holds text "Fjern innhold" would remove (spec 0024, AC-2).
+  readonly redactable?: true
   readonly reason?: string
   // The event had a reason the viewer may not read (spec 0021, AC-13).
   readonly reasonHidden?: boolean
@@ -194,6 +206,8 @@ export type EntryData = {
   readonly at: Date
   readonly actor: TimelineLine['actor']
   readonly redacted: boolean
+  readonly redaction?: RedactionData
+  readonly redactable?: true
   readonly text?: string
   readonly givenBy?: DeviationPartyRole
   // A meeting decision's "Trenger tiltak" (spec 0020, AC-4).
@@ -375,6 +389,8 @@ export type CasePageData = {
   // "Opprett tiltak" (spec 0019, AC-10): from `canSpawn` on the case's full target, so only a
   // leader of a deviation who may create follow ups sees it. The page never reads the registry.
   readonly canSpawn: boolean
+  // "Fjern innhold" on a line or entry (spec 0024, AC-2): the faglig leder only, open or closed.
+  readonly canRedact: boolean
   // "Ta opp i møte" (spec 0020, AC-13): from `canSpawn` for a meeting, so only a leader of a
   // deviation who may create meetings sees it.
   readonly canEscalate: boolean
@@ -413,6 +429,22 @@ function linkedCases(links: readonly CaseLinkRow[]): LinkedCases {
   return new Map(links.map((link) => [link.caseId, link]))
 }
 
+function redactionOf(
+  event: ViewEvent,
+): Pick<TimelineLine, 'redacted' | 'redaction' | 'redactable'> {
+  return {
+    redacted: event.redaction !== undefined,
+    ...(event.redaction
+      ? {
+          redaction: event.reasonHidden
+            ? { at: event.redaction.at, byMemberId: event.redaction.byMemberId }
+            : event.redaction,
+        }
+      : {}),
+    ...(redactable(event) ? { redactable: true } : {}),
+  }
+}
+
 function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
   const body = event.body ?? {}
   const other =
@@ -424,7 +456,7 @@ function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
     at: event.createdAt,
     kind: event.kind,
     actor: event.actor,
-    redacted: event.redaction !== undefined,
+    ...redactionOf(event),
     reason: event.reason,
     ...(event.reasonHidden ? { reasonHidden: true } : {}),
     ...(body.derived === true ? { derived: true } : {}),
@@ -450,11 +482,12 @@ function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
   }
 }
 
-// The member ids a set of lines shows: who did it, who an owner change named, and who a person
-// event added or removed.
+// The member ids a set of lines shows: who did it, who an owner change named, who a person
+// event added or removed, and who removed its text.
 function memberIdsOf(lines: readonly TimelineLine[]): string[] {
   return lines.flatMap((line) => [
     ...(line.actor.kind === 'member' ? [line.actor.memberId] : []),
+    ...(line.redaction ? [line.redaction.byMemberId] : []),
     ...(line.kind === 'owner_changed'
       ? [line.from, line.to].filter((id) => id !== undefined)
       : []),
@@ -472,7 +505,7 @@ function entryOf(event: ViewEvent, shared: boolean | undefined): EntryData {
     id: event.id,
     at: event.createdAt,
     actor: event.actor,
-    redacted: event.redaction !== undefined,
+    ...redactionOf(event),
     text: text(values.text),
     givenBy: deviationPartyRoles.find((key) => key === values.givenBy),
     needsFollowUp:
@@ -813,9 +846,10 @@ export async function caseByReferenceAction({
       item.ownerMemberId ? [item.ownerMemberId] : [],
     ),
     ...entrySections.flatMap((s) =>
-      s.entries.flatMap((e) =>
-        e.actor.kind === 'member' ? [e.actor.memberId] : [],
-      ),
+      s.entries.flatMap((e) => [
+        ...(e.actor.kind === 'member' ? [e.actor.memberId] : []),
+        ...(e.redaction ? [e.redaction.byMemberId] : []),
+      ]),
     ),
     ...memberIdsOf([...events, ...(created ? [created] : [])]),
   ])
@@ -905,6 +939,7 @@ export async function caseByReferenceAction({
     teacherOptions,
     links,
     canSpawn: canSpawn(actor, view.target, 'follow_up').ok,
+    canRedact: offered.case.includes('redact'),
     canEscalate: canSpawn(actor, view.target, 'meeting').ok,
     today: osloDay(now),
     names,

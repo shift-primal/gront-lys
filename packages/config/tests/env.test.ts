@@ -6,6 +6,7 @@ import {
   emailEnvSchema,
   emailEventsEnvSchema,
   parseEnv,
+  retentionEnvSchema,
   serverEnvSchema,
 } from '../src/env.ts'
 
@@ -282,5 +283,22 @@ describe('emailEventsEnvSchema (spec 0009, AC-7)', () => {
       parseEnv(emailEventsEnvSchema, { MAILJET_WEBHOOK_SECRET: secret })
         .MAILJET_WEBHOOK_SECRET,
     ).toBe(secret)
+  })
+})
+
+describe('retentionEnvSchema (spec 0024, AC-5)', () => {
+  it('only reports when unset, and takes the three modes', () => {
+    expect(parseEnv(retentionEnvSchema, {}).RETENTION_MODE).toBe('report')
+    for (const mode of ['off', 'report', 'apply'] as const) {
+      expect(
+        parseEnv(retentionEnvSchema, { RETENTION_MODE: mode }).RETENTION_MODE,
+      ).toBe(mode)
+    }
+  })
+
+  it('refuses anything else', () => {
+    expect(() =>
+      parseEnv(retentionEnvSchema, { RETENTION_MODE: 'yes' }),
+    ).toThrow(EnvError)
   })
 })
