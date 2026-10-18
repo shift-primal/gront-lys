@@ -36,6 +36,5 @@ Every other command (tests, lint, e2e, migrations, the first admin) is listed in
 | [docs/runbooks](docs/runbooks/) | Setting up staging or production on Railway, secrets, database roles, the first admin, Mailjet |
 | [docs/legal](docs/legal/index.md) | The law the product rests on, copied from Lovdata (`pnpm legal:refresh`) |
 | [docs/domain-research](docs/domain-research/index.md) | The research the scope was planned from (feature ids like F-085) |
-| [docs/reviews](docs/reviews/) | Code and legal reviews, one file per review |
 
 Docker images build from the repo root: `docker build -f apps/web/Dockerfile .` (same for `apps/worker`).
