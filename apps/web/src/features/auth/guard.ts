@@ -30,3 +30,16 @@ export async function requireAccount(location: {
   }
   return landing.value
 }
+
+// Where a page goes when an account server function refuses its loader: an account that still
+// owes two factor setup to that page (sign in would send it straight back, a redirect loop),
+// anything else to sign in with the page to come back to.
+export function refusedRedirect(
+  error: string,
+  location: { readonly href: string },
+): never {
+  if (error === 'two_factor_setup_required') {
+    throw redirect({ to: '/konto/to-trinn' })
+  }
+  throw redirect({ to: '/logg-inn', search: { til: location.href } })
+}

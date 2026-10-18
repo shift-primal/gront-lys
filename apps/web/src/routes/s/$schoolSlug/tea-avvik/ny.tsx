@@ -1,5 +1,7 @@
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { z } from 'zod'
+import { pageHead } from '#/features/shell/page-head'
 import { TeaReportPage } from '#/features/tea/report-page'
 import { teaReportOptions } from '#/features/tea/server'
 
@@ -9,6 +11,7 @@ const search = z.object({ laerer: z.uuid().optional().catch(undefined) })
 
 // "Meld TEA-avvik" (spec 0021, AC-2, AC-3), for every role.
 export const Route = createFileRoute('/s/$schoolSlug/tea-avvik/ny')({
+  head: () => pageHead(m.tea_report_title()),
   validateSearch: search,
   loaderDeps: ({ search }) => ({ laerer: search.laerer }),
   loader: async ({ params, context, deps }) => {

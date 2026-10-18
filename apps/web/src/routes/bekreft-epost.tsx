@@ -1,8 +1,10 @@
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { ConfirmEmailPage } from '#/features/account/confirm-email-page'
 import { PageFrame } from '#/features/shell/page-frame'
+import { pageHead } from '#/features/shell/page-head'
 
 const search = z.object({ token: z.string().optional().catch(undefined) })
 
@@ -12,7 +14,10 @@ const search = z.object({ token: z.string().optional().catch(undefined) })
 export const Route = createFileRoute('/bekreft-epost')({
   validateSearch: search,
   headers: () => ({ 'Referrer-Policy': 'no-referrer' }),
-  head: () => ({ meta: [{ name: 'referrer', content: 'no-referrer' }] }),
+  head: () =>
+    pageHead(m.confirm_email_title(), [
+      { name: 'referrer', content: 'no-referrer' },
+    ]),
   component: ConfirmEmail,
 })
 

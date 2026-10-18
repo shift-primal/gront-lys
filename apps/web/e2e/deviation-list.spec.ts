@@ -108,6 +108,8 @@ test('the deviation list filters in the URL, shows a teacher only theirs, and ha
   await expect(page).toHaveURL(/category=near_miss/)
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(1)).toContainText('AVV-1')
+  // The page is not remounted by a filter change, so a keyboard user stays on the filter.
+  await expect(page.getByLabel('Hva slags')).toBeFocused()
 
   // Levels repeat in the URL; one that matches nothing says so, and the reset brings all back.
   await page.getByRole('button', { name: 'Kritisk' }).click()

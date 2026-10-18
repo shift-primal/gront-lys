@@ -1,12 +1,15 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { m } from '@gront-lys/i18n/messages'
+import { createFileRoute } from '@tanstack/react-router'
 import { AccountPage } from '#/features/account/account-page'
 import { myEmailChange } from '#/features/account/email-change'
 import { mySessions } from '#/features/account/sessions'
 import { myTwoFactor } from '#/features/account/two-factor'
-import { requireAccount } from '#/features/auth/guard'
+import { refusedRedirect, requireAccount } from '#/features/auth/guard'
 import { PageFrame } from '#/features/shell/page-frame'
+import { pageHead } from '#/features/shell/page-head'
 
 export const Route = createFileRoute('/konto/')({
+  head: () => pageHead(m.account_title()),
   beforeLoad: async ({ location }) => {
     await requireAccount(location)
   },
@@ -16,9 +19,9 @@ export const Route = createFileRoute('/konto/')({
       myTwoFactor({ data: {} }),
       myEmailChange({ data: {} }),
     ])
-    if (!sessions.ok || !twoFactor.ok || !email.ok) {
-      throw redirect({ to: '/logg-inn', search: { til: location.href } })
-    }
+    if (!sessions.ok) refusedRedirect(sessions.error, location)
+    if (!twoFactor.ok) refusedRedirect(twoFactor.error, location)
+    if (!email.ok) refusedRedirect(email.error, location)
     return {
       sessions: sessions.value,
       twoFactor: twoFactor.value,

@@ -184,7 +184,8 @@ export function schoolHandler<D extends SchoolData, T>(
   options: {
     readonly target?: (data: D) => string | undefined
     readonly hideForbidden?: boolean
-    readonly stepUp?: boolean
+    // True, or a test of the input for an action that is sensitive only sometimes.
+    readonly stepUp?: boolean | ((data: D) => boolean)
   } = {},
 ) {
   return async ({ data }: { data: D }): Promise<T | SchoolRefusal> => {
@@ -196,7 +197,10 @@ export function schoolHandler<D extends SchoolData, T>(
       data,
       targetId: options.target?.(data),
       hideForbidden: options.hideForbidden,
-      stepUp: options.stepUp,
+      stepUp:
+        typeof options.stepUp === 'function'
+          ? options.stepUp(data)
+          : options.stepUp,
       handler,
     })
   }

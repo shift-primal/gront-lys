@@ -493,7 +493,7 @@ describe.skipIf(!testEnv)('Better Auth as configured (spec 0006)', () => {
 
       const jobs = await jobsFor(account.email)
       expect(jobs).toHaveLength(1)
-      expect(jobs[0]?.max_attempts).toBe(5)
+      expect(jobs[0]?.max_attempts).toBe(8)
       expect(Object.keys(jobs[0]?.payload ?? {}).sort()).toEqual([
         'deliveryId',
         'fields',

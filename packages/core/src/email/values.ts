@@ -35,6 +35,8 @@ export const deliveryFailReasons = [
   'attempts_exhausted',
   'transport_disabled',
   'invite_superseded',
+  // The link was not on the app's own origin, so nothing was sent.
+  'link_refused',
 ] as const
 
 export type DeliveryFailReason = (typeof deliveryFailReasons)[number]

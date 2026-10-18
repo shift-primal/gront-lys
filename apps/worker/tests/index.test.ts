@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => {
     assertRlsBound: vi.fn(),
     verifyConnection: vi.fn(),
     waitForMigration: vi.fn(),
-    log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn() },
     sentryClose: vi.fn(),
     runnerStop: vi.fn(async () => {}),
     run: vi.fn(),
@@ -36,6 +36,8 @@ vi.mock('../src/instrument.ts', () => ({
 vi.mock('@sentry/node', () => ({
   close: mocks.sentryClose,
   captureCheckIn: vi.fn(),
+  captureException: vi.fn(),
+  captureMessage: vi.fn(),
 }))
 vi.mock('graphile-worker', () => ({
   run: mocks.run,
@@ -61,7 +63,11 @@ describe('worker boot (AC-9)', { timeout: 20_000 }, () => {
     mocks.assertRlsBound.mockResolvedValue(undefined)
     mocks.waitForMigration.mockResolvedValue(undefined)
     mocks.sentryClose.mockResolvedValue(true)
-    mocks.run.mockResolvedValue({ stop: mocks.runnerStop })
+    mocks.run.mockResolvedValue({
+      stop: mocks.runnerStop,
+      promise: new Promise(() => {}),
+      events: { on: vi.fn() },
+    })
   })
 
   afterEach(() => {
@@ -154,5 +160,44 @@ describe('worker boot (AC-9)', { timeout: 20_000 }, () => {
     expect(mocks.sentryClose).toHaveBeenCalledOnce()
     expect(exit).toHaveBeenCalledOnce()
     expect(exit).toHaveBeenCalledWith(0)
+  })
+
+  it('exits 1 when the runner crashes on its own, so Railway restarts it', async () => {
+    let crash: (error: Error) => void = () => {}
+    mocks.run.mockResolvedValue({
+      stop: mocks.runnerStop,
+      promise: new Promise((_, reject) => {
+        crash = reject
+      }),
+      events: { on: vi.fn() },
+    })
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => {}) as never)
+    await import('../src/index.ts')
+
+    crash(new Error('lost the database'))
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1))
+    expect(mocks.log.fatal).toHaveBeenCalled()
+  })
+
+  it('still exits, with 1, when stopping fails', async () => {
+    mocks.runnerStop.mockRejectedValueOnce(new Error('stuck'))
+    const handlers = new Map<string, (signal: string) => Promise<void>>()
+    vi.spyOn(process, 'on').mockImplementation(((
+      event: string,
+      handler: (signal: string) => Promise<void>,
+    ) => {
+      handlers.set(event, handler)
+      return process
+    }) as never)
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => {}) as never)
+    await import('../src/index.ts')
+
+    await handlers.get('SIGTERM')?.('SIGTERM')
+    expect(mocks.sentryClose).toHaveBeenCalledOnce()
+    expect(exit).toHaveBeenCalledWith(1)
   })
 })

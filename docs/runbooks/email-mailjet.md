@@ -88,7 +88,7 @@ What the app expects from Mailjet, checked against its docs while building (spec
 - **Grouped events.** `Version: 2` sends events in arrays; version 1 sends one per call. The route takes both.
 - **Retries.** Mailjet wants a 200. On anything else it tries again every 30 seconds for up to 24 hours. The route answers 500 only when the database or something unexpected failed, and applying a batch twice is harmless (AC-6).
 - **The message id.** `MessageID` is a number larger than JavaScript can hold exactly. The route reads it from the raw JSON text, so it matches the `provider_message_id` the worker stored. Do not replace that parser with a plain `JSON.parse` (`apps/web/src/features/email/events.ts`).
-- **Send errors.** Mailjet's Send API v3.1 documents no message error codes for a rate or daily cap; its limits answer HTTP 429, which the worker retries (up to 5 attempts in all). If Mailjet ever adds such a code, add it to `retryableMessageCodes` in `apps/worker/src/email/mailjet.ts`.
+- **Send errors.** Mailjet's Send API v3.1 documents no message error codes for a rate or daily cap; its limits answer HTTP 429, which the worker retries (up to 8 attempts in all, spread over about half an hour). If Mailjet ever adds such a code, add it to `retryableMessageCodes` in `apps/worker/src/email/mailjet.ts`.
 
 ## 6. Switch production to Mailjet
 
@@ -119,7 +119,7 @@ Tick each step in verify.md as it passes.
 
 ## Watching it after go live
 
-- **Sentry errors** tagged `provider_rejected` or `attempts_exhausted` mean Mailjet refused a message or kept failing for 5 attempts. The tags hold the delivery id and template; look the row up by that id. A run of them usually means the domain lost its verification or the API key changed.
+- **Sentry errors** tagged `provider_rejected` or `attempts_exhausted` mean Mailjet refused a message or a send kept failing for 8 attempts (about half an hour). `link_refused` means a job carried a link off the app origin and nothing was sent: treat it as a security event. A warning "email sent, but its row could not be marked sent" means the mail went and the row stays `queued` until a Mailjet event moves it. The tags hold the delivery id and template; look the row up by that id. A run of them usually means the domain lost its verification or the API key changed.
 - **A Sentry warning for a complaint** (`spam`) means someone marked our email as spam. One is noise; several in a week deserve a look at what we send.
 - **Rows stuck in `sent`** for more than an hour mean events are not arriving: check the callbacks (step 5), and that `curl` from step 6 still answers 401.
 - **The daily cap.** On the free plan Mailjet answers 429 past about 200 emails a day; the worker retries, then ends the row `attempts_exhausted`.

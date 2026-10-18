@@ -4,9 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const accountLanding = vi.hoisted(() => vi.fn())
 vi.mock('../../../src/features/account/landing.ts', () => ({ accountLanding }))
 
-const { landingHref, requireAccount, returnPath } = await import(
-  '../../../src/features/auth/guard.ts'
-)
+const { landingHref, refusedRedirect, requireAccount, returnPath } =
+  await import('../../../src/features/auth/guard.ts')
 
 describe('landingHref (spec 0006, AC-1)', () => {
   it('sends one school to its inbox', () => {
@@ -100,5 +99,29 @@ describe('requireAccount (AC-5)', () => {
       slug: 'trafikkskole-sor',
     })
     expect(accountLanding).toHaveBeenCalledWith({ data: {} })
+  })
+})
+
+describe('refusedRedirect', () => {
+  const where = (error: string) => {
+    try {
+      refusedRedirect(error, { href: '/velg-skole' })
+    } catch (thrown) {
+      if (isRedirect(thrown)) return thrown.options
+    }
+    throw new Error('no redirect')
+  }
+
+  it('sends an account that owes two factor setup to it, not round to sign in and back', () => {
+    expect(where('two_factor_setup_required')).toMatchObject({
+      to: '/konto/to-trinn',
+    })
+  })
+
+  it('sends anything else to sign in with the page to come back to', () => {
+    expect(where('unauthenticated')).toMatchObject({
+      to: '/logg-inn',
+      search: { til: '/velg-skole' },
+    })
   })
 })

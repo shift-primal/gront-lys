@@ -1,8 +1,10 @@
 import { followUp } from '@gront-lys/core/cases'
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { z } from 'zod'
 import { FollowUpPage } from '#/features/cases/follow-up-page'
 import { followUpOptions } from '#/features/cases/server'
+import { pageHead } from '#/features/shell/page-head'
 
 // `fra` names the case "Opprett tiltak" was opened from (spec 0019, AC-10), and `vedtak` the
 // meeting decision it was opened on (spec 0020, AC-8); anything but an id is left out, so the
@@ -16,6 +18,7 @@ const search = z.object({
 // checks again on save. From a case the creator cannot see, or does not lead, it is not found, and
 // so is a decision that is no decision of that meeting or already has its follow up (AC-9).
 export const Route = createFileRoute('/s/$schoolSlug/tiltak/ny')({
+  head: () => pageHead(m.follow_up_new_title()),
   validateSearch: search,
   loaderDeps: ({ search }) => ({
     fra: search.fra,

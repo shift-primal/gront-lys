@@ -2,9 +2,11 @@ import {
   authorisableClassSchema,
   teacherListStatusSchema,
 } from '@gront-lys/core/people'
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { z } from 'zod'
 import { readinessSummary } from '#/features/readiness/server'
+import { pageHead } from '#/features/shell/page-head'
 import { listTeachers } from '#/features/teachers/server'
 import { TeacherListPage } from '#/features/teachers/teacher-list'
 
@@ -19,6 +21,7 @@ const search = z.object({
 
 // The faglig leder's teacher list (spec 0013). Anyone else gets the not found page (AC-1).
 export const Route = createFileRoute('/s/$schoolSlug/laerere/')({
+  head: () => pageHead(m.teachers_title()),
   validateSearch: search,
   loaderDeps: ({ search: { sok, status, side, klasse } }) => ({
     q: sok || undefined,

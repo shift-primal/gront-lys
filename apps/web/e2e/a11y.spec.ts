@@ -88,6 +88,8 @@ for (const route of routes) {
         ).toEqual([])
 
         await expectNoSideways(page)
+        // Its own title, not only the app's name (WCAG 2.4.2), which axe does not check.
+        await expect(page).toHaveTitle(/^.+ – Grønt Lys$/)
         expect(foreign, 'requests to another origin').toEqual([])
         await context.close()
       })

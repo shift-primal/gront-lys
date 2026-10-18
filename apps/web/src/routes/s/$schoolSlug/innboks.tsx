@@ -1,10 +1,13 @@
 import { followUp, meeting } from '@gront-lys/core/cases'
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { InboxPage } from '#/features/inbox/inbox-page'
 import { myInbox } from '#/features/inbox/server'
 import { readinessSummary } from '#/features/readiness/server'
+import { pageHead } from '#/features/shell/page-head'
 
 export const Route = createFileRoute('/s/$schoolSlug/innboks')({
+  head: () => pageHead(m.inbox_title()),
   loader: {
     // The inbox is a work list, so it waits for fresh data instead of showing the cached list
     // first: that list can still hold a case just closed or given away.

@@ -69,7 +69,7 @@ describe.skipIf(!testEnv)('email delivery (spec 0009)', () => {
   }
 
   describe('queueEmail (AC-1)', () => {
-    it('writes the queued row and one job of 5 attempts, on the app role', async () => {
+    it('writes the queued row and one job of 8 attempts, on the app role', async () => {
       const userId = await fx.user()
       const payload = reset()
       await queueEmail(dbs.app.db, { ...payload, userId })
@@ -83,7 +83,7 @@ describe.skipIf(!testEnv)('email delivery (spec 0009)', () => {
           school_id: null,
         },
       ])
-      expect(jobs).toEqual([{ payload, max: 5 }])
+      expect(jobs).toEqual([{ payload, max: 8 }])
     })
 
     it('throws on a repeated delivery id and leaves one row and one job', async () => {

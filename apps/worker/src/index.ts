@@ -124,14 +124,56 @@ const runner = await run({
 log.info({ env: env.APP_ENV, email: emailEnv.EMAIL_TRANSPORT }, 'worker ready')
 
 let stopping = false
+// Never hangs: whatever stopping throws, the process exits within the limit.
 async function shutdown(signal: NodeJS.Signals) {
   if (stopping) return
   stopping = true
   log.info({ signal }, 'worker stopping')
-  await runner.stop()
-  await Promise.all([pool.end(), app.pool.end(), platform.pool.end()])
-  await Sentry.close(2_000)
-  process.exit(0)
+  setTimeout(() => process.exit(1), shutdownLimitMs).unref()
+  let code = 0
+  try {
+    await runner.stop()
+    await Promise.all([pool.end(), app.pool.end(), platform.pool.end()])
+  } catch (err) {
+    code = 1
+    log.error({ err }, 'worker did not stop cleanly')
+    Sentry.captureException(err)
+  } finally {
+    await Sentry.close(2_000)
+    process.exit(code)
+  }
 }
+const shutdownLimitMs = 25_000
 process.on('SIGTERM', shutdown)
 process.on('SIGINT', shutdown)
+
+// A runner that stops on its own is a crash: exit so Railway restarts the worker, rather than
+// leaving a process that is up but runs no jobs or cron (Sentry only warns on a rejection).
+runner.promise.then(
+  () => {
+    if (stopping) return
+    log.fatal('worker runner ended on its own')
+    Sentry.captureMessage('worker runner ended on its own', 'fatal')
+    return Sentry.close(2_000).then(() => process.exit(1))
+  },
+  (err: unknown) => {
+    if (stopping) return
+    log.fatal({ err }, 'worker runner crashed')
+    Sentry.captureException(err)
+    return Sentry.close(2_000).then(() => process.exit(1))
+  },
+)
+
+// Graphile's own failure line reaches pino only; Sentry gets the task and job id, never the
+// payload or the error's text, which may carry an address.
+runner.events.on('job:failed', ({ job, error }) => {
+  Sentry.captureMessage('worker job failed', {
+    level: 'error',
+    tags: {
+      task: job.task_identifier,
+      jobId: String(job.id),
+      attempt: String(job.attempts),
+      error: error instanceof Error ? error.name : 'unknown',
+    },
+  })
+})

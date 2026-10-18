@@ -1,8 +1,10 @@
 import { meeting } from '@gront-lys/core/cases'
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { z } from 'zod'
 import { NewMeetingPage } from '#/features/meetings/new-meeting-page'
 import { meetingOptions } from '#/features/meetings/server'
+import { pageHead } from '#/features/shell/page-head'
 
 // `fra` names the deviation "Ta opp i møte" was opened from (spec 0020, AC-13); anything but an
 // id is left out, so the form opens empty.
@@ -12,6 +14,7 @@ const search = z.object({ fra: z.uuid().optional().catch(undefined) })
 // again on save. From a case the organiser cannot see, or does not lead, or that spawns no
 // meetings, it is not found.
 export const Route = createFileRoute('/s/$schoolSlug/moter/ny')({
+  head: () => pageHead(m.meeting_new_title()),
   validateSearch: search,
   loaderDeps: ({ search }) => ({ fra: search.fra }),
   loader: async ({ params, context, deps }) => {

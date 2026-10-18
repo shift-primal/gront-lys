@@ -1,6 +1,8 @@
+import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { lazy, Suspense } from 'react'
 import { AppShell, type ShellSchool } from '#/features/shell/app-shell'
+import { pageHead } from '#/features/shell/page-head'
 
 // Development only (spec 0005, AC-13): the page is imported behind the same flag as the check,
 // so Vite drops it from a production build.
@@ -23,6 +25,7 @@ const demoSchool: ShellSchool = {
 }
 
 export const Route = createFileRoute('/styleguide')({
+  head: () => pageHead(m.styleguide_title()),
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw notFound()
   },
