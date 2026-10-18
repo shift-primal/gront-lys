@@ -306,6 +306,7 @@ describe.skipIf(!testEnv)('follow ups made from a deviation', () => {
       reference: 'TIL-1',
       direction: 'incoming',
       kind: 'created_from',
+      type: 'follow_up',
     })
     const followUp = await page('leader', 'TIL-1')
     expect(followUp?.links).toEqual([

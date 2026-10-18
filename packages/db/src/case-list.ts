@@ -1,6 +1,8 @@
+import type { AudienceMatch } from '@gront-lys/core/access'
 import {
   type CaseListDue,
   type CaseListFilters,
+  type CaseListSectionMatch,
   type CasePersonRole,
   type CaseTypeKey,
   caseListInvolvingRoles,
@@ -20,6 +22,7 @@ import {
   isNull,
   lt,
   lte,
+  ne,
   or,
   type SQL,
   sql,
@@ -41,6 +44,10 @@ export type CaseListQuery = {
     readonly direction: 'asc' | 'desc'
     readonly after?: CaseListDueKey | undefined
   }
+  // The section values a list shows (spec 0021, AC-10: the TEA list's report columns), by section
+  // and key: only these keys of each section's content leave the database, as text. Core masks
+  // them per row by the section's readers.
+  readonly sectionKeys?: Readonly<Record<string, readonly string[]>>
 }
 
 // One row's place in a date ordered list.
@@ -57,7 +64,7 @@ function oneOrNone(
 // AC-14 as SQL: every filter runs in the query, never after it, so a page is always full.
 function filtered(query: CaseListQuery): SQL | undefined {
   const { filters } = query
-  const stages = caseListStages(filters.status)
+  const stages = filters.stages ?? caseListStages(filters.status)
   const levels = filters.severity.filter((s): s is Severity =>
     (severities as readonly string[]).includes(s),
   )
@@ -90,7 +97,11 @@ function filtered(query: CaseListQuery): SQL | undefined {
     filters.controllerMemberId === undefined
       ? undefined
       : onCaseAs(filters.controllerMemberId, ['controller']),
+    filters.attendingMemberId === undefined
+      ? undefined
+      : attending(filters.attendingMemberId),
     filters.due === undefined ? undefined : dueWithin(filters.due),
+    filters.section === undefined ? undefined : sectionMatches(filters.section),
     query.dueOrder ? dueKeyset(query.dueOrder) : undefined,
     query.after === undefined || query.dueOrder
       ? undefined
@@ -121,12 +132,106 @@ function dueWithin(due: CaseListDue): SQL | undefined {
   )
 }
 
+// A match on one section's content (spec 0021, AC-10): each key equal to its value and a date key
+// in a range, compared as text (ISO dates sort as text), never with the database clock. Held to
+// the rows where the viewer reads the section (`readers`, core's `audienceMatch`), so a viewer
+// who cannot read the value is never shown a row because of it.
+function sectionMatches(match: CaseListSectionMatch): SQL | undefined {
+  const content = sql`s.content`
+  const conditions = [
+    sql`s.section_key = ${match.key}`,
+    ...Object.entries(match.equals ?? {}).map(
+      ([key, value]) => sql`${content} ->> ${key} = ${value}`,
+    ),
+    ...(match.range?.from === undefined
+      ? []
+      : [sql`${content} ->> ${match.range.key} >= ${match.range.from}`]),
+    ...(match.range?.through === undefined
+      ? []
+      : [sql`${content} ->> ${match.range.key} <= ${match.range.through}`]),
+  ]
+  return and(
+    sql`exists (select 1 from case_section s where s.school_id = ${caseFile.schoolId} and s.case_id = ${caseFile.id} and ${sql.join(conditions, sql` and `)})`,
+    inAudienceSql(match.readers),
+  )
+}
+
+// Core's `inAudience` for one viewer as a row condition: owning the case, a place on it, or
+// leading it as a deputy (an area they hold, on a case that is not restricted). `all` adds none.
+function inAudienceSql(match: AudienceMatch): SQL | undefined {
+  if (match.kind === 'all') return undefined
+  const parts = [
+    match.owner ? eq(caseFile.ownerMemberId, match.memberId) : undefined,
+    match.personRoles.length > 0
+      ? onCaseAs(match.memberId, match.personRoles)
+      : undefined,
+    match.leaderAreas.length > 0
+      ? and(
+          inArray(licenceClass.deputyArea, [...match.leaderAreas]),
+          ne(caseFile.audience, 'restricted'),
+        )
+      : undefined,
+  ].filter((part) => part !== undefined)
+  return parts.length > 0 ? or(...parts) : sql`false`
+}
+
+// The asked for keys of each section, as one JSON object per section (a key not saved is null),
+// read in the list query itself, under RLS like the case.
+function sectionValuesOf(
+  sectionKeys: Readonly<Record<string, readonly string[]>> | undefined,
+): SQL<Record<string, Record<string, unknown> | null> | null> {
+  const sections = Object.entries(sectionKeys ?? {})
+  if (sections.length === 0) return sql`null`
+  return sql`jsonb_build_object(${sql.join(
+    sections.map(
+      ([section, keys]) =>
+        sql`${section}::text, (select jsonb_build_object(${sql.join(
+          keys.map((key) => sql`${key}::text, s.content -> ${key}::text`),
+          sql`, `,
+        )}) from case_section s where s.school_id = ${caseFile.schoolId} and s.case_id = ${caseFile.id} and s.section_key = ${section})`,
+    ),
+    sql`, `,
+  )})`
+}
+
+// Text values only; a section not saved, or a key it lacks, is left out.
+function textValues(
+  raw: Record<string, Record<string, unknown> | null> | null,
+): ListedCase['sectionValues'] {
+  if (raw === null) return undefined
+  return Object.fromEntries(
+    Object.entries(raw).flatMap(([section, values]) =>
+      values === null
+        ? []
+        : [
+            [
+              section,
+              Object.fromEntries(
+                Object.entries(values).filter(
+                  (entry): entry is [string, string] =>
+                    typeof entry[1] === 'string',
+                ),
+              ),
+            ],
+          ],
+    ),
+  )
+}
+
 // "Gjelder meg" (spec 0019, AC-12): the member owns the case or is on it as affected or
 // controller. Served by `case_person_member_role_idx`.
 function involving(memberId: string): SQL | undefined {
   return or(
     eq(caseFile.ownerMemberId, memberId),
     onCaseAs(memberId, caseListInvolvingRoles),
+  )
+}
+
+// "Deltaker" on meetings (spec 0020, AC-14): the member owns the meeting or takes part in it.
+function attending(memberId: string): SQL | undefined {
+  return or(
+    eq(caseFile.ownerMemberId, memberId),
+    onCaseAs(memberId, ['participant']),
   )
 }
 
@@ -167,6 +272,7 @@ export async function listCases(
       createdAt: caseFile.createdAt,
       classLabel: licenceClass.label,
       area: licenceClass.deputyArea,
+      sectionValues: sectionValuesOf(query.sectionKeys),
     })
     .from(caseFile)
     .leftJoin(licenceClass, eq(licenceClass.code, caseFile.classCode))
@@ -228,6 +334,9 @@ export async function listCases(
         createdAt: r.createdAt,
         people: peopleOf(r.id),
         reporterName: reporter ? names.get(reporter) : undefined,
+        ...(query.sectionKeys
+          ? { sectionValues: textValues(r.sectionValues) ?? {} }
+          : {}),
       }
     }),
     next: rows.length > query.limit && last ? last.number : undefined,

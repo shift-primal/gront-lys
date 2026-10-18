@@ -2,6 +2,7 @@ import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import {
   Calendar,
+  ClipboardList,
   Flag,
   GraduationCap,
   IdCard,
@@ -32,7 +33,8 @@ const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 //
 // School pages live under /s/<slug>/ (spec 0006), so each item is a route path with `$schoolSlug`.
 // Avvik (spec 0018, AC-13) is the deviation list of "Avvik og oppfølging", for every role, and
-// Tiltak (spec 0019, AC-12) its follow up list, after it, then Møter (spec 0020, AC-14).
+// Tiltak (spec 0019, AC-12) its follow up list, after it, then Møter (spec 0020, AC-14) and
+// TEA-avvik (spec 0021, AC-10).
 // Oversikt waits for #29; until then the school opens on Innboks (spec 0007, AC-8).
 export const navItems = [
   {
@@ -65,6 +67,15 @@ export const navItems = [
     to: '/s/$schoolSlug/moter',
     label: () => m.nav_meetings(),
     icon: Calendar,
+    roles: everyone,
+    counts: undefined,
+  },
+  {
+    // Every TEA deviation the member may see, the report columns only where they read the report
+    // (spec 0021, AC-10).
+    to: '/s/$schoolSlug/tea-avvik',
+    label: () => m.nav_tea_deviations(),
+    icon: ClipboardList,
     roles: everyone,
     counts: undefined,
   },

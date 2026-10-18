@@ -7,6 +7,7 @@ import {
 } from '@gront-lys/core/cases'
 import { describe, expect, it } from 'vitest'
 import {
+  cancelWords,
   categoryLabel,
   categoryLabels,
   createdLine,
@@ -23,6 +24,7 @@ import {
   sectionRequiredText,
   sectionSavedLabels,
   stepLabels,
+  typeGroupLabels,
   typeLabels,
   whenText,
 } from '../../../src/features/cases/labels'
@@ -32,6 +34,7 @@ describe('case labels', () => {
   it('names every registered type, step and section', () => {
     for (const def of Object.values(caseTypes)) {
       expect(typeLabels[def.key], def.key).toBeDefined()
+      expect(typeGroupLabels[def.key], def.key).toBeDefined()
       for (const step of Object.keys(def.steps)) {
         expect(stepLabels[`${def.key}.${step}`], step).toBeDefined()
       }
@@ -137,5 +140,20 @@ describe('the first event per type (spec 0019)', () => {
     expect(createdTerm('deviation')).toBe('Meldt av')
     expect(createdLine('follow_up')).toBe('Opprettet tiltaket')
     expect(createdTerm('follow_up')).toBe('Opprettet av')
+  })
+})
+
+describe('cancelWords (spec 0020, AC-7)', () => {
+  it('cancels a meeting with "Avlys møtet" and every other case with "Avbryt saken"', () => {
+    const meeting = cancelWords('meeting')
+    expect(meeting.action()).toBe('Avlys møtet')
+    expect(meeting.warning()).toBe(
+      'Møtet flyttes ut av innboksen og lagres i historikken som avlyst.',
+    )
+    expect(meeting.done()).toBe('Møtet er avlyst')
+    for (const type of ['deviation', 'follow_up']) {
+      expect(cancelWords(type).action()).toBe('Avbryt saken')
+      expect(cancelWords(type).done()).toBe('Saken er avbrutt')
+    }
   })
 })

@@ -29,6 +29,9 @@ export const caseActionKeys = [
   'redact',
   // Linking to another case (spec 0019, AC-9): a pointer, not content, so also on a closed case.
   'link',
+  // A participant confirms reading the current minutes of a meeting (spec 0020, AC-11): a
+  // receipt, not content, so also on a closed case.
+  'confirmMinutes',
 ] as const
 export const sectionActionKeys = [
   'saveSection',
@@ -175,6 +178,11 @@ function canCase(
   const leader = isCaseLeader(actor, target)
   const owner = target.ownerMemberId === actor.memberId
   const def = caseTypeOf(target.type, types)
+  // Whether the actor is among a step's `stepMovers`, or the step lists none.
+  const movesAt = (step: string): boolean => {
+    const movers = def.stepMovers?.[step]
+    return movers === undefined || inAudience(actor, target, movers)
+  }
 
   switch (action.key) {
     // At a step the type lists in `stepMovers`, those audiences replace leader or owner (spec
@@ -183,8 +191,11 @@ function canCase(
       const movers = def.stepMovers?.[target.step]
       return movers ? inAudience(actor, target, movers) : leader || owner
     }
+    // Nobody changes a derived title or due date (spec 0021, AC-2, AC-5, AC-13).
     case 'changeTitle':
+      return def.fields.title !== 'derived' && (leader || owner)
     case 'changeDue':
+      return def.fields.due !== 'derived' && (leader || owner)
     // No frozen check anywhere for a link: "conclude, close, then create follow ups" (AC-9).
     case 'link':
       return leader || owner
@@ -196,8 +207,15 @@ function canCase(
         (action.role === undefined || !stepRoles(def).includes(action.role)) &&
         (leader || owner)
       )
+    // Leaders cancel and reopen (spec 0003). At a step the type lists in `stepMovers`, cancelling
+    // there and reopening a case closed or cancelled from there also need one of its audiences
+    // (spec 0021, AC-7): only the faglig leder cancels or reopens a TEA deviation at `verifying`.
     case 'cancel':
+      return leader && movesAt(target.step)
     case 'reopen':
+      return (
+        leader && (target.leftStep === undefined || movesAt(target.leftStep))
+      )
     case 'changeSeverity':
     case 'changeOwner':
     // The type of a deviation is the leader's call, like its severity (spec 0018, AC-1).
@@ -245,8 +263,20 @@ function canCase(
       const section = sections[action.section]
       return section ? inAudience(actor, target, section.writers) : true
     }
-    case 'shareEntry':
-      return leader
+    // A leader who may also write the section (spec 0021, AC-9: only the faglig leder shares a
+    // TEA deviation's final report).
+    case 'shareEntry': {
+      const section = Object.hasOwn(def.sections, action.section)
+        ? def.sections[action.section]
+        : undefined
+      return leader && (!section || inAudience(actor, target, section.writers))
+    }
+    // Only a current participant confirms, for their own reading (spec 0020, AC-11, AC-15);
+    // nobody confirms for someone else, a leader or the organiser included.
+    case 'confirmMinutes':
+      return target.people.some(
+        (p) => p.memberId === actor.memberId && p.role === 'participant',
+      )
   }
 }
 
@@ -303,6 +333,7 @@ const eventActions: Partial<
   person_removed: 'removePerson',
   link_added: 'link',
   link_removed: 'link',
+  minutes_read: 'confirmMinutes',
 }
 
 // The action a change's step event stands for, if it moves the case at all.
@@ -335,6 +366,14 @@ function eventAction(
 ): CaseAction | undefined {
   const key = eventActions[event.kind]
   if (!key) return undefined
+  // A derived due date (spec 0021, AC-5) is core's own, written in the same change as the save
+  // or field change it follows from, which is checked as itself.
+  if (
+    (event.kind === 'due_set' || event.kind === 'due_changed') &&
+    event.body.derived === true
+  ) {
+    return undefined
+  }
   const role = roleOf(event)
   if (role !== undefined && scoped.includes(role) && stepAction) {
     return { key: stepAction }

@@ -33,6 +33,7 @@ const explained: readonly string[] = [
   'invalid_category',
   'forbidden',
   'cannot_spawn',
+  'invalid_source',
 ]
 
 function createFailure(error: string): string {
@@ -58,7 +59,8 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '')
 // makes the case id when the form mounts, so a double click or a retry lands on the one case it
 // made. Opened by "Opprett tiltak" (spec 0019, AC-10) it names its source, with the source's
 // class and its affected teachers filled in and "Flere detaljer" open so they show; the title
-// stays empty. Saving links the follow up to the source.
+// stays empty. From a meeting decision (spec 0020, AC-8) the decision's text is the description,
+// and the save sends the decision, so the follow up links to its root. Saving links the follow up to the source.
 export function FollowUpPage({
   schoolSlug,
   members,
@@ -83,7 +85,9 @@ export function FollowUpPage({
   const [failure, setFailure] = useState<string | undefined>()
   const prefilled =
     source !== undefined &&
-    (source.classCode !== undefined || source.affectedMemberIds.length > 0)
+    (source.classCode !== undefined ||
+      source.affectedMemberIds.length > 0 ||
+      source.text !== undefined)
   const [detailsOpen, setDetailsOpen] = useState(prefilled)
 
   const defaultValues: NewFollowUpForm = {
@@ -91,7 +95,7 @@ export function FollowUpPage({
     title: '',
     ownerMemberId: creatorMemberId,
     dueOn: '',
-    text: '',
+    text: source?.text ?? '',
     foundOn: '',
     category: '',
     severity: '',
@@ -119,6 +123,7 @@ export function FollowUpPage({
           id,
           slug: schoolSlug,
           sourceCaseId: source?.caseId,
+          sourceEventId: source?.decisionEventId,
         },
       }).catch(() => undefined)
       if (!answer?.ok) {

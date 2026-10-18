@@ -30,7 +30,9 @@ describe('groupWords and groupTones (AC-4)', () => {
       forfalt: 'danger',
       snart: 'warning',
       kontroll: 'info',
+      referat: 'warning',
       venter: 'info',
+      invitert: 'info',
       planlagt: 'neutral',
     })
   })
@@ -67,6 +69,7 @@ describe('badgeWord (AC-5)', () => {
         tone: 'warning',
         dueOn: '2026-10-03',
         today: true,
+        days: 0,
       }),
     ).toBe('Frist i dag')
   })
@@ -78,6 +81,7 @@ describe('badgeWord (AC-5)', () => {
         tone: 'warning',
         dueOn: '2026-10-10',
         today: false,
+        days: 7,
       }),
     ).toBe('Frist 10. oktober')
   })
@@ -157,5 +161,37 @@ describe('"Til kontroll" (spec 0019, AC-8)', () => {
       'Sendt til deg for kontroll i dag kl. 08.12.',
     )
     expect(actionWord('kontroller')).toBe('Kontroller')
+  })
+})
+
+describe('meetings in the inbox (spec 0020, AC-12)', () => {
+  it('heads the two meeting groups', () => {
+    expect(groupWords.referat()).toBe('Bekreft referat')
+    expect(groupWords.invitert()).toBe('Invitert til møte')
+  })
+
+  it('has badges, reasons and buttons for an invitation, a receipt and a planned meeting', () => {
+    expect(badgeWord({ kind: 'invited', tone: 'info' })).toBe('Invitert')
+    expect(badgeWord({ kind: 'confirm_minutes', tone: 'warning' })).toBe(
+      'Ikke bekreftet',
+    )
+    expect(badgeWord({ kind: 'planned', tone: 'neutral' })).toBe('Planlagt')
+    expect(reasonWords({ kind: 'invited', dueOn: '2026-10-12' }, now)).toMatch(
+      /^Du er invitert til møtet 12\. oktober/,
+    )
+    expect(reasonWords({ kind: 'invited', dueOn: undefined }, now)).toBe(
+      'Du er invitert til møtet.',
+    )
+    expect(
+      reasonWords({ kind: 'meeting_planned', dueOn: '2026-10-12' }, now),
+    ).toMatch(/^Du har planlagt møtet 12\. oktober/)
+    expect(
+      reasonWords({ kind: 'meeting_planned', dueOn: undefined }, now),
+    ).toBe('Du har planlagt møtet.')
+    expect(reasonWords({ kind: 'confirm_minutes', at: today }, now)).toBe(
+      'Bekreft at du har lest referatet.',
+    )
+    expect(actionWord('apne')).toBe('Åpne')
+    expect(actionWord('bekreft')).toBe('Bekreft')
   })
 })

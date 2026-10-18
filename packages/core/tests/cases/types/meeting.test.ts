@@ -100,9 +100,11 @@ function stateOf(
       version: 1,
     },
     area: undefined,
-    sections: change.section
-      ? [{ key: 'plan', content: change.section.content, version: 1 }]
-      : [],
+    sections: (change.sections ?? []).map((s) => ({
+      key: s.key,
+      content: s.content,
+      version: 1,
+    })),
     people: change.addPeople ?? [],
   }
 }
@@ -129,6 +131,7 @@ describe('the meeting type (spec 0020, AC-1)', () => {
     expect(meeting.steps.planned.next).toEqual(['held', 'closed'])
     expect(meeting.steps.held.next).toEqual(['closed'])
     expect(meeting.fields).toEqual({
+      title: 'required',
       severity: 'absent',
       class: 'optional',
       due: 'required',
@@ -168,16 +171,37 @@ describe('the meeting type (spec 0020, AC-1)', () => {
   })
 
   it('moves from planned to held or straight to closed, and from held to closed', () => {
-    const planned = stateOf(leader)
+    // Held today, with its minutes saved (AC-7, AC-10).
+    const minutes = { key: 'minutes', content: { summary: 'Ok' }, version: 1 }
+    const today = (step: 'planned' | 'held'): CaseState => {
+      const state = stateOf(leader, step)
+      return {
+        ...state,
+        case: { ...state.case, dueOn: '2026-10-03' },
+        sections: [...state.sections, minutes],
+      }
+    }
+    const facts = { links: [], entries: [] }
     for (const to of ['held', 'closed']) {
       expect(
-        changeStep(planned, { to, expectedVersion: 1 }, ctxOf(leaderId)).ok,
+        changeStep(
+          today('planned'),
+          { to, expectedVersion: 1, facts },
+          ctxOf(leaderId),
+        ).ok,
       ).toBe(true)
     }
     expect(
       changeStep(
+        today('held'),
+        { to: 'closed', expectedVersion: 1, facts },
+        ctxOf(leaderId),
+      ).ok,
+    ).toBe(true)
+    expect(
+      changeStep(
         stateOf(leader, 'held'),
-        { to: 'planned', expectedVersion: 1 },
+        { to: 'planned', expectedVersion: 1, facts },
         ctxOf(leaderId),
       ),
     ).toEqual({ ok: false, error: 'invalid_transition' })
@@ -228,7 +252,7 @@ describe('creating a meeting (AC-2, AC-3)', () => {
       { memberId: leaderId, role: 'reporter' },
       { memberId: teacherId, role: 'participant' },
     ])
-    expect(change.section).toEqual({
+    expect(change.sections?.[0]).toEqual({
       key: 'plan',
       content: {
         startsAt: '14:30',
@@ -396,7 +420,7 @@ describe('what a meeting lets each viewer do (AC-15)', () => {
     }
   }
 
-  it('lets the participants read the plan and every person on it, and write nothing', () => {
+  it('lets the participants read every section but the leader note, and every person on it, and write nothing but their receipt', () => {
     const state = stateOf(leader)
     const view = caseView(teacher, {
       state,
@@ -404,18 +428,34 @@ describe('what a meeting lets each viewer do (AC-15)', () => {
       shareEvents: [],
       everPersonIds: [],
     })
-    expect(view.readsSections).toEqual(['plan'])
+    expect(view.readsSections).toEqual([
+      'plan',
+      'agenda',
+      'decisions',
+      'minutes',
+    ])
     expect(view.sections.map((s) => s.key)).toEqual(['plan'])
     expect(view.people).toEqual(state.people)
     const allowed = allowedActions(teacher, state)
-    expect(allowed.case).toEqual([])
-    expect(allowed.sections).toEqual({ plan: [] })
+    // A participant only confirms reading the minutes (AC-11, AC-15).
+    expect(allowed.case).toEqual(['confirmMinutes'])
+    expect(allowed.sections).toEqual({
+      plan: [],
+      agenda: [],
+      decisions: [],
+      minutes: [],
+    })
   })
 
-  it('lets the organiser write the plan and move the steps, and only leaders cancel and reopen', () => {
+  it('lets the organiser write every section but the leader note and move the steps, and only leaders cancel and reopen', () => {
     const state = officeMeeting()
     const allowed = allowedActions(office, state)
-    expect(allowed.sections).toEqual({ plan: ['saveSection'] })
+    expect(allowed.sections).toEqual({
+      plan: ['saveSection'],
+      agenda: ['saveSection'],
+      decisions: ['addEntry'],
+      minutes: ['saveSection'],
+    })
     expect(allowed.case).toContain('changeStep')
     expect(allowed.case).toContain('changeDue')
     expect(allowed.case).not.toContain('cancel')
@@ -479,8 +519,8 @@ describe('what a meeting lets each viewer do (AC-15)', () => {
       stepChangedAt: now,
       viewerRoles: [],
     }
-    expect(picksCase(inboxCase, office)).toBe(true)
-    expect(picksCase(inboxCase, leader)).toBe(false)
+    expect(picksCase(inboxCase, office, now)).toBe(true)
+    expect(picksCase(inboxCase, leader, now)).toBe(false)
   })
 })
 
@@ -530,6 +570,7 @@ describe('the "Nytt møte" form (AC-3)', () => {
       place: undefined,
       purpose: undefined,
       classCode: undefined,
+      agenda: [],
     })
   })
 
@@ -564,5 +605,67 @@ describe('the "Nytt møte" form (AC-3)', () => {
     ]) {
       expect(newMeetingForm.safeParse({ ...form, ...bad }).success).toBe(false)
     }
+  })
+})
+
+describe('"Ta opp i møte" (AC-13)', () => {
+  const deviationId = '0199a1b2-0000-7000-8000-000000000200'
+
+  it('links the meeting to the deviation it is made from, with `link_added` on both', () => {
+    const change = created(leader, {
+      category: 'escalated_deviation',
+      source: { caseId: deviationId, audience: 'standard' },
+    })
+    expect(change.insert?.audience).toBe('standard')
+    expect(change.links).toEqual([
+      {
+        fromCaseId: caseId,
+        toCaseId: deviationId,
+        kind: 'created_from',
+        events: [
+          {
+            caseId,
+            kind: 'link_added',
+            actor: { kind: 'member', memberId: leaderId },
+            body: { caseId: deviationId, kind: 'created_from' },
+          },
+          {
+            caseId: deviationId,
+            kind: 'link_added',
+            actor: { kind: 'member', memberId: leaderId },
+            body: { caseId, kind: 'created_from' },
+          },
+        ],
+      },
+    ])
+  })
+
+  it('makes a meeting from a restricted deviation restricted, and the `created` event says so', () => {
+    const change = created(leader, {
+      category: 'escalated_deviation',
+      source: { caseId: deviationId, audience: 'restricted' },
+    })
+    expect(change.insert?.audience).toBe('restricted')
+    expect(change.events[0]).toMatchObject({
+      kind: 'created',
+      body: { audience: 'restricted' },
+    })
+  })
+
+  it('keeps the default audience from a team deviation, and links nothing without a source', () => {
+    expect(
+      created(leader, { source: { caseId: deviationId, audience: 'team' } })
+        .insert?.audience,
+    ).toBe('standard')
+    expect(created(leader).links).toBeUndefined()
+  })
+
+  it('refuses a link to the meeting itself', () => {
+    expect(
+      meetingCreate(
+        { ...base(leader), source: { caseId, audience: 'standard' } },
+        ctxOf(leaderId),
+      ),
+    ).toEqual({ ok: false, error: 'invalid_link' })
   })
 })

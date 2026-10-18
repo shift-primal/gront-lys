@@ -34,6 +34,24 @@ import {
 import { saveAnswer } from './save-answer'
 import { updateCaseFields } from './server'
 
+// A due date core derives (spec 0021, AC-5): where it comes from, and the help text that says the
+// four day rule is a cautious reading, not one Statens vegvesen has confirmed.
+function TeaDue({ dueOn }: { readonly dueOn: string | undefined }) {
+  return (
+    <span className="flex flex-col gap-1">
+      <span>{dueOn ? dayText(dueOn) : m.case_fact_due_none()}</span>
+      {dueOn ? (
+        <span className="text-sm font-normal text-text-muted">
+          {m.tea_due_derived()}
+        </span>
+      ) : null}
+      <span className="text-sm font-normal text-text-muted">
+        {m.tea_hint_due()}
+      </span>
+    </span>
+  )
+}
+
 function formOf(base: CaseFieldsBase): CaseFieldsForm {
   return {
     severity: base.severity ?? '',
@@ -61,7 +79,8 @@ export function FactsSection({
   const hasSeverity = typeDef.fields.severity !== 'absent'
   const canSeverity = offered.includes('changeSeverity') && hasSeverity
   const canOwner = offered.includes('changeOwner') && !!page.ownerOptions
-  const canDue = offered.includes('changeDue')
+  // A meeting's date moves only through "Flytt møtet" (spec 0020, AC-7), with its time and length.
+  const canDue = offered.includes('changeDue') && page.type !== 'meeting'
   const canCategory =
     offered.includes('changeCategory') && typeDef.categories.length > 0
 
@@ -81,8 +100,8 @@ export function FactsSection({
       const parsed = caseFieldsForm.parse(value)
       const fields = caseFieldsDiff(baseRef.current, parsed)
       answer.current = await saveAnswer(
-        () =>
-          updateCaseFields({
+        async () => {
+          const reply = await updateCaseFields({
             data: {
               slug: schoolSlug,
               caseId: page.caseId,
@@ -90,7 +109,15 @@ export function FactsSection({
               expectedVersion: page.version,
               fields,
             },
-          }),
+          })
+          // With the kind unchanged, it is the new owner who may not hold this kind of meeting
+          // (spec 0020, AC-2), so the words name the owner, not the kind.
+          return !reply.ok &&
+            reply.error === 'owner_category_mismatch' &&
+            fields.category === undefined
+            ? { ...reply, error: 'owner_category_mismatch_owner' }
+            : reply
+        },
         { page, router },
       )
       if (answer.current.ok) {
@@ -127,7 +154,14 @@ export function FactsSection({
         },
         {
           term: dueTerm(page.type),
-          detail: page.dueOn ? dayText(page.dueOn) : m.case_fact_due_none(),
+          detail:
+            typeDef.fields.due === 'derived' ? (
+              <TeaDue dueOn={page.dueOn} />
+            ) : page.dueOn ? (
+              dayText(page.dueOn)
+            ) : (
+              m.case_fact_due_none()
+            ),
         },
         ...(typeDef.categories.length > 0
           ? [

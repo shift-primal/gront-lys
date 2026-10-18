@@ -38,7 +38,8 @@ export const redactableKinds = [
   'entry_added',
   'section_saved',
 ] as const
-// Kinds the database refuses without a reason, unless the reason was redacted.
+// Kinds the database refuses without a reason, unless the reason was redacted, or, for a due
+// change, it is derived (spec 0021, AC-5: `derived: true` in its body).
 export const reasonKinds = ['due_changed', 'reopened', 'cancelled'] as const
 export const actorKinds = ['member', 'system'] as const
 export const casePersonRoles = [
@@ -131,7 +132,16 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('class_changed'), body: change(z.string()) }),
   z.object({ kind: z.literal('category_changed'), body: change(z.string()) }),
-  z.object({ kind: z.enum(['due_set', 'due_changed']), body: change(day) }),
+  // `derived` marks a due date core computed from the case (spec 0021, AC-5), never typed: it
+  // needs no reason, and the timeline says "Beregnet fra opplæringsdatoen".
+  z.object({
+    kind: z.enum(['due_set', 'due_changed']),
+    body: z.strictObject({
+      from: day.optional(),
+      to: day.optional(),
+      derived: z.literal(true).optional(),
+    }),
+  }),
   z.object({
     kind: z.literal('owner_changed'),
     body: z.strictObject({ from: id, to: id }),
@@ -150,10 +160,15 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
     kind: z.enum(['entry_shared', 'entry_unshared']),
     body: z.strictObject({ entryEventId: id }),
   }),
-  // The other case and the link's kind; no reason, not redactable.
+  // The other case and the link's kind; no reason, not redactable. A follow up made from a
+  // meeting decision also names the decision's chain root (spec 0020, AC-9).
   z.object({
     kind: z.enum(['link_added', 'link_removed']),
-    body: z.strictObject({ caseId: id, kind: z.enum(caseLinkKinds) }),
+    body: z.strictObject({
+      caseId: id,
+      kind: z.enum(caseLinkKinds),
+      sourceEventId: id.optional(),
+    }),
   }),
   // The minutes version read (spec 0020, AC-11); no reason, not redactable.
   z.object({

@@ -1,8 +1,15 @@
 import { osloDay } from '../oslo.ts'
 import { err, ok, type Result } from '../result.ts'
-import type { DeputyArea, MemberStatus } from '../tenancy/values.ts'
-import { type CaseTypeDefinition, type FieldRule, stepRoles } from './define.ts'
+import type { DeputyArea, MemberRole, MemberStatus } from '../tenancy/values.ts'
+import {
+  type CaseTypeDefinition,
+  type FieldRule,
+  type SectionContents,
+  type StepFacts,
+  stepRoles,
+} from './define.ts'
 import { type CaseTypeRegistry, caseTypeOf } from './registry.ts'
+import type { CaseTrail } from './trail.ts'
 import {
   type Audience,
   type CaseEventBody,
@@ -10,6 +17,7 @@ import {
   type CaseLinkKind,
   type CasePersonRole,
   type CaseStage,
+  caseTitleSchema,
   isFrozen,
   noteTextSchema,
   redactableKinds,
@@ -63,6 +71,23 @@ export type CaseState = {
   readonly area: DeputyArea | undefined
   readonly sections: readonly CaseSection[]
   readonly people: readonly CasePerson[]
+  // Where the case has been, folded from its timeline by the edge (`caseTrail`, spec 0021 AC-7);
+  // loaded for a type that reads it (`readsTrail`), which then needs it.
+  readonly trail?: CaseTrail
+}
+
+// Whether a type's rules read the case's `trail` (spec 0021, AC-7): saves since a step was entered,
+// or the step a frozen case left, for its `stepMovers` and its reopen step.
+export function readsTrail(
+  def: Pick<CaseTypeDefinition, 'sectionRequiredSinceEntry' | 'stepMovers'>,
+): boolean {
+  return def.sectionRequiredSinceEntry === true || def.stepMovers !== undefined
+}
+
+function trailOf(def: CaseTypeDefinition, state: CaseState): CaseTrail {
+  // A rule that skipped the trail would pass a check it never ran, so that is a bug.
+  if (!state.trail) throw new Error(`${def.key} needs the case's trail`)
+  return state.trail
 }
 
 export type NewCase = Omit<CaseRow, 'number' | 'closedAt' | 'version'>
@@ -118,12 +143,9 @@ export type CaseChange = {
     readonly expectedVersion: number
     readonly values: CasePatch
   }
-  readonly section?: {
-    readonly key: string
-    readonly content: Record<string, unknown>
-    // Undefined for the first save of a section.
-    readonly expectedVersion: number | undefined
-  }
+  // Document section saves, each against its own version; one key at most once. A create may
+  // save several (a meeting's plan and agenda, spec 0020 AC-3).
+  readonly sections?: readonly SectionWrite[]
   readonly addPeople?: readonly CasePerson[]
   readonly removePeople?: readonly CasePerson[]
   readonly events: readonly NewCaseEvent[]
@@ -132,11 +154,21 @@ export type CaseChange = {
   readonly links?: readonly CaseLinkChange[]
 }
 
+// One document section save: the full content and the version the form loaded.
+export type SectionWrite = {
+  readonly key: string
+  readonly content: Record<string, unknown>
+  // Undefined for the first save of a section.
+  readonly expectedVersion: number | undefined
+}
+
 // One link and its two events: `link_added` on each case, naming the other.
 export type CaseLinkChange = {
   readonly fromCaseId: string
   readonly toCaseId: string
   readonly kind: CaseLinkKind
+  // The root of the meeting decision a follow up was made from (spec 0020, AC-9).
+  readonly sourceEventId?: string
   readonly events: readonly (NewCaseEvent & { readonly caseId: string })[]
 }
 
@@ -166,6 +198,27 @@ export type CaseError =
   | 'invalid_link'
   // A meeting needs at least one participant besides its organiser (spec 0020, AC-3).
   | 'participant_required'
+  // A meeting dated after today is not held yet (spec 0020, AC-7).
+  | 'meeting_in_future'
+  // A meeting closes only once every decision that needs a follow up has one (AC-10).
+  | 'decisions_open'
+  // A follow up's decision is no decision of its meeting, or has its follow up (AC-9).
+  | 'invalid_source'
+  // The category is one the owner's role may not create (AC-2): take over the owner first.
+  | 'owner_category_mismatch'
+  // A TEA deviation's elevnummer is 1 to 9 digits, never a name or a fødselsnummer (spec 0021,
+  // AC-2).
+  | 'student_reference_invalid'
+  // A date before the training it is about (spec 0021, AC-2, AC-4).
+  | 'date_before_training'
+  // A TSK date on training that was never reported (spec 0021, AC-2, AC-6).
+  | 'tsk_date_not_allowed'
+  // A section written at a step its `sectionSteps` does not list (spec 0021, AC-4).
+  | 'section_closed'
+  // The triage found no TEA error, so the case is cancelled, not moved on (spec 0021, AC-7).
+  | 'triage_not_tea'
+  // The check in TEA found it still wrong, so the case goes back to correcting (spec 0021, AC-7).
+  | 'verification_failed'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -186,13 +239,77 @@ function categoryProblem(
     : undefined
 }
 
+// A derived field (spec 0021, AC-5) is never typed, so a value for it is refused like an absent
+// one.
 function fieldProblem(
   rule: FieldRule,
   value: unknown,
 ): 'field_required' | 'field_not_allowed' | undefined {
   if (rule === 'required' && value === undefined) return 'field_required'
-  if (rule === 'absent' && value !== undefined) return 'field_not_allowed'
+  if ((rule === 'absent' || rule === 'derived') && value !== undefined) {
+    return 'field_not_allowed'
+  }
   return undefined
+}
+
+// The saved document sections by key, with a change's writes on top.
+function contentsOf(
+  sections: readonly Pick<CaseSection, 'key' | 'content'>[],
+  writes: readonly Pick<SectionWrite, 'key' | 'content'>[] = [],
+): SectionContents {
+  return Object.fromEntries(
+    [...sections, ...writes].map((s) => [s.key, s.content]),
+  )
+}
+
+// The due date a type with a derived due (spec 0021, AC-5) has for this category and these
+// sections; none for any other type.
+function derivedDueOf(
+  def: CaseTypeDefinition,
+  input: {
+    readonly category: string | undefined
+    readonly sections: SectionContents
+  },
+): string | undefined {
+  return def.fields.due === 'derived' ? def.derivedDue?.(input) : undefined
+}
+
+// Re-derives the due date in the same change (spec 0021, AC-5) after a section save, a category
+// change or a field change on a type whose due is derived: the case as the change leaves it, its
+// due date from `derivedDue`, and when that differs a `dueOn` patch with `due_set` (from none) or
+// `due_changed`, each marked `derived: true` in its body and carrying no reason. The patch bumps
+// the case version like any change; a change that already patches keeps its expected version.
+function withDerivedDue(
+  def: CaseTypeDefinition,
+  state: CaseState,
+  change: CaseChange,
+  ctx: CaseContext,
+): CaseChange {
+  if (def.fields.due !== 'derived' || change.insert) return change
+  const values = change.patch?.values ?? {}
+  const category = 'category' in values ? values.category : state.case.category
+  const due = derivedDueOf(def, {
+    category,
+    sections: contentsOf(state.sections, change.sections),
+  })
+  const current = 'dueOn' in values ? values.dueOn : state.case.dueOn
+  if (due === current) return change
+  const event: NewCaseEvent =
+    current === undefined
+      ? { kind: 'due_set', actor: ctx.actor, body: { to: due, derived: true } }
+      : {
+          kind: 'due_changed',
+          actor: ctx.actor,
+          body: { from: current, to: due, derived: true },
+        }
+  return {
+    ...change,
+    patch: {
+      expectedVersion: change.patch?.expectedVersion ?? state.case.version,
+      values: { ...values, dueOn: due },
+    },
+    events: [...change.events, event],
+  }
 }
 
 export type CreateCaseInput = {
@@ -212,6 +329,13 @@ export type CreateCaseInput = {
   readonly activeLeaderId?: string
   // Defaults to the type's `defaultAudience`; who may pick another is `can`'s call.
   readonly audience?: Audience
+  // Document sections saved with the case (spec 0021, AC-2: a TEA deviation's `report`), each
+  // through the section's schema, `sectionSteps` and the type's `deriveSection`, as a save would.
+  // They count for a derived due date.
+  readonly sections?: readonly {
+    readonly key: string
+    readonly content: unknown
+  }[]
 }
 
 export function createCase(
@@ -226,6 +350,13 @@ export function createCase(
     fieldProblem(def.fields.category, input.category) ??
     categoryProblem(def, input.category)
   if (problem) return err(problem)
+  // A derived title is built by the edge (spec 0021, AC-2); core checks it as any title.
+  if (
+    def.fields.title === 'derived' &&
+    !caseTitleSchema.safeParse(input.title).success
+  ) {
+    return err('invalid_content')
+  }
   // Before today in Europe/Oslo by the server's clock, for a type that says so (spec 0019, AC-2).
   if (
     def.refusePastDue === true &&
@@ -244,23 +375,56 @@ export function createCase(
 
   const step = def.initialStep
   const audience = input.audience ?? def.defaultAudience
+  const addPeople: readonly CasePerson[] = input.reporterMemberId
+    ? [{ memberId: input.reporterMemberId, role: 'reporter' }]
+    : []
+  const insert: NewCase = {
+    id: input.id,
+    type: def.key,
+    title: input.title,
+    stage: stageOf(def, step),
+    step,
+    severity: input.severity,
+    ownerMemberId,
+    classCode: input.classCode,
+    dueOn: input.dueOn,
+    category: input.category,
+    audience,
+  }
+  // The new case as it will be, so each section passes the same checks as a later save.
+  const writes: SectionWrite[] = []
+  for (const section of input.sections ?? []) {
+    if (writes.some((w) => w.key === section.key)) return err('invalid_content')
+    const state: CaseState = {
+      case: { ...insert, number: 0, closedAt: undefined, version: 0 },
+      area: undefined,
+      sections: writes.map((w) => ({
+        key: w.key,
+        content: w.content,
+        version: 1,
+      })),
+      people: addPeople,
+    }
+    const content = documentContent(state, section.key, section.content, ctx)
+    if (!content.ok) return content
+    writes.push({
+      key: section.key,
+      content: content.value,
+      expectedVersion: undefined,
+    })
+  }
+  // The due date of a type that derives it comes from the case as created (spec 0021, AC-5).
+  const dueOn =
+    def.fields.due === 'derived'
+      ? derivedDueOf(def, {
+          category: input.category,
+          sections: contentsOf(writes),
+        })
+      : input.dueOn
   return ok({
-    insert: {
-      id: input.id,
-      type: def.key,
-      title: input.title,
-      stage: stageOf(def, step),
-      step,
-      severity: input.severity,
-      ownerMemberId,
-      classCode: input.classCode,
-      dueOn: input.dueOn,
-      category: input.category,
-      audience,
-    },
-    addPeople: input.reporterMemberId
-      ? [{ memberId: input.reporterMemberId, role: 'reporter' }]
-      : [],
+    insert: { ...insert, dueOn },
+    addPeople,
+    ...(writes.length > 0 ? { sections: writes } : {}),
     events: [
       {
         kind: 'created',
@@ -270,12 +434,20 @@ export function createCase(
           step,
           severity: input.severity,
           classCode: input.classCode,
-          dueOn: input.dueOn,
+          dueOn,
           category: input.category,
           ownerMemberId,
           audience,
         },
       },
+      ...writes.map(
+        (w): NewCaseEvent => ({
+          kind: 'section_saved',
+          actor: ctx.actor,
+          sectionKey: w.key,
+          body: { content: w.content },
+        }),
+      ),
     ],
   })
 }
@@ -309,20 +481,44 @@ export type MoveNeeds = {
 }
 
 // What a step move needs before it may happen (spec 0018, AC-11), given the keys of the sections
-// the case has saved. `changeStep` enforces it; the case page shows it on the move dialog.
+// the case has saved. `changeStep` enforces it; the case page shows it on the move dialog. With
+// `savedSinceEntry` (a type with `sectionRequiredSinceEntry`, spec 0021 AC-7), a rule's section
+// written at the step being left counts only when saved since the case entered that step.
 export function moveNeeds(
   def: CaseTypeDefinition,
   move: { readonly from: string; readonly to: string },
   savedSections: readonly string[],
+  savedSinceEntry?: readonly string[],
 ): MoveNeeds {
   const applies = (rule: { readonly from: string; readonly to: string }) =>
     rule.from === move.from && rule.to === move.to
+  const saved = (section: string) =>
+    savedSinceEntry !== undefined && sectionOpen(def, section, move.from)
+      ? savedSinceEntry.includes(section)
+      : savedSections.includes(section)
   return {
     missingSection: def.sectionRequired.find(
-      (rule) => applies(rule) && !savedSections.includes(rule.section),
+      (rule) => applies(rule) && !saved(rule.section),
     )?.section,
     reason: def.reasonRequired.some(applies),
   }
+}
+
+// `moveNeeds` for a move of this case to `to`, from its saved sections and, on a type with
+// `sectionRequiredSinceEntry`, its trail (spec 0021, AC-7).
+export function stepMoveNeeds(
+  def: CaseTypeDefinition,
+  state: CaseState,
+  to: string,
+): MoveNeeds {
+  return moveNeeds(
+    def,
+    { from: state.case.step, to },
+    state.sections.map((s) => s.key),
+    def.sectionRequiredSinceEntry
+      ? trailOf(def, state).savedSinceEntry
+      : undefined,
+  )
 }
 
 export function changeStep(
@@ -331,6 +527,9 @@ export function changeStep(
     readonly to: string
     readonly expectedVersion: number
     readonly reason?: string
+    // What the type's `stepCheck` reads, loaded by the edge under the row lock (spec 0020,
+    // AC-10); required for a type that declares one.
+    readonly facts?: StepFacts
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -340,12 +539,17 @@ export function changeStep(
   if (!def.steps[current.step]?.next.includes(input.to)) {
     return err('invalid_transition')
   }
-  const needs = moveNeeds(
-    def,
-    { from: current.step, to: input.to },
-    state.sections.map((s) => s.key),
-  )
+  const needs = stepMoveNeeds(def, state, input.to)
   if (needs.missingSection) return err('section_required')
+  if (def.stepCheck) {
+    // A move that skipped the facts would pass a check it never ran, so that is a bug.
+    if (!input.facts) throw new Error(`${def.key} moves need their facts`)
+    const refused = def.stepCheck(state, input.to, {
+      ...input.facts,
+      now: ctx.now,
+    })
+    if (refused) return err(refused)
+  }
   const reason = reasonOf(input.reason)
   if (needs.reason && !reason) return err('reason_required')
 
@@ -445,7 +649,7 @@ export function reopen(
   const reason = reasonOf(input.reason)
   if (!reason) return err('reason_required')
   const def = typeOf(current.type, ctx)
-  const step = def.reopenStep
+  const step = reopenStepOf(def, state, ctx)
   return ok({
     patch: {
       expectedVersion: input.expectedVersion,
@@ -462,6 +666,24 @@ export function reopen(
   })
 }
 
+// The step reopen lands on: the type's own, or the one its function picks from the case and
+// today in Europe/Oslo (spec 0020, AC-7). Never a closed or cancelled step (a bug otherwise).
+export function reopenStepOf(
+  def: CaseTypeDefinition,
+  state: CaseState,
+  ctx: Pick<CaseContext, 'now'>,
+): string {
+  const step =
+    typeof def.reopenStep === 'function'
+      ? def.reopenStep(state, osloDay(ctx.now))
+      : def.reopenStep
+  const stage = stageOf(def, step)
+  if (stage === 'closed' || stage === 'cancelled') {
+    throw new Error(`${def.key} reopens to ${step}, which is ${stage}`)
+  }
+  return step
+}
+
 // `null` clears a field, a key left out keeps it (this input only: null at the boundary).
 export type ChangeFieldsInput = {
   readonly expectedVersion: number
@@ -475,6 +697,10 @@ export type ChangeFieldsInput = {
   readonly category?: string | null
   // Needed when a set due date moves or is cleared.
   readonly reason?: string
+  // The role of the owner the case has after this change, read by the edge when the category or
+  // the owner changes on a type with `creatorCategories` (spec 0020, AC-2); absent when it found
+  // none.
+  readonly ownerRole?: MemberRole
 }
 
 type FieldTarget<T> =
@@ -502,6 +728,13 @@ export function changeFields(
   const current = state.case
   if (isFrozen(current.stage)) return err('case_frozen')
   const def = typeOf(current.type, ctx)
+  // Nobody types a derived title or due date (spec 0021, AC-2, AC-5), not even its own value.
+  if (
+    (def.fields.title === 'derived' && input.title !== undefined) ||
+    (def.fields.due === 'derived' && input.dueOn !== undefined)
+  ) {
+    return err('field_not_allowed')
+  }
   const title = target(input.title, current.title)
   const severity = target(input.severity, current.severity)
   const classCode = target(input.classCode, current.classCode)
@@ -517,6 +750,30 @@ export function changeFields(
       (fieldProblem(def.fields.category, category.to) ??
         categoryProblem(def, category.to)))
   if (problem) return err(problem)
+  // The type's own rule for the new category (spec 0021, AC-6).
+  const refused =
+    category.changed &&
+    def.categoryCheck?.({
+      category: category.to,
+      sections: contentsOf(state.sections),
+    })
+  if (refused) return err(refused)
+  // An owner whose role may not create the case's category never holds it (spec 0020, AC-2 and
+  // its invariant): an office organiser never owns a pedagogical meeting, so a leader takes it
+  // over before changing the kind, and never hands a pedagogical meeting to office.
+  const ownerCategories =
+    input.ownerRole === undefined
+      ? undefined
+      : def.creatorCategories?.[input.ownerRole]
+  const categoryAfter = category.changed ? category.to : current.category
+  if (
+    (category.changed || owner.changed) &&
+    categoryAfter !== undefined &&
+    ownerCategories !== undefined &&
+    !ownerCategories.includes(categoryAfter)
+  ) {
+    return err('owner_category_mismatch')
+  }
   // The controller checks the owner's work, so never owns it (spec 0019, AC-6).
   if (
     owner.changed &&
@@ -593,20 +850,27 @@ export function changeFields(
   ]
   if (events.length === 0) return ok({ events: [] })
 
-  return ok({
-    patch: {
-      expectedVersion: input.expectedVersion,
-      values: {
-        ...(title.changed ? { title: title.to } : {}),
-        ...(severity.changed ? { severity: severity.to } : {}),
-        ...(category.changed ? { category: category.to } : {}),
-        ...(owner.changed ? { ownerMemberId: owner.to } : {}),
-        ...(classCode.changed ? { classCode: classCode.to } : {}),
-        ...(due.changed ? { dueOn: due.to } : {}),
+  return ok(
+    withDerivedDue(
+      def,
+      state,
+      {
+        patch: {
+          expectedVersion: input.expectedVersion,
+          values: {
+            ...(title.changed ? { title: title.to } : {}),
+            ...(severity.changed ? { severity: severity.to } : {}),
+            ...(category.changed ? { category: category.to } : {}),
+            ...(owner.changed ? { ownerMemberId: owner.to } : {}),
+            ...(classCode.changed ? { classCode: classCode.to } : {}),
+            ...(due.changed ? { dueOn: due.to } : {}),
+          },
+        },
+        events,
       },
-    },
-    events,
-  })
+      ctx,
+    ),
+  )
 }
 
 export function isEmptyChange(change: CaseChange): boolean {
@@ -614,7 +878,7 @@ export function isEmptyChange(change: CaseChange): boolean {
     !change.links?.length &&
     !change.insert &&
     !change.patch &&
-    !change.section &&
+    !change.sections?.length &&
     !change.addPeople?.length &&
     !change.removePeople?.length &&
     change.events.length === 0
@@ -630,27 +894,35 @@ export function linkCases(
     readonly fromCaseId: string
     readonly toCaseId: string
     readonly kind: CaseLinkKind
+    // The decision of `toCaseId` a follow up is made from (spec 0020, AC-9), on `created_from`
+    // only, already normalised to its chain root; both events name it.
+    readonly sourceEventId?: string
   },
   ctx: CaseContext,
 ): Result<CaseLinkChange, 'invalid_link'> {
-  const { fromCaseId, toCaseId, kind } = input
+  const { fromCaseId, toCaseId, kind, sourceEventId } = input
   if (fromCaseId === toCaseId) return err('invalid_link')
+  if (sourceEventId !== undefined && kind !== 'created_from') {
+    return err('invalid_link')
+  }
+  const source = sourceEventId === undefined ? {} : { sourceEventId }
   return ok({
     fromCaseId,
     toCaseId,
     kind,
+    ...source,
     events: [
       {
         caseId: fromCaseId,
         kind: 'link_added',
         actor: ctx.actor,
-        body: { caseId: toCaseId, kind },
+        body: { caseId: toCaseId, kind, ...source },
       },
       {
         caseId: toCaseId,
         kind: 'link_added',
         actor: ctx.actor,
-        body: { caseId: fromCaseId, kind },
+        body: { caseId: fromCaseId, kind, ...source },
       },
     ],
   })
@@ -683,16 +955,86 @@ function sectionOf(
   content: unknown,
   ctx: CaseContext,
 ): Result<Record<string, unknown>, CaseError> {
-  if (isFrozen(state.case.stage)) return err('case_frozen')
-  const sections = typeOf(state.case.type, ctx).sections
+  const def = typeOf(state.case.type, ctx)
+  const sections = def.sections
   const section = Object.hasOwn(sections, key) ? sections[key] : undefined
+  // Only a section the type marks `writableWhenFrozen` is written on a closed or cancelled case,
+  // and then only at the steps its `sectionSteps` lists (spec 0021, AC-9).
+  if (isFrozen(state.case.stage) && !section?.writableWhenFrozen) {
+    return err('case_frozen')
+  }
   if (!section) return err('unknown_section')
   if (section.kind !== kind) return err('wrong_section_kind')
+  // Written only at the steps the type lists for it (spec 0021, AC-4), so the record reads in
+  // order.
+  if (!sectionOpen(def, key, state.case.step)) return err('section_closed')
   const parsed = section.schema.safeParse(content)
   return parsed.success ? ok(parsed.data) : err('invalid_content')
 }
 
-// A document section: each save raises its version and snapshots the full content.
+function stepsOfSection(
+  def: Pick<CaseTypeDefinition, 'sectionSteps'>,
+  key: string,
+): readonly string[] | undefined {
+  const steps: Readonly<Record<string, readonly string[] | undefined>> =
+    def.sectionSteps ?? {}
+  return Object.hasOwn(steps, key) ? steps[key] : undefined
+}
+
+// Whether a section may be written at a step: always, unless the type's `sectionSteps` lists the
+// steps it may be written at (spec 0021, AC-4).
+export function sectionOpen(
+  def: Pick<CaseTypeDefinition, 'sectionSteps'>,
+  key: string,
+  step: string,
+): boolean {
+  const steps = stepsOfSection(def, key)
+  return steps === undefined || steps.includes(step)
+}
+
+export type SectionPhase = 'open' | 'done' | 'later'
+
+// Where a section stands at a step (spec 0021, AC-4): `open` at a step it may be written at,
+// `done` once the case has passed its first such step, `later` before that, in the order the
+// type lists its steps. None for a section without `sectionSteps`, which every step shows.
+export function sectionPhase(
+  def: Pick<CaseTypeDefinition, 'sectionSteps' | 'steps'>,
+  key: string,
+  step: string,
+): SectionPhase | undefined {
+  const steps = stepsOfSection(def, key)
+  if (steps === undefined) return undefined
+  if (steps.includes(step)) return 'open'
+  const order = Object.keys(def.steps)
+  const first = Math.min(...steps.map((s) => order.indexOf(s)))
+  return first < order.indexOf(step) ? 'done' : 'later'
+}
+
+// A document section's content as it would be stored: the section's schema, then the type's
+// `deriveSection` over it (spec 0021, AC-6), with the case's category and the other sections.
+function documentContent(
+  state: CaseState,
+  key: string,
+  content: unknown,
+  ctx: CaseContext,
+): Result<Record<string, unknown>, CaseError> {
+  const parsed = sectionOf(state, key, 'document', content, ctx)
+  if (!parsed.ok) return parsed
+  const def = typeOf(state.case.type, ctx)
+  return ok(
+    def.deriveSection
+      ? def.deriveSection(key, parsed.value, {
+          category: state.case.category,
+          sections: contentsOf(state.sections),
+        })
+      : parsed.value,
+  )
+}
+
+// A document section: each save raises its version and snapshots the full content. Saving
+// content identical to the current version is an empty change for every section of every type
+// (spec 0020, AC-4): no event and no new version, so nothing that points at the version (a read
+// receipt) is reset, and it is never stale.
 export function saveSection(
   state: CaseState,
   input: {
@@ -703,23 +1045,75 @@ export function saveSection(
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
-  const content = sectionOf(state, input.key, 'document', input.content, ctx)
+  const content = documentContent(state, input.key, input.content, ctx)
   if (!content.ok) return content
-  return ok({
-    section: {
-      key: input.key,
-      content: content.value,
-      expectedVersion: input.expectedVersion,
-    },
-    events: [
+  const current = state.sections.find((s) => s.key === input.key)
+  if (
+    current &&
+    sameContent(current.content, content.value) &&
+    !resaveCounts(state, input.key, ctx)
+  ) {
+    return ok({ events: [] })
+  }
+  return ok(
+    withDerivedDue(
+      typeOf(state.case.type, ctx),
+      state,
       {
-        kind: 'section_saved',
-        actor: ctx.actor,
-        sectionKey: input.key,
-        body: { content: content.value },
+        sections: [
+          {
+            key: input.key,
+            content: content.value,
+            expectedVersion: input.expectedVersion,
+          },
+        ],
+        events: [
+          {
+            kind: 'section_saved',
+            actor: ctx.actor,
+            sectionKey: input.key,
+            body: { content: content.value },
+          },
+        ],
       },
-    ],
-  })
+      ctx,
+    ),
+  )
+}
+
+// Whether saving a section again unchanged still writes (spec 0021, AC-7): on a type with
+// `sectionRequiredSinceEntry`, a section a move out of the current step needs, not yet saved since
+// the case entered the step, so confirming the same content after a send back or a reopen is a
+// save that lets the case move on. Every other unchanged save writes nothing (spec 0020, AC-4).
+function resaveCounts(
+  state: CaseState,
+  key: string,
+  ctx: CaseContext,
+): boolean {
+  const def = typeOf(state.case.type, ctx)
+  if (!def.sectionRequiredSinceEntry) return false
+  const needed = def.sectionRequired.some(
+    (rule) => rule.from === state.case.step && rule.section === key,
+  )
+  return needed && !trailOf(def, state).savedSinceEntry.includes(key)
+}
+
+// Whether two section contents hold the same values, whatever order their keys come in (the
+// database's jsonb keeps its own order). A key holding `undefined` counts as absent.
+export function sameContent(a: unknown, b: unknown): boolean {
+  return canonical(a) === canonical(b)
+}
+
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    typeof v === 'object' && v !== null && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([x], [y]) =>
+            x < y ? -1 : x > y ? 1 : 0,
+          ),
+        )
+      : v,
+  )
 }
 
 // An entries section is never updated: a correction is a new entry pointing back.
@@ -737,6 +1131,10 @@ export function addEntry(
     >
     // Share the new entry with the affected people at once (spec 0004).
     readonly share?: boolean
+    // A redacted entry may be corrected too: only a meeting decision, by a leader of it (spec
+    // 0020, AC-8; `addMeetingDecision`), so a redacted decision can be settled. Spec 0003 keeps
+    // every other correction to an unredacted entry.
+    readonly correctsRedacted?: boolean
   },
   ctx: CaseContext,
 ): Result<CaseChange, CaseError> {
@@ -752,7 +1150,7 @@ export function addEntry(
       corrected.caseId !== state.case.id ||
       corrected.kind !== 'entry_added' ||
       corrected.sectionKey !== input.key ||
-      corrected.redaction)
+      (corrected.redaction && !input.correctsRedacted))
   ) {
     return err('invalid_correction')
   }

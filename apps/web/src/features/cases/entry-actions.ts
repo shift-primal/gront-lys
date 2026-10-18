@@ -1,7 +1,13 @@
-import { sharedEntryIds, timelineActor } from '@gront-lys/core/access'
+import {
+  caseTarget,
+  isCaseLeader,
+  sharedEntryIds,
+  timelineActor,
+} from '@gront-lys/core/access'
 import {
   addAffectedPerson,
   addEntry,
+  addMeetingDecision,
   removePerson,
   shareEntry,
 } from '@gront-lys/core/cases'
@@ -9,6 +15,7 @@ import { err } from '@gront-lys/core/result'
 import {
   findCaseEvent,
   loadAccessFacts,
+  loadSectionEntries,
   memberStatus,
   updateCase,
 } from '@gront-lys/db'
@@ -34,7 +41,9 @@ export type AddEntryData = {
 }
 
 // `addDeviationEntry`: one new entry in "Fakta" or "Uttalelser". Core checks the content
-// against the section's schema; the corrected entry is read only after `can` passed.
+// against the section's schema; the corrected entry is read only after `can` passed. A meeting's
+// decision goes through `addMeetingDecision`, so a leader of the meeting may also correct a
+// redacted one (spec 0020, AC-8).
 export async function addDeviationEntryAction({
   tx,
   actor,
@@ -47,8 +56,35 @@ export async function addDeviationEntryAction({
     actor,
     replay: { id: data.id, kind: 'entry_added' },
     action: { key: 'addEntry', section: data.key },
-    act: async (state) =>
-      addEntry(
+    act: async (state) => {
+      const corrected = data.correctsEventId
+        ? await findCaseEvent(tx, {
+            caseId: data.caseId,
+            eventId: data.correctsEventId,
+          })
+        : undefined
+      if (
+        state.case.type === 'meeting' &&
+        data.key === 'decisions' &&
+        !data.share
+      ) {
+        return addMeetingDecision(
+          state,
+          {
+            id: data.id,
+            content: data.content,
+            correctsEventId: data.correctsEventId,
+            corrected,
+            byLeader: isCaseLeader(actor, caseTarget(state)),
+            // Under the row lock `updateCase` took, so the chain is the one the write lands on.
+            entries: data.correctsEventId
+              ? await loadSectionEntries(tx, state.case.id, 'decisions')
+              : [],
+          },
+          ctx,
+        )
+      }
+      return addEntry(
         state,
         {
           id: data.id,
@@ -56,15 +92,11 @@ export async function addDeviationEntryAction({
           content: data.content,
           share: data.share,
           correctsEventId: data.correctsEventId,
-          corrected: data.correctsEventId
-            ? await findCaseEvent(tx, {
-                caseId: data.caseId,
-                eventId: data.correctsEventId,
-              })
-            : undefined,
+          corrected,
         },
         ctx,
-      ),
+      )
+    },
   })
   if (!result.ok) {
     return typeof result.error === 'string'

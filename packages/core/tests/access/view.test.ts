@@ -212,14 +212,8 @@ describe('caseView (AC-10 to AC-15)', () => {
     // The suggestion lives in the description, which they never read.
     expect(JSON.stringify(v)).not.toContain('suggestedAffectedMemberId')
     expect(JSON.stringify(v)).not.toContain('E-4821')
-    expect(v.allowed.sections).toEqual({
-      description: [],
-      facts: [],
-      statements: [],
-      parties: [],
-      assessment: [],
-      conclusion: [],
-    })
+    // A section they do not read has no key at all (spec 0020, AC-5), shared entries or not.
+    expect(v.allowed.sections).toEqual({})
   })
 
   it('gives the leader every new section, and the reporter none of them (spec 0018, AC-15)', () => {
@@ -278,14 +272,8 @@ describe('caseView (AC-10 to AC-15)', () => {
     ])
     const own = view(reporter).allowed
     expect(own.case).toEqual([])
-    expect(own.sections).toEqual({
-      description: ['saveSection'],
-      facts: [],
-      statements: [],
-      parties: [],
-      assessment: [],
-      conclusion: [],
-    })
+    // Only the sections the reporter reads have a key (spec 0020, AC-5).
+    expect(own.sections).toEqual({ description: ['saveSection'] })
   })
 
   it('lists no write in a closed school', () => {

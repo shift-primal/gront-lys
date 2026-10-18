@@ -46,6 +46,11 @@ export {
   removeAuthorisation,
 } from './authorisations.ts'
 export {
+  linkedDecisionIds,
+  loadSectionEntries,
+  loadStepFacts,
+} from './case-entries.ts'
+export {
   type CaseLinkDirection,
   type CaseLinkRow,
   caseLinkDirections,
@@ -137,7 +142,7 @@ export {
   type SendEmailPayload,
   sendEmailPayloadSchema,
 } from './jobs.ts'
-export { meetingStartTimes } from './meetings.ts'
+export { meetingReadCounts, meetingStartTimes } from './meetings.ts'
 export { lockLeaderContext, memberColumns } from './member.ts'
 export {
   migrationApplied,

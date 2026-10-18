@@ -13,26 +13,26 @@ import { useState } from 'react'
 import type { CasePageData } from './actions'
 import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
+import { type CancelWords, cancelWords } from './labels'
 import { moveCase } from './server'
 
 type Kind = 'cancel' | 'reopen'
 
-const words = {
-  cancel: {
-    action: () => m.case_cancel(),
-    warning: () => m.case_cancel_warning(),
-    done: () => m.case_moved_cancelled(),
-  },
-  reopen: {
-    action: () => m.case_reopen(),
-    warning: () => m.case_reopen_warning(),
-    done: () => m.case_moved_reopened(),
-  },
-} as const
+const reopenWords: CancelWords = {
+  action: () => m.case_reopen(),
+  warning: () => m.case_reopen_warning(),
+  done: () => m.case_moved_reopened(),
+}
+
+// A meeting is cancelled with "Avlys møtet" (spec 0020, AC-7), every other case "Avbryt saken".
+function wordsOf(kind: Kind, type: string): CancelWords {
+  return kind === 'cancel' ? cancelWords(type) : reopenWords
+}
 
 // "Flere valg" (spec 0007, AC-11): cancel an open case or reopen a closed or cancelled one, each
 // with a reason that shows on the timeline. Only the moves `offeredActions` lists appear. On a
-// deviation its leaders also find "Opprett tiltak" here (spec 0019, AC-10), open or closed.
+// deviation its leaders also find "Opprett tiltak" here (spec 0019, AC-10) and "Ta opp i møte"
+// (spec 0020, AC-13), open or closed.
 export function MoreMenu({
   page,
   schoolSlug,
@@ -45,7 +45,7 @@ export function MoreMenu({
   )
   const [open, setOpen] = useState<Kind | undefined>()
   const navigate = useNavigate()
-  if (kinds.length === 0 && !page.canSpawn) return null
+  if (kinds.length === 0 && !page.canSpawn && !page.canEscalate) return null
   return (
     <>
       <Menu>
@@ -64,9 +64,22 @@ export function MoreMenu({
               {m.case_spawn_follow_up()}
             </MenuItem>
           ) : null}
+          {page.canEscalate ? (
+            <MenuItem
+              onClick={() =>
+                void navigate({
+                  to: '/s/$schoolSlug/moter/ny',
+                  params: { schoolSlug },
+                  search: { fra: page.caseId },
+                })
+              }
+            >
+              {m.case_escalate_meeting()}
+            </MenuItem>
+          ) : null}
           {kinds.map((kind) => (
             <MenuItem key={kind} onClick={() => setOpen(kind)}>
-              {words[kind].action()}
+              {wordsOf(kind, page.type).action()}
             </MenuItem>
           ))}
         </MenuContent>
@@ -100,7 +113,8 @@ function ReasonDialog({
 }) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
-  const label = words[kind].action()
+  const words = wordsOf(kind, page.type)
+  const label = words.action()
 
   const form = useForm({
     defaultValues: { reason: '' },
@@ -126,7 +140,7 @@ function ReasonDialog({
         }
         onOpenChange(false)
         form.reset()
-        toast({ title: words[kind].done() })
+        toast({ title: words.done() })
         await router.invalidate()
       } catch {
         setFailure(m.case_error_failed())
@@ -146,7 +160,7 @@ function ReasonDialog({
             onOpenChange(next)
           }}
           title={label}
-          description={words[kind].warning()}
+          description={words.warning()}
           holdsUnsavedInput={dirty}
           footer={
             <>

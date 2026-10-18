@@ -4,6 +4,8 @@ import {
   type InboxCase,
   type InboxViewer,
   inboxItems,
+  picksCase,
+  receiptsSince,
 } from '../../src/inbox/items.ts'
 
 const leaderId = '0199a1b2-0000-7000-8000-00000000000a'
@@ -225,6 +227,7 @@ describe('inboxItems describes each item (AC-5)', () => {
       tone: 'warning',
       dueOn: '2026-10-03',
       today: true,
+      days: 0,
     })
     const soon = inboxItems([open({ ...handling, dueOn: '2026-10-06' })], {
       viewer: leader,
@@ -277,6 +280,7 @@ describe('caseBadge (spec 0007, AC-9)', () => {
       tone: 'warning',
       dueOn: '2026-10-03',
       today: true,
+      days: 0,
     })
     expect(caseBadge({ stage: 'in_progress', dueOn: undefined }, at)).toEqual({
       kind: 'handling',
@@ -361,5 +365,247 @@ describe('"Til kontroll" (spec 0019, AC-8)', () => {
       { viewer: teacher, now },
     )
     expect(items.map((i) => i.group)).toEqual(['snart', 'kontroll', 'venter'])
+  })
+})
+
+describe('meetings in the inbox (spec 0020, AC-12)', () => {
+  const day = 24 * 60 * 60 * 1000
+  const planned = (extra: Partial<InboxCase> = {}) =>
+    open({
+      type: 'meeting',
+      stage: 'new',
+      step: 'planned',
+      ownerMemberId: leaderId,
+      reporterMemberId: leaderId,
+      dueOn: '2026-10-20',
+      viewerRoles: ['participant'],
+      ...extra,
+    })
+  const closedAt = new Date(now.getTime() - 10 * day)
+  const closedMeeting = (extra: Partial<InboxCase> = {}) =>
+    planned({
+      stage: 'closed',
+      step: 'closed',
+      dueOn: '2026-09-20',
+      closedAt,
+      minutesVersion: 2,
+      ...extra,
+    })
+
+  it('invites a participant to a planned meeting, in its own group, badge, reason and action', () => {
+    const c = planned()
+    const items = inboxItems([c], { viewer: teacher, now })
+    expect(items).toEqual([
+      expect.objectContaining({
+        caseId: c.id,
+        reference: `MØT-${c.number}`,
+        group: 'invitert',
+        badge: { kind: 'invited', tone: 'info' },
+        reason: { kind: 'invited', dueOn: '2026-10-20' },
+        action: 'apne',
+      }),
+    ])
+    expect(picksCase(c, teacher, now)).toBe(true)
+    // Held, the meeting no longer invites anyone.
+    expect(
+      inboxItems([planned({ stage: 'in_progress', step: 'held' })], {
+        viewer: teacher,
+        now,
+      }),
+    ).toEqual([])
+    // Only a participant: someone off the meeting is not invited.
+    expect(picksCase(planned({ viewerRoles: [] }), teacher, now)).toBe(false)
+  })
+
+  it('shows the organiser their own planned meeting as "Planlagt" with "Åpne", never "Vurder"', () => {
+    const [item] = inboxItems([planned({ viewerRoles: ['reporter'] })], {
+      viewer: leader,
+      now,
+    })
+    expect(item).toMatchObject({
+      group: 'planlagt',
+      badge: { kind: 'planned', tone: 'neutral' },
+      reason: { kind: 'meeting_planned', dueOn: '2026-10-20' },
+      action: 'apne',
+    })
+    // Its date still counts: soon, it waits as "Snart frist".
+    const [soon] = inboxItems(
+      [planned({ viewerRoles: ['reporter'], dueOn: '2026-10-05' })],
+      { viewer: leader, now },
+    )
+    expect(soon).toMatchObject({
+      group: 'snart',
+      badge: { kind: 'due' },
+      action: 'apne',
+    })
+  })
+
+  it('asks a current participant to confirm the current minutes of a closed meeting', () => {
+    const c = closedMeeting()
+    const [item] = inboxItems([c], { viewer: teacher, now })
+    expect(item).toMatchObject({
+      group: 'referat',
+      badge: { kind: 'confirm_minutes', tone: 'warning' },
+      reason: { kind: 'confirm_minutes', at: closedAt },
+      action: 'bekreft',
+    })
+    // An older receipt asks again; a receipt for the current version does not.
+    expect(
+      picksCase(closedMeeting({ minutesReadVersion: 1 }), teacher, now),
+    ).toBe(true)
+    expect(
+      picksCase(closedMeeting({ minutesReadVersion: 2 }), teacher, now),
+    ).toBe(false)
+    // A removed participant has no place on it, so nothing is asked.
+    expect(picksCase(closedMeeting({ viewerRoles: [] }), teacher, now)).toBe(
+      false,
+    )
+    // No minutes, nothing to confirm; cancelled is not closed.
+    expect(
+      picksCase(closedMeeting({ minutesVersion: undefined }), teacher, now),
+    ).toBe(false)
+    expect(
+      picksCase(
+        closedMeeting({ stage: 'cancelled', step: 'cancelled' }),
+        teacher,
+        now,
+      ),
+    ).toBe(false)
+  })
+
+  it('stops asking 60 days after the latest close', () => {
+    const at = (days: number) => new Date(now.getTime() - days * day)
+    expect(picksCase(closedMeeting({ closedAt: at(60) }), teacher, now)).toBe(
+      true,
+    )
+    expect(
+      picksCase(
+        closedMeeting({ closedAt: new Date(at(60).getTime() - 1) }),
+        teacher,
+        now,
+      ),
+    ).toBe(false)
+    expect(receiptsSince(now)).toEqual(at(60))
+  })
+
+  it('never shows a meeting to another leader as new and unowned', () => {
+    expect(
+      inboxItems([planned({ viewerRoles: [], ownerMemberId: otherId })], {
+        viewer: leader,
+        now,
+      }),
+    ).toEqual([])
+  })
+})
+
+describe('TEA deviations in the inbox (spec 0021, AC-11, AC-5)', () => {
+  const verifying = (extra: Partial<InboxCase> = {}) =>
+    open({
+      type: 'tea_deviation',
+      stage: 'in_progress',
+      step: 'verifying',
+      area: 'mc',
+      stepChangedAt: new Date('2026-10-02T09:00:00Z'),
+      ...extra,
+    })
+
+  it('puts a case at "Kontrolleres i TEA" in the faglig leder’s inbox as "Til kontroll", whoever owns it', () => {
+    for (const owner of [deputyId, leaderId]) {
+      const [item] = inboxItems([verifying({ ownerMemberId: owner })], {
+        viewer: leader,
+        now,
+      })
+      expect(item).toMatchObject({
+        group: 'kontroll',
+        badge: { kind: 'for_control', tone: 'info' },
+        reason: {
+          kind: 'for_control',
+          at: new Date('2026-10-02T09:00:00Z'),
+        },
+        action: 'kontroller',
+      })
+    }
+  })
+
+  it('leaves it with the deputy who owns it as their own case, never as theirs to check', () => {
+    const [item] = inboxItems([verifying({ ownerMemberId: deputyId })], {
+      viewer: deputy,
+      now,
+    })
+    expect(item?.action).toBe('behandle')
+    expect(item?.group).not.toBe('kontroll')
+  })
+
+  it('gives the reporter no item, and nobody a case at another step they do not own', () => {
+    expect(
+      inboxItems([verifying({ ownerMemberId: deputyId })], {
+        viewer: teacher,
+        now,
+      }),
+    ).toEqual([])
+    const correcting = verifying({ step: 'correcting', ownerMemberId: otherId })
+    expect(picksCase(correcting, deputy, now)).toBe(false)
+    expect(picksCase(correcting, leader, now)).toBe(false)
+  })
+
+  it('words a historic registration past its deadline as "Etterregistrering", grouped by its stage, not as late', () => {
+    const backfill = (extra: Partial<InboxCase>) =>
+      open({
+        type: 'tea_deviation',
+        dueOn: '2026-10-01',
+        registrationType: 'backfill',
+        ...extra,
+      })
+    const [fresh] = inboxItems([backfill({})], { viewer: leader, now })
+    expect(fresh).toMatchObject({
+      group: 'venter',
+      badge: { kind: 'backfill', tone: 'neutral' },
+    })
+    const [working] = inboxItems(
+      [backfill({ stage: 'in_progress', step: 'investigating' })],
+      { viewer: leader, now },
+    )
+    expect(working).toMatchObject({
+      group: 'planlagt',
+      badge: { kind: 'backfill', tone: 'neutral' },
+    })
+    // An ordinary registration past its deadline is late.
+    const [late] = inboxItems([backfill({ registrationType: 'ordinary' })], {
+      viewer: leader,
+      now,
+    })
+    expect(late).toMatchObject({
+      group: 'forfalt',
+      badge: { kind: 'overdue', tone: 'danger', days: 2 },
+    })
+  })
+
+  it('keeps the flag from a viewer who does not read the report: a deputy outside the area sees the date’s own chip', () => {
+    const outside = open({
+      type: 'tea_deviation',
+      dueOn: '2026-10-01',
+      registrationType: 'backfill',
+      area: 'tractor',
+      ownerMemberId: otherId,
+      viewerRoles: ['affected'],
+    })
+    const [item] = inboxItems([outside], { viewer: deputy, now })
+    expect(item?.badge).toEqual({ kind: 'overdue', tone: 'danger', days: 2 })
+  })
+
+  it('ignores the flag on any other type, and in `caseBadge` without it', () => {
+    expect(
+      caseBadge({ stage: 'new', dueOn: '2026-10-01', backfill: true }, now),
+    ).toEqual({ kind: 'backfill', tone: 'neutral' })
+    expect(caseBadge({ stage: 'new', dueOn: '2026-10-01' }, now)).toEqual({
+      kind: 'overdue',
+      tone: 'danger',
+      days: 2,
+    })
+    const [deviationItem] = inboxItems(
+      [open({ dueOn: '2026-10-01', registrationType: 'backfill' })],
+      { viewer: leader, now },
+    )
+    expect(deviationItem?.badge.kind).toBe('overdue')
   })
 })

@@ -28,6 +28,20 @@ export function fieldMessage(errors: readonly unknown[]): string | undefined {
     if (issue.message === 'required') return m.form_error_required()
     if (issue.message === 'date_in_future') return m.case_error_date_in_future()
     if (issue.message === 'due_in_past') return m.case_error_due_in_past()
+    // "Meld TEA-avvik" (spec 0021, AC-2, AC-14).
+    if (issue.message === 'student_reference_invalid') {
+      return m.case_error_student_reference_invalid()
+    }
+    if (issue.message === 'date_before_training') {
+      return m.case_error_date_before_training()
+    }
+    if (issue.message === 'tsk_date_not_allowed') {
+      return m.case_error_tsk_date_not_allowed()
+    }
+    // "Flytt møtet" to a date after today while the meeting is held (spec 0020, AC-7).
+    if (issue.message === 'meeting_in_future') {
+      return m.case_error_meeting_in_future()
+    }
     if (issue.code === 'too_big' && typeof issue.maximum === 'number') {
       return m.form_error_too_long({ max: issue.maximum })
     }

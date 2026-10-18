@@ -12,11 +12,22 @@ import {
 } from './types/deviation.ts'
 import { maxFollowUpAffected, maxFollowUpSubtasks } from './types/follow-up.ts'
 import {
+  maxMeetingAgendaItems,
   maxMeetingParticipants,
   meetingCategories,
   meetingDuration,
   meetingTimePattern,
 } from './types/meeting.ts'
+import {
+  teaCauses,
+  teaErrorTypes,
+  teaFoundWhere,
+  teaNotificationDecisions,
+  teaNotRegistered,
+  teaRegistrationTypes,
+  teaStudentReferenceSchema,
+  teaVerificationResults,
+} from './types/tea-deviation.ts'
 import {
   caseReasonSchema,
   caseText,
@@ -155,6 +166,42 @@ export type NewFollowUpForm = z.input<typeof newFollowUpForm>
 // and a title the page prefills from the kind and the date. The id is made when the form mounts,
 // so a double submit finds the first meeting. The organiser is never a participant; core leaves
 // them out and refuses a meeting with nobody else (`participant_required`).
+// "Dagsorden" as a form holds it (spec 0020, AC-4): each row's id is made by the form when the
+// row is added (or the template fills it in), and "Hvem tar det opp" is optional.
+const agendaItems = z
+  .array(
+    z.object({
+      id: z.uuid(),
+      text: caseText(500),
+      ownerMemberId: optional(z.uuid()),
+    }),
+  )
+  .max(maxMeetingAgendaItems)
+
+export const agendaForm = z.object({ items: agendaItems })
+
+// One decision (spec 0020, AC-4): its id made by the form, so a repeated submit adds one.
+export const decisionEntryForm = z.object({
+  id: z.uuid(),
+  text: caseText(2000),
+  needsFollowUp: z.boolean(),
+})
+
+// "Referat" (spec 0020, AC-4): the summary, then the optional main points and conclusion.
+export const minutesForm = z.object({
+  summary: caseText(10000),
+  mainPoints: optionalText(10000),
+  conclusion: optionalText(4000),
+})
+
+// "Leders notat" (spec 0020, AC-5).
+export const leaderNoteForm = z.object({ text: caseText(10000) })
+
+export type AgendaForm = z.input<typeof agendaForm>
+export type DecisionEntryForm = z.input<typeof decisionEntryForm>
+export type MinutesForm = z.input<typeof minutesForm>
+export type LeaderNoteForm = z.input<typeof leaderNoteForm>
+
 export const newMeetingForm = z.object({
   id: z.uuid(),
   category: requiredChoice(meetingCategories),
@@ -186,9 +233,50 @@ export const newMeetingForm = z.object({
   purpose: optionalText(500),
   classCode: optional(classCodeSchema),
   title: caseTitleSchema,
+  // "Dagsorden" (AC-3, AC-6): filled in from the kind's template, editable before saving.
+  agenda: agendaItems.default([]),
 })
 
 export type NewMeetingForm = z.input<typeof newMeetingForm>
+
+// "Flytt møtet" (spec 0020, AC-7): the date, the time and the length in one save, with the place
+// and the purpose of "Tid og sted" beside them. A new date needs a reason; the time, the length,
+// the place and the purpose need none.
+export const moveMeetingForm = z.object({
+  dueOn: newMeetingForm.shape.dueOn,
+  startsAt: newMeetingForm.shape.startsAt,
+  durationMinutes: newMeetingForm.shape.durationMinutes,
+  place: optionalText(200),
+  purpose: optionalText(500),
+  reason: optionalText(1000),
+})
+
+export type MoveMeetingForm = z.input<typeof moveMeetingForm>
+
+// The browser's "Flytt møtet": a changed date needs the reason, and while the meeting is held a
+// date after `today` is refused (`meeting_in_future`); the server checks both again in core.
+export function moveMeetingFormFor(base: {
+  readonly dueOn: string | undefined
+  readonly held: boolean
+  readonly today: string
+}) {
+  return moveMeetingForm.superRefine((value, ctx) => {
+    if (
+      base.held &&
+      typeof value.dueOn === 'string' &&
+      value.dueOn > base.today
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dueOn'],
+        message: 'meeting_in_future',
+      })
+    }
+    if (value.dueOn !== base.dueOn && !value.reason) {
+      ctx.addIssue({ code: 'custom', path: ['reason'], message: 'required' })
+    }
+  })
+}
 
 // The note a step move may carry, and the reason cancel and reopen need.
 export const moveCaseForm = z.object({
@@ -385,4 +473,227 @@ export function caseFieldsDiff(
       ? { reason: value.reason }
       : {}),
   }
+}
+
+// "Meld TEA-avvik" (spec 0021, AC-2): what "Meldingen" holds, shared by the report form and the
+// section's edit form. The elevnummer is 1 to 9 digits (`student_reference_invalid`).
+const teaReportFields = {
+  studentReference: teaStudentReferenceSchema,
+  trainingOn: requiredDay,
+  teacherMemberId: optional(z.uuid()),
+  course: optionalText(200),
+  foundOn: requiredDay,
+  foundWhere: requiredChoice(teaFoundWhere),
+  tskReportedOn: optional(z.iso.date()),
+  registrationType: requiredChoice(teaRegistrationTypes),
+  cause: optional(z.enum(teaCauses)),
+  text: optionalText(4000),
+}
+
+// The form adds the error type (the case's category) and the class (the case's class, required
+// on this type). The id is made by the browser when the form mounts, so a double submit finds the
+// first case.
+export const teaReportForm = z.object({
+  id: z.uuid(),
+  category: requiredChoice(teaErrorTypes),
+  classCode: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    classCodeSchema.optional().refine((v) => v !== undefined, {
+      message: 'required',
+    }),
+  ),
+  ...teaReportFields,
+})
+
+// "Meldingen" edited on the case page (AC-4), without the error type and the class.
+export const teaReportSectionForm = z.object(teaReportFields)
+
+type TeaDates = {
+  readonly trainingOn?: string
+  readonly foundOn?: string
+  readonly tskReportedOn?: string
+  readonly category?: string
+}
+
+// The browser's date rules (AC-2), the ones core checks again: no date after `today` (from
+// `teaReportOptions`), a found or TSK date not before the training, and no TSK date when the
+// training was never reported. Each on its own field.
+function teaDateIssues(today: string, errorType: string | undefined) {
+  return (value: TeaDates, ctx: z.RefinementCtx) => {
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message })
+    const { trainingOn, foundOn, tskReportedOn } = value
+    if (trainingOn !== undefined && trainingOn > today) {
+      issue('trainingOn', 'date_in_future')
+    }
+    if (foundOn !== undefined && foundOn > today) {
+      issue('foundOn', 'date_in_future')
+    } else if (foundOn && trainingOn && foundOn < trainingOn) {
+      issue('foundOn', 'date_before_training')
+    }
+    if (tskReportedOn === undefined) return
+    if ((value.category ?? errorType) === teaNotRegistered) {
+      issue('tskReportedOn', 'tsk_date_not_allowed')
+    } else if (tskReportedOn > today) {
+      issue('tskReportedOn', 'date_in_future')
+    } else if (trainingOn && tskReportedOn < trainingOn) {
+      issue('tskReportedOn', 'date_before_training')
+    }
+  }
+}
+
+export function teaReportFormFor(today: string) {
+  return teaReportForm.superRefine(teaDateIssues(today, undefined))
+}
+
+export function teaReportSectionFormFor(today: string, errorType?: string) {
+  return teaReportSectionForm.superRefine(teaDateIssues(today, errorType))
+}
+
+export type TeaReportForm = z.input<typeof teaReportForm>
+export type TeaReportSectionForm = z.input<typeof teaReportSectionForm>
+
+// The `report` section's content from a parsed form: its own fields only, blank ones left out.
+export function teaReportContent(
+  value: z.output<typeof teaReportSectionForm>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries({
+      studentReference: value.studentReference,
+      trainingOn: value.trainingOn,
+      teacherMemberId: value.teacherMemberId,
+      course: value.course,
+      foundOn: value.foundOn,
+      foundWhere: value.foundWhere,
+      tskReportedOn: value.tskReportedOn,
+      registrationType: value.registrationType,
+      cause: value.cause,
+      text: value.text,
+    }).filter(([, v]) => v !== undefined),
+  )
+}
+
+// "Vurdering av meldingen" (AC-4): is it a TEA error, and why.
+export const teaTriageForm = z.object({
+  isTeaError: requiredChoice(['yes', 'no'] as const),
+  text: caseText(4000),
+})
+
+export type TeaTriageForm = z.input<typeof teaTriageForm>
+
+export function teaTriageContent(
+  value: z.output<typeof teaTriageForm>,
+): Record<string, unknown> {
+  return { isTeaError: value.isTeaError === 'yes', text: value.text }
+}
+
+// A dated step section's day (spec 0021, AC-4): not after `today` (from the page, Europe/Oslo by
+// the server's clock) and not before the training date, on its own field. Core checks both again.
+function teaDayIssue(
+  ctx: z.RefinementCtx,
+  path: string,
+  day: string | undefined,
+  bounds: TeaDayBounds,
+) {
+  if (day === undefined) return
+  if (day > bounds.today) {
+    ctx.addIssue({ code: 'custom', path: [path], message: 'date_in_future' })
+  } else if (bounds.trainingOn !== undefined && day < bounds.trainingOn) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [path],
+      message: 'date_before_training',
+    })
+  }
+}
+
+// The days a TEA step form checks a date against: today and the report's training date.
+export type TeaDayBounds = {
+  readonly today: string
+  readonly trainingOn?: string
+}
+
+// "Undersøkelse" (AC-4): the cause found, and what the investigation showed.
+export const teaInvestigationForm = z.object({
+  cause: requiredChoice(teaCauses),
+  text: caseText(10000),
+})
+
+export type TeaInvestigationForm = z.input<typeof teaInvestigationForm>
+
+// "Retting i TSK" (AC-4): what was done, and the day it was registered.
+export const teaCorrectionForm = z.object({
+  action: caseText(4000),
+  registeredOn: requiredDay,
+})
+
+export function teaCorrectionFormFor(bounds: TeaDayBounds) {
+  return teaCorrectionForm.superRefine((value, ctx) =>
+    teaDayIssue(ctx, 'registeredOn', value.registeredOn, bounds),
+  )
+}
+
+export type TeaCorrectionForm = z.input<typeof teaCorrectionForm>
+
+// "Varsling" (AC-4): told Statens vegvesen on a day, or judged not reportable with why, and their
+// feedback, which may come in later. Only the chosen decision's own field is kept.
+export const teaNotificationForm = z.object({
+  decision: requiredChoice(teaNotificationDecisions),
+  notifiedOn: optional(z.iso.date()),
+  reason: optionalText(2000),
+  authorityFeedback: optionalText(4000),
+})
+
+export function teaNotificationFormFor(bounds: TeaDayBounds) {
+  return teaNotificationForm.superRefine((value, ctx) => {
+    const required = (path: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message: 'required' })
+    if (value.decision === 'notified') {
+      if (value.notifiedOn === undefined) required('notifiedOn')
+      teaDayIssue(ctx, 'notifiedOn', value.notifiedOn, bounds)
+    }
+    if (value.decision === 'not_reportable' && value.reason === undefined) {
+      required('reason')
+    }
+  })
+}
+
+export type TeaNotificationForm = z.input<typeof teaNotificationForm>
+
+// The `notification` section's content from a parsed form, as its schema's two shapes.
+export function teaNotificationContent(
+  value: z.output<typeof teaNotificationForm>,
+): Record<string, unknown> {
+  const feedback =
+    value.authorityFeedback === undefined
+      ? {}
+      : { authorityFeedback: value.authorityFeedback }
+  return value.decision === 'notified'
+    ? { decision: value.decision, notifiedOn: value.notifiedOn, ...feedback }
+    : { decision: value.decision, reason: value.reason, ...feedback }
+}
+
+// "Kontroll i TEA" (AC-4), by the faglig leder: the day checked, what it showed, and a note.
+export const teaVerificationForm = z.object({
+  checkedOn: requiredDay,
+  result: requiredChoice(teaVerificationResults),
+  text: optionalText(4000),
+})
+
+export function teaVerificationFormFor(bounds: TeaDayBounds) {
+  return teaVerificationForm.superRefine((value, ctx) =>
+    teaDayIssue(ctx, 'checkedOn', value.checkedOn, bounds),
+  )
+}
+
+export type TeaVerificationForm = z.input<typeof teaVerificationForm>
+
+// A step section's content from a parsed form: blank optional fields left out, as the section
+// schemas want them.
+export function teaStepContent(
+  value: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, v]) => v !== undefined),
+  )
 }

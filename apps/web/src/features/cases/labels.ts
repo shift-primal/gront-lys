@@ -5,6 +5,12 @@ import type {
   DeviationOutcome,
   DeviationPartyRole,
   Severity,
+  TeaCause,
+  TeaFoundWhere,
+  TeaNotificationDecision,
+  TeaRegistrationType,
+  TeaTiming,
+  TeaVerificationResult,
 } from '@gront-lys/core/cases'
 import { osloWhen } from '@gront-lys/core/oslo'
 import { m } from '@gront-lys/i18n/messages'
@@ -16,6 +22,15 @@ export const typeLabels: Readonly<Record<string, () => string>> = {
   deviation: () => m.case_type_deviation(),
   follow_up: () => m.case_type_follow_up(),
   meeting: () => m.case_type_meeting(),
+  tea_deviation: () => m.case_type_tea_deviation(),
+}
+
+// "Koblede saker" groups the linked cases under these, one heading per type (spec 0020, AC-13).
+export const typeGroupLabels: Readonly<Record<string, () => string>> = {
+  deviation: () => m.case_links_group_deviation(),
+  follow_up: () => m.case_links_group_follow_up(),
+  meeting: () => m.case_links_group_meeting(),
+  tea_deviation: () => m.case_links_group_tea_deviation(),
 }
 
 export const stepLabels: Readonly<Record<string, () => string>> = {
@@ -32,6 +47,14 @@ export const stepLabels: Readonly<Record<string, () => string>> = {
   'meeting.held': () => m.case_step_meeting_held(),
   'meeting.closed': () => m.case_step_meeting_closed(),
   'meeting.cancelled': () => m.case_step_meeting_cancelled(),
+  'tea_deviation.reported': () => m.case_step_tea_deviation_reported(),
+  'tea_deviation.investigating': () =>
+    m.case_step_tea_deviation_investigating(),
+  'tea_deviation.correcting': () => m.case_step_tea_deviation_correcting(),
+  'tea_deviation.notifying': () => m.case_step_tea_deviation_notifying(),
+  'tea_deviation.verifying': () => m.case_step_tea_deviation_verifying(),
+  'tea_deviation.closed': () => m.case_step_tea_deviation_closed(),
+  'tea_deviation.cancelled': () => m.case_step_tea_deviation_cancelled(),
 }
 
 export const sectionLabels: Readonly<Record<string, () => string>> = {
@@ -45,6 +68,21 @@ export const sectionLabels: Readonly<Record<string, () => string>> = {
   'follow_up.subtasks': () => m.case_section_follow_up_subtasks(),
   'follow_up.progress': () => m.case_section_follow_up_progress(),
   'meeting.plan': () => m.case_section_meeting_plan(),
+  'meeting.agenda': () => m.case_section_meeting_agenda(),
+  'meeting.decisions': () => m.case_section_meeting_decisions(),
+  'meeting.minutes': () => m.case_section_meeting_minutes(),
+  'meeting.leader_note': () => m.case_section_meeting_leader_note(),
+  'tea_deviation.report': () => m.case_section_tea_deviation_report(),
+  'tea_deviation.triage': () => m.case_section_tea_deviation_triage(),
+  'tea_deviation.investigation': () =>
+    m.case_section_tea_deviation_investigation(),
+  'tea_deviation.correction': () => m.case_section_tea_deviation_correction(),
+  'tea_deviation.notification': () =>
+    m.case_section_tea_deviation_notification(),
+  'tea_deviation.verification': () =>
+    m.case_section_tea_deviation_verification(),
+  'tea_deviation.final_report': () =>
+    m.case_section_tea_deviation_final_report(),
 }
 
 // Who a party is, and who gave a statement (spec 0018, AC-7, AC-8).
@@ -95,6 +133,9 @@ export const entryAddedLabels: Readonly<Record<string, () => string>> = {
   'deviation.facts': () => m.case_event_entry_added_facts(),
   'deviation.statements': () => m.case_event_entry_added_statements(),
   'follow_up.progress': () => m.case_event_entry_added_progress(),
+  'meeting.decisions': () => m.case_event_entry_added_decisions(),
+  'tea_deviation.final_report': () =>
+    m.case_event_entry_added_tea_final_report(),
 }
 
 // The words of a timeline line for a saved document section. The description keeps its words
@@ -107,6 +148,18 @@ export const sectionSavedLabels: Readonly<Record<string, () => string>> = {
   'follow_up.description': () => m.case_event_section_saved(),
   'follow_up.subtasks': () => m.case_event_section_saved_subtasks(),
   'meeting.plan': () => m.case_event_section_saved_plan(),
+  'meeting.agenda': () => m.case_event_section_saved_agenda(),
+  'meeting.minutes': () => m.case_event_section_saved_minutes(),
+  'meeting.leader_note': () => m.case_event_section_saved_leader_note(),
+  'tea_deviation.report': () => m.case_event_section_saved_tea_report(),
+  'tea_deviation.triage': () => m.case_event_section_saved_tea_triage(),
+  'tea_deviation.investigation': () =>
+    m.case_event_section_saved_tea_investigation(),
+  'tea_deviation.correction': () => m.case_event_section_saved_tea_correction(),
+  'tea_deviation.notification': () =>
+    m.case_event_section_saved_tea_notification(),
+  'tea_deviation.verification': () =>
+    m.case_event_section_saved_tea_verification(),
 }
 
 // Keyed `<type>.<category>` (spec 0018, AC-2).
@@ -133,6 +186,76 @@ export const categoryLabels: Readonly<Record<string, () => string>> = {
     m.case_category_meeting_escalated_deviation(),
   'meeting.all_staff': () => m.case_category_meeting_all_staff(),
   'meeting.other': () => m.case_category_meeting_other(),
+  'tea_deviation.not_registered': () =>
+    m.case_category_tea_deviation_not_registered(),
+  'tea_deviation.wrong_date': () => m.case_category_tea_deviation_wrong_date(),
+  'tea_deviation.wrong_course': () =>
+    m.case_category_tea_deviation_wrong_course(),
+  'tea_deviation.wrong_student': () =>
+    m.case_category_tea_deviation_wrong_student(),
+  'tea_deviation.wrong_teacher': () =>
+    m.case_category_tea_deviation_wrong_teacher(),
+  'tea_deviation.wrong_class': () =>
+    m.case_category_tea_deviation_wrong_class(),
+  'tea_deviation.duplicate': () => m.case_category_tea_deviation_duplicate(),
+  'tea_deviation.other': () => m.case_category_tea_deviation_other(),
+}
+
+// Where a TEA error was found, the kind of registration, and the likely cause (spec 0021, AC-2).
+export const teaFoundWhereLabels: Readonly<
+  Record<TeaFoundWhere, () => string>
+> = {
+  reporting: () => m.tea_found_where_reporting(),
+  tea_check: () => m.tea_found_where_tea_check(),
+  svv_notice: () => m.tea_found_where_svv_notice(),
+  other: () => m.tea_found_where_other(),
+}
+
+export const teaRegistrationLabels: Readonly<
+  Record<TeaRegistrationType, () => string>
+> = {
+  ordinary: () => m.tea_registration_ordinary(),
+  backfill: () => m.tea_registration_backfill(),
+}
+
+export const teaCauseLabels: Readonly<Record<TeaCause, () => string>> = {
+  human_error: () => m.tea_cause_human_error(),
+  missing_routine: () => m.tea_cause_missing_routine(),
+  misread_rules: () => m.tea_cause_misread_rules(),
+  system_error: () => m.tea_cause_system_error(),
+  transfer: () => m.tea_cause_transfer(),
+  svv_notice: () => m.tea_cause_svv_notice(),
+  unknown: () => m.tea_cause_unknown(),
+}
+
+// The late flags core stores (spec 0021, AC-6), and the notification and check choices (AC-4).
+export const teaTimingLabels: Readonly<Record<TeaTiming, () => string>> = {
+  on_time: () => m.tea_timing_on_time(),
+  late: () => m.tea_timing_late(),
+  unknown: () => m.tea_timing_unknown(),
+}
+
+export const teaNotificationLabels: Readonly<
+  Record<
+    TeaNotificationDecision,
+    { readonly label: () => string; readonly description: () => string }
+  >
+> = {
+  notified: {
+    label: () => m.tea_notification_notified(),
+    description: () => m.tea_notification_notified_description(),
+  },
+  not_reportable: {
+    label: () => m.tea_notification_not_reportable(),
+    description: () => m.tea_notification_not_reportable_description(),
+  },
+}
+
+export const teaVerificationLabels: Readonly<
+  Record<TeaVerificationResult, () => string>
+> = {
+  correct: () => m.tea_verification_correct(),
+  still_wrong: () => m.tea_verification_still_wrong(),
 }
 
 // How a deviation was found (spec 0018, AC-3).
@@ -162,6 +285,31 @@ export const sectionRequiredLabels: Readonly<
   'deviation.conclusion': {
     line: () => m.case_move_needs_deviation_conclusion(),
     link: () => m.case_move_needs_deviation_conclusion_link(),
+  },
+  'meeting.minutes': {
+    line: () => m.case_move_needs_meeting_minutes(),
+    link: () => m.case_move_needs_meeting_minutes_link(),
+  },
+  // Saved in this step (spec 0021, AC-7): after a send back or a reopen an old save does not count.
+  'tea_deviation.triage': {
+    line: () => m.case_move_needs_tea_triage(),
+    link: () => m.case_move_needs_tea_triage_link(),
+  },
+  'tea_deviation.investigation': {
+    line: () => m.case_move_needs_tea_investigation(),
+    link: () => m.case_move_needs_tea_investigation_link(),
+  },
+  'tea_deviation.correction': {
+    line: () => m.case_move_needs_tea_correction(),
+    link: () => m.case_move_needs_tea_correction_link(),
+  },
+  'tea_deviation.notification': {
+    line: () => m.case_move_needs_tea_notification(),
+    link: () => m.case_move_needs_tea_notification_link(),
+  },
+  'tea_deviation.verification': {
+    line: () => m.case_move_needs_tea_verification(),
+    link: () => m.case_move_needs_tea_verification_link(),
   },
 }
 
@@ -210,6 +358,7 @@ export function severityTerm(type: string): string {
 const createdLines: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_event_created_follow_up(),
   meeting: () => m.case_event_created_meeting(),
+  tea_deviation: () => m.case_event_created_tea(),
 }
 
 export function createdLine(type: string): string {
@@ -223,6 +372,32 @@ const createdTerms: Readonly<Record<string, () => string>> = {
 
 export function createdTerm(type: string): string {
   return createdTerms[type]?.() ?? m.case_fact_reported()
+}
+
+// Cancelling, per type (spec 0007, AC-11): "Avlys møtet" on a meeting (spec 0020, AC-7), "Avbryt
+// saken" on every other case. The menu item, the dialog's title and warning, and the toast.
+export type CancelWords = {
+  readonly action: () => string
+  readonly warning: () => string
+  readonly done: () => string
+}
+
+const cancelWordsByType: Readonly<Record<string, CancelWords>> = {
+  meeting: {
+    action: () => m.case_cancel_meeting(),
+    warning: () => m.case_cancel_meeting_warning(),
+    done: () => m.case_moved_cancelled_meeting(),
+  },
+}
+
+const defaultCancelWords: CancelWords = {
+  action: () => m.case_cancel(),
+  warning: () => m.case_cancel_warning(),
+  done: () => m.case_moved_cancelled(),
+}
+
+export function cancelWords(type: string): CancelWords {
+  return cancelWordsByType[type] ?? defaultCancelWords
 }
 
 // The first move into work, and what "Neste steg" says while the case waits for it.

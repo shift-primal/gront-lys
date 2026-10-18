@@ -81,13 +81,17 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     await dbs.owner.query('delete from school where id = $1', [other.id])
   })
 
+  // Cases nine to fourteen are spec 0021's TEA deviations, one at each step: each has its create
+  // and its report (two events), then a section save and a move per step it was worked through
+  // (two more each: 0, 2, 4, 6, 8 and 10), and the closed one also its derived due date ending with
+  // the correction (`due_changed`) and its shared final report entry (two), 45 events in all.
   it('fills in the demo, and a second run adds nothing (AC-2, AC-4 to AC-10)', async () => {
     const first = await seed()
     if (!first.ok) throw new Error(first.error)
     expect(first.value.added).toMatchObject({
       schools: 6,
       'system admins': 2,
-      cases: 8,
+      cases: 14,
       'two factor': 6,
     })
     const after = await counts()
@@ -95,8 +99,8 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       schools: 6,
       members: 16,
       admins: 2,
-      cases: 8,
-      events: 30,
+      cases: 14,
+      events: 75,
       cards: 11,
       authorisations: 20,
       two_factor: 6,

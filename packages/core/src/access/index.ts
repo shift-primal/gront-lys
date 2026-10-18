@@ -15,6 +15,8 @@ export {
   sectionActionKeys,
 } from './can.ts'
 export {
+  type AudienceMatch,
+  audienceMatch,
   type CaseTarget,
   caseTarget,
   inAudience,

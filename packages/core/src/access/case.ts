@@ -1,6 +1,10 @@
 import type { CasePerson, CaseState } from '../cases/case.ts'
 import type { CaseAudience } from '../cases/define.ts'
-import type { Audience } from '../cases/values.ts'
+import {
+  type Audience,
+  type CasePersonRole,
+  casePersonRoles,
+} from '../cases/values.ts'
 import type { DeputyArea } from '../tenancy/values.ts'
 import type { AccessActor } from './actor.ts'
 
@@ -13,9 +17,13 @@ export type CaseTarget = {
   readonly audience: Audience
   readonly area: DeputyArea | undefined
   readonly people: readonly CasePerson[]
+  // The step a closed or cancelled case left, from its trail (spec 0021, AC-7), for who may reopen
+  // it; none on an open case or when the trail was not loaded.
+  readonly leftStep?: string
 }
 
 export function caseTarget(state: CaseState): CaseTarget {
+  const leftStep = state.trail?.leftStep
   return {
     type: state.case.type,
     step: state.case.step,
@@ -23,6 +31,7 @@ export function caseTarget(state: CaseState): CaseTarget {
     audience: state.case.audience,
     area: state.area,
     people: state.people,
+    ...(leftStep !== undefined ? { leftStep } : {}),
   }
 }
 
@@ -50,8 +59,51 @@ export function inAudience(
     if (a === 'everyone') return true
     if (a === 'leader') return isCaseLeader(actor, target)
     if (a === 'owner') return target.ownerMemberId === actor.memberId
+    // The school's active faglig leder, never a deputy, whatever the area or audience (spec 0021,
+    // AC-8). A member actor is active by construction: `withSchool` admits only active members.
+    if (a === 'faglig_leder') return actor.role === 'faglig_leder'
     return target.people.some(
       (p) => p.memberId === actor.memberId && p.role === a,
     )
   })
+}
+
+// `inAudience` as a list query tests it on each row (spec 0021, AC-10): `all` when the actor is
+// in the audiences on every case they can see (the faglig leder leads every case, and the system
+// is in every audience), else the parts a row can match: owning it, a place on it, or leading it
+// as a deputy (an area they hold, on a case that is not restricted). The SQL in `@gront-lys/db`
+// only translates this; the rule stays here, beside `inAudience`.
+export type AudienceMatch =
+  | { readonly kind: 'all' }
+  | {
+      readonly kind: 'some'
+      readonly memberId: string
+      readonly owner: boolean
+      readonly personRoles: readonly CasePersonRole[]
+      readonly leaderAreas: readonly DeputyArea[]
+    }
+
+export function audienceMatch(
+  actor: AccessActor,
+  audiences: readonly CaseAudience[],
+): AudienceMatch {
+  if (actor.kind !== 'member' || audiences.includes('everyone')) {
+    return { kind: 'all' }
+  }
+  if (
+    actor.role === 'faglig_leder' &&
+    (audiences.includes('leader') || audiences.includes('faglig_leder'))
+  ) {
+    return { kind: 'all' }
+  }
+  return {
+    kind: 'some',
+    memberId: actor.memberId,
+    owner: audiences.includes('owner'),
+    personRoles: casePersonRoles.filter((role) => audiences.includes(role)),
+    leaderAreas:
+      audiences.includes('leader') && actor.role === 'deputy_lead'
+        ? actor.deputyAreas
+        : [],
+  }
 }

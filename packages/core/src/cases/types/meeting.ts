@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineCaseType } from '../define.ts'
+import { meetingReopenStep, meetingStepCheck } from '../meeting.ts'
 import { caseText } from '../values.ts'
 
 // The value lists of a meeting (spec 0020, AC-1). Their words live in the UI, keyed by these.
@@ -47,9 +48,57 @@ export const meetingPlanSchema = z.object({
 
 export type MeetingPlan = z.output<typeof meetingPlanSchema>
 
+// At most this many agenda items on one meeting (AC-4), as a follow up's subtasks.
+export const maxMeetingAgendaItems = 30
+
+function uniqueIds(items: readonly { readonly id: string }[]): boolean {
+  return new Set(items.map((item) => item.id)).size === items.length
+}
+
+// One agenda item (AC-4). `id` is a uuid the form makes, so editing, removing or moving one item
+// never changes another's identity, and a replayed create writes the same ids. `ownerMemberId`
+// is who brings the item, one of the meeting's own people (`saveMeetingDocument`).
+export const meetingAgendaItemSchema = z.object({
+  id: z.uuid(),
+  text: caseText(500),
+  ownerMemberId: z.uuid().optional(),
+})
+
+// "Dagsorden" (AC-4): one document, so every edit is a whole-section save against its version.
+export const meetingAgendaSchema = z.object({
+  items: z
+    .array(meetingAgendaItemSchema)
+    .max(maxMeetingAgendaItems)
+    .refine(uniqueIds, { message: 'duplicate agenda item id' }),
+})
+
+// One decision (AC-4): an entry, never edited. A correction is a new entry pointing back, which
+// keeps or changes `needsFollowUp` (spec 0003).
+export const meetingDecisionSchema = z.object({
+  text: caseText(2000),
+  needsFollowUp: z.boolean(),
+})
+
+// "Referat" (AC-4): the summary is required, the main points and the conclusion are not.
+export const meetingMinutesSchema = z.object({
+  summary: caseText(10000),
+  mainPoints: caseText(10000).optional(),
+  conclusion: caseText(4000).optional(),
+})
+
+// "Leders notat" (AC-5): read and written by a leader of the meeting only.
+export const meetingLeaderNoteSchema = z.object({ text: caseText(10000) })
+
+export type MeetingAgendaItem = z.output<typeof meetingAgendaItemSchema>
+export type MeetingAgenda = z.output<typeof meetingAgendaSchema>
+export type MeetingDecision = z.output<typeof meetingDecisionSchema>
+export type MeetingMinutes = z.output<typeof meetingMinutesSchema>
+export type MeetingLeaderNote = z.output<typeof meetingLeaderNoteSchema>
+
 // A meeting (møte): planned, held and closed on one timeline, with the meeting date as the case's
-// due date (spec 0020). Everyone who sees it reads the plan and the people; the organiser (the
-// owner) and leaders write it. A planned meeting is the organiser's own, so it never waits in
+// due date (spec 0020). Everyone who sees it reads the plan, the agenda, the decisions, the
+// minutes and the people; the organiser (the owner) and leaders write them. Only a leader of the
+// meeting reads or writes the leader note, so an office organiser never sees it. A planned meeting is the organiser's own, so it never waits in
 // other leaders' inboxes.
 export const meeting = defineCaseType({
   key: 'meeting',
@@ -61,16 +110,23 @@ export const meeting = defineCaseType({
     cancelled: { stage: 'cancelled', next: [] },
   },
   initialStep: 'planned',
-  // A closed meeting is never dated after today (AC-7), so it reopens to `held`; reopening a
-  // cancelled future meeting to `planned` comes with `reopenStep` as a function (build task 3).
-  reopenStep: 'held',
+  // `planned` while the date is after today, else `held` (AC-7): a closed meeting is never dated
+  // after today, so it reopens to `held`; a cancelled future meeting reopens to `planned`.
+  reopenStep: meetingReopenStep,
   reasonRequired: [],
-  sectionRequired: [],
+  // Closing needs the minutes, from `held` and from `planned` (AC-10).
+  sectionRequired: [
+    { from: 'held', to: 'closed', section: 'minutes' },
+    { from: 'planned', to: 'closed', section: 'minutes' },
+  ],
+  // Never held or closed before its date, never closed with an open decision (AC-7, AC-10).
+  stepCheck: meetingStepCheck,
   inboxLeadersSeeNew: false,
   // Decisions become follow ups (AC-8).
   spawns: ['follow_up'],
   categories: meetingCategories,
   fields: {
+    title: 'required',
     severity: 'absent',
     class: 'optional',
     // "Dato": the meeting date, which may be in the past for a meeting recorded afterwards, so
@@ -94,8 +150,61 @@ export const meeting = defineCaseType({
       readers: ['everyone'],
       writers: ['leader', 'owner'],
     },
+    agenda: {
+      kind: 'document',
+      schema: meetingAgendaSchema,
+      readers: ['everyone'],
+      writers: ['leader', 'owner'],
+    },
+    decisions: {
+      kind: 'entries',
+      schema: meetingDecisionSchema,
+      readers: ['everyone'],
+      writers: ['leader', 'owner'],
+    },
+    minutes: {
+      kind: 'document',
+      schema: meetingMinutesSchema,
+      readers: ['everyone'],
+      writers: ['leader', 'owner'],
+    },
+    leader_note: {
+      kind: 'document',
+      schema: meetingLeaderNoteSchema,
+      readers: ['leader'],
+      writers: ['leader'],
+    },
   },
 })
+
+// Who may bring an agenda item (AC-4): the meeting's owner or one of its people (the organiser
+// and the participants), so an item never names someone who is not on the meeting. Someone the
+// saved agenda already names stays allowed after they leave the meeting (another owner, a
+// participant removed), so the agenda never becomes unsavable; nobody else off the meeting is.
+export function agendaOwnersOnMeeting(
+  agenda: MeetingAgenda,
+  meeting: {
+    readonly ownerMemberId: string
+    readonly people: readonly { readonly memberId: string }[]
+    readonly savedAgenda?: MeetingAgenda
+  },
+): boolean {
+  const on = new Set([
+    meeting.ownerMemberId,
+    ...meeting.people.map((p) => p.memberId),
+  ])
+  const named = new Set(
+    (meeting.savedAgenda?.items ?? []).flatMap((item) =>
+      item.ownerMemberId === undefined ? [] : [item.ownerMemberId],
+    ),
+  )
+  return agenda.items.every(
+    (item) =>
+      item.ownerMemberId === undefined ||
+      on.has(item.ownerMemberId) ||
+      named.has(item.ownerMemberId),
+  )
+}
 
 // Whether a category needs a deputy organiser to give a class in their area (AC-2).
 export function isPedagogicalMeeting(category: string): boolean {

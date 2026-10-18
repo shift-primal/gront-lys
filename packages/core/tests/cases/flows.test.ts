@@ -71,7 +71,7 @@ describe('deviationReport (spec 0007, AC-1)', () => {
     expect(result.value.addPeople).toEqual([
       { memberId: teacher, role: 'reporter' },
     ])
-    expect(result.value.section).toEqual({
+    expect(result.value.sections?.[0]).toEqual({
       key: 'description',
       content: { text: 'Elev E-4821 glemte speilet.' },
       expectedVersion: undefined,
@@ -285,7 +285,7 @@ describe('deviationReport with the spec 0018 fields (AC-3)', () => {
       asTeacher,
     )
     expect(result.ok && result.value.insert?.category).toBe('vehicle_incident')
-    expect(result.ok && result.value.section?.content).toEqual({
+    expect(result.ok && result.value.sections?.[0]?.content).toEqual({
       text: 'Rygget inn i en stolpe.',
       occurredOn: '2026-10-02',
       foundBy: 'own_observation',
@@ -308,7 +308,7 @@ describe('deviationReport with the spec 0018 fields (AC-3)', () => {
       { ...report, category: 'equipment', vehicle: 'Bil 3' },
       asTeacher,
     )
-    expect(result.ok && result.value.section?.content).toEqual({
+    expect(result.ok && result.value.sections?.[0]?.content).toEqual({
       text: 'Rygget inn i en stolpe.',
     })
   })
@@ -390,7 +390,7 @@ describe('saveDeviationDocument (spec 0018, AC-4)', () => {
       },
       asTeacher,
     )
-    expect(result.ok && result.value.section).toEqual({
+    expect(result.ok && result.value.sections?.[0]).toEqual({
       key: 'description',
       content: { text: 'Etter', occurredOn: '2026-10-01', foundBy: 'other' },
       expectedVersion: 2,
@@ -458,7 +458,7 @@ describe('saveDeviationDocument (spec 0018, AC-4)', () => {
       },
       asTeacher,
     )
-    expect(result.ok && result.value.section?.content).toEqual({
+    expect(result.ok && result.value.sections?.[0]?.content).toEqual({
       text: 'X',
       vehicle: 'Bil 3',
     })
@@ -492,7 +492,7 @@ describe('saveDeviationDocument for "Parter" (spec 0018, AC-8)', () => {
     )
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.value.section).toEqual({
+    expect(result.value.sections?.[0]).toEqual({
       key: 'parties',
       content,
       expectedVersion: undefined,

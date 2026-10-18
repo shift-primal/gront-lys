@@ -23,11 +23,15 @@ import {
   type CaseRow,
   type CaseSection,
   type CaseState,
+  type CaseTrail,
   caseEventBodySchema,
+  caseTrail,
   caseTypeOf,
   defaultOwnerOf,
   isEmptyChange,
   type Redaction,
+  readsTrail,
+  trailEventKinds,
 } from '@gront-lys/core/cases'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
@@ -84,7 +88,8 @@ function toSection(row: typeof caseSection.$inferSelect): CaseSection {
   return { key: row.sectionKey, content: row.content, version: row.version }
 }
 
-function toCaseEvent(row: typeof caseEvent.$inferSelect): CaseEvent {
+// One `case_event` row as core reads it; `case-entries.ts` reads them too.
+export function toCaseEvent(row: typeof caseEvent.$inferSelect): CaseEvent {
   return {
     id: row.id,
     caseId: row.caseId,
@@ -188,12 +193,51 @@ export async function loadCase(
     .from(casePerson)
     .where(eq(casePerson.caseId, input.caseId))
     .orderBy(casePerson.createdAt, casePerson.id)
+  const current = toCaseRow(row)
+  const trail = readsTrail(caseTypeOf(current.type))
+    ? await loadTrail(tx, current)
+    : undefined
   return ok({
-    case: toCaseRow(row),
+    case: current,
     area,
     sections: sections.map(toSection),
     people,
+    ...(trail ? { trail } : {}),
   })
+}
+
+// Where a case has been (spec 0021, AC-7), for a type whose rules read it: its section saves and
+// moves in timeline order, reading only each event's kind, section and steps (never a section's
+// content), folded by core's `caseTrail`. The order is the timeline's own `(created_at, id)`, which
+// the case row lock keeps in insert order; no clock value is compared.
+async function loadTrail(
+  tx: Tx,
+  current: Pick<CaseRow, 'id' | 'step'>,
+): Promise<CaseTrail> {
+  const rows = await tx
+    .select({
+      kind: caseEvent.kind,
+      sectionKey: caseEvent.sectionKey,
+      from: sql<string | null>`${caseEvent.body} ->> 'from'`,
+      to: sql<string | null>`${caseEvent.body} ->> 'to'`,
+    })
+    .from(caseEvent)
+    .where(
+      and(
+        eq(caseEvent.caseId, current.id),
+        inArray(caseEvent.kind, [...trailEventKinds]),
+      ),
+    )
+    .orderBy(caseEvent.createdAt, caseEvent.id)
+  return caseTrail(
+    rows.map((r) => ({
+      kind: r.kind,
+      sectionKey: r.sectionKey ?? undefined,
+      from: r.from ?? undefined,
+      to: r.to ?? undefined,
+    })),
+    current.step,
+  )
 }
 
 export type AccessFacts = {
@@ -414,9 +458,9 @@ export async function eventsSince(
   return newest.reverse()
 }
 
-type Applied = { case?: CaseRow; section?: CaseSection }
+type Applied = { case?: CaseRow; sections?: readonly CaseSection[] }
 
-// Only for changes that passed every check. New people come before the section: a section's RLS
+// Only for changes that passed every check. New people come before the sections: a section's RLS
 // policy needs its case visible, and for a teacher who reports, the reporter row is what makes
 // it visible (spec 0007). No change adds people to an existing case together with a section, so
 // a lost race for a first save still writes nothing. A constraint error here is a bug, so it throws.
@@ -427,7 +471,7 @@ async function applyCaseChange(
   number?: number,
 ): Promise<Result<Applied, 'stale' | 'id_taken'>> {
   if (isEmptyChange(change)) return ok({})
-  let section: CaseSection | undefined
+  const sections: CaseSection[] = []
   let patched: CaseRow | undefined
   if (change.insert) {
     if (number === undefined) throw new Error('a new case needs its number')
@@ -444,8 +488,7 @@ async function applyCaseChange(
       })),
     )
   }
-  if (change.section) {
-    const { key, content, expectedVersion } = change.section
+  for (const { key, content, expectedVersion } of change.sections ?? []) {
     const [row] =
       expectedVersion === undefined
         ? await tx
@@ -476,7 +519,7 @@ async function applyCaseChange(
             )
             .returning()
     if (!row) return err('stale')
-    section = toSection(row)
+    sections.push(toSection(row))
   }
   if (change.patch) {
     const [row] = await tx
@@ -541,7 +584,7 @@ async function applyCaseChange(
     const other = link.fromCaseId === caseId ? link.toCaseId : link.fromCaseId
     await notifyCase(tx, other)
   }
-  return ok({ case: patched, section })
+  return ok({ case: patched, sections })
 }
 
 type Created = { caseId: string; number: number; replayed: boolean }
@@ -573,7 +616,11 @@ export async function createCaseRecord<E>(
     type: CaseFileRow['type']
     actor: AccessActor
     source?: { readonly caseId: string }
-    build: () => Result<CaseChange, E>
+    // Gets the locked source, so it may read what the create depends on under that lock (a
+    // meeting's decisions, spec 0020 AC-9); may be async for that read.
+    build: (
+      source: CaseState | undefined,
+    ) => Result<CaseChange, E> | Promise<Result<CaseChange, E>>
   },
 ): Promise<
   Result<
@@ -584,6 +631,7 @@ export async function createCaseRecord<E>(
   const earlier = await replayedCreate(tx, input)
   if (earlier) return earlier
   const actor = input.actor
+  let locked: CaseState | undefined
   if (input.source) {
     // A closed school's transaction is read only, where even the row lock fails (25006).
     if (isReadOnly(actor)) return err('read_only')
@@ -594,8 +642,9 @@ export async function createCaseRecord<E>(
     if (!source.ok) return source
     const spawn = canSpawn(actor, caseTarget(source.value), input.type)
     if (!spawn.ok) return spawn
+    locked = source.value
   }
-  const change = input.build()
+  const change = await input.build(locked)
   if (!change.ok) return change
   const insert = change.value.insert
   if (!insert) throw new Error('a create without its case')
@@ -657,9 +706,9 @@ export async function createCaseRecord<E>(
 }
 
 export type Replay = {
-  // The id the form made for a note or entry.
+  // The id the form made for a note, an entry or a read receipt (spec 0020, AC-11).
   readonly id: string
-  readonly kind: 'note_added' | 'entry_added'
+  readonly kind: 'note_added' | 'entry_added' | 'minutes_read'
 }
 
 async function replayedWrite(
@@ -686,10 +735,11 @@ function isStale(state: CaseState, change: CaseChange): boolean {
   if (change.patch && change.patch.expectedVersion !== state.case.version) {
     return true
   }
-  const section = change.section
-  if (!section) return false
-  const current = state.sections.find((s) => s.key === section.key)
-  return current?.version !== section.expectedVersion
+  return (change.sections ?? []).some(
+    (section) =>
+      state.sections.find((s) => s.key === section.key)?.version !==
+      section.expectedVersion,
+  )
 }
 
 function isReadOnly(actor: AccessActor): boolean {
@@ -746,7 +796,7 @@ export async function updateCase<E>(
   },
 ): Promise<
   Result<
-    { case: CaseRow; section?: CaseSection; replayed: boolean },
+    { case: CaseRow; sections?: readonly CaseSection[]; replayed: boolean },
     | E
     | 'not_found'
     | 'id_conflict'
@@ -805,7 +855,7 @@ export async function updateCase<E>(
   const applied = await applyCaseChange(tx, input.caseId, change.value)
   if (!applied.ok) {
     if (applied.error === 'stale') return stale()
-    // Only a note or entry has its own id, and nothing else was written with it.
+    // Only a note, entry or receipt has its own id, and nothing else was written with it.
     const earlier = input.replay
       ? await replayedWrite(tx, input.caseId, input.replay)
       : undefined
@@ -813,7 +863,7 @@ export async function updateCase<E>(
   }
   return ok({
     case: applied.value.case ?? state.value.case,
-    section: applied.value.section,
+    sections: applied.value.sections,
     replayed: false,
   })
 }

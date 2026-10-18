@@ -1,4 +1,5 @@
 import {
+  maxMeetingAgendaItems,
   meetingDuration,
   type NewMeetingForm,
   newMeetingForm,
@@ -22,6 +23,7 @@ import { caseErrorText } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { categoryLabel, numericDayText } from '#/features/cases/labels'
 import type { MeetingOptions } from './actions'
+import { agendaFromTemplate } from './agenda-template'
 import { createMeeting } from './server'
 
 // What a refused create shows: the words of a rule core checked, else "try again".
@@ -39,6 +41,9 @@ function createFailure(error: string): string {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
+// The kind "Ta opp i møte" starts as (AC-13).
+const escalatedCategory = 'escalated_deviation'
+
 // "<Hva slags> <dato>", for example "Veiledning 12.11.2026": never a participant's name (AC-3).
 function defaultTitle(category: string, dueOn: string): string {
   if (!category || !dueOn) return ''
@@ -51,10 +56,15 @@ function defaultTitle(category: string, dueOn: string): string {
 // /s/<slug>/moter/ny (spec 0020, AC-3): "Hva slags møte?" (office sees only its two kinds),
 // "Deltakere" (one or more active members, each with "<Navn> får se møtet"), "Dato" (may be in
 // the past, for a meeting recorded afterwards), "Klokkeslett", "Varighet" (60 minutes unless
-// changed), "Sted eller lenke", "Formål", "Klasse" (a deputy lead needs one in their area for a
+// changed), "Sted eller lenke", "Formål", "Dagsorden" (filled in from the kind's template until
+// the organiser changes it, AC-6), "Klasse" (a deputy lead needs one in their area for a
 // pedagogical meeting) and "Tittel", filled in from the kind and the date until the organiser
-// types their own. The browser makes the case id when the form mounts, so a double click or a
-// retry lands on the one meeting it made.
+// types their own. The browser makes the case id when the form mounts, and each agenda item's id
+// when the item is made, so a double click or a retry lands on the one meeting it made, with the
+// same agenda. Opened by "Ta opp i møte" (AC-13) it names the deviation, starts as "Avvik tatt opp
+// i møte" with that kind's agenda, the deviation's class and its affected teachers who are still
+// active members as participants, each with "<Navn> får se møtet" (and, for a restricted
+// deviation, "Avviket forblir skjult for deltakerne."), and the save links the meeting to it.
 export function NewMeetingPage({
   schoolSlug,
   options,
@@ -68,18 +78,33 @@ export function NewMeetingPage({
   const [failure, setFailure] = useState<string | undefined>()
   // Once the organiser types a title, the kind and the date no longer change it.
   const titleEdited = useRef(false)
+  // Likewise the agenda: once changed, another kind no longer replaces it.
+  const agendaEdited = useRef(false)
+  const agendaId = useId()
 
+  const from = options.source
+  const startCategory =
+    from && options.categories.includes(escalatedCategory)
+      ? escalatedCategory
+      : ''
+  // The template agenda of the kind it starts as, made once with the form.
+  const [startAgenda] = useState(() =>
+    startCategory
+      ? agendaFromTemplate(startCategory, () => crypto.randomUUID())
+      : [],
+  )
   const defaultValues: NewMeetingForm = {
     id,
-    category: '',
-    participantMemberIds: [],
+    category: startCategory,
+    participantMemberIds: [...(from?.participantMemberIds ?? [])],
     dueOn: '',
     startsAt: '',
     durationMinutes: String(meetingDuration.default),
     place: '',
     purpose: '',
-    classCode: '',
+    classCode: from?.classCode ?? '',
     title: '',
+    agenda: startAgenda,
   }
   const form = useForm({
     defaultValues,
@@ -88,7 +113,7 @@ export function NewMeetingPage({
       setFailure(undefined)
       const parsed = newMeetingForm.parse(value)
       const answer = await createMeeting({
-        data: { ...parsed, id, slug: schoolSlug },
+        data: { ...parsed, id, slug: schoolSlug, sourceCaseId: from?.caseId },
       }).catch(() => undefined)
       if (!answer?.ok) {
         setFailure(
@@ -101,6 +126,7 @@ export function NewMeetingPage({
       const { reference } = answer.value
       setId(crypto.randomUUID())
       titleEdited.current = false
+      agendaEdited.current = false
       form.reset()
       toast({ title: m.meeting_done({ reference }) })
       await navigate({
@@ -121,6 +147,16 @@ export function NewMeetingPage({
     )
   }
 
+  const prefillAgenda = () => {
+    if (agendaEdited.current) return
+    form.setFieldValue(
+      'agenda',
+      agendaFromTemplate(text(form.getFieldValue('category')), () =>
+        crypto.randomUUID(),
+      ),
+    )
+  }
+
   const nameOf = (memberId: string) =>
     options.members.find((member) => member.id === memberId)?.name ?? ''
 
@@ -128,6 +164,19 @@ export function NewMeetingPage({
     <div className="flex flex-col gap-6">
       <PageHeader title={m.meeting_new_title()} lead={m.meeting_new_lead()} />
       <Card className="flex max-w-text flex-col gap-5">
+        {from ? (
+          <div className="flex flex-col gap-1">
+            <p className="font-medium break-words">
+              {m.meeting_from_source({
+                reference: from.reference,
+                title: from.title,
+              })}
+            </p>
+            <p className="text-sm text-text-muted">
+              {m.meeting_from_source_hint()}
+            </p>
+          </div>
+        ) : null}
         <form
           method="post"
           noValidate
@@ -151,6 +200,7 @@ export function NewMeetingPage({
                   onChange={(e) => {
                     field.handleChange(e.target.value)
                     prefillTitle()
+                    prefillAgenda()
                   }}
                 >
                   <option value="">{m.meeting_kind_choose()}</option>
@@ -221,6 +271,11 @@ export function NewMeetingPage({
                         })}
                       </p>
                     ))}
+                    {from?.restricted && chosen.length > 0 ? (
+                      <p className="text-sm">
+                        {m.meeting_source_restricted_confirm()}
+                      </p>
+                    ) : null}
                   </div>
                 </fieldset>
               )
@@ -324,6 +379,119 @@ export function NewMeetingPage({
                 />
               </Field>
             )}
+          </form.Field>
+          <form.Field name="agenda" mode="array">
+            {(list) => {
+              const rows = list.state.value ?? []
+              const edited = () => {
+                agendaEdited.current = true
+              }
+              return (
+                <fieldset
+                  aria-describedby={`${agendaId}-hint`}
+                  className="flex min-w-0 flex-col gap-3"
+                >
+                  <legend className="mb-1 font-medium">
+                    {m.meeting_field_agenda()}
+                  </legend>
+                  <p
+                    id={`${agendaId}-hint`}
+                    className="text-sm text-text-muted"
+                  >
+                    {rows.length === 0 && !text(form.getFieldValue('category'))
+                      ? m.meeting_agenda_choose_kind()
+                      : m.meeting_hint_agenda()}
+                  </p>
+                  {rows.map((row, index) => {
+                    const number = index + 1
+                    const last = rows.length - 1
+                    return (
+                      <div
+                        key={row.id}
+                        className="flex flex-col gap-2 rounded-control border border-border-control p-3"
+                      >
+                        <form.Field name={`agenda[${index}].text`}>
+                          {(field) => (
+                            <Field
+                              label={m.meeting_agenda_item_heading({ number })}
+                              hint={m.case_hint_health()}
+                              error={fieldMessage(field.state.meta.errors)}
+                              required
+                            >
+                              <Input
+                                name={field.name}
+                                autoComplete="off"
+                                maxLength={500}
+                                value={text(field.state.value)}
+                                onBlur={field.handleBlur}
+                                onChange={(e) => {
+                                  edited()
+                                  field.handleChange(e.target.value)
+                                }}
+                              />
+                            </Field>
+                          )}
+                        </form.Field>
+                        <div className="flex flex-wrap gap-2">
+                          {index > 0 ? (
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                edited()
+                                list.moveValue(index, index - 1)
+                              }}
+                            >
+                              {m.meeting_agenda_move_up({ number })}
+                            </Button>
+                          ) : null}
+                          {index < last ? (
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                edited()
+                                list.moveValue(index, index + 1)
+                              }}
+                            >
+                              {m.meeting_agenda_move_down({ number })}
+                            </Button>
+                          ) : null}
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              edited()
+                              list.removeValue(index)
+                            }}
+                          >
+                            {m.meeting_agenda_remove({ number })}
+                          </Button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                  {rows.length < maxMeetingAgendaItems ? (
+                    <div>
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          edited()
+                          list.pushValue({
+                            id: crypto.randomUUID(),
+                            text: '',
+                            ownerMemberId: '',
+                          })
+                        }}
+                      >
+                        {m.meeting_agenda_add()}
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-text-muted">
+                      {m.meeting_agenda_max({ max: maxMeetingAgendaItems })}
+                    </p>
+                  )}
+                </fieldset>
+              )
+            }}
           </form.Field>
           <form.Field name="classCode">
             {(field) => (

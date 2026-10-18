@@ -284,17 +284,8 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
       { memberId: member('affected'), role: 'affected' },
     ])
     expect(affected.sections).toEqual([])
-    expect(affected.allowed).toEqual({
-      case: [],
-      sections: {
-        description: [],
-        facts: [],
-        statements: [],
-        parties: [],
-        assessment: [],
-        conclusion: [],
-      },
-    })
+    // A section they do not read in full has no key (spec 0020, AC-5).
+    expect(affected.allowed).toEqual({ case: [], sections: {} })
 
     const reporter = await view('reporter', caseId)
     expect(reporter.sections.map((s) => s.key)).toEqual(['description'])

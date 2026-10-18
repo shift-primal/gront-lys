@@ -5,6 +5,13 @@ import { Card } from '@gront-lys/ui/card'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import {
+  TeaCorrectionSection,
+  TeaInvestigationSection,
+  TeaNotificationSection,
+  TeaVerificationSection,
+} from '#/features/tea/step-sections'
+import { TeaReportSection, TeaTriageSection } from '#/features/tea/tea-sections'
 import type { CasePageData } from './actions'
 import { CaseHistory } from './case-history'
 import { caseBadgeWord, nextStepLine } from './case-words'
@@ -18,7 +25,13 @@ import {
 } from './follow-up-sections'
 import { typeLabel } from './labels'
 import { LinkedCases } from './linked-cases'
-import { MeetingPlanSection } from './meeting-sections'
+import {
+  AgendaSection,
+  LeaderNoteSection,
+  MeetingPlanSection,
+  MinutesSection,
+} from './meeting-sections'
+import { MinutesReceiptsSection } from './minutes-receipts'
 import { MoreMenu } from './more-menu'
 import { MoveButton, sectionAnchor } from './move-dialog'
 import { PeopleSection } from './people-section'
@@ -32,8 +45,11 @@ import {
 // it, and exactly the moves and edits `offeredActions` lists. The sections in the order of spec
 // 0018: "Hva det gjelder", "Fakta", "Uttalelser", "Parter", "Vurdering", "Konklusjon", then
 // "Historikk"; a section the viewer cannot read is left out. A follow up shows "Beskrivelse",
-// "Deloppgaver" and "Fremdrift" (spec 0019, AC-3), a meeting "Tid og sted" (spec 0020, AC-4).
-// "Koblede saker" closes the side column on every type (spec 0019, AC-11).
+// "Deloppgaver" and "Fremdrift" (spec 0019, AC-3), a meeting "Tid og sted", "Dagsorden", "Vedtak",
+// "Referat" with "Lest av" (AC-11) and, for a leader of it, "Leders notat" (spec 0020, AC-4, AC-5).
+// A TEA deviation shows its step sections in order, "Meldingen" to "Kontroll i TEA", then
+// "Sluttrapport" among the entries sections (spec 0021, AC-4, AC-9). "Koblede saker" closes the
+// side column on every type (spec 0019, AC-11).
 export function CasePage({
   page,
   schoolSlug,
@@ -41,7 +57,11 @@ export function CasePage({
   readonly page: CasePageData
   readonly schoolSlug: string
 }) {
-  const badge = caseBadge(page, page.now)
+  // A TEA deviation registered afterwards shows "Etterregistrering", not red (spec 0021, AC-5).
+  const badge = caseBadge(
+    { stage: page.stage, dueOn: page.dueOn, backfill: page.teaBackfill },
+    page.now,
+  )
   return (
     <div className="flex flex-col gap-6">
       <nav aria-label={m.case_breadcrumb_label()}>
@@ -69,9 +89,76 @@ export function CasePage({
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <DescriptionSection page={page} schoolSlug={schoolSlug} />
+          {page.teaReport ? (
+            <SectionAnchor sectionKey="report">
+              <TeaReportSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaReport}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaTriage ? (
+            <SectionAnchor sectionKey="triage">
+              <TeaTriageSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaTriage}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaInvestigation ? (
+            <SectionAnchor sectionKey="investigation">
+              <TeaInvestigationSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaInvestigation}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaCorrection ? (
+            <SectionAnchor sectionKey="correction">
+              <TeaCorrectionSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaCorrection}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaNotification ? (
+            <SectionAnchor sectionKey="notification">
+              <TeaNotificationSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaNotification}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.teaVerification ? (
+            <SectionAnchor sectionKey="verification">
+              <TeaVerificationSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.teaVerification}
+              />
+            </SectionAnchor>
+          ) : null}
           {page.meetingPlan ? (
             <SectionAnchor sectionKey="plan">
-              <MeetingPlanSection doc={page.meetingPlan} />
+              <MeetingPlanSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.meetingPlan}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.agenda ? (
+            <SectionAnchor sectionKey="agenda">
+              <AgendaSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.agenda}
+              />
             </SectionAnchor>
           ) : null}
           {page.followUpDescription ? (
@@ -93,13 +180,39 @@ export function CasePage({
             </SectionAnchor>
           ) : null}
           {page.entrySections.map((section) => (
-            <EntriesSection
-              key={section.key}
+            <SectionAnchor key={section.key} sectionKey={section.key}>
+              <EntriesSection
+                page={page}
+                schoolSlug={schoolSlug}
+                section={section}
+              />
+            </SectionAnchor>
+          ))}
+          {page.minutes ? (
+            <SectionAnchor sectionKey="minutes">
+              <MinutesSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.minutes}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.receipts ? (
+            <MinutesReceiptsSection
               page={page}
               schoolSlug={schoolSlug}
-              section={section}
+              receipts={page.receipts}
             />
-          ))}
+          ) : null}
+          {page.leaderNote ? (
+            <SectionAnchor sectionKey="leader_note">
+              <LeaderNoteSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.leaderNote}
+              />
+            </SectionAnchor>
+          ) : null}
           {page.parties ? (
             <SectionAnchor sectionKey="parties">
               <PartiesSection

@@ -1,11 +1,13 @@
-import type {
-  Actor,
-  CaseEvent,
-  CasePerson,
-  CaseRow,
-  CaseSection,
-  CaseState,
+import {
+  type Actor,
+  type CaseEvent,
+  type CasePerson,
+  type CaseRow,
+  type CaseSection,
+  type CaseState,
+  sectionOpen,
 } from '../cases/case.ts'
+import type { CaseTypeDefinition } from '../cases/define.ts'
 import { type CaseTypeRegistry, caseTypeOf } from '../cases/registry.ts'
 import { type Audience, caseAudiences, isFrozen } from '../cases/values.ts'
 import type { DeputyArea } from '../tenancy/values.ts'
@@ -22,7 +24,11 @@ import { type CaseTarget, caseTarget, inAudience } from './case.ts'
 // An actor the reader may not know: someone who has been on the case, shown as "en kollega".
 export type ViewActor = Actor | { readonly kind: 'masked' }
 
-export type ViewEvent = Omit<CaseEvent, 'actor'> & { readonly actor: ViewActor }
+export type ViewEvent = Omit<CaseEvent, 'actor'> & {
+  readonly actor: ViewActor
+  // The event had a reason this viewer may not read (`reasonReaders`, spec 0021 AC-13).
+  readonly reasonHidden?: true
+}
 
 export type AllowedActions = {
   readonly case: readonly CaseActionKey[]
@@ -62,6 +68,21 @@ export type CaseViewInput = {
   readonly linkedCaseIds?: readonly string[]
 }
 
+// Whether the actor reads a section of the type in full: the one rule `caseView` filters the
+// sections and their events by, and `allowedActions` its section keys (spec 0020, AC-5).
+function sectionReader(
+  actor: AccessActor,
+  target: CaseTarget,
+  def: CaseTypeDefinition,
+): (key: string) => boolean {
+  return (key) => {
+    const section = Object.hasOwn(def.sections, key)
+      ? def.sections[key]
+      : undefined
+    return section ? inAudience(actor, target, section.readers) : false
+  }
+}
+
 // Latest wins, per entry: a Map keeps the last kind given for each key.
 export function sharedEntryIds(
   shareEvents: readonly ShareEvent[],
@@ -83,12 +104,7 @@ export function caseView(
   const def = caseTypeOf(state.case.type, types)
   const target = caseTarget(state)
   const me = actor.kind === 'member' ? actor.memberId : undefined
-  const readsSection = (key: string): boolean => {
-    const section = Object.hasOwn(def.sections, key)
-      ? def.sections[key]
-      : undefined
-    return section ? inAudience(actor, target, section.readers) : false
-  }
+  const readsSection = sectionReader(actor, target, def)
   const readsPeople = inAudience(actor, target, def.peopleReaders)
   const readsNotes = inAudience(actor, target, def.notesReaders)
   const shared = sharedEntryIds(input.shareEvents)
@@ -101,6 +117,13 @@ export function caseView(
   }
   const aboutMe = (event: CaseEvent) => event.body?.memberId === me
   const linked = new Set(input.linkedCaseIds ?? [])
+  // A type with `reasonReaders: 'notes'` hides the reasons of its moves from anyone who does not
+  // read its notes, like a TEA deviation's reporter (spec 0021, AC-13).
+  const hidesReasons = def.reasonReaders === 'notes' && !readsNotes
+  const withReason = (event: ViewEvent): ViewEvent => {
+    if (!hidesReasons || event.reason === undefined) return event
+    return { ...event, reason: undefined, reasonHidden: true }
+  }
 
   const readable = (event: CaseEvent): boolean => {
     switch (event.kind) {
@@ -158,7 +181,7 @@ export function caseView(
       : state.people.filter((p) => p.memberId === me),
     events: input.events
       .filter(readable)
-      .map((e) => ({ ...e, actor: masked(e.actor) })),
+      .map((e) => withReason({ ...e, actor: masked(e.actor) })),
     allowed: allowedActions(actor, state, types),
   }
 }
@@ -169,33 +192,52 @@ export type OfferedActions = AllowedActions & {
   readonly steps: readonly string[]
 }
 
+// What a frozen case still offers: reopen, and a participant's read receipt (spec 0020, AC-11).
+const frozenCaseKeys: readonly CaseActionKey[] = ['reopen', 'confirmMinutes']
+
 // What a page offers (spec 0007, AC-14): `allowed` narrowed by the stage. An open case never
-// offers reopen; a closed or cancelled case offers only reopen.
+// offers reopen; a closed or cancelled case offers only reopen and the read receipt, plus a
+// section the type marks `writableWhenFrozen` at a step it is written at (spec 0021, AC-9: the
+// final report). A section the type writes only at some steps offers nothing at any other step
+// (spec 0021, AC-4).
 export function offeredActions(
   view: Pick<CaseView, 'case' | 'allowed'>,
   types?: CaseTypeRegistry,
 ): OfferedActions {
   const { case: current, allowed } = view
+  const def = caseTypeOf(current.type, types)
   if (isFrozen(current.stage)) {
     return {
-      case: allowed.case.filter((key) => key === 'reopen'),
+      case: allowed.case.filter((key) => frozenCaseKeys.includes(key)),
       sections: Object.fromEntries(
-        Object.keys(allowed.sections).map((key) => [key, []]),
+        Object.entries(allowed.sections).map(([key, keys]) => [
+          key,
+          def.sections[key]?.writableWhenFrozen === true &&
+          sectionOpen(def, key, current.step)
+            ? keys
+            : [],
+        ]),
       ),
       steps: [],
     }
   }
   const caseKeys = allowed.case.filter((key) => key !== 'reopen')
-  const def = caseTypeOf(current.type, types)
   const steps = caseKeys.includes('changeStep')
     ? (def.steps[current.step]?.next ?? []).filter(
         (step) => def.steps[step]?.stage !== 'cancelled',
       )
     : []
-  return { case: caseKeys, sections: allowed.sections, steps }
+  const sections = Object.fromEntries(
+    Object.entries(allowed.sections).map(([key, keys]) => [
+      key,
+      sectionOpen(def, key, current.step) ? keys : [],
+    ]),
+  )
+  return { case: caseKeys, sections, steps }
 }
 
-// Every action `can` allows now, run through the same function that enforces it.
+// Every action `can` allows now, run through the same function that enforces it, on the sections
+// the actor reads.
 export function allowedActions(
   actor: AccessActor,
   state: CaseState,
@@ -218,19 +260,24 @@ export function allowedActions(
     return passes({ kind: 'case', target, key })
   })
   const def = caseTypeOf(state.case.type, types)
+  // A section the actor cannot read has no key at all, so its existence never shows (spec 0020,
+  // AC-5: the leader note).
+  const readsSection = sectionReader(actor, target, def)
   const sections = Object.fromEntries(
-    Object.entries(def.sections).map(([section, s]) => {
-      const keys: readonly SectionActionKey[] =
-        s.kind === 'document'
-          ? ['saveSection']
-          : s.shareTo
-            ? ['addEntry', 'shareEntry']
-            : ['addEntry']
-      return [
-        section,
-        keys.filter((key) => passes({ kind: 'case', target, key, section })),
-      ]
-    }),
+    Object.entries(def.sections)
+      .filter(([section]) => readsSection(section))
+      .map(([section, s]) => {
+        const keys: readonly SectionActionKey[] =
+          s.kind === 'document'
+            ? ['saveSection']
+            : s.shareTo
+              ? ['addEntry', 'shareEntry']
+              : ['addEntry']
+        return [
+          section,
+          keys.filter((key) => passes({ kind: 'case', target, key, section })),
+        ]
+      }),
   )
   return { case: caseKeys, sections }
 }

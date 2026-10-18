@@ -12,6 +12,7 @@ import {
   severityLabel,
   startLabel,
   stepLabel,
+  typeLabel,
 } from './labels'
 
 // The words of the case page (spec 0007, AC-9, AC-10): who did what on the timeline, the status
@@ -42,7 +43,10 @@ export function eventWords(
   names: CasePageData['names'],
 ): string {
   if (line.redacted) return m.case_event_redacted()
-  const reason = line.reason ?? ''
+  // A reason the viewer may not read shows as "Begrunnelse skjult" (spec 0021, AC-13).
+  const reason = line.reasonHidden
+    ? m.case_reason_hidden()
+    : (line.reason ?? '')
   const due = (day: string | undefined) =>
     day ? dayText(day) : m.case_fact_due_none()
   switch (line.kind) {
@@ -89,7 +93,7 @@ export function eventWords(
         return m.case_event_follow_up_sent_back({ reason })
       }
       const step = stepLabel(type, line.to ?? '')
-      return line.reason
+      return line.reason || line.reasonHidden
         ? m.case_event_step_changed_reason({ step, reason })
         : m.case_event_step_changed({ step })
     }
@@ -98,7 +102,9 @@ export function eventWords(
         ? m.case_event_follow_up_approved()
         : m.case_event_closed()
     case 'cancelled':
-      return m.case_event_cancelled({ reason })
+      return type === 'meeting'
+        ? m.case_event_cancelled_meeting({ reason })
+        : m.case_event_cancelled({ reason })
     case 'reopened':
       return m.case_event_reopened({ reason })
     case 'note_added':
@@ -115,9 +121,20 @@ export function eventWords(
       })
     case 'owner_changed':
       return m.case_event_owner_changed({ name: memberName(names, line.to) })
+    // A due date core derived (spec 0021, AC-5) says where it came from, and has no reason.
     case 'due_set':
-      return m.case_event_due_set({ date: due(line.to) })
+      return line.derived
+        ? m.case_event_due_set_derived({ date: due(line.to) })
+        : m.case_event_due_set({ date: due(line.to) })
     case 'due_changed':
+      if (line.derived) {
+        return line.to
+          ? m.case_event_due_changed_derived({
+              from: due(line.from),
+              to: due(line.to),
+            })
+          : m.case_event_due_cleared_derived()
+      }
       return m.case_event_due_changed({
         from: due(line.from),
         to: due(line.to),
@@ -127,6 +144,11 @@ export function eventWords(
     case 'link_added':
     case 'link_removed':
       return linkWords(line)
+    // A participant's read receipt names the minutes version read (spec 0020, AC-11).
+    case 'minutes_read':
+      return line.version === undefined
+        ? m.case_event_minutes_read_unversioned()
+        : m.case_event_minutes_read({ version: line.version })
     default:
       return m.case_event_other()
   }
@@ -141,11 +163,12 @@ function linkWords(line: TimelineLine): string {
   if (link.kind === 'related') return m.case_event_link_related({ reference })
   return link.direction === 'outgoing'
     ? m.case_event_link_created_from({ reference })
-    : m.case_event_link_spawned({ reference })
+    : m.case_event_link_spawned({ type: typeLabel(link.type), reference })
 }
 
 export function caseBadgeWord(badge: CaseBadge, type?: string): string {
   if (type === 'meeting') return meetingBadgeWord(badge)
+  if (type === 'tea_deviation') return teaBadgeWord(badge)
   if (badge.kind === 'closed') return m.badge_closed()
   if (badge.kind === 'cancelled') return m.badge_cancelled()
   return badgeWord(badge)
@@ -169,7 +192,35 @@ function meetingBadgeWord(badge: CaseBadge): string {
       return stepLabel('meeting', 'cancelled')
     case 'closed':
       return m.badge_closed()
+    case 'planned':
+      return stepLabel('meeting', 'planned')
     case 'for_control':
+    case 'invited':
+    case 'confirm_minutes':
+    case 'backfill':
+      return badgeWord(badge)
+  }
+}
+
+// A TEA deviation's four day deadline as its chip (spec 0021, AC-5): "<n> dager igjen", "Frist i
+// dag", or, in red, "<n> dager over fristen"; core's `backfill` badge, "Etterregistrering", takes
+// the red chip's place for a historic registration, on the case page, the list and the inbox.
+function teaBadgeWord(badge: CaseBadge): string {
+  switch (badge.kind) {
+    case 'overdue':
+      return badge.days === 1
+        ? m.tea_badge_overdue_one()
+        : m.tea_badge_overdue({ days: badge.days })
+    case 'due':
+      if (badge.today) return m.tea_badge_today()
+      return badge.days === 1
+        ? m.tea_badge_day_left()
+        : m.tea_badge_days_left({ days: badge.days })
+    case 'closed':
+      return m.badge_closed()
+    case 'cancelled':
+      return m.badge_cancelled()
+    default:
       return badgeWord(badge)
   }
 }
@@ -198,6 +249,9 @@ export function nextStepLine(page: CasePageData): string {
   }
   if (page.type === 'meeting' && page.stage === 'in_progress') {
     return m.case_next_meeting_held()
+  }
+  if (page.type === 'meeting' && page.stage === 'cancelled') {
+    return m.case_next_meeting_cancelled()
   }
   switch (page.stage) {
     case 'closed':
@@ -239,6 +293,7 @@ export function leftCase(
 // "Start behandling" into handling, "Lukk uten behandling" from a new case, "Lukk saken" after.
 // The move carries its stage, so this reads no registry (spec 0018, AC-11).
 export function moveLabel(page: CasePageData, move: CaseMove): string {
+  if (page.type === 'tea_deviation') return teaMoveLabel(page, move)
   const control = controlMove(page, move)
   if (control === 'approve') return m.follow_up_control_approve()
   if (control === 'send_back') return m.follow_up_control_send_back()
@@ -250,6 +305,26 @@ export function moveLabel(page: CasePageData, move: CaseMove): string {
   return move.stage === 'in_progress'
     ? startLabel(page.type)
     : stepLabel(page.type, move.to)
+}
+
+// A TEA deviation's moves, one step at a time (spec 0021, AC-1, AC-7).
+function teaMoveLabel(page: CasePageData, move: CaseMove): string {
+  if (move.stage === 'closed') return m.case_move_close()
+  if (page.step === 'verifying' && move.to === 'correcting') {
+    return m.tea_move_send_back()
+  }
+  switch (move.to) {
+    case 'investigating':
+      return m.tea_move_investigating()
+    case 'correcting':
+      return m.tea_move_correcting()
+    case 'notifying':
+      return m.tea_move_notifying()
+    case 'verifying':
+      return m.tea_move_verifying()
+    default:
+      return stepLabel(page.type, move.to)
+  }
 }
 
 export function movesTo(move: CaseMove): 'closed' | 'other' {
@@ -299,6 +374,33 @@ export function caseErrorText(error: string): string {
       return m.case_error_invalid_correction()
     case 'invalid_content':
       return m.case_error_invalid_content()
+    case 'meeting_in_future':
+      return m.case_error_meeting_in_future()
+    case 'invalid_source':
+      return m.case_error_invalid_source()
+    case 'owner_category_mismatch':
+      return m.case_error_owner_category_mismatch()
+    // The same refusal on a new owner alone (`FactsSection` names it so).
+    case 'owner_category_mismatch_owner':
+      return m.case_error_owner_category_mismatch_owner()
+    case 'field_not_allowed':
+      return m.case_error_field_not_allowed()
+    // A refused write knows no count; the reloaded page shows it (`CasePageData.decisions`).
+    case 'decisions_open':
+      return m.case_error_decisions_open_any()
+    // A TEA deviation (spec 0021, AC-14).
+    case 'student_reference_invalid':
+      return m.case_error_student_reference_invalid()
+    case 'date_before_training':
+      return m.case_error_date_before_training()
+    case 'tsk_date_not_allowed':
+      return m.case_error_tsk_date_not_allowed()
+    case 'section_closed':
+      return m.case_error_section_closed()
+    case 'triage_not_tea':
+      return m.case_error_triage_not_tea()
+    case 'verification_failed':
+      return m.case_error_verification_failed()
     default:
       return m.case_error_failed()
   }

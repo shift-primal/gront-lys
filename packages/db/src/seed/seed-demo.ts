@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { timelineActor } from '@gront-lys/core/access'
 import {
+  addTeaEntry,
   type CaseChange,
   type CaseContext,
   type CaseError,
@@ -10,18 +11,28 @@ import {
   followUpCreate,
   moveWithNote,
   saveSection,
+  saveTeaDocument,
+  shareEntry,
+  teaDeviationCreate,
 } from '@gront-lys/core/cases'
 import { addDays, addMonths, osloDay } from '@gront-lys/core/oslo'
 import type { Result } from '@gront-lys/core/result'
 import { hashPassword, symmetricEncrypt } from 'better-auth/crypto'
 import type pg from 'pg'
-import { type CaseActionInput, createCaseRecord, updateCase } from '../cases.ts'
+import { loadStepFacts } from '../case-entries.ts'
+import {
+  type CaseActionInput,
+  createCaseRecord,
+  findCaseEvent,
+  updateCase,
+} from '../cases.ts'
 import { createDirectPool, createPooledDb, type Db } from '../client.ts'
 import { activeLeaderId } from '../people.ts'
-import { accessActor, withSchool } from '../tenancy.ts'
+import { accessActor, type Tx, withSchool } from '../tenancy.ts'
 import {
   type DemoCase,
   type DemoFollowUp,
+  type DemoTeaDeviation,
   demoAccounts,
   demoAuthorisations,
   demoCards,
@@ -30,6 +41,7 @@ import {
   demoFollowUps,
   demoMembers,
   demoSchools,
+  demoTeaDeviations,
   needsTwoFactor,
 } from './demo-data.ts'
 import { demoTotpKey } from './demo-key.ts'
@@ -102,6 +114,12 @@ export async function seedDemo(
       for (const demo of demoFollowUps) {
         const people = await followUpPeople(client, demo)
         if (await writeFollowUp(app.db, people, demo, input.now)) {
+          count('cases', 1)
+        }
+      }
+      for (const demo of demoTeaDeviations) {
+        const users = await caseUsers(client, demo)
+        if (await writeTeaDeviation(app.db, users, demo, input.now)) {
           count('cases', 1)
         }
       }
@@ -588,11 +606,186 @@ async function followUpPeople(
   return { leaderUser: row.leader, ownerMemberId: row.owner }
 }
 
+// The steps a demo TEA deviation is worked through, each with the section saved before leaving
+// it (spec 0021, AC-7), all dated today.
+const teaDemoSteps = [
+  {
+    from: 'reported',
+    to: 'investigating',
+    section: 'triage',
+    content: () => ({
+      isTeaError: true,
+      text: 'Meldingen gjelder en registrering i TSK.',
+    }),
+  },
+  {
+    from: 'investigating',
+    to: 'correcting',
+    section: 'investigation',
+    content: () => ({
+      cause: 'human_error',
+      text: 'Læreren glemte å melde inn timen etter kjøringen.',
+    }),
+  },
+  {
+    from: 'correcting',
+    to: 'notifying',
+    section: 'correction',
+    content: (today: string) => ({
+      action: 'Opplæringen er registrert riktig i TSK.',
+      registeredOn: today,
+    }),
+  },
+  {
+    from: 'notifying',
+    to: 'verifying',
+    section: 'notification',
+    content: () => ({
+      decision: 'not_reportable',
+      reason: 'Rettet samme uke, og eleven har ikke startet neste trinn.',
+    }),
+  },
+  {
+    from: 'verifying',
+    to: 'closed',
+    section: 'verification',
+    content: (today: string) => ({ checkedOn: today, result: 'correct' }),
+  },
+] as const
+
+// A TEA deviation as its reporter makes it on "Meld TEA-avvik" (spec 0021, AC-2), the title
+// "<feiltype>, <klasse>, <dd.mm.åååå>" as the app builds it, then worked by the faglig leder up to
+// its step, and a closed one's final report shared with the reporter (AC-9).
+async function writeTeaDeviation(
+  db: Db,
+  { reporterUser, leaderUser }: CaseUsers,
+  demo: DemoTeaDeviation,
+  now: Date,
+): Promise<boolean> {
+  const id = demoCaseId(demo.key)
+  const today = osloDay(now)
+  const trainingOn = addDays(today, -demo.trainingDaysAgo)
+  const tskReportedDaysAgo = demo.tskReportedDaysAgo
+  const [year, month, day] = trainingOn.split('-')
+  const created = await withSchool(
+    db,
+    { userId: reporterUser, slug: demo.school },
+    async (tx, scope) => {
+      const actor = accessActor(scope)
+      const leaderId = await activeLeaderId(tx)
+      return createCaseRecord(tx, {
+        id,
+        type: 'tea_deviation',
+        actor,
+        build: () =>
+          teaDeviationCreate(
+            {
+              id,
+              title: `${demo.errorWords}, ${demo.classCode}, ${day}.${month}.${year}`,
+              reporterMemberId: scope.memberId,
+              activeLeaderId: leaderId,
+              classCode: demo.classCode,
+              category: demo.category,
+              report: {
+                studentReference: demo.studentReference,
+                trainingOn,
+                foundOn: today,
+                foundWhere: demo.foundWhere,
+                ...(tskReportedDaysAgo === undefined
+                  ? {}
+                  : { tskReportedOn: addDays(today, -tskReportedDaysAgo) }),
+                registrationType: 'ordinary',
+                text: demo.text,
+              },
+            },
+            { now, actor: timelineActor(actor) },
+          ),
+      })
+    },
+  )
+  if (unwrap(created, demo.key).replayed) return false
+
+  const asLeader = (
+    action: CaseActionInput,
+    act: (
+      tx: Tx,
+      ctx: CaseContext,
+    ) => (state: CaseState) => Promise<Result<CaseChange, CaseError>>,
+  ) =>
+    withSchool(db, { userId: leaderUser, slug: demo.school }, (tx, scope) => {
+      const actor = accessActor(scope)
+      return updateCase(tx, {
+        caseId: id,
+        actor,
+        action,
+        act: act(tx, { now, actor: timelineActor(actor) }),
+      })
+    }).then((r) => unwrap(r, demo.key))
+
+  for (const move of teaDemoSteps) {
+    if (demo.step === move.from) break
+    await asLeader(
+      { key: 'saveSection', section: move.section },
+      (_tx, ctx) => async (state) =>
+        saveTeaDocument(
+          state,
+          { key: move.section, content: move.content(today) },
+          ctx,
+        ),
+    )
+    await asLeader(
+      { key: 'changeStep' },
+      (tx, ctx) => async (state) =>
+        moveWithNote(
+          state,
+          {
+            target: { kind: 'step', to: move.to },
+            expectedVersion: state.case.version,
+            facts: await loadStepFacts(tx, state),
+          },
+          ctx,
+        ),
+    )
+  }
+  const finalReport = demo.finalReport
+  if (finalReport) {
+    const entryId = demoCaseId(`${demo.key}:final-report`)
+    await asLeader(
+      { key: 'addEntry', section: 'final_report' },
+      (_tx, ctx) => async (state) =>
+        addTeaEntry(
+          state,
+          {
+            id: entryId,
+            key: 'final_report',
+            content: { text: finalReport },
+          },
+          ctx,
+        ),
+    )
+    await asLeader(
+      { key: 'shareEntry', section: 'final_report' },
+      (tx, ctx) => async (state) =>
+        shareEntry(
+          state,
+          {
+            key: 'final_report',
+            entry: await findCaseEvent(tx, { caseId: id, eventId: entryId }),
+            shared: true,
+            isShared: false,
+          },
+          ctx,
+        ),
+    )
+  }
+  return true
+}
+
 type CaseUsers = { readonly reporterUser: string; readonly leaderUser: string }
 
 async function caseUsers(
   client: pg.PoolClient,
-  demo: DemoCase,
+  demo: Pick<DemoCase, 'key' | 'school' | 'reporter'>,
 ): Promise<CaseUsers> {
   const { rows } = await client.query<{ reporter: string; leader: string }>(
     `select

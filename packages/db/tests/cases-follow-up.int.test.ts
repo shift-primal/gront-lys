@@ -165,6 +165,8 @@ describe.skipIf(!testEnv)('follow ups on the app role', () => {
             await listInboxCases(tx, {
               memberId: scope.memberId,
               includeNewUnowned: name === 'leader',
+              fagligLeder: name === 'leader',
+              now: new Date(),
             })
           ).map((c) => c.type),
       )

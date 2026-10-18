@@ -205,6 +205,8 @@ describe.skipIf(!testEnv)('the inbox and control on the app role', () => {
       const input = {
         memberId: scope.memberId,
         includeNewUnowned: name === 'leader' || name === 'deputy',
+        fagligLeder: name === 'leader',
+        now: new Date(),
       }
       const cases = await listInboxCases(tx, input)
       return {

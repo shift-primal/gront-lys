@@ -10,7 +10,7 @@ import { useForm } from '@tanstack/react-form'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import type { z } from 'zod'
-import type { CaseMove, CasePageData } from './actions'
+import type { CaseMove, CasePageData, MoveBlock } from './actions'
 import {
   caseErrorText,
   controlMove,
@@ -27,11 +27,38 @@ export function sectionAnchor(key: string): string {
   return `del-${key}`
 }
 
+// What the dialog says in place of the move button, and the section it links to, if any.
+type BlockedText = {
+  readonly line: string
+  readonly link?: { readonly text: string; readonly section: string }
+}
+
+// The words for a type's `stepCheck` refusal (spec 0020, AC-7, AC-10; spec 0021, AC-7), from the
+// page's data only.
+function moveBlockText(page: CasePageData, block: MoveBlock): BlockedText {
+  if (block === 'meeting_in_future') {
+    return { line: m.case_error_meeting_in_future() }
+  }
+  // A TEA deviation's own move rules (spec 0021, AC-7): cancel instead, or send back.
+  if (block === 'triage_not_tea') {
+    return { line: m.case_error_triage_not_tea() }
+  }
+  if (block === 'verification_failed') {
+    return { line: m.case_error_verification_failed() }
+  }
+  const n = page.decisions?.filter((d) => d.open).length ?? 0
+  return {
+    line: m.case_error_decisions_open({ n }),
+    link: { text: m.case_move_needs_decisions_link(), section: 'decisions' },
+  }
+}
+
 // One move from "Neste steg" with an optional note (spec 0007, AC-10). The note id is made when
 // the dialog opens, so a double click writes one note; the move and the note commit together.
 // What the move needs comes with it (spec 0018, AC-11): while a required section is missing the
 // dialog says so and links to it in place of the move button, and a move the type wants
-// explained asks why. The dialog never reads the registry.
+// explained asks why. A move the type's `stepCheck` refuses (spec 0020, AC-10: open decisions, a
+// meeting not held yet) says why in the same place. The dialog never reads the registry.
 export function MoveButton({
   page,
   schoolSlug,
@@ -123,8 +150,15 @@ export function MoveButton({
             ? m.form_error_required()
             : caseErrorText(answer.error),
         )
-        // The page takes the newer version, so trying again goes through.
-        if (answer.error === 'stale' || answer.error === 'section_required') {
+        // The page takes the newer version, so trying again goes through, or shows what blocks it.
+        if (
+          answer.error === 'stale' ||
+          answer.error === 'section_required' ||
+          answer.error === 'decisions_open' ||
+          answer.error === 'meeting_in_future' ||
+          answer.error === 'triage_not_tea' ||
+          answer.error === 'verification_failed'
+        ) {
           await router.invalidate()
         }
         return
@@ -143,7 +177,16 @@ export function MoveButton({
     }
   }
 
-  const blocked = missing ? sectionRequiredText(page.type, missing) : undefined
+  const required = missing ? sectionRequiredText(page.type, missing) : undefined
+  const blocked: BlockedText | undefined =
+    required && missing
+      ? {
+          line: required.line,
+          link: { text: required.link, section: missing },
+        }
+      : move.blocked
+        ? moveBlockText(page, move.blocked)
+        : undefined
 
   return (
     <>
@@ -187,18 +230,20 @@ export function MoveButton({
               </>
             }
           >
-            {blocked && missing ? (
+            {blocked ? (
               <div className="flex flex-col gap-2">
                 <p>{blocked.line}</p>
-                <a
-                  href={`#${sectionAnchor(missing)}`}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    goToSection(missing)
-                  }}
-                >
-                  {blocked.link}
-                </a>
+                {blocked.link ? (
+                  <a
+                    href={`#${sectionAnchor(blocked.link.section)}`}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      if (blocked.link) goToSection(blocked.link.section)
+                    }}
+                  >
+                    {blocked.link.text}
+                  </a>
+                ) : null}
               </div>
             ) : (
               <>

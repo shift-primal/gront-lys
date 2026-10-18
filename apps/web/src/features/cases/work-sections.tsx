@@ -38,7 +38,7 @@ import {
   partyRoleLabels,
   sectionLabel,
 } from './labels'
-import { SpawnFollowUpLink } from './linked-cases'
+import { EscalateMeetingLink, SpawnFollowUpLink } from './linked-cases'
 import { saveAnswer } from './save-answer'
 import { saveDeviationSection } from './server'
 
@@ -504,7 +504,8 @@ export function ConclusionSection(
   const title = sectionLabel(page.type, 'conclusion')
   const content = doc.content
 
-  // What the deviation concluded often needs doing: "Opprett tiltak" (spec 0019, AC-10).
+  // What the deviation concluded often needs doing: "Opprett tiltak" (spec 0019, AC-10), or a
+  // talk: "Ta opp i møte" (spec 0020, AC-13).
   const read = () => (
     <div className="flex flex-col gap-4">
       {content ? (
@@ -522,9 +523,10 @@ export function ConclusionSection(
       ) : (
         <p>{m.case_document_empty()}</p>
       )}
-      {page.canSpawn ? (
-        <div>
+      {page.canSpawn || page.canEscalate ? (
+        <div className="flex flex-wrap gap-3">
           <SpawnFollowUpLink page={page} schoolSlug={props.schoolSlug} />
+          <EscalateMeetingLink page={page} schoolSlug={props.schoolSlug} />
         </div>
       ) : null}
     </div>

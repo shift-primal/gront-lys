@@ -88,6 +88,7 @@ describe.skipIf(!testEnv)('meetings through the server functions', () => {
       dueOn?: string
       startsAt?: string
       classCode?: string
+      agenda?: { id: string; text: string; ownerMemberId?: string }[]
     } = {},
   ) {
     return runSchoolAction(deps(id(users, name)), {
@@ -104,6 +105,7 @@ describe.skipIf(!testEnv)('meetings through the server functions', () => {
         startsAt: input.startsAt ?? '09:00',
         durationMinutes: 60,
         classCode: input.classCode,
+        agenda: input.agenda ?? [],
       },
       handler: createMeetingAction,
     })
@@ -120,7 +122,7 @@ describe.skipIf(!testEnv)('meetings through the server functions', () => {
   async function upcoming(name: string) {
     const answer = await runSchoolAction(deps(id(users, name)), {
       action: 'case.list',
-      data: { slug: school.slug },
+      data: { slug: school.slug, tab: 'kommende' },
       handler: listMeetingsAction,
     })
     if (!answer.ok) throw new Error('refused')

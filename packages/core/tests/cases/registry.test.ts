@@ -26,6 +26,7 @@ import {
 } from '../../src/cases/registry.ts'
 import { deviation } from '../../src/cases/types/deviation.ts'
 import { followUp } from '../../src/cases/types/follow-up.ts'
+import { meeting } from '../../src/cases/types/meeting.ts'
 import { caseText } from '../../src/cases/values.ts'
 
 // Declared only here: a new type needs nothing but this declaration.
@@ -45,6 +46,7 @@ const inspection = defineCaseType({
   sectionRequired: [{ from: 'reviewing', to: 'done', section: 'plan' }],
   categories: [],
   fields: {
+    title: 'required',
     severity: 'absent',
     class: 'required',
     due: 'optional',
@@ -72,7 +74,7 @@ const inspection = defineCaseType({
   },
 })
 
-const types = registerCaseTypes([deviation, followUp, inspection])
+const types = registerCaseTypes([deviation, followUp, meeting, inspection])
 const leader = '0199a1b2-0000-7000-8000-00000000000a'
 const caseId = '0199a1b2-0000-7000-8000-000000000100'
 const ctx: CaseContext = {
@@ -97,7 +99,7 @@ function apply(state: CaseState | undefined, change: CaseChange): CaseState {
     sections: [],
     people: [],
   }
-  const section = change.section
+  const section = change.sections?.[0]
   return {
     area: base.area,
     case: change.patch
@@ -241,7 +243,9 @@ describe('validateCaseType (AC-1)', () => {
 
   it('accepts the fixture and every registered type', () => {
     expect(broken({})).toMatchObject({ ok: true })
-    expect(validateCaseType(deviation, [deviation, followUp])).toMatchObject({
+    expect(
+      validateCaseType(deviation, [deviation, followUp, meeting]),
+    ).toMatchObject({
       ok: true,
     })
   })
@@ -404,7 +408,12 @@ describe('the registered types (AC-1, AC-15)', () => {
   })
 
   it('lists every step with its stage for the generated CHECK', () => {
-    expect(caseTypeKeys).toEqual(['deviation', 'follow_up', 'meeting'])
+    expect(caseTypeKeys).toEqual([
+      'deviation',
+      'follow_up',
+      'meeting',
+      'tea_deviation',
+    ])
     expect(caseTypeSteps).toEqual([
       ['deviation', 'reported', 'new'],
       ['deviation', 'handling', 'in_progress'],
@@ -419,6 +428,13 @@ describe('the registered types (AC-1, AC-15)', () => {
       ['meeting', 'held', 'in_progress'],
       ['meeting', 'closed', 'closed'],
       ['meeting', 'cancelled', 'cancelled'],
+      ['tea_deviation', 'reported', 'new'],
+      ['tea_deviation', 'investigating', 'in_progress'],
+      ['tea_deviation', 'correcting', 'in_progress'],
+      ['tea_deviation', 'notifying', 'in_progress'],
+      ['tea_deviation', 'verifying', 'in_progress'],
+      ['tea_deviation', 'closed', 'closed'],
+      ['tea_deviation', 'cancelled', 'cancelled'],
     ])
   })
 
@@ -489,6 +505,14 @@ describe('categories (spec 0018, AC-1, AC-2)', () => {
       ['meeting', 'escalated_deviation'],
       ['meeting', 'all_staff'],
       ['meeting', 'other'],
+      ['tea_deviation', 'not_registered'],
+      ['tea_deviation', 'wrong_date'],
+      ['tea_deviation', 'wrong_course'],
+      ['tea_deviation', 'wrong_student'],
+      ['tea_deviation', 'wrong_teacher'],
+      ['tea_deviation', 'wrong_class'],
+      ['tea_deviation', 'duplicate'],
+      ['tea_deviation', 'other'],
     ])
   })
 
@@ -658,12 +682,15 @@ describe('spawns (spec 0019, AC-10)', () => {
     ])
   })
 
-  it('lets a deviation spawn follow ups, and a follow up nothing', () => {
-    expect(deviation.spawns).toEqual(['follow_up'])
+  it('lets a deviation spawn follow ups and meetings (spec 0020, AC-13), and a follow up nothing', () => {
+    expect(deviation.spawns).toEqual(['follow_up', 'meeting'])
     expect(followUp.spawns).toEqual([])
     expect(validateCaseType(deviation, [deviation])).toMatchObject({
       ok: false,
-      error: ['spawns names unknown type follow_up'],
+      error: [
+        'spawns names unknown type follow_up',
+        'spawns names unknown type meeting',
+      ],
     })
   })
 })
@@ -723,6 +750,7 @@ describe('creatorCategories and refusePastDue (spec 0020, AC-1, AC-3)', () => {
     const strict = registerCaseTypes([
       followUp,
       deviation,
+      meeting,
       { ...(inspection as CaseTypeDefinition), refusePastDue: true },
     ])
     expect(createCase(base, { ...ctx, types: strict })).toEqual({
@@ -734,5 +762,113 @@ describe('creatorCategories and refusePastDue (spec 0020, AC-1, AC-3)', () => {
         .ok,
     ).toBe(true)
     expect(createCase(base, ctx).ok).toBe(true)
+  })
+})
+
+describe('derived fields, sectionSteps and the faglig leder audience (spec 0021, AC-4, AC-5, AC-8)', () => {
+  const problems = (patch: Partial<CaseTypeDefinition>) => {
+    const check = validateCaseType(
+      { ...(inspection as CaseTypeDefinition), ...patch },
+      [deviation],
+    )
+    return check.ok ? [] : check.error
+  }
+  const fields = inspection.fields as CaseTypeDefinition['fields']
+  const derivedDue = () => '2026-10-05'
+
+  it('accepts a derived title and a derived due date with its derivedDue', () => {
+    expect(
+      problems({
+        fields: { ...fields, title: 'derived', due: 'derived' },
+        derivedDue,
+      }),
+    ).toEqual([])
+  })
+
+  it('refuses a derived field it cannot compute, and a derivedDue without one', () => {
+    expect(problems({ fields: { ...fields, due: 'derived' } })).toEqual([
+      'due is derived, but there is no derivedDue',
+    ])
+    expect(problems({ derivedDue })).toEqual([
+      'derivedDue is set, but due is optional',
+    ])
+    expect(problems({ fields: { ...fields, class: 'derived' } })).toEqual([
+      'class is derived, but only title and due can be',
+    ])
+    expect(problems({ fields: { ...fields, title: 'optional' } })).toEqual([
+      'title is optional, but a case always has one',
+    ])
+    expect(
+      problems({
+        fields: { ...fields, due: 'derived' },
+        derivedDue,
+        refusePastDue: true,
+      }),
+    ).toEqual(['refusePastDue is set, but due is derived'])
+  })
+
+  it('refuses sectionSteps naming an unknown section or step, or no step', () => {
+    expect(
+      problems({ sectionSteps: { plan: ['planned', 'running'] } }),
+    ).toEqual([])
+    expect(problems({ sectionSteps: { notes: ['planned'] } })).toEqual([
+      'sectionSteps names unknown section notes',
+    ])
+    expect(problems({ sectionSteps: { plan: ['waiting'] } })).toEqual([
+      'sectionSteps for plan names unknown step waiting',
+    ])
+    expect(problems({ sectionSteps: { plan: [] } })).toEqual([
+      'sectionSteps for plan names no step',
+    ])
+  })
+
+  it('accepts faglig_leder as a section reader and writer and as a step mover', () => {
+    const sections = inspection.sections as CaseTypeDefinition['sections']
+    expect(
+      problems({
+        sections: {
+          ...sections,
+          plan: {
+            ...(sections.plan as CaseTypeDefinition['sections'][string]),
+            readers: ['leader', 'faglig_leder'],
+            writers: ['faglig_leder'],
+          },
+        },
+        stepMovers: { reviewing: ['faglig_leder'] },
+      }),
+    ).toEqual([])
+  })
+
+  it('writes at a closed step only a section marked writableWhenFrozen, which must name one (spec 0021, AC-9)', () => {
+    const sections = inspection.sections as CaseTypeDefinition['sections']
+    const plan = sections.plan as CaseTypeDefinition['sections'][string]
+    expect(problems({ sectionSteps: { plan: ['reviewing', 'done'] } })).toEqual(
+      ['sectionSteps for plan names done, but it is not writableWhenFrozen'],
+    )
+    const frozenPlan = {
+      ...sections,
+      plan: { ...plan, writableWhenFrozen: true },
+    }
+    expect(
+      problems({
+        sections: frozenPlan,
+        sectionSteps: { plan: ['reviewing', 'done'] },
+      }),
+    ).toEqual([])
+    expect(
+      problems({ sections: frozenPlan, sectionSteps: { plan: ['reviewing'] } }),
+    ).toEqual([
+      'section plan is writableWhenFrozen, but its sectionSteps name no closed or cancelled step',
+    ])
+  })
+
+  it('refuses sectionRequiredSinceEntry with no section rule, and categoryCheck with no categories (spec 0021, AC-6, AC-7)', () => {
+    expect(problems({ sectionRequiredSinceEntry: true })).toEqual([])
+    expect(
+      problems({ sectionRequiredSinceEntry: true, sectionRequired: [] }),
+    ).toEqual(['sectionRequiredSinceEntry is set, but no move needs a section'])
+    expect(problems({ categoryCheck: () => undefined })).toEqual([
+      'categoryCheck is set, but there are no categories',
+    ])
   })
 })

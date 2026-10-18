@@ -58,6 +58,7 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     viewerIsReporter: false,
     links: [],
     canSpawn: false,
+    canEscalate: false,
     today: '2026-10-03',
     now: new Date('2026-10-03T10:00:00Z'),
     ...fields,
@@ -124,6 +125,26 @@ describe('eventWords (AC-9, the timeline table)', () => {
     expect(words({ kind: 'reopened', reason: 'Ny info' })).toBe(
       'Åpnet saken igjen: Ny info',
     )
+  })
+
+  it('words a cancelled meeting as "Avlyste møtet" (spec 0020, AC-7)', () => {
+    expect(
+      eventWords(
+        line({ kind: 'cancelled', reason: 'Sykdom i ledelsen' }),
+        'meeting',
+        names,
+      ),
+    ).toBe('Avlyste møtet: Sykdom i ledelsen')
+    expect(
+      nextStepLine(
+        page({
+          type: 'meeting',
+          reference: 'MØT-1',
+          stage: 'cancelled',
+          step: 'cancelled',
+        }),
+      ),
+    ).toBe('Møtet er avlyst.')
   })
 
   it('shows the text of a note (AC-10)', () => {
@@ -240,6 +261,88 @@ describe('eventWords (AC-9, the timeline table)', () => {
     expect(
       words({ kind: 'cancelled', reason: 'Elevens navn', redacted: true }),
     ).toBe('Innhold fjernet')
+  })
+})
+
+describe('a TEA deviation’s words (spec 0021)', () => {
+  it('counts the four day chip in days, and words a backfill in place of red (AC-5)', () => {
+    const due = (days: number) =>
+      ({
+        kind: 'due',
+        tone: 'warning',
+        dueOn: '2026-10-05',
+        today: days === 0,
+        days,
+      }) as const
+    const tea = (b: Parameters<typeof caseBadgeWord>[0]) =>
+      caseBadgeWord(b, 'tea_deviation')
+    expect(tea(due(3))).toBe('3 dager igjen')
+    expect(tea(due(1))).toBe('1 dag igjen')
+    expect(tea(due(0))).toBe('Frist i dag')
+    const overdue = { kind: 'overdue', tone: 'danger', days: 2 } as const
+    expect(tea(overdue)).toBe('2 dager over fristen')
+    expect(tea({ ...overdue, days: 1 })).toBe('1 dag over fristen')
+    // Core's backfill badge, neutral, in place of the red one.
+    expect(tea({ kind: 'backfill', tone: 'neutral' })).toBe('Etterregistrering')
+    expect(caseBadgeWord({ kind: 'backfill', tone: 'neutral' })).toBe(
+      'Etterregistrering',
+    )
+    expect(tea({ kind: 'cancelled', tone: 'neutral' })).toBe('Avbrutt')
+  })
+
+  it('says a derived due date comes from the training date, with no reason (AC-5)', () => {
+    expect(
+      eventWords(
+        line({ kind: 'due_set', to: '2026-10-05', derived: true }),
+        'tea_deviation',
+        names,
+      ),
+    ).toBe('Satte frist 5. oktober. Beregnet fra opplæringsdatoen.')
+    expect(
+      eventWords(
+        line({ kind: 'due_changed', from: '2026-10-05', derived: true }),
+        'tea_deviation',
+        names,
+      ),
+    ).not.toContain('Begrunnelse')
+  })
+
+  it('hides a reason the viewer may not read (AC-13)', () => {
+    expect(
+      eventWords(
+        line({ kind: 'cancelled', reasonHidden: true }),
+        'tea_deviation',
+        names,
+      ),
+    ).toContain('Begrunnelse skjult')
+    expect(
+      eventWords(
+        line({ kind: 'step_changed', to: 'investigating', reasonHidden: true }),
+        'tea_deviation',
+        names,
+      ),
+    ).toContain('Begrunnelse skjult')
+  })
+
+  it('words the new refusals (AC-14)', () => {
+    expect(caseErrorText('student_reference_invalid')).toBe(
+      'Skriv elevnummeret, bare tall',
+    )
+    expect(caseErrorText('date_before_training')).toBe(
+      'Datoen kan ikke være før opplæringen',
+    )
+    expect(caseErrorText('tsk_date_not_allowed')).toBe(
+      'Opplæringen er ikke meldt inn, så den har ingen innmeldingsdato',
+    )
+    expect(caseErrorText('section_closed')).toBe(
+      'Dette steget er ferdig. Send saken tilbake for å endre det.',
+    )
+    expect(caseErrorText('triage_not_tea')).toBe(
+      'Meldingen er vurdert som ikke en TEA-feil. Avbryt saken med en begrunnelse.',
+    )
+    expect(caseErrorText('verification_failed')).toBe(
+      'Kontrollen viser at det fortsatt er feil. Send saken tilbake til retting.',
+    )
   })
 })
 
@@ -489,6 +592,7 @@ describe('link lines', () => {
             reference: 'TIL-3',
             direction: 'incoming',
             kind: 'created_from',
+            type: 'follow_up',
           },
         }),
         'deviation',
@@ -503,12 +607,32 @@ describe('link lines', () => {
             reference: 'AVV-2',
             direction: 'outgoing',
             kind: 'created_from',
+            type: 'deviation',
           },
         }),
         'follow_up',
         names,
       ),
     ).toBe('Laget fra AVV-2')
+  })
+
+  // Spec 0020, AC-13: a meeting made from a deviation names itself as a meeting there.
+  it('words the meeting made from a deviation by its own type', () => {
+    expect(
+      eventWords(
+        line({
+          kind: 'link_added',
+          link: {
+            reference: 'MØT-1',
+            direction: 'incoming',
+            kind: 'created_from',
+            type: 'meeting',
+          },
+        }),
+        'deviation',
+        names,
+      ),
+    ).toBe('Møte MØT-1 laget herfra')
   })
 
   it('falls back when the other case is not on the page', () => {
@@ -528,13 +652,25 @@ describe('meeting words (spec 0020, AC-1, AC-14)', () => {
   it('words a meeting badge by its date: today, soon, "Referat mangler" once past, never "Forfalt"', () => {
     expect(
       caseBadgeWord(
-        { kind: 'due', tone: 'warning', dueOn: '2026-10-03', today: true },
+        {
+          kind: 'due',
+          tone: 'warning',
+          dueOn: '2026-10-03',
+          today: true,
+          days: 0,
+        },
         'meeting',
       ),
     ).toBe('Møte i dag')
     expect(
       caseBadgeWord(
-        { kind: 'due', tone: 'warning', dueOn: '2026-10-05', today: false },
+        {
+          kind: 'due',
+          tone: 'warning',
+          dueOn: '2026-10-05',
+          today: false,
+          days: 2,
+        },
         'meeting',
       ),
     ).toMatch(/^Møte 5\. oktober/)
@@ -589,5 +725,50 @@ describe('meeting words (spec 0020, AC-1, AC-14)', () => {
     expect(caseErrorText('participant_required')).toBe(
       'Velg minst én deltaker.',
     )
+  })
+})
+
+describe('caseErrorText for a meeting (spec 0020, AC-2, AC-7 to AC-10)', () => {
+  it('words the date, decision and owner refusals', () => {
+    expect(caseErrorText('meeting_in_future')).toBe('Møtet er ikke holdt ennå.')
+    expect(caseErrorText('invalid_source')).toBe(
+      'Vedtaket kan ikke få et nytt tiltak.',
+    )
+    expect(caseErrorText('owner_category_mismatch')).toBe(
+      'Ta over som ansvarlig før du endrer hva slags møte det er.',
+    )
+    // A refused move knows no count, so it names none.
+    expect(caseErrorText('decisions_open')).toBe(
+      'Opprett tiltak for vedtakene som trenger det før møtet lukkes.',
+    )
+    expect(caseErrorText('owner_category_mismatch_owner')).toBe(
+      'Denne personen kan ikke være ansvarlig for denne typen møte.',
+    )
+    expect(caseErrorText('field_not_allowed')).toBe(
+      'Dette kan ikke endres her.',
+    )
+  })
+})
+
+describe('read receipt words (spec 0020, AC-11, AC-12)', () => {
+  it('words a receipt on the timeline with the version read', () => {
+    expect(
+      eventWords(line({ kind: 'minutes_read', version: 2 }), 'meeting', names),
+    ).toBe('Bekreftet at referatet er lest (versjon 2).')
+    expect(eventWords(line({ kind: 'minutes_read' }), 'meeting', names)).toBe(
+      'Bekreftet at referatet er lest.',
+    )
+  })
+
+  it('words the inbox badges a meeting may carry', () => {
+    expect(caseBadgeWord({ kind: 'planned', tone: 'neutral' }, 'meeting')).toBe(
+      'Planlagt',
+    )
+    expect(caseBadgeWord({ kind: 'invited', tone: 'info' }, 'meeting')).toBe(
+      'Invitert',
+    )
+    expect(
+      caseBadgeWord({ kind: 'confirm_minutes', tone: 'warning' }, 'meeting'),
+    ).toBe('Ikke bekreftet')
   })
 })

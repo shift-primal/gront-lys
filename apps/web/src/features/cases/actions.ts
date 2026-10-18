@@ -1,6 +1,7 @@
 import {
   type ChangeableField,
   canSpawn,
+  isCaseLeader,
   offeredActions,
   type SectionActionKey,
   timelineActor,
@@ -8,6 +9,7 @@ import {
 } from '@gront-lys/core/access'
 import {
   affectedSuggestion,
+  type CaseError,
   type CaseEventKind,
   type CaseFieldsChange,
   type CasePerson,
@@ -17,11 +19,14 @@ import {
   caseTypeKeys,
   caseTypeOf,
   changeFields,
+  confirmMinutesRead,
+  type DecisionState,
   type DeviationAssessment,
   type DeviationConclusion,
   type DeviationFoundBy,
   type DeviationParties,
   type DeviationPartyRole,
+  decisionStates,
   deviationAssessmentSchema,
   deviationConclusionSchema,
   deviationFoundBy,
@@ -33,17 +38,46 @@ import {
   followUpControl,
   followUpDescriptionSchema,
   followUpSubtasksSchema,
+  type MeetingAgenda,
+  type MeetingLeaderNote,
+  type MeetingMinutes,
   type MeetingPlan,
+  type MinutesReceipt,
+  type MoveNeeds,
   type MoveTarget,
+  meetingAgendaSchema,
+  meetingLeaderNoteSchema,
+  meetingMinutesSchema,
+  meetingMove,
   meetingPlanSchema,
+  meetingSaveMinutes,
+  minutesReceipts,
+  minutesSection,
   moveNeeds,
   moveWithNote,
   parseReference,
   partyMemberIds,
   type reportDeviationForm,
   type Severity,
+  type StepFacts,
   saveDeviationDocument,
   saveFollowUpDocument,
+  saveMeetingDocument,
+  saveTeaDocument,
+  sectionPhase,
+  stepMoveNeeds,
+  type TeaCorrection,
+  type TeaInvestigation,
+  type TeaNotification,
+  type TeaReport,
+  type TeaTriage,
+  type TeaVerification,
+  teaCorrectionStoredSchema,
+  teaInvestigationSchema,
+  teaNotificationSchema,
+  teaReportStoredSchema,
+  teaTriageSchema,
+  teaVerificationSchema,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import { err } from '@gront-lys/core/result'
@@ -57,6 +91,8 @@ import {
   licenceClasses,
   listCaseLinks,
   loadCase,
+  loadSectionEntries,
+  loadStepFacts,
   type MemberOption,
   memberNames,
   memberStatus,
@@ -133,6 +169,8 @@ export type TimelineLine = {
     | { readonly kind: 'system' | 'masked' }
   readonly redacted: boolean
   readonly reason?: string
+  // The event had a reason the viewer may not read (spec 0021, AC-13).
+  readonly reasonHidden?: boolean
   readonly text?: string
   readonly from?: string
   readonly to?: string
@@ -143,7 +181,11 @@ export type TimelineLine = {
   readonly role?: string
   // The other case a link event names, as "Koblede saker" shows it (spec 0019, AC-9); only a
   // case the viewer sees, since `caseView` drops the event otherwise.
-  readonly link?: Pick<CaseLinkRow, 'reference' | 'direction' | 'kind'>
+  readonly link?: Pick<CaseLinkRow, 'reference' | 'direction' | 'kind' | 'type'>
+  // The minutes version a read receipt names (spec 0020, AC-11).
+  readonly version?: number
+  // A due date core derived, not one a person set (spec 0021, AC-5).
+  readonly derived?: boolean
 }
 
 // One entry of "Fakta" or "Uttalelser" as the viewer may read it (spec 0018, AC-7, AC-15).
@@ -154,6 +196,8 @@ export type EntryData = {
   readonly redacted: boolean
   readonly text?: string
   readonly givenBy?: DeviationPartyRole
+  // A meeting decision's "Trenger tiltak" (spec 0020, AC-4).
+  readonly needsFollowUp?: boolean
   readonly correctsEventId?: string
   // Only for a viewer offered `shareEntry` on the section.
   readonly shared?: boolean
@@ -168,6 +212,11 @@ export type EntriesData = {
   readonly readsAll: boolean
   readonly canAdd: boolean
   readonly canShare: boolean
+  // A meeting's "Vedtak" (spec 0020, AC-8): a leader of the meeting may correct a redacted
+  // decision with a new entry, which settles it; nobody else, and no other section.
+  readonly correctsRedacted: boolean
+  // Who a share reaches: the affected teacher, or a TEA deviation's reporter (spec 0021, AC-9).
+  readonly shareTo?: 'affected' | 'reporter'
 }
 
 // A document section the viewer reads (spec 0018, AC-8 to AC-10): its saved content and version,
@@ -197,6 +246,44 @@ export type CaseMove = {
   readonly missingSection?: string
   // The move is in `reasonRequired`, so the dialog asks why.
   readonly needsReason: boolean
+  // What the type's `stepCheck` refuses the move for right now (spec 0020, AC-10): the dialog
+  // says so in place of the move button.
+  readonly blocked?: MoveBlock
+}
+
+// The refusals of a type's `stepCheck` the move dialog words (spec 0020, AC-7, AC-10).
+export const moveBlocks = [
+  'decisions_open',
+  'meeting_in_future',
+  // A TEA deviation's (spec 0021, AC-7).
+  'triage_not_tea',
+  'verification_failed',
+] as const
+export type MoveBlock = (typeof moveBlocks)[number]
+
+// One meeting decision by its chain (spec 0020, AC-8): the chain's current entry, whether it still
+// needs its follow up, and that follow up's reference when the viewer can see it.
+export type DecisionData = {
+  readonly rootId: string
+  // The chain's current entry, where "Opprett tiltak" or its follow up shows.
+  readonly eventId: string
+  readonly open: boolean
+  // A follow up is made, whether or not the viewer can see it.
+  readonly linked: boolean
+  readonly followUpReference?: string
+}
+
+// A meeting's read receipts (spec 0020, AC-11), for a reader of "Referat": each current
+// participant's state the viewer may see, and whether the viewer may confirm now.
+export type ReceiptsData = {
+  // The saved minutes version; none while nothing is saved.
+  readonly minutesVersion?: number
+  readonly participants: readonly MinutesReceipt[]
+  // The viewer's own state, when they are a current participant.
+  readonly mine?: MinutesReceipt['state']
+  // "Jeg har lest referatet": a participant, with minutes saved that they have not confirmed at
+  // this version. `confirmMinutes` runs the same checks.
+  readonly canConfirm: boolean
 }
 
 export type CasePageData = {
@@ -226,8 +313,36 @@ export type CasePageData = {
   // viewer reads it; its "Fremdrift" is one of `entrySections`.
   readonly followUpDescription?: DocumentData<FollowUpDescription>
   readonly subtasks?: DocumentData<FollowUpSubtasks>
-  // A meeting's "Tid og sted" (spec 0020, AC-4); everyone who sees the meeting reads it.
+  // A meeting's "Tid og sted", "Dagsorden" and "Referat" (spec 0020, AC-4), which everyone who
+  // sees the meeting reads, and "Leders notat" (AC-5), only for a leader of it: for anyone else
+  // the key is absent, as it is from `offered`. Its "Vedtak" is one of `entrySections`.
   readonly meetingPlan?: DocumentData<MeetingPlan>
+  readonly agenda?: DocumentData<MeetingAgenda>
+  readonly minutes?: DocumentData<MeetingMinutes>
+  readonly leaderNote?: DocumentData<MeetingLeaderNote>
+  // A TEA deviation's "Meldingen" and "Vurdering av meldingen" (spec 0021, AC-3, AC-4), each only
+  // when the viewer reads it and narrowed by `sectionSteps`: the current step's section as a form
+  // (`canSave`), an earlier one read only and only when saved, a later one never sent. The
+  // elevnummer is only ever in `teaReport`.
+  readonly teaReport?: DocumentData<TeaReport>
+  readonly teaTriage?: DocumentData<TeaTriage>
+  // Its "Undersøkelse", "Retting i TSK", "Varsling" and "Kontroll i TEA" (AC-4), narrowed the same
+  // way; "Sluttrapport" (AC-9) is one of `entrySections`.
+  readonly teaInvestigation?: DocumentData<TeaInvestigation>
+  readonly teaCorrection?: DocumentData<TeaCorrection>
+  readonly teaNotification?: DocumentData<TeaNotification>
+  readonly teaVerification?: DocumentData<TeaVerification>
+  // "Etterregistrering" in place of the red chip (AC-5), only for a reader of the report.
+  readonly teaBackfill?: boolean
+  // Who an agenda item may name as bringing it: the meeting's owner and people; only when the
+  // viewer may save the agenda.
+  readonly agendaOwnerOptions?: readonly MemberOption[]
+  // A meeting's decisions by chain (spec 0020, AC-8), for a reader of "Vedtak".
+  readonly decisions?: readonly DecisionData[]
+  // Its read receipts (AC-11), for a reader of "Referat".
+  readonly receipts?: ReceiptsData
+  // "Flytt møtet" (AC-7): for a leader or the owner of an open meeting.
+  readonly canMoveMeeting?: boolean
   // The people on the case the viewer may see: everyone for leaders and the owner, else only
   // their own place (spec 0004).
   readonly people: readonly CasePerson[]
@@ -260,6 +375,9 @@ export type CasePageData = {
   // "Opprett tiltak" (spec 0019, AC-10): from `canSpawn` on the case's full target, so only a
   // leader of a deviation who may create follow ups sees it. The page never reads the registry.
   readonly canSpawn: boolean
+  // "Ta opp i møte" (spec 0020, AC-13): from `canSpawn` for a meeting, so only a leader of a
+  // deviation who may create meetings sees it.
+  readonly canEscalate: boolean
   // Europe/Oslo, by the server's clock: the latest "Når skjedde det?" may be.
   readonly today: string
   // Names only for the members this page shows; a missing id is a former member.
@@ -308,18 +426,24 @@ function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
     actor: event.actor,
     redacted: event.redaction !== undefined,
     reason: event.reason,
+    ...(event.reasonHidden ? { reasonHidden: true } : {}),
+    ...(body.derived === true ? { derived: true } : {}),
     text: text(body.text),
     from: text(body.from),
     to: text(body.to),
     sectionKey: event.sectionKey,
     memberId: text(body.memberId),
     role: text(body.role),
+    ...(event.kind === 'minutes_read' && typeof body.sectionVersion === 'number'
+      ? { version: body.sectionVersion }
+      : {}),
     ...(other
       ? {
           link: {
             reference: other.reference,
             direction: other.direction,
             kind: other.kind,
+            type: other.type,
           },
         }
       : {}),
@@ -351,6 +475,10 @@ function entryOf(event: ViewEvent, shared: boolean | undefined): EntryData {
     redacted: event.redaction !== undefined,
     text: text(values.text),
     givenBy: deviationPartyRoles.find((key) => key === values.givenBy),
+    needsFollowUp:
+      typeof values.needsFollowUp === 'boolean'
+        ? values.needsFollowUp
+        : undefined,
     correctsEventId: event.correctsEventId,
     shared,
   }
@@ -359,26 +487,82 @@ function entryOf(event: ViewEvent, shared: boolean | undefined): EntryData {
 const uuid = z.uuid()
 
 // Only a leader or the owner moves a case, and they read every section a deviation requires, so
-// the sections they read are the sections saved.
+// the sections they read are the sections saved; a type whose moves read more (a TEA deviation's
+// saves since the step was entered, spec 0021 AC-7) passes `needsOf` from the full state. A type
+// with a `stepCheck` (a meeting) also says what that check refuses now, from the facts the page
+// loaded.
 function movesOf(
   def: CaseTypeDefinition,
   from: string,
   to: string,
   view: { readonly sections: readonly { readonly key: string }[] },
+  check?: (to: string) => CaseError | undefined,
+  needsOf?: (to: string) => MoveNeeds,
 ): CaseMove {
-  const needs = moveNeeds(
-    def,
-    { from, to },
-    view.sections.map((s) => s.key),
-  )
+  const needs =
+    needsOf?.(to) ??
+    moveNeeds(
+      def,
+      { from, to },
+      view.sections.map((s) => s.key),
+    )
   const stage = def.steps[to]?.stage
   // `offeredActions` only offers steps of the type.
   if (!stage) throw new Error(`Unknown step ${to} in ${def.key}`)
+  const refused = check?.(to)
+  const blocked = moveBlocks.find((block) => block === refused)
   return {
     to,
     stage,
     missingSection: needs.missingSection,
     needsReason: needs.reason,
+    ...(blocked ? { blocked } : {}),
+  }
+}
+
+// Each decision chain as the page shows it (spec 0020, AC-8): open or settled, and the follow up
+// made from it when the viewer sees that follow up (`links` lists only visible ones).
+function decisionsOf(
+  states: readonly DecisionState[],
+  links: readonly CaseLinkRow[],
+): DecisionData[] {
+  return states.map((d) => {
+    const followUp = links.find(
+      (link) =>
+        link.kind === 'created_from' &&
+        link.direction === 'incoming' &&
+        link.sourceEventId === d.rootId,
+    )
+    return {
+      rootId: d.rootId,
+      eventId: d.current.id,
+      open: d.open,
+      linked: d.linked,
+      ...(followUp ? { followUpReference: followUp.reference } : {}),
+    }
+  })
+}
+
+// The receipts as the page shows them (AC-11), and whether the viewer's own confirm would pass:
+// offered `confirmMinutes`, minutes saved, and not already confirmed at this version.
+function receiptsOf(input: {
+  readonly minutesVersion: number | undefined
+  readonly people: readonly CasePerson[]
+  readonly receipts: Parameters<typeof minutesReceipts>[0]['receipts']
+  readonly confirms: boolean
+  readonly memberId: string
+}): ReceiptsData {
+  const participants = minutesReceipts(input)
+  const mine = participants.find((p) => p.memberId === input.memberId)
+  return {
+    minutesVersion: input.minutesVersion,
+    participants,
+    ...(mine ? { mine: mine.state } : {}),
+    canConfirm:
+      input.confirms &&
+      input.minutesVersion !== undefined &&
+      mine !== undefined &&
+      mine.state !== 'read',
   }
 }
 
@@ -453,17 +637,30 @@ export async function caseByReferenceAction({
       const readsAll = view.readsSections.includes(key)
       if (!readsAll && !view.sharedSections.includes(key)) return []
       const canShare = offers(key, 'shareEntry')
+      const entries = view.entries.filter((e) => e.sectionKey === key)
+      // A section written only from a later step (a TEA deviation's final report, spec 0021 AC-4)
+      // is not sent before it, unless a reopen left entries in it, which stay readable.
+      if (
+        sectionPhase(def, key, current.step) === 'later' &&
+        entries.length === 0
+      ) {
+        return []
+      }
       return [
         {
           key,
           readsAll,
+          ...(s.shareTo ? { shareTo: s.shareTo } : {}),
           canAdd: offers(key, 'addEntry'),
           canShare,
-          entries: view.entries
-            .filter((e) => e.sectionKey === key)
-            .map((e) =>
-              entryOf(e, canShare ? view.sharedEntryIds.has(e.id) : undefined),
-            ),
+          correctsRedacted:
+            current.type === 'meeting' &&
+            key === 'decisions' &&
+            offers(key, 'addEntry') &&
+            isCaseLeader(actor, view.target),
+          entries: entries.map((e) =>
+            entryOf(e, canShare ? view.sharedEntryIds.has(e.id) : undefined),
+          ),
         },
       ]
     },
@@ -498,10 +695,101 @@ export async function caseByReferenceAction({
   const subtasks = isFollowUp
     ? documentOf('subtasks', followUpSubtasksSchema)
     : undefined
-  const meetingPlan =
-    current.type === 'meeting'
-      ? documentOf('plan', meetingPlanSchema)
+  const isMeeting = current.type === 'meeting'
+  const meetingPlan = isMeeting
+    ? documentOf('plan', meetingPlanSchema)
+    : undefined
+  const agenda = isMeeting
+    ? documentOf('agenda', meetingAgendaSchema)
+    : undefined
+  const minutes = isMeeting
+    ? documentOf('minutes', meetingMinutesSchema)
+    : undefined
+  const leaderNote = isMeeting
+    ? documentOf('leader_note', meetingLeaderNoteSchema)
+    : undefined
+  // A section written only at some steps (spec 0021, AC-4): sent as a form at its step, read only
+  // once it is done and was saved, and never before its step.
+  function stepDocumentOf<T>(
+    key: string,
+    schema: z.ZodType<T>,
+  ): DocumentData<T> | undefined {
+    const phase = sectionPhase(def, key, current.step)
+    if (phase === 'later') return undefined
+    const doc = documentOf(key, schema)
+    if (!doc || (phase === 'done' && doc.version === undefined)) {
+      return undefined
+    }
+    return doc
+  }
+  const isTea = current.type === 'tea_deviation'
+  const teaReport = isTea
+    ? stepDocumentOf('report', teaReportStoredSchema)
+    : undefined
+  const teaTriage = isTea
+    ? stepDocumentOf('triage', teaTriageSchema)
+    : undefined
+  const teaInvestigation = isTea
+    ? stepDocumentOf('investigation', teaInvestigationSchema)
+    : undefined
+  const teaCorrection = isTea
+    ? stepDocumentOf('correction', teaCorrectionStoredSchema)
+    : undefined
+  const teaNotification = isTea
+    ? stepDocumentOf('notification', teaNotificationSchema)
+    : undefined
+  const teaVerification = isTea
+    ? stepDocumentOf('verification', teaVerificationSchema)
+    : undefined
+  const teaTeacherId = teaReport?.content?.teacherMemberId
+  // The facts a meeting's `stepCheck` reads, for the moves' `blocked` and the decisions (AC-8,
+  // AC-10). The entries go only to core; the page gets ids and states.
+  // A TEA deviation's moves also read its trail (spec 0021, AC-7), which the full state carries.
+  const fullState =
+    def.stepCheck || def.sectionRequiredSinceEntry
+      ? await loadCase(tx, { caseId })
       : undefined
+  const facts =
+    fullState?.ok === true
+      ? await loadStepFacts(tx, fullState.value)
+      : undefined
+  const now = new Date()
+  const check =
+    fullState?.ok === true && facts
+      ? (to: string) => def.stepCheck?.(fullState.value, to, { ...facts, now })
+      : undefined
+  const needsOf =
+    fullState?.ok === true && def.sectionRequiredSinceEntry
+      ? (to: string) => stepMoveNeeds(def, fullState.value, to)
+      : undefined
+  const decisions =
+    isMeeting && facts && view.readsSections.includes('decisions')
+      ? decisionsOf(decisionStates(facts.entries, facts.links), links)
+      : undefined
+  // The receipts (AC-11), for the people the viewer may see: everyone on a meeting, since its
+  // `peopleReaders` is everyone; anyone else would see only their own place.
+  const receipts = minutes
+    ? receiptsOf({
+        minutesVersion: minutes.version,
+        people: view.people,
+        receipts: (await loadSectionEntries(tx, caseId, minutesSection)).filter(
+          (e) => e.kind === 'minutes_read',
+        ),
+        confirms: offered.case.includes('confirmMinutes'),
+        memberId: actor.memberId,
+      })
+    : undefined
+  // Plus whoever the saved agenda already names, who stays allowed after leaving the meeting
+  // (`agendaOwnersOnMeeting`), so the form shows the saved choice instead of a blank one.
+  const agendaOwnerIds = [
+    ...new Set([
+      current.ownerMemberId,
+      ...view.people.map((p) => p.memberId),
+      ...(agenda?.content?.items ?? []).flatMap((item) =>
+        item.ownerMemberId ? [item.ownerMemberId] : [],
+      ),
+    ]),
+  ]
   const partyIds = partyMemberIds(parties?.content)
 
   // The suggested member's status is read only for a viewer who may add them (AC-5, AC-15).
@@ -520,6 +808,10 @@ export async function caseByReferenceAction({
     ...(suggestionId ? [suggestionId] : []),
     ...view.people.map((p) => p.memberId),
     ...partyIds,
+    ...(teaTeacherId ? [teaTeacherId] : []),
+    ...(agenda?.content?.items ?? []).flatMap((item) =>
+      item.ownerMemberId ? [item.ownerMemberId] : [],
+    ),
     ...entrySections.flatMap((s) =>
       s.entries.flatMap((e) =>
         e.actor.kind === 'member' ? [e.actor.memberId] : [],
@@ -538,9 +830,15 @@ export async function caseByReferenceAction({
     ? members?.filter((option) => option.id !== current.ownerMemberId)
     : undefined
   const teacherOptions =
-    editsDescription || addsPeople ? await activeTeachingMembers(tx) : undefined
+    editsDescription || addsPeople || teaReport?.canSave
+      ? await activeTeachingMembers(tx)
+      : undefined
   const memberOptions = parties?.canSave ? await activeMembers(tx) : undefined
-  const now = new Date()
+  const agendaOwnerOptions = agenda?.canSave
+    ? agendaOwnerIds.flatMap((id) =>
+        names[id] ? [{ id, name: names[id] }] : [],
+      )
+    : undefined
   const classLabel = current.classCode
     ? (await licenceClasses(tx)).find((c) => c.code === current.classCode)
         ?.label
@@ -566,6 +864,26 @@ export async function caseByReferenceAction({
     followUpDescription,
     subtasks,
     meetingPlan,
+    agenda,
+    minutes,
+    leaderNote,
+    teaReport,
+    teaTriage,
+    teaInvestigation,
+    teaCorrection,
+    teaNotification,
+    teaVerification,
+    teaBackfill: teaReport
+      ? teaReport.content?.registrationType === 'backfill'
+      : undefined,
+    agendaOwnerOptions,
+    decisions,
+    receipts,
+    // The same check `moveMeeting` runs: the plan's writers, on a meeting not closed or cancelled.
+    canMoveMeeting:
+      isMeeting && meetingPlan !== undefined
+        ? offers('plan', 'saveSection') && offered.case.includes('changeDue')
+        : undefined,
     people: view.people,
     suggestedAffected,
     memberOptions,
@@ -576,7 +894,9 @@ export async function caseByReferenceAction({
     created: created ? { at: created.at, actor: created.actor } : undefined,
     offered: {
       case: offered.case,
-      moves: offered.steps.map((to) => movesOf(def, current.step, to, view)),
+      moves: offered.steps.map((to) =>
+        movesOf(def, current.step, to, view, check, needsOf),
+      ),
       description: editsDescription,
       sendToControl: sendsToControl,
     },
@@ -585,6 +905,7 @@ export async function caseByReferenceAction({
     teacherOptions,
     links,
     canSpawn: canSpawn(actor, view.target, 'follow_up').ok,
+    canEscalate: canSpawn(actor, view.target, 'meeting').ok,
     today: osloDay(now),
     names,
     viewerIsReporter: view.people.some(
@@ -698,7 +1019,9 @@ export async function moveCaseAction({
     replay: note ? { id: note.id, kind: 'note_added' } : undefined,
     action:
       target.kind === 'step' ? { key: 'changeStep' } : { key: target.kind },
-    act: (state) =>
+    // A type with a `stepCheck` (a meeting, spec 0020 AC-10) has its facts loaded here, under
+    // the row lock `updateCase` took and after `can` passed.
+    act: async (state) =>
       moveWithNote(
         state,
         {
@@ -706,6 +1029,8 @@ export async function moveCaseAction({
           expectedVersion: data.expectedVersion,
           reason: data.reason,
           note,
+          facts:
+            target.kind === 'step' ? await loadStepFacts(tx, state) : undefined,
         },
         ctx,
       ),
@@ -766,24 +1091,41 @@ export async function updateCaseFieldsAction({
     actor,
     action: { key: 'changeFields', fields: keys },
     // The owner's status is read only once `can` passed, so it tells nobody else whether a
-    // member id exists.
-    act: async (state) =>
-      changeFields(
+    // member id exists. A category or owner change on a type that limits its creators'
+    // categories also reads the role of the owner the case will have (spec 0020, AC-2).
+    act: async (state) => {
+      // A meeting's date moves only with "Flytt møtet" (spec 0020, AC-7).
+      if (state.case.type === 'meeting' && fields.dueOn !== undefined) {
+        return err('field_not_allowed')
+      }
+      const owner =
+        ownerMemberId !== undefined
+          ? await memberStatus(tx, { memberId: ownerMemberId })
+          : undefined
+      const limits =
+        (fields.category !== undefined || ownerMemberId !== undefined) &&
+        caseTypeOf(state.case.type).creatorCategories !== undefined
+      const ownerRole = limits
+        ? ownerMemberId !== undefined
+          ? owner?.role
+          : (await memberStatus(tx, { memberId: state.case.ownerMemberId }))
+              ?.role
+        : undefined
+      return changeFields(
         state,
         {
           expectedVersion: data.expectedVersion,
           severity: fields.severity,
           category: fields.category,
           ownerMemberId,
-          owner:
-            ownerMemberId !== undefined
-              ? await memberStatus(tx, { memberId: ownerMemberId })
-              : undefined,
+          owner,
+          ownerRole,
           dueOn: fields.dueOn,
           reason: fields.reason,
         },
         ctx,
-      ),
+      )
+    },
   })
   if (!result.ok) {
     return typeof result.error === 'string'
@@ -808,7 +1150,9 @@ export type SectionData = {
 // today in Europe/Oslo, a newly suggested teacher). The suggested member is read only after
 // `can` passed. A follow up's "Beskrivelse" and "Deloppgaver" save here too (spec 0019, AC-3,
 // AC-4), through `saveFollowUpDocument`: a tick's `doneOn` is today by this server's clock, and a
-// repeated tick writes nothing.
+// repeated tick writes nothing. A meeting's "Dagsorden", "Referat" and "Leders notat" save here
+// too (spec 0020, AC-4, AC-5), through `saveMeetingDocument`. Any save whose content equals the
+// saved version writes nothing.
 export async function saveDeviationSectionAction({
   tx,
   actor,
@@ -829,6 +1173,35 @@ export async function saveDeviationSectionAction({
             key: data.key,
             content: data.content,
             expectedVersion: data.expectedSectionVersion,
+          },
+          ctx,
+        )
+      }
+      if (state.case.type === 'meeting') {
+        return saveMeetingDocument(
+          state,
+          {
+            key: data.key,
+            content: data.content,
+            expectedVersion: data.expectedSectionVersion,
+          },
+          ctx,
+        )
+      }
+      // A TEA deviation's sections (spec 0021, AC-4), "Meldingen" with the status of the teacher
+      // it names, read only after `can` passed.
+      if (state.case.type === 'tea_deviation') {
+        const teacher = uuid.safeParse(data.content.teacherMemberId)
+        return saveTeaDocument(
+          state,
+          {
+            key: data.key,
+            content: data.content,
+            expectedVersion: data.expectedSectionVersion,
+            teacher:
+              data.key === 'report' && teacher.success
+                ? await memberStatus(tx, { memberId: teacher.data })
+                : undefined,
           },
           ctx,
         )
@@ -864,8 +1237,173 @@ export async function saveDeviationSectionAction({
   }
   return {
     ok: true as const,
-    value: { sectionVersion: result.value.section?.version },
+    // None for a save that changed nothing (spec 0020, AC-4): no new version was written.
+    value: { sectionVersion: result.value.sections?.[0]?.version },
   }
+}
+
+export type MoveMeetingData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  readonly expectedVersion: number
+  // The `plan` version the dialog loaded; none when no plan was saved.
+  readonly expectedPlanVersion?: number
+  readonly dueOn: string
+  readonly plan: {
+    readonly startsAt: string
+    readonly durationMinutes: number
+    readonly place?: string
+    readonly purpose?: string
+  }
+  readonly reason?: string
+}
+
+// "Flytt møtet" (spec 0020, AC-7): core's `meetingMove`, one change with the due change and the
+// `plan` save, through `updateCase`. `can` checks the plan's writers, and `canChange` the date
+// change (`changeDue`, a leader or the owner) it carries.
+export async function moveMeetingAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<MoveMeetingData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    action: { key: 'saveSection', section: 'plan' },
+    act: (state) =>
+      meetingMove(
+        state,
+        {
+          expectedVersion: data.expectedVersion,
+          expectedPlanVersion: data.expectedPlanVersion,
+          dueOn: data.dueOn,
+          plan: data.plan,
+          reason: data.reason,
+        },
+        ctx,
+      ),
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { version: result.value.case.version } }
+}
+
+export type SaveMinutesData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  readonly expectedVersion: number
+  // The minutes version the form loaded; none for a first save.
+  readonly expectedSectionVersion?: number
+  readonly content: Record<string, unknown>
+  readonly close: boolean
+}
+
+// "Lagre referat og lukk" (spec 0020, AC-10): core's `meetingSaveMinutes` with the decisions and
+// their links loaded under the row lock, through `updateCase`. When nothing blocks it saves and
+// closes in one change; with decisions still open it saves alone and answers how many are open,
+// which the page shows. `can` checks the minutes' writers, and `canChange` the close it carries.
+export async function saveMinutesAndCloseAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<SaveMinutesData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  let open = 0
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    action: { key: 'saveSection', section: 'minutes' },
+    act: async (state) => {
+      if (state.case.type !== 'meeting') return err('unknown_section')
+      const facts: StepFacts = (await loadStepFacts(tx, state)) ?? {
+        entries: [],
+        links: [],
+      }
+      const saved = meetingSaveMinutes(
+        state,
+        {
+          content: data.content,
+          expectedSectionVersion: data.expectedSectionVersion,
+          expectedVersion: data.expectedVersion,
+          close: data.close,
+        },
+        facts,
+        ctx,
+      )
+      if (!saved.ok) return saved
+      open = saved.value.openDecisions.length
+      return { ok: true as const, value: saved.value.change }
+    },
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return {
+    ok: true as const,
+    value: {
+      sectionVersion: result.value.sections?.[0]?.version,
+      closed: result.value.case.stage === 'closed',
+      openDecisions: open,
+    },
+  }
+}
+
+export type ConfirmMinutesData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  // Made by the page, so a repeated click finds the first receipt.
+  readonly receiptId: string
+  // The minutes version the page showed.
+  readonly sectionVersion: number
+}
+
+// "Jeg har lest referatet" (spec 0020, AC-11): core's `confirmMinutesRead` with the receipts
+// loaded under the row lock `updateCase` took, after `can` passed `confirmMinutes` (a current
+// participant, also on a closed meeting). A repeat of the same click answers the first receipt
+// (`replay` on its id); a second confirm of the same version writes nothing; a changed version is
+// `stale`, and the page reloads to show the new minutes.
+export async function confirmMinutesAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<ConfirmMinutesData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    replay: { id: data.receiptId, kind: 'minutes_read' },
+    action: { key: 'confirmMinutes' },
+    act: async (state) =>
+      confirmMinutesRead(
+        state,
+        {
+          id: data.receiptId,
+          sectionVersion: data.sectionVersion,
+          receipts: (
+            await loadSectionEntries(tx, state.case.id, minutesSection)
+          ).filter((e) => e.kind === 'minutes_read'),
+        },
+        ctx,
+      ),
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { replayed: result.value.replayed } }
 }
 
 // The choices on Meld avvik (spec 0007, AC-1; spec 0018, AC-3, AC-6): the licence classes in

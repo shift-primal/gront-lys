@@ -81,6 +81,18 @@ export function InboxPage({
                 {m.follow_up_new()}
               </Link>
             ) : null}
+            {/* Every role reports a TEA deviation (spec 0021, AC-2). */}
+            <Link
+              to="/s/$schoolSlug/tea-avvik/ny"
+              params={{ schoolSlug }}
+              className={cn(
+                buttonStyles({ variant: 'secondary' }),
+                'no-underline',
+              )}
+            >
+              <Icon icon={Plus} />
+              {m.tea_report_new()}
+            </Link>
             {createsMeetings ? (
               <Link
                 to="/s/$schoolSlug/moter/ny"

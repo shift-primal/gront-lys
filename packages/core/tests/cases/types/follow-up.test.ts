@@ -98,6 +98,7 @@ describe('the follow up type (spec 0019, AC-1)', () => {
       'cancelled',
     ])
     expect(followUp.fields).toEqual({
+      title: 'required',
       severity: 'optional',
       class: 'optional',
       due: 'required',
@@ -328,7 +329,7 @@ describe('"Flere detaljer" on a new follow up (AC-2)', () => {
       { memberId: affectedId, role: 'affected' },
       { memberId: controllerId, role: 'affected' },
     ])
-    expect(created.value.section).toEqual({
+    expect(created.value.sections?.[0]).toEqual({
       key: 'description',
       content: { text: 'Tre økter med speil.', foundOn: '2026-10-03' },
       expectedVersion: undefined,
@@ -343,7 +344,7 @@ describe('"Flere detaljer" on a new follow up (AC-2)', () => {
 
   it('writes no description and nobody affected when the details are left out', () => {
     const created = followUpCreate(base, ctx)
-    expect(created.ok && created.value.section).toBeUndefined()
+    expect(created.ok && created.value.sections?.[0]).toBeUndefined()
     expect(created.ok && created.value.addPeople).toHaveLength(1)
   })
 
@@ -523,20 +524,29 @@ describe('the inbox (AC-8, `inboxLeadersSeeNew`)', () => {
       viewerRoles: [],
     }
     expect(
-      picksCase(row, {
-        memberId: leaderId,
-        role: 'faglig_leder',
-        deputyAreas: [],
-      }),
+      picksCase(
+        row,
+        {
+          memberId: leaderId,
+          role: 'faglig_leder',
+          deputyAreas: [],
+        },
+        now,
+      ),
     ).toBe(false)
     expect(
-      picksCase(row, { memberId: ownerId, role: 'teacher', deputyAreas: [] }),
+      picksCase(
+        row,
+        { memberId: ownerId, role: 'teacher', deputyAreas: [] },
+        now,
+      ),
     ).toBe(true)
     // A deviation still waits for the leader.
     expect(
       picksCase(
         { ...row, type: 'deviation', step: 'reported' },
         { memberId: leaderId, role: 'faglig_leder', deputyAreas: [] },
+        now,
       ),
     ).toBe(true)
   })
