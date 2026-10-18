@@ -29,6 +29,10 @@ playwright-report
 # Dev and test email (spec 0006, AC-15)
 .outbox
 
+# /check review and verify reports stay on the machine that made them; what stays owed goes into
+# the scope's Known limits or the spec's Open list
+docs/reviews
+
 # Scratch research from /architect runs (what matters lands in each spec's rationale.md)
 docs/.agent-cache
 

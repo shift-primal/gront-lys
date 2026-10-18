@@ -46,6 +46,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Doc links to missing files fail even a docs only change; the script needs no install.
+      - run: node scripts/check-doc-links.mjs
       - id: diff
         env:
           GH_TOKEN: ${{ github.token }}

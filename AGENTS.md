@@ -25,7 +25,7 @@ pnpm dev                         # web on :3000 plus the worker (compiles i18n f
 pnpm build                       # production build of web and worker
 pnpm typecheck                   # strict typecheck of every package
 pnpm db:generate && pnpm db:setup     # new migration from the Drizzle schema, then apply it and set role passwords
-pnpm lint                        # Biome check, then Oxlint for @shadcn/lint (lint:fix and format write Biome fixes)
+pnpm lint                        # Biome check, Oxlint for @shadcn/lint, then the doc link check (lint:fix and format write Biome fixes)
 pnpm test                        # Vitest once (test:watch to keep it running)
 pnpm e2e                         # Playwright and axe against the dev server (Chromium)
 pnpm legal:refresh               # rebuild the Lovdata law text in docs/legal/
@@ -37,6 +37,12 @@ pnpm admin:create <email>        # make a system admin locally, creating the acc
 ## Specs
 
 Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`. Ops runbooks (bootstrapping a Railway environment, secrets, database roles, the first admin, Mailjet, backups and the restore drill) live in `docs/runbooks/`.
+
+Doc conventions, so the docs stay small enough to read:
+- A finished spec is condensed to one `index.md` with Summary, Decision, Rejected options, Acceptance criteria, Key invariants, Gotchas, Where it lives and Open; every AC id the code cites keeps its line, and the full original (build plan, rationale, verify plan) stays a git permalink at its top. A spec still being built keeps the `/architect` shape (`index.md`, `rationale.md`, `verify.md`).
+- In the scope, a finished feature is one line with its spec link; only open features keep their checklists.
+- `/check` reports in `docs/reviews/` are not committed (`.gitignore`); a finding left open goes into the scope's Known limits or the spec's Open list.
+- `pnpm docs:links` (part of `pnpm lint`, and the first step of CI) fails on a link to a missing file.
 
 ## Rules
 

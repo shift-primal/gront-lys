@@ -22,7 +22,7 @@ varlock run -- node bin/admin-create.mjs you@example.no
 
 It asks for your name (only when the account is new), then a password without echo.
 
-1. **First run, the owed breach check** (spec 0006, AC-8): type `password1234` as the password. Expect `That password is in the Have I Been Pwned breach list. Nothing changed.` This calls the same `checkBreached` as the server, against the live Pwned Passwords API, from inside the container, so it also shows the server reaches the API. Tick the breach part of the reset step in [spec 0006's verify.md](../specs/0006-sign-in-sessions/verify.md).
+1. **First run, the owed breach check** (spec 0006, AC-8): type `password1234` as the password. Expect `That password is in the Have I Been Pwned breach list. Nothing changed.` This calls the same `checkBreached` as the server, against the live Pwned Passwords API, from inside the container, so it also shows the server reaches the API.
 2. **Second run, for real:** a long, unique password (12 to 128 characters) you keep in your password manager. Until two factor ships (#12), this password alone guards the admin area. Expect `Account created and made a system admin.` For an account that already exists, it first says `Passordet til denne kontoen blir erstattet` and asks for `y`.
 3. Running it a third time answers `That account is already a system admin. Nothing changed.`
 
@@ -35,7 +35,7 @@ It asks for your name (only when the account is new), then a password without ec
    select ip_address from session order by created_at desc limit 1;
    ```
 
-   Expect your own public address, never `203.0.113.77` and never empty. Tick that step in [spec 0006's verify.md](../specs/0006-sign-in-sessions/verify.md).
+   Expect your own public address, never `203.0.113.77` and never empty.
 
 ## 4. The first school
 
