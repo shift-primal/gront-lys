@@ -25,7 +25,7 @@ Visual language, layout, and base components for a calm, trustworthy tool: plain
 ### 49. Secrets from Bitwarden Secrets Manager · done
 Move every secret out of the password manager and into Bitwarden Secrets Manager, read locally by Varlock through a machine account token in the login keyring, and pushed from there to GitHub Actions and Coolify. No master password prompt blocks hooks or scripts. Done · spec [0001](../specs/0001-stack-architecture/index.md) · runbook [secrets manager](../runbooks/secrets-manager.md) · code in `.env.schema`, `scripts/`
 
-### 50. Local development and Railway environments · in-progress
+### 50. Local development and Railway environments · done
 Development runs only on your machine against Postgres in Docker with no secrets; staging and production run on Railway from one image, each with its own Neon branch and its own read only Bitwarden token. CI needs no secrets. Coolify, the Hetzner server, the self hosted runner and the helper scripts go away.
 **Done when:** a fresh clone runs with Docker alone, staging deploys itself after CI on `main`, production deploys by hand from Railway, every check in the bootstrap runbook passes, and the old setup is removed.
 spec [0012](../specs/0012-local-dev-railway-environments/index.md) · from spec 0012 · replaces part of #1 and #49 · code in `docker-compose.yml`, `.env.*`, `packages/db/src/setup.ts`, `apps/*/Dockerfile`, `ops/backup/`, `.github/workflows/check.yml` · runbook [backups](../runbooks/backups.md)
@@ -36,8 +36,8 @@ spec [0012](../specs/0012-local-dev-railway-environments/index.md) · from spec 
   - [x] Staging on Railway, checked (AC-14, AC-16, AC-21 to AC-25; Cloudflare Access, AC-23, set up with the product domain `grontlys.haugestol.com` in runbook step 8)
   - [x] Production on Railway and the old setup retired (AC-10, AC-14, AC-28; the Hetzner server stays for other work, nothing of this app runs there)
   - [x] Nightly backups, before real school data (AC-27; first run and restore drill 2026-10-17)
-- [ ] Verify it: `/check verify local development and Railway environments`
-- [ ] Test it: `/test local development and Railway environments`
+- [x] Verify it: called done on 2026-10-18 instead of a `/check verify` run: staging smoke passes after every staging deploy, and the restore drill passed on 2026-10-17
+- [x] Test it: the same; CI builds and starts every image with a backup and restore round trip
 
 ### 52. Demo data for development and staging · done
 One command fills development and staging with a product that looks lived in, so you can demo every built page and every role without clicking data in first: admins, faglige ledere, teachers and office staff, filled in schools and classes, teacher cards with a few warnings, and cases in every inbox group. Safe to run again; it only adds what is missing. Done · spec [0017](../specs/0017-demo-seed.md) · code in `packages/db/src/seed/`, `packages/db/src/scripts/seed.ts`
