@@ -19,6 +19,8 @@ export const purgeOrder = [
   'class_authorisation_check',
   'member_event',
   'school_event',
+  // The school log's reads (spec 0016).
+  'audit_event',
   'case_link',
   'case_person',
   'case_section',
