@@ -1,4 +1,8 @@
-import type { AuditEventKind, AuditSource } from '@gront-lys/core/audit'
+import type {
+  AuditArea,
+  AuditEventKind,
+  AuditSource,
+} from '@gront-lys/core/audit'
 import type { CaseEventKind } from '@gront-lys/core/cases'
 import type { PlatformEventKind } from '@gront-lys/core/platform'
 import type {
@@ -149,6 +153,15 @@ const wordsBySource: Readonly<
   c: caseEventWords,
   p: platformEventWords,
   a: auditEventWords,
+}
+
+// The "Område" filter's words (AC-4).
+export const areaWords: Readonly<Record<AuditArea, () => string>> = {
+  people: m.audit_area_people,
+  school: m.audit_area_school,
+  cases: m.audit_area_cases,
+  support: m.audit_area_support,
+  access: m.audit_area_access,
 }
 
 // What was done (AC-1). A kind with no words yet (a newer row read by an older build) reads as its

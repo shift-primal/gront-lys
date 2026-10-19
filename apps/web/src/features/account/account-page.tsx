@@ -17,6 +17,8 @@ import {
 import { Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { EmailSection, type EmailState } from './email-section'
+import type { AccountEventPage } from './events'
+import { EventsSection } from './events-section'
 import { browserName, osName } from './labels'
 import { PasswordSection } from './password-section'
 import { endOtherSessions, endSession } from './sessions'
@@ -50,15 +52,20 @@ type Outcome = { readonly tone: StatusTone; readonly text: string }
 // /konto: "Passord" and "E-post" (spec 0014, AC-9, AC-10), two factor's state with the way to
 // its page (AC-5), and "Aktive økter": where the account is signed in, with a way to end any
 // other session at once (spec 0006, AC-10). The current one ends through "Logg ut" in the
-// account menu.
+// account menu. Below it, "Hendelser på kontoen": the account's own sign ins and security changes
+// (spec 0016, AC-11).
 export function AccountPage({
   sessions,
   twoFactorOn,
   email,
+  events,
+  eventsPaged,
 }: {
   readonly sessions: readonly SessionRow[]
   readonly twoFactorOn: boolean
   readonly email: EmailState
+  readonly events: AccountEventPage
+  readonly eventsPaged: boolean
 }) {
   const router = useRouter()
   const [outcome, setOutcome] = useState<Outcome | undefined>()
@@ -201,6 +208,7 @@ export function AccountPage({
           <p className="text-text-muted">{m.sessions_only_this()}</p>
         )}
       </Card>
+      <EventsSection page={events} paged={eventsPaged} />
       <Dialog
         open={confirming}
         onOpenChange={setConfirming}

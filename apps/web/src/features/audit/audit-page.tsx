@@ -1,6 +1,17 @@
+import {
+  type AuditArea,
+  type AuditFilter,
+  auditAreas,
+  isFiltered,
+} from '@gront-lys/core/audit'
 import { m } from '@gront-lys/i18n/messages'
 import { buttonStyles } from '@gront-lys/ui/button'
+import { cn } from '@gront-lys/ui/cn'
+import { EmptyState } from '@gront-lys/ui/empty-state'
+import { Field } from '@gront-lys/ui/field'
+import { Input } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { Select } from '@gront-lys/ui/select'
 import {
   Table,
   TableBody,
@@ -9,16 +20,23 @@ import {
   TableHeaderCell,
   TableRow,
 } from '@gront-lys/ui/table'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { typeLabel } from '#/features/cases/labels'
 import type { AuditLine, AuditLogPage, AuditObject } from './actions'
-import { actionText, actorText, auditTime, retentionText } from './words'
+import { auditFilterOf, auditSearchOf } from './search'
+import {
+  actionText,
+  actorText,
+  areaWords,
+  auditTime,
+  retentionText,
+} from './words'
 
 const linkStyle =
   'text-text underline underline-offset-2 visited:text-text break-words'
 
-// /s/<slug>/logg (spec 0016, AC-1): the school log, newest first, 50 a page with "Nyere" and
-// "Eldre". For the active faglig leder only.
+// /s/<slug>/logg (spec 0016, AC-1, AC-4): the school log, newest first, 50 a page with "Nyere" and
+// "Eldre", filtered by person, area and dates. For the active faglig leder only.
 export function AuditLogView({
   schoolSlug,
   page,
@@ -26,14 +44,13 @@ export function AuditLogView({
   readonly schoolSlug: string
   readonly page: AuditLogPage
 }) {
+  const filtered = isFiltered(page.filter)
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={m.audit_title()} lead={m.audit_lead()} />
       <p>{retentionText(page.retention)}</p>
-      {page.entries.length === 0 ? (
-        // Rare: opening the school records an entry before this page loads.
-        <p>{m.audit_empty()}</p>
-      ) : (
+      <Filters schoolSlug={schoolSlug} page={page} />
+      {page.rangeReversed ? null : page.entries.length > 0 ? (
         <Table caption={m.audit_caption()}>
           <TableHead>
             <tr>
@@ -49,6 +66,27 @@ export function AuditLogView({
             ))}
           </TableBody>
         </Table>
+      ) : filtered ? (
+        <EmptyState
+          heading={m.deviations_filter_empty_heading()}
+          text={m.audit_filter_empty()}
+          action={
+            <Link
+              to="/s/$schoolSlug/logg"
+              params={{ schoolSlug }}
+              search={{}}
+              className={cn(
+                buttonStyles({ variant: 'secondary' }),
+                'no-underline',
+              )}
+            >
+              {m.deviations_filter_reset()}
+            </Link>
+          }
+        />
+      ) : (
+        // Rare: opening the school records an entry before this page loads.
+        <p>{m.audit_empty()}</p>
       )}
       {page.newerCursor || page.olderCursor ? (
         <nav
@@ -56,28 +94,130 @@ export function AuditLogView({
           className="flex flex-wrap items-center gap-3"
         >
           {page.newerCursor ? (
-            <Link
-              to="/s/$schoolSlug/logg"
-              params={{ schoolSlug }}
-              search={{ side: page.newerCursor }}
-              className={buttonStyles({ variant: 'secondary' })}
+            <PageLink
+              schoolSlug={schoolSlug}
+              filter={page.filter}
+              cursor={page.newerCursor}
             >
               {m.audit_newer()}
-            </Link>
+            </PageLink>
           ) : null}
           {page.olderCursor ? (
-            <Link
-              to="/s/$schoolSlug/logg"
-              params={{ schoolSlug }}
-              search={{ side: page.olderCursor }}
-              className={buttonStyles({ variant: 'secondary' })}
+            <PageLink
+              schoolSlug={schoolSlug}
+              filter={page.filter}
+              cursor={page.olderCursor}
             >
               {m.audit_older()}
-            </Link>
+            </PageLink>
           ) : null}
         </nav>
       ) : null}
     </div>
+  )
+}
+
+// "Nyere" and "Eldre" keep the filters and move the page.
+function PageLink({
+  schoolSlug,
+  filter,
+  cursor,
+  children,
+}: {
+  readonly schoolSlug: string
+  readonly filter: Omit<AuditFilter, 'cursor'>
+  readonly cursor: string
+  readonly children: string
+}) {
+  return (
+    <Link
+      to="/s/$schoolSlug/logg"
+      params={{ schoolSlug }}
+      search={auditSearchOf({ ...filter, cursor })}
+      className={buttonStyles({ variant: 'secondary' })}
+    >
+      {children}
+    </Link>
+  )
+}
+
+// "Person", "Område", "Fra" and "Til" (AC-4). Each change is a new URL built on the URL as it is
+// now, not on the page last loaded, so two quick changes in a row both hold; a change starts over
+// on the first page. "Til" before "Fra" says so under "Til" and lists nothing.
+function Filters({
+  schoolSlug,
+  page,
+}: {
+  readonly schoolSlug: string
+  readonly page: AuditLogPage
+}) {
+  const navigate = useNavigate()
+  const { filter } = page
+  const go = (change: Partial<AuditFilter>) =>
+    void navigate({
+      to: '/s/$schoolSlug/logg',
+      params: { schoolSlug },
+      search: (current) =>
+        auditSearchOf({
+          ...auditFilterOf(current),
+          ...change,
+          cursor: undefined,
+        }),
+    })
+  return (
+    <search aria-label={m.audit_filters_label()}>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label={m.audit_filter_person()}>
+          <Select
+            name="person"
+            value={filter.person ?? ''}
+            onChange={(e) => go({ person: e.target.value || undefined })}
+          >
+            <option value="">{m.audit_filter_person_all()}</option>
+            {page.people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={m.audit_filter_area()}>
+          <Select
+            name="omrade"
+            value={filter.area ?? ''}
+            onChange={(e) =>
+              go({ area: (e.target.value || undefined) as AuditArea })
+            }
+          >
+            <option value="">{m.audit_area_all()}</option>
+            {auditAreas.map((a) => (
+              <option key={a} value={a}>
+                {areaWords[a]()}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={m.audit_filter_from()}>
+          <Input
+            type="date"
+            name="fra"
+            value={filter.from ?? ''}
+            onChange={(e) => go({ from: e.target.value || undefined })}
+          />
+        </Field>
+        <Field
+          label={m.audit_filter_to()}
+          error={page.rangeReversed ? m.audit_range_reversed() : undefined}
+        >
+          <Input
+            type="date"
+            name="til"
+            value={filter.to ?? ''}
+            onChange={(e) => go({ to: e.target.value || undefined })}
+          />
+        </Field>
+      </div>
+    </search>
   )
 }
 

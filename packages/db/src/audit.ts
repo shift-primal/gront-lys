@@ -6,7 +6,7 @@ import type {
 } from '@gront-lys/core/audit'
 import type { CaseTypeKey } from '@gront-lys/core/cases'
 import type { MemberRole } from '@gront-lys/core/tenancy'
-import { and, eq, gt, inArray, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './client.ts'
 import { auditEvent, caseFile, member, memberEvent } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
@@ -321,6 +321,30 @@ export async function auditPageFacts(
     cases: new Map(cases.map((c) => [c.id, c])),
     roleChanges,
   }
+}
+
+// The "Person" filter's choices (spec 0016, AC-4): the school's members with a name, anonymised
+// members left out, in the people page's order (family name, then given name, bokmål collation).
+export async function auditPeople(
+  tx: Tx,
+): Promise<{ readonly id: string; readonly name: string }[]> {
+  const rows = await tx
+    .select({
+      id: member.id,
+      givenName: member.givenName,
+      familyName: member.familyName,
+    })
+    .from(member)
+    .where(isNull(member.anonymisedAt))
+    .orderBy(
+      asc(sql`${member.familyName} collate "nb-NO-x-icu"`),
+      asc(sql`${member.givenName} collate "nb-NO-x-icu"`),
+      asc(member.id),
+    )
+  return rows.flatMap((r) => {
+    const name = [r.givenName, r.familyName].filter(Boolean).join(' ')
+    return name ? [{ id: r.id, name }] : []
+  })
 }
 
 // When the school's oldest entry in the four pruned logs was written (spec 0016, AC-10), filters
