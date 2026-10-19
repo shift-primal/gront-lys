@@ -418,10 +418,10 @@ describe('offeredActions (spec 0007, AC-14)', () => {
     ])
   })
 
-  it('offers only reopen on a closed or cancelled case', () => {
+  it('offers only reopen and redaction on a closed or cancelled case (spec 0024, AC-4)', () => {
     for (const s of [at('closed', 'closed'), at('cancelled', 'cancelled')]) {
       const o = offered(leader, s)
-      expect(o.case).toEqual(['reopen'])
+      expect(o.case).toEqual(['reopen', 'redact'])
       expect(o.steps).toEqual([])
       expect(Object.values(o.sections).flat()).toEqual([])
     }

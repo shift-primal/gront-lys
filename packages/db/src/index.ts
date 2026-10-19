@@ -210,6 +210,11 @@ export {
 } from './provisioning.ts'
 export { type ReadinessRead, readReadinessFacts } from './readiness.ts'
 export {
+  anonymiseLeavers,
+  purgeClosedSchools,
+  purgeOrder,
+} from './retention.ts'
+export {
   type AddOfferedClassError,
   addableClasses,
   addOfferedClass,

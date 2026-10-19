@@ -303,7 +303,7 @@ describe('confirmMinutes in can, eventActions and offeredActions (AC-11, AC-15)'
     })
   })
 
-  it('still offers the confirm on a closed meeting, beside reopen only', () => {
+  it('still offers the confirm on a closed meeting, beside reopen and redaction only', () => {
     const closed = meetingState({ stage: 'closed', minutesVersion: 1 })
     const offered = offeredActions({
       case: closed.case,
@@ -315,7 +315,7 @@ describe('confirmMinutes in can, eventActions and offeredActions (AC-11, AC-15)'
         case: closed.case,
         allowed: allowedActions(leader, closed),
       }).case,
-    ).toEqual(['reopen'])
+    ).toEqual(['reopen', 'redact'])
     const open = meetingState({ minutesVersion: 1 })
     expect(
       offeredActions({ case: open.case, allowed: allowedActions(anna, open) })

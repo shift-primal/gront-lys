@@ -7,6 +7,7 @@ import {
   meetingPlanSchema,
   moveCaseForm,
   newFollowUpForm,
+  reasonForm,
   reportDeviationForm,
 } from '@gront-lys/core/cases'
 import { createServerFn } from '@tanstack/react-start'
@@ -36,6 +37,7 @@ import {
   sendFollowUpToControlAction,
 } from './follow-up-actions'
 import { listDeviationsAction } from './list-actions'
+import { redactCaseEventAction } from './redact-action'
 
 // The case server functions of spec 0007. The bodies live in `actions.ts`.
 
@@ -289,3 +291,13 @@ export const sendFollowUpToControl = createServerFn({ method: 'POST' })
     ),
   )
   .handler(schoolHandler('case.update', sendFollowUpToControlAction))
+
+// "Fjern innhold" (spec 0024, AC-1): remove one timeline event's text, with a reason. It cannot
+// be undone, so a session not confirmed in the last 10 minutes steps up first (spec 0014, AC-8).
+export const redactCaseEvent = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(reasonForm.extend({ caseId: z.uuid(), eventId: z.uuid() })),
+  )
+  .handler(
+    schoolHandler('case.update', redactCaseEventAction, { stepUp: true }),
+  )

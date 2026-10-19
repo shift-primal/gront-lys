@@ -1,5 +1,5 @@
 // biome-ignore-all assist/source/organizeImports: instrument.ts must load first so Sentry sees startup errors.
-import { emailEnv, env } from './instrument.ts'
+import { emailEnv, env, retentionEnv } from './instrument.ts'
 import { randomUUID } from 'node:crypto'
 import * as Sentry from '@sentry/node'
 import { createLogger } from '@gront-lys/config/logger'
@@ -25,6 +25,11 @@ import {
   authCleanupTask,
   type CheckIn,
 } from './tasks/auth-cleanup.ts'
+import {
+  retentionMonitor,
+  retentionSchedule,
+  retentionTask,
+} from './tasks/retention.ts'
 import { sendEmailTask } from './tasks/send-email.ts'
 
 const log = createLogger({ service: 'worker', level: env.LOG_LEVEL })
@@ -75,19 +80,22 @@ function emailTransport(): EmailTransport {
 }
 const transport = emailTransport()
 
-let checkInId: string | undefined
-const checkIn: CheckIn = (status) => {
-  if (status === 'in_progress') {
-    checkInId = Sentry.captureCheckIn(
-      { monitorSlug: authCleanupMonitor, status },
-      {
-        schedule: { type: 'crontab', value: authCleanupSchedule },
-        timezone: 'Etc/UTC',
-      },
-    )
-    return
+// One Sentry Crons monitor per cron task, each remembering its own run's check in.
+function cronCheckIn(monitorSlug: string, schedule: string): CheckIn {
+  let checkInId: string | undefined
+  return (status) => {
+    if (status === 'in_progress') {
+      checkInId = Sentry.captureCheckIn(
+        { monitorSlug, status },
+        {
+          schedule: { type: 'crontab', value: schedule },
+          timezone: 'Etc/UTC',
+        },
+      )
+      return
+    }
+    Sentry.captureCheckIn({ checkInId, monitorSlug, status })
   }
-  Sentry.captureCheckIn({ checkInId, monitorSlug: authCleanupMonitor, status })
 }
 
 // Graphile's own words only: its metadata can carry a job's payload, which may hold an email.
@@ -116,12 +124,28 @@ const runner = await run({
       platform: platform.db,
       jobs: pool,
       log,
-      checkIn,
+      checkIn: cronCheckIn(authCleanupMonitor, authCleanupSchedule),
+    }),
+    retention: retentionTask({
+      owner: pool,
+      mode: retentionEnv.RETENTION_MODE,
+      log,
+      checkIn: cronCheckIn(retentionMonitor, retentionSchedule),
     }),
   },
-  crontab: `${authCleanupSchedule} auth_cleanup`,
+  crontab: [
+    `${authCleanupSchedule} auth_cleanup`,
+    `${retentionSchedule} retention`,
+  ].join('\n'),
 })
-log.info({ env: env.APP_ENV, email: emailEnv.EMAIL_TRANSPORT }, 'worker ready')
+log.info(
+  {
+    env: env.APP_ENV,
+    email: emailEnv.EMAIL_TRANSPORT,
+    retention: retentionEnv.RETENTION_MODE,
+  },
+  'worker ready',
+)
 
 let stopping = false
 // Never hangs: whatever stopping throws, the process exits within the limit.

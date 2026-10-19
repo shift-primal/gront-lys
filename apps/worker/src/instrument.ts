@@ -3,6 +3,7 @@
 import {
   emailEnvSchema,
   parseEnv,
+  retentionEnvSchema,
   serverEnvSchema,
 } from '@gront-lys/config/env'
 import { scrubSentry, sentryDataCollection } from '@gront-lys/config/sentry'
@@ -10,6 +11,7 @@ import * as Sentry from '@sentry/node'
 
 export const env = parseEnv(serverEnvSchema)
 export const emailEnv = parseEnv(emailEnvSchema)
+export const retentionEnv = parseEnv(retentionEnvSchema)
 
 if (env.SENTRY_DSN) {
   Sentry.init({

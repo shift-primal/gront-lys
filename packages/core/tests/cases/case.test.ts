@@ -14,6 +14,7 @@ import {
   isEmptyChange,
   moveNeeds,
   redact,
+  redactable,
   removePerson,
   reopen,
   saveSection,
@@ -894,6 +895,42 @@ describe('redact (AC-8)', () => {
       ok: false,
       error: 'reason_required',
     })
+  })
+})
+
+describe('redactable (spec 0024, AC-2)', () => {
+  const base = { reason: undefined, redaction: undefined } as const
+
+  it('holds for free text and for a reason, the same events redact accepts', () => {
+    expect(
+      redactable({ ...base, kind: 'note_added', body: { text: 'x' } }),
+    ).toBe(true)
+    expect(
+      redactable({
+        ...base,
+        kind: 'cancelled',
+        body: { from: 'reported', to: 'cancelled' },
+        reason: 'Eleven het Ola',
+      }),
+    ).toBe(true)
+  })
+
+  it('is false with nothing left to remove', () => {
+    expect(
+      redactable({
+        ...base,
+        kind: 'step_changed',
+        body: { from: 'reported', to: 'handling' },
+      }),
+    ).toBe(false)
+    expect(
+      redactable({
+        kind: 'note_added',
+        body: undefined,
+        reason: undefined,
+        redaction: { at: now, byMemberId: leader, reason: 'x' },
+      }),
+    ).toBe(false)
   })
 })
 

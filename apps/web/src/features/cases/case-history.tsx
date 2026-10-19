@@ -7,6 +7,7 @@ import { useState } from 'react'
 import type { CasePageData, TimelineLine } from './actions'
 import { actorName, eventWords } from './case-words'
 import { whenText } from './labels'
+import { RedactDialog, RedactedNote } from './redact-dialog'
 import { olderCaseLines } from './server'
 
 type Older = {
@@ -31,6 +32,8 @@ export function CaseHistory({
   })
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
+  // The line "Fjern innhold" was pressed on (spec 0024, AC-2).
+  const [redacting, setRedacting] = useState<string | undefined>()
   const names = { ...page.names, ...older.names }
 
   async function showOlder() {
@@ -72,9 +75,25 @@ export function CaseHistory({
             who: actorName(line.actor, names),
           }),
           text: (
-            <p className="whitespace-pre-wrap break-words">
-              {eventWords(line, page.type, names)}
-            </p>
+            <div className="flex flex-col gap-1">
+              <p className="whitespace-pre-wrap break-words">
+                {eventWords(line, page.type, names)}
+              </p>
+              {line.redaction ? (
+                <RedactedNote
+                  redaction={line.redaction}
+                  page={page}
+                  names={names}
+                />
+              ) : null}
+              {page.canRedact && line.redactable ? (
+                <div>
+                  <Button variant="ghost" onClick={() => setRedacting(line.id)}>
+                    {m.case_redact()}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           ),
         }))}
       />
@@ -90,6 +109,18 @@ export function CaseHistory({
         </div>
       ) : null}
       <InlineStatus tone="danger">{failure}</InlineStatus>
+      {page.canRedact ? (
+        <RedactDialog
+          eventId={redacting}
+          onClose={() => setRedacting(undefined)}
+          // "Vis eldre" lines are this card's own; load them again for the redacted one.
+          onRedacted={() =>
+            setOlder({ lines: [], names: {}, before: page.olderBeforeEventId })
+          }
+          page={page}
+          schoolSlug={schoolSlug}
+        />
+      ) : null}
     </Card>
   )
 }

@@ -1308,16 +1308,29 @@ export type RedactError =
   | 'not_redactable'
   | 'reason_required'
 
+type RedactTarget = Pick<CaseEvent, 'kind' | 'body' | 'reason' | 'redaction'>
+
+function clearsBodyOf(event: RedactTarget): boolean {
+  return (
+    (redactableKinds as readonly string[]).includes(event.kind) &&
+    event.body !== undefined
+  )
+}
+
+// Whether the event still holds text a redaction would remove: its free text body or its reason.
+// The page offers "Fjern innhold" on exactly these (spec 0024, AC-2).
+export function redactable(event: RedactTarget): boolean {
+  return !event.redaction && (clearsBodyOf(event) || event.reason !== undefined)
+}
+
 export function redact(
-  event: Pick<CaseEvent, 'kind' | 'body' | 'reason' | 'redaction'>,
+  event: RedactTarget,
   input: { readonly reason?: string },
   ctx: CaseContext,
 ): Result<Redaction, RedactError> {
   if (ctx.actor.kind !== 'member') return err('actor_required')
   if (event.redaction) return err('already_redacted')
-  const clearsBody =
-    (redactableKinds as readonly string[]).includes(event.kind) &&
-    event.body !== undefined
+  const clearsBody = clearsBodyOf(event)
   if (!clearsBody && event.reason === undefined) return err('not_redactable')
   const reason = reasonOf(input.reason)
   if (!reason) return err('reason_required')

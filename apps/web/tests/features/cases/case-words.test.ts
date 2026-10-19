@@ -58,6 +58,7 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     viewerIsReporter: false,
     links: [],
     canSpawn: false,
+    canRedact: false,
     canEscalate: false,
     today: '2026-10-03',
     now: new Date('2026-10-03T10:00:00Z'),

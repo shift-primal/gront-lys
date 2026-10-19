@@ -349,6 +349,10 @@ export function caseErrorText(error: string): string {
       return m.case_error_moved_on()
     case 'read_only':
       return m.case_error_read_only()
+    case 'already_redacted':
+      return m.case_error_already_redacted()
+    case 'not_redactable':
+      return m.case_error_not_redactable()
     case 'invalid_category':
       return m.case_error_invalid_category()
     case 'date_in_future':

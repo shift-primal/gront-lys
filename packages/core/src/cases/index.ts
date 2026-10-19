@@ -31,6 +31,7 @@ export {
   type Redaction,
   readsTrail,
   redact,
+  redactable,
   removePerson,
   reopen,
   reopenStepOf,
