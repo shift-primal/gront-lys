@@ -251,7 +251,7 @@ The project builds by Tracer Bullet. The thin thread here is "a commit goes from
 ## Follow-up
 
 - [ ] Kasper: create the Bitwarden projects, machine accounts and secrets (Milestones 3 and 4) and send back the uuids.
-- [ ] Kasper: repeat the client IP check (AC-25) on `grontlys.haugestol.com` and `staging-grontlys.haugestol.com`, as in the [bootstrap runbook](../../runbooks/bootstrap-environment.md#check-it-worked) (the domain, Cloudflare and Access are live since 2026-10-17; a cloud session cannot reach either name).
+- [x] Client IP check (AC-25) repeated on the product domain, 2026-10-19: on `grontlys.haugestol.com` and `staging-grontlys.haugestol.com` six wrong sign ins with a different `x-forwarded-for` and `x-real-ip` each gave five 401s and then 429. On staging, Cloudflare refuses a request carrying its own `cf-connecting-ip` with 403 before it reaches the app.
 - [ ] Update the privacy page and processing agreement vendor list: Railway in, Hetzner compute out.
 - [ ] Upload browser source maps to Sentry per release, so browser stack traces map back to the source.
 - [ ] Decide Umami's home when #36 comes up (it was planned on Coolify).
