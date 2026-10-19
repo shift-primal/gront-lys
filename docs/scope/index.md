@@ -44,9 +44,9 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 20 | [TEA deviations](quality.md) | Slice 4 | done |
 | 21 | [Follow ups](planning.md) | Slice 4 | done |
 | 22 | [Meetings](planning.md) | Slice 4 | done |
-| 23 | [Annual plan](planning.md) | Slice 5 | planned |
-| 24 | [Plan executions](planning.md) | Slice 5 | planned |
-| 25 | [Hospitering](planning.md) | Slice 5 | planned |
+| 23 | [Annual plan](planning.md) | Slice 5 | in-progress |
+| 24 | [Plan executions](planning.md) | Slice 5 | in-progress |
+| 25 | [Hospitering](planning.md) | Slice 5 | in-progress |
 | 26 | [Search and command palette](inbox.md) | Slice 6 | planned |
 | 27 | [Link related cases](inbox.md) | Slice 6 | planned |
 | 28 | [Scheduled checks](inbox.md) | Slice 7 | planned |
@@ -84,7 +84,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 6 done, 1 in progress, 1 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 5 done, 4 planned.
-- [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 2 done, 5 planned.
+- [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 2 done, 3 in progress, 2 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
 - [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem. 4 planned.
@@ -117,6 +117,7 @@ Kept so the plan stays honest. Enroll one with `/scope <feature>` when it is tim
 - **Billing and plans**: subscriptions once schools sign up on their own · needs a decision · GA
 - **Clean up withdrawn invites** (from spec 0008 and spec 0010): an owner job that deletes the unused account (no password, no other member) and the `no_login` leader row a withdrawn first invite leaves behind, after a grace period. The same goes for teacher and office invites that were withdrawn, expired or deactivated before anyone accepted: the account keeps a typed name and email of a person who never agreed to anything. Consider a cap on copied link invites per school then too ([the review](https://github.com/shift-primal/gront-lys-app/blob/58181ff1248b1e781a7cc3a03b034c7948a3bc8a/docs/reviews/2026-10-05-feat-member-running.md))
 - **Opening hours** (from spec 0011): a school must notify Statens vegvesen of its opening hours in writing (tof § 5-3 (3)); decide whether Grønt Lys tracks them
+- **Deviation from a hospitering** (from spec 0026): spawn a deviation from a hospitering with a link, once deviations can be created from a source
 - **Owner role** (from spec 0002): an owner or daglig leder way in (tof § 5-3 (9), § 5-11 (5)); revisit before the first school closes, since it is the only way in to a closed school with no faglig leder
 
 ### Known limits
