@@ -1915,6 +1915,8 @@
   "audit_role_teacher": "lærer",
   "audit_role_office": "kontor",
   "audit_load_failed": "Kunne ikke hente loggen. Prøv igjen.",
+  "audit_retention_rule": "Oppføringer slettes når de er fem år gamle.",
+  "audit_retention_oldest": "Den eldste oppføringen er fra {oldest} og slettes senest {deletesBy}. Hendelser i saker følger saken.",
   "audit_m_member_invited": "Inviterte som {role}",
   "audit_m_invite_resent": "Sendte invitasjonen på nytt",
   "audit_m_invite_withdrawn": "Trakk tilbake invitasjonen",

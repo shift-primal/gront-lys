@@ -12,6 +12,7 @@ import {
   actionText,
   actorText,
   auditTime,
+  retentionText,
 } from '../../../src/features/audit/words'
 
 const kindsBySource: Readonly<Record<AuditSource, readonly string[]>> = {
@@ -75,5 +76,17 @@ describe('audit words', () => {
   it('shows the time in Europe/Oslo', () => {
     expect(auditTime('2026-01-15T23:30:00.000000Z')).toBe('16.01.2026 00:30')
     expect(auditTime('2026-07-01T08:05:12.123456Z')).toBe('01.07.2026 10:05')
+  })
+
+  // AC-10.
+  it('says when the oldest entry is deleted, or only the rule when there is none', () => {
+    expect(
+      retentionText({ oldestDay: '2026-03-01', deletesBy: '2031-03-02' }),
+    ).toBe(
+      'Oppføringer slettes når de er fem år gamle. Den eldste oppføringen er fra 01.03.2026 og slettes senest 02.03.2031. Hendelser i saker følger saken.',
+    )
+    expect(retentionText(undefined)).toBe(
+      'Oppføringer slettes når de er fem år gamle.',
+    )
   })
 })

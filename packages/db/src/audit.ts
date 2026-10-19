@@ -7,6 +7,7 @@ import type {
 import type { CaseTypeKey } from '@gront-lys/core/cases'
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { and, eq, gt, inArray, type SQL, sql } from 'drizzle-orm'
+import type { Db } from './client.ts'
 import { auditEvent, caseFile, member, memberEvent } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
 
@@ -319,5 +320,47 @@ export async function auditPageFacts(
     ),
     cases: new Map(cases.map((c) => [c.id, c])),
     roleChanges,
+  }
+}
+
+// When the school's oldest entry in the four pruned logs was written (spec 0016, AC-10), filters
+// ignored; undefined when there is none. `case_event` follows its case, so it is left out.
+export async function oldestAuditAt(
+  tx: Tx,
+  schoolId: string,
+): Promise<Date | undefined> {
+  const result = await tx.execute<{ at: Date | string | null }>(
+    sql`select least(
+      (select min(created_at) from member_event where school_id = ${schoolId}),
+      (select min(created_at) from school_event where school_id = ${schoolId}),
+      (select min(created_at) from audit_event where school_id = ${schoolId}),
+      (select min(created_at) from platform_event where school_id = ${schoolId})
+    ) as at`,
+  )
+  const at = result.rows[0]?.at
+  return at ? new Date(at) : undefined
+}
+
+export type AuditPruneCounts = {
+  readonly memberEventsDeleted: number
+  readonly schoolEventsDeleted: number
+  readonly auditEventsDeleted: number
+  readonly platformEventsDeleted: number
+}
+
+// Retention (spec 0016, AC-9): `prune_audit_log()` deletes every row older than five years from
+// the four logs, its cutoff from the database's own clock. Only the platform role may run it.
+export async function pruneAuditLog(platform: Db): Promise<AuditPruneCounts> {
+  const result = await platform.execute<{
+    table_name: string
+    deleted: string | number
+  }>(sql`select table_name, deleted from prune_audit_log()`)
+  const count = (table: string) =>
+    Number(result.rows.find((r) => r.table_name === table)?.deleted ?? 0)
+  return {
+    memberEventsDeleted: count('member_event'),
+    schoolEventsDeleted: count('school_event'),
+    auditEventsDeleted: count('audit_event'),
+    platformEventsDeleted: count('platform_event'),
   }
 }

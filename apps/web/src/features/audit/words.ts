@@ -7,7 +7,8 @@ import type {
   SchoolEventKind,
 } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
-import type { AuditActor, AuditLine } from './actions'
+import { numericDayText } from '#/features/cases/labels'
+import type { AuditActor, AuditLine, AuditLogPage } from './actions'
 
 // The school log's words (spec 0016, AC-1, AC-3, AC-12): the time, who did it, and what was done in
 // plain bokmål, one message per kind of each of the five logs, never a code.
@@ -161,4 +162,13 @@ export function actionText(
     from: line.fromRole ? auditRoleWord(line.fromRole) : '',
     to: line.toRole ? auditRoleWord(line.toRole) : '',
   })
+}
+
+// AC-10: the five year rule, and when the oldest entry goes, as dd.mm.yyyy.
+export function retentionText(retention: AuditLogPage['retention']): string {
+  if (!retention) return m.audit_retention_rule()
+  return `${m.audit_retention_rule()} ${m.audit_retention_oldest({
+    oldest: numericDayText(retention.oldestDay),
+    deletesBy: numericDayText(retention.deletesBy),
+  })}`
 }

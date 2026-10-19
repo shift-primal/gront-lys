@@ -169,6 +169,12 @@ describe.skipIf(!testEnv)('the school log action', () => {
       fromRole: 'teacher',
       toRole: 'deputy_lead',
     })
+    // AC-10: the oldest of the four pruned logs is the first school_opened (case events follow
+    // their case).
+    expect(answer.value.retention).toEqual({
+      oldestDay: '2026-10-01',
+      deletesBy: '2031-10-02',
+    })
     expect(answer.value.newerCursor).toBeUndefined()
     expect(answer.value.olderCursor).toBeUndefined()
   })

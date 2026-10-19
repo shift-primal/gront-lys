@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   auditPageFacts,
   listAuditEntries,
+  oldestAuditAt,
+  pruneAuditLog,
   recordAuditEvent,
 } from '../src/audit.ts'
 import { type Tx, withSchool } from '../src/tenancy.ts'
@@ -477,18 +479,33 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
           [randomUUID(), s.id],
         )
       }
-      const { rows } = await dbs.platform.pool.query<{
-        table_name: string
-        deleted: string
-      }>('select * from prune_audit_log()')
+      // AC-10: the oldest entry of the four pruned logs, as the leader reads it.
+      const oldestIn = async () => {
+        const { rows } = await dbs.owner.query<{ at: Date }>(
+          `select least(
+             (select min(created_at) from member_event where school_id = $1),
+             (select min(created_at) from school_event where school_id = $1),
+             (select min(created_at) from audit_event where school_id = $1),
+             (select min(created_at) from platform_event where school_id = $1)) as at`,
+          [s.id],
+        )
+        return rows[0]?.at
+      }
+      const before = await oldestIn()
       expect(
-        Object.fromEntries(rows.map((r) => [r.table_name, Number(r.deleted)])),
-      ).toEqual({
-        member_event: 1,
-        school_event: 1,
-        audit_event: 1,
-        platform_event: 1,
+        await value(as(leaderAccount, (tx) => oldestAuditAt(tx, s.id))),
+      ).toEqual(before)
+      expect(await pruneAuditLog(dbs.platform.db)).toEqual({
+        memberEventsDeleted: 1,
+        schoolEventsDeleted: 1,
+        auditEventsDeleted: 1,
+        platformEventsDeleted: 1,
       })
+      const after = await oldestIn()
+      expect(after?.getTime()).toBeGreaterThan(before?.getTime() ?? 0)
+      expect(
+        await value(as(leaderAccount, (tx) => oldestAuditAt(tx, s.id))),
+      ).toEqual(after)
       const left = await dbs.owner.query<{ n: number }>(
         `select (select count(*) from member_event where school_id = $1 and created_at < now() - interval '3 years')
           + (select count(*) from school_event where school_id = $1 and created_at < now() - interval '3 years')
