@@ -242,7 +242,9 @@ test('changing the password asks for a code step up, signs other browsers out, a
 
   // This browser stays signed in, and its confirmation carries over.
   await open(mine.page, '/konto')
-  await expect(mine.page.getByRole('heading', { name: 'Konto' })).toBeVisible()
+  await expect(
+    mine.page.getByRole('heading', { name: 'Konto', exact: true }),
+  ).toBeVisible()
   await mine.context.close()
 
   const fresh = await newBrowser(browser, baseURL ?? '')

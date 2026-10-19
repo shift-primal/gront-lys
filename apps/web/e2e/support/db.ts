@@ -391,10 +391,30 @@ export function e2eData() {
           'update "user" set last_school_id = null where last_school_id = any ($1)',
           [schools],
         )
-        // Members before accounts: a member a test invited points at its leader.
-        await pool.query('delete from member where school_id = any ($1)', [
-          schools,
-        ])
+        // Members before accounts: a member a test invited points at its leader. A page the test
+        // left loading can still record a read (spec 0016), so the school log's reads go again in
+        // the same transaction, with new ones held off until the members are gone.
+        const members = await pool.connect()
+        try {
+          await members.query('begin')
+          await members.query("select set_config('app.purge', 'on', true)")
+          await members.query(
+            'lock table audit_event in share row exclusive mode',
+          )
+          await members.query(
+            'delete from audit_event where school_id = any ($1)',
+            [schools],
+          )
+          await members.query('delete from member where school_id = any ($1)', [
+            schools,
+          ])
+          await members.query('commit')
+        } catch (error) {
+          await members.query('rollback')
+          throw error
+        } finally {
+          members.release()
+        }
       }
       if (users.length > 0) {
         await pool.query(
