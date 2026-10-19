@@ -38,7 +38,7 @@ No migration: every column, trigger and grant exists (spec 0002, 0003, 0010, 001
 
 ## Gotchas
 
-- `purgeOrder` lists `class_authorisation_check`, `member_event` and `school_event` first: they refuse a DELETE unless the owner has `app.purge` on. The self references (`member.invited_by_member_id`, `case_event.corrects_event_id`) delete fine in one statement.
+- `purgeOrder` lists `class_authorisation_check`, `member_event`, `school_event` and `audit_event` (spec 0016) first: they refuse a DELETE unless the owner has `app.purge` on. The self references (`member.invited_by_member_id`, `case_event.corrects_event_id`) delete fine in one statement.
 - `anonymiseLeavers` runs across all schools on the owner role, so it never goes through `withSchoolJob` (which refuses a closed school).
 - A new school owned table must join `purgeOrder` (the test says so), and #13's `audit_event` will too.
 
