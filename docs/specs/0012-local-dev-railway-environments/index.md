@@ -1,7 +1,7 @@
 # 0012. Local only development, and Railway staging and production, each with its own data and secrets
 
 **Date**: 2026-10-14
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
