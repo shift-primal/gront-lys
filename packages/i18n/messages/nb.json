@@ -1096,7 +1096,7 @@
   "teachers_auth_confirm": "Bekreft",
   "teachers_auth_confirm_again": "Bekreft på nytt",
   "teachers_auth_confirm_label": "Bekreft {klasse}",
-  "teachers_auth_confirm_again_label": "Bekreft {klasse} på nytt",
+  "teachers_auth_confirm_again_label": "Bekreft på nytt: {klasse}",
   "teachers_auth_confirm_title": "Bekreft {klasse}",
   "teachers_auth_save": "Lagre",
   "teachers_auth_state_waiting": "Venter på kontroll",

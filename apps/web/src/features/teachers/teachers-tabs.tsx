@@ -1,5 +1,6 @@
 import { m } from '@gront-lys/i18n/messages'
 import { TabCount, TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
+import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link } from '@tanstack/react-router'
 
 // "Lærere" and "Klasser" (spec 0022): two pages behind one header, as links so a reload and the
@@ -28,12 +29,20 @@ export function TeachersTabs({
         params={{ schoolSlug }}
         activeOptions={exact}
         className={tabLinkStyles}
-        aria-label={
-          red > 0 ? m.teachers_tab_classes_count({ count: red }) : undefined
-        }
       >
-        {m.teachers_tab_classes()}
-        {red > 0 ? <TabCount>{red}</TabCount> : null}
+        {red > 0 ? (
+          // The name comes from the hidden text, not an aria-label: axe's
+          // label-content-name-mismatch wants a label to contain the visible "Klasser2".
+          <>
+            <span aria-hidden="true">{m.teachers_tab_classes()}</span>
+            <TabCount>{red}</TabCount>
+            <VisuallyHidden>
+              {m.teachers_tab_classes_count({ count: red })}
+            </VisuallyHidden>
+          </>
+        ) : (
+          m.teachers_tab_classes()
+        )}
       </Link>
     </TabNav>
   )
