@@ -5,15 +5,18 @@ import {
   auditSources,
   decodeAuditCursor,
   encodeAuditCursor,
+  nextDeletionDay,
   roleAt,
 } from '@gront-lys/core/audit'
 import { caseReference } from '@gront-lys/core/cases'
+import { osloDay } from '@gront-lys/core/oslo'
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import {
   type AuditEntryRow,
   type AuditPageFacts,
   auditPageFacts,
   listAuditEntries,
+  oldestAuditAt,
 } from '@gront-lys/db'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
 
@@ -60,6 +63,12 @@ export type AuditLogPage = {
   readonly entries: readonly AuditLine[]
   readonly newerCursor?: string
   readonly olderCursor?: string
+  // The oldest entry of the four pruned logs and the day it is deleted by (AC-10), as YYYY-MM-DD
+  // Oslo days; absent when there is none.
+  readonly retention?: {
+    readonly oldestDay: string
+    readonly deletesBy: string
+  }
 }
 
 const cardRoles: readonly MemberRole[] = [
@@ -128,6 +137,7 @@ export async function listAuditLogAction(
     limit: auditPageSize,
   })
   const facts = await auditPageFacts(ctx.tx, page.entries)
+  const oldest = await oldestAuditAt(ctx.tx, ctx.scope.schoolId)
   return {
     ok: true,
     value: {
@@ -143,6 +153,9 @@ export async function listAuditLogAction(
       })),
       newerCursor: page.newer ? encodeAuditCursor(page.newer) : undefined,
       olderCursor: page.older ? encodeAuditCursor(page.older) : undefined,
+      retention: oldest
+        ? { oldestDay: osloDay(oldest), deletesBy: nextDeletionDay(oldest) }
+        : undefined,
     },
   }
 }

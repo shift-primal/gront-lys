@@ -73,3 +73,21 @@ export function addMonths(day: string, months: number): string {
   first.setUTCDate(Math.min(date, last))
   return first.toISOString().slice(0, 10)
 }
+
+// A YYYY-MM-DD date moved by whole years, as Postgres `interval '5 years'` moves it: 29 February
+// becomes 28 February in a year without one (spec 0016, AC-10).
+export function addYears(day: string, years: number): string {
+  return addMonths(day, years * 12)
+}
+
+// The instant a Europe/Oslo calendar day starts: 23:00 UTC the day before in winter, 22:00 in
+// summer. Midnight is never skipped or repeated in Oslo; its clock changes at 02:00 and 03:00.
+export function osloMidnight(day: string): Date {
+  const before = addDays(day, -1)
+  for (const hour of ['23', '22']) {
+    const at = new Date(`${before}T${hour}:00:00Z`)
+    const parts = partsOf(osloTime, at)
+    if (osloDay(at) === day && parts.hour === '00') return at
+  }
+  throw new Error(`no Oslo midnight for ${day}`)
+}

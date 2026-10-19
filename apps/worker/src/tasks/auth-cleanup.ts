@@ -1,10 +1,12 @@
 import type { Logger } from '@gront-lys/config/logger'
 import {
+  type AuditPruneCounts,
   type AuthCleanupCounts,
   cleanupAuth,
   type Db,
   deleteFailedEmailJobs,
   deleteOldDeliveries,
+  pruneAuditLog,
   type Queryable,
 } from '@gront-lys/db'
 import type { Task } from 'graphile-worker'
@@ -34,10 +36,11 @@ export function authCleanupTask(deps: {
 }): Task {
   return async () => {
     deps.checkIn('in_progress')
-    let counts: AuthCleanupCounts & {
-      readonly failedEmailsDeleted: number
-      readonly deliveriesDeleted: number
-    }
+    let counts: AuthCleanupCounts &
+      AuditPruneCounts & {
+        readonly failedEmailsDeleted: number
+        readonly deliveriesDeleted: number
+      }
     try {
       const now = (deps.now ?? (() => new Date()))()
       const cleaned = await cleanupAuth({
@@ -53,7 +56,9 @@ export function authCleanupTask(deps: {
         now,
         keepDays: deliveryKeepDays,
       })
-      counts = { ...cleaned, failedEmailsDeleted, deliveriesDeleted }
+      // The school logs' five years (spec 0016, AC-9), last: the database keeps its own cutoff.
+      const pruned = await pruneAuditLog(deps.platform)
+      counts = { ...cleaned, failedEmailsDeleted, deliveriesDeleted, ...pruned }
     } catch (error) {
       deps.checkIn('error')
       throw error

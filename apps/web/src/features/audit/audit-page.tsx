@@ -12,7 +12,7 @@ import {
 import { Link } from '@tanstack/react-router'
 import { typeLabel } from '#/features/cases/labels'
 import type { AuditLine, AuditLogPage, AuditObject } from './actions'
-import { actionText, actorText, auditTime } from './words'
+import { actionText, actorText, auditTime, retentionText } from './words'
 
 const linkStyle =
   'text-text underline underline-offset-2 visited:text-text break-words'
@@ -29,6 +29,7 @@ export function AuditLogView({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={m.audit_title()} lead={m.audit_lead()} />
+      <p>{retentionText(page.retention)}</p>
       {page.entries.length === 0 ? (
         // Rare: opening the school records an entry before this page loads.
         <p>{m.audit_empty()}</p>

@@ -10,8 +10,11 @@ export {
   type AuditMember,
   type AuditPage,
   type AuditPageFacts,
+  type AuditPruneCounts,
   auditPageFacts,
   listAuditEntries,
+  oldestAuditAt,
+  pruneAuditLog,
   recordAuditEvent,
 } from './audit.ts'
 export {

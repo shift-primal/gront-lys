@@ -5,6 +5,7 @@ export {
   encodeAuditCursor,
 } from './cursor.ts'
 export { isRecordedRead, type LaterRoleChange, roleAt } from './entries.ts'
+export { nextDeletionDay } from './retention.ts'
 export {
   type AuditArea,
   type AuditEventKind,

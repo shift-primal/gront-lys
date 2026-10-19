@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, addMonths, osloDay, osloWhen } from '../src/oslo.ts'
+import {
+  addDays,
+  addMonths,
+  addYears,
+  osloDay,
+  osloMidnight,
+  osloWhen,
+} from '../src/oslo.ts'
 
 describe('osloWhen (spec 0007)', () => {
   const now = new Date('2026-10-03T10:00:00Z')
@@ -44,5 +51,32 @@ describe('addMonths (spec 0013, AC-7)', () => {
     expect(addMonths('2027-08-31', 6)).toBe('2028-02-29')
     expect(addMonths('2026-01-31', -2)).toBe('2025-11-30')
     expect(addMonths('2024-02-29', 240)).toBe('2044-02-29')
+  })
+})
+
+// Spec 0016, AC-10 and AC-4.
+describe('addYears', () => {
+  it('moves by whole years and clamps 29 February', () => {
+    expect(addYears('2026-03-01', 5)).toBe('2031-03-01')
+    expect(addYears('2028-02-29', 5)).toBe('2033-02-28')
+    expect(addYears('2028-02-29', 4)).toBe('2032-02-29')
+  })
+})
+
+describe('osloMidnight', () => {
+  it('is 23:00 UTC the day before in winter and 22:00 in summer', () => {
+    expect(osloMidnight('2026-01-15').toISOString()).toBe(
+      '2026-01-14T23:00:00.000Z',
+    )
+    expect(osloMidnight('2026-07-01').toISOString()).toBe(
+      '2026-06-30T22:00:00.000Z',
+    )
+  })
+
+  it('gives 23 and 25 hour days around the clock changes', () => {
+    const hours = (day: string, next: string) =>
+      (osloMidnight(next).getTime() - osloMidnight(day).getTime()) / 3_600_000
+    expect(hours('2026-03-29', '2026-03-30')).toBe(23)
+    expect(hours('2026-10-25', '2026-10-26')).toBe(25)
   })
 })
