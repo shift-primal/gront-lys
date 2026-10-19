@@ -19,7 +19,8 @@ const roleCheck = (column: string) =>
 // Every change the faglig leder makes to a person, and the invitee's own accept, one row each in
 // the same transaction (spec 0010, AC-15). Ids and roles only: no names, emails or free text. The
 // `member_event_append_only` trigger refuses UPDATE and DELETE on every role; only the owner may
-// delete, with `app.purge` on, when a closed school is purged. #13 shows it.
+// delete, with `app.purge` on, when a closed school is purged, or `retention` on a row older than five
+// years (spec 0016). The school log shows it.
 export const memberEvent = schoolTable(
   'member_event',
   {
@@ -43,6 +44,8 @@ export const memberEvent = schoolTable(
         foreignColumns: [member.schoolId, member.id],
       }).onDelete('restrict'),
       index('member_event_member_idx').on(t.schoolId, t.memberId, t.createdAt),
+      // The school log's newest first scan (spec 0016).
+      index('member_event_school_idx').on(t.schoolId, t.createdAt),
       check('member_event_kind_valid', oneOf('kind', memberEventKinds)),
       check('member_event_from_role_valid', roleCheck('from_role')),
       check('member_event_to_role_valid', roleCheck('to_role')),

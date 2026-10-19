@@ -23,6 +23,7 @@ const complete: CatalogTable = {
   appCanSelect: true,
   appPrivileges: ['SELECT'],
   appUpdateColumns: [],
+  appSelectColumns: [],
   platformPrivileges: [],
   platformUpdateColumns: [],
   hasAppendOnlyTrigger: false,
@@ -43,6 +44,7 @@ const plain = {
   appCanSelect: true,
   appPrivileges: ['SELECT'],
   appUpdateColumns: [],
+  appSelectColumns: [],
   platformPrivileges: [],
   platformUpdateColumns: [],
   hasAppendOnlyTrigger: false,
@@ -364,6 +366,35 @@ describe('catalog grant rules (spec 0003, AC-7, AC-13)', () => {
     ).toEqual([
       'account_event: gront_lys_app may UPDATE or DELETE an append only log',
       'account_event: gront_lys_app may UPDATE or DELETE an append only log',
+    ])
+  })
+
+  it('lets the app role read only the school log columns of a platform log (spec 0016, AC-7)', () => {
+    const log: CatalogTable = {
+      ...plain,
+      table: 'platform_event',
+      hasSchoolId: true,
+      rlsEnabled: true,
+      rlsForced: true,
+      hasPolicy: true,
+      hasAppPolicy: true,
+      appPrivileges: [],
+      appSelectColumns: ['created_at', 'id', 'kind', 'member_id', 'school_id'],
+      platformPrivileges: ['INSERT', 'SELECT'],
+      hasAppendOnlyTrigger: true,
+    }
+    expect(catalogProblems([log])).toEqual([])
+    expect(
+      catalogProblems([
+        {
+          ...log,
+          appSelectColumns: [...log.appSelectColumns, 'actor_user_id'],
+        },
+        { ...log, appPrivileges: ['SELECT'] },
+      ]),
+    ).toEqual([
+      'platform_event: gront_lys_app may read more of a platform log than the school log shows',
+      'platform_event: gront_lys_app may touch a platform log',
     ])
   })
 })

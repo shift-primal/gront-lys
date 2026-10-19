@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Flag,
   GraduationCap,
+  History,
   IdCard,
   Inbox,
   ListChecks,
@@ -26,7 +27,7 @@ const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 // page, and never /styleguide (spec 0005, AC-4). A new page adds its entry here in the same change, with the roles
 // that see it:
 //
-//   Faglig leder:        Oversikt, Innboks, Personer, Skolen, Årsplan, Lærere, Avvik og oppfølging, Rutiner, Rapporter og arkiv
+//   Faglig leder:        Oversikt, Innboks, Personer, Skolen, Årsplan, Lærere, Avvik og oppfølging, Rutiner, Rapporter og arkiv, Logg
 //   Faglig medansvarlig: Oversikt, Innboks, Årsplan, Mitt lærerkort, Avvik og oppfølging, Rutiner
 //   Trafikklærer:        Innboks, Meld avvik, Mitt lærerkort, Min side
 //   Kontor:              Innboks, Meld avvik, Rutiner
@@ -100,6 +101,14 @@ export const navItems = [
     to: '/s/$schoolSlug/laerere',
     label: () => m.nav_teachers(),
     icon: GraduationCap,
+    roles: leaderOnly,
+    counts: undefined,
+  },
+  {
+    // The faglig leder's school log (spec 0016, AC-1).
+    to: '/s/$schoolSlug/logg',
+    label: () => m.nav_audit_log(),
+    icon: History,
     roles: leaderOnly,
     counts: undefined,
   },

@@ -234,6 +234,13 @@ export async function purgeMemberEvents(
            where m.user_id = any ($2) and a.school_id = c.school_id and a.id = c.authorisation_id)`,
       [schools, users],
     )
+    // The school log's reads, before member (spec 0016).
+    await client.query(
+      `delete from audit_event e where e.school_id = any ($1)
+         or exists (select 1 from member m where m.user_id = any ($2)
+           and m.school_id = e.school_id and m.id in (e.actor_member_id, e.subject_member_id))`,
+      [schools, users],
+    )
     await client.query(
       `delete from school_event e where e.school_id = any ($1)
          or exists (select 1 from member m where m.user_id = any ($2)

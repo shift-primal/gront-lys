@@ -20,6 +20,8 @@ export type CatalogTable = {
   // Table level grants (`SELECT`, `DELETE`, …) and the columns with their own UPDATE grant.
   readonly appPrivileges: readonly string[]
   readonly appUpdateColumns: readonly string[]
+  // Columns with their own SELECT grant to the app role (the school log on `platform_event`).
+  readonly appSelectColumns: readonly string[]
   readonly platformPrivileges: readonly string[]
   readonly platformUpdateColumns: readonly string[]
   readonly hasAppendOnlyTrigger: boolean
@@ -52,12 +54,22 @@ export const globalTablesWithSchoolId: readonly string[] = [
   'email_delivery',
 ]
 
-// Global logs only the platform role writes (spec 0008, AC-15): the app role holds nothing on
-// them, and the platform reads and inserts, never updates or deletes.
+// Global logs only the platform role writes (spec 0008, AC-15): the platform reads and inserts,
+// never updates or deletes. The app role holds no table grant on them, only SELECT on the columns
+// the school log shows (spec 0016, AC-7), never who in support acted.
 export const platformLogTables: readonly string[] = ['platform_event']
+
+export const platformLogAppColumns: readonly string[] = [
+  'created_at',
+  'id',
+  'kind',
+  'member_id',
+  'school_id',
+]
 
 // Tables whose `<table>_append_only` trigger must exist: it binds every role, the owner included.
 export const appendOnlyTriggerTables: readonly string[] = [
+  'audit_event',
   'case_event',
   'class_authorisation_check',
   'member_event',
@@ -134,6 +146,9 @@ export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
          array(select distinct att.attname::text from pg_attribute att, aclexplode(att.attacl) a
            where att.attrelid = c.oid and a.grantee = 'gront_lys_app'::regrole
              and a.privilege_type = 'UPDATE' order by 1) as "appUpdateColumns",
+         array(select distinct att.attname::text from pg_attribute att, aclexplode(att.attacl) a
+           where att.attrelid = c.oid and a.grantee = 'gront_lys_app'::regrole
+             and a.privilege_type = 'SELECT' order by 1) as "appSelectColumns",
          array(select distinct a.privilege_type::text from aclexplode(c.relacl) a
            where a.grantee = 'gront_lys_platform'::regrole order by 1) as "platformPrivileges",
          array(select distinct att.attname::text from pg_attribute att, aclexplode(att.attacl) a
@@ -216,6 +231,8 @@ function grantProblems(t: CatalogTable): (string | false)[] {
       ? [
           (t.appPrivileges.length > 0 || t.appUpdateColumns.length > 0) &&
             'gront_lys_app may touch a platform log',
+          t.appSelectColumns.some((c) => !platformLogAppColumns.includes(c)) &&
+            'gront_lys_app may read more of a platform log than the school log shows',
           (t.platformPrivileges.some(
             (p) => p === 'UPDATE' || deletes.includes(p),
           ) ||
@@ -334,5 +351,25 @@ export function definerFunctionProblems(
     ]
       .filter((p): p is string => typeof p === 'string')
       .map((p) => `${f.name}(): ${p}`),
+  )
+}
+
+// `prune_audit_log` deletes from the four logs as their owner, so the triggers' owner rule holds
+// only while the function's owner owns every one of them (spec 0016, AC-8).
+export async function pruneOwnerProblems(db: Queryable): Promise<string[]> {
+  const { rows } = await db.query<{ table: string }>(
+    `select c.relname as "table" from pg_class c
+       where c.relnamespace = 'public'::regnamespace
+         and c.relname = any (array['member_event', 'school_event', 'audit_event', 'platform_event'])
+         and c.relowner <> (select p.proowner from pg_proc p
+           where p.proname = 'prune_audit_log' and p.pronamespace = 'public'::regnamespace)
+       order by 1`,
+  )
+  const found = await db.query(
+    `select 1 from pg_proc p where p.proname = 'prune_audit_log' and p.pronamespace = 'public'::regnamespace`,
+  )
+  if (found.rowCount === 0) return ['prune_audit_log() is missing']
+  return rows.map(
+    (r) => `prune_audit_log(): not owned by the owner of ${r.table}`,
   )
 }

@@ -28,6 +28,7 @@ const fake = vi.hoisted(() => {
     readSchoolName: vi.fn(),
     rememberLastSchool: vi.fn(async () => {}),
     accountSecurityFacts: vi.fn(),
+    recordAuditEvent: vi.fn(async () => {}),
   }
 })
 vi.mock('@gront-lys/db', async (importOriginal) => ({
@@ -36,6 +37,7 @@ vi.mock('@gront-lys/db', async (importOriginal) => ({
   readSchoolName: fake.readSchoolName,
   rememberLastSchool: fake.rememberLastSchool,
   accountSecurityFacts: fake.accountSecurityFacts,
+  recordAuditEvent: fake.recordAuditEvent,
 }))
 vi.mock('../../../src/features/auth/server.ts', () => ({
   serverContext: () => ({ db: fake.ownDb }),
@@ -69,6 +71,7 @@ beforeEach(() => {
   fake.withSchool.mockClear()
   fake.readSchoolName.mockReset().mockResolvedValue('Trafikkskole Sør')
   fake.rememberLastSchool.mockClear()
+  fake.recordAuditEvent.mockClear()
   fake.accountSecurityFacts.mockReset().mockResolvedValue({
     isSystemAdmin: false,
     leaderSchoolCount: 1,
@@ -110,6 +113,18 @@ describe('openSchool (spec 0006, AC-13)', () => {
     })
   })
 
+  it('records the open for the school log in the same transaction (spec 0016, AC-5)', async () => {
+    await openSchool({ data: { slug: 'trafikkskole-sor' } })
+
+    expect(fake.recordAuditEvent).toHaveBeenCalledExactlyOnceWith(tx, {
+      schoolId: scope().schoolId,
+      actorMemberId: scope().memberId,
+      kind: 'school_opened',
+      subjectMemberId: undefined,
+      sessionId: signedInAs(userId)?.sessionId,
+    })
+  })
+
   it('remembers the school as the last one through the school transaction, never asking for a second connection', async () => {
     await openSchool({ data: { slug: 'trafikkskole-sor' } })
 
@@ -137,6 +152,8 @@ describe('openSchool (spec 0006, AC-13)', () => {
       fake.ownDb,
       expect.objectContaining({ userId }),
     )
+    // Its transaction is read only: the school log records nothing (spec 0016, AC-5).
+    expect(fake.recordAuditEvent).not.toHaveBeenCalled()
   })
 
   it('answers paused for a suspended school and remembers nothing', async () => {

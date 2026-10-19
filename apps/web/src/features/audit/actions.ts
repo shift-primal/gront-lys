@@ -1,0 +1,148 @@
+import {
+  type AuditCursor,
+  type AuditSource,
+  auditPageSize,
+  auditSources,
+  decodeAuditCursor,
+  encodeAuditCursor,
+  roleAt,
+} from '@gront-lys/core/audit'
+import { caseReference } from '@gront-lys/core/cases'
+import type { MemberRole } from '@gront-lys/core/tenancy'
+import {
+  type AuditEntryRow,
+  type AuditPageFacts,
+  auditPageFacts,
+  listAuditEntries,
+} from '@gront-lys/db'
+import type { SchoolHandlerContext } from '#/features/access/school-fn'
+
+// Who did it (spec 0016, AC-3): a member with their role at the time (none once anonymised),
+// support, or the app itself.
+export type AuditActor =
+  | {
+      readonly kind: 'member'
+      readonly name?: string
+      readonly role?: MemberRole
+    }
+  | { readonly kind: 'support' }
+  | { readonly kind: 'system' }
+
+// What it concerns (AC-1): a person (linked to their teacher card when they have one), a case, or
+// the school. A person with no name is anonymised and reads "Slettet bruker".
+export type AuditObject =
+  | {
+      readonly kind: 'person'
+      readonly memberId: string
+      readonly name?: string
+      readonly hasCard: boolean
+    }
+  | {
+      readonly kind: 'case'
+      readonly type: string
+      readonly number: number
+      readonly reference: string
+    }
+  | { readonly kind: 'school' }
+
+export type AuditLine = {
+  readonly key: string
+  readonly at: string
+  readonly source: AuditSource
+  readonly kind: string
+  readonly actor: AuditActor
+  readonly object: AuditObject
+  readonly fromRole?: MemberRole
+  readonly toRole?: MemberRole
+}
+
+export type AuditLogPage = {
+  readonly entries: readonly AuditLine[]
+  readonly newerCursor?: string
+  readonly olderCursor?: string
+}
+
+const cardRoles: readonly MemberRole[] = [
+  'faglig_leder',
+  'deputy_lead',
+  'teacher',
+]
+
+function fullName(m: {
+  readonly givenName?: string
+  readonly familyName?: string
+}): string | undefined {
+  const name = [m.givenName, m.familyName].filter(Boolean).join(' ')
+  return name || undefined
+}
+
+function actorOf(e: AuditEntryRow, facts: AuditPageFacts): AuditActor {
+  if (e.actorKind === 'support') return { kind: 'support' }
+  if (e.actorKind === 'system' || !e.actorMemberId) return { kind: 'system' }
+  const member = facts.members.get(e.actorMemberId)
+  if (!member || member.anonymised) return { kind: 'member' }
+  return {
+    kind: 'member',
+    name: fullName(member),
+    role: roleAt(member.role, facts.roleChanges.get(member.id) ?? [], e.at),
+  }
+}
+
+function objectOf(e: AuditEntryRow, facts: AuditPageFacts): AuditObject {
+  if (e.caseId) {
+    const found = facts.cases.get(e.caseId)
+    if (found) {
+      return {
+        kind: 'case',
+        type: found.type,
+        number: found.number,
+        reference: caseReference(found.type, found.number),
+      }
+    }
+  }
+  if (e.subjectMemberId) {
+    const member = facts.members.get(e.subjectMemberId)
+    const anonymised = !member || member.anonymised
+    return {
+      kind: 'person',
+      memberId: e.subjectMemberId,
+      name: anonymised ? undefined : fullName(member),
+      hasCard: !anonymised && cardRoles.includes(member.role),
+    }
+  }
+  return { kind: 'school' }
+}
+
+// The "Logg" page (spec 0016, AC-1 to AC-3): one page of the school log, newest first, with the
+// names, roles and case references it needs. Only the active faglig leder reaches it.
+export async function listAuditLogAction(
+  ctx: SchoolHandlerContext<{ readonly cursor?: string }>,
+): Promise<{ readonly ok: true; readonly value: AuditLogPage }> {
+  const cursor: AuditCursor | undefined = ctx.data.cursor
+    ? decodeAuditCursor(ctx.data.cursor)
+    : undefined
+  const page = await listAuditEntries(ctx.tx, {
+    schoolId: ctx.scope.schoolId,
+    sources: auditSources,
+    cursor,
+    limit: auditPageSize,
+  })
+  const facts = await auditPageFacts(ctx.tx, page.entries)
+  return {
+    ok: true,
+    value: {
+      entries: page.entries.map((e) => ({
+        key: `${e.source}-${e.id}`,
+        at: e.at,
+        source: e.source,
+        kind: e.kind,
+        actor: actorOf(e, facts),
+        object: objectOf(e, facts),
+        fromRole: e.fromRole,
+        toRole: e.toRole,
+      })),
+      newerCursor: page.newer ? encodeAuditCursor(page.newer) : undefined,
+      olderCursor: page.older ? encodeAuditCursor(page.older) : undefined,
+    },
+  }
+}

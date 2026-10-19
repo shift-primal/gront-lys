@@ -4,6 +4,17 @@ export {
   findAdminAccount,
 } from './admin.ts'
 export {
+  type AuditCase,
+  type AuditEntryRow,
+  type AuditListInput,
+  type AuditMember,
+  type AuditPage,
+  type AuditPageFacts,
+  auditPageFacts,
+  listAuditEntries,
+  recordAuditEvent,
+} from './audit.ts'
+export {
   type AccountEventInput,
   type AccountSecurityFacts,
   type AccountSession,

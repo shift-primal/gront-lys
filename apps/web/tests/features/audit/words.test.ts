@@ -1,0 +1,79 @@
+import {
+  type AuditSource,
+  areaOf,
+  auditEventKinds,
+  auditSources,
+} from '@gront-lys/core/audit'
+import { caseEventKinds } from '@gront-lys/core/cases'
+import { platformEventKinds } from '@gront-lys/core/platform'
+import { memberEventKinds, schoolEventKinds } from '@gront-lys/core/tenancy'
+import { describe, expect, it } from 'vitest'
+import {
+  actionText,
+  actorText,
+  auditTime,
+} from '../../../src/features/audit/words'
+
+const kindsBySource: Readonly<Record<AuditSource, readonly string[]>> = {
+  m: memberEventKinds,
+  s: schoolEventKinds,
+  c: caseEventKinds,
+  p: platformEventKinds,
+  a: auditEventKinds,
+}
+
+// Spec 0016, AC-12: every kind of the five school logs has bokmål words and an area, so a new
+// kind fails here until it gets them. Account kinds join with the /konto section (task 6).
+describe('audit words', () => {
+  it('words every kind of every log, and gives every log an area', () => {
+    for (const source of auditSources) {
+      expect(areaOf(source), source).toBeDefined()
+      for (const kind of kindsBySource[source]) {
+        const text = actionText({
+          source,
+          kind,
+          fromRole: 'teacher',
+          toRole: 'deputy_lead',
+        })
+        expect(text, `${source} ${kind}`).not.toBe(
+          actionText({ source, kind: 'no_such_kind' }),
+        )
+        expect(text, `${source} ${kind}`).not.toMatch(/[{}_]/)
+      }
+    }
+  })
+
+  it('words a role change with both roles at the time', () => {
+    expect(
+      actionText({
+        source: 'm',
+        kind: 'role_changed',
+        fromRole: 'teacher',
+        toRole: 'deputy_lead',
+      }),
+    ).toBe('Endret rolle fra lærer til faglig medansvarlig')
+    expect(
+      actionText({ source: 'm', kind: 'member_invited', toRole: 'office' }),
+    ).toBe('Inviterte som kontor')
+  })
+
+  // AC-3.
+  it('names the actor with their role, or support, the app, or a deleted user', () => {
+    expect(
+      actorText({
+        kind: 'member',
+        name: 'Kari Nordmann',
+        role: 'faglig_leder',
+      }),
+    ).toBe('Kari Nordmann, faglig leder')
+    expect(actorText({ kind: 'member' })).toBe('Slettet bruker')
+    expect(actorText({ kind: 'support' })).toBe('Grønt Lys (support)')
+    expect(actorText({ kind: 'system' })).toBe('Grønt Lys (automatisk)')
+  })
+
+  // AC-1: dd.mm.yyyy HH:mm in Europe/Oslo, in winter and in summer time.
+  it('shows the time in Europe/Oslo', () => {
+    expect(auditTime('2026-01-15T23:30:00.000000Z')).toBe('16.01.2026 00:30')
+    expect(auditTime('2026-07-01T08:05:12.123456Z')).toBe('01.07.2026 10:05')
+  })
+})

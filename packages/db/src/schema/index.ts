@@ -1,4 +1,5 @@
 export { platformUser, systemAdmin, user } from './account.ts'
+export { auditEvent } from './audit-event.ts'
 export {
   accountEvent,
   authCredential,

@@ -57,6 +57,7 @@ The functional core: business rules as pure functions over immutable data. The d
 | `src/email/index.ts` | Email entry, exported as `@gront-lys/core/email` ([spec 0009](../../docs/specs/0009-transactional-email/index.md)) |
 | `src/email/values.ts` | Email templates, delivery statuses and fail reasons; they generate the `email_delivery` CHECKs |
 | `src/email/delivery.ts` | `parseMailjetEvent` (one Mailjet event to a `DeliveryEvent`, codes only) and `applyDeliveryEvent`: the move rule for a delivery row, so a late or repeated event never moves it back |
+| `src/audit/index.ts` | The school log, exported as `@gront-lys/core/audit` ([spec 0016](../../docs/specs/0016-audit-log/index.md)): `auditEventKinds` (they generate the CHECK), the five sources and their areas (`areaOf`, `sourcesOf`), `auditPageSize`, the page cursor (`encodeAuditCursor`, `decodeAuditCursor`, undefined for anything malformed), `roleAt` (an actor's role at an entry: the `from_role` of their first later role change, else the current role) and `isRecordedRead` (a person's own card is not recorded) |
 | `src/oslo.ts` | `osloDay`: the calendar date in Europe/Oslo, shared by retention and due dates; `addDays`; `addMonths` (clamped to the month's last day); `osloWhen` (today, yesterday or a date, for the UI to word). Exported as `@gront-lys/core/oslo` |
 
 ## Commands

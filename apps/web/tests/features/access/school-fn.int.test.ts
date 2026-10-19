@@ -190,4 +190,132 @@ describe.skipIf(!testEnv)('runSchoolAction on the app role', () => {
     expect(result).toEqual({ ok: false, error: 'not_found' })
     expect(lines[0]).toMatchObject({ answer: 'not_found', memberId: teacher })
   })
+
+  // Spec 0016, AC-5 and AC-6: the school log's reads, once per session, never on a refusal.
+  describe('recording a read', () => {
+    const reads = async (sessionId: string) => {
+      const { rows } = await dbs.owner.query<{
+        kind: string
+        actor: string
+        subject: string | null
+      }>(
+        `select kind, actor_member_id as actor, subject_member_id as subject
+         from audit_event where session_id = $1 order by created_at`,
+        [sessionId],
+      )
+      return rows
+    }
+
+    function as(userId: string, sessionId: string) {
+      return {
+        db: dbs.app.db,
+        resolveSession: async () => signedInAs(userId, sessionId),
+        logger: { warn: () => {} },
+      } satisfies SchoolDeps
+    }
+
+    it('records once per session, also for a teacher who cannot read the log', async () => {
+      const session = randomUUID()
+      const open = () =>
+        runSchoolAction(as(teacherUser, session), {
+          action: 'school.open',
+          data: { slug: school.slug },
+          audit: 'school_opened',
+          handler: async () => ({ ok: true as const }),
+        })
+      expect(await open()).toEqual({ ok: true })
+      await Promise.all([open(), open()])
+      expect(await reads(session)).toEqual([
+        { kind: 'school_opened', actor: teacher, subject: null },
+      ])
+      const next = randomUUID()
+      await runSchoolAction(as(teacherUser, next), {
+        action: 'school.open',
+        data: { slug: school.slug },
+        audit: 'school_opened',
+        handler: async () => ({ ok: true as const }),
+      })
+      expect(await reads(next)).toHaveLength(1)
+    })
+
+    it('records nothing for a refusal, a refused handler or an owed two factor setup', async () => {
+      const session = randomUUID()
+      await runSchoolAction(as(teacherUser, session), {
+        action: 'auditLog.read',
+        data: { slug: school.slug },
+        audit: 'audit_log_viewed',
+        handler: async () => ({ ok: true as const }),
+      })
+      await runSchoolAction(as(teacherUser, session), {
+        action: 'school.open',
+        data: { slug: school.slug },
+        audit: 'school_opened',
+        handler: async () => ({ ok: false, error: 'not_found' }) as const,
+      })
+      expect(await reads(session)).toEqual([])
+
+      const pending = await fx.school()
+      const pendingUser = await fx.user()
+      await fx.member({
+        schoolId: pending.id,
+        userId: pendingUser,
+        role: 'faglig_leder',
+        twoFactor: false,
+      })
+      const held = await runSchoolAction(as(pendingUser, session), {
+        action: 'school.open',
+        data: { slug: pending.slug },
+        audit: 'school_opened',
+        handler: async () => ({ ok: true as const }),
+      })
+      expect(held).toEqual({ ok: false, error: 'two_factor_setup_required' })
+      expect(await reads(session)).toEqual([])
+    })
+
+    it('records nothing in a closed school, which opens read only', async () => {
+      const closed = await fx.school('closed')
+      const lastLeader = await fx.user()
+      await fx.member({
+        schoolId: closed.id,
+        userId: lastLeader,
+        role: 'faglig_leder',
+      })
+      const session = randomUUID()
+      const result = await runSchoolAction(as(lastLeader, session), {
+        action: 'school.open',
+        data: { slug: closed.slug },
+        audit: 'school_opened',
+        handler: async ({ scope }) => ({
+          ok: true as const,
+          access: scope.access,
+        }),
+      })
+      expect(result).toEqual({ ok: true, access: 'read_only' })
+      expect(await reads(session)).toEqual([])
+    })
+
+    it("records another member's card with its subject, never your own", async () => {
+      const session = randomUUID()
+      const leader = (
+        await dbs.owner.query<{ id: string }>(
+          'select id from member where user_id = $1 and school_id = $2',
+          [leaderUser, school.id],
+        )
+      ).rows[0]?.id
+      const read = (targetId: string | undefined) =>
+        runSchoolAction(as(leaderUser, session), {
+          action: 'teacher.viewCard',
+          data: { slug: school.slug },
+          targetId,
+          audit: 'teacher_card_viewed',
+          handler: async () => ({ ok: true as const }),
+        })
+      await read(teacher)
+      await read(teacher)
+      await read(leader)
+      expect(await reads(session)).toEqual([
+        { kind: 'teacher_card_viewed', actor: leader, subject: teacher },
+      ])
+    })
+  })
 })

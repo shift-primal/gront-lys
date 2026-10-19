@@ -1,0 +1,323 @@
+import type {
+  AuditCursor,
+  AuditEventKind,
+  AuditSource,
+  LaterRoleChange,
+} from '@gront-lys/core/audit'
+import type { CaseTypeKey } from '@gront-lys/core/cases'
+import type { MemberRole } from '@gront-lys/core/tenancy'
+import { and, eq, gt, inArray, type SQL, sql } from 'drizzle-orm'
+import { auditEvent, caseFile, member, memberEvent } from './schema/index.ts'
+import type { Tx } from './tenancy.ts'
+
+// Records one read for the school log (spec 0016, AC-5, AC-6): at most once per session, kind and
+// subject, through `audit_event_read_once`. `on conflict do nothing` with no `returning`, so a
+// member who cannot read the table (everyone but the leader) still records.
+export async function recordAuditEvent(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly kind: AuditEventKind
+    readonly subjectMemberId?: string
+    readonly sessionId: string
+  },
+): Promise<void> {
+  await tx
+    .insert(auditEvent)
+    .values({
+      schoolId: input.schoolId,
+      actorMemberId: input.actorMemberId,
+      kind: input.kind,
+      subjectMemberId: input.subjectMemberId ?? null,
+      sessionId: input.sessionId,
+    })
+    .onConflictDoNothing()
+}
+
+export type AuditEntryRow = {
+  // The database's own UTC text with microseconds, as the cursor carries it.
+  readonly at: string
+  readonly source: AuditSource
+  readonly id: string
+  readonly kind: string
+  readonly actorKind: 'member' | 'system' | 'support'
+  readonly actorMemberId?: string
+  // The person an entry concerns: `member_event.member_id`, `platform_event.member_id` or
+  // `audit_event.subject_member_id`.
+  readonly subjectMemberId?: string
+  readonly caseId?: string
+  readonly fromRole?: MemberRole
+  readonly toRole?: MemberRole
+}
+
+export type AuditListInput = {
+  readonly schoolId: string
+  readonly sources: readonly AuditSource[]
+  // Matches the actor, or the person the entry concerns (AC-4).
+  readonly person?: string
+  // A half open range, `fromAt` included, `toAt` not.
+  readonly fromAt?: Date
+  readonly toAt?: Date
+  readonly cursor?: AuditCursor
+  readonly limit: number
+}
+
+type RawRow = {
+  at: string
+  source: AuditSource
+  id: string
+  kind: string
+  actor_kind: 'member' | 'system' | 'support'
+  actor_member_id: string | null
+  subject_member_id: string | null
+  case_id: string | null
+  from_role: MemberRole | null
+  to_role: MemberRole | null
+}
+
+type Branch = {
+  readonly table: string
+  readonly select: string
+  // Columns that match the "Person" filter.
+  readonly people: readonly string[]
+}
+
+// One branch per log (spec 0016, Feature design): each projects the same columns, and none
+// selects a free text column (`case_event.body`, `reason`) or who in support acted.
+const branches: Readonly<Record<AuditSource, Branch>> = {
+  m: {
+    table: 'member_event',
+    select: `kind, 'member'::text as actor_kind, actor_member_id, member_id as subject_member_id, null::uuid as case_id, from_role, to_role`,
+    people: ['actor_member_id', 'member_id'],
+  },
+  s: {
+    table: 'school_event',
+    select: `kind, 'member'::text as actor_kind, actor_member_id, null::uuid as subject_member_id, null::uuid as case_id, null::text as from_role, null::text as to_role`,
+    people: ['actor_member_id'],
+  },
+  c: {
+    table: 'case_event',
+    select: `kind, actor_kind, actor_member_id, null::uuid as subject_member_id, case_id, null::text as from_role, null::text as to_role`,
+    people: ['actor_member_id'],
+  },
+  p: {
+    table: 'platform_event',
+    select: `kind, 'support'::text as actor_kind, null::uuid as actor_member_id, member_id as subject_member_id, null::uuid as case_id, null::text as from_role, null::text as to_role`,
+    people: ['member_id'],
+  },
+  a: {
+    table: 'audit_event',
+    select: `kind, 'member'::text as actor_kind, actor_member_id, subject_member_id, null::uuid as case_id, null::text as from_role, null::text as to_role`,
+    people: ['actor_member_id', 'subject_member_id'],
+  },
+}
+
+function branchSql(
+  source: AuditSource,
+  input: AuditListInput,
+  newer: boolean,
+): SQL {
+  const b = branches[source]
+  const where: SQL[] = [
+    sql`school_id = ${input.schoolId}`,
+    // The last five years, on the database clock as the prune counts them (AC-2).
+    sql`created_at >= now() - interval '5 years'`,
+  ]
+  if (input.fromAt) where.push(sql`created_at >= ${input.fromAt}`)
+  if (input.toAt) where.push(sql`created_at < ${input.toAt}`)
+  if (input.person) {
+    const person = input.person
+    where.push(
+      sql`(${sql.join(
+        b.people.map((column) => sql`${sql.raw(column)} = ${person}`),
+        sql` or `,
+      )})`,
+    )
+  }
+  const { cursor } = input
+  if (cursor) {
+    const here = sql`(created_at, ${source}::text collate "C", id)`
+    const there = sql`(${cursor.at}::timestamptz, ${cursor.source}::text collate "C", ${cursor.id}::uuid)`
+    where.push(newer ? sql`${here} > ${there}` : sql`${here} < ${there}`)
+  }
+  const order = newer
+    ? sql`created_at asc, id asc`
+    : sql`created_at desc, id desc`
+  return sql`(select created_at as at_ts, ${source}::text as source, id, ${sql.raw(b.select)} from ${sql.raw(b.table)} where ${sql.join(where, sql` and `)} order by ${order} limit ${input.limit + 1})`
+}
+
+export type AuditPage = {
+  readonly entries: readonly AuditEntryRow[]
+  // Where the neighbouring pages start, when they exist.
+  readonly newer?: AuditCursor
+  readonly older?: AuditCursor
+}
+
+// The school log, newest first (spec 0016, AC-1, AC-2): one `UNION ALL` of the five logs, each
+// branch on its own `(school_id, created_at)` index and cut at `limit + 1`, then merged by
+// (`at`, `source`, `id`). Runs on the app role inside `withSchool`, so every table's own policies
+// apply: only the active faglig leder reads any of it.
+export async function listAuditEntries(
+  tx: Tx,
+  input: AuditListInput,
+): Promise<AuditPage> {
+  if (input.sources.length === 0) return { entries: [] }
+  const newer = input.cursor?.direction === 'newer'
+  const union = sql.join(
+    input.sources.map((s) => branchSql(s, input, newer)),
+    sql` union all `,
+  )
+  const order = newer
+    ? sql`at_ts asc, source collate "C" asc, id asc`
+    : sql`at_ts desc, source collate "C" desc, id desc`
+  const result = await tx.execute<RawRow>(
+    sql`select to_char(at_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at, source, id, kind, actor_kind, actor_member_id, subject_member_id, case_id, from_role, to_role from (${union}) u order by ${order} limit ${input.limit + 1}`,
+  )
+  const more = result.rows.length > input.limit
+  const page = result.rows.slice(0, input.limit)
+  const entries = (newer ? [...page].reverse() : page).map(entryOf)
+  const first = entries[0]
+  const last = entries.at(-1)
+  const at = (e: AuditEntryRow, direction: AuditCursor['direction']) => ({
+    direction,
+    at: e.at,
+    source: e.source,
+    id: e.id,
+  })
+  // Going older, a newer page exists whenever we came from one; going newer, the reverse.
+  const hasNewer = newer ? more : input.cursor !== undefined
+  const hasOlder = newer ? true : more
+  return {
+    entries,
+    newer: hasNewer && first ? at(first, 'newer') : undefined,
+    older: hasOlder && last ? at(last, 'older') : undefined,
+  }
+}
+
+function entryOf(r: RawRow): AuditEntryRow {
+  return {
+    at: r.at,
+    source: r.source,
+    id: r.id,
+    kind: r.kind,
+    actorKind: r.actor_kind,
+    actorMemberId: r.actor_member_id ?? undefined,
+    subjectMemberId: r.subject_member_id ?? undefined,
+    caseId: r.case_id ?? undefined,
+    fromRole: r.from_role ?? undefined,
+    toRole: r.to_role ?? undefined,
+  }
+}
+
+export type AuditMember = {
+  readonly id: string
+  readonly givenName?: string
+  readonly familyName?: string
+  readonly role: MemberRole
+  readonly anonymised: boolean
+}
+
+export type AuditCase = {
+  readonly id: string
+  readonly type: CaseTypeKey
+  readonly number: number
+}
+
+export type AuditPageFacts = {
+  readonly members: ReadonlyMap<string, AuditMember>
+  readonly cases: ReadonlyMap<string, AuditCase>
+  // Each actor's role changes after the page's oldest entry, for their role at the time (AC-3).
+  readonly roleChanges: ReadonlyMap<string, readonly LaterRoleChange[]>
+}
+
+// What a page of entries needs beside the ids: names, current roles, case references, and the
+// actors' later role changes, in three queries, one after another, on the same transaction.
+export async function auditPageFacts(
+  tx: Tx,
+  entries: readonly AuditEntryRow[],
+): Promise<AuditPageFacts> {
+  const actorIds = [
+    ...new Set(
+      entries.flatMap((e) => (e.actorMemberId ? [e.actorMemberId] : [])),
+    ),
+  ]
+  const memberIds = [
+    ...new Set([
+      ...actorIds,
+      ...entries.flatMap((e) => (e.subjectMemberId ? [e.subjectMemberId] : [])),
+    ]),
+  ]
+  const caseIds = [
+    ...new Set(entries.flatMap((e) => (e.caseId ? [e.caseId] : []))),
+  ]
+  const oldest = entries.reduce<string | undefined>(
+    (min, e) => (min === undefined || e.at < min ? e.at : min),
+    undefined,
+  )
+  // One after another: a transaction is one connection, which runs one query at a time.
+  const members =
+    memberIds.length === 0
+      ? []
+      : await tx
+          .select({
+            id: member.id,
+            givenName: member.givenName,
+            familyName: member.familyName,
+            role: member.role,
+            anonymisedAt: member.anonymisedAt,
+          })
+          .from(member)
+          .where(inArray(member.id, memberIds))
+  const cases =
+    caseIds.length === 0
+      ? []
+      : await tx
+          .select({
+            id: caseFile.id,
+            type: caseFile.type,
+            number: caseFile.number,
+          })
+          .from(caseFile)
+          .where(inArray(caseFile.id, caseIds))
+  const changes =
+    actorIds.length === 0 || oldest === undefined
+      ? []
+      : await tx
+          .select({
+            memberId: memberEvent.memberId,
+            at: sql<string>`to_char(${memberEvent.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+            fromRole: memberEvent.fromRole,
+          })
+          .from(memberEvent)
+          .where(
+            and(
+              eq(memberEvent.kind, 'role_changed'),
+              inArray(memberEvent.memberId, actorIds),
+              gt(memberEvent.createdAt, sql`${oldest}::timestamptz`),
+            ),
+          )
+  const roleChanges = new Map<string, LaterRoleChange[]>()
+  for (const c of changes) {
+    if (!c.fromRole) continue
+    const list = roleChanges.get(c.memberId) ?? []
+    list.push({ at: c.at, fromRole: c.fromRole })
+    roleChanges.set(c.memberId, list)
+  }
+  return {
+    members: new Map(
+      members.map((m) => [
+        m.id,
+        {
+          id: m.id,
+          givenName: m.givenName ?? undefined,
+          familyName: m.familyName ?? undefined,
+          role: m.role,
+          anonymised: m.anonymisedAt !== null,
+        },
+      ]),
+    ),
+    cases: new Map(cases.map((c) => [c.id, c])),
+    roleChanges,
+  }
+}
