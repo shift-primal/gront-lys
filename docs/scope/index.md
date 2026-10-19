@@ -34,7 +34,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 10 | [School provisioning](access.md) | Slice 2 | done |
 | 11 | [Teacher and office accounts](access.md) | Slice 2 | done |
 | 12 | [Two factor, step up, and account settings](access.md) | Slice 2 | done |
-| 13 | [Audit log](access.md) | Slice 2 | in-progress |
+| 13 | [Audit log](access.md) | Slice 2 | done |
 | 14 | [One login across schools](access.md) | Slice 2 | done |
 | 15 | [School information and teaching offer](people.md) | Slice 3 | done |
 | 16 | [Teacher list and teacher card](people.md) | Slice 3 | done |
@@ -81,7 +81,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 ## Epics
 
 - [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets, demo data, Railway environments, redaction and retention. 10 done.
-- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 6 done, 1 in progress, 1 planned.
+- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 7 done, 1 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 5 done, 4 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 2 done, 3 in progress, 2 planned.
