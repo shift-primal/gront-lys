@@ -75,6 +75,6 @@ The faglig leder gets one answer to "is the school lawfully set up right now?". 
 
 - [ ] #29: each gap as an inbox item with its fix, from the same `readiness` result.
 - [ ] #31 routines and #38 change notice: add their gap kinds here when built.
-- [ ] Etterutdanning (tlf §§ 18, 23 to 25): track hours per approval period and add a yellow gap; needs a decision on how hours are recorded.
+- [x] Etterutdanning (tlf §§ 18, 23 to 25): done by [spec 0023](../0023-approval-period-etterutdanning/index.md) (#53), which records completed parts by date, not hours.
 - [ ] A deputy's view of their own area's classes on the board.
 - [ ] Ask Statens vegvesen whether B78 is covered by a B approval for the faglig leder, and whether mørkekjøring or TIM need a separate teacher qualification.

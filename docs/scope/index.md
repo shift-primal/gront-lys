@@ -71,22 +71,23 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 47 | [Guided school setup](people.md) | Next | planned |
 | 48 | [Report a problem](launch.md) | Next | planned |
 | 49 | [Secrets from Bitwarden Secrets Manager](foundations.md) | Foundation | done |
-| 50 | [Local development and Railway environments](foundations.md) | Foundation | in-progress |
+| 50 | [Local development and Railway environments](foundations.md) | Foundation | done |
 | 51 | [Faglig leder handover and leaving](people.md) | Next | planned |
 | 52 | [Demo data for development and staging](foundations.md) | Foundation | done |
 | 53 | [Approval period and etterutdanning](people.md) | Slice 3 | done |
 | 54 | [Redaction and retention, wired](foundations.md) | Foundation | done |
+| 55 | [Strict Content Security Policy](launch.md) | Slice 9 | planned |
 
 ## Epics
 
-- [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets, demo data, redaction and retention. 9 done.
-- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 4 done, 4 planned.
+- [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets, demo data, Railway environments, redaction and retention. 10 done.
+- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 6 done, 1 in progress, 1 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 5 done, 4 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 2 done, 5 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
-- [Launch](launch.md): landing and legal pages, monitoring, report a problem. 3 planned.
+- [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem. 4 planned.
 
 ## Phases
 
@@ -99,7 +100,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - **Slice 6 (26, 27):** find anything, connect cases without typing IDs.
 - **Slice 7 (28 to 32):** the inbox pulls every source together and keeps itself current.
 - **Slice 8 (33, 34):** evidence for the inspection authority, and old records brought in.
-- **Slice 9 (35, 36):** ready for the first real school.
+- **Slice 9 (35, 36, 55):** ready for the first real school.
 - **Next (37 to 48):** the brief's Next list, numbered so you can pick them up in order after launch.
 
 ## Deferred (Later)
@@ -126,7 +127,7 @@ Small gaps the reviews found and left on purpose. Each names when it starts to m
 - **Visibility cost on long lists** (#5): the child table policies run `app_case_visible` once per row. Measure when #26 or #29 list many cases.
 - **Inbox paging** (#8, spec 0007, [the review](https://github.com/shift-primal/gront-lys-app/blob/58181ff1248b1e781a7cc3a03b034c7948a3bc8a/docs/reviews/2026-10-04-feat-core-loop-inbox.md)): `listInboxCases` (`packages/db/src/inbox.ts`) has no upper bound and runs a correlated subquery per row for the step time and the reporter. Fine at pilot size; page it with #29 or when a school's inbox grows.
 - **Leader reset and the person's own budget** (#11, spec 0010, [the review](https://github.com/shift-primal/gront-lys-app/blob/58181ff1248b1e781a7cc3a03b034c7948a3bc8a/docs/reviews/2026-10-05-feat-member-running.md)): a leader's "Send e-post for nytt passord" spends the same per email budget (3 an hour) as the person's own "Glemt passord", so a leader can use it up for an hour. The leader's reset also holds the school lock while Better Auth makes the token, and `password_reset_sent` records that the leader's request passed both limits, not that the mail went (a reset racing the person's own can be dropped by Better Auth's hook). Fine at pilot size; give leader resets their own budget if a school reports it.
-- **Strict Content Security Policy** (spec 0001): the script and style rules need nonces for TanStack Start's inline hydration script, which `apps/web/src/nitro/security-headers.ts` does not send yet (it sends the rest). Needs its own small spec; do it before #35 puts the first public page live.
+- **Strict Content Security Policy** (spec 0001): the script and style rules need nonces for TanStack Start's inline hydration script, which `apps/web/src/nitro/security-headers.ts` does not send yet (it sends the rest). Needs its own small spec; do it before #35 puts the first public page live. Now #55.
 - **Every service resolves every secret** (spec 0012): varlock resolves all of `.env.production` (and `.env.staging`) in each service, so the worker and the backup cron both hold `BETTER_AUTH_SECRET` (the session signing key), the web app holds the backup bucket keys, and so on. The table in spec 0012 says the secret goes to web only, and `docs/runbooks/backups.md` admits the problem only for the backup keys. Fine while the worker runs only our code. Split the env per service before #33 runs headless Chromium in the worker for PDFs, since a page that escapes Chromium could then sign sessions.
 - **The platform audit trail trusts its caller** (#10, spec 0008): `platform_event_platform_insert` is `WITH CHECK (true)` (`packages/db/src/schema/platform-event.ts`), so the platform connection can write any `actor_user_id`, and nothing binds it to the signed in admin. The platform role also holds table level SELECT on `member_invite`, `token_hash` included (migration 0016). Fine with one system admin. Bind the actor (`app.user_id` set by `platformHandler`, checked by the policy) and narrow the SELECT to columns before a second admin or the support session (Deferred) arrives.
 - **A database error can carry content into a log** (spec 0001): the pino `err` serializer (`packages/config/src/logger.ts`) keeps every field of a `pg` error, `detail` ("Failing row contains (...)") included, and only scrubs tokens. An unexpected constraint error on `case_section` or `teacher_*` would log the row: an elevnummer, a description, a health date. No CHECK on those rows reads the content today, so nothing triggers it. Drop `detail` (and `where`) in the serializer before a CHECK on section content is added, and before #36.

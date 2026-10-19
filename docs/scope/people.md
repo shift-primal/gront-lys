@@ -29,7 +29,7 @@ spec [0023](../specs/0023-approval-period-etterutdanning/index.md) · build afte
 - [x] Verify it: `/check verify approval period and etterutdanning`
 - [x] Test it: `/test approval period and etterutdanning`
 - [x] Review it (fresh model): `/check review approval period and etterutdanning`
-- [ ] Document it: `/document approval period and etterutdanning`
+- [x] Document it: `/document approval period and etterutdanning` (CHANGELOG, PR #107)
 
 ## Next
 
