@@ -1,10 +1,20 @@
 export {
+  type AccountEventCursor,
   type AuditCursor,
   auditAtPattern,
+  decodeAccountEventCursor,
   decodeAuditCursor,
+  encodeAccountEventCursor,
   encodeAuditCursor,
 } from './cursor.ts'
 export { isRecordedRead, type LaterRoleChange, roleAt } from './entries.ts'
+export {
+  type AuditFilter,
+  auditFilterSchema,
+  auditRange,
+  isFiltered,
+  isFirstOpen,
+} from './filter.ts'
 export { nextDeletionDay } from './retention.ts'
 export {
   type AuditArea,

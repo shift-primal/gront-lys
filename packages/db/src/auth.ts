@@ -1,3 +1,4 @@
+import type { AccountEventCursor } from '@gront-lys/core/audit'
 import type {
   AccountEventKind,
   SignInFailedReason,
@@ -174,6 +175,70 @@ export async function listAccountSessions(
     ipAddress: r.ipAddress ?? undefined,
     userAgent: r.userAgent ?? undefined,
   }))
+}
+
+export type AccountEventRow = {
+  // The database's own UTC text with microseconds, as the cursor carries it.
+  readonly at: string
+  readonly id: string
+  readonly kind: AccountEventKind
+  readonly reason?: SignInFailedReason
+  // Cleared after 90 days by the nightly cleanup (spec 0006, AC-11).
+  readonly ipAddress?: string
+  readonly userAgent?: string
+}
+
+// "Hendelser på kontoen" on /konto (spec 0016, AC-11): the account's own events, newest first,
+// a keyset on (`at`, `id`) served by `account_event_user_at_idx`. The app role's policy already
+// limits the rows to `app_user_id()`; the `user_id` filter says the same in the query.
+export async function listAccountEvents(
+  tx: Tx,
+  input: {
+    readonly userId: string
+    readonly cursor?: AccountEventCursor
+    readonly limit: number
+  },
+): Promise<{
+  readonly events: readonly AccountEventRow[]
+  readonly older?: AccountEventCursor
+}> {
+  const { cursor } = input
+  const rows = await tx
+    .select({
+      at: sql<string>`to_char(${accountEvent.at} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      id: accountEvent.id,
+      kind: accountEvent.kind,
+      reason: accountEvent.reason,
+      ipAddress: accountEvent.ipAddress,
+      userAgent: accountEvent.userAgent,
+    })
+    .from(accountEvent)
+    .where(
+      and(
+        eq(accountEvent.userId, input.userId),
+        cursor
+          ? sql`(${accountEvent.at}, ${accountEvent.id}) < (${cursor.at}::timestamptz, ${cursor.id}::uuid)`
+          : undefined,
+      ),
+    )
+    .orderBy(desc(accountEvent.at), desc(accountEvent.id))
+    .limit(input.limit + 1)
+  const events = rows.slice(0, input.limit).map((r) => ({
+    at: r.at,
+    id: r.id,
+    kind: r.kind,
+    reason: r.reason ?? undefined,
+    ipAddress: r.ipAddress ?? undefined,
+    userAgent: r.userAgent ?? undefined,
+  }))
+  const last = events.at(-1)
+  return {
+    events,
+    older:
+      rows.length > input.limit && last
+        ? { at: last.at, id: last.id }
+        : undefined,
+  }
 }
 
 // Ends the account's own sessions, never the current one, and records one `session_revoked`

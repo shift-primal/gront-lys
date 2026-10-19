@@ -4,10 +4,12 @@ import {
   auditEventKinds,
   auditSources,
 } from '@gront-lys/core/audit'
+import { accountEventKinds, signInFailedReasons } from '@gront-lys/core/auth'
 import { caseEventKinds } from '@gront-lys/core/cases'
 import { platformEventKinds } from '@gront-lys/core/platform'
 import { memberEventKinds, schoolEventKinds } from '@gront-lys/core/tenancy'
 import { describe, expect, it } from 'vitest'
+import { accountEventText } from '../../../src/features/account/event-words'
 import {
   actionText,
   actorText,
@@ -24,7 +26,7 @@ const kindsBySource: Readonly<Record<AuditSource, readonly string[]>> = {
 }
 
 // Spec 0016, AC-12: every kind of the five school logs has bokmål words and an area, so a new
-// kind fails here until it gets them. Account kinds join with the /konto section (task 6).
+// kind fails here until it gets them, and so does every account kind and sign in failure reason.
 describe('audit words', () => {
   it('words every kind of every log, and gives every log an area', () => {
     for (const source of auditSources) {
@@ -42,6 +44,22 @@ describe('audit words', () => {
         expect(text, `${source} ${kind}`).not.toMatch(/[{}_]/)
       }
     }
+  })
+
+  it('words every account kind and every reason a sign in failed', () => {
+    const texts = [
+      ...accountEventKinds
+        .filter((kind) => kind !== 'sign_in_failed')
+        .map((kind) => accountEventText({ kind })),
+      ...signInFailedReasons.map((reason) =>
+        accountEventText({ kind: 'sign_in_failed', reason }),
+      ),
+    ]
+    for (const text of texts) expect(text).not.toMatch(/[{}_]/)
+    expect(new Set(texts).size).toBe(texts.length)
+    expect(
+      accountEventText({ kind: 'sign_in_failed', reason: 'wrong_password' }),
+    ).toBe('Mislykket innlogging: feil passord')
   })
 
   it('words a role change with both roles at the time', () => {

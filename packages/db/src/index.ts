@@ -12,6 +12,7 @@ export {
   type AuditPageFacts,
   type AuditPruneCounts,
   auditPageFacts,
+  auditPeople,
   listAuditEntries,
   oldestAuditAt,
   pruneAuditLog,
@@ -19,6 +20,7 @@ export {
 } from './audit.ts'
 export {
   type AccountEventInput,
+  type AccountEventRow,
   type AccountSecurityFacts,
   type AccountSession,
   type AuthCleanupCounts,
@@ -32,6 +34,7 @@ export {
   endAccountSessions,
   findUserIdByEmail,
   forgetTrustedBrowsers,
+  listAccountEvents,
   listAccountSessions,
   markEmailVerified,
   type RequestFacts,

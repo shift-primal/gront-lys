@@ -59,6 +59,8 @@ export const getTeacherCard = createServerFn({ method: 'GET' })
     schoolHandler('teacher.viewCard', (ctx) => getTeacherCardAction(ctx), {
       ...hide,
       target: (data) => data.memberId,
+      // Recorded once per session per card, never for your own (spec 0016, AC-6).
+      audit: { kind: 'teacher_card_viewed' },
     }),
   )
 

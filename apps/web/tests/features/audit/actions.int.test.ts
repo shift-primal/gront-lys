@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { AuditFilter } from '@gront-lys/core/audit'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   connectTestDbs,
@@ -91,13 +92,19 @@ describe.skipIf(!testEnv)('the school log action', () => {
     logger: { warn: () => {} },
   })
 
-  const list = (userId: string, cursor?: string) =>
+  const list = (userId: string, filter: AuditFilter = {}) =>
     runSchoolAction(deps(userId), {
       action: 'auditLog.read',
       hideForbidden: true,
-      data: { slug: school.slug, cursor },
+      data: { slug: school.slug, ...filter },
       handler: listAuditLogAction,
     })
+
+  const kinds = async (filter: AuditFilter) => {
+    const answer = await list(leaderUser, filter)
+    if (!answer.ok) throw new Error(answer.error)
+    return answer.value.entries.map((e) => `${e.source} ${e.kind}`)
+  }
 
   it('answers not found to anyone but the faglig leder', async () => {
     expect(await list(deputyUser)).toEqual({ ok: false, error: 'not_found' })
@@ -180,8 +187,71 @@ describe.skipIf(!testEnv)('the school log action', () => {
   })
 
   it('reads a malformed cursor as the first page', async () => {
-    const answer = await list(leaderUser, 'o|nonsense')
+    const answer = await list(leaderUser, { cursor: 'o|nonsense' })
     if (!answer.ok) throw new Error(answer.error)
     expect(answer.value.entries).toHaveLength(6)
+  })
+
+  // AC-4.
+  it('offers the members with a name as people, the anonymised one left out', async () => {
+    const answer = await list(leaderUser)
+    if (!answer.ok) throw new Error(answer.error)
+    expect(answer.value.people.map((p) => p.id).sort()).toEqual(
+      [leader, deputy].sort(),
+    )
+  })
+
+  it('filters by area', async () => {
+    expect(await kinds({ area: 'support' })).toEqual(['p dpa_recorded'])
+    expect(await kinds({ area: 'access' })).toEqual([
+      'a school_opened',
+      'a school_opened',
+    ])
+  })
+
+  it('filters by a person as the actor or the person acted on', async () => {
+    expect(await kinds({ person: deputy })).toEqual([
+      'a school_opened',
+      'm role_changed',
+      'a school_opened',
+    ])
+  })
+
+  it('drops a person who is not one of the people', async () => {
+    const answer = await list(leaderUser, { person: gone })
+    if (!answer.ok) throw new Error(answer.error)
+    expect(answer.value.filter.person).toBeUndefined()
+    expect(answer.value.entries).toHaveLength(6)
+  })
+
+  it('filters by Oslo days, both included', async () => {
+    expect(await kinds({ from: '2026-10-03', to: '2026-10-04' })).toEqual([
+      'm member_deactivated',
+      'a school_opened',
+    ])
+    expect(await kinds({ from: '2026-10-06' })).toEqual(['p dpa_recorded'])
+  })
+
+  it('answers "Til" before "Fra" with nothing listed', async () => {
+    const answer = await list(leaderUser, {
+      from: '2026-10-04',
+      to: '2026-10-03',
+    })
+    if (!answer.ok) throw new Error(answer.error)
+    expect(answer.value.rangeReversed).toBe(true)
+    expect(answer.value.entries).toEqual([])
+  })
+
+  // Last, since it adds an entry: 23:30 in Oslo belongs to that Oslo day, not the UTC one.
+  it('counts an entry late in the evening to its Oslo day', async () => {
+    await dbs.owner.query(
+      `insert into audit_event (school_id, actor_member_id, kind, session_id, created_at)
+       values ($1, $2, 'school_opened', $3, '2026-10-07T21:30:00Z')`,
+      [school.id, leader, randomUUID()],
+    )
+    expect(await kinds({ from: '2026-10-07', to: '2026-10-07' })).toEqual([
+      'a school_opened',
+    ])
+    expect(await kinds({ from: '2026-10-08' })).toEqual([])
   })
 })

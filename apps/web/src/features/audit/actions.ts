@@ -1,12 +1,13 @@
 import {
-  type AuditCursor,
+  type AuditFilter,
   type AuditSource,
   auditPageSize,
-  auditSources,
+  auditRange,
   decodeAuditCursor,
   encodeAuditCursor,
   nextDeletionDay,
   roleAt,
+  sourcesOf,
 } from '@gront-lys/core/audit'
 import { caseReference } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
@@ -15,6 +16,7 @@ import {
   type AuditEntryRow,
   type AuditPageFacts,
   auditPageFacts,
+  auditPeople,
   listAuditEntries,
   oldestAuditAt,
 } from '@gront-lys/db'
@@ -60,6 +62,12 @@ export type AuditLine = {
 }
 
 export type AuditLogPage = {
+  // The filters as applied: a malformed value or a person who is not one of `people` is dropped.
+  readonly filter: Omit<AuditFilter, 'cursor'>
+  // "Til" before "Fra" (AC-4): the page says so and lists nothing.
+  readonly rangeReversed: boolean
+  // The "Person" filter's choices.
+  readonly people: readonly { readonly id: string; readonly name: string }[]
   readonly entries: readonly AuditLine[]
   readonly newerCursor?: string
   readonly olderCursor?: string
@@ -122,25 +130,46 @@ function objectOf(e: AuditEntryRow, facts: AuditPageFacts): AuditObject {
   return { kind: 'school' }
 }
 
-// The "Logg" page (spec 0016, AC-1 to AC-3): one page of the school log, newest first, with the
-// names, roles and case references it needs. Only the active faglig leder reaches it.
+// The "Logg" page (spec 0016, AC-1 to AC-4): one page of the school log, newest first and
+// filtered, with the names, roles and case references it needs. Only the active faglig leder
+// reaches it.
 export async function listAuditLogAction(
-  ctx: SchoolHandlerContext<{ readonly cursor?: string }>,
+  ctx: SchoolHandlerContext<AuditFilter>,
 ): Promise<{ readonly ok: true; readonly value: AuditLogPage }> {
-  const cursor: AuditCursor | undefined = ctx.data.cursor
-    ? decodeAuditCursor(ctx.data.cursor)
+  const { cursor: cursorText, ...asked } = ctx.data
+  const people = await auditPeople(ctx.tx)
+  const filter = {
+    ...asked,
+    person: people.some((p) => p.id === asked.person)
+      ? asked.person
+      : undefined,
+  }
+  const oldest = await oldestAuditAt(ctx.tx, ctx.scope.schoolId)
+  const retention = oldest
+    ? { oldestDay: osloDay(oldest), deletesBy: nextDeletionDay(oldest) }
     : undefined
+  const range = auditRange(filter)
+  if (!range.ok) {
+    return {
+      ok: true,
+      value: { filter, rangeReversed: true, people, entries: [], retention },
+    }
+  }
   const page = await listAuditEntries(ctx.tx, {
     schoolId: ctx.scope.schoolId,
-    sources: auditSources,
-    cursor,
+    sources: sourcesOf(filter.area),
+    person: filter.person,
+    ...range.value,
+    cursor: cursorText ? decodeAuditCursor(cursorText) : undefined,
     limit: auditPageSize,
   })
   const facts = await auditPageFacts(ctx.tx, page.entries)
-  const oldest = await oldestAuditAt(ctx.tx, ctx.scope.schoolId)
   return {
     ok: true,
     value: {
+      filter,
+      rangeReversed: false,
+      people,
       entries: page.entries.map((e) => ({
         key: `${e.source}-${e.id}`,
         at: e.at,
@@ -153,9 +182,7 @@ export async function listAuditLogAction(
       })),
       newerCursor: page.newer ? encodeAuditCursor(page.newer) : undefined,
       olderCursor: page.older ? encodeAuditCursor(page.older) : undefined,
-      retention: oldest
-        ? { oldestDay: osloDay(oldest), deletesBy: nextDeletionDay(oldest) }
-        : undefined,
+      retention,
     },
   }
 }

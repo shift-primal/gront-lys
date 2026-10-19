@@ -7,6 +7,7 @@ import {
   countTrustedBrowsers,
   endAccountSessions,
   forgetTrustedBrowsers,
+  listAccountEvents,
   listAccountSessions,
   recordAccountEvents,
 } from '../src/auth.ts'
@@ -231,6 +232,59 @@ describe.skipIf(!testEnv)('auth persistence (spec 0006)', () => {
         [userId],
       )
       expect(deleted.rowCount).toBe(1)
+    })
+  })
+
+  // Spec 0016, AC-11: "Hendelser på kontoen".
+  describe('listAccountEvents', () => {
+    it('pages the account own events newest first, never another account', async () => {
+      const mine = await fx.user()
+      const theirs = await fx.user()
+      const at = (n: number) => new Date(Date.UTC(2026, 9, 1, 8, n))
+      for (let n = 0; n < 5; n++) {
+        await dbs.owner.query(
+          `insert into account_event (user_id, kind, reason, ip_address, user_agent, at)
+           values ($1, $2, $3, $4, $5, $6)`,
+          n === 1
+            ? [mine, 'sign_in_failed', 'wrong_password', null, null, at(n)]
+            : [mine, 'sign_in', null, '203.0.113.7', 'Firefox/143.0', at(n)],
+        )
+      }
+      await dbs.owner.query(
+        `insert into account_event (user_id, kind, at) values ($1, 'sign_in', $2)`,
+        [theirs, at(9)],
+      )
+      const read = (cursor?: { at: string; id: string }) =>
+        withAccount(dbs.app.db, { userId: mine }, (tx) =>
+          listAccountEvents(tx, { userId: mine, cursor, limit: 2 }),
+        )
+      const first = await read()
+      expect(first.events.map((e) => e.at)).toEqual([
+        '2026-10-01T08:04:00.000000Z',
+        '2026-10-01T08:03:00.000000Z',
+      ])
+      expect(first.events[0]).toMatchObject({
+        kind: 'sign_in',
+        ipAddress: '203.0.113.7',
+        userAgent: 'Firefox/143.0',
+      })
+      const second = await read(first.older)
+      const third = await read(second.older)
+      expect(third.events).toHaveLength(1)
+      expect(third.older).toBeUndefined()
+      expect(second.events[1]).toEqual({
+        at: '2026-10-01T08:01:00.000000Z',
+        id: second.events[1]?.id,
+        kind: 'sign_in_failed',
+        reason: 'wrong_password',
+        ipAddress: undefined,
+        userAgent: undefined,
+      })
+      // Asked for another account, the app role's policy still shows nothing.
+      const other = await withAccount(dbs.app.db, { userId: mine }, (tx) =>
+        listAccountEvents(tx, { userId: theirs, limit: 2 }),
+      )
+      expect(other.events).toEqual([])
     })
   })
 

@@ -39,3 +39,24 @@ export function decodeAuditCursor(text: string): AuditCursor | undefined {
     id,
   }
 }
+
+// Where the next page of the account's own events starts (spec 0016, AC-11): the last row's `at`,
+// as the database's UTC text with microseconds, and its id.
+export type AccountEventCursor = {
+  readonly at: string
+  readonly id: string
+}
+
+export function encodeAccountEventCursor(cursor: AccountEventCursor): string {
+  return `${cursor.at}_${cursor.id}`
+}
+
+export function decodeAccountEventCursor(
+  text: string,
+): AccountEventCursor | undefined {
+  const [at, id, ...rest] = text.split('_')
+  if (rest.length > 0 || !at || !id) return undefined
+  if (!auditAtPattern.test(at) || Number.isNaN(Date.parse(at))) return undefined
+  if (!uuidPattern.test(id)) return undefined
+  return { at, id }
+}
