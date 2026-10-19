@@ -218,7 +218,7 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
     page.getByText(/annen dokumentasjon: Attest fra Sverige/),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: 'Bekreft Klasse A2 på nytt' }),
+    page.getByRole('button', { name: 'Bekreft på nytt: Klasse A2' }),
   ).toBeVisible()
   await noAxeViolations(page)
 
