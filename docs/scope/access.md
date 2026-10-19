@@ -31,7 +31,7 @@ spec [0016](../specs/0016-audit-log/index.md) · build after #12 (one migration 
   - [x] Thin thread and every source: the migration, `school_opened`, the leader only "Logg" page over all five logs with words for every kind (AC-1, AC-2, AC-3, AC-5, AC-7, AC-8, AC-12, AC-13) (account kinds' words come with the `/konto` milestone)
   - [x] Retention: `prune_audit_log()` in the nightly cleanup and the next deletion date (AC-9, AC-10)
   - [x] Filters, sensitive reads and own account events on `/konto` (AC-4, AC-6, AC-11)
-  - [ ] Prove it: Playwright and axe over the log and `/konto` (AC-1, AC-4, AC-11, AC-14)
+  - [x] Prove it: Playwright and axe over the log and `/konto` (AC-1, AC-4, AC-11, AC-14)
 - [ ] Verify it: `/check verify audit log`
 - [ ] Test it: `/test audit log`
 - [ ] Review it (fresh model): `/check review audit log`

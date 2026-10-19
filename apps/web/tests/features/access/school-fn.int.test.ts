@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { listAuditEntries } from '@gront-lys/db'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   connectTestDbs,
@@ -316,6 +317,54 @@ describe.skipIf(!testEnv)('runSchoolAction on the app role', () => {
       expect(await reads(session)).toEqual([
         { kind: 'teacher_card_viewed', actor: leader, subject: teacher },
       ])
+    })
+
+    it('answers a card that is no member of the school with the body, recording nothing', async () => {
+      const session = randomUUID()
+      const elsewhere = await fx.member({ schoolId: (await fx.school()).id })
+      for (const targetId of [randomUUID(), elsewhere]) {
+        expect(
+          await runSchoolAction(as(leaderUser, session), {
+            action: 'teacher.viewCard',
+            data: { slug: school.slug },
+            targetId,
+            audit: 'teacher_card_viewed',
+            handler: async () => ({ ok: false as const, error: 'not_found' }),
+          }),
+        ).toEqual({ ok: false, error: 'not_found' })
+      }
+      expect(await reads(session)).toEqual([])
+    })
+
+    it('lets the body see its own record, and takes it back with the body writes on a refusal', async () => {
+      const session = randomUUID()
+      const seen = await runSchoolAction(as(leaderUser, session), {
+        action: 'auditLog.read',
+        data: { slug: school.slug },
+        audit: 'audit_log_viewed',
+        handler: async ({ tx, scope }) => {
+          const page = await listAuditEntries(tx, {
+            schoolId: scope.schoolId,
+            sources: ['a'],
+            limit: 50,
+          })
+          return {
+            ok: true as const,
+            value: page.entries.filter((e) => e.kind === 'audit_log_viewed')
+              .length,
+          }
+        },
+      })
+      expect(seen).toEqual({ ok: true, value: 1 })
+
+      const refused = randomUUID()
+      await runSchoolAction(as(leaderUser, refused), {
+        action: 'auditLog.read',
+        data: { slug: school.slug },
+        audit: 'audit_log_viewed',
+        handler: async () => ({ ok: false as const, error: 'stale' }),
+      })
+      expect(await reads(refused)).toEqual([])
     })
   })
 })

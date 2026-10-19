@@ -17,6 +17,7 @@ export {
   oldestAuditAt,
   pruneAuditLog,
   recordAuditEvent,
+  withAuditRead,
 } from './audit.ts'
 export {
   type AccountEventInput,

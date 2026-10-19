@@ -10,6 +10,7 @@ const fake = vi.hoisted(() => {
   const ownDb = { name: 'own connection' }
   // What the next `withSchool` opens: a scope, or the refusal it answers.
   const opens: { next: unknown } = { next: undefined }
+  const recordAuditEvent = vi.fn(async (_tx: unknown, _input: unknown) => {})
   return {
     tx,
     ownDb,
@@ -28,7 +29,18 @@ const fake = vi.hoisted(() => {
     readSchoolName: vi.fn(),
     rememberLastSchool: vi.fn(async () => {}),
     accountSecurityFacts: vi.fn(),
-    recordAuditEvent: vi.fn(async () => {}),
+    recordAuditEvent,
+    // The savepoint is the database's; here the record simply comes before the body.
+    withAuditRead: vi.fn(
+      async (
+        auditTx: unknown,
+        input: unknown,
+        body: () => Promise<unknown>,
+      ): Promise<unknown> => {
+        await recordAuditEvent(auditTx, input)
+        return body()
+      },
+    ),
   }
 })
 vi.mock('@gront-lys/db', async (importOriginal) => ({
@@ -37,7 +49,7 @@ vi.mock('@gront-lys/db', async (importOriginal) => ({
   readSchoolName: fake.readSchoolName,
   rememberLastSchool: fake.rememberLastSchool,
   accountSecurityFacts: fake.accountSecurityFacts,
-  recordAuditEvent: fake.recordAuditEvent,
+  withAuditRead: fake.withAuditRead,
 }))
 vi.mock('../../../src/features/auth/server.ts', () => ({
   serverContext: () => ({ db: fake.ownDb }),
