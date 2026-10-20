@@ -65,7 +65,7 @@ export default definePlugin((nitroApp) => {
   )
   nitroApp.hooks?.hook('request', () => ready)
 
-  const headers = securityHeaders(env.APP_URL)
+  const headers = securityHeaders(env.APP_URL, env.SENTRY_DSN)
   nitroApp.hooks?.hook('response', (response) => {
     try {
       applySecurityHeaders(response.headers, headers)

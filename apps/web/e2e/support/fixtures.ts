@@ -125,6 +125,22 @@ export const test = base.extend<
   { data: E2eData },
   { leader: Leader; admin: Admin; caseFile: () => Promise<CaseFile> }
 >({
+  // Every page a test drives fails it when the browser refuses anything under the Content
+  // Security Policy, so a missing nonce shows up on whichever page first loses it (#127).
+  page: async ({ page }, use) => {
+    const refused: string[] = []
+    page.on('console', (message) => {
+      if (
+        message.type() === 'error' &&
+        message.text().includes('Content Security Policy')
+      ) {
+        refused.push(`${message.text()} ${page.url()}`)
+      }
+    })
+    await use(page)
+    expect(refused, 'refused by the Content Security Policy').toEqual([])
+  },
+
   // Each test's own browser context comes from its own IP.
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this pattern
   extraHTTPHeaders: async ({}, use) => {
