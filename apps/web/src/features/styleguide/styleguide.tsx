@@ -1,6 +1,7 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
+import { Callout } from '@gront-lys/ui/callout'
 import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Dialog } from '@gront-lys/ui/dialog'
@@ -347,6 +348,7 @@ export function Styleguide() {
           <InlineStatus tone="danger">
             {m.styleguide_status_danger()}
           </InlineStatus>
+          <Callout label={m.legal_missing()}>{m.styleguide_callout()}</Callout>
         </div>
       </Group>
       <Group title={m.styleguide_patterns()}>

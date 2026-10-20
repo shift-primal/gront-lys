@@ -1,30 +1,34 @@
 import { m } from '@gront-lys/i18n/messages'
+import type { ClientConfig } from '#/features/shell/client-config'
+import { pageHead } from '#/features/shell/page-head'
 import { isIndexable, type PublicPath } from './pages'
-import { siteOrigin } from './site-origin'
 
 export const socialCard = { path: '/social-card.png', width: 1200, height: 630 }
 
-// A public page's `head` (spec 0027, AC-8, AC-9): its title, description, canonical link and
-// social card. `robots` overrides the root route's `noindex` only for an indexable page, since
-// TanStack keeps the deepest route's tag per name.
+// A public page's `head` (spec 0027, AC-8, AC-9): `pageHead`'s title, a description, the
+// canonical link and the social card. `robots` overrides the root route's `noindex` only for
+// an indexable page, since TanStack keeps the deepest route's tag per name. The origin comes
+// from the client config, so the server and the browser write the same absolute URLs.
 export function publicHead({
   path,
-  title,
+  page,
   description,
-  environment,
+  config,
 }: {
   readonly path: PublicPath
-  readonly title: string
+  readonly page: string
   readonly description: string
-  readonly environment: string
+  readonly config: Pick<ClientConfig, 'environment' | 'origin'>
 }) {
-  const origin = siteOrigin()
+  const origin = config.origin ?? ''
   const url = `${origin}${path}`
+  const { meta } = pageHead(page)
+  const title = m.page_title({ page })
   return {
     meta: [
-      { title },
+      ...meta,
       { name: 'description', content: description },
-      ...(isIndexable(path, environment)
+      ...(isIndexable(path, config.environment)
         ? [{ name: 'robots', content: 'index, follow' }]
         : []),
       { property: 'og:type', content: 'website' },

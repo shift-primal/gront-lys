@@ -12,9 +12,9 @@ Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/
 | Purposes | Signing people in and keeping accounts safe; sending the email a person asks for or needs (invites, password reset, confirming a new address); detecting and stopping abuse (throttling, security events). |
 | People | Everyone with an account: school staff and the operator's system admins. |
 | Data | Name, email address, password hash, two factor secret and recovery codes (encrypted), sessions with IP address and browser, account security events with IP address and browser, email delivery status (no address, subject or body), the last school opened. |
-| Recipients | The processors below. Nobody else. |
+| Recipients | The processors below. The Pwned Passwords check (Have I Been Pwned) gets the first five characters of a SHA-1 hash of a new password, never the password or the email. |
 | Transfers | Stored in the EU. Neon, Railway, Sentry and Cloudflare are US companies; basis open (#120). |
-| Deletion | Account: while it exists, deleted by hand on request until [#137](https://github.com/shift-primal/gront-lys-app/issues/137). Session: at sign out, or 7 days without use. Remembered browser: 30 days. Account security events: IP address and browser cleared after 90 days, the event deleted after 5 years. Email delivery rows: 90 days. Invite links: valid 7 days, hash and expiry cleared 30 days after expiry. Backups: 35 days. |
+| Deletion | Account: while it exists, deleted by hand on request until [#137](https://github.com/shift-primal/gront-lys-app/issues/137). Session: at sign out, or 7 days without use. Remembered browser: 30 days. Account security events: IP address and browser cleared after 90 days, the event deleted after 5 years. Email delivery rows: 90 days. A queued email holds the address in the job until sent, at most 7 days after a failed send. Sign in throttling rows with the IP: 1 day. Password reset links: 1 hour. Invite links: valid 7 days, hash and expiry cleared 30 days after expiry. Backups: 35 days. |
 | Security | See *Security* below. |
 
 ## Processor: the schools' records (art. 30 (2))
@@ -37,6 +37,8 @@ Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/
 | Sentry (US) | Error reports, stack traces only, no personal data | EU data region, Germany |
 | Mailjet (France) | Sends email | EU |
 | Cloudflare (US) | The encrypted nightly backups (R2) | EU jurisdiction |
+
+Not yet checked: how long Mailjet keeps sent messages and logs, and how long Neon keeps its own restore history.
 
 ## Activities
 

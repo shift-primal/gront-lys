@@ -7,9 +7,9 @@ export const Route = createFileRoute('/databehandleravtale')({
   head: ({ match }) =>
     publicHead({
       path: '/databehandleravtale',
-      title: m.page_title({ page: m.processing_title() }),
+      page: m.processing_title(),
       description: m.processing_description(),
-      environment: match.context.clientConfig.environment,
+      config: match.context.clientConfig,
     }),
   component: DpaPage,
 })

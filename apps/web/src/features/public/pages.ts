@@ -1,3 +1,5 @@
+import { operator } from './operator'
+
 // The public pages: the only ones a search engine may index (spec 0027, AC-8). Every other
 // page keeps the root route's `noindex`, so a new app page is never indexable by accident.
 export const publicPages = [
@@ -9,7 +11,7 @@ export const publicPages = [
 
 export type PublicPath = (typeof publicPages)[number]['path']
 
-// `draft` until the lawyer's answers are in (#120): the legal pages show the draft notice and
+// `draft` until the lawyer's answers are in (issue 120): the legal pages show the draft notice and
 // stay out of the index and the sitemap. Flip to `final` with the finished text.
 export const legalText: 'draft' | 'final' = 'draft'
 
@@ -19,23 +21,35 @@ export const legalUpdatedOn: string | undefined = undefined
 // The agreement's version, the same text the admin records as `dpa_version` (spec 0008).
 export const dpaVersion: string | undefined = undefined
 
+type Readiness = {
+  readonly text: 'draft' | 'final'
+  // The landing page names the contact email; without it the page shows a "Mangler" box.
+  readonly contact: boolean
+}
+
+const current: Readiness = {
+  text: legalText,
+  contact: operator.email !== undefined,
+}
+
 export function isIndexable(
   path: PublicPath,
   environment: string,
-  text: 'draft' | 'final' = legalText,
+  ready: Readiness = current,
 ): boolean {
   if (environment !== 'production') return false
   const page = publicPages.find((p) => p.path === path)
-  return page !== undefined && (!page.legal || text === 'final')
+  if (page === undefined) return false
+  return page.legal ? ready.text === 'final' : ready.contact
 }
 
 export function indexablePaths(
   environment: string,
-  text: 'draft' | 'final' = legalText,
+  ready: Readiness = current,
 ): readonly PublicPath[] {
   return publicPages
     .map((p) => p.path)
-    .filter((path) => isIndexable(path, environment, text))
+    .filter((path) => isIndexable(path, environment, ready))
 }
 
 // Production lets crawlers in everywhere but the API and names the sitemap; staging and local

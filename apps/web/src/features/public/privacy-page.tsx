@@ -56,6 +56,7 @@ export function PrivacyPage() {
       <LegalSection id="mottakere" title={m.privacy_recipients_title()}>
         <p>{m.privacy_recipients_text()}</p>
         <ProcessorTable />
+        <p>{m.privacy_recipients_pwned()}</p>
       </LegalSection>
       <LegalSection id="overforing" title={m.privacy_transfer_title()}>
         <p>{m.privacy_transfer_text()}</p>
@@ -63,8 +64,10 @@ export function PrivacyPage() {
       </LegalSection>
       <LegalSection id="lagring" title={m.privacy_retention_title()}>
         <AccountRetention />
+        <Missing>{m.legal_missing_mailjet_retention()}</Missing>
       </LegalSection>
       <LegalSection id="rettigheter" title={m.privacy_rights_title()}>
+        <p>{m.privacy_rights_lead()}</p>
         <Bullets
           items={[
             m.privacy_rights_access(),

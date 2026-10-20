@@ -7,9 +7,9 @@ export const Route = createFileRoute('/personvern')({
   head: ({ match }) =>
     publicHead({
       path: '/personvern',
-      title: m.page_title({ page: m.privacy_title() }),
+      page: m.privacy_title(),
       description: m.privacy_description(),
-      environment: match.context.clientConfig.environment,
+      config: match.context.clientConfig,
     }),
   component: PrivacyPage,
 })

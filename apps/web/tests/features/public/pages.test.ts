@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { publicHead } from '#/features/public/head'
 import {
   indexablePaths,
   isIndexable,
@@ -7,26 +8,63 @@ import {
 } from '#/features/public/pages'
 
 const origin = 'https://grontlys.example.no'
+const ready = { text: 'final', contact: true } as const
 
 describe('isIndexable (spec 0027, AC-8)', () => {
   it('indexes nothing outside production', () => {
-    expect(isIndexable('/', 'staging', 'final')).toBe(false)
-    expect(isIndexable('/personvern', 'development', 'final')).toBe(false)
+    expect(isIndexable('/', 'staging', ready)).toBe(false)
+    expect(isIndexable('/personvern', 'development', ready)).toBe(false)
   })
 
-  it('indexes the landing page and keeps draft legal pages out', () => {
-    expect(isIndexable('/', 'production', 'draft')).toBe(true)
-    expect(isIndexable('/personvern', 'production', 'draft')).toBe(false)
-    expect(indexablePaths('production', 'draft')).toEqual(['/'])
+  it('keeps draft legal pages out', () => {
+    const draft = { text: 'draft', contact: true } as const
+    expect(isIndexable('/', 'production', draft)).toBe(true)
+    expect(isIndexable('/personvern', 'production', draft)).toBe(false)
+    expect(indexablePaths('production', draft)).toEqual(['/'])
   })
 
-  it('indexes every public page once the legal text is final', () => {
-    expect(indexablePaths('production', 'final')).toEqual([
+  it('keeps the landing page out until it names the contact email', () => {
+    expect(
+      isIndexable('/', 'production', { text: 'final', contact: false }),
+    ).toBe(false)
+  })
+
+  it('indexes every public page once the text is final and the contact set', () => {
+    expect(indexablePaths('production', ready)).toEqual([
       '/',
       '/personvern',
       '/vilkar',
       '/databehandleravtale',
     ])
+  })
+})
+
+describe('publicHead (spec 0027, AC-8, AC-9)', () => {
+  const robots = (environment: string) =>
+    publicHead({
+      path: '/',
+      page: 'Forsiden',
+      description: 'En beskrivelse.',
+      config: { environment, origin },
+    }).meta.filter((tag) => 'name' in tag && tag.name === 'robots')
+
+  it('never overrides the root noindex outside production', () => {
+    expect(robots('staging')).toEqual([])
+  })
+
+  it('writes absolute URLs on the configured origin and the page title', () => {
+    const head = publicHead({
+      path: '/vilkar',
+      page: 'Vilkår for bruk',
+      description: 'En beskrivelse.',
+      config: { environment: 'production', origin },
+    })
+    expect(head.links).toEqual([{ rel: 'canonical', href: `${origin}/vilkar` }])
+    expect(head.meta).toContainEqual({
+      property: 'og:image',
+      content: `${origin}/social-card.png`,
+    })
+    expect(head.meta).toContainEqual({ title: 'Vilkår for bruk – Grønt Lys' })
   })
 })
 

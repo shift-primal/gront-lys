@@ -1,6 +1,5 @@
 import { m } from '@gront-lys/i18n/messages'
-import { Icon } from '@gront-lys/ui/icon'
-import { CircleAlert } from '@gront-lys/ui/icons'
+import { Callout } from '@gront-lys/ui/callout'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import {
@@ -75,19 +74,10 @@ export function Bullets({ items }: { readonly items: readonly string[] }) {
   )
 }
 
-// What is still missing, legal text from the lawyer (#120) or a fact the operator fills in: an
-// icon and the word "Mangler", never colour alone (AC-7). A span, so it fits in a table cell.
+// What is still missing, legal text from the lawyer (issue 120) or a fact the operator fills
+// in (AC-7). A span, so it fits in a table cell.
 export function Missing({ children }: { readonly children: string }) {
-  return (
-    <span className="flex items-start gap-2 rounded-control border border-warning-bd bg-warning-bg px-3 py-2 text-sm text-warning">
-      <span className="mt-0.5 flex">
-        <Icon icon={CircleAlert} size="sm" />
-      </span>
-      <span className="min-w-0">
-        <span className="font-semibold">{m.legal_missing()}</span> {children}
-      </span>
-    </span>
-  )
+  return <Callout label={m.legal_missing()}>{children}</Callout>
 }
 
 // The operator's facts where a page names them; each unset one is a "Mangler" box.
@@ -200,6 +190,9 @@ export function AccountRetention() {
         m.legal_keep_trusted_browser(),
         m.legal_keep_account_events(),
         m.legal_keep_email_delivery(),
+        m.legal_keep_email_queue(),
+        m.legal_keep_sign_in_limit(),
+        m.legal_keep_reset_link(),
         m.legal_keep_invite(),
         m.legal_keep_backup(),
       ]}

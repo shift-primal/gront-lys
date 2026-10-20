@@ -7,9 +7,9 @@ export const Route = createFileRoute('/vilkar')({
   head: ({ match }) =>
     publicHead({
       path: '/vilkar',
-      title: m.page_title({ page: m.terms_title() }),
+      page: m.terms_title(),
       description: m.terms_description(),
-      environment: match.context.clientConfig.environment,
+      config: match.context.clientConfig,
     }),
   component: TermsPage,
 })

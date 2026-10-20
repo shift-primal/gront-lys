@@ -23,6 +23,7 @@ export function DpaPage() {
         <p>{m.processing_parties_text()}</p>
         <OperatorFacts />
         <p>{m.processing_parties_operator()}</p>
+        <Missing>{m.processing_missing_operator_access()}</Missing>
       </LegalSection>
       <LegalSection id="behandlingen" title={m.processing_subject_title()}>
         <Bullets
@@ -100,9 +101,10 @@ export function DpaPage() {
             m.legal_end_purge(),
           ]}
         />
-        <p>{m.processing_deletion_instruction()}</p>
+        <Missing>{m.processing_missing_deletion()}</Missing>
         <h3 className="font-semibold">{m.processing_retention_title()}</h3>
         <SchoolRetention />
+        <Missing>{m.legal_missing_mailjet_retention()}</Missing>
       </LegalSection>
       <LegalSection id="logg" title={m.processing_log_title()}>
         <p>{m.processing_log_what()}</p>
