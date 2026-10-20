@@ -138,7 +138,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # One worker over ~450 tests takes 19 to 25 minutes on a 2 vCPU runner, plus ~2 minutes of setup.
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:18
