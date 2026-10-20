@@ -60,3 +60,24 @@ test('the built output holds no styleguide marker', () => {
   )
   expect(hits).toEqual([])
 })
+
+// The built pages load their scripts and styles differently from vite dev, so the strict policy
+// is checked on the built server too (spec 0001, #127).
+test('the production build hydrates under the strict Content Security Policy', async ({
+  page,
+}) => {
+  const refused: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) {
+      refused.push(message.text())
+    }
+  })
+  const response = await page.goto('/logg-inn')
+  expect(response?.headers()['content-security-policy']).toMatch(
+    /script-src 'self' 'nonce-[^']+';/,
+  )
+  await page.waitForFunction(() => !('$_TSR' in window))
+  await page.getByRole('link', { name: 'Glemt passordet?' }).click()
+  await expect(page).toHaveURL(/\/glemt-passord$/)
+  expect(refused).toEqual([])
+})

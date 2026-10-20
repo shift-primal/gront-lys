@@ -1,6 +1,11 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, schoolHome, schoolTest as test } from './support/fixtures'
+import {
+  expect,
+  schoolHome,
+  takeCspRefusals,
+  schoolTest as test,
+} from './support/fixtures'
 
 const phone = { width: 390, height: 844 }
 const desktop = { width: 1280, height: 800 }
@@ -293,5 +298,94 @@ test.describe('on a desktop', () => {
     await page.context().setOffline(false)
     await page.getByRole('button', { name: 'Prøv igjen' }).click()
     await expect(page.getByLabel('Kort tittel')).toBeVisible()
+  })
+})
+
+// The strict Content Security Policy (spec 0001, #127). The fixtures also fail every test whose
+// pages the policy refuses anything on.
+test.describe('under the strict Content Security Policy', () => {
+  const nonceOf = (policy: string | undefined) =>
+    /script-src 'self' 'nonce-([^']+)'/.exec(policy ?? '')?.[1]
+
+  test('a page sends the nonce policy, fresh on every request, with no unsafe-inline for scripts', async ({
+    request,
+    leader,
+  }) => {
+    const path = `${schoolHome(leader)}/innboks`
+    const first = await request.get(path)
+    const second = await request.get(path)
+    const policy = first.headers()['content-security-policy']
+    expect(policy).toBeDefined()
+    expect(policy).not.toMatch(/script-src [^;]*'unsafe-inline'/)
+    const nonce = nonceOf(policy)
+    expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/)
+    expect(nonceOf(second.headers()['content-security-policy'])).not.toBe(nonce)
+    expect(policy).toContain(`style-src 'self' 'nonce-${nonce}'`)
+  })
+
+  test('every inline script carries the nonce from its own response', async ({
+    page,
+    leader,
+  }) => {
+    const response = await page.goto(`${schoolHome(leader)}/innboks`)
+    const nonce = nonceOf(response?.headers()['content-security-policy'])
+    const scripts = await page.evaluate(() =>
+      [...document.querySelectorAll('script')]
+        .filter((script) => script.type !== 'application/json')
+        .map((script) => script.nonce),
+    )
+    expect(scripts.length).toBeGreaterThan(0)
+    for (const scriptNonce of scripts) expect(scriptNonce).toBe(nonce)
+  })
+
+  test('the page hydrates: React is attached and a link navigates without a reload', async ({
+    page,
+    leader,
+  }) => {
+    await open(page, schoolHome(leader))
+    const nav = page.getByRole('navigation', { name: 'Hovedmeny' })
+    expect(
+      await nav
+        .getByRole('link', { name: 'Innboks' })
+        .first()
+        .evaluate((el) =>
+          Object.keys(el).some((key) => key.startsWith('__reactFiber$')),
+        ),
+    ).toBe(true)
+    await page.evaluate(() => {
+      ;(window as { stayed?: boolean }).stayed = true
+    })
+    await nav.getByRole('link', { name: 'Meld avvik' }).first().click()
+    await expect(page.getByLabel('Kort tittel')).toBeVisible()
+    expect(
+      await page.evaluate(() => (window as { stayed?: boolean }).stayed),
+    ).toBe(true)
+  })
+
+  test('the browser refuses an inline script without the nonce', async ({
+    page,
+    leader,
+  }) => {
+    await open(page, schoolHome(leader))
+    const ran = await page.evaluate(async () => {
+      const script = document.createElement('script')
+      script.textContent = 'window.injected = true'
+      document.body.append(script)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return (window as { injected?: boolean }).injected === true
+    })
+    expect(ran).toBe(false)
+    // The refusal is the point here, so it is taken off the list every test is checked against.
+    await expect.poll(() => takeCspRefusals().length).toBeGreaterThan(0)
+  })
+
+  test('a response that is not a page gets the policy without a nonce', async ({
+    request,
+  }) => {
+    const policy = (await request.get('/api/health')).headers()[
+      'content-security-policy'
+    ]
+    expect(policy).toContain("script-src 'self';")
+    expect(policy).not.toContain('nonce-')
   })
 })

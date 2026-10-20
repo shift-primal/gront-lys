@@ -30,6 +30,7 @@ This spec picks the technical foundation for Faglig leder: one TypeScript codeba
 - **Connections**: the pooled connection (`DATABASE_URL`, PgBouncer) for every normal query; the direct connection (`DATABASE_URL_UNPOOLED`) only for Graphile Worker, the web LISTEN connection, migrations and backups. The pooled `pg` Pool defaults to `max: 10` per process. A failed first connection retries up to 3 times with backoff, for computes that scale to zero. Production compute keeps scale to zero off.
 - **Migrations**: `drizzle-kit generate` writes SQL files that are committed and reviewed. Every migration stays compatible with the previous release (expand, then contract a release later), because old containers keep serving briefly after it runs. How and where they run is spec 0012's.
 - **Security baseline**: cookies `httpOnly`, `Secure`, `SameSite=Lax`. Headers: HSTS, a strict Content Security Policy allowing only our origin, the Umami host and the Sentry EU ingest host, `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `frame-ancestors 'none'`. The CSP script rule uses a fresh nonce per request on TanStack Start's inline scripts, never `unsafe-inline`. No third party scripts, fonts or trackers. Sentry: `sendDefaultPii` off, request bodies and form fields scrubbed, session replay off. Logs never include request bodies or free text fields.
+- **Content Security Policy** (#127, decided 2026-10-20): a global request middleware (`features/shell/csp.ts`) makes a fresh 16 byte nonce for every page render and passes it in the Start context; `getRouter` hands it to TanStack Router as `ssr: { nonce }`, which puts it on every inline hydration script, style tag and stylesheet link and renders the `csp-nonce` meta tag the browser reads it back from. Pages send `default-src 'self'; script-src 'self' 'nonce-…'; style-src 'self' 'nonce-…'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' <Sentry DSN origin>; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`. Every other response (server functions, API routes, files) gets the same policy without a nonce from the Nitro plugin, so no inline script runs anywhere. Style attributes stay allowed because the UI kit passes dynamic values as CSS custom properties (`style={{ '--share': … }}`) and an attribute cannot run code. Umami (#136) adds its host to `script-src` and `connect-src` when it lands.
 - **Domains**: the landing, privacy and terms pages and the app are all served by `apps/web` (public routes server rendered for SEO). Umami gets its own subdomain.
 - **Configuration**: a new variable goes into the Zod env schema in `packages/config` and into `.env.schema` in the same change (secrets per spec 0012 and `docs/runbooks/secrets-manager.md`). Variables land with their feature: Slice 1 `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`; #9 the `EMAIL_*` and `MAILJET_*` set; #33 `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_EVIDENCE`; #36 `VITE_UMAMI_SRC`, `VITE_UMAMI_WEBSITE_ID`.
 - **Implementation skills**: the TanStack, Better Auth and Neon Postgres skills plus the user level `shadcn` skill (listed in root `AGENTS.md`). Where a skill and this spec disagree, this spec wins. Neon's `neon` and `neon-auth` skills were left out on purpose: they steer toward Managed Better Auth and Neon Object Storage.
@@ -50,6 +51,8 @@ This spec picks the technical foundation for Faglig leder: one TypeScript codeba
 - **A hosted log service**: logs stay on stdout and in the EU.
 - **Better Auth rate limiting in memory**: lost on restart.
 - **Neon region `aws-eu-west-2` (London)**: Frankfurt is the closest EU region Neon offers.
+- **A fully strict `style-src` with no style attributes**: would break the UI kit's CSS custom property pattern for dynamic values for little gain, since a style attribute cannot run code.
+- **CSP violation reports to Sentry**: reports carry page URLs outside the Sentry scrubber; the e2e check catches violations before release instead.
 
 ## Acceptance criteria
 
@@ -69,7 +72,7 @@ This spec had no numbered acceptance criteria; its rules are the Decision above.
 ## Gotchas
 
 - The `tanstack-start` skill describes the older Vinxi based setup and "RC" status; check its build and config advice against current TanStack docs.
-- TanStack Start puts inline hydration scripts in every server rendered page, so the strict CSP script and style rules need nonces. `apps/web/src/nitro/security-headers.ts` sends the rest of the headers (and HSTS only over https, since a browser would refuse plain http on localhost) but not those rules yet.
+- TanStack Start puts inline hydration scripts in every server rendered page, so the CSP needs the per request nonce; an inline `<script>` or `<style>` written by hand must take it from `useRouter().options.ssr?.nonce`, or the browser blocks it. A JSON data block (`type="application/json"`, like the client config) never runs, so it needs none. Base UI parts that write their own tags (Tabs.Indicator and Slider.Thumb scripts, ScrollArea and Select styles) take the nonce from the `CSPProvider` in the root route. A page response must never be cached or prerendered, or every visitor would share one nonce. HSTS goes out only over https, since a browser would refuse plain http on localhost.
 - As built, the worker runs Graphile Worker with `concurrency: 2` on a direct pool of `max: concurrency + 2` (one LISTEN plus one per job), not the planned 5 and 7. Keep total direct connections well under the Neon compute's `max_connections`.
 - The `Europe/Oslo` date module is plain `Intl.DateTimeFormat` in `packages/core/src/oslo.ts`; `date-fns` was never needed.
 - Chromium makes the worker image heavy (several hundred MB) and PDF renders use memory in bursts (#33).
@@ -77,7 +80,7 @@ This spec had no numbered acceptance criteria; its rules are the Decision above.
 
 ## Where it lives
 
-- `apps/web/src/nitro/security-headers.ts`, `apps/web/src/nitro/startup.ts`, `apps/web/src/routes/api/health.ts`
+- `apps/web/src/nitro/security-headers.ts` (the policy), `apps/web/src/features/shell/csp.ts` (the nonce middleware, read by `src/router.tsx`), `apps/web/src/nitro/startup.ts`, `apps/web/src/routes/api/health.ts`
 - `apps/worker/src/index.ts` (Graphile Worker setup and pools)
 - `packages/db/src/client.ts` (pooled, direct and platform clients, connection retry)
 - `packages/db/src/cases.ts` (the first `pg_notify('school_events', …)`)
@@ -87,7 +90,6 @@ This spec had no numbered acceptance criteria; its rules are the Decision above.
 ## Open
 
 Open work is tracked in GitHub Issues:
-- [Add a strict Content Security Policy](https://github.com/shift-primal/gront-lys-app/issues/127)
 - [Reports and archived PDF](https://github.com/shift-primal/gront-lys-app/issues/145)
 - [Build the landing, privacy and terms pages](https://github.com/shift-primal/gront-lys-app/issues/128)
 - [Add usage stats and finish error monitoring](https://github.com/shift-primal/gront-lys-app/issues/136)

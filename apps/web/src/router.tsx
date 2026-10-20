@@ -2,6 +2,7 @@ import { scrubSentry, sentryDataCollection } from '@gront-lys/config/sentry'
 import * as Sentry from '@sentry/tanstackstart-react'
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { readClientConfig } from '#/features/shell/client-config'
+import { getCspNonce } from '#/features/shell/csp'
 import { PageError } from '#/features/shell/page-error'
 import { stringifySearch } from '#/features/shell/search-params'
 import { routeTree } from './routeTree.gen'
@@ -16,6 +17,8 @@ export function getRouter() {
     defaultErrorComponent: PageError,
     // Lists go in the URL as repeated params (spec 0018, AC-14).
     stringifySearch,
+    // This request's nonce on every inline script and style tag (spec 0001).
+    ssr: { nonce: getCspNonce() },
   })
 
   // The server renders the DSN, environment and release into the page (spec 0012, AC-9).

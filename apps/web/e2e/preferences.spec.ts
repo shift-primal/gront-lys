@@ -19,6 +19,16 @@ const textSpacing = `
   p { margin-bottom: 2em !important; }
 `
 
+// Through the CSSOM, as a reader's extension would: the strict Content Security Policy refuses
+// an inline style tag without the page's nonce (spec 0001).
+async function addTextSpacing(page: Page) {
+  await page.evaluate((css) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(css)
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  }, textSpacing)
+}
+
 async function sideways(page: Page) {
   return page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
@@ -65,7 +75,7 @@ for (const route of routes) {
         },
       )
       expect(await sideways(page)).toBeLessThanOrEqual(0)
-      await page.addStyleTag({ content: textSpacing })
+      await addTextSpacing(page)
       expect(await sideways(page)).toBeLessThanOrEqual(0)
       await context.close()
     })

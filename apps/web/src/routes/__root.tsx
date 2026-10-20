@@ -1,3 +1,4 @@
+import { CSPProvider } from '@base-ui/react/csp-provider'
 import { m } from '@gront-lys/i18n/messages'
 import { ToastRegion } from '@gront-lys/ui/toast'
 import {
@@ -5,6 +6,7 @@ import {
   HeadContent,
   Outlet,
   Scripts,
+  useRouter,
 } from '@tanstack/react-router'
 import {
   CLIENT_CONFIG_ID,
@@ -57,12 +59,16 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 }
 
 // Each page picks its own frame: AppShell inside a school, PageFrame outside one (spec 0006).
+// Base UI parts that write their own style or script tag take this page's nonce (spec 0001).
 function RootLayout() {
+  const nonce = useRouter().options.ssr?.nonce
   return (
-    <UiStringsFromMessages>
-      <ToastRegion>
-        <Outlet />
-      </ToastRegion>
-    </UiStringsFromMessages>
+    <CSPProvider nonce={nonce}>
+      <UiStringsFromMessages>
+        <ToastRegion>
+          <Outlet />
+        </ToastRegion>
+      </UiStringsFromMessages>
+    </CSPProvider>
   )
 }
