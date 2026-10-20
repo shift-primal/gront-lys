@@ -24,7 +24,7 @@ env:
   # Workflow files that must have a successful run on the commit, space separated: CI, and the
   # staging smoke run after staging deployed that commit (a run skipped for another deploy status
   # does not count). `file:event` counts only runs from that event: check.yml must pass on main's
-  # own push run, since a pull request's run skips e2e.
+  # own push run (slim for now: lint, format and types only; see check.yml).
   REQUIRED_WORKFLOWS: check.yml:push staging-smoke.yml
 
 jobs:
