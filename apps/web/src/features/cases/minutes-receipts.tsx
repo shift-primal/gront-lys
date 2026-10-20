@@ -7,7 +7,7 @@ import { Card } from '@gront-lys/ui/card'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { toast } from '@gront-lys/ui/toast'
 import { useRouter } from '@tanstack/react-router'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { CasePageData, ReceiptsData } from './actions'
 import { caseErrorText, memberName } from './case-words'
 import { whenText } from './labels'
@@ -51,10 +51,21 @@ export function MinutesReceiptsSection({
   const [failure, setFailure] = useState<string | undefined>()
   // One id per click target, kept across a retry, so a repeated request finds the first receipt.
   const receiptId = useRef<string>(crypto.randomUUID())
-  // A confirmed receipt takes the button away, so focus goes to the heading above the new count;
-  // a refused one keeps the button, and focus returns to it (issue 129).
+  // A confirmed receipt takes the button away, so focus goes to the heading above the new count
+  // once the reloaded page has dropped it; a refused one keeps the button, and focus returns to it
+  // once it is enabled again (issue 129).
   const heading = useRef<HTMLHeadingElement>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const answered = useRef<'confirmed' | 'refused' | undefined>(undefined)
+  useEffect(() => {
+    if (answered.current === 'confirmed' && !receipts.canConfirm) {
+      heading.current?.focus()
+      answered.current = undefined
+    } else if (answered.current === 'refused' && !busy) {
+      button.current?.focus()
+      answered.current = undefined
+    }
+  }, [busy, receipts.canConfirm])
   const { participants, minutesVersion } = receipts
   const read = participants.filter((p) => p.state === 'read').length
 
@@ -71,6 +82,7 @@ export function MinutesReceiptsSection({
           sectionVersion: version,
         },
       })
+      answered.current = answer.ok ? 'confirmed' : 'refused'
       if (answer.ok) {
         receiptId.current = crypto.randomUUID()
         toast({ title: m.meeting_receipt_confirmed() })
@@ -79,11 +91,11 @@ export function MinutesReceiptsSection({
       }
       await router.invalidate()
     } catch {
+      answered.current = 'refused'
       setFailure(m.case_error_failed())
     } finally {
       setBusy(false)
     }
-    requestAnimationFrame(() => (button.current ?? heading.current)?.focus())
   }
 
   return (

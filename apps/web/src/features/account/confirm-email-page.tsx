@@ -3,7 +3,7 @@ import { Button } from '@gront-lys/ui/button'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { inviteTokenPattern } from '#/features/invite/token-pattern'
 import { MAIN_ID } from '#/features/shell/skip-link'
 import { confirmEmailLink } from './email-link'
@@ -32,8 +32,10 @@ export function ConfirmEmailPage({
     valid ? 'ready' : 'invalid_link',
   )
 
+  // A failed or throttled try spends nothing, so the button stays for another.
+  const retryable = outcome === 'failed' || outcome === 'throttled'
   const confirm = () => {
-    if (!token || outcome !== 'ready') return
+    if (!token || (outcome !== 'ready' && !retryable)) return
     setOutcome('checking')
     confirmEmailLink({ data: { token } })
       .then((answer) => {
@@ -42,15 +44,20 @@ export function ConfirmEmailPage({
       .catch(() => setOutcome('failed'))
   }
 
-  // The button is gone once the link is spent, so focus goes to `main`, named by the new heading.
-  const spent = outcome !== 'ready' && outcome !== 'checking'
+  // The button is gone once the link is spent, so focus goes to `main`, named by the new heading;
+  // after a failed try it goes back to the button, enabled again.
+  const button = useRef<HTMLButtonElement>(null)
+  const spent = outcome !== 'ready' && outcome !== 'checking' && !retryable
   useEffect(() => {
     if (spent && valid) document.getElementById(MAIN_ID)?.focus()
-  }, [spent, valid])
+    if (retryable) button.current?.focus()
+  }, [spent, valid, retryable])
 
   switch (outcome) {
     case 'ready':
     case 'checking':
+    case 'failed':
+    case 'throttled':
       return (
         <>
           <PageHeader
@@ -58,12 +65,24 @@ export function ConfirmEmailPage({
             lead={m.confirm_email_ready_lead()}
           />
           <div>
-            <Button disabled={outcome === 'checking'} onClick={confirm}>
+            <Button
+              ref={button}
+              disabled={outcome === 'checking'}
+              onClick={confirm}
+            >
               {outcome === 'checking'
                 ? m.confirm_email_busy()
                 : m.confirm_email_confirm()}
             </Button>
           </div>
+          {/* Always in the page, so a refusal is announced when it appears. */}
+          <InlineStatus tone="danger">
+            {outcome === 'throttled'
+              ? m.step_up_throttled()
+              : outcome === 'failed'
+                ? m.admin_failed()
+                : undefined}
+          </InlineStatus>
         </>
       )
     case 'check_new':
@@ -95,20 +114,6 @@ export function ConfirmEmailPage({
           <p>
             <Link to="/konto">{m.confirm_email_to_account()}</Link>
           </p>
-        </>
-      )
-    case 'throttled':
-      return (
-        <>
-          <PageHeader title={m.confirm_email_title()} />
-          <InlineStatus tone="danger">{m.step_up_throttled()}</InlineStatus>
-        </>
-      )
-    case 'failed':
-      return (
-        <>
-          <PageHeader title={m.confirm_email_title()} />
-          <InlineStatus tone="danger">{m.admin_failed()}</InlineStatus>
         </>
       )
     case 'invalid_link':

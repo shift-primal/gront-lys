@@ -78,6 +78,12 @@ export const contrastPairs: readonly ContrastPair[] = [
     use: 'checked checkbox, switch and radio on the page',
   },
   {
+    fg: 'checked',
+    bg: 'nav-current-bg',
+    min: 3,
+    use: 'border of a chosen radio card',
+  },
+  {
     fg: 'on-checked',
     bg: 'checked',
     min: 3,

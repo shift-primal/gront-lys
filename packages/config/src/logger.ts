@@ -7,11 +7,23 @@ export type { Logger }
 // contains (...)") and `where`, and a Drizzle query error's `params` (#124).
 const rowValueFields = new Set(['detail', 'where', 'params'])
 
+// At any depth, so an error nested in another (`aggregateErrors`) loses them too.
+function withoutRowValues(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutRowValues)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !rowValueFields.has(key))
+        .map(([key, v]) => [key, withoutRowValues(v)]),
+    )
+  }
+  return value
+}
+
 function serializeError(error: Error): Record<string, unknown> {
-  const fields = Object.entries(stdSerializers.err(error)).filter(
-    ([key]) => !rowValueFields.has(key),
+  return scrubDeep(
+    withoutRowValues(stdSerializers.err(error)) as Record<string, unknown>,
   )
-  return scrubDeep(Object.fromEntries(fields))
 }
 
 export function createLogger(options: {

@@ -264,6 +264,8 @@ test('changing the email: the old address approves, the new address confirms, an
   baseURL,
   data,
 }) => {
+  // Two emails to wait for, and each link opened twice.
+  test.slow()
   const school = await data.school()
   const account = await data.account()
   await data.member({

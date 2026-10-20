@@ -197,4 +197,17 @@ describe('createLogger', () => {
     expect(pg).not.toHaveProperty('detail')
     expect(pg).not.toHaveProperty('where')
   })
+
+  it('drops row values from an error nested in another, such as an AggregateError (#124)', () => {
+    const error = constraintError()
+    createLogger({ service: 'worker' }).error(
+      { err: new AggregateError([error.cause], 'pool failed') },
+      'query failed',
+    )
+
+    const line = sink.lines.at(-1)
+    expect(line).not.toContain('12345678901')
+    expect(line).not.toContain('Kjørte på rødt')
+    expect(line).toContain('23514')
+  })
 })
