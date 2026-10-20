@@ -16,6 +16,7 @@ import {
   teaDeviationCreate,
 } from '@gront-lys/core/cases'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
+import { defaultLockOn } from '@gront-lys/core/planning'
 import type { Result } from '@gront-lys/core/result'
 import { hashPassword, symmetricEncrypt } from 'better-auth/crypto'
 import type pg from 'pg'
@@ -28,10 +29,16 @@ import {
 } from '../cases.ts'
 import { createDirectPool, createPooledDb, type Db } from '../client.ts'
 import { activeLeaderId } from '../people.ts'
+import {
+  addPlanExecutionRecord,
+  addPlanLineRecord,
+  createPlanRecord,
+} from '../plans.ts'
 import { accessActor, type Tx, withSchool } from '../tenancy.ts'
 import {
   type DemoCase,
   type DemoFollowUp,
+  type DemoPlan,
   type DemoTeaDeviation,
   demoAccounts,
   demoAuthorisations,
@@ -40,6 +47,7 @@ import {
   demoClasses,
   demoFollowUps,
   demoMembers,
+  demoPlans,
   demoSchools,
   demoTeaDeviations,
   needsTwoFactor,
@@ -122,6 +130,10 @@ export async function seedDemo(
         if (await writeTeaDeviation(app.db, users, demo, input.now)) {
           count('cases', 1)
         }
+      }
+      for (const demo of demoPlans) {
+        const people = await planPeople(client, demo)
+        count('plan lines', await writePlan(app.db, people, demo, input.now))
       }
     } finally {
       await app.pool.end()
@@ -795,6 +807,121 @@ async function writeTeaDeviation(
     )
   }
   return true
+}
+
+type PlanPeople = {
+  readonly leaderUser: string
+  // Each line's teacher by full name.
+  readonly members: ReadonlyMap<string, string>
+}
+
+async function planPeople(
+  client: pg.PoolClient,
+  demo: DemoPlan,
+): Promise<PlanPeople> {
+  const { rows } = await client.query<{
+    id: string
+    name: string
+    role: string
+    user_id: string | null
+  }>(
+    `select m.id, m.given_name || ' ' || m.family_name as name, m.role, m.user_id
+       from member m join school s on s.id = m.school_id
+      where s.slug = $1 and m.status <> 'deactivated'`,
+    [demo.school],
+  )
+  const leader = rows.find((r) => r.role === 'faglig_leder' && r.user_id)
+  if (!leader?.user_id) throw new Error(`demo plan ${demo.key} has no leader`)
+  return {
+    leaderUser: leader.user_id,
+    members: new Map(rows.map((r) => [r.name, r.id])),
+  }
+}
+
+// The demo plan for the year the seed runs in, made by the faglig leder as "Lag årsplan",
+// "Legg til linje" and "Registrer gjennomført" make it. Each id is fixed per year, so a second
+// run replays every write. Returns the lines added this run; none when the school already made
+// its own plan for the year.
+async function writePlan(
+  db: Db,
+  { leaderUser, members }: PlanPeople,
+  demo: DemoPlan,
+  now: Date,
+): Promise<number> {
+  const today = osloDay(now)
+  const year = Number(today.slice(0, 4))
+  const planId = demoCaseId(`${demo.key}:${year}`)
+  const written = await withSchool(
+    db,
+    { userId: leaderUser, slug: demo.school },
+    async (tx, scope) => {
+      const actor = accessActor(scope)
+      const plan = await createPlanRecord(tx, {
+        schoolId: scope.schoolId,
+        actor,
+        now,
+        form: {
+          id: planId,
+          year,
+          lockOn: defaultLockOn(year, now),
+          method: demo.method,
+        },
+      })
+      if (!plan.ok && plan.error === 'plan_exists') return 0
+      if (!plan.ok) throw new Error(`demo plan ${demo.key}: ${plan.error}`)
+      let added = 0
+      for (const line of demo.lines) {
+        const memberId = members.get(line.teacher)
+        if (!memberId) throw new Error(`demo plan line ${line.key}: no teacher`)
+        const lineId = demoCaseId(`${demo.key}:${year}:${line.key}`)
+        const month = Number(today.slice(5, 7))
+        const written = await addPlanLineRecord(tx, {
+          schoolId: scope.schoolId,
+          actor,
+          now,
+          form: {
+            id: lineId,
+            planId,
+            memberId,
+            kind: line.kind,
+            classCode: line.classCode,
+            topic: line.topic,
+            when: line.when === 'thisMonth' ? 'month' : line.when,
+            fromMonth: line.when === 'second_half' ? 7 : month,
+            toMonth: undefined,
+            purpose: line.purpose,
+            comment: undefined,
+            reason: undefined,
+          },
+        })
+        if (!written.ok) {
+          throw new Error(`demo plan line ${line.key}: ${written.error}`)
+        }
+        if (!written.value.replayed) added += 1
+        if (!line.done) continue
+        const daysAgo = addDays(today, -line.done.daysAgo)
+        const done = await addPlanExecutionRecord(tx, {
+          schoolId: scope.schoolId,
+          actor,
+          now,
+          form: {
+            id: demoCaseId(`${demo.key}:${year}:${line.key}:done`),
+            lineId,
+            doneOn: daysAgo < `${year}-01-01` ? `${year}-01-01` : daysAgo,
+            method: line.done.method,
+            note: line.done.note,
+            coPresentMemberId: undefined,
+          },
+        })
+        if (!done.ok) {
+          throw new Error(`demo plan line ${line.key}: ${done.error}`)
+        }
+      }
+      return added
+    },
+  )
+  if (!written.ok) throw new Error(`demo plan ${demo.key}: ${written.error}`)
+  return written.value
 }
 
 type CaseUsers = { readonly reporterUser: string; readonly leaderUser: string }

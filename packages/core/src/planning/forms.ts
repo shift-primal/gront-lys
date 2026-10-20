@@ -1,0 +1,209 @@
+import { z } from 'zod'
+import type { PlanPeriod } from './period.ts'
+import {
+  executionMethods,
+  planLineKinds,
+  planPurposes,
+  planTextMax,
+  planYearRange,
+} from './values.ts'
+
+// One schema per plan form (spec 0025), used by TanStack Form in the browser and by the server
+// function's validator, as the case forms are. The words of each message live in the UI, keyed
+// by the field and the issue code.
+
+// An empty choice ('' from a select or a date input) is no value, as in the case forms.
+function optional<T extends z.ZodType>(schema: T) {
+  return z.preprocess((v) => (v === '' ? undefined : v), schema.optional())
+}
+
+function noNul(s: string) {
+  return !s.includes('\u0000')
+}
+
+// Required free text: trimmed, never blank.
+export function planText(max: number) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine(noNul, { message: 'no NUL characters' })
+}
+
+// Free text that may be left blank: blank or only spaces means none.
+function optionalText(max: number) {
+  return z
+    .string()
+    .trim()
+    .max(max)
+    .refine(noNul, { message: 'no NUL characters' })
+    .transform((s) => s || undefined)
+    .optional()
+}
+
+// A choice that must be made: an empty or missing select is `required`.
+function requiredChoice<const T extends readonly [string, ...string[]]>(
+  values: T,
+) {
+  return z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(values, {
+      error: (issue) => (issue.input === undefined ? 'required' : undefined),
+    }),
+  )
+}
+
+const requiredDay = z.preprocess(
+  (v) => (v === '' ? undefined : v),
+  z.iso.date({
+    error: (issue) => (issue.input === undefined ? 'required' : undefined),
+  }),
+)
+
+const requiredId = z.preprocess(
+  (v) => (v === '' ? undefined : v),
+  z.uuid({
+    error: (issue) => (issue.input === undefined ? 'required' : undefined),
+  }),
+)
+
+const month = z.coerce.number().int().min(1).max(12)
+
+export const planYearSchema = z.coerce
+  .number()
+  .int()
+  .min(planYearRange.min)
+  .max(planYearRange.max)
+
+// "Lag årsplan for <år>" (AC-1). The lock date is checked against the year and today in core.
+export const createPlanFields = z.object({
+  lockOn: requiredDay,
+  method: optionalText(planTextMax.method),
+})
+
+export const createPlanForm = createPlanFields.extend({
+  // Made by the browser when the dialog opens, so a double submit finds the first plan (AC-1).
+  id: z.uuid(),
+  year: planYearSchema,
+})
+
+export type CreatePlanFields = z.infer<typeof createPlanFields>
+// What the browser's form holds, before the schema reads it.
+export type CreatePlanFieldsInput = z.input<typeof createPlanFields>
+export type CreatePlanForm = z.infer<typeof createPlanForm>
+
+// "Når" as the form asks it (AC-3): a month, "Fra måned" and "Til måned", or a half year.
+export const periodChoices = [
+  'month',
+  'months',
+  'first_half',
+  'second_half',
+] as const
+export type PeriodChoice = (typeof periodChoices)[number]
+
+// "Legg til linje" (AC-3). The reason is asked only after the lock date (AC-4). A plain object,
+// so the server's validator can extend it; the browser adds the period checks below, and core
+// refuses a period the fields cannot make (`period_outside_year`).
+export const planLineFields = z.object({
+  memberId: requiredId,
+  kind: requiredChoice(planLineKinds),
+  classCode: optional(z.string().min(1).max(20)),
+  topic: planText(planTextMax.topic),
+  when: requiredChoice(periodChoices),
+  fromMonth: month,
+  toMonth: optional(month),
+  purpose: requiredChoice(planPurposes),
+  comment: optionalText(planTextMax.comment),
+  reason: optionalText(planTextMax.reason),
+})
+
+// The browser's form: "Til måned" is needed for a run of months, and never before "Fra måned".
+export const planLineFieldsChecked = planLineFields.superRefine(
+  (value, ctx) => {
+    if (value.when !== 'months') return
+    if (value.toMonth === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['toMonth'], message: 'required' })
+    } else if (value.toMonth < value.fromMonth) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['toMonth'],
+        message: 'period_reversed',
+      })
+    }
+  },
+)
+
+export const addPlanLineForm = planLineFields.extend({
+  // Made by the browser when the dialog opens, so a double submit finds the first line (AC-18).
+  id: z.uuid(),
+  planId: z.uuid(),
+})
+
+export type PlanLineFields = z.infer<typeof planLineFields>
+export type PlanLineFieldsInput = z.input<typeof planLineFieldsChecked>
+export type AddPlanLineForm = z.infer<typeof addPlanLineForm>
+
+// The period the form's "Når" fields name; none for a run of months without its end.
+export function periodFromFields(
+  fields: Pick<PlanLineFields, 'when' | 'fromMonth' | 'toMonth'>,
+): PlanPeriod | undefined {
+  switch (fields.when) {
+    case 'month':
+      return { kind: 'month', month: fields.fromMonth }
+    case 'months':
+      return fields.toMonth === undefined
+        ? undefined
+        : { kind: 'months', from: fields.fromMonth, to: fields.toMonth }
+    case 'first_half':
+      return { kind: 'half', half: 1 }
+    case 'second_half':
+      return { kind: 'half', half: 2 }
+  }
+}
+
+// The form's "Når" fields for a period, to start an edit from what is saved.
+export function fieldsFromPeriod(
+  period: PlanPeriod,
+): Pick<PlanLineFields, 'when' | 'fromMonth' | 'toMonth'> {
+  switch (period.kind) {
+    case 'month':
+      return { when: 'month', fromMonth: period.month, toMonth: undefined }
+    case 'months':
+      return { when: 'months', fromMonth: period.from, toMonth: period.to }
+    case 'half':
+      return {
+        when: period.half === 1 ? 'first_half' : 'second_half',
+        fromMonth: period.half === 1 ? 1 : 7,
+        toMonth: undefined,
+      }
+  }
+}
+
+// "Registrer gjennomført" (AC-7).
+export const executionFields = z.object({
+  doneOn: requiredDay,
+  method: requiredChoice(executionMethods),
+  note: planText(planTextMax.note),
+  coPresentMemberId: optional(z.uuid()),
+})
+
+// The browser's form: also refuses a date after `today` (from `getPlan`). The server checks
+// again in core.
+export function executionFieldsFor(today: string) {
+  return executionFields.extend({
+    doneOn: requiredDay.refine((day) => day <= today, {
+      message: 'date_in_future',
+    }),
+  })
+}
+
+export const addPlanExecutionForm = executionFields.extend({
+  // Made by the browser when the dialog opens, so a double submit finds the first record.
+  id: z.uuid(),
+  lineId: z.uuid(),
+})
+
+export type ExecutionFields = z.infer<typeof executionFields>
+export type ExecutionFieldsInput = z.input<typeof executionFields>
+export type AddPlanExecutionForm = z.infer<typeof addPlanExecutionForm>

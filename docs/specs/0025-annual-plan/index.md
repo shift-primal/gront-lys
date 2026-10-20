@@ -1,7 +1,7 @@
 # 0025. Annual plan and executions: one plan per calendar year with a line per teacher and period, every guidance or control recorded on its line, and a history an inspector can trust
 
 **Date**: 2026-10-19
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

@@ -333,6 +333,13 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       member_event: ['INSERT', 'SELECT'],
       // Accepting a link deletes it (spec 0008); the faglig leder writes invites (spec 0010).
       member_invite: all,
+      // The annual plan (spec 0025, AC-17): never deleted; a line never changes its teacher, an
+      // execution only its withdrawal and confirm, and the history only through
+      // app_redact_plan_event.
+      annual_plan: ['INSERT', 'SELECT', 'UPDATE'],
+      plan_event: ['INSERT', 'SELECT'],
+      plan_execution: ['INSERT', 'SELECT', 'UPDATE'],
+      plan_line: ['INSERT', 'SELECT', 'UPDATE'],
       // Five columns for the school log, never `actor_user_id` (spec 0016, AC-7).
       platform_event: ['SELECT'],
       rate_limit: all,

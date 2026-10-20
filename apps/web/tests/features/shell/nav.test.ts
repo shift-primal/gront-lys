@@ -67,7 +67,8 @@ describe('navItems', () => {
   // Spec 0019, AC-12: Tiltak, after Avvik, for every role.
   // Spec 0020, AC-14: Møter, after Tiltak, for every role.
   // Spec 0021, AC-10: TEA-avvik, after Møter, for every role.
-  it('shows Innboks, Avvik, Tiltak, Møter, TEA-avvik and Meld avvik to every role, Personer, Skolen, Lærere and Logg to the faglig leder, and Mitt lærerkort to teachers and deputies', () => {
+  // Spec 0025, AC-13: Årsplan, after Skolen, for the faglig leder until "Min plan" (AC-11).
+  it('shows Innboks, Avvik, Tiltak, Møter, TEA-avvik and Meld avvik to every role, Personer, Skolen, Årsplan, Lærere and Logg to the faglig leder, and Mitt lærerkort to teachers and deputies', () => {
     expect(navFor('faglig_leder').map((item) => item.label())).toEqual([
       'Innboks',
       'Avvik',
@@ -76,6 +77,7 @@ describe('navItems', () => {
       'TEA-avvik',
       'Personer',
       'Skolen',
+      'Årsplan',
       'Lærere',
       'Logg',
       'Meld avvik',

@@ -1,0 +1,418 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addExecution,
+  addLine,
+  creatableYears,
+  createPlan,
+  daysLate,
+  defaultLockOn,
+  isPlannedMember,
+  lineStatus,
+  matchesStatus,
+  type PlanCtx,
+  type PlanLineRow,
+  type PlanMember,
+  type PlanRow,
+  planCounts,
+} from '../../src/planning/plan.ts'
+
+// Spec 0025, milestone 1: create, add a line, record an execution, and a line's status.
+
+const leader = '00000000-0000-4000-8000-000000000001'
+const teacherId = '00000000-0000-4000-8000-000000000002'
+const deputyId = '00000000-0000-4000-8000-000000000003'
+const planId = '00000000-0000-4000-8000-0000000000a1'
+const lineId = '00000000-0000-4000-8000-0000000000b1'
+const executionId = '00000000-0000-4000-8000-0000000000c1'
+
+// Noon in Oslo, so the day is the same in UTC.
+const at = (day: string): PlanCtx => ({
+  now: new Date(`${day}T11:00:00Z`),
+  actor: leader,
+})
+
+const plan: PlanRow = {
+  id: planId,
+  year: 2027,
+  lockOn: '2027-01-15',
+  method: undefined,
+  closedAt: undefined,
+  version: 1,
+}
+
+const line: PlanLineRow = {
+  id: lineId,
+  planId,
+  memberId: teacherId,
+  kind: 'guidance',
+  classCode: 'B',
+  topic: 'Trinn 3',
+  periodStart: '2027-03-01',
+  periodEnd: '2027-03-31',
+  purpose: 'routine',
+  source: 'by_hand',
+  comment: undefined,
+  removedAt: undefined,
+  gapReason: undefined,
+  version: 1,
+}
+
+const activeTeacher: Omit<PlanMember, 'id'> = {
+  role: 'teacher',
+  status: 'active',
+  employmentStatus: 'active',
+}
+
+const lineInput = {
+  id: lineId,
+  memberId: teacherId,
+  kind: 'guidance',
+  classCode: undefined,
+  topic: 'Kjøring i by',
+  when: 'months',
+  fromMonth: 3,
+  toMonth: 4,
+  purpose: 'routine',
+  comment: undefined,
+  reason: undefined,
+} as const
+
+const executionInput = {
+  id: executionId,
+  doneOn: '2027-03-10',
+  method: 'conversation',
+  note: 'Gikk gjennom trinn 3',
+  coPresentMemberId: undefined,
+} as const
+
+describe('creatableYears and defaultLockOn (AC-1)', () => {
+  it('offers the current year, and the next from 1 November', () => {
+    expect(creatableYears(at('2027-10-31').now)).toEqual([2027])
+    expect(creatableYears(at('2027-11-01').now)).toEqual([2027, 2028])
+  })
+
+  it('locks on 15 January, or a month on from a later start, never past New Year', () => {
+    expect(defaultLockOn(2028, at('2027-11-20').now)).toBe('2028-01-15')
+    expect(defaultLockOn(2027, at('2027-01-02').now)).toBe('2027-02-01')
+    expect(defaultLockOn(2027, at('2027-10-01').now)).toBe('2027-10-31')
+    expect(defaultLockOn(2027, at('2027-12-20').now)).toBe('2027-12-31')
+  })
+})
+
+describe('createPlan (AC-1)', () => {
+  const input = {
+    id: planId,
+    year: 2027,
+    lockOn: '2027-01-15',
+    method: undefined,
+  }
+
+  it('writes the plan and plan_created, and the method as its own event', () => {
+    const made = createPlan(input, { exists: false }, at('2027-01-05'))
+    expect(made).toEqual({
+      ok: true,
+      value: {
+        insertPlan: {
+          id: planId,
+          year: 2027,
+          lockOn: '2027-01-15',
+          method: undefined,
+        },
+        events: [
+          { kind: 'plan_created', body: { year: 2027, lockOn: '2027-01-15' } },
+        ],
+      },
+    })
+    const withMethod = createPlan(
+      { ...input, method: 'Nye lærere hver måned' },
+      { exists: false },
+      at('2027-01-05'),
+    )
+    expect(withMethod.ok && withMethod.value.events.map((e) => e.kind)).toEqual(
+      ['plan_created', 'method_saved'],
+    )
+  })
+
+  it('refuses a second plan, a year not offered, and a lock date outside the year or in the past', () => {
+    const ctx = at('2027-01-05')
+    expect(createPlan(input, { exists: true }, ctx)).toEqual({
+      ok: false,
+      error: 'plan_exists',
+    })
+    expect(
+      createPlan({ ...input, year: 2028 }, { exists: false }, ctx),
+    ).toEqual({ ok: false, error: 'invalid_year' })
+    expect(
+      createPlan({ ...input, lockOn: '2028-01-15' }, { exists: false }, ctx),
+    ).toEqual({ ok: false, error: 'lock_outside_year' })
+    expect(
+      createPlan({ ...input, lockOn: '2027-01-04' }, { exists: false }, ctx),
+    ).toEqual({ ok: false, error: 'lock_in_past' })
+    // Today itself is not in the past.
+    expect(
+      createPlan({ ...input, lockOn: '2027-01-05' }, { exists: false }, ctx).ok,
+    ).toBe(true)
+  })
+})
+
+describe('addLine (AC-3, AC-4)', () => {
+  const facts = { member: activeTeacher, classOffered: true }
+
+  it('stores the period as dates and keeps the whole line on line_added', () => {
+    const added = addLine(plan, lineInput, facts, at('2027-01-10'))
+    expect(added.ok).toBe(true)
+    if (!added.ok) return
+    expect(added.value.insertLines?.[0]).toMatchObject({
+      periodStart: '2027-03-01',
+      periodEnd: '2027-04-30',
+      source: 'by_hand',
+      planId,
+    })
+    expect(added.value.events).toEqual([
+      {
+        kind: 'line_added',
+        lineId,
+        reason: undefined,
+        body: {
+          memberId: teacherId,
+          kind: 'guidance',
+          classCode: null,
+          topic: 'Kjøring i by',
+          periodStart: '2027-03-01',
+          periodEnd: '2027-04-30',
+          purpose: 'routine',
+          source: 'by_hand',
+          comment: null,
+        },
+      },
+    ])
+  })
+
+  it('needs no reason on the lock date and one from the day after', () => {
+    expect(addLine(plan, lineInput, facts, at('2027-01-15')).ok).toBe(true)
+    expect(addLine(plan, lineInput, facts, at('2027-01-16'))).toEqual({
+      ok: false,
+      error: 'reason_required',
+    })
+    const late = addLine(
+      plan,
+      { ...lineInput, reason: 'Ny lærer' },
+      facts,
+      at('2027-01-16'),
+    )
+    expect(late.ok && late.value.events[0]?.reason).toBe('Ny lærer')
+  })
+
+  it('drops a reason given before the lock date', () => {
+    const early = addLine(
+      plan,
+      { ...lineInput, reason: 'Ikke nødvendig' },
+      facts,
+      at('2027-01-10'),
+    )
+    expect(early.ok && early.value.events[0]?.reason).toBe(undefined)
+  })
+
+  it('takes only a teacher or deputy lead who has not left', () => {
+    const ctx = at('2027-01-10')
+    const refuse = (member: Omit<PlanMember, 'id'> | undefined) =>
+      addLine(plan, lineInput, { ...facts, member }, ctx)
+    expect(refuse(undefined).ok).toBe(false)
+    for (const member of [
+      { ...activeTeacher, role: 'faglig_leder' },
+      { ...activeTeacher, role: 'office' },
+      { ...activeTeacher, status: 'deactivated' },
+      { ...activeTeacher, employmentStatus: 'left' },
+    ] as const satisfies readonly Omit<PlanMember, 'id'>[]) {
+      expect(refuse(member)).toEqual({
+        ok: false,
+        error: 'member_not_planned',
+      })
+    }
+    expect(
+      refuse({ ...activeTeacher, role: 'deputy_lead', status: 'no_login' }).ok,
+    ).toBe(true)
+    expect(
+      isPlannedMember({ ...activeTeacher, employmentStatus: undefined }),
+    ).toBe(true)
+  })
+
+  it('refuses a run of months without its end or ending before it starts', () => {
+    const ctx = at('2027-01-10')
+    for (const toMonth of [undefined, 2]) {
+      expect(addLine(plan, { ...lineInput, toMonth }, facts, ctx)).toEqual({
+        ok: false,
+        error: 'period_outside_year',
+      })
+    }
+  })
+
+  it('refuses a class not offered and a closed plan', () => {
+    const ctx = at('2027-01-10')
+    expect(
+      addLine(
+        plan,
+        { ...lineInput, classCode: 'A' },
+        { ...facts, classOffered: false },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'invalid_class' })
+    expect(
+      addLine({ ...plan, closedAt: new Date() }, lineInput, facts, ctx),
+    ).toEqual({ ok: false, error: 'plan_closed' })
+  })
+})
+
+describe('addExecution (AC-7)', () => {
+  const facts = { teacher: activeTeacher, coPresent: deputyId }
+
+  it('records who performed it and keeps the record on execution_added', () => {
+    const added = addExecution(
+      plan,
+      line,
+      executionInput,
+      facts,
+      at('2027-03-10'),
+    )
+    expect(added.ok).toBe(true)
+    if (!added.ok) return
+    expect(added.value.insertExecutions?.[0]).toMatchObject({
+      lineId,
+      performedByMemberId: leader,
+      coPresentMemberId: undefined,
+    })
+    expect(added.value.events[0]).toMatchObject({
+      kind: 'execution_added',
+      lineId,
+      executionId,
+      body: { note: 'Gikk gjennom trinn 3', method: 'conversation' },
+    })
+  })
+
+  it('refuses a date after today or outside the plan year', () => {
+    expect(
+      addExecution(plan, line, executionInput, facts, at('2027-03-09')),
+    ).toEqual({ ok: false, error: 'date_in_future' })
+    expect(
+      addExecution(
+        plan,
+        line,
+        { ...executionInput, doneOn: '2026-12-31' },
+        facts,
+        at('2027-03-09'),
+      ),
+    ).toEqual({ ok: false, error: 'date_outside_year' })
+  })
+
+  it('names present only the current holder of the line class area', () => {
+    const ctx = at('2027-03-10')
+    expect(
+      addExecution(
+        plan,
+        line,
+        { ...executionInput, coPresentMemberId: deputyId },
+        facts,
+        ctx,
+      ).ok,
+    ).toBe(true)
+    expect(
+      addExecution(
+        plan,
+        line,
+        { ...executionInput, coPresentMemberId: teacherId },
+        facts,
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'co_present_invalid' })
+    expect(
+      addExecution(
+        plan,
+        line,
+        { ...executionInput, coPresentMemberId: deputyId },
+        { ...facts, coPresent: undefined },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'co_present_invalid' })
+  })
+
+  it('refuses a removed line, a teacher who left, and a closed plan', () => {
+    const ctx = at('2027-03-10')
+    expect(
+      addExecution(
+        plan,
+        { ...line, removedAt: new Date() },
+        executionInput,
+        facts,
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'line_removed' })
+    expect(
+      addExecution(
+        plan,
+        line,
+        executionInput,
+        { ...facts, teacher: { ...activeTeacher, status: 'deactivated' } },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'line_left' })
+    expect(
+      addExecution(
+        { ...plan, closedAt: new Date() },
+        line,
+        executionInput,
+        facts,
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'plan_closed' })
+  })
+})
+
+describe('lineStatus (AC-12)', () => {
+  const counted = [{ withdrawnAt: undefined }]
+  const withdrawn = [{ withdrawnAt: new Date() }]
+  const left = { status: 'deactivated', employmentStatus: 'active' } as const
+
+  it('is overdue from the day after the period ends, and counts the days', () => {
+    expect(lineStatus(line, [], activeTeacher, at('2027-03-31').now)).toBe(
+      'planned',
+    )
+    expect(lineStatus(line, [], activeTeacher, at('2027-04-02').now)).toBe(
+      'overdue',
+    )
+    expect(daysLate(line.periodEnd, at('2027-04-02').now)).toBe(2)
+    expect(daysLate(line.periodEnd, at('2027-03-20').now)).toBe(0)
+  })
+
+  it('reads the first match: removed, done, left, overdue, planned', () => {
+    const late = at('2027-05-01').now
+    expect(
+      lineStatus({ ...line, removedAt: new Date() }, counted, left, late),
+    ).toBe('removed')
+    // Work done before the teacher left still counts.
+    expect(lineStatus(line, counted, left, late)).toBe('done')
+    expect(lineStatus(line, [], left, late)).toBe('left')
+    expect(lineStatus(line, withdrawn, activeTeacher, late)).toBe('overdue')
+    expect(
+      lineStatus(line, [], activeTeacher, late, { closedAt: new Date() }),
+    ).toBe('planned')
+  })
+})
+
+describe('the plan page counts and status filter (AC-13)', () => {
+  it('counts lines without the removed, done lines and overdue lines', () => {
+    expect(planCounts(['removed', 'done', 'left', 'overdue'])).toEqual({
+      lines: 3,
+      done: 1,
+      overdue: 1,
+    })
+  })
+
+  it('shows a left line only under alle, and a removed one never', () => {
+    expect(matchesStatus('left', 'alle')).toBe(true)
+    expect(matchesStatus('left', 'ikke_gjennomfort')).toBe(false)
+    expect(matchesStatus('removed', 'alle')).toBe(false)
+    expect(matchesStatus('overdue', 'ikke_gjennomfort')).toBe(true)
+    expect(matchesStatus('planned', 'forsinket')).toBe(false)
+    expect(matchesStatus('done', 'gjennomfort')).toBe(true)
+  })
+})

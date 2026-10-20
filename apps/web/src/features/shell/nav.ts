@@ -2,6 +2,7 @@ import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import {
   Calendar,
+  CalendarRange,
   ClipboardList,
   Flag,
   GraduationCap,
@@ -93,6 +94,15 @@ export const navItems = [
     to: '/s/$schoolSlug/skole',
     label: () => m.nav_school(),
     icon: School,
+    roles: leaderOnly,
+    counts: undefined,
+  },
+  {
+    // The annual plan (spec 0025, AC-13), the faglig leder's only until "Min plan" (AC-11)
+    // opens it to teachers and deputies.
+    to: '/s/$schoolSlug/arsplan',
+    label: () => m.nav_annual_plan(),
+    icon: CalendarRange,
     roles: leaderOnly,
     counts: undefined,
   },

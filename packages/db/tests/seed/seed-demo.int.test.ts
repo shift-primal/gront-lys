@@ -93,6 +93,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       'system admins': 2,
       cases: 14,
       'two factor': 6,
+      'plan lines': 3,
     })
     const after = await counts()
     expect(after).toEqual({
@@ -126,6 +127,43 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       contact_name: 'Endret i demo',
       legal_name: 'Trafikkskole Nord AS',
     })
+  })
+
+  it('gives Nord this year’s plan with a line per teacher and one guidance (spec 0025)', async () => {
+    const { rows } = await dbs.owner.query(
+      `select p.year, m.given_name as teacher, l.kind, l.source,
+         (select count(*)::int from plan_execution e where e.line_id = l.id) as executions
+       from annual_plan p
+       join school s on s.id = p.school_id
+       join plan_line l on l.plan_id = p.id
+       join member m on m.id = l.member_id
+       where s.slug = 'trafikkskole-nord'
+       order by m.given_name`,
+    )
+    const year = Number(osloDay(new Date()).slice(0, 4))
+    expect(rows).toEqual([
+      {
+        year,
+        teacher: 'Anders',
+        kind: 'both',
+        source: 'by_hand',
+        executions: 1,
+      },
+      {
+        year,
+        teacher: 'Maria',
+        kind: 'control',
+        source: 'by_hand',
+        executions: 0,
+      },
+      {
+        year,
+        teacher: 'Per',
+        kind: 'guidance',
+        source: 'by_hand',
+        executions: 0,
+      },
+    ])
   })
 
   it('gives a Nord teacher a follow up from the faglig leder, due ahead (spec 0019)', async () => {
