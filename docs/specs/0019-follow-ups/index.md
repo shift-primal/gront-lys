@@ -79,7 +79,7 @@ A follow up (tiltak) is a case with an owner and a deadline: the work someone mu
 
 ## Open
 
-- [ ] #25 hospitering: `spawns: ['follow_up', 'deviation']`.
-- [ ] #27: `related` links, search to pick a case, removing a link.
-- [ ] #30: notify the owner and the controller by email.
-- [ ] Purge closed schools (in the scope's Deferred list): delete `case_link` before `case_file`; the scope's purge order does not name it yet.
+Open work is tracked in GitHub Issues:
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Link related cases](https://github.com/shift-primal/gront-lys-app/issues/139)
+- [Notifications and preferences](https://github.com/shift-primal/gront-lys-app/issues/142)

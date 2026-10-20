@@ -92,7 +92,7 @@ Every school's data lives in the same tables, marked with a `school_id`, and the
 - Postgres checks column grants against the `SET` list, not the trigger's changes, so the touch trigger works for the app role on `school` (a regression test pins it).
 - Postgres grants EXECUTE to PUBLIC by default; every definer function needs `REVOKE ALL ... FROM PUBLIC`, or the app role could probe any school id.
 - The definer functions see rows only because their owner bypasses RLS; on an owner without it they fail open. The catalog guard catches it in CI, but a production role change after deploy only on the next CI run.
-- The catalog guard checks the open school policies are present (by `NOT app_school_is_closed()` text and the `school` policy names), not that they are correct (in the scope's Known limits). It checks policy kind, command and expression, since a restrictive `using (true)` would otherwise pass. `app_school_is_closed()` runs once per row; wrap it as `(select app_school_is_closed())` if a bulk update ever shows it in a plan.
+- The catalog guard checks the open school policies are present (by `NOT app_school_is_closed()` text and the `school` policy names), not that they are correct ([small fixes](https://github.com/shift-primal/gront-lys-app/issues/161)). It checks policy kind, command and expression, since a restrictive `using (true)` would otherwise pass. `app_school_is_closed()` runs once per row; wrap it as `(select app_school_is_closed())` if a bulk update ever shows it in a plan.
 - Outside `withSchool`, a write to a closed school fails quietly for updates and deletes (zero rows) and loudly only for inserts (`42501`).
 - `lockLeaderContext` needs the UPDATE policy for `for no key update`, so a closed school locks zero rows; it returns `not_found` so an empty read never looks like "no leader, no invite". Locking the school row, not leader rows, also serialises the case with no leader; it does not block ordinary FK inserts.
 - The active leader index rejects `incoming` before `outgoing`, hence the handover write order.
@@ -117,13 +117,13 @@ Every school's data lives in the same tables, marked with a `school_id`, and the
 
 ## Open
 
-- [ ] #13 (audit log): `audit_event` and the "opened the school" event (before `withSchool`'s read only switch); record a platform withdrawal or relink of a leader made invite with its former `invited_by_member_id` (`platform_event`, spec 0008, logs the write but not the inviter), and a handover's withdrawn invite.
-- [ ] #51 (handover and leaving flow): name the invite a handover will withdraw before the leader confirms; decide who inside a school may withdraw a leader invite; warn that the successor must be approved (trafikklærerforskriften § 5, read #40's record once it exists); the "no successor" flow names the risk in tof § 5-12 (8).
-- [ ] #38 (change notices): start the notice on a `handover`, a deactivation with `noSuccessor`, and closing the school (§ 5-3 (6), "straks"), dated by the transaction's `now`.
-- [ ] #35 (privacy and terms): privacy notice for account data (Grønt Lys as controller) and the data processing agreement (whose data is whose, the operator sees emails not names, closed schools read only for the last leader, five year floor, then purge).
-- [ ] #34 (import): import past teachers as `deactivated` with `deactivated_at` from their end date.
-- [ ] #44: anonymisation and deleting the login when no named member remains; the button shows "Beholdes til 31.12.YYYY" from `retainedUntil` until allowed; access requests include pseudonymised rows.
-- [ ] Decide whether a person whose leader invite was withdrawn (by a handover, the platform or the active leader) is told by email.
-- [ ] Check the label "Klasse B med kode 78 (automat)" against what Statens vegvesen shows in TSK, and confirm the name of the system holding the approved class offer ("TEA"; Lovdata names the TSK register), before user facing text depends on them.
-- [x] Purge job for closed schools ([spec 0024](../0024-redaction-retention/index.md)).
-- [ ] Owner or daglig leder role, the only way in to a closed school with no leader (in the scope's Deferred list).
+Open work is tracked in GitHub Issues:
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Faglig leder handover and leaving](https://github.com/shift-primal/gront-lys-app/issues/158)
+- [Change notice to Statens vegvesen](https://github.com/shift-primal/gront-lys-app/issues/148)
+- [Build the landing, privacy and terms pages](https://github.com/shift-primal/gront-lys-app/issues/128)
+- [Historical backfill and bulk import](https://github.com/shift-primal/gront-lys-app/issues/146)
+- [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
+- [Clean up withdrawn invites](https://github.com/shift-primal/gront-lys-app/issues/159)
+- [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119)
+- [Before the first school closes](https://github.com/shift-primal/gront-lys-app/issues/160)

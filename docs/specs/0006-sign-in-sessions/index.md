@@ -136,7 +136,6 @@ Better Auth's email and password with database sessions behind an endpoint allow
 
 ## Open
 
-- [ ] #13 shows `account_event` on `/konto` ("Hendelser på kontoen", [spec 0016](../0016-audit-log/index.md) AC-11) and adds "opened the school" to the school log.
-- [ ] #35 replaces the signed out branch of `/` (a redirect to `/logg-inn` today) with the public landing page.
-- [ ] Production moves `EMAIL_TRANSPORT` from `disabled` to `mailjet` once the sending domain is set up (tracked in spec 0009).
-- [ ] Redo the `x-forwarded-for` spoof check on the product domain names (`grontlys.haugestol.com`, `staging-grontlys.haugestol.com`), as in the first admin runbook's step 3.
+Open work is tracked in GitHub Issues:
+- [Build the landing, privacy and terms pages](https://github.com/shift-primal/gront-lys-app/issues/128)
+- [Turn on email in production](https://github.com/shift-primal/gront-lys-app/issues/126)

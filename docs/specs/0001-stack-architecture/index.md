@@ -86,9 +86,10 @@ This spec had no numbered acceptance criteria; its rules are the Decision above.
 
 ## Open
 
-- [ ] Strict CSP script and style rules with per request nonces (in the scope's Known limits; before #35's first public page).
-- [ ] Decide evidence retention periods in #33's spec and create the evidence bucket with Object Lock and that default retention before any real evidence is written.
-- [ ] Set the landing and Umami hostnames under the product domain (`grontlys.haugestol.com`, live since 2026-10-17) when #35 and #36 are built.
-- [ ] Choose a Neon plan whose restore history window is at least 7 days before the first real school.
-- [ ] List every processor with region and transfer basis in the privacy page and processing agreement (#35 and the first school's onboarding).
-- [ ] When #32 ships, confirm `/api/events` streams through the host's proxy without buffering and stays open past several keepalives.
+Open work is tracked in GitHub Issues:
+- [Add a strict Content Security Policy](https://github.com/shift-primal/gront-lys-app/issues/127)
+- [Reports and archived PDF](https://github.com/shift-primal/gront-lys-app/issues/145)
+- [Build the landing, privacy and terms pages](https://github.com/shift-primal/gront-lys-app/issues/128)
+- [Add usage stats and finish error monitoring](https://github.com/shift-primal/gront-lys-app/issues/136)
+- [Check Neon keeps 7 days of restore history](https://github.com/shift-primal/gront-lys-app/issues/121)
+- [Live inbox updates](https://github.com/shift-primal/gront-lys-app/issues/144)

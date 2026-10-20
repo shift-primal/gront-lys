@@ -185,10 +185,10 @@ Tracer Bullet: a thin real log first (one migration with the whole target schema
 
 ## Follow-up
 
-- [ ] #33 archived PDF reports: export a filtered selection of the log as PDF, and record report and export events (`report_created`, `export_created`) in `audit_event`.
-- [ ] #44 personal data access and deletion: include the person's log entries in an access request; anonymising keeps the member id, so entries show "Slettet bruker" with no change here.
-- [ ] Support session for the system admin (scope Next): record the session in `platform_event` so it shows here.
-- [ ] Purge closed schools (scope Deferred): add `audit_event` to the delete order, before `member`.
-- [ ] #35 data processing agreement: list what the log records, why (security and inspection, not monitoring staff), and the five year period.
-- [ ] Add arbeidsmiljøloven chapter 9 (monitoring measures) and Datatilsynet's guidance on log retention to `docs/legal/` (the faglig leder agent could not fetch them) and confirm the log is not a kontrolltiltak.
-- [ ] Every later feature that adds an event kind or a new sensitive read declares it here (`auditEventKinds` or its own table in the union) and gives it words; the AC-12 test enforces the words.
+Open work is tracked in GitHub Issues:
+- [Reports and archived PDF](https://github.com/shift-primal/gront-lys-app/issues/145)
+- [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Build the landing, privacy and terms pages](https://github.com/shift-primal/gront-lys-app/issues/128)
+- [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120)
+- Every later feature that adds an event kind or a new sensitive read declares it (`auditEventKinds` or its own table in the union) and gives it words; the AC-12 test enforces the words.

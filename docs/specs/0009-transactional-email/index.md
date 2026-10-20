@@ -117,14 +117,9 @@ The app gets real outgoing email. The worker sends through Mailjet (a French ser
 
 ## Open
 
-- [ ] Get the product domain, then follow the [Mailjet runbook](../../runbooks/email-mailjet.md): SPF, DKIM, DMARC `p=quarantine` with `rua`, the account, DPA, tracking off, the event callback; switch production (and staging) from `EMAIL_TRANSPORT=disabled` to `mailjet`.
-- [ ] Live checks once the domain is live (runbook step 7):
-  - Production on `mailjet`: a POST to `/api/email/events` with no password answers 401, not 404 (AC-6, AC-7).
-  - A real reset to a Gmail address lands in the inbox, not spam, with SPF, DKIM (the product domain) and DMARC passing; the row goes `sent` with a `provider_message_id`, then `delivered` from Mailjet's event (AC-2, AC-4, AC-6, AC-11).
-  - An emailed invite on a test school to an Outlook address lands in the inbox naming the school; the school page shows "E-post sendt", then "E-post levert" (AC-4, AC-12, AC-14).
-  - An emailed invite to a mailbox that does not exist ends `bounced` with `bounce_hard` true and a `problem` code; the school page shows "E-posten kom ikke fram"; no Sentry event (AC-6, AC-14).
-  - The Railway logs of both apps around these checks hold delivery ids, templates and codes only: no `@`, no subject, no link (AC-8).
-- [ ] Add the logo PNG at `apps/web/public/email/logo.png` (2x, about 240×64), then set `hasLogo` to true.
-- [ ] Move DMARC to `p=reject` once a few weeks of `rua` reports are clean.
-- [ ] #30: upgrade the Mailjet plan before digests ship.
-- [ ] #35: list Mailjet as a sub processor on the privacy page, with no AWS entry.
+Open work is tracked in GitHub Issues:
+- [Turn on email in production](https://github.com/shift-primal/gront-lys-app/issues/126)
+- [Add the logo to emails](https://github.com/shift-primal/gront-lys-app/issues/133)
+- [Move DMARC to p=reject](https://github.com/shift-primal/gront-lys-app/issues/132)
+- [Notifications and preferences](https://github.com/shift-primal/gront-lys-app/issues/142)
+- [Build the landing, privacy and terms pages](https://github.com/shift-primal/gront-lys-app/issues/128)

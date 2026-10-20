@@ -91,4 +91,5 @@ This builds the look and the building blocks every screen uses: one set of colou
 
 ## Open
 
-- [ ] A form error summary (a list of errors at the top of a long form) belongs to the first long multi field form that needs it; none is built yet.
+Open work is tracked in GitHub Issues:
+- [Small fixes from the reviews](https://github.com/shift-primal/gront-lys-app/issues/161)

@@ -73,8 +73,9 @@ The faglig leder gets one answer to "is the school lawfully set up right now?". 
 
 ## Open
 
-- [ ] #29: each gap as an inbox item with its fix, from the same `readiness` result.
-- [ ] #31 routines and #38 change notice: add their gap kinds here when built.
-- [x] Etterutdanning (tlf §§ 18, 23 to 25): done by [spec 0023](../0023-approval-period-etterutdanning/index.md) (#53), which records completed parts by date, not hours.
-- [ ] A deputy's view of their own area's classes on the board.
-- [ ] Ask Statens vegvesen whether B78 is covered by a B approval for the faglig leder, and whether mørkekjøring or TIM need a separate teacher qualification.
+Open work is tracked in GitHub Issues:
+- [Full inbox](https://github.com/shift-primal/gront-lys-app/issues/141)
+- [Fixed routines and attestations](https://github.com/shift-primal/gront-lys-app/issues/143)
+- [Change notice to Statens vegvesen](https://github.com/shift-primal/gront-lys-app/issues/148)
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119)

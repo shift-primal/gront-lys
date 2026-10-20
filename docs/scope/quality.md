@@ -15,14 +15,14 @@ Training registered wrong in the road authority's systems (F-047, F-048, F-049):
 ### 41. Office reports and handling · needs a decision
 Office staff file reports (F-056, F-057) that land in the faglig leder's inbox with a receipt number. The leader can mark one sensitive, delegate it to a deputy lead in that area, close it with an outcome, or convert it to a deviation, meeting, or follow up, keeping the report as the first fact.
 **Done when:** a filed report becomes an inbox item; converting it keeps the report on the new case's timeline; sensitive reports and leader notes are never visible to office staff.
-- [ ] Design it (spec): `/architect office reports and handling`
+Tasks: [issue 151](https://github.com/shift-primal/gront-lys-app/issues/151)
 
 ### 42. Student feedback · needs a decision
 Anonymous student feedback on a teacher (F-053, F-054): the school sends a one time link by email without storing the address, the student answers, and only the faglig leder can read it.
 **Done when:** a request sends one working link that expires after use; the email address is never stored; answers show only to the faglig leder; the link cannot be abused to post many answers.
-- [ ] Design it (spec): `/architect student feedback`
+Tasks: [issue 152](https://github.com/shift-primal/gront-lys-app/issues/152)
 
 ### 43. Leader deviation log · needs a decision
 Leader deviations (F-055) created on their own when the faglig leder or a deputy misses a legal deadline, with the rule shown and the next check time visible.
 **Done when:** a missed routine or deadline creates a leader deviation on the next scheduled check; each entry names the rule it broke; the page shows when the check last ran.
-- [ ] Design it (spec): `/architect leader deviation log`
+Tasks: [issue 153](https://github.com/shift-primal/gront-lys-app/issues/153)

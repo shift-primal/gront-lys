@@ -102,7 +102,7 @@ This thickens the deviation from slice 1 (spec 0007) into the full record the fa
 
 ## Open
 
-- [ ] #13 audit log: record reads of deviations, especially restricted ones (spec 0016, designed but not built, logs only school opens, the log and teacher cards).
-- [ ] #41 office reports: converting a report into a deviation keeps the report as the first fact.
-- [ ] #44: the affected teacher's access to their own data beyond the shared entries.
-- [ ] Later, if leaders ask: a reply section the affected teacher writes.
+Open work is tracked in GitHub Issues:
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Office reports and handling](https://github.com/shift-primal/gront-lys-app/issues/151)
+- [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)

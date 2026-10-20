@@ -38,10 +38,12 @@ pnpm admin:create <email>        # make a system admin locally, creating the acc
 
 Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`. Ops runbooks (bootstrapping a Railway environment, secrets, database roles, the first admin, Mailjet, backups and the restore drill) live in `docs/runbooks/`.
 
+Tasks live in [GitHub Issues](https://github.com/shift-primal/gront-lys-app/issues), labelled `launch` (titles numbered in order, the top one is next) or `after launch`; docs hold no to-do lists, and a spec's Open section only links issues.
+
 Doc conventions, so the docs stay small enough to read:
 - A finished spec is condensed to one `index.md` with Summary, Decision, Rejected options, Acceptance criteria, Key invariants, Gotchas, Where it lives and Open; every AC id the code cites keeps its line, and the full original (build plan, rationale, verify plan) stays a git permalink at its top. A spec still being built keeps the `/architect` shape (`index.md`, `rationale.md`, `verify.md`).
-- In the scope, a finished feature is one line with its spec link; only open features keep their checklists.
-- `/check` reports in `docs/reviews/` are not committed (`.gitignore`); a finding left open goes into the scope's Known limits or the spec's Open list.
+- In the scope, a finished feature is one line with its spec link; an open feature links its issue instead of a checklist.
+- `/check` reports in `docs/reviews/` are not committed (`.gitignore`); a finding left open becomes a GitHub issue.
 - `pnpm docs:links` (part of `pnpm lint`, and the first step of CI) fails on a link to a missing file.
 
 ## Rules

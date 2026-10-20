@@ -123,7 +123,7 @@ Migration lane: this is the next migration after #102's `0032_email_retries`, so
 
 ## Open
 
-- Ask Statens vegvesen how a person's § 36 group is assigned and where the group or period end is shown (TSK-registeret is assumed; the regulation does not say).
-- Ask SVV or a lawyer whether a renewal decided in January, with everything done in time, leaves a gap with no approval; the design shows red after the end until the leader types the new date, and assumes no grace period.
-- Reminder emails (to the teacher when a window opens, or a leader digest) are a later feature; #30 Notifications is the natural home.
+Open work is tracked in GitHub Issues:
+- [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119)
+- [Notifications and preferences](https://github.com/shift-primal/gront-lys-app/issues/142)
 - The "ikke eldre enn 3 måneder" rule cannot be checked without the certificate's issue date, which we do not store; it stays as help text.

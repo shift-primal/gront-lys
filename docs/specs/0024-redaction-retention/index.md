@@ -51,8 +51,7 @@ No migration: every column, trigger and grant exists (spec 0002, 0003, 0010, 001
 
 ## Open
 
-- [ ] Kasper: switch production to `RETENTION_MODE=apply` (nothing is due before 1 January 2032 for anyone who left in 2026).
-- [ ] #35: the DPA and the art. 30 record state the five years, the automatic pseudonymisation and purge, and that the purge is the processor deleting on the controller's documented instruction (art. 28 (3) g).
-- [ ] Before the first school closes: offer the closing school an export before its purge date (art. 28 (3) g), with #33's archived PDFs.
-- [ ] #44: an account (`user`) whose every member is anonymised or purged keeps its name and email; delete it with the personal data feature.
-- [ ] A free text health remark (a competence note) goes only at anonymise; consider an earlier rule if the card ever asks for health details (it does not today, spec 0023).
+Open work is tracked in GitHub Issues:
+- [Build the landing, privacy and terms pages](https://github.com/shift-primal/gront-lys-app/issues/128)
+- [Before the first school closes](https://github.com/shift-primal/gront-lys-app/issues/160)
+- [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)

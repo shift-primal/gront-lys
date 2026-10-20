@@ -90,8 +90,8 @@ Every kind of case (deviations, TEA deviations, follow ups, meetings, hospiterin
 
 ## Open
 
-- [ ] #29: flag open cases whose owner has left the school (nothing moves on its own, AC-18).
-- [ ] #13 audit log: read events on sensitive cases, and redactions as security events (spec 0016, designed but not built, shows `case_event` rows but not redactions or case reads).
-- [ ] #44: whether cases or single events are removed before the school purge, and how.
-- [ ] Purge closed schools: delete `case_event`, `case_section`, `case_person`, `case_file`, `case_counter` before `member`, with an integration test on a school holding cases (in the scope's Deferred list).
-- [ ] #34 backfill import: imported cases use `actor_kind = 'system'` and may carry a past `created_at` on `created`; decide then whether imported events need their own kind.
+Open work is tracked in GitHub Issues:
+- [Full inbox](https://github.com/shift-primal/gront-lys-app/issues/141)
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
+- [Historical backfill and bulk import](https://github.com/shift-primal/gront-lys-app/issues/146)

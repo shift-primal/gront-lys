@@ -112,7 +112,6 @@ The system admin gets a small admin area at `/admin` to create a school, record 
 
 ## Open
 
-- [ ] Show `platform_event` in the audit log viewer and set its retention: designed in [spec 0016](../0016-audit-log/index.md), not built yet.
-- [ ] Purge closed schools, deleting `member_invite` before `member` (in the scope's Deferred list).
-- [ ] Clean up unused accounts and `no_login` leader rows left by withdrawn invites (in the scope's Deferred list).
-- [ ] GDPR art. 28 (2): check whether each school must authorise the sub processors (Neon, Railway, Sentry, Mailjet); belongs with the agreement text in #35.
+Open work is tracked in GitHub Issues:
+- [Clean up withdrawn invites](https://github.com/shift-primal/gront-lys-app/issues/159)
+- [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120)
