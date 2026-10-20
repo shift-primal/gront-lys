@@ -1,12 +1,15 @@
 import { m } from '@gront-lys/i18n/messages'
+import { Button } from '@gront-lys/ui/button'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { inviteTokenPattern } from '#/features/invite/token-pattern'
+import { MAIN_ID } from '#/features/shell/skip-link'
 import { confirmEmailLink } from './email-link'
 
 type Outcome =
+  | 'ready'
   | 'checking'
   | 'check_new'
   | 'changed'
@@ -15,9 +18,10 @@ type Outcome =
   | 'throttled'
   | 'failed'
 
-// /bekreft-epost (spec 0014, AC-10): opens the link once. The old address's link sends the
-// confirmation on to the new address; the new address's link changes the email. Nobody is
-// signed in by it, and sessions stay as they were.
+// /bekreft-epost (spec 0014, AC-10): spends the link once, on "Bekreft ny e-post". The old
+// address's link sends the confirmation on to the new address; the new address's link changes
+// the email. Nobody is signed in by it, and sessions stay as they were. Nothing is spent on page
+// load, so a mail scanner that opens the link and runs its scripts spends nothing (issue 125).
 export function ConfirmEmailPage({
   token,
 }: {
@@ -25,26 +29,41 @@ export function ConfirmEmailPage({
 }) {
   const valid = token !== undefined && inviteTokenPattern.test(token)
   const [outcome, setOutcome] = useState<Outcome>(
-    valid ? 'checking' : 'invalid_link',
+    valid ? 'ready' : 'invalid_link',
   )
-  const sent = useRef(false)
 
-  useEffect(() => {
-    if (!valid || !token || sent.current) return
-    sent.current = true
+  const confirm = () => {
+    if (!token || outcome !== 'ready') return
+    setOutcome('checking')
     confirmEmailLink({ data: { token } })
       .then((answer) => {
         setOutcome(answer.ok ? answer.value.next : answer.error)
       })
       .catch(() => setOutcome('failed'))
-  }, [valid, token])
+  }
+
+  // The button is gone once the link is spent, so focus goes to `main`, named by the new heading.
+  const spent = outcome !== 'ready' && outcome !== 'checking'
+  useEffect(() => {
+    if (spent && valid) document.getElementById(MAIN_ID)?.focus()
+  }, [spent, valid])
 
   switch (outcome) {
+    case 'ready':
     case 'checking':
       return (
         <>
-          <PageHeader title={m.confirm_email_title()} />
-          <InlineStatus tone="info">{m.confirm_email_busy()}</InlineStatus>
+          <PageHeader
+            title={m.confirm_email_title()}
+            lead={m.confirm_email_ready_lead()}
+          />
+          <div>
+            <Button disabled={outcome === 'checking'} onClick={confirm}>
+              {outcome === 'checking'
+                ? m.confirm_email_busy()
+                : m.confirm_email_confirm()}
+            </Button>
+          </div>
         </>
       )
     case 'check_new':

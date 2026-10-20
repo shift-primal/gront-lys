@@ -338,6 +338,9 @@ export function caseErrorText(error: string): string {
       return m.case_error_stale()
     case 'forbidden':
       return m.case_error_forbidden()
+    // The viewer no longer sees the case (moved out of their area, or off it as a person).
+    case 'not_found':
+      return m.case_error_not_found()
     case 'owner_not_active':
       return m.case_error_owner_not_active()
     case 'reason_required':

@@ -51,6 +51,10 @@ export function MinutesReceiptsSection({
   const [failure, setFailure] = useState<string | undefined>()
   // One id per click target, kept across a retry, so a repeated request finds the first receipt.
   const receiptId = useRef<string>(crypto.randomUUID())
+  // A confirmed receipt takes the button away, so focus goes to the heading above the new count;
+  // a refused one keeps the button, and focus returns to it (issue 129).
+  const heading = useRef<HTMLHeadingElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const { participants, minutesVersion } = receipts
   const read = participants.filter((p) => p.state === 'read').length
 
@@ -79,6 +83,7 @@ export function MinutesReceiptsSection({
     } finally {
       setBusy(false)
     }
+    requestAnimationFrame(() => (button.current ?? heading.current)?.focus())
   }
 
   return (
@@ -87,7 +92,7 @@ export function MinutesReceiptsSection({
       aria-labelledby={titleId}
       className="flex flex-col gap-4"
     >
-      <h2 id={titleId} className="text-xl">
+      <h2 ref={heading} id={titleId} tabIndex={-1} className="text-xl">
         {m.meeting_receipts_heading()}
       </h2>
       <p className="text-sm text-text-muted">{m.meeting_receipts_lead()}</p>
@@ -127,6 +132,7 @@ export function MinutesReceiptsSection({
           ) : null}
           <div>
             <Button
+              ref={button}
               disabled={busy}
               onClick={() => void confirm(minutesVersion)}
             >

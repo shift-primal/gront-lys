@@ -100,6 +100,7 @@ describe('reasonWords (AC-5)', () => {
       reasonWords(
         { kind: 'new_mine', reporterName: 'Kari Lærer', at: today },
         now,
+        'deviation',
       ),
     ).toBe('Meldt av Kari Lærer i dag kl. 08.12. Venter på din vurdering.')
   })
@@ -109,27 +110,32 @@ describe('reasonWords (AC-5)', () => {
       reasonWords(
         { kind: 'new_unowned', reporterName: 'Kari Lærer', at: today },
         now,
+        'deviation',
       ),
     ).toBe('Meldt av Kari Lærer i dag kl. 08.12. Ingen har tatt den ennå.')
   })
 
   it('leaves out the name when the reporter has none', () => {
-    expect(reasonWords({ kind: 'new_mine', at: today }, now)).toBe(
+    expect(reasonWords({ kind: 'new_mine', at: today }, now, 'deviation')).toBe(
       'Meldt i dag kl. 08.12. Venter på din vurdering.',
     )
-    expect(reasonWords({ kind: 'new_unowned', at: today }, now)).toBe(
-      'Meldt i dag kl. 08.12. Ingen har tatt den ennå.',
-    )
+    expect(
+      reasonWords({ kind: 'new_unowned', at: today }, now, 'deviation'),
+    ).toBe('Meldt i dag kl. 08.12. Ingen har tatt den ennå.')
   })
 
   it('treats an empty reporter name as no name', () => {
     expect(
-      reasonWords({ kind: 'new_mine', reporterName: '', at: today }, now),
+      reasonWords(
+        { kind: 'new_mine', reporterName: '', at: today },
+        now,
+        'deviation',
+      ),
     ).toBe('Meldt i dag kl. 08.12. Venter på din vurdering.')
   })
 
   it('says since when a case has been under behandling', () => {
-    expect(reasonWords({ kind: 'handling', at: today }, now)).toBe(
+    expect(reasonWords({ kind: 'handling', at: today }, now, 'deviation')).toBe(
       'Under behandling siden i dag kl. 08.12.',
     )
   })
@@ -140,6 +146,7 @@ describe('reasonWords (AC-5)', () => {
       reasonWords(
         { kind: 'new_mine', reporterName: 'Kari Lærer', at: lateYesterday },
         justAfterMidnight,
+        'deviation',
       ),
     ).toBe('Meldt av Kari Lærer i går kl. 23.59. Venter på din vurdering.')
   })
@@ -157,10 +164,33 @@ describe('"Til kontroll" (spec 0019, AC-8)', () => {
     expect(badgeWord({ kind: 'for_control', tone: 'info' })).toBe(
       'Til kontroll',
     )
-    expect(reasonWords({ kind: 'for_control', at: today }, now)).toBe(
-      'Sendt til deg for kontroll i dag kl. 08.12.',
-    )
+    expect(
+      reasonWords({ kind: 'for_control', at: today }, now, 'deviation'),
+    ).toBe('Sendt til deg for kontroll i dag kl. 08.12.')
     expect(actionWord('kontroller')).toBe('Kontroller')
+  })
+})
+
+describe('reasonWords per case type (#129)', () => {
+  it('says a new follow up was created and waits for its owner to start', () => {
+    expect(
+      reasonWords(
+        { kind: 'new_mine', reporterName: 'Kari Lærer', at: today },
+        now,
+        'follow_up',
+      ),
+    ).toBe(
+      'Opprettet av Kari Lærer i dag kl. 08.12. Venter på at du starter arbeidet.',
+    )
+    expect(reasonWords({ kind: 'new_mine', at: today }, now, 'follow_up')).toBe(
+      'Opprettet i dag kl. 08.12. Venter på at du starter arbeidet.',
+    )
+  })
+
+  it('says a TEA deviation waits for the check in TEA, not that it was sent to you', () => {
+    expect(
+      reasonWords({ kind: 'for_control', at: today }, now, 'tea_deviation'),
+    ).toBe('Venter på kontroll i TEA siden i dag kl. 08.12.')
   })
 })
 
@@ -176,21 +206,29 @@ describe('meetings in the inbox (spec 0020, AC-12)', () => {
       'Ikke bekreftet',
     )
     expect(badgeWord({ kind: 'planned', tone: 'neutral' })).toBe('Planlagt')
-    expect(reasonWords({ kind: 'invited', dueOn: '2026-10-12' }, now)).toMatch(
-      /^Du er invitert til møtet 12\. oktober/,
-    )
-    expect(reasonWords({ kind: 'invited', dueOn: undefined }, now)).toBe(
-      'Du er invitert til møtet.',
-    )
     expect(
-      reasonWords({ kind: 'meeting_planned', dueOn: '2026-10-12' }, now),
+      reasonWords({ kind: 'invited', dueOn: '2026-10-12' }, now, 'meeting'),
+    ).toMatch(/^Du er invitert til møtet 12\. oktober/)
+    expect(
+      reasonWords({ kind: 'invited', dueOn: undefined }, now, 'meeting'),
+    ).toBe('Du er invitert til møtet.')
+    expect(
+      reasonWords(
+        { kind: 'meeting_planned', dueOn: '2026-10-12' },
+        now,
+        'meeting',
+      ),
     ).toMatch(/^Du har planlagt møtet 12\. oktober/)
     expect(
-      reasonWords({ kind: 'meeting_planned', dueOn: undefined }, now),
+      reasonWords(
+        { kind: 'meeting_planned', dueOn: undefined },
+        now,
+        'meeting',
+      ),
     ).toBe('Du har planlagt møtet.')
-    expect(reasonWords({ kind: 'confirm_minutes', at: today }, now)).toBe(
-      'Bekreft at du har lest referatet.',
-    )
+    expect(
+      reasonWords({ kind: 'confirm_minutes', at: today }, now, 'meeting'),
+    ).toBe('Bekreft at du har lest referatet.')
     expect(actionWord('apne')).toBe('Åpne')
     expect(actionWord('bekreft')).toBe('Bekreft')
   })

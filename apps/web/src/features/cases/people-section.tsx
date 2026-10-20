@@ -128,7 +128,7 @@ export function PeopleSection({
                 </span>
                 <span className="text-text-muted">
                   {' · '}
-                  {personRoleLabel(person.role)}
+                  {personRoleLabel(person.role, page.type)}
                 </span>
               </span>
               {canRemove && person.role === 'affected' ? (

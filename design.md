@@ -30,6 +30,7 @@ Colours come in pairs for light and dark, set on `:root`. The brand is teal gree
 | Text | `--c-text`, `--c-text-muted` |
 | Lines | `--c-border` for decoration, `--c-border-control` for inputs and anything that must be seen (3 to 1) |
 | Brand | `--c-primary`, `--c-primary-hover`, `--c-primary-active`, `--c-on-primary` |
+| Checked controls | `--c-checked`, `--c-on-checked`: a checked checkbox, switch and radio (the brand teal is under 3 to 1 on white) |
 | Focus | `--c-focus`, `--c-focus-offset` |
 | Status | text `--c-ok`, `--c-warning`, `--c-danger`, `--c-info`; fill `--c-ok-bg` and the rest; border, bar and segment `--c-ok-bd`, `--c-warning-bd`, `--c-danger-bd`, `--c-info-bd` |
 | Danger button | `--c-danger`, `--c-danger-hover`, `--c-on-danger` |

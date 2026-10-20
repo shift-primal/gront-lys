@@ -32,8 +32,8 @@ export function Switch({ className, disabled, ...props }: NativeProps) {
         )}
         {...props}
       />
-      <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-border-control bg-surface transition-colors duration-150 peer-checked:border-primary peer-checked:bg-primary peer-disabled:border-transparent peer-disabled:bg-disabled-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-focus-visible:outline-solid" />
-      <span className="pointer-events-none absolute top-1/2 left-1 size-4 -translate-y-1/2 rounded-full bg-border-control transition-transform duration-150 peer-checked:translate-x-5 peer-checked:bg-on-primary peer-disabled:bg-disabled-text" />
+      <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-border-control bg-surface transition-colors duration-150 peer-checked:border-checked peer-checked:bg-checked peer-disabled:border-transparent peer-disabled:bg-disabled-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-focus-visible:outline-solid" />
+      <span className="pointer-events-none absolute top-1/2 left-1 size-4 -translate-y-1/2 rounded-full bg-border-control transition-transform duration-150 peer-checked:translate-x-5 peer-checked:bg-on-checked peer-disabled:bg-disabled-text" />
     </span>
   )
 }

@@ -227,6 +227,10 @@ test('a leader runs a meeting from its agenda to its minutes, and the leader not
     .first()
     .selectOption({ label: 'Tor Lærer' })
   await agenda.getByRole('button', { name: 'Flytt punkt 3 opp' }).click()
+  // The moved item keeps focus on its own "opp" button, now named for its new place (issue 129).
+  await expect(
+    agenda.getByRole('button', { name: 'Flytt punkt 2 opp' }),
+  ).toBeFocused()
   await agenda.getByRole('button', { name: 'Lagre' }).click()
   await expect(items.nth(0)).toContainText('Tas opp av Tor Lærer')
   await expect(items.nth(1)).toContainText('Neste steg og ny time')
@@ -493,6 +497,8 @@ test('a participant is invited, then confirms reading the minutes of the closed 
   // day is right here.
   await expect(receipts).toContainText(/Lest i (dag|går) kl\. \d\d\.\d\d/)
   await expect(confirm).toHaveCount(0)
+  // The button is gone, so focus is on the region's heading, not lost (issue 129).
+  await expect(receipts.getByRole('heading', { name: 'Lest av' })).toBeFocused()
   await expect(
     tp.getByText('Bekreftet at referatet er lest (versjon 1).').first(),
   ).toBeVisible()
@@ -679,10 +685,12 @@ test('a leader takes a deviation up in a meeting and finds it under "Tidligere"'
   expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await asColleague.context.close()
 
+  // With no meeting at all, the words fit either tab (#129).
   await open(rp, `${base}/moter?fane=tidligere`)
   await expect(
-    rp.getByRole('heading', { name: 'Ingen kommende møter' }),
+    rp.getByRole('heading', { name: 'Ingen møter ennå' }),
   ).toBeVisible()
+  await expect(rp.getByText('Du er ikke med på noen møter ennå.')).toBeVisible()
   await open(rp, `${base}/sak/AVV-1`)
   await expect(rp.getByRole('region', { name: 'Koblede saker' })).toContainText(
     'Ingen koblede saker.',

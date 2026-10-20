@@ -22,7 +22,7 @@ export function Checkbox({ className, disabled, ...props }: NativeProps) {
         aria-required={field.required || undefined}
         disabled={disabled ?? field.disabled}
         className={cn(
-          'peer m-0 size-6 cursor-pointer appearance-none rounded-control border-2 border-border-control bg-surface checked:border-primary checked:bg-primary aria-invalid:border-danger disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled-bg',
+          'peer m-0 size-6 cursor-pointer appearance-none rounded-control border-2 border-border-control bg-surface checked:border-checked checked:bg-checked aria-invalid:border-danger disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled-bg',
           className,
         )}
         {...props}
@@ -30,7 +30,7 @@ export function Checkbox({ className, disabled, ...props }: NativeProps) {
       <Icon
         icon={Check}
         size="sm"
-        className="pointer-events-none absolute inset-0 m-auto hidden text-on-primary peer-checked:block"
+        className="pointer-events-none absolute inset-0 m-auto hidden text-on-checked peer-checked:block"
       />
     </span>
   )

@@ -229,7 +229,11 @@ function Row({
           {row.reference}
         </Link>
       </TableCell>
-      <TableCell label={m.tea_list_col_student()}>
+      {/* A masked row has no elevnummer: no label with nothing after it on the phone card. */}
+      <TableCell
+        label={m.tea_list_col_student()}
+        wideOnly={report?.studentReference === undefined}
+      >
         {report?.studentReference ?? ''}
       </TableCell>
       <TableCell label={m.tea_list_col_teacher()} wideOnly>
@@ -258,7 +262,10 @@ function Row({
       <TableCell label={m.tea_list_col_due()}>
         <DueCell row={row} withYear={withYear} />
       </TableCell>
-      <TableCell label={m.tea_timing_report()}>
+      <TableCell
+        label={m.tea_timing_report()}
+        wideOnly={row.reported === undefined}
+      >
         {row.reported ? teaTimingLabels[row.reported]() : ''}
       </TableCell>
     </TableRow>

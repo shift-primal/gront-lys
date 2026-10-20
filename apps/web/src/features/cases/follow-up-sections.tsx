@@ -25,6 +25,7 @@ import { useForm, useStore } from '@tanstack/react-form'
 import { type AnyRouter, useRouter } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { EditableSection } from '#/features/shell/editable-section'
+import { moveButtonId, useMoveFocus } from '#/features/shell/move-focus'
 import type { CasePageData, DocumentData } from './actions'
 import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
@@ -281,6 +282,7 @@ export function SubtasksSection(
   >()
   const [tickStatus, setTickStatus] = useState<string | undefined>()
   const [tickFailure, setTickFailure] = useState<string | undefined>()
+  const focusMoved = useMoveFocus()
   const form = useForm({
     defaultValues: subtasksFormOf(doc.content),
     validators: { onSubmit: subtasksForm },
@@ -408,7 +410,11 @@ export function SubtasksSection(
             <div className="flex flex-col gap-4">
               {list.state.value.length === 0 ? (
                 <p>{m.subtasks_empty()}</p>
-              ) : null}
+              ) : (
+                <p className="text-sm text-text-muted">
+                  {m.case_hint_health()}
+                </p>
+              )}
               {list.state.value.map((row, index) => {
                 const number = index + 1
                 const last = list.state.value.length - 1
@@ -424,7 +430,6 @@ export function SubtasksSection(
                       {(field) => (
                         <Field
                           label={m.subtask_field_text()}
-                          hint={m.case_hint_health()}
                           error={fieldMessage(field.state.meta.errors)}
                           required
                         >
@@ -458,16 +463,24 @@ export function SubtasksSection(
                     <div className="flex flex-wrap gap-2">
                       {index > 0 ? (
                         <Button
+                          id={moveButtonId(row.id, 'up')}
                           variant="ghost"
-                          onClick={() => list.moveValue(index, index - 1)}
+                          onClick={() => {
+                            list.moveValue(index, index - 1)
+                            focusMoved(row.id, 'up')
+                          }}
                         >
                           {m.subtask_move_up({ number })}
                         </Button>
                       ) : null}
                       {index < last ? (
                         <Button
+                          id={moveButtonId(row.id, 'down')}
                           variant="ghost"
-                          onClick={() => list.moveValue(index, index + 1)}
+                          onClick={() => {
+                            list.moveValue(index, index + 1)
+                            focusMoved(row.id, 'down')
+                          }}
                         >
                           {m.subtask_move_down({ number })}
                         </Button>

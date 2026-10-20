@@ -16,6 +16,7 @@ import {
   entryAddedLabels,
   findingLabels,
   foundByLabels,
+  movedOpenLabel,
   outcomeLabels,
   partyRoleLabels,
   personRoleLabel,
@@ -99,8 +100,20 @@ describe('the words of the deviation sections (spec 0018, AC-5, AC-7 to AC-10)',
   })
 
   it('names the places a person has on a case', () => {
-    expect(personRoleLabel('affected')).toBe('Berørt lærer')
-    expect(personRoleLabel('reporter')).toBe('Meldte saken')
+    expect(personRoleLabel('affected', 'deviation')).toBe('Berørt lærer')
+    expect(personRoleLabel('reporter', 'deviation')).toBe('Meldte saken')
+  })
+
+  it('names who made a meeting or a follow up in their own words (#129)', () => {
+    expect(personRoleLabel('reporter', 'meeting')).toBe('Planla møtet')
+    expect(personRoleLabel('reporter', 'follow_up')).toBe('Opprettet tiltaket')
+    expect(personRoleLabel('reporter', 'tea_deviation')).toBe('Meldte saken')
+  })
+
+  it('toasts what a move that keeps the case open did, per type (#129)', () => {
+    expect(movedOpenLabel('follow_up')).toBe('Arbeidet med tiltaket er i gang')
+    expect(movedOpenLabel('meeting')).toBe('Møtet er markert som gjennomført')
+    expect(movedOpenLabel('deviation')).toBe('Saken er under behandling')
   })
 })
 

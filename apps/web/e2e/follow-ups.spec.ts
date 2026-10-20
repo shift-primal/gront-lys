@@ -242,6 +242,10 @@ test('the owner works a follow up through its sections, and the controller only 
       .getByRole('group', { name: 'Deloppgave 1' })
       .getByLabel(/^Hva skal gjøres/),
   ).toHaveValue('Øv i bilen')
+  // At the top its "opp" button is gone, so focus moves to its "ned" button (issue 129).
+  await expect(
+    subtasks.getByRole('button', { name: 'Flytt deloppgave 1 ned' }),
+  ).toBeFocused()
   await subtasks.getByRole('button', { name: 'Lagre' }).click()
   const items = subtasks.getByRole('listitem')
   await expect(items).toHaveCount(2)

@@ -16,6 +16,8 @@
   --color-primary-hover: var(--c-primary-hover);
   --color-primary-active: var(--c-primary-active);
   --color-on-primary: var(--c-on-primary);
+  --color-checked: var(--c-checked);
+  --color-on-checked: var(--c-on-checked);
   --color-focus: var(--c-focus);
   --color-focus-offset: var(--c-focus-offset);
   --color-ok: var(--c-ok);

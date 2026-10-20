@@ -301,6 +301,8 @@ export type FollowUpList = {
   readonly members: readonly MemberOption[] | undefined
   readonly categories: readonly string[]
   readonly canCreate: boolean
+  // Only the faglig leder sees every follow up, so only they read "Ingen tiltak er opprettet".
+  readonly seesAll: boolean
   readonly anyVisible: boolean | undefined
   readonly today: string
 }
@@ -353,6 +355,7 @@ export async function listFollowUpsAction({
     members,
     categories: followUp.categories,
     canCreate,
+    seesAll: actor.role === 'faglig_leder',
     anyVisible,
     today,
   }

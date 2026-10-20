@@ -66,6 +66,10 @@ async function passStepUp(page: Page, account: E2eAccount) {
   await expect(stepUp).toBeHidden()
 }
 
+function confirmButton(page: Page) {
+  return page.getByRole('button', { name: 'Bekreft ny e-post' })
+}
+
 function linkIn(text: string | undefined): string {
   const link = text?.match(/https?:\/\/\S*\/bekreft-epost\?token=[\w-]+/)?.[0]
   if (!link) throw new Error('no email change link')
@@ -297,22 +301,29 @@ test('changing the email: the old address approves, the new address confirms, an
     .toBe('email_change_approve')
   const approve = linkIn((await emailTo(account.email))?.text)
 
-  // The link page signs nobody in, so a browser without a session opens it as well.
+  // The link page signs nobody in, so a browser without a session opens it as well. Opening it
+  // spends nothing (a mail scanner runs its scripts too): only "Bekreft ny e-post" does (#125).
   const mail = await newBrowser(browser, baseURL ?? '')
   await open(mail.page, approve)
+  await expect(confirmButton(mail.page)).toBeVisible()
+  // The token leaves the address bar.
+  await expect(mail.page).toHaveURL(/\/bekreft-epost$/)
+  await noAxeViolations(mail.page)
+  await open(mail.page, approve)
+  await confirmButton(mail.page).click()
   await expect(
     mail.page.getByRole('heading', {
       name: 'Sjekk innboksen til den nye adressen',
     }),
   ).toBeVisible()
-  // The token leaves the address bar.
-  await expect(mail.page).toHaveURL(/\/bekreft-epost$/)
+  await expect(mail.page.locator('main')).toBeFocused()
   await noAxeViolations(mail.page)
 
   await expect
     .poll(async () => (await emailTo(target))?.template, { timeout: 15_000 })
     .toBe('email_change_confirm')
   await open(mail.page, linkIn((await emailTo(target))?.text))
+  await confirmButton(mail.page).click()
   await expect(
     mail.page.getByRole('heading', { name: 'E-postadressen er byttet' }),
   ).toBeVisible()
@@ -320,6 +331,7 @@ test('changing the email: the old address approves, the new address confirms, an
 
   // A used link says so.
   await open(mail.page, approve)
+  await confirmButton(mail.page).click()
   await expect(
     mail.page.getByRole('heading', { name: 'Lenken virker ikke' }),
   ).toBeVisible()

@@ -65,5 +65,22 @@ export const contrastPairs: readonly ContrastPair[] = [
     min: 3,
     use: 'focus ring against its gap',
   },
-  { fg: 'ok', bg: 'surface', min: 3, use: 'checked radio ring and dot' },
+  {
+    fg: 'checked',
+    bg: 'surface',
+    min: 3,
+    use: 'checked checkbox, switch and radio on a card',
+  },
+  {
+    fg: 'checked',
+    bg: 'bg',
+    min: 3,
+    use: 'checked checkbox, switch and radio on the page',
+  },
+  {
+    fg: 'on-checked',
+    bg: 'checked',
+    min: 3,
+    use: 'the tick and the switch knob on a checked fill',
+  },
 ]

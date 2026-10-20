@@ -22,6 +22,7 @@ import { useId, useRef, useState } from 'react'
 import { caseErrorText } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { categoryLabel, numericDayText } from '#/features/cases/labels'
+import { moveButtonId, useMoveFocus } from '#/features/shell/move-focus'
 import type { MeetingOptions } from './actions'
 import { agendaFromTemplate } from './agenda-template'
 import { createMeeting } from './server'
@@ -81,6 +82,7 @@ export function NewMeetingPage({
   // Likewise the agenda: once changed, another kind no longer replaces it.
   const agendaEdited = useRef(false)
   const agendaId = useId()
+  const focusMoved = useMoveFocus()
 
   const from = options.source
   const startCategory =
@@ -388,7 +390,7 @@ export function NewMeetingPage({
               }
               return (
                 <fieldset
-                  aria-describedby={`${agendaId}-hint`}
+                  aria-describedby={`${agendaId}-hint ${agendaId}-health`}
                   className="flex min-w-0 flex-col gap-3"
                 >
                   <legend className="mb-1 font-medium">
@@ -402,6 +404,12 @@ export function NewMeetingPage({
                       ? m.meeting_agenda_choose_kind()
                       : m.meeting_hint_agenda()}
                   </p>
+                  <p
+                    id={`${agendaId}-health`}
+                    className="text-sm text-text-muted"
+                  >
+                    {m.case_hint_health()}
+                  </p>
                   {rows.map((row, index) => {
                     const number = index + 1
                     const last = rows.length - 1
@@ -414,7 +422,6 @@ export function NewMeetingPage({
                           {(field) => (
                             <Field
                               label={m.meeting_agenda_item_heading({ number })}
-                              hint={m.case_hint_health()}
                               error={fieldMessage(field.state.meta.errors)}
                               required
                             >
@@ -435,10 +442,12 @@ export function NewMeetingPage({
                         <div className="flex flex-wrap gap-2">
                           {index > 0 ? (
                             <Button
+                              id={moveButtonId(row.id, 'up')}
                               variant="ghost"
                               onClick={() => {
                                 edited()
                                 list.moveValue(index, index - 1)
+                                focusMoved(row.id, 'up')
                               }}
                             >
                               {m.meeting_agenda_move_up({ number })}
@@ -446,10 +455,12 @@ export function NewMeetingPage({
                           ) : null}
                           {index < last ? (
                             <Button
+                              id={moveButtonId(row.id, 'down')}
                               variant="ghost"
                               onClick={() => {
                                 edited()
                                 list.moveValue(index, index + 1)
+                                focusMoved(row.id, 'down')
                               }}
                             >
                               {m.meeting_agenda_move_down({ number })}
