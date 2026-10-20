@@ -88,12 +88,12 @@ The faglig leder gets a "Lærere" page that lists every teacher, faglig medansva
 
 ## Open
 
-- [ ] The faglig leder handover and leave flow: successor invite, the "no successor" choice, the § 5 approval warning, and naming the invite a handover withdraws (scope #51).
-- [ ] #28: expiry reminders for the health certificate (6 months before) and for competences with a `valid_to`.
-- [ ] "Sort by recertification date" on the teacher list (F-030), and whether deputies read the list.
-- [ ] #38: read `teacher_profile.employed_from`, `employed_to` and `employment_changed` events for the two week start and leave notice.
-- [ ] Unconfirmed: whether the health certificate date is health data under GDPR art. 4 (15) and art. 9. Worth a lawyer's or Datatilsynet's view before launch (#35, #44).
-- [ ] Anonymising a member (spec 0002, `retainedUntil`) should also null `teacher_profile.mobile`, delete any `teacher_health` row and clear competence `description`, `issuer` and `note`; add this when the anonymise step is built.
-- [ ] An `office` member who once taught keeps competence rows no card shows; accepted for now.
-- [ ] #44: the health date and competences are personal data to include in access and deletion requests.
-- [ ] Editing a member's names (typos) has no UI; decide where it belongs (likely the people page).
+Open work is tracked in GitHub Issues:
+- [Faglig leder handover and leaving](https://github.com/shift-primal/gront-lys-app/issues/158)
+- [Scheduled checks](https://github.com/shift-primal/gront-lys-app/issues/140)
+- [Approvals matrix](https://github.com/shift-primal/gront-lys-app/issues/150)
+- [Change notice to Statens vegvesen](https://github.com/shift-primal/gront-lys-app/issues/148)
+- [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120)
+- [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- An `office` member who once taught keeps competence rows no card shows; accepted for now.

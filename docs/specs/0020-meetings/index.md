@@ -78,7 +78,8 @@ A meeting is a case: it has a date, a type, an organiser and participants, and i
 
 ## Open
 
-- [ ] #30: calendar invite (.ics) on create, move and cancel, behind notification preferences.
-- [ ] #26: search in the meeting list.
-- [ ] Later: agenda templates per school on a settings page.
-- [ ] #41 office reports: convert a report into a meeting.
+Open work is tracked in GitHub Issues:
+- [Notifications and preferences](https://github.com/shift-primal/gront-lys-app/issues/142)
+- [Search and command palette](https://github.com/shift-primal/gront-lys-app/issues/138)
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Office reports and handling](https://github.com/shift-primal/gront-lys-app/issues/151)

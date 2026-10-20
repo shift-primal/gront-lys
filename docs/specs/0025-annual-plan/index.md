@@ -191,14 +191,15 @@ Relationships: `annual_plan` 1:N `plan_line` 1:N `plan_execution`; `plan_executi
 
 ## Follow-up
 
-- [ ] Spec 0016 (audit log): add `plan_event` to the "Logg" union as a sixth source, with words for each kind.
-- [ ] #33: the annual plan report as an archived PDF, dated and marked for the faglig leder's signature (tof § 5-11 (5)).
-- [ ] #29: overdue lines and confirm requests as real inbox items, replacing AC-15's summary lines.
-- [ ] #39: suggestions from minimum frequency rules, and a warning when a teacher passes their interval.
-- [ ] #45: the year wheel reads plan lines by `period_end`.
-- [ ] #44: how an access request exports a teacher's lines, executions and history.
-- [ ] #51: a faglig leder handover keeps the plan; the new leader inherits it, and `performed_by_member_id` keeps the old leader's id.
-- [ ] Ask Statens vegvesen whether the 2009 reading still applies, and whether a calendar year plan is what inspections expect.
+Open work is tracked in GitHub Issues:
+- [Build the annual plan and plan executions](https://github.com/shift-primal/gront-lys-app/issues/122)
+- [Reports and archived PDF](https://github.com/shift-primal/gront-lys-app/issues/145)
+- [Full inbox](https://github.com/shift-primal/gront-lys-app/issues/141)
+- [Hospitering frequency rules and categories](https://github.com/shift-primal/gront-lys-app/issues/149)
+- [Year wheel](https://github.com/shift-primal/gront-lys-app/issues/154)
+- [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
+- [Faglig leder handover and leaving](https://github.com/shift-primal/gront-lys-app/issues/158)
+- [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119)
 
 ## Rationale
 

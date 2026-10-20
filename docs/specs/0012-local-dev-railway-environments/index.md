@@ -250,10 +250,7 @@ The project builds by Tracer Bullet. The thin thread here is "a commit goes from
 
 ## Follow-up
 
-- [ ] Kasper: create the Bitwarden projects, machine accounts and secrets (Milestones 3 and 4) and send back the uuids.
-- [x] Client IP check (AC-25) repeated on the product domain, 2026-10-19: on `grontlys.haugestol.com` and `staging-grontlys.haugestol.com` six wrong sign ins with a different `x-forwarded-for` and `x-real-ip` each gave five 401s and then 429. On staging, Cloudflare refuses a request carrying its own `cf-connecting-ip` with 403 before it reaches the app.
-- [ ] Update the privacy page and processing agreement vendor list: Railway in, Hetzner compute out.
-- [ ] Upload browser source maps to Sentry per release, so browser stack traces map back to the source.
-- [ ] Decide Umami's home when #36 comes up (it was planned on Coolify).
-- [ ] Spec 0006's other owed live checks run against Railway now.
-- [ ] Kasper: once staging is behind Cloudflare Access, create the `github-staging-smoke` service token and its two GitHub secrets ([runbook](../../runbooks/bootstrap-environment.md#8-domains-later)). This is a deliberate exception to "no GitHub secrets" (2026-10-16): the token only reaches staging's demo data.
+Open work is tracked in GitHub Issues:
+- [Build the landing, privacy and terms pages](https://github.com/shift-primal/gront-lys-app/issues/128)
+- [Add usage stats and finish error monitoring](https://github.com/shift-primal/gront-lys-app/issues/136)
+- [Turn on email in production](https://github.com/shift-primal/gront-lys-app/issues/126)

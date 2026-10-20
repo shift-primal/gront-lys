@@ -89,10 +89,11 @@ The faglig leder records which licence classes each teacher is approved to teach
 
 ## Open
 
-- [ ] Anonymising a member (spec 0002, #44) must clear `class_authorisation_check.shown_note` with `app.purge` on; no anonymise step exists yet.
-- [ ] #28: an inbox item 90 days before an authorisation's `valid_until` (F-032); until then only "Utløper snart" shows.
-- [ ] #38: decide whether a faglig medansvarlig change belongs on the change notice (§ 5-3 (6), unconfirmed).
-- [ ] #34 (import): backfilled authorisations labelled "reference only" (F-081) and past deputy assignments with their real dates.
-- [ ] #51 (handover): a successor who is `deputy_lead` has their areas ended in the handover write, or it is refused with `deputy_areas_open` (in the scope's #51 entry).
-- [ ] #40 (approvals matrix): read and confirm from these same rows, never a copy.
-- [ ] Ask Statens vegvesen whether TSK shows a per class end date, how "3 års undervisningspraksis" is counted, and whether a medansvarlig change must be reported.
+Open work is tracked in GitHub Issues:
+- [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
+- [Scheduled checks](https://github.com/shift-primal/gront-lys-app/issues/140)
+- [Change notice to Statens vegvesen](https://github.com/shift-primal/gront-lys-app/issues/148)
+- [Historical backfill and bulk import](https://github.com/shift-primal/gront-lys-app/issues/146)
+- [Faglig leder handover and leaving](https://github.com/shift-primal/gront-lys-app/issues/158)
+- [Approvals matrix](https://github.com/shift-primal/gront-lys-app/issues/150)
+- [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119)

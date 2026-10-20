@@ -96,7 +96,7 @@ Tests cite these build plan tasks.
 
 ## Open
 
-- [ ] Retention for TEA records (five years by analogy with § 5-5 (4), to decide).
-- [ ] F-064 archived report from a closed TEA deviation.
-- [ ] F-090 phone page for "report a TEA error".
-- [ ] Ask Statens vegvesen how the four days are counted, and update `teaDue` if needed.
+Open work is tracked in GitHub Issues:
+- [Reports and archived PDF](https://github.com/shift-primal/gront-lys-app/issues/145)
+- [Phone capture for teachers and office](https://github.com/shift-primal/gront-lys-app/issues/155)
+- [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119)

@@ -95,7 +95,6 @@ The faglig leder gets a "Skolen" page with five sections that each save on their
 
 ## Open
 
-- [ ] #38: read `class_offered` periods and `school_event` for the change notice; decide whether a removal "lagt til ved en feil" is left off the letter.
-- [ ] Unconfirmed in the law (faglig leder agent, 2026-10-06): whether a new org number needs a new approval, and the notice deadline for name, org number and class changes. Ask Statens vegvesen before #38.
-- [ ] Opening hours must be notified in writing (tof § 5-3 (3)); decide whether Grønt Lys tracks them (in the scope's Deferred list).
-- [ ] The closed school purge deletes `class_offered` and `school_event` (with `app.purge` on) before `member` (in the scope's Deferred list).
+Open work is tracked in GitHub Issues:
+- [Change notice to Statens vegvesen](https://github.com/shift-primal/gront-lys-app/issues/148)
+- [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119)

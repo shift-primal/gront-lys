@@ -147,12 +147,12 @@ Tests cite these build plan tasks. Build after spec 0025's milestone 1 (its migr
 
 ## Follow-up
 
-- [ ] Create a deviation from a hospitering (`spawns` `deviation`, once deviations can be created from a source with a link).
-- [ ] #39: purpose categories (routine, onboarding, after a deviation, quality) and minimum frequency rules.
-- [ ] #46: the phone page for writing the observation and the reflection.
-- [ ] #30: notify the observer and the observed when a hospitering is planned or waits on them.
-- [ ] #33: the hospitering in the archived plan report.
-- [ ] #13 audit log: record reads of a hospitering by leaders who are not on it, if Kasper wants "who opened the case" (F-045).
+Open work is tracked in GitHub Issues:
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Hospitering frequency rules and categories](https://github.com/shift-primal/gront-lys-app/issues/149)
+- [Phone capture for teachers and office](https://github.com/shift-primal/gront-lys-app/issues/155)
+- [Notifications and preferences](https://github.com/shift-primal/gront-lys-app/issues/142)
+- [Reports and archived PDF](https://github.com/shift-primal/gront-lys-app/issues/145)
 
 ## Rationale
 

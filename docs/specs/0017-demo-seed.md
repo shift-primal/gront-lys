@@ -63,5 +63,4 @@ The case dates come from the first run. On a later day, "due in 3 days" has move
 
 ## Follow-up
 
-- #17 adds a deputy lead with an area and class authorisations to the demo data when it lands.
-- Later features (#18 onwards) add their own demo rows to `demo-data.ts`.
+- Each feature adds its own demo rows to `demo-data.ts`.

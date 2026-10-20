@@ -104,9 +104,11 @@ Who may see a case is decided by the database itself: one SQL function behind ro
 
 ## Open
 
-- [ ] #13 audit log: persist `permission_denied` and reads of `restricted` cases as security events (spec 0016, designed but not built, shows audience changes and shares as `case_event` rows, but records no refusals and no case reads).
-- [ ] #30 and #32: fan out must check each recipient by reading the case in that recipient's own context (`withSchool` as them); never send a case notification or SSE event to a member who cannot see the case.
-- [ ] #26 search: keep search inside Postgres so RLS covers it; any index outside the database would bypass visibility.
-- [ ] #23 to #25 and #41: declare `creators`, `defaultAudience`, section `readers` and `writers`, `notesReaders` and `peopleReaders` per type, starting from the AC-17 fixtures; #41 decides whether a `restricted` office report may be delegated to a deputy.
-- [ ] Owner role: a way to run a case about the faglig leder without the leader seeing it (in the scope's Deferred list).
-- [ ] #44: how an access request handles a masked reporter.
+Open work is tracked in GitHub Issues:
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Notifications and preferences](https://github.com/shift-primal/gront-lys-app/issues/142)
+- [Live inbox updates](https://github.com/shift-primal/gront-lys-app/issues/144)
+- [Search and command palette](https://github.com/shift-primal/gront-lys-app/issues/138)
+- [Office reports and handling](https://github.com/shift-primal/gront-lys-app/issues/151)
+- [Before the first school closes](https://github.com/shift-primal/gront-lys-app/issues/160)
+- [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)

@@ -77,9 +77,9 @@ The faglig leder gets a "Personer" page where they invite teachers, faglig medan
 - "Disable the trigger for one statement" is not a Postgres thing; the purge sets `app.purge` and the trigger reads it.
 - The accept clears `invited_by_member_id`, so the guard's accept clause must allow exactly that.
 - `auth.api.requestPasswordReset` called on the server skips Better Auth's per IP rule and cannot tell throttled from sent, hence the two own limits before the call.
-- The leader's reset spends the person's own per email budget (3 an hour) and holds the school lock while Better Auth makes the token; `password_reset_sent` means the request passed both limits, not that the mail went (in the scope's Known limits).
+- The leader's reset spends the person's own per email budget (3 an hour) and holds the school lock while Better Auth makes the token; `password_reset_sent` means the request passed both limits, not that the mail went ([small fixes](https://github.com/shift-primal/gront-lys-app/issues/161)).
 - The leader's reset writes spec 0006's `reset_requested` account event on the target account with the leader's IP and browser; the school log never shows `account_event`.
-- Withdrawn, expired or deactivated invites leave an account with a typed name and email of someone who never agreed (cleanup in the scope's Deferred list).
+- Withdrawn, expired or deactivated invites leave an account with a typed name and email of someone who never agreed ([cleanup](https://github.com/shift-primal/gront-lys-app/issues/159)).
 - Inviting the email of a deactivated person who never had an account makes a second row for the same person.
 - Deactivating someone who owns open cases leaves an inactive owner; the leader moves them by hand.
 - The 50 a day limit is a guess sized to Mailjet's free plan (about 200 a day across schools).
@@ -98,8 +98,7 @@ The faglig leder gets a "Personer" page where they invite teachers, faglig medan
 
 ## Open
 
-- [ ] #13 (spec 0016, not built yet): show `member_event` in the audit log viewer and give it five year retention.
-- [ ] #38: start the notice to Statens vegvesen on `invite_accepted` and `member_deactivated` for teachers (tof § 5-3 (7), two weeks).
-- [ ] #18 or #29: show cases owned by a deactivated member, so the leader moves them.
-- [ ] #51 (handover and leaving, split from #16): the successor invite extends `member_app_guard` and the `member_invite` policies.
-- [ ] Purge of closed schools deletes `member_event` before `member` with `app.purge` on (in the scope's Deferred list).
+Open work is tracked in GitHub Issues:
+- [Change notice to Statens vegvesen](https://github.com/shift-primal/gront-lys-app/issues/148)
+- [Full inbox](https://github.com/shift-primal/gront-lys-app/issues/141)
+- [Faglig leder handover and leaving](https://github.com/shift-primal/gront-lys-app/issues/158)

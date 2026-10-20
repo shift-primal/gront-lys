@@ -78,7 +78,7 @@ Inbox items are computed from cases by a pure core function; three screens (Innb
 - The replay path in `updateCase` runs before `can`: it answers ok for a repeated note id without revealing the note. Ids are random, so this is accepted.
 - A note over 4000 characters must leave the step unmoved (the note and the move are one change).
 - "Under behandling siden" uses when the case entered its stage, not the last note or save.
-- The inbox is computed on every load and the count on every navigation: two indexed queries. `listInboxCases` has no upper bound and runs a correlated subquery per row (in the scope's Known limits).
+- The inbox is computed on every load and the count on every navigation: two indexed queries. `listInboxCases` has no upper bound and runs a correlated subquery per row ([full inbox](https://github.com/shift-primal/gront-lys-app/issues/141)).
 - No live updates yet: a new report shows on the next navigation or reload.
 - Case pages in e2e: a route with `$reference` opens a case the worker's faglig leder reports in a school of its own (`apps/web/e2e/routes.ts`, `e2e/support/fixtures.ts`), so the shared leader's Innboks stays empty for the shell tests.
 - Two verify steps could not run in the app and rest on unit tests: the 23.59 to 00.01 Oslo boundary (the timeline is append only, so no event can be backdated; `packages/core/tests/inbox/items.test.ts`), and "en kollega" masking (no surface added people to a case then; `packages/core/tests/access/view.test.ts`).
@@ -94,5 +94,6 @@ Inbox items are computed from cases by a pure core function; three screens (Innb
 
 ## Open
 
-- [ ] #29 adds the other inbox sources, filter chips, snooze and hand off (a small per person state), Oversikt and the overall status, and pages `listInboxCases` (in the scope's Known limits).
-- [ ] #32 adds live updates to the inbox and the count.
+Open work is tracked in GitHub Issues:
+- [Full inbox](https://github.com/shift-primal/gront-lys-app/issues/141)
+- [Live inbox updates](https://github.com/shift-primal/gront-lys-app/issues/144)

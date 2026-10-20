@@ -108,6 +108,6 @@ Every account can turn on two factor sign in (a six digit code from an authentic
 
 ## Open
 
-- [ ] #13 shows the new `account_event`, `member_event` and `platform_event` kinds.
-- [ ] Passkeys as a second factor later, and a support path for a changed email when the old mailbox is gone (not yet in the scope).
-- [ ] Datatilsynet's pages on stronger authentication were not read; read them before this spec is cited to a school as following Datatilsynet's advice.
+Open work is tracked in GitHub Issues:
+- [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
+- [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120)
