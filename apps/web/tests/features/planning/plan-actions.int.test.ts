@@ -106,7 +106,7 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
 
   const page = (userId: string, year?: number, slug = school.slug) =>
     runSchoolAction(deps(userId), {
-      action: 'plan.read',
+      action: 'plan.view',
       hideForbidden: true,
       data: { slug, year },
       handler: (ctx) => getPlanAction(ctx, now),

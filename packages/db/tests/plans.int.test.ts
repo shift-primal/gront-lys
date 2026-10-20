@@ -506,4 +506,59 @@ describe.skipIf(!testEnv)('annual plan (spec 0025)', () => {
       ).rows[0],
     ).toEqual({ topic: 'Trinn 4', comment: '[Fjernet]' })
   })
+
+  it('answers id_conflict when a plan or an execution id is used for something else (AC-18)', async () => {
+    expect(await create(planId, 2027)).toEqual({
+      ok: false,
+      error: 'id_conflict',
+    })
+    const moved = await asLeader((tx, actor) =>
+      addPlanExecutionRecord(tx, {
+        schoolId: s.id,
+        actor,
+        now,
+        form: {
+          id: executionId,
+          lineId: otherLineId,
+          doneOn: '2026-03-09',
+          method: 'conversation',
+          note: 'Samme id, annen linje',
+          coPresentMemberId: undefined,
+        },
+      }),
+    )
+    expect(moved).toEqual({ ok: false, error: 'id_conflict' })
+  })
+
+  it('keeps a removed line removed, and lets an office member keep old lines (AC-6)', async () => {
+    expect(
+      await stateAs(
+        leaderAccount,
+        sql`update plan_line set removed_at = ${now} where id = ${otherLineId}`,
+      ),
+    ).toBe('ok')
+    expect(
+      await stateAs(
+        leaderAccount,
+        sql`update plan_line set removed_at = null where id = ${otherLineId}`,
+      ),
+    ).toBe('23514')
+    // The role check is on insert only: a line of someone later made office can still change.
+    await dbs.owner.query("update member set role = 'office' where id = $1", [
+      other,
+    ])
+    try {
+      expect(
+        await stateAs(
+          leaderAccount,
+          sql`update plan_line set comment = 'Ny stilling' where id = ${otherLineId}`,
+        ),
+      ).toBe('ok')
+    } finally {
+      await dbs.owner.query(
+        "update member set role = 'teacher' where id = $1",
+        [other],
+      )
+    }
+  })
 })

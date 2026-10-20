@@ -18,7 +18,7 @@ import {
   periodOf,
   planCounts,
 } from '@gront-lys/core/planning'
-import { err, ok } from '@gront-lys/core/result'
+import { ok } from '@gront-lys/core/result'
 import {
   addPlanExecutionRecord,
   addPlanLineRecord,
@@ -104,13 +104,11 @@ export type PlanPageView = {
 const nameOf = (m: Pick<PlanPerson, 'givenName' | 'familyName'>) =>
   [m.givenName, m.familyName].filter(Boolean).join(' ')
 
-// "Årsplan" (AC-13), the faglig leder's view. Everyone else is `not_found` here until "Min plan"
-// (AC-11) takes the same route; `plan.read` lets a closed school's leader read it.
+// "Årsplan" (AC-13), the faglig leder's view, under `plan.view`.
 export async function getPlanAction(
-  { tx, actor, scope, data }: Ctx<{ readonly year?: number }>,
+  { tx, scope, data }: Ctx<{ readonly year?: number }>,
   now = new Date(),
 ) {
-  if (actor.role !== 'faglig_leder') return err('not_found' as const)
   const today = osloDay(now)
   const year = data.year ?? Number(today.slice(0, 4))
   const read = await readPlan(tx, { year })

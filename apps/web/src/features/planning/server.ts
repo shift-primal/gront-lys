@@ -15,16 +15,15 @@ import {
 } from './actions'
 
 // The annual plan's server functions (spec 0025). Every write is the active faglig leder's
-// (`plan.manage`, a write action, so a closed school answers `read_only`). The page reads under
-// `plan.read`, so a closed school's leader still reads the plan, and refuses everyone but the
-// faglig leder with `not_found` until "Min plan" arrives (AC-11). Office is `not_found` from
-// `can`.
+// (`plan.manage`, a write action, so a closed school answers `read_only`). The leader's page
+// reads under `plan.view`, the leader's alone but no write, so a closed school's leader still
+// reads the plan; everyone else gets `not_found` until "Min plan" (AC-11).
 
 const hide = { hideForbidden: true } as const
 
 export const getPlan = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({ year: planYearSchema.optional() })))
-  .handler(schoolHandler('plan.read', (ctx) => getPlanAction(ctx), hide))
+  .handler(schoolHandler('plan.view', (ctx) => getPlanAction(ctx), hide))
 
 export const createPlan = createServerFn({ method: 'POST' })
   .validator(schoolInput(createPlanForm))

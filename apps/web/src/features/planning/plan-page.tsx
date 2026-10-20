@@ -20,6 +20,7 @@ import { StatTile } from '@gront-lys/ui/stat-tile'
 import { TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { MAIN_ID } from '#/features/shell/skip-link'
 import type { PlanLineView, PlanPageView } from './actions'
 import { CreatePlanDialog, ExecutionDialog, LineDialog } from './plan-dialogs'
 import { type PlanSearch, planSearch } from './search'
@@ -61,6 +62,13 @@ export function PlanPage({
   }
   const close = (isOpen: boolean) => {
     if (!isOpen) setOpen(undefined)
+  }
+  // A dialog opened from a button the write then removes ("Lag årsplan", a teacher under "Uten
+  // linje") has no control to return focus to, so focus goes to the page instead of nowhere.
+  const closed = () => {
+    if (document.activeElement === document.body) {
+      document.getElementById(MAIN_ID)?.focus()
+    }
   }
   const { plan } = view
   const writable = plan !== undefined && !view.readOnly && !plan.closed
@@ -142,6 +150,7 @@ export function PlanPage({
           year={view.year}
           lockOn={view.create.lockOn}
           onOpenChange={close}
+          onClosed={closed}
         />
       ) : null}
       {open?.kind === 'line' && plan ? (
@@ -153,6 +162,7 @@ export function PlanPage({
           locked={plan.locked}
           memberId={open.memberId}
           onOpenChange={close}
+          onClosed={closed}
         />
       ) : null}
       {open?.kind === 'execution' ? (
@@ -163,6 +173,7 @@ export function PlanPage({
           today={view.today}
           line={open.line}
           onOpenChange={close}
+          onClosed={closed}
         />
       ) : null}
     </div>

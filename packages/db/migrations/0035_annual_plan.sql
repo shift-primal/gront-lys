@@ -287,7 +287,9 @@ CREATE TRIGGER plan_line_removed_final BEFORE UPDATE ON "plan_line"
   FOR EACH ROW EXECUTE FUNCTION plan_line_removed_final();
 --> statement-breakpoint
 -- An office member never has a line (AC-3), on every role.
-CREATE TRIGGER teacher_record_role_check BEFORE INSERT OR UPDATE ON "plan_line"
+-- Insert only: a line's teacher never changes, and a member later made office keeps their old
+-- lines removable and redactable.
+CREATE TRIGGER teacher_record_role_check BEFORE INSERT ON "plan_line"
   FOR EACH ROW EXECUTE FUNCTION teacher_record_role_check();
 --> statement-breakpoint
 -- On the app role the leader withdraws an execution once, and the line's teacher confirms one

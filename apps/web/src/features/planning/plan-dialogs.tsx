@@ -116,11 +116,14 @@ export function CreatePlanDialog({
   year,
   lockOn,
   onOpenChange,
+  onClosed,
 }: {
   readonly schoolSlug: string
   readonly year: number
   readonly lockOn: string
   readonly onOpenChange: (open: boolean) => void
+  // Runs once the dialog has closed and focus has returned.
+  readonly onClosed?: () => void
 }) {
   const id = useRef(crypto.randomUUID())
   const { failure, run } = useSubmit(year, onOpenChange)
@@ -139,6 +142,7 @@ export function CreatePlanDialog({
     <Dialog
       open
       onOpenChange={onOpenChange}
+      onClosed={onClosed}
       title={m.plan_create({ year })}
       holdsUnsavedInput
     >
@@ -234,6 +238,7 @@ export function LineDialog({
   locked,
   memberId,
   onOpenChange,
+  onClosed,
 }: {
   readonly schoolSlug: string
   readonly view: PlanPageView
@@ -241,6 +246,8 @@ export function LineDialog({
   readonly locked: boolean
   readonly memberId: string | undefined
   readonly onOpenChange: (open: boolean) => void
+  // Runs once the dialog has closed and focus has returned.
+  readonly onClosed?: () => void
 }) {
   const id = useRef(crypto.randomUUID())
   const { year } = view
@@ -284,6 +291,7 @@ export function LineDialog({
     <Dialog
       open
       onOpenChange={onOpenChange}
+      onClosed={onClosed}
       title={m.plan_add_line()}
       holdsUnsavedInput
     >
@@ -530,12 +538,15 @@ export function ExecutionDialog({
   today,
   line,
   onOpenChange,
+  onClosed,
 }: {
   readonly schoolSlug: string
   readonly year: number
   readonly today: string
   readonly line: PlanLineView
   readonly onOpenChange: (open: boolean) => void
+  // Runs once the dialog has closed and focus has returned.
+  readonly onClosed?: () => void
 }) {
   const id = useRef(crypto.randomUUID())
   const { failure, run } = useSubmit(year, onOpenChange)
@@ -567,6 +578,7 @@ export function ExecutionDialog({
     <Dialog
       open
       onOpenChange={onOpenChange}
+      onClosed={onClosed}
       title={m.plan_record_title()}
       description={line.topic}
       holdsUnsavedInput
