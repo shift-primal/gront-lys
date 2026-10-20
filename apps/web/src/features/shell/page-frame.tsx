@@ -1,6 +1,8 @@
 import { m } from '@gront-lys/i18n/messages'
 import { PAGE_TITLE_ID } from '@gront-lys/ui/page-header'
+import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { SiteFooter } from '#/features/public/site-footer'
 import { AccountMenu } from './account-menu'
 import { LogoMark } from './logo-mark'
 import { RouteFocus } from './route-focus'
@@ -10,7 +12,8 @@ import { ThemeMenu } from './theme-menu'
 // The frame for pages outside a school: sign in, password reset, the school picker and Konto.
 // One header with the brand and the theme menu (plus the account menu when signed in), one
 // `main` that names itself after the page's h1, text width content (spec 0005 shell rules).
-// `wide` gives a page with a table (the admin area) the full page width instead.
+// `wide` gives a page with a table (the admin area) the full page width instead. The brand links
+// home and the footer links privacy, terms and the agreement (spec 0027, AC-10).
 export function PageFrame({
   signedIn = false,
   wide = false,
@@ -25,10 +28,13 @@ export function PageFrame({
       <SkipLink />
       <RouteFocus />
       <header className="sticky top-0 z-20 flex min-h-topbar items-center gap-3 border-b border-border bg-surface px-gutter">
-        <span className="flex min-w-0 items-center gap-2">
+        <Link
+          to="/"
+          className="flex min-h-11 min-w-0 items-center gap-2 text-text no-underline"
+        >
           <LogoMark />
           <span className="truncate font-bold">{m.app_name()}</span>
-        </span>
+        </Link>
         <div className="ml-auto flex items-center gap-1">
           <ThemeMenu />
           {signedIn ? <AccountMenu /> : null}
@@ -46,6 +52,7 @@ export function PageFrame({
           {children}
         </div>
       </main>
+      <SiteFooter />
     </div>
   )
 }

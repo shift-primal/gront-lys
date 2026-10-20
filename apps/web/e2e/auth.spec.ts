@@ -26,8 +26,7 @@ test('happy path: sign in, land in the school, see this session on Konto, sign o
   const account = await data.account()
   await data.member({ schoolId: school.id, userId: account.userId })
 
-  await open(page, '/')
-  await expect(page).toHaveURL(/\/logg-inn$/)
+  await open(page, '/logg-inn')
   await signInWithForm(page, account)
   await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
   await expect(page.getByRole('banner')).toBeVisible()

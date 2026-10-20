@@ -4,9 +4,10 @@ What the first real school needs around the product. Back to [the scope index](.
 
 ## Slice 9: Ready for the first school
 
-### 35. Landing, privacy, and terms pages
+### 35. Landing, privacy, and terms pages · in-progress
 One public page that says what the product is and how to get in touch, with basic SEO metadata and a social card, plus a privacy page and terms (including the data processing agreement schools sign). A real 404 page, `robots.txt`, and a sitemap for the public pages only.
 **Done when:** the public pages load fast, meet WCAG 2.1 AA, have titles and descriptions, and are the only pages search engines can index; privacy and terms are linked from the login.
+spec [0027](../specs/0027-public-pages/index.md) · the legal text waits on [issue 120](https://github.com/shift-primal/gront-lys-app/issues/120) · code in `apps/web/src/features/public/`
 Tasks: [issue 128](https://github.com/shift-primal/gront-lys-app/issues/128)
 
 ### 36. Error monitoring and usage stats · needs a decision

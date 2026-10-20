@@ -83,18 +83,7 @@ A missing variable, a wrong key or an unreachable bucket logs `backup failed: ‚Ä
 
 ### 7. The record of processing
 
-The dump is a processing activity of its own. Until Gr√∏nt Lys has its records of processing (GDPR art. 30), this is the entry to carry into them:
-
-| Field | Entry |
-|---|---|
-| Activity | Nightly encrypted backup of the production database |
-| Purpose | Restoring the service and its data after loss or damage (art. 32 (1) (c)) |
-| Data | Everything in the production database: the schools' and their people's data |
-| Where | Cloudflare, Inc., R2 bucket in the EU jurisdiction; stored in the EU. Cloudflare is a US company, so its processing agreement relies on the EU US Data Privacy Framework or standard contractual clauses, as with Railway |
-| Kept | 35 days, then deleted by the bucket's expiry rule |
-| Security | Encrypted with age before it leaves Railway; only the product owner holds the private key; a 35 day bucket lock against deletion and overwrite; a token that reaches only this bucket's objects |
-
-Cloudflare joins the processor list in the privacy page and the processing agreement, next to Railway and Neon.
+The dump is a processing activity of its own. Its entry lives in the [records of processing](../privacy/records-of-processing.md#nightly-backup) (GDPR art. 30); change it there if the bucket, the expiry or the key changes.
 
 ## The restore drill
 

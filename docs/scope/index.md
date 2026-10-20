@@ -56,7 +56,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 32 | [Live inbox updates](inbox.md) | Slice 7 | planned |
 | 33 | [Reports and archived PDF](evidence.md) | Slice 8 | planned |
 | 34 | [Historical backfill and bulk import](evidence.md) | Slice 8 | planned |
-| 35 | [Landing, privacy, and terms pages](launch.md) | Slice 9 | planned |
+| 35 | [Landing, privacy, and terms pages](launch.md) | Slice 9 | in-progress |
 | 36 | [Error monitoring and usage stats](launch.md) | Slice 9 | planned |
 | 37 | [Inspection package](evidence.md) | Next | planned |
 | 38 | [Change notice to Statens vegvesen](people.md) | Next | planned |

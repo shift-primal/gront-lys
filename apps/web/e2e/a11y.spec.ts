@@ -114,7 +114,7 @@ test('the server renders the chosen theme, so the first paint has no flash', asy
   playwright,
   baseURL,
 }) => {
-  // `/` only redirects now, so ask for a page itself.
+  // Ask for a page outside a school, signed out.
   const api = await playwright.request.newContext({ baseURL })
   const dark = await api.get('/logg-inn', { headers: { cookie: 'theme=dark' } })
   expect(await dark.text()).toContain('<html lang="nb" data-theme="dark">')
