@@ -1,7 +1,7 @@
 # 0016. Audit log: one leader only viewer over the event logs the app already writes, a small `audit_event` table for opening the school and a few sensitive reads, and five year retention
 
 **Date**: 2026-10-16
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

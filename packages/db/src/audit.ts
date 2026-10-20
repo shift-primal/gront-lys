@@ -8,7 +8,7 @@ import type { CaseTypeKey } from '@gront-lys/core/cases'
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { and, asc, eq, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './client.ts'
-import { auditEvent, caseFile, member, memberEvent } from './schema/index.ts'
+import { caseFile, member, memberEvent } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
 
 // Records one read for the school log (spec 0016, AC-5, AC-6): at most once per session, kind and
@@ -24,16 +24,33 @@ export async function recordAuditEvent(
     readonly sessionId: string
   },
 ): Promise<void> {
-  await tx
-    .insert(auditEvent)
-    .values({
-      schoolId: input.schoolId,
-      actorMemberId: input.actorMemberId,
-      kind: input.kind,
-      subjectMemberId: input.subjectMemberId ?? null,
-      sessionId: input.sessionId,
-    })
-    .onConflictDoNothing()
+  // A subject that is no member of this school (a stale or hand made card link) records nothing,
+  // so the read answers its own not found instead of failing on the foreign key.
+  const subject = input.subjectMemberId ?? null
+  await tx.execute(
+    sql`insert into audit_event (school_id, actor_member_id, kind, subject_member_id, session_id)
+      select ${input.schoolId}::uuid, ${input.actorMemberId}::uuid, ${input.kind}, ${subject}::uuid, ${input.sessionId}::uuid
+      where ${subject}::uuid is null
+        or exists (select 1 from member m where m.school_id = ${input.schoolId}::uuid and m.id = ${subject}::uuid)
+      on conflict do nothing`,
+  )
+}
+
+// Records a read before its body runs, so the body sees its own entry (opening "Logg" lists its
+// own opening), and takes the record back with anything the body wrote when the body refuses
+// (spec 0016, AC-5, AC-6). One savepoint on the caller's transaction.
+export async function withAuditRead<T>(
+  tx: Tx,
+  input: Parameters<typeof recordAuditEvent>[1],
+  body: () => Promise<T>,
+  refused: (result: T) => boolean,
+): Promise<T> {
+  await tx.execute(sql`savepoint audit_read`)
+  await recordAuditEvent(tx, input)
+  const result = await body()
+  if (refused(result)) await tx.execute(sql`rollback to savepoint audit_read`)
+  await tx.execute(sql`release savepoint audit_read`)
+  return result
 }
 
 export type AuditEntryRow = {

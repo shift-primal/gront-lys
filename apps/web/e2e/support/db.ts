@@ -231,6 +231,22 @@ export function e2eData() {
       )
     },
 
+    // Older "Åpnet skolen" entries in the school log (spec 0016), one a day back from 1 October
+    // 2026, so the log has more than a page.
+    async auditEntries(input: {
+      readonly schoolId: string
+      readonly memberId: string
+      readonly count: number
+    }): Promise<void> {
+      await pool.query(
+        `insert into audit_event (school_id, actor_member_id, kind, session_id, created_at)
+         select $1, $2, 'school_opened', gen_random_uuid(),
+           timestamptz '2026-10-01 10:00 Europe/Oslo' - make_interval(days => g)
+         from generate_series(0, $3 - 1) g`,
+        [input.schoolId, input.memberId, input.count],
+      )
+    },
+
     // The approval period's end on a member's card (spec 0023), 31 December `years` from now.
     async approvalPeriod(
       schoolId: string,

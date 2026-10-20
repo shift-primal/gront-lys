@@ -254,4 +254,21 @@ describe.skipIf(!testEnv)('the school log action', () => {
     ])
     expect(await kinds({ from: '2026-10-08' })).toEqual([])
   })
+
+  // AC-6: the first open records itself before the body reads, so the log lists its own opening.
+  it('lists its own opening first', async () => {
+    const data: AuditFilter & { readonly slug: string } = { slug: school.slug }
+    const answer = await runSchoolAction(deps(leaderUser), {
+      action: 'auditLog.read',
+      hideForbidden: true,
+      audit: 'audit_log_viewed',
+      data,
+      handler: listAuditLogAction,
+    })
+    if (!answer.ok) throw new Error(answer.error)
+    expect(answer.value.entries[0]).toMatchObject({
+      kind: 'audit_log_viewed',
+      actor: { kind: 'member', role: 'faglig_leder' },
+    })
+  })
 })

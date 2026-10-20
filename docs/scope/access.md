@@ -21,21 +21,21 @@ The faglig leder adds, deactivates, and reactivates teachers, faglig medansvarli
 ### 12. Two factor, step up, and account settings · done · GA
 Two factor with an authenticator app and recovery codes (F-077), step up confirmation before sensitive actions (F-079), and changing your own password and email (F-076). Done · spec [0014](../specs/0014-two-factor-step-up-account/index.md) · code in `apps/web/src/features/auth/`, `apps/web/src/features/account/`, `apps/web/src/features/access/`, `apps/web/src/features/people/`, `apps/web/src/features/admin/`, `packages/core/src/auth/`, `packages/db/src/auth.ts`, `packages/db/migrations/0022_two_factor.sql`, `packages/email/src/templates/`
 
-### 13. Audit log · in-progress · GA
+### 13. Audit log · done · GA
 A school wide, append only log of who did what and when (F-067), kept five years, searchable and filterable. Events start recording from Slice 1; this feature adds the viewer and the retention rules.
 **Done when:** sign ins, role changes, case changes, reports, and exports are all logged with actor and role; the faglig leder can search and filter the log; entries cannot be changed; the log shows the next deletion date.
 **Carried in from #7 (spec 0006):** the viewer shows `account_event`, and "opened the school" joins the school log (spec 0002).
 spec [0016](../specs/0016-audit-log/index.md) · build after #12 (one migration in flight at a time) · code in `apps/web/src/features/audit/`, `apps/web/src/features/access/school-fn.ts`, `apps/web/src/features/account/`, `packages/core/src/audit/`, `packages/db/src/audit.ts`, `apps/worker/src/tasks/auth-cleanup.ts`
 - [x] Design it (spec): `/architect audit log`
-- [ ] Build it: `/develop audit log`
+- [x] Build it: `/develop audit log`
   - [x] Thin thread and every source: the migration, `school_opened`, the leader only "Logg" page over all five logs with words for every kind (AC-1, AC-2, AC-3, AC-5, AC-7, AC-8, AC-12, AC-13) (account kinds' words come with the `/konto` milestone)
   - [x] Retention: `prune_audit_log()` in the nightly cleanup and the next deletion date (AC-9, AC-10)
   - [x] Filters, sensitive reads and own account events on `/konto` (AC-4, AC-6, AC-11)
-  - [ ] Prove it: Playwright and axe over the log and `/konto` (AC-1, AC-4, AC-11, AC-14)
-- [ ] Verify it: `/check verify audit log`
-- [ ] Test it: `/test audit log`
-- [ ] Review it (fresh model): `/check review audit log`
-- [ ] Document it: `/document audit log`
+  - [x] Prove it: Playwright and axe over the log and `/konto` (AC-1, AC-4, AC-11, AC-14)
+- [x] Verify it: `/check verify audit log`
+- [x] Test it: `/test audit log`
+- [x] Review it (fresh model): `/check review audit log`
+- [x] Document it: `/document audit log` (CHANGELOG, this PR)
 
 ### 14. One login across schools · done
 A person with memberships in several schools switches between them from the account menu (F-080). The data model spec already decides the separation; this is the switcher and the rules around it. Done · no spec of its own (specs [0002](../specs/0002-data-model-tenancy/index.md) and [0006](../specs/0006-sign-in-sessions/index.md) decide the separation) · code in `apps/web/src/features/shell/account-menu.tsx`, `app-shell.tsx`, `apps/web/e2e/school-switch.spec.ts`

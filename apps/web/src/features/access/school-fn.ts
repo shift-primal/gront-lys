@@ -9,9 +9,9 @@ import { slugSchema } from '@gront-lys/core/tenancy'
 import {
   accessActor,
   type Db,
-  recordAuditEvent,
   type SchoolScope,
   type Tx,
+  withAuditRead,
   withSchool,
 } from '@gront-lys/db'
 import type { z } from 'zod'
@@ -165,34 +165,41 @@ export async function runSchoolAction<D extends SchoolData, T>(
         })
         if (pending) return pending
       }
-      const result = await input.handler({
-        tx,
-        userId,
-        actor,
-        scope,
-        data: input.data,
-      })
+      const body = () =>
+        input.handler({
+          tx,
+          userId,
+          actor,
+          scope,
+          data: input.data,
+        })
+      // After `can` and the gates, before the body, in the same transaction: the body sees its own
+      // record, and a refused or failed read records nothing. A closed school's transaction is
+      // read only, and records nothing (AC-5).
+      const subject =
+        input.audit === 'teacher_card_viewed' ? input.targetId : undefined
+      const kind =
+        scope.access !== 'read_only' &&
+        (input.audit !== 'teacher_card_viewed' || subject !== undefined) &&
+        isRecordedRead(scope.memberId, subject)
+          ? input.audit
+          : undefined
+      const result = kind
+        ? await withAuditRead(
+            tx,
+            {
+              schoolId: scope.schoolId,
+              actorMemberId: scope.memberId,
+              kind,
+              subjectMemberId: subject,
+              sessionId,
+            },
+            body,
+            failed,
+          )
+        : await body()
       const refusal = refusalOf(result)
       if (refusal) denied(refusal, scope)
-      // After `can`, the gates and the body, in the same transaction, so a refused or failed read
-      // records nothing. A closed school's transaction is read only, and records nothing (AC-5).
-      if (input.audit && !failed(result) && scope.access !== 'read_only') {
-        const subject =
-          input.audit === 'teacher_card_viewed' ? input.targetId : undefined
-        const needsSubject = input.audit === 'teacher_card_viewed'
-        if (
-          (!needsSubject || subject) &&
-          isRecordedRead(scope.memberId, subject)
-        ) {
-          await recordAuditEvent(tx, {
-            schoolId: scope.schoolId,
-            actorMemberId: scope.memberId,
-            kind: input.audit,
-            subjectMemberId: subject,
-            sessionId,
-          })
-        }
-      }
       return result
     },
   )
