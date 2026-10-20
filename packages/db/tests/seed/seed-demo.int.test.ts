@@ -85,13 +85,15 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
   // and its report (two events), then a section save and a move per step it was worked through
   // (two more each: 0, 2, 4, 6, 8 and 10), and the closed one also its derived due date ending with
   // the correction (`due_changed`) and its shared final report entry (two), 45 events in all.
+  // Case fifteen is spec 0026's hospitering: its create, its two people and its plan, then the
+  // move to `observed` and the observation (six events).
   it('fills in the demo, and a second run adds nothing (AC-2, AC-4 to AC-10)', async () => {
     const first = await seed()
     if (!first.ok) throw new Error(first.error)
     expect(first.value.added).toMatchObject({
       schools: 6,
       'system admins': 2,
-      cases: 14,
+      cases: 15,
       'two factor': 6,
       'plan lines': 3,
     })
@@ -100,8 +102,8 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       schools: 6,
       members: 16,
       admins: 2,
-      cases: 14,
-      events: 75,
+      cases: 15,
+      events: 81,
       cards: 11,
       authorisations: 20,
       two_factor: 6,
@@ -111,6 +113,27 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     if (!second.ok) throw new Error(second.error)
     expect(Object.values(second.value.added).every((n) => n === 0)).toBe(true)
     expect(await counts()).toEqual(after)
+  })
+
+  it('gives Nord a faglig leder’s hospitering with the observation written (spec 0026)', async () => {
+    const { rows } = await dbs.owner.query(
+      `select c.step, c.category, c.audience,
+         (select array_agg(p.role order by p.role) from case_person p
+           where p.case_id = c.id) as roles,
+         (select array_agg(x.section_key order by x.section_key) from case_section x
+           where x.case_id = c.id) as sections
+       from case_file c join school s on s.id = c.school_id
+       where s.slug = 'trafikkskole-nord' and c.type = 'hospitering'`,
+    )
+    expect(rows).toEqual([
+      {
+        step: 'observed',
+        category: 'leader',
+        audience: 'standard',
+        roles: ['observed', 'observer', 'reporter'],
+        sections: ['observation', 'plan'],
+      },
+    ])
   })
 
   it('fills only blank school details, keeping a change made while demoing (AC-2)', async () => {

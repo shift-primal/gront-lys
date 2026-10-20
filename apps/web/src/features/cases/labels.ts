@@ -21,6 +21,7 @@ import { m } from '@gront-lys/i18n/messages'
 export const typeLabels: Readonly<Record<string, () => string>> = {
   deviation: () => m.case_type_deviation(),
   follow_up: () => m.case_type_follow_up(),
+  hospitering: () => m.case_type_hospitering(),
   meeting: () => m.case_type_meeting(),
   tea_deviation: () => m.case_type_tea_deviation(),
 }
@@ -29,6 +30,7 @@ export const typeLabels: Readonly<Record<string, () => string>> = {
 export const typeGroupLabels: Readonly<Record<string, () => string>> = {
   deviation: () => m.case_links_group_deviation(),
   follow_up: () => m.case_links_group_follow_up(),
+  hospitering: () => m.case_links_group_hospitering(),
   meeting: () => m.case_links_group_meeting(),
   tea_deviation: () => m.case_links_group_tea_deviation(),
 }
@@ -43,6 +45,10 @@ export const stepLabels: Readonly<Record<string, () => string>> = {
   'follow_up.for_control': () => m.case_step_follow_up_for_control(),
   'follow_up.closed': () => m.case_step_follow_up_closed(),
   'follow_up.cancelled': () => m.case_step_follow_up_cancelled(),
+  'hospitering.planned': () => m.case_step_hospitering_planned(),
+  'hospitering.observed': () => m.case_step_hospitering_observed(),
+  'hospitering.closed': () => m.case_step_hospitering_closed(),
+  'hospitering.cancelled': () => m.case_step_hospitering_cancelled(),
   'meeting.planned': () => m.case_step_meeting_planned(),
   'meeting.held': () => m.case_step_meeting_held(),
   'meeting.closed': () => m.case_step_meeting_closed(),
@@ -67,6 +73,14 @@ export const sectionLabels: Readonly<Record<string, () => string>> = {
   'follow_up.description': () => m.case_section_follow_up_description(),
   'follow_up.subtasks': () => m.case_section_follow_up_subtasks(),
   'follow_up.progress': () => m.case_section_follow_up_progress(),
+  'hospitering.plan': () => m.case_section_hospitering_plan(),
+  'hospitering.observation': () => m.case_section_hospitering_observation(),
+  'hospitering.reflection': () => m.case_section_hospitering_reflection(),
+  'hospitering.fact_corrections': () =>
+    m.case_section_hospitering_fact_corrections(),
+  'hospitering.joint_closing': () => m.case_section_hospitering_joint_closing(),
+  'hospitering.leader_comment': () =>
+    m.case_section_hospitering_leader_comment(),
   'meeting.plan': () => m.case_section_meeting_plan(),
   'meeting.agenda': () => m.case_section_meeting_agenda(),
   'meeting.decisions': () => m.case_section_meeting_decisions(),
@@ -115,6 +129,7 @@ export const outcomeLabels: Readonly<Record<DeviationOutcome, () => string>> = {
 // Who made the case, per type: a meeting is planned and a follow up created, not reported.
 const reporterRoleLabels: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_person_role_reporter_follow_up(),
+  hospitering: () => m.case_person_role_reporter_hospitering(),
   meeting: () => m.case_person_role_reporter_meeting(),
 }
 
@@ -129,6 +144,10 @@ export function personRoleLabel(role: CasePersonRole, type: string): string {
       return m.case_person_role_controller()
     case 'participant':
       return m.case_person_role_participant()
+    case 'observer':
+      return m.case_person_role_observer()
+    case 'observed':
+      return m.case_person_role_observed()
     default:
       return m.case_person_role_other()
   }
@@ -139,6 +158,8 @@ export const entryAddedLabels: Readonly<Record<string, () => string>> = {
   'deviation.facts': () => m.case_event_entry_added_facts(),
   'deviation.statements': () => m.case_event_entry_added_statements(),
   'follow_up.progress': () => m.case_event_entry_added_progress(),
+  'hospitering.fact_corrections': () =>
+    m.case_event_entry_added_fact_corrections(),
   'meeting.decisions': () => m.case_event_entry_added_decisions(),
   'tea_deviation.final_report': () =>
     m.case_event_entry_added_tea_final_report(),
@@ -153,6 +174,12 @@ export const sectionSavedLabels: Readonly<Record<string, () => string>> = {
   'deviation.conclusion': () => m.case_event_section_saved_conclusion(),
   'follow_up.description': () => m.case_event_section_saved(),
   'follow_up.subtasks': () => m.case_event_section_saved_subtasks(),
+  'hospitering.plan': () => m.case_event_section_saved_hospitering_plan(),
+  'hospitering.observation': () => m.case_event_section_saved_observation(),
+  'hospitering.reflection': () => m.case_event_section_saved_reflection(),
+  'hospitering.joint_closing': () => m.case_event_section_saved_joint_closing(),
+  'hospitering.leader_comment': () =>
+    m.case_event_section_saved_leader_comment(),
   'meeting.plan': () => m.case_event_section_saved_plan(),
   'meeting.agenda': () => m.case_event_section_saved_agenda(),
   'meeting.minutes': () => m.case_event_section_saved_minutes(),
@@ -184,6 +211,8 @@ export const categoryLabels: Readonly<Record<string, () => string>> = {
   'follow_up.documentation': () => m.case_category_follow_up_documentation(),
   'follow_up.equipment': () => m.case_category_follow_up_equipment(),
   'follow_up.other': () => m.case_category_follow_up_other(),
+  'hospitering.leader': () => m.case_category_hospitering_leader(),
+  'hospitering.collegial': () => m.case_category_hospitering_collegial(),
   'meeting.guidance': () => m.case_category_meeting_guidance(),
   'meeting.follow_up': () => m.case_category_meeting_follow_up(),
   'meeting.debrief': () => m.case_category_meeting_debrief(),
@@ -284,13 +313,27 @@ export function stepLabel(type: string, step: string): string {
 }
 
 // What the move dialog says while a `sectionRequired` section is missing (spec 0018, AC-11): the
-// line in place of the move button, and the link to the section.
+// line in place of the move button, and the link to the section. A rule the move may skip with a
+// reason (`orReason`, spec 0026) also names that reason's field.
 export const sectionRequiredLabels: Readonly<
-  Record<string, { readonly line: () => string; readonly link: () => string }>
+  Record<
+    string,
+    {
+      readonly line: () => string
+      readonly link: () => string
+      readonly reason?: () => string
+    }
+  >
 > = {
   'deviation.conclusion': {
     line: () => m.case_move_needs_deviation_conclusion(),
     link: () => m.case_move_needs_deviation_conclusion_link(),
+  },
+  // Or a reason to close without it (spec 0026, AC-6).
+  'hospitering.joint_closing': {
+    line: () => m.case_move_needs_hospitering_joint_closing(),
+    link: () => m.case_move_needs_hospitering_joint_closing_link(),
+    reason: () => m.case_move_needs_hospitering_joint_closing_reason(),
   },
   'meeting.minutes': {
     line: () => m.case_move_needs_meeting_minutes(),
@@ -322,11 +365,12 @@ export const sectionRequiredLabels: Readonly<
 export function sectionRequiredText(
   type: string,
   section: string,
-): { readonly line: string; readonly link: string } {
+): { readonly line: string; readonly link: string; readonly reason: string } {
   const words = sectionRequiredLabels[`${type}.${section}`]
   return {
     line: words?.line() ?? m.case_error_section_required(),
     link: words?.link() ?? sectionLabel(type, section),
+    reason: words?.reason?.() ?? m.case_field_reason(),
   }
 }
 
@@ -363,6 +407,7 @@ export function severityTerm(type: string): string {
 // is created (spec 0019).
 const createdLines: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_event_created_follow_up(),
+  hospitering: () => m.case_event_created_hospitering(),
   meeting: () => m.case_event_created_meeting(),
   tea_deviation: () => m.case_event_created_tea(),
 }
@@ -373,6 +418,7 @@ export function createdLine(type: string): string {
 
 const createdTerms: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_fact_created_follow_up(),
+  hospitering: () => m.case_fact_created_hospitering(),
   meeting: () => m.case_fact_created_meeting(),
 }
 
@@ -389,6 +435,11 @@ export type CancelWords = {
 }
 
 const cancelWordsByType: Readonly<Record<string, CancelWords>> = {
+  hospitering: {
+    action: () => m.case_cancel_hospitering(),
+    warning: () => m.case_cancel_hospitering_warning(),
+    done: () => m.case_moved_cancelled_hospitering(),
+  },
   meeting: {
     action: () => m.case_cancel_meeting(),
     warning: () => m.case_cancel_meeting_warning(),
@@ -409,6 +460,7 @@ export function cancelWords(type: string): CancelWords {
 // The first move into work, and what "Neste steg" says while the case waits for it.
 const startLabels: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_move_start_follow_up(),
+  hospitering: () => m.case_move_start_hospitering(),
   meeting: () => m.case_move_start_meeting(),
 }
 
@@ -420,6 +472,7 @@ export function startLabel(type: string): string {
 // start move, so it says what started; every other type says the case is in handling.
 const movedOpenLabels: Readonly<Record<string, () => string>> = {
   follow_up: () => m.case_moved_started_follow_up(),
+  hospitering: () => m.case_moved_observed_hospitering(),
   meeting: () => m.case_moved_held_meeting(),
 }
 
@@ -429,6 +482,7 @@ export function movedOpenLabel(type: string): string {
 
 // What the due date is called on a type: "Dato" on a meeting, the meeting date (spec 0020, AC-1).
 const dueTerms: Readonly<Record<string, () => string>> = {
+  hospitering: () => m.case_fact_hospitering_date(),
   meeting: () => m.case_fact_meeting_date(),
 }
 

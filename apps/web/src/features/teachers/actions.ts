@@ -1,4 +1,5 @@
 import { can } from '@gront-lys/core/access'
+import { hospitering, hospiteringObservedRoles } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import {
   type AddCompetenceForm,
@@ -387,6 +388,8 @@ export type TeacherCardView = {
   readonly deputy: DeputyView
   readonly editable: CardEditable
   readonly isSelf: boolean
+  // "Planlegg hospitering" (spec 0026, AC-2): a leader on another active teacher's or deputy's card.
+  readonly plansHospitering: boolean
   // Whether the "Tilbake til lærere" link leads anywhere (`teacher.list`).
   readonly canList: boolean
   readonly readOnly: boolean
@@ -478,6 +481,19 @@ async function cardFor(
     deputy: deputyView(deputy, card, leader),
     editable: editableSections(actor, card.member, card.profile, readOnly),
     isSelf: card.member.id === scope.memberId,
+    plansHospitering:
+      !readOnly &&
+      card.member.status === 'active' &&
+      card.member.id !== scope.memberId &&
+      hospiteringObservedRoles.some((role) => role === card.member.role) &&
+      can(actor, {
+        kind: 'create',
+        type: 'hospitering',
+        audience: hospitering.defaultAudience,
+        area: undefined,
+        ownerIsDefault: true,
+        category: 'leader',
+      }).ok,
     canList: can(actor, { kind: 'school', key: 'teacher.list' }).ok,
     readOnly,
     today,

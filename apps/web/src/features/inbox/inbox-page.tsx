@@ -43,6 +43,7 @@ export function InboxPage({
   readiness,
   createsFollowUps,
   createsMeetings,
+  createsHospitering,
 }: {
   readonly schoolSlug: string
   readonly items: readonly InboxItem[]
@@ -50,6 +51,7 @@ export function InboxPage({
   readonly readiness: ReadinessCounts | undefined
   readonly createsFollowUps: boolean
   readonly createsMeetings: boolean
+  readonly createsHospitering: boolean
 }) {
   const report = (variant: 'primary' | 'secondary') => (
     <Link
@@ -104,6 +106,19 @@ export function InboxPage({
               >
                 <Icon icon={Plus} />
                 {m.meeting_new()}
+              </Link>
+            ) : null}
+            {createsHospitering ? (
+              <Link
+                to="/s/$schoolSlug/hospitering/ny"
+                params={{ schoolSlug }}
+                className={cn(
+                  buttonStyles({ variant: 'secondary' }),
+                  'no-underline',
+                )}
+              >
+                <Icon icon={Plus} />
+                {m.hospitering_new()}
               </Link>
             ) : null}
             {report('secondary')}

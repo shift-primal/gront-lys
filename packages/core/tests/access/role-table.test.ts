@@ -13,6 +13,7 @@ import {
 import { registerCaseTypes } from '../../src/cases/registry.ts'
 import { deviation } from '../../src/cases/types/deviation.ts'
 import { followUp } from '../../src/cases/types/follow-up.ts'
+import { hospitering } from '../../src/cases/types/hospitering.ts'
 import { meeting as realMeeting } from '../../src/cases/types/meeting.ts'
 import { teaDeviation } from '../../src/cases/types/tea-deviation.ts'
 import { caseText } from '../../src/cases/values.ts'
@@ -93,22 +94,6 @@ const officeMeeting = fixture({
   peopleReaders: ['everyone'],
   sections: {
     minutes: section('document', ['everyone'], ['leader', 'owner']),
-  },
-})
-
-const hospitering = fixture({
-  key: 'hospitering',
-  prefix: 'HOS',
-  personRoles: ['reporter', 'observer', 'observed'],
-  creators: ['faglig_leder', 'deputy_lead', 'teacher'],
-  defaultAudience: 'standard',
-  notesReaders: ['leader'],
-  peopleReaders: ['everyone'],
-  sections: {
-    observation: section('document', ['everyone'], ['observer']),
-    reflection: section('document', ['everyone'], ['observed']),
-    fact_corrections: section('entries', ['everyone'], ['observed']),
-    leader_comment: section('document', ['everyone'], ['leader']),
   },
 })
 
@@ -630,6 +615,56 @@ describe('the role table (AC-17)', () => {
       allowed(teacher, { key: 'addEntry', section: 'fact_corrections' }, t),
     ).toBe(true)
     expect(allowed(office, reflection, t)).toBe(false)
+  })
+
+  it('Never lead your own hospitering: a deputy observed in their own area writes no leader comment or note, moves, cancels, reopens or changes the audience (spec 0026, AC-10)', () => {
+    const own = target('hospitering', {
+      ownerMemberId: ids.faglig_leder,
+      people: [
+        person('faglig_leder', 'observer'),
+        person('deputy_lead', 'observed'),
+      ],
+    })
+    for (const action of [
+      { key: 'saveSection', section: 'leader_comment' },
+      { key: 'changeStep' },
+      { key: 'cancel' },
+      { key: 'reopen' },
+      { key: 'addNote' },
+      { key: 'changeAudience', toAudience: 'restricted' },
+    ] as const) {
+      expect(allowed(deputy, action, own), action.key).toBe(false)
+      expect(allowed(fl, action, own), action.key).toBe(true)
+    }
+    // Their own voice stays theirs.
+    expect(
+      allowed(deputy, { key: 'saveSection', section: 'reflection' }, own),
+    ).toBe(true)
+  })
+
+  it('Never open a hospitering to the whole staff, and set its observer and observed only through its own flows (spec 0026, AC-4, AC-10)', () => {
+    const t = target('hospitering')
+    expect(allowed(fl, { key: 'changeAudience', toAudience: 'team' }, t)).toBe(
+      false,
+    )
+    expect(
+      can(
+        fl,
+        {
+          kind: 'create',
+          type: 'hospitering',
+          audience: 'team',
+          area: undefined,
+          ownerIsDefault: true,
+        },
+        types,
+      ).ok,
+    ).toBe(false)
+    for (const key of ['addPerson', 'removePerson'] as const) {
+      for (const role of ['observer', 'observed'] as const) {
+        expect(allowed(fl, { key, role }, t), `${key} ${role}`).toBe(false)
+      }
+    }
   })
 
   it('Write the leader comment on a hospitering: leader, deputy in own area', () => {

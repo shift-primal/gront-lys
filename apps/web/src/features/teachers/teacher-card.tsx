@@ -50,18 +50,34 @@ export function TeacherCardPage({
         actions={
           // "Meld TEA-avvik" with this teacher filled in (spec 0021, AC-2); the form names only
           // active teaching members, so a deactivated card has none.
+          // "Planlegg hospitering" with this teacher as observed, for a leader (spec 0026, AC-2).
           card.deactivated ? undefined : (
-            <Link
-              to="/s/$schoolSlug/tea-avvik/ny"
-              params={{ schoolSlug }}
-              search={{ laerer: card.memberId }}
-              className={cn(
-                buttonStyles({ variant: 'secondary' }),
-                'no-underline',
-              )}
-            >
-              {m.tea_report_for_teacher()}
-            </Link>
+            <>
+              {card.plansHospitering ? (
+                <Link
+                  to="/s/$schoolSlug/hospitering/ny"
+                  params={{ schoolSlug }}
+                  search={{ laerer: card.memberId }}
+                  className={cn(
+                    buttonStyles({ variant: 'secondary' }),
+                    'no-underline',
+                  )}
+                >
+                  {m.hospitering_for_teacher()}
+                </Link>
+              ) : null}
+              <Link
+                to="/s/$schoolSlug/tea-avvik/ny"
+                params={{ schoolSlug }}
+                search={{ laerer: card.memberId }}
+                className={cn(
+                  buttonStyles({ variant: 'secondary' }),
+                  'no-underline',
+                )}
+              >
+                {m.tea_report_for_teacher()}
+              </Link>
+            </>
           )
         }
       />

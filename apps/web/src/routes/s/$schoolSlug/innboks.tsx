@@ -1,4 +1,4 @@
-import { followUp, meeting } from '@gront-lys/core/cases'
+import { followUp, hospitering, meeting } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { InboxPage } from '#/features/inbox/inbox-page'
@@ -32,6 +32,8 @@ export const Route = createFileRoute('/s/$schoolSlug/innboks')({
         createsFollowUps: followUp.creators.includes(context.school.role),
         // "Nytt møte" for those who may plan one (spec 0020, AC-3).
         createsMeetings: meeting.creators.includes(context.school.role),
+        // "Ny hospitering" for those who may plan one (spec 0026, AC-2).
+        createsHospitering: hospitering.creators.includes(context.school.role),
       }
     },
   },
@@ -50,6 +52,7 @@ function Inbox() {
       readiness={inbox.readiness}
       createsFollowUps={inbox.createsFollowUps}
       createsMeetings={inbox.createsMeetings}
+      createsHospitering={inbox.createsHospitering}
     />
   )
 }

@@ -253,6 +253,13 @@
       "when": 1792516604961,
       "tag": "0035_annual_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792531641843,
+      "tag": "0036_hospitering",
+      "breakpoints": true
     }
   ]
 }

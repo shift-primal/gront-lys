@@ -39,6 +39,9 @@ function moveBlockText(page: CasePageData, block: MoveBlock): BlockedText {
   if (block === 'meeting_in_future') {
     return { line: m.case_error_meeting_in_future() }
   }
+  if (block === 'hospitering_in_future') {
+    return { line: m.case_error_hospitering_in_future() }
+  }
   // A TEA deviation's own move rules (spec 0021, AC-7): cancel instead, or send back.
   if (block === 'triage_not_tea') {
     return { line: m.case_error_triage_not_tea() }
@@ -58,7 +61,9 @@ function moveBlockText(page: CasePageData, block: MoveBlock): BlockedText {
 // What the move needs comes with it (spec 0018, AC-11): while a required section is missing the
 // dialog says so and links to it in place of the move button, and a move the type wants
 // explained asks why. A move the type's `stepCheck` refuses (spec 0020, AC-10: open decisions, a
-// meeting not held yet) says why in the same place. The dialog never reads the registry.
+// meeting not held yet) says why in the same place. A section the move may skip with a reason
+// (`orReason`, spec 0026 AC-5: a hospitering's joint closing) is named and linked above a required
+// "why without it" field instead. The dialog never reads the registry.
 export function MoveButton({
   page,
   schoolSlug,
@@ -80,10 +85,14 @@ export function MoveButton({
   const label = moveLabel(page, move)
   const closing = movesTo(move) === 'closed'
   const missing = move.missingSection
+  const required = missing ? sectionRequiredText(page.type, missing) : undefined
+  // The section may be skipped with a reason, so the move goes ahead with one.
+  const skips = move.reasonForSection === true ? required : undefined
   // "Godkjenn og lukk" or "Send tilbake" out of a follow up's control (spec 0019, AC-6).
   const control = controlMove(page, move)
-  const reasonLabel =
-    control === 'send_back'
+  const reasonLabel = skips
+    ? skips.reason
+    : control === 'send_back'
       ? m.follow_up_control_send_back_reason()
       : closing && page.stage === 'new'
         ? m.case_move_close_reason()
@@ -156,6 +165,7 @@ export function MoveButton({
           answer.error === 'section_required' ||
           answer.error === 'decisions_open' ||
           answer.error === 'meeting_in_future' ||
+          answer.error === 'hospitering_in_future' ||
           answer.error === 'triage_not_tea' ||
           answer.error === 'verification_failed'
         ) {
@@ -177,9 +187,8 @@ export function MoveButton({
     }
   }
 
-  const required = missing ? sectionRequiredText(page.type, missing) : undefined
   const blocked: BlockedText | undefined =
-    required && missing
+    required && missing && !skips
       ? {
           line: required.line,
           link: { text: required.link, section: missing },
@@ -247,6 +256,20 @@ export function MoveButton({
               </div>
             ) : (
               <>
+                {skips && missing ? (
+                  <div className="flex flex-col gap-2">
+                    <p>{skips.line}</p>
+                    <a
+                      href={`#${sectionAnchor(missing)}`}
+                      onClick={(event) => {
+                        event.preventDefault()
+                        goToSection(missing)
+                      }}
+                    >
+                      {skips.link}
+                    </a>
+                  </div>
+                ) : null}
                 {move.needsReason ? (
                   <form.Field name="reason">
                     {(field) => (

@@ -1,7 +1,7 @@
 # 0026. Hospitering: an observation case type where each voice writes its own section, closing needs a joint closing or a reason, and the faglig leder's own hospitering ticks the annual plan
 
 **Date**: 2026-10-19
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -41,7 +41,7 @@ From the faglig leder agent (2026-10-19), quoting [docs/legal](../../legal/).
 **Chosen option**: a declared `hospitering` case type on the existing spine, with three small reusable registry additions and a call into spec 0025's `countHospitering`.
 
 - **Type**: `packages/core/src/cases/types/hospitering.ts` as AC-1 to AC-5; `hospiteringStepCheck` (the date rule) reuses `meetingInFuture`'s logic; migration `0036_hospitering.sql` changes values only (type, steps, categories, the generated CHECKs), no table or column.
-- **Core flows** (`packages/core/src/cases/hospitering.ts`): `hospiteringCreate`, `hospiteringPeople`, `saveHospiteringDocument`, `addFactCorrection`, `hospiteringMove` (date change with reason), plus the inbox reasons in `@gront-lys/core/inbox`.
+- **Core flows** (`packages/core/src/cases/hospitering.ts`): `hospiteringCreate`, `hospiteringPeople`, `saveHospiteringDocument`, `hospiteringMove` (date change with reason); a fact correction is the generic `addEntry` on `fact_corrections`, whose writers and steps already hold the rule, plus the inbox reasons in `@gront-lys/core/inbox`.
 - **Server functions** (`apps/web/src/features/hospitering/server.ts`): `createHospitering`, `hospiteringOptions` (members by role, the observed person's authorised classes, offered classes, `today`, whether a faglig leder is active), `listHospitering`, `changeHospiteringPeople`, `moveHospitering`, `countHospiteringForPlan` (runs `plan.manage`, then spec 0025's `countHospitering` in the same transaction after reading the case through `readCase`); section saves and steps go through the existing case server functions.
 - **Web**: `apps/web/src/features/hospitering/` (create page, list, the count dialog), section components in `apps/web/src/features/cases/`, routes `apps/web/src/routes/s/$schoolSlug/hospitering/`.
 - **Picks** (Kasper, 2026-10-19): no separate "follow up" step (findings become linked Tiltak); collegial hospitering included; only the people involved and the leaders see it, never the whole staff; the observed teacher reads the leader's comment; only a hospitering with the faglig leder present ticks a plan line.
@@ -120,7 +120,7 @@ Tests cite these build plan tasks. Build after spec 0025's milestone 1 (its migr
 1. Registry additions `allowedAudiences`, `flowRoles`, `sectionRequired[].orReason` with `validateCaseType`, `can`, `moveNeeds` and their tests, satisfies **AC-12**.
 2. The `hospitering` declaration, labels and Paraglide keys; migration 0036 from `pnpm db:generate`; the role table rows, satisfies **AC-1**, **AC-10**.
 3. `hospiteringCreate` and `createHospitering` with `hospiteringOptions` and the create page; a demo hospitering in the seed, satisfies **AC-2**, **AC-11**.
-4. The case page sections with `sectionSteps` and writers, `addFactCorrection`, satisfies **AC-3**.
+4. The case page sections with `sectionSteps` and writers, fact corrections through the generic `addEntry`, satisfies **AC-3**.
 5. `hospiteringPeople` and `changeHospiteringPeople`, satisfies **AC-4**.
 6. `hospiteringStepCheck`, `moveHospitering`, closing with `orReason`, satisfies **AC-5**.
 7. The inbox reasons in `picksCase` and `listInboxCases`, the `skriv` group and badge, satisfies **AC-6**.

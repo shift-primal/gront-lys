@@ -23,6 +23,7 @@ export const routes = [
   { path: '/s/$schoolSlug/moter/ny', signedIn: true },
   { path: '/s/$schoolSlug/tea-avvik', signedIn: true },
   { path: '/s/$schoolSlug/tea-avvik/ny', signedIn: true },
+  { path: '/s/$schoolSlug/hospitering/ny', signedIn: true },
   { path: '/s/$schoolSlug/personer', signedIn: true },
   { path: '/s/$schoolSlug/skole', signedIn: true },
   { path: '/s/$schoolSlug/arsplan', signedIn: true },
