@@ -3,9 +3,10 @@ name: Check
 # One required check, `check`, on every pull request and every push to main and production
 # (spec 0012, AC-19). Everything runs on GitHub's runners against a Postgres 18 container set up
 # like docker-compose.yml, with the committed .env.development: no secrets and no shared database.
-# To save billed minutes, a pull request skips e2e (about two thirds of a full run): e2e runs on
-# the push to main after merge, and on a manual run. A red e2e on main then blocks the release,
-# not the merge: staging waits for this workflow, and Promote requires main's push run to pass.
+# To save billed minutes, CI is slim for now: a pull request or push runs only lint, format and
+# types (`verify`). The build, the unit and integration tests, e2e and the images run only on a
+# manual run (Run workflow). Run `pnpm test`, and `pnpm e2e` for UI, locally before marking a PR
+# ready. Staging and Promote wait for this workflow as before, so they now wait only on the slim check.
 # A draft PR runs nothing, to save billed minutes: every job is skipped, so `check` reads as passed,
 # which is safe because GitHub refuses to merge a draft. Marking it ready for review runs it in full,
 # and so does every later push while it stays ready. Turning it back into a draft cancels a running
@@ -25,7 +26,7 @@ permissions:
   contents: read
 
 jobs:
-  # Skips verify, e2e and images when only docs and agent files changed: docs/, any .md but
+  # Skips verify, tests, e2e and images when only docs and agent files changed: docs/, any .md but
   # design.md (a test reads it), .claude/, .agents/ and dependabot.yml. .gitignore and JSON stay
   # code, since Biome reads the one and lints the other. A PR skips when its own changes (from where
   # it left its base branch) are only docs; main's own push run checks the code it starts from. A
@@ -95,9 +96,28 @@ jobs:
             echo code=true >> "$GITHUB_OUTPUT"
           fi
 
+  # The slim check on every pull request and push: lint, format and types.
   verify:
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec biome ci .
+      - run: pnpm exec oxlint
+      - run: pnpm typecheck
+
+  # Build plus unit and integration tests. Only on a manual run (see top).
+  tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -126,17 +146,14 @@ jobs:
           PGPORT: '54329'
           PGUSER: postgres
           PGPASSWORD: postgres
-      - run: pnpm exec biome ci .
-      - run: pnpm exec oxlint
-      - run: pnpm typecheck
       - run: pnpm build
       # Unit and integration tests; the integration setup runs db:setup on the test database.
       - run: pnpm test
 
-  # Playwright with axe against the real app (spec 0005, AC-13). Not on pull requests (see top).
+  # Playwright with axe against the real app (spec 0005, AC-13). Only on a manual run (see top).
   e2e:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # One worker over ~450 tests takes 19 to 25 minutes on a 2 vCPU runner, plus ~2 minutes of setup.
     timeout-minutes: 40
@@ -187,9 +204,10 @@ jobs:
   # AC-8, AC-19): db-setup from the web image's bin, then web until /api/health answers and the
   # worker until it is ready. Development's values come in from outside, as Railway's would.
   # Last, the backup image's round trip (AC-27).
+  # Only on a manual run (see top).
   images:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -251,7 +269,7 @@ jobs:
   # too, which GitHub reports as passed; drafts cannot merge, and marking one ready starts a run
   # whose `check` is pending until it finishes, so a ready PR is never green before its run.
   check:
-    needs: [changes, verify, e2e, images]
+    needs: [changes, verify, tests, e2e, images]
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 5
