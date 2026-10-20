@@ -14,7 +14,7 @@ export function PageHeader({
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="max-w-text">
+      <div className="min-w-0 max-w-text">
         <h1 id={PAGE_TITLE_ID} className="text-h1 font-bold tracking-heading">
           {title}
         </h1>
