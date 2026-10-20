@@ -61,6 +61,15 @@ test('an unknown email gets the sign in refusal', async ({ page }) => {
   await expect(page).toHaveURL(/\/logg-inn$/)
 })
 
+// The deployed pages carry the strict policy (spec 0001, #127); a refusal on the page shows up
+// as a console error in the signed out visit above.
+test('a page sends the strict Content Security Policy', async ({ request }) => {
+  const res = await request.get('/logg-inn', { headers: accessHeaders })
+  const policy = res.headers()['content-security-policy']
+  expect(policy).toMatch(/script-src 'self' 'nonce-[^']+';/)
+  expect(policy).not.toMatch(/script-src [^;]*'unsafe-inline'/)
+})
+
 test('the styleguide is not served', async ({ request }) => {
   const res = await request.get('/styleguide', { headers: accessHeaders })
   expect(res.status()).toBe(404)

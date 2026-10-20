@@ -34,10 +34,17 @@ export const cspMiddleware = createMiddleware().server(
 )
 
 // The router reads it once per request on the server; the browser reads it back from the
-// `csp-nonce` meta tag the router renders.
+// `csp-nonce` meta tag the router renders. A router built outside a page render (a redirect
+// thrown before the middleware ran) renders no page, so it needs none.
 export const getCspNonce = createIsomorphicFn()
   .server((): string | undefined => {
-    const context = getGlobalStartContext() as { cspNonce?: string } | undefined
-    return context?.cspNonce
+    try {
+      const context = getGlobalStartContext() as
+        | { cspNonce?: string }
+        | undefined
+      return context?.cspNonce
+    } catch {
+      return undefined
+    }
   })
   .client((): string | undefined => undefined)

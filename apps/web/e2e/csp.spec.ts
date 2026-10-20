@@ -1,7 +1,7 @@
-import { expect, open, test } from './support/fixtures'
+import { expect, open, takeCspRefusals, test } from './support/fixtures'
 
-// The strict Content Security Policy (spec 0001, #127). The page fixture also fails any test
-// whose page the policy refuses something on, so every page the suite opens is covered.
+// The strict Content Security Policy (spec 0001, #127). The fixtures also fail any test that
+// opens a page through them when the policy refuses something on it.
 
 const nonceOf = (policy: string | undefined) =>
   /script-src 'self' 'nonce-([^']+)'/.exec(policy ?? '')?.[1]
@@ -56,10 +56,8 @@ test('every inline script on a fresh page carries the nonce from its own header'
 })
 
 test('the browser refuses an inline script without the nonce', async ({
-  context,
+  page,
 }) => {
-  // A page of its own: the refusal it logs is the point here, not a failure.
-  const page = await context.newPage()
   await open(page, '/logg-inn')
   const ran = await page.evaluate(async () => {
     const script = document.createElement('script')
@@ -69,7 +67,8 @@ test('the browser refuses an inline script without the nonce', async ({
     return (window as { injected?: boolean }).injected === true
   })
   expect(ran).toBe(false)
-  await page.close()
+  // The refusal is the point here, so it is taken off the list every test is checked against.
+  await expect.poll(() => takeCspRefusals().length).toBeGreaterThan(0)
 })
 
 test('a response that is not a page gets the policy without a nonce', async ({

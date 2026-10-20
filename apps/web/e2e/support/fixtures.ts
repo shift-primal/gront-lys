@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   type Browser,
+  type BrowserContext,
   type BrowserContextOptions,
   test as base,
   expect,
@@ -121,25 +122,65 @@ async function storedSession(
   return storageState
 }
 
+// What the browser refused under the Content Security Policy since the last call, from any page
+// of a watched context in this worker. Tests in a worker run one at a time.
+const cspRefusals: string[] = []
+const watched = new WeakSet<BrowserContext>()
+
+function watchCsp(context: BrowserContext) {
+  if (watched.has(context)) return
+  watched.add(context)
+  context.on('console', (message) => {
+    if (
+      message.type() === 'error' &&
+      message.text().includes('Content Security Policy')
+    ) {
+      cspRefusals.push(`${message.text()} ${message.page()?.url() ?? ''}`)
+    }
+  })
+}
+
+export function takeCspRefusals(): string[] {
+  return cspRefusals.splice(0)
+}
+
 export const test = base.extend<
-  { data: E2eData },
+  { data: E2eData; cspGuard: undefined },
   { leader: Leader; admin: Admin; caseFile: () => Promise<CaseFile> }
 >({
-  // Every page a test drives fails it when the browser refuses anything under the Content
-  // Security Policy, so a missing nonce shows up on whichever page first loses it (#127).
-  page: async ({ page }, use) => {
-    const refused: string[] = []
-    page.on('console', (message) => {
-      if (
-        message.type() === 'error' &&
-        message.text().includes('Content Security Policy')
-      ) {
-        refused.push(`${message.text()} ${page.url()}`)
+  // Every browser context in the worker reports what the Content Security Policy refused, and
+  // each test fails on a refusal from any of its pages, so a missing nonce shows up on whichever
+  // page first loses it (#127).
+  browser: [
+    async ({ browser }, use) => {
+      const newContext = browser.newContext.bind(browser)
+      browser.newContext = async (options) => {
+        const context = await newContext(options)
+        watchCsp(context)
+        return context
       }
-    })
-    await use(page)
-    expect(refused, 'refused by the Content Security Policy').toEqual([])
+      await use(browser)
+    },
+    { scope: 'worker' },
+  ],
+
+  context: async ({ context }, use) => {
+    watchCsp(context)
+    await use(context)
   },
+
+  cspGuard: [
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this pattern
+    async ({}, use) => {
+      takeCspRefusals()
+      await use(undefined)
+      expect(
+        takeCspRefusals(),
+        'refused by the Content Security Policy',
+      ).toEqual([])
+    },
+    { auto: true },
+  ],
 
   // Each test's own browser context comes from its own IP.
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this pattern
