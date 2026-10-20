@@ -1,0 +1,280 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  connectTestDbs,
+  createFixture,
+  type Fixture,
+  type TestDbs,
+  testEnv,
+} from '../../../../../packages/db/tests/support/test-db.ts'
+import {
+  runSchoolAction,
+  type SchoolDeps,
+} from '../../../src/features/access/school-fn.ts'
+import {
+  addPlanExecutionAction,
+  addPlanLineAction,
+  createPlanAction,
+  getPlanAction,
+} from '../../../src/features/planning/actions.ts'
+import { signedInAs } from '../../support/signed-in'
+
+// Spec 0025, milestone 1 through the school handler: the faglig leder makes the plan, adds a line
+// and records a guidance (AC-1, AC-3, AC-7); the page groups the lines by teacher with status and
+// counts (AC-13); only the faglig leder reaches it, and a closed school reads it only (AC-17).
+describe.skipIf(!testEnv)('the annual plan actions', () => {
+  let dbs: TestDbs
+  let fx: Fixture
+  let school: { id: string; slug: string }
+  let closed: { id: string; slug: string }
+  let leaderUser: string
+  let teacherUser: string
+  let teacher: string
+  let deputyUser: string
+  let deputy: string
+  let officeUser: string
+  let newcomer: string
+  const now = new Date('2026-05-10T10:00:00Z')
+  const planId = randomUUID()
+  const lineId = randomUUID()
+  const executionId = randomUUID()
+
+  beforeAll(async () => {
+    dbs = connectTestDbs()
+    fx = createFixture(dbs.owner)
+    school = await fx.school()
+    closed = await fx.school('closed')
+    leaderUser = await fx.user()
+    await fx.member({
+      schoolId: school.id,
+      userId: leaderUser,
+      role: 'faglig_leder',
+    })
+    await fx.member({
+      schoolId: closed.id,
+      userId: leaderUser,
+      role: 'faglig_leder',
+    })
+    teacherUser = await fx.user()
+    teacher = await fx.member({ schoolId: school.id, userId: teacherUser })
+    deputyUser = await fx.user()
+    deputy = await fx.member({
+      schoolId: school.id,
+      userId: deputyUser,
+      role: 'deputy_lead',
+    })
+    officeUser = await fx.user()
+    await fx.member({
+      schoolId: school.id,
+      userId: officeUser,
+      role: 'office',
+    })
+    // A teacher with no login yet still gets a line.
+    newcomer = await fx.member({ schoolId: school.id })
+    for (const [id, family] of [
+      [teacher, 'Berg'],
+      [deputy, 'Aas'],
+      [newcomer, 'Cappelen'],
+    ] as const) {
+      await dbs.owner.query(
+        'update member set family_name = $2 where id = $1',
+        [id, family],
+      )
+    }
+    await dbs.owner.query(
+      `insert into class_offered (school_id, class_code, offered_from)
+       values ($1, 'A', '2020-01-01'), ($1, 'B', '2020-01-01')`,
+      [school.id],
+    )
+    await dbs.owner.query(
+      `insert into deputy_area_assignment (school_id, area, member_id, assigned_on)
+       values ($1, 'mc', $2, '2025-01-01')`,
+      [school.id, deputy],
+    )
+  })
+
+  afterAll(async () => {
+    await fx?.cleanup()
+    await dbs?.end()
+  })
+
+  const deps = (userId: string): SchoolDeps => ({
+    db: dbs.app.db,
+    resolveSession: async () => signedInAs(userId),
+    logger: { warn: () => {} },
+  })
+
+  const page = (userId: string, year?: number, slug = school.slug) =>
+    runSchoolAction(deps(userId), {
+      action: 'plan.view',
+      hideForbidden: true,
+      data: { slug, year },
+      handler: (ctx) => getPlanAction(ctx, now),
+    })
+
+  const create = (userId: string, slug = school.slug) =>
+    runSchoolAction(deps(userId), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: {
+        slug,
+        id: planId,
+        year: 2026,
+        lockOn: '2026-06-01',
+        method: undefined,
+      },
+      handler: (ctx) => createPlanAction(ctx, now),
+    })
+
+  const addLine = (userId: string) =>
+    runSchoolAction(deps(userId), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        id: lineId,
+        planId,
+        memberId: teacher,
+        kind: 'both' as const,
+        classCode: 'A',
+        topic: 'Kjøring i by',
+        when: 'month' as const,
+        fromMonth: 3,
+        toMonth: undefined,
+        purpose: 'routine' as const,
+        comment: undefined,
+        reason: undefined,
+      },
+      handler: (ctx) => addPlanLineAction(ctx, now),
+    })
+
+  it('offers the leader "Lag årsplan" for this year, from a month on', async () => {
+    const answer = await page(leaderUser)
+    if (!answer.ok) throw new Error(answer.error)
+    expect(answer.value).toMatchObject({
+      year: 2026,
+      years: [2026],
+      today: '2026-05-10',
+      readOnly: false,
+      plan: undefined,
+      create: { lockOn: '2026-06-09' },
+      teachers: [],
+      withoutLine: [],
+    })
+    // Whom "Legg til linje" offers: teachers and deputies by family name, never the leader.
+    expect(answer.value.members.map((m) => m.memberId)).toEqual([
+      deputy,
+      teacher,
+      newcomer,
+    ])
+    expect(answer.value.classes.map((c) => c.code)).toEqual(['A', 'B'])
+    // A year nobody may make a plan for yet offers nothing.
+    const later = await page(leaderUser, 2028)
+    if (!later.ok) throw new Error(later.error)
+    expect(later.value.create).toBeUndefined()
+  })
+
+  it('makes the plan, adds a line and records a guidance on it', async () => {
+    expect(await create(leaderUser)).toEqual({
+      ok: true,
+      value: { id: planId, year: 2026, replayed: false },
+    })
+    expect(await create(leaderUser)).toMatchObject({
+      ok: true,
+      value: { replayed: true },
+    })
+    expect(await addLine(leaderUser)).toEqual({
+      ok: true,
+      value: { id: lineId, replayed: false },
+    })
+    const record = await runSchoolAction(deps(leaderUser), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        id: executionId,
+        lineId,
+        doneOn: '2026-05-04',
+        method: 'conversation' as const,
+        note: 'Gikk gjennom trinn 3.',
+        coPresentMemberId: deputy,
+      },
+      handler: (ctx) => addPlanExecutionAction(ctx, now),
+    })
+    expect(record).toEqual({
+      ok: true,
+      value: { id: executionId, replayed: false },
+    })
+  })
+
+  it('groups the lines by teacher with status and counts', async () => {
+    const answer = await page(leaderUser)
+    if (!answer.ok) throw new Error(answer.error)
+    const view = answer.value
+    expect(view.plan).toMatchObject({
+      id: planId,
+      lockOn: '2026-06-01',
+      locked: false,
+      closed: false,
+    })
+    expect(view.create).toBeUndefined()
+    expect(view.counts).toEqual({ lines: 1, done: 1, overdue: 0 })
+    expect(view.teachers).toHaveLength(1)
+    const [line] = view.teachers[0]?.lines ?? []
+    expect(line).toMatchObject({
+      id: lineId,
+      classLabel: expect.any(String),
+      period: { kind: 'month', month: 3 },
+      status: 'done',
+      daysLate: undefined,
+      coPresentOption: { memberId: deputy },
+    })
+    expect(line?.executions).toEqual([
+      {
+        id: executionId,
+        doneOn: '2026-05-04',
+        method: 'conversation',
+        note: 'Gikk gjennom trinn 3.',
+        performedBy: 'Test Testesen',
+        coPresent: 'Test Aas',
+        withdrawn: false,
+      },
+    ])
+    // "Uten linje": everyone the plan names nowhere, by family name.
+    expect(view.withoutLine.map((m) => m.memberId)).toEqual([deputy, newcomer])
+  })
+
+  it('shows an overdue line with its days late', async () => {
+    await dbs.owner.query(
+      'update plan_execution set withdrawn_at = $2, withdrawn_reason = $3 where id = $1',
+      [executionId, now, 'Feil linje'],
+    )
+    const answer = await page(leaderUser)
+    if (!answer.ok) throw new Error(answer.error)
+    expect(answer.value.teachers[0]?.lines[0]).toMatchObject({
+      status: 'overdue',
+      daysLate: 40,
+    })
+    expect(answer.value.teachers[0]?.lines[0]?.executions[0]?.withdrawn).toBe(
+      true,
+    )
+    expect(answer.value.counts).toEqual({ lines: 1, done: 0, overdue: 1 })
+  })
+
+  it('is not found for everyone but the faglig leder', async () => {
+    for (const userId of [teacherUser, deputyUser, officeUser]) {
+      expect(await page(userId)).toEqual({ ok: false, error: 'not_found' })
+      expect(await addLine(userId)).toEqual({ ok: false, error: 'not_found' })
+    }
+  })
+
+  it('lets a closed school’s leader read the plan and write nothing', async () => {
+    const answer = await page(leaderUser, undefined, closed.slug)
+    if (!answer.ok) throw new Error(answer.error)
+    expect(answer.value).toMatchObject({ readOnly: true, create: undefined })
+    expect(await create(leaderUser, closed.slug)).toEqual({
+      ok: false,
+      error: 'read_only',
+    })
+  })
+})

@@ -21,6 +21,12 @@ export const purgeOrder = [
   'school_event',
   // The school log's reads (spec 0016).
   'audit_event',
+  // The annual plan (spec 0025, AC-19): its history first, then the record, the lines and the
+  // plan, all before the cases (a hospitering) and the members they point to.
+  'plan_event',
+  'plan_execution',
+  'plan_line',
+  'annual_plan',
   'case_link',
   'case_person',
   'case_section',

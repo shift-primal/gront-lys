@@ -27,6 +27,10 @@ export function totpKeyOf(userId: string): string | undefined {
 }
 
 const caseTables = [
+  // The annual plan before cases and members (spec 0025, AC-19); its history goes with the logs.
+  'plan_execution',
+  'plan_line',
+  'annual_plan',
   // Links before their cases (spec 0019, the purge order).
   'case_link',
   'case_event',
@@ -379,6 +383,11 @@ export function e2eData() {
              or exists (select 1 from member m where m.user_id = any ($2)
                and m.school_id = e.school_id and m.id in (e.actor_member_id, e.subject_member_id))`,
           [schools, users],
+        )
+        // The annual plan's history is append only too (spec 0025).
+        await client.query(
+          'delete from plan_event where school_id = any ($1)',
+          [schools],
         )
         // Class authorisation checks are append only too (spec 0015).
         await client.query(

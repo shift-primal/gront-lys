@@ -9,6 +9,10 @@ export const testEnv = loadTestEnv()
 
 // Deleted in this order before members: every foreign key is RESTRICT.
 const caseTables = [
+  // The annual plan (spec 0025): its history goes first in purgeMemberEvents.
+  'plan_execution',
+  'plan_line',
+  'annual_plan',
   // Links before their cases (spec 0019, the purge order).
   'case_link',
   'case_event',
@@ -233,6 +237,11 @@ export async function purgeMemberEvents(
            on m.school_id = a.school_id and m.id = a.member_id
            where m.user_id = any ($2) and a.school_id = c.school_id and a.id = c.authorisation_id)`,
       [schools, users],
+    )
+    // The annual plan's history, before its lines and members (spec 0025, AC-19).
+    await client.query(
+      'delete from plan_event e where e.school_id = any ($1)',
+      [schools],
     )
     // The school log's reads, before member (spec 0016).
     await client.query(

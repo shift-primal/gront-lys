@@ -198,6 +198,20 @@ export {
   sendMemberReset,
   withdrawMemberInvite,
 } from './people-admin.ts'
+export {
+  addPlanExecutionRecord,
+  addPlanLineRecord,
+  applyPlanChange,
+  createPlanRecord,
+  type LockedPlan,
+  loadPlanForUpdate,
+  type PlanClass,
+  type PlanPerson,
+  type PlanRead,
+  planYears,
+  readPlan,
+  type Written,
+} from './plans.ts'
 export { createPlatformDb, listSchoolIds } from './platform.ts'
 export {
   type AdminSchool,

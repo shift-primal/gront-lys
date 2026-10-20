@@ -9,6 +9,11 @@ import type {
   EmploymentStatus,
 } from '@gront-lys/core/people'
 import type {
+  ExecutionMethod,
+  PlanLineKind,
+  PlanPurpose,
+} from '@gront-lys/core/planning'
+import type {
   MemberRole,
   MemberStatus,
   SchoolStatus,
@@ -587,6 +592,76 @@ export const demoFollowUps: readonly DemoFollowUp[] = [
     owner: 'anders@example.no',
     title: 'Mer kryssøving før førerprøven',
     dueDays: 14,
+  },
+]
+
+// The annual plan of the current Oslo year (spec 0025), made by the school's faglig leder with
+// a line per teacher and one guidance recorded, so "Årsplan" shows a planned, a done and (from
+// July) an overdue line. Teachers are named as in `demoMembers`; a line `thisMonth` falls in the
+// month the seed runs.
+export type DemoPlanLine = {
+  readonly key: string
+  readonly teacher: string
+  readonly kind: PlanLineKind
+  readonly classCode: string | undefined
+  readonly topic: string
+  readonly when: 'thisMonth' | 'first_half' | 'second_half'
+  readonly purpose: PlanPurpose
+  // A guidance recorded on the line, `daysAgo` days before the run (never before 1 January).
+  readonly done?: {
+    readonly method: ExecutionMethod
+    readonly note: string
+    readonly daysAgo: number
+  }
+}
+
+export type DemoPlan = {
+  readonly key: string
+  readonly school: string
+  readonly method: string
+  readonly lines: readonly DemoPlanLine[]
+}
+
+export const demoPlans: readonly DemoPlan[] = [
+  {
+    key: 'nord-arsplan',
+    school: 'trafikkskole-nord',
+    method:
+      'Nye lærere får veiledningssamtale og hospitering i timen første halvår. Erfarne lærere får én kontroll i året, med gjennomgang av elevdokumentasjon.',
+    lines: [
+      {
+        key: 'anders',
+        teacher: 'Anders Lie',
+        kind: 'both',
+        classCode: 'B',
+        topic: 'Kjøring i by, trinn 3',
+        when: 'thisMonth',
+        purpose: 'routine',
+        done: {
+          method: 'conversation',
+          note: 'Gikk gjennom trinn 3 og kjøring i rundkjøring. Avtalt hospitering neste måned.',
+          daysAgo: 3,
+        },
+      },
+      {
+        key: 'maria',
+        teacher: 'Maria Bakke',
+        kind: 'control',
+        classCode: undefined,
+        topic: 'Gjennomgang av elevdokumentasjon',
+        when: 'first_half',
+        purpose: 'routine',
+      },
+      {
+        key: 'per',
+        teacher: 'Per Hansen',
+        kind: 'guidance',
+        classCode: 'B',
+        topic: 'Oppfølging av ny lærer',
+        when: 'second_half',
+        purpose: 'new_teacher',
+      },
+    ],
   },
 ]
 

@@ -25,6 +25,7 @@ export const routes = [
   { path: '/s/$schoolSlug/tea-avvik/ny', signedIn: true },
   { path: '/s/$schoolSlug/personer', signedIn: true },
   { path: '/s/$schoolSlug/skole', signedIn: true },
+  { path: '/s/$schoolSlug/arsplan', signedIn: true },
   { path: '/s/$schoolSlug/laerere', signedIn: true },
   { path: '/s/$schoolSlug/laerere/klasser', signedIn: true },
   { path: '/s/$schoolSlug/mitt-laererkort', signedIn: true },

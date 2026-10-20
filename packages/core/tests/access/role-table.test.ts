@@ -748,6 +748,25 @@ describe('the role table (AC-17)', () => {
     ).toBe(false)
   })
 
+  it('The annual plan: everyone but office reads, the faglig leder plans, teachers and deputies confirm (spec 0025, AC-17)', () => {
+    const allowed = (
+      a: AccessActor,
+      key: 'plan.read' | 'plan.view' | 'plan.manage' | 'plan.confirm',
+    ) => school(a, { kind: 'school', key })
+    expect(
+      [fl, deputy, teacher, office].map((a) => allowed(a, 'plan.read')),
+    ).toEqual([true, true, true, false])
+    expect(
+      [fl, deputy, teacher, office].map((a) => allowed(a, 'plan.view')),
+    ).toEqual([true, false, false, false])
+    expect(
+      [fl, deputy, teacher, office].map((a) => allowed(a, 'plan.manage')),
+    ).toEqual([true, false, false, false])
+    expect(
+      [fl, deputy, teacher, office].map((a) => allowed(a, 'plan.confirm')),
+    ).toEqual([false, true, true, false])
+  })
+
   it('Confirm authorisations, set deputies, add staff, reset access, personal data, audit log: the faglig leder', () => {
     for (const key of [
       'authorisation.confirm',

@@ -52,6 +52,13 @@ export const schoolActions = {
   'school.editInfo': { roles: leaderOnly, write: true },
   // The readiness board and its Innboks summary (spec 0022, AC-1).
   'readiness.view': { roles: leaderOnly },
+  // The annual plan (spec 0025, AC-17): the faglig leder plans and records, teachers and deputy
+  // leads read their own lines and confirm what was recorded about them.
+  'plan.read': { roles: ['faglig_leder', 'deputy_lead', 'teacher'] },
+  // The leader's whole plan (AC-13): a read, so a closed school's faglig leder still opens it.
+  'plan.view': { roles: leaderOnly },
+  'plan.manage': { roles: leaderOnly, write: true },
+  'plan.confirm': { roles: ['deputy_lead', 'teacher'], write: true },
   'personalData.manage': { roles: leaderOnly, write: true },
   'auditLog.read': { roles: leaderOnly },
   'feedback.read': { roles: leaderOnly },

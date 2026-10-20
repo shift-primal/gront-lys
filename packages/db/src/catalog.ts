@@ -73,6 +73,7 @@ export const appendOnlyTriggerTables: readonly string[] = [
   'case_event',
   'class_authorisation_check',
   'member_event',
+  'plan_event',
   'platform_event',
   'school_event',
 ]

@@ -3,6 +3,7 @@ export {
   Archive,
   ArrowRight,
   Calendar,
+  CalendarRange,
   Check,
   ChevronDown,
   ChevronLeft,
