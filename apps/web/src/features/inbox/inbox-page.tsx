@@ -203,7 +203,7 @@ function Row({
           {item.title}
         </Link>
         <p className="text-sm text-text-muted">
-          {reasonWords(item.reason, now)}
+          {reasonWords(item.reason, now, item.kind)}
         </p>
       </div>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-3">

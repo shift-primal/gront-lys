@@ -19,7 +19,7 @@ import {
   movesTo,
 } from './case-words'
 import { fieldMessage } from './form-errors'
-import { sectionRequiredText } from './labels'
+import { movedOpenLabel, sectionRequiredText } from './labels'
 import { moveCase } from './server'
 
 // The id of a section on the case page, so the move dialog can point to it (spec 0018, AC-11).
@@ -103,7 +103,7 @@ export function MoveButton({
         ? m.follow_up_control_sent_back()
         : closing
           ? m.case_moved_closed()
-          : m.case_moved_handling()
+          : movedOpenLabel(page.type)
 
   const schema = moveCaseFormFor(move.needsReason)
   const defaultValues: z.input<typeof schema> = { note: '', reason: '' }

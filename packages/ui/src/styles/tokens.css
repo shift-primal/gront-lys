@@ -20,6 +20,9 @@
   /* #36967a from the handoff is 4.44:1 under dark text; this is the nearest shade that passes AA. */
   --c-primary-active: #399e80;
   --c-on-primary: #08261d;
+  /* A checked checkbox, switch or radio: #4cbc9a is 2.3:1 on white, under the 3:1 a control needs. */
+  --c-checked: #1f7a60;
+  --c-on-checked: #ffffff;
   --c-focus: #2f6db5;
   --c-focus-offset: #f6f7f5;
   --c-ok: #1f7a60;
@@ -138,6 +141,8 @@
     --c-primary-hover: #6fcdb0;
     --c-primary-active: #94dcc5;
     --c-on-primary: #08261d;
+    --c-checked: #4cbc9a;
+    --c-on-checked: #08261d;
     --c-focus: #8cb8ec;
     --c-focus-offset: #0e1412;
     --c-ok: #6fd3b1;
@@ -180,6 +185,8 @@
   --c-primary-hover: #6fcdb0;
   --c-primary-active: #94dcc5;
   --c-on-primary: #08261d;
+  --c-checked: #4cbc9a;
+  --c-on-checked: #08261d;
   --c-focus: #8cb8ec;
   --c-focus-offset: #0e1412;
   --c-ok: #6fd3b1;

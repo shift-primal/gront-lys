@@ -64,7 +64,14 @@ export function badgeWord(badge: InboxBadge): string {
   }
 }
 
-export function reasonWords(reason: InboxReason, now: Date): string {
+// `type` is the case's: a follow up is created, not reported, and waits to be started (spec
+// 0019); a TEA deviation at "Kontroll i TEA" waits for the faglig leder's own check, whoever
+// moved it there (spec 0021, AC-11).
+export function reasonWords(
+  reason: InboxReason,
+  now: Date,
+  type: string,
+): string {
   // A meeting's own lines (spec 0020, AC-12) name its date, or ask for the receipt.
   if (reason.kind === 'invited') {
     return reason.dueOn
@@ -80,9 +87,16 @@ export function reasonWords(reason: InboxReason, now: Date): string {
   const when = whenText(reason.at, now)
   if (reason.kind === 'handling') return m.inbox_reason_handling({ when })
   if (reason.kind === 'for_control') {
-    return m.inbox_reason_for_control({ when })
+    return type === 'tea_deviation'
+      ? m.inbox_reason_for_control_tea({ when })
+      : m.inbox_reason_for_control({ when })
   }
   const name = reason.reporterName
+  if (reason.kind === 'new_mine' && type === 'follow_up') {
+    return name
+      ? m.inbox_reason_new_mine_follow_up({ name, when })
+      : m.inbox_reason_new_mine_follow_up_unnamed({ when })
+  }
   if (reason.kind === 'new_mine') {
     return name
       ? m.inbox_reason_new_mine({ name, when })

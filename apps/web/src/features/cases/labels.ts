@@ -112,11 +112,17 @@ export const outcomeLabels: Readonly<Record<DeviationOutcome, () => string>> = {
   reclassified: () => m.deviation_outcome_reclassified(),
 }
 
+// Who made the case, per type: a meeting is planned and a follow up created, not reported.
+const reporterRoleLabels: Readonly<Record<string, () => string>> = {
+  follow_up: () => m.case_person_role_reporter_follow_up(),
+  meeting: () => m.case_person_role_reporter_meeting(),
+}
+
 // A person's place on a case in "Personer" (spec 0018, AC-5).
-export function personRoleLabel(role: CasePersonRole): string {
+export function personRoleLabel(role: CasePersonRole, type: string): string {
   switch (role) {
     case 'reporter':
-      return m.case_person_role_reporter()
+      return reporterRoleLabels[type]?.() ?? m.case_person_role_reporter()
     case 'affected':
       return m.case_person_role_affected()
     case 'controller':
@@ -408,6 +414,17 @@ const startLabels: Readonly<Record<string, () => string>> = {
 
 export function startLabel(type: string): string {
   return startLabels[type]?.() ?? m.case_move_start()
+}
+
+// The toast after a move that keeps the case open. On a follow up and a meeting that is only the
+// start move, so it says what started; every other type says the case is in handling.
+const movedOpenLabels: Readonly<Record<string, () => string>> = {
+  follow_up: () => m.case_moved_started_follow_up(),
+  meeting: () => m.case_moved_held_meeting(),
+}
+
+export function movedOpenLabel(type: string): string {
+  return movedOpenLabels[type]?.() ?? m.case_moved_handling()
 }
 
 // What the due date is called on a type: "Dato" on a meeting, the meeting date (spec 0020, AC-1).

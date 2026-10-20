@@ -192,7 +192,7 @@ describe('RadioGroup cards', () => {
       </Field>,
     )
     expect(out).toContain('md:grid-cols-2')
-    expect(out.match(/has-checked:border-primary/g)).toHaveLength(2)
+    expect(out.match(/has-checked:border-checked/g)).toHaveLength(2)
     expect(out).toContain('Feil i registreringen i TEA')
     expect(out).toContain('checked=""')
   })

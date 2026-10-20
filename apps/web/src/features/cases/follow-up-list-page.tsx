@@ -126,7 +126,11 @@ export function FollowUpListPage({
         <EmptyState
           heading={m.follow_ups_empty_heading()}
           text={
-            list.canCreate ? m.follow_ups_empty() : m.follow_ups_empty_member()
+            list.seesAll
+              ? m.follow_ups_empty()
+              : list.canCreate
+                ? m.follow_ups_empty_deputy()
+                : m.follow_ups_empty_member()
           }
           action={
             create('primary') ?? (

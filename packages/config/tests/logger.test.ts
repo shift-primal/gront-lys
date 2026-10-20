@@ -138,4 +138,76 @@ describe('createLogger', () => {
       'fetch /tilbakestill-passord?token=[redacted] failed',
     )
   })
+
+  // The shapes `pg` (DatabaseError) and Drizzle (DrizzleQueryError, the pg error on `cause`) throw.
+  class DrizzleQueryError extends Error {
+    constructor(
+      readonly query: string,
+      readonly params: readonly string[],
+      cause: Error,
+    ) {
+      super(`Failed query: ${query}\nparams: ${params}`, { cause })
+    }
+  }
+
+  function constraintError(): Error {
+    const pgError = Object.assign(
+      new Error(
+        'new row for relation "case_section" violates check constraint',
+      ),
+      {
+        name: 'error',
+        severity: 'ERROR',
+        code: '23514',
+        detail: 'Failing row contains (12345678901, Kjørte på rødt).',
+        where: 'SQL statement "insert into case_section values (12345678901)"',
+        table: 'case_section',
+        constraint: 'case_section_body_check',
+      },
+    )
+    const params = ['12345678901', 'Kjørte på rødt']
+    return new DrizzleQueryError(
+      'insert into "case_section" values ($1, $2)',
+      params,
+      pgError,
+    )
+  }
+
+  it("keeps a failed query's row values out of the line, and its code and query in (#124)", () => {
+    const log = createLogger({ service: 'web' })
+    const error = constraintError()
+
+    log.error({ err: error }, 'query failed')
+    log.error({ err: error.cause }, 'query failed')
+
+    for (const line of sink.lines) {
+      expect(line).not.toContain('12345678901')
+      expect(line).not.toContain('Kjørte på rødt')
+    }
+    const [drizzle, pg] = sink.lines.map(
+      (line) => JSON.parse(line).err as Record<string, unknown>,
+    )
+    expect(drizzle).toMatchObject({
+      type: 'DrizzleQueryError',
+      query: 'insert into "case_section" values ($1, $2)',
+    })
+    expect(drizzle).not.toHaveProperty('params')
+    expect(drizzle?.stack).toContain('caused by: ')
+    expect(pg).toMatchObject({ code: '23514', table: 'case_section' })
+    expect(pg).not.toHaveProperty('detail')
+    expect(pg).not.toHaveProperty('where')
+  })
+
+  it('drops row values from an error nested in another, such as an AggregateError (#124)', () => {
+    const error = constraintError()
+    createLogger({ service: 'worker' }).error(
+      { err: new AggregateError([error.cause], 'pool failed') },
+      'query failed',
+    )
+
+    const line = sink.lines.at(-1)
+    expect(line).not.toContain('12345678901')
+    expect(line).not.toContain('Kjørte på rødt')
+    expect(line).toContain('23514')
+  })
 })

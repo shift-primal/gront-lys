@@ -325,6 +325,12 @@ describe('a TEA deviation’s words (spec 0021)', () => {
     ).toContain('Begrunnelse skjult')
   })
 
+  it('says a refused save lost the case, not a bare "Prøv igjen" (#129)', () => {
+    expect(caseErrorText('not_found')).toBe(
+      'Du har ikke lenger tilgang til saken. Last inn siden på nytt.',
+    )
+  })
+
   it('words the new refusals (AC-14)', () => {
     expect(caseErrorText('student_reference_invalid')).toBe(
       'Skriv elevnummeret, bare tall',

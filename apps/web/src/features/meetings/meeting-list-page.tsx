@@ -121,7 +121,7 @@ export function MeetingListPage({
       <div className="flex flex-col gap-6">
         <PageHeader title={m.meetings_title()} lead={m.meetings_lead()} />
         <EmptyState
-          heading={m.meetings_empty_heading()}
+          heading={m.meetings_none_heading()}
           text={list.canCreate ? m.meetings_empty() : m.meetings_empty_member()}
           action={
             create('primary') ?? (

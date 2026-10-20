@@ -25,6 +25,7 @@ import { useForm, useStore } from '@tanstack/react-form'
 import { type AnyRouter, useRouter } from '@tanstack/react-router'
 import { type ReactNode, useId, useRef, useState } from 'react'
 import { EditableSection } from '#/features/shell/editable-section'
+import { moveButtonId, useMoveFocus } from '#/features/shell/move-focus'
 import type { CasePageData, DocumentData } from './actions'
 import { fieldMessage } from './form-errors'
 import { sectionLabel } from './labels'
@@ -196,6 +197,7 @@ export function AgendaSection(
   const title = sectionLabel(page.type, 'agenda')
   const items = doc.content?.items ?? []
   const owners = page.agendaOwnerOptions ?? []
+  const focusMoved = useMoveFocus()
 
   const read = () =>
     items.length === 0 ? (
@@ -236,7 +238,11 @@ export function AgendaSection(
             <div className="flex flex-col gap-4">
               {list.state.value.length === 0 ? (
                 <p>{m.meeting_agenda_empty()}</p>
-              ) : null}
+              ) : (
+                <p className="text-sm text-text-muted">
+                  {m.case_hint_health()}
+                </p>
+              )}
               {list.state.value.map((row, index) => {
                 const number = index + 1
                 const last = list.state.value.length - 1
@@ -252,7 +258,6 @@ export function AgendaSection(
                       {(field) => (
                         <Field
                           label={m.meeting_agenda_field_text()}
-                          hint={m.case_hint_health()}
                           error={fieldMessage(field.state.meta.errors)}
                           required
                         >
@@ -294,16 +299,24 @@ export function AgendaSection(
                     <div className="flex flex-wrap gap-2">
                       {index > 0 ? (
                         <Button
+                          id={moveButtonId(row.id, 'up')}
                           variant="ghost"
-                          onClick={() => list.moveValue(index, index - 1)}
+                          onClick={() => {
+                            list.moveValue(index, index - 1)
+                            focusMoved(row.id, 'up')
+                          }}
                         >
                           {m.meeting_agenda_move_up({ number })}
                         </Button>
                       ) : null}
                       {index < last ? (
                         <Button
+                          id={moveButtonId(row.id, 'down')}
                           variant="ghost"
-                          onClick={() => list.moveValue(index, index + 1)}
+                          onClick={() => {
+                            list.moveValue(index, index + 1)
+                            focusMoved(row.id, 'down')
+                          }}
                         >
                           {m.meeting_agenda_move_down({ number })}
                         </Button>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { scrubDeep, scrubTokens } from '../src/scrub.ts'
+import { scrubDeep, scrubText } from '../src/scrub.ts'
 import { scrubSentry } from '../src/sentry.ts'
 
-describe('scrubTokens (spec 0006)', () => {
+describe('scrubText (spec 0006)', () => {
   it.each([
     [
       '/tilbakestill-passord?token=abc',
@@ -16,9 +16,21 @@ describe('scrubTokens (spec 0006)', () => {
       'https://app.no/invitasjon#t=[redacted]',
     ],
     ['/x#top', '/x#top'],
+    [
+      'Failed query: select $1\nparams: 12345678901,Ola\n    at query (db.js:1:1)',
+      'Failed query: select $1\nparams: [redacted]\n    at query (db.js:1:1)',
+    ],
+    [
+      'Failed query: select $1\nparams: line one\nline two\ncaused by: error',
+      'Failed query: select $1\nparams: [redacted]\ncaused by: error',
+    ],
+    [
+      'Failed query: select $1\nparams: Ola',
+      'Failed query: select $1\nparams: [redacted]',
+    ],
     ['no url here', 'no url here'],
   ])('turns %s into %s', (input, output) => {
-    expect(scrubTokens(input)).toBe(output)
+    expect(scrubText(input)).toBe(output)
   })
 
   it('scrubs strings deep in objects and arrays, and leaves other values alone', () => {
@@ -38,10 +50,16 @@ describe('scrubTokens (spec 0006)', () => {
       scrubSentry({
         request: { url: 'https://app.no/tilbakestill-passord?token=t' },
         transaction: '/tilbakestill-passord?token=t',
+        exception: {
+          values: [{ value: 'Failed query: select $1\nparams: 12345678901' }],
+        },
       }),
     ).toEqual({
       request: { url: 'https://app.no/tilbakestill-passord?token=[redacted]' },
       transaction: '/tilbakestill-passord?token=[redacted]',
+      exception: {
+        values: [{ value: 'Failed query: select $1\nparams: [redacted]' }],
+      },
     })
   })
 })
