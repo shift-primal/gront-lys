@@ -2641,6 +2641,7 @@
   "plan_event_redacted": "Innhold fjernet",
   "plan_redacted_by": "Fjernet av {who} {when}. Grunn: {reason}",
   "plan_redact": "Fjern innhold",
+  "plan_redact_for": "Fjern innhold: {entry}",
   "plan_redact_title": "Fjerne innholdet?",
   "plan_redact_warning": "Teksten slettes for godt fra historikken og kan ikke hentes tilbake. Står den samme teksten fortsatt på linjen eller i planen, byttes den ut med «[Fjernet]». I historikken står det «Innhold fjernet», med hvem som fjernet den, når og hvorfor.",
   "plan_redact_reason_hint": "Vises i stedet for teksten. Ikke gjenta det du fjerner.",

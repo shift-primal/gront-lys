@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import {
+  appCode,
   expect,
   freshIp,
   open,
@@ -197,6 +198,111 @@ test('the faglig leder makes the annual plan, changes it and records a guidance'
   await expect(
     group.getByText('Kjøring i by, trinn 3', { exact: true }),
   ).toBeVisible()
+  await context.close()
+})
+
+// Spec 0025, AC-4 and AC-5: past the lock date every change asks why. The faglig leder changes a
+// line and writes the method text with a reason each, then removes the method text from the
+// history with "Fjern innhold", confirming who they are first.
+test('after the lock date each change asks why, and a history entry can be removed', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  const teacher = await data.account()
+  const memberId = await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Kari',
+    familyName: 'Nordmann',
+  })
+  const year = Number(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' })
+      .format(new Date())
+      .slice(0, 4),
+  )
+  // The plan locks on 15 January.
+  await data.planLine({
+    schoolId: school.id,
+    year,
+    memberId,
+    topic: 'Årlig oppfølging',
+  })
+
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/arsplan`)
+  await expect(
+    page.getByText('Hver endring i planen må nå begrunnes.'),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Endre låsedato' }),
+  ).toHaveCount(0)
+
+  const group = page.getByRole('list', { name: 'Linjene for Kari Nordmann' })
+  await group
+    .getByRole('button', { name: 'Endre linje: Årlig oppfølging' })
+    .click()
+  const change = page.getByRole('dialog', { name: 'Endre linje' })
+  await change.getByLabel('Hva det gjelder').fill('Kjøring i by')
+  await change.getByRole('button', { name: 'Lagre endringen' }).click()
+  await expect(change.getByText('Fyll ut dette feltet.')).toBeVisible()
+  await change.getByLabel('Hvorfor endres planen?').fill('Ny rutine fra mars')
+  await noAxeViolations(page)
+  await change.getByRole('button', { name: 'Lagre endringen' }).click()
+  await expect(change).toBeHidden()
+  await group.getByText('Historikk (1)').click()
+  await expect(group.getByText('Grunn: Ny rutine fra mars')).toBeVisible()
+
+  await page
+    .getByRole('button', {
+      name: 'Endre: Slik gjennomføres veiledning og kontroll',
+    })
+    .click()
+  const method = page.getByRole('dialog', {
+    name: 'Slik gjennomføres veiledning og kontroll',
+  })
+  await method
+    .getByLabel('Slik gjennomføres veiledning og kontroll')
+    .fill('Samtale med Ola om eleven hans.')
+  await method.getByLabel('Hvorfor endres planen?').fill('Manglet')
+  await noAxeViolations(page)
+  await method.getByRole('button', { name: 'Lagre teksten' }).click()
+  await expect(method).toBeHidden()
+  await expect(page.getByText('Teksten er lagret')).toBeVisible()
+
+  // The method text named someone, so it comes out of the history and the plan.
+  await data.confirmSessions(leader.userId, 11)
+  await page.getByText('Historikk for planen').click()
+  await page
+    .getByRole('button', { name: /^Fjern innhold: Skrev hvordan/ })
+    .click()
+  const redact = page.getByRole('dialog', { name: 'Fjerne innholdet?' })
+  await redact.getByLabel('Hvorfor fjernes innholdet?').fill('Navn på en elev')
+  await noAxeViolations(page)
+  await redact.getByRole('button', { name: 'Fjern innhold' }).click()
+  const stepUp = page.getByRole('dialog', { name: 'Bekreft at det er deg' })
+  await stepUp
+    .getByLabel('Kode fra appen eller gjenopprettingskode')
+    .fill(appCode(leader) ?? '')
+  await stepUp.getByRole('button', { name: 'Bekreft' }).click()
+  await expect(page.getByText('Innholdet er fjernet')).toBeVisible()
+  await expect(page.getByText('Samtale med Ola om eleven hans.')).toHaveCount(0)
+  await expect(page.getByText('[Fjernet]', { exact: true })).toBeVisible()
+  await expect(page.getByText('Innhold fjernet')).toBeVisible()
+  await noAxeViolations(page)
+  await fitsTheWidth(page)
   await context.close()
 })
 

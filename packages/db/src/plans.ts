@@ -546,17 +546,35 @@ async function replayedPlan(
     .from(annualPlan)
     .where(eq(annualPlan.id, input.id))
   if (!found) return undefined
-  const created = await firstBody(tx, {
-    kind: 'plan_created',
-    planId: input.id,
-  })
-  const method = await firstBody(tx, { kind: 'method_saved', planId: input.id })
-  const methodAt = method?.method as { to?: unknown } | undefined
+  const events = await tx
+    .select({
+      kind: planEvent.kind,
+      body: planEvent.body,
+      createdAt: planEvent.createdAt,
+    })
+    .from(planEvent)
+    .where(
+      and(
+        eq(planEvent.planId, input.id),
+        inArray(planEvent.kind, ['plan_created', 'method_saved']),
+      ),
+    )
+    .orderBy(asc(planEvent.id))
+  const created = events.find((e) => e.kind === 'plan_created')
+  // Only the method the create form wrote counts, stamped with the same time as the plan; a
+  // later save of the method is not part of the form.
+  const method = events.find(
+    (e) =>
+      e.kind === 'method_saved' &&
+      e.createdAt.getTime() === created?.createdAt.getTime(),
+  )
+  const methodTo = (method?.body?.method as { to?: unknown } | undefined)?.to
   const same =
     found.year === input.year &&
-    sameAs(created, { lockOn: input.lockOn }) &&
-    (method === undefined || methodAt?.to === (input.method ?? null)) &&
-    (method !== undefined || input.method === undefined)
+    sameAs(created?.body ?? undefined, { lockOn: input.lockOn }) &&
+    (method === undefined
+      ? input.method === undefined
+      : method.body === null || methodTo === (input.method ?? null))
   return same
     ? ok({ id: input.id, year: found.year, replayed: true })
     : err('id_conflict')
@@ -922,12 +940,18 @@ export async function redactPlanEventRecord(
   tx: Tx,
   input: EditInput<Omit<RedactPlanEventForm, 'slug'>>,
 ): Promise<Result<{ readonly id: string }, PlanError | 'not_found'>> {
+  const [head] = await tx
+    .select({ planId: planEvent.planId })
+    .from(planEvent)
+    .where(eq(planEvent.id, input.form.eventId))
+  if (!head) return err('not_found')
+  await loadPlanForUpdate(tx, head.planId)
+  // Read again under the lock, so a redaction that won a race answers as already_redacted.
   const [found] = await tx
     .select()
     .from(planEvent)
     .where(eq(planEvent.id, input.form.eventId))
   if (!found) return err('not_found')
-  await loadPlanForUpdate(tx, found.planId)
   const checked = redactPlanEvent(eventRow(found), input.form)
   if (!checked.ok) return checked
   await tx.execute(

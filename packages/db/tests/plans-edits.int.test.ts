@@ -516,6 +516,18 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
         topic: 'Annet',
       }),
     ).toEqual({ ok: false, error: 'id_conflict' })
+    // The method saved after the plan was made is not part of its form, so the form sent again
+    // is still a repeat.
+    expect(
+      await asLeader((tx, actor) =>
+        createPlanRecord(tx, {
+          schoolId: s.id,
+          actor,
+          now: november,
+          form: { id: plan, year: 2027, lockOn: '2027-01-15' },
+        }),
+      ),
+    ).toEqual({ ok: true, value: { id: plan, year: 2027, replayed: true } })
     // A plan form sent again with another lock date is another plan.
     expect(
       await asLeader((tx, actor) =>
@@ -527,6 +539,81 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
         }),
       ),
     ).toEqual({ ok: false, error: 'id_conflict' })
+  })
+
+  it('compares a repeated plan form with the method it wrote, nothing once that is redacted (AC-18)', async () => {
+    const id = randomUUID()
+    // A year no other test makes a plan for, made the November before.
+    const now = new Date('2030-11-05T11:00:00Z')
+    const form = {
+      id,
+      year: 2031,
+      lockOn: '2031-01-15',
+      method: 'Samtale hvert halvår.',
+    }
+    const create = (sent: typeof form | Omit<typeof form, 'method'>) =>
+      asLeader((tx, actor) =>
+        createPlanRecord(tx, { schoolId: s.id, actor, now, form: sent }),
+      )
+    expect(await create(form)).toEqual({
+      ok: true,
+      value: { id, year: 2031, replayed: false },
+    })
+    expect(await create({ ...form, method: 'Annet' })).toEqual({
+      ok: false,
+      error: 'id_conflict',
+    })
+    expect(await create({ id, year: 2031, lockOn: '2031-01-15' })).toEqual({
+      ok: false,
+      error: 'id_conflict',
+    })
+    const [method] = (
+      await dbs.owner.query(
+        `select id from plan_event where plan_id = $1 and kind = 'method_saved'`,
+        [id],
+      )
+    ).rows as { id: string }[]
+    expect(
+      await asLeader((tx, actor) =>
+        redactPlanEventRecord(tx, {
+          schoolId: s.id,
+          actor,
+          now,
+          form: { eventId: method?.id ?? '', reason: 'Navn' },
+        }),
+      ),
+    ).toEqual({ ok: true, value: { id: method?.id } })
+    expect(await create(form)).toEqual({
+      ok: true,
+      value: { id, year: 2031, replayed: true },
+    })
+  })
+
+  it('answers the loser of two raced redactions as already redacted (AC-5)', async () => {
+    const line = randomUUID()
+    expect((await addLineAt(november, lineForm(line, plan, veteran))).ok).toBe(
+      true,
+    )
+    const [added] = (
+      await dbs.owner.query(
+        `select id from plan_event where line_id = $1 and kind = 'line_added'`,
+        [line],
+      )
+    ).rows as { id: string }[]
+    const redact = () =>
+      asLeader((tx, actor) =>
+        redactPlanEventRecord(tx, {
+          schoolId: s.id,
+          actor,
+          now: november,
+          form: { eventId: added?.id ?? '', reason: 'Navn' },
+        }),
+      )
+    const answers = await Promise.all([redact(), redact()])
+    expect(answers.map((a) => (a.ok ? 'ok' : a.error)).sort()).toEqual([
+      'already_redacted',
+      'ok',
+    ])
   })
 
   it('answers a repeat that raced the first write with the first line (AC-18, issue 167)', async () => {

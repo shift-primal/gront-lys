@@ -54,8 +54,12 @@ type Open =
   | { readonly kind: 'change'; readonly line: PlanLineView }
   | { readonly kind: 'remove'; readonly line: PlanLineView }
   | { readonly kind: 'execution'; readonly line: PlanLineView }
-  | { readonly kind: 'lock' }
-  | { readonly kind: 'method' }
+  // The plan as it was when the dialog opened, so a stale answer is not saved over by the next
+  // press with the version reloaded behind it.
+  | { readonly kind: 'lock'; readonly plan: PlanHead }
+  | { readonly kind: 'method'; readonly plan: PlanHead }
+
+type PlanHead = NonNullable<PlanPageView['plan']>
 
 // What a line can do from the page: each opens its dialog.
 type LineActions = {
@@ -150,8 +154,8 @@ export function PlanPage({
           <PlanHeader
             view={view}
             writable={writable}
-            onLock={() => start({ kind: 'lock' })}
-            onMethod={() => start({ kind: 'method' })}
+            onLock={() => start({ kind: 'lock', plan })}
+            onMethod={() => start({ kind: 'method', plan })}
             onRedact={setRedacting}
           />
           <Counts schoolSlug={schoolSlug} view={view} />
@@ -235,22 +239,22 @@ export function PlanPage({
           onClosed={closed}
         />
       ) : null}
-      {open?.kind === 'lock' && plan ? (
+      {open?.kind === 'lock' ? (
         <LockDialog
           key={key}
           schoolSlug={schoolSlug}
           year={view.year}
           today={view.today}
-          plan={plan}
+          plan={open.plan}
           onOpenChange={close}
         />
       ) : null}
-      {open?.kind === 'method' && plan ? (
+      {open?.kind === 'method' ? (
         <MethodDialog
           key={key}
           schoolSlug={schoolSlug}
           year={view.year}
-          plan={plan}
+          plan={open.plan}
           onOpenChange={close}
         />
       ) : null}
@@ -411,6 +415,7 @@ function History({
                     <div>
                       <Button
                         variant="ghost"
+                        aria-label={m.plan_redact_for({ entry: first ?? '' })}
                         onClick={() => onRedact(event.id)}
                       >
                         {m.plan_redact()}
@@ -536,10 +541,9 @@ function Lines({
           </Select>
         </Field>
       </search>
-      {/* A filter change reloads no page, so its result is said out loud (issue 167). */}
-      <VisuallyHidden role="status">
-        {filtered ? filterResultText(shown) : ''}
-      </VisuallyHidden>
+      {/* A filter change reloads no page, so its result is said out loud (issue 167), also when
+          the filter is cleared. */}
+      <VisuallyHidden role="status">{filterResultText(shown)}</VisuallyHidden>
       {groups.length === 0 ? (
         filtered ? (
           <EmptyState
