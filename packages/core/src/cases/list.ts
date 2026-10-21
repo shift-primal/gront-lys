@@ -18,6 +18,7 @@ import {
 import { followUpCategories, followUpControl } from './types/follow-up.ts'
 import {
   type Audience,
+  type CasePersonRole,
   type CaseStage,
   isFrozen,
   type Severity,
@@ -115,6 +116,14 @@ export type CaseListFilters = {
   // Only meetings this member takes part in: they own it or are on it as participant (spec 0020,
   // AC-14, "Deltaker").
   readonly attendingMemberId?: string | undefined
+  // Only cases this member is on in one of these roles (spec 0026, AC-8: a hospitering's "Lærer",
+  // the observed).
+  readonly personAs?:
+    | {
+        readonly memberId: string
+        readonly roles: readonly CasePersonRole[]
+      }
+    | undefined
   // A due date window on open cases only: before a day (overdue), or from one day through
   // another (the next 7 days). Any window leaves out closed and cancelled cases, and those with
   // no due date.

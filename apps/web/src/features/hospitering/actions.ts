@@ -11,12 +11,14 @@ import {
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import { classesCell } from '@gront-lys/core/people'
+import type { CountHospiteringForm } from '@gront-lys/core/planning'
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import {
   activeLeaderId,
   activeMembers,
   areaOf,
   type ClassOption,
+  countHospiteringRecord,
   createCaseRecord,
   hospiteringCounted,
   licenceClasses,
@@ -321,4 +323,25 @@ export async function changeHospiteringPeopleAction({
       : staleOf(tx, result.error, data.seenEventId)
   }
   return { ok: true as const, value: { version: result.value.case.version } }
+}
+
+// "Tell for årsplanen" (AC-7): under `plan.manage`, so only the active faglig leder, spec 0025's
+// `countHospitering` in the same transaction, after reading the case under their own visibility.
+export async function countHospiteringForPlanAction({
+  tx,
+  actor,
+  scope,
+  data,
+}: SchoolHandlerContext<CountHospiteringForm & { readonly slug: string }>) {
+  return countHospiteringRecord(tx, {
+    form: {
+      id: data.id,
+      lineId: data.lineId,
+      caseId: data.caseId,
+      note: data.note,
+    },
+    schoolId: scope.schoolId,
+    actor,
+    now: new Date(),
+  })
 }

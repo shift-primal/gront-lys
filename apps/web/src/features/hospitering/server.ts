@@ -3,11 +3,13 @@ import {
   moveHospiteringForm,
   newHospiteringForm,
 } from '@gront-lys/core/cases'
+import { countHospiteringForm } from '@gront-lys/core/planning'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
 import {
   changeHospiteringPeopleAction,
+  countHospiteringForPlanAction,
   createHospiteringAction,
   hospiteringOptionsAction,
   moveHospiteringAction,
@@ -49,3 +51,12 @@ export const changeHospiteringPeople = createServerFn({ method: 'POST' })
     ),
   )
   .handler(schoolHandler('case.update', changeHospiteringPeopleAction))
+
+// "Tell for årsplanen" (AC-7; spec 0025 AC-9): the active faglig leder's alone (`plan.manage`).
+export const countHospiteringForPlan = createServerFn({ method: 'POST' })
+  .validator(schoolInput(countHospiteringForm))
+  .handler(
+    schoolHandler('plan.manage', countHospiteringForPlanAction, {
+      hideForbidden: true,
+    }),
+  )

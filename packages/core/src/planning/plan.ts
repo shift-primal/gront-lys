@@ -6,6 +6,7 @@ import type { MemberRole, MemberStatus } from '../tenancy/values.ts'
 import type {
   AddPlanExecutionForm,
   AddPlanLineForm,
+  CountHospiteringForm,
   CreatePlanForm,
 } from './forms.ts'
 import { periodFromFields } from './forms.ts'
@@ -123,6 +124,8 @@ export type PlanError =
   | 'date_in_future'
   | 'date_outside_year'
   | 'co_present_invalid'
+  | 'invalid_hospitering'
+  | 'hospitering_counted'
 
 const year = (now: Date) => Number(osloDay(now).slice(0, 4))
 
@@ -302,6 +305,91 @@ export function addExecution(
           note: execution.note,
           coPresentMemberId: execution.coPresentMemberId ?? null,
           hospiteringCaseId: null,
+        },
+      },
+    ],
+  })
+}
+
+// A hospitering as the plan's count reads it (AC-9): plain values from the case, read by the
+// edge under the case's own visibility.
+export type HospiteringToCount = {
+  readonly id: string
+  readonly type: string
+  readonly category: string | undefined
+  readonly stage: string
+  readonly dueOn: string | undefined
+  readonly observerIds: readonly string[]
+  readonly observedId: string | undefined
+}
+
+// "Tell for årsplanen" (AC-9; spec 0026 AC-7): a closed `leader` hospitering, with the active
+// faglig leder among its observers and the line's teacher observed, on its date inside the plan
+// year, as one `lesson_observation` on the line, done on the case's date, with the note the
+// faglig leder confirms. The second observer is named present when the line has a class and they
+// hold its area now (`coPresent`), otherwise nobody, with no error. A case already counted on a
+// line that is not withdrawn is `hospitering_counted`; anything else is `invalid_hospitering`.
+export function countHospitering(
+  plan: PlanRow,
+  line: PlanLineRow,
+  input: Omit<CountHospiteringForm, 'lineId'>,
+  facts: {
+    readonly hospitering: HospiteringToCount
+    readonly activeLeaderId: string | undefined
+    readonly counted: boolean
+    readonly teacher: Pick<PlanMember, 'status' | 'employmentStatus'>
+    readonly coPresent: string | undefined
+  },
+  ctx: PlanCtx,
+): Result<PlanChange, PlanError> {
+  if (isClosed(plan)) return err('plan_closed')
+  if (line.removedAt) return err('line_removed')
+  if (hasLeft(facts.teacher)) return err('line_left')
+  const h = facts.hospitering
+  const leader = facts.activeLeaderId
+  if (
+    h.type !== 'hospitering' ||
+    h.category !== 'leader' ||
+    h.stage !== 'closed' ||
+    leader === undefined ||
+    !h.observerIds.includes(leader) ||
+    h.observedId !== line.memberId ||
+    h.dueOn === undefined ||
+    !inYear(plan.year, h.dueOn)
+  ) {
+    return err('invalid_hospitering')
+  }
+  if (facts.counted) return err('hospitering_counted')
+  const second = h.observerIds.find((id) => id !== leader)
+  const coPresent =
+    second !== undefined &&
+    line.classCode !== undefined &&
+    second === facts.coPresent
+      ? second
+      : undefined
+  const execution: NewPlanExecution = {
+    id: input.id,
+    lineId: line.id,
+    doneOn: h.dueOn,
+    method: 'lesson_observation',
+    hospiteringCaseId: h.id,
+    note: input.note,
+    performedByMemberId: ctx.actor,
+    coPresentMemberId: coPresent,
+  }
+  return ok({
+    insertExecutions: [execution],
+    events: [
+      {
+        kind: 'execution_added',
+        lineId: line.id,
+        executionId: execution.id,
+        body: {
+          doneOn: execution.doneOn,
+          method: execution.method,
+          note: execution.note,
+          coPresentMemberId: execution.coPresentMemberId ?? null,
+          hospiteringCaseId: h.id,
         },
       },
     ],

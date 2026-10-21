@@ -365,6 +365,7 @@ function Lines({
               {group.lines.map((line) => (
                 <Line
                   key={line.id}
+                  schoolSlug={schoolSlug}
                   line={line}
                   writable={writable}
                   onRecord={() => onRecord(line)}
@@ -381,10 +382,12 @@ function Lines({
 // One line (AC-3, AC-7, AC-12): when, what, class, topic, purpose and status, then what was
 // carried out on it.
 function Line({
+  schoolSlug,
   line,
   writable,
   onRecord,
 }: {
+  readonly schoolSlug: string
   readonly line: PlanLineView
   readonly writable: boolean
   readonly onRecord: () => void
@@ -438,6 +441,14 @@ function Line({
                   </span>
                   {e.withdrawn ? (
                     <Badge tone="neutral">{m.plan_execution_withdrawn()}</Badge>
+                  ) : null}
+                  {e.hospitering ? (
+                    <Link
+                      to="/s/$schoolSlug/sak/$reference"
+                      params={{ schoolSlug, reference: e.hospitering }}
+                    >
+                      {e.hospitering}
+                    </Link>
                   ) : null}
                 </p>
                 <p

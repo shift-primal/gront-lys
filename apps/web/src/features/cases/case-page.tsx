@@ -23,7 +23,7 @@ import {
   FollowUpDescriptionSection,
   SubtasksSection,
 } from './follow-up-sections'
-import { MoveHospiteringButton } from './hospitering-flow'
+import { MoveHospiteringButton, PlanCount } from './hospitering-flow'
 import {
   HospiteringPlanSection,
   HospiteringTextSection,
@@ -306,6 +306,7 @@ export function CasePage({
           <Card className="flex flex-col gap-3">
             <h2 className="text-xl">{m.case_next_heading()}</h2>
             <p>{nextStepLine(page)}</p>
+            <PlanCount page={page} schoolSlug={schoolSlug} />
             <div className="flex flex-wrap gap-3">
               <SendToControlButton page={page} schoolSlug={schoolSlug} />
               {page.offered.moves.map((move, index) => (

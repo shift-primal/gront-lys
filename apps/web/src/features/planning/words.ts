@@ -131,6 +131,8 @@ const refusals: Readonly<Record<string, (year: number) => string>> = {
   date_in_future: () => m.case_error_date_in_future(),
   date_outside_year: () => m.plan_error_date_outside_year(),
   co_present_invalid: () => m.plan_error_co_present_invalid(),
+  invalid_hospitering: () => m.plan_error_invalid_hospitering(),
+  hospitering_counted: () => m.case_error_hospitering_counted(),
   read_only: () => m.plan_error_read_only(),
 }
 
