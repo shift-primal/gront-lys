@@ -126,31 +126,35 @@ const processors = [
     name: () => m.legal_processor_neon_name(),
     task: () => m.legal_processor_neon_task(),
     where: () => m.legal_processor_neon_where(),
+    basis: () => m.legal_basis_dpf(),
   },
   {
     name: () => m.legal_processor_railway_name(),
     task: () => m.legal_processor_railway_task(),
     where: () => m.legal_processor_railway_where(),
+    basis: () => m.legal_basis_dpf(),
   },
   {
     name: () => m.legal_processor_sentry_name(),
     task: () => m.legal_processor_sentry_task(),
     where: () => m.legal_processor_sentry_where(),
+    basis: () => m.legal_basis_dpf(),
   },
   {
     name: () => m.legal_processor_mailjet_name(),
     task: () => m.legal_processor_mailjet_task(),
     where: () => m.legal_processor_mailjet_where(),
+    basis: () => m.legal_basis_eu(),
   },
   {
     name: () => m.legal_processor_cloudflare_name(),
     task: () => m.legal_processor_cloudflare_task(),
     where: () => m.legal_processor_cloudflare_where(),
+    basis: () => m.legal_basis_dpf(),
   },
 ] as const
 
-// Every processor with what it does, where and on what transfer basis (AC-5). The basis
-// waits on the lawyer, so each row says so.
+// Every processor with what it does, where and on what transfer basis (AC-5).
 export function ProcessorTable() {
   return (
     <Table caption={m.legal_processors_caption()}>
@@ -170,9 +174,7 @@ export function ProcessorTable() {
             </TableCell>
             <TableCell label={m.legal_col_task()}>{p.task()}</TableCell>
             <TableCell label={m.legal_col_where()}>{p.where()}</TableCell>
-            <TableCell label={m.legal_col_basis()}>
-              <Missing>{m.legal_missing_transfer_basis()}</Missing>
-            </TableCell>
+            <TableCell label={m.legal_col_basis()}>{p.basis()}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -195,6 +197,7 @@ export function AccountRetention() {
         m.legal_keep_reset_link(),
         m.legal_keep_invite(),
         m.legal_keep_backup(),
+        m.legal_keep_restore_history(),
       ]}
     />
   )
@@ -209,6 +212,7 @@ export function SchoolRetention() {
         m.legal_keep_closed_school(),
         m.legal_keep_school_log(),
         m.legal_keep_backup(),
+        m.legal_keep_restore_history(),
       ]}
     />
   )

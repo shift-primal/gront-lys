@@ -12,7 +12,7 @@ import {
 } from './legal'
 
 // `/personvern` (spec 0027, AC-2): the privacy notice for account data, where Grønt Lys is
-// controller, in the order of GDPR art. 13. Legal text still owed to the lawyer is a "Mangler" box.
+// controller, in the order of GDPR art. 13. What is still missing is a "Mangler" box.
 export function PrivacyPage() {
   return (
     <LegalPage title={m.privacy_title()} lead={m.privacy_lead()}>
@@ -51,7 +51,7 @@ export function PrivacyPage() {
             m.privacy_purpose_abuse(),
           ]}
         />
-        <Missing>{m.privacy_missing_basis()}</Missing>
+        <p>{m.privacy_basis_text()}</p>
       </LegalSection>
       <LegalSection id="mottakere" title={m.privacy_recipients_title()}>
         <p>{m.privacy_recipients_text()}</p>
@@ -60,7 +60,7 @@ export function PrivacyPage() {
       </LegalSection>
       <LegalSection id="overforing" title={m.privacy_transfer_title()}>
         <p>{m.privacy_transfer_text()}</p>
-        <Missing>{m.privacy_missing_transfer()}</Missing>
+        <p>{m.privacy_transfer_basis()}</p>
       </LegalSection>
       <LegalSection id="lagring" title={m.privacy_retention_title()}>
         <AccountRetention />
@@ -75,13 +75,13 @@ export function PrivacyPage() {
             m.privacy_rights_delete(),
             m.privacy_rights_restrict(),
             m.privacy_rights_object(),
-            m.privacy_rights_portability(),
           ]}
         />
         <p>{m.privacy_rights_how()}</p>
         <ContactEmail />
+        <p>{m.privacy_rights_deadline()}</p>
+        <p>{m.privacy_rights_limits()}</p>
         <p>{m.privacy_rights_school()}</p>
-        <Missing>{m.privacy_missing_rights()}</Missing>
       </LegalSection>
       <LegalSection id="klage" title={m.privacy_complaint_title()}>
         <p>
