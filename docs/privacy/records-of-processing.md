@@ -23,7 +23,7 @@ Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/
 |---|---|
 | Processor | The operator of Grønt Lys (as above). |
 | Controllers | Each school with a recorded processing agreement (`school.dpa_signed_on`, `dpa_version`, `dpa_signed_by`); the admin area lists them. |
-| Processing | Storing, showing, changing and deleting what the school records: people and roles, teacher cards (employment, classes, approvals, competences, etterutdanning), deviations, follow ups, TEA deviations (the school's elevnummer, never a name), meetings with minutes and decisions, the annual plan with its executions, and the school log. Sending email for the school (invites, resets). Nightly backups. |
+| Processing | Storing, showing, changing and deleting what the school records: people and roles, teacher cards (employment, classes, approvals, competences, etterutdanning), deviations, follow ups, TEA deviations (the school's elevnummer, never a name), meetings with minutes and decisions, the annual plan with its executions, and the school log. Sending email for the school (invites, resets). Nightly backups. A problem report a user sends ([spec 0031](../specs/0031-report-a-problem.md)) may carry what they type about the school's records, though the form asks them to leave students out; it goes to Sentry, already a listed sub processor. |
 | Transfers | As for accounts. |
 | Deletion | While the school runs: kept. A person who left: name and login removed after 31 December of the fifth year after deactivation (`retention` task, spec 0024). A closed school: read only for its last faglig leder, then deleted with everything it recorded after 31 December of the fifth year after closing (`retention` task). School log entries: deleted at five years old (`prune_audit_log`, spec 0016); case events follow the case. Backups: 35 days. Neon's own restore history: up to 7 days. The five years follow tof § 5-5 (4) by analogy (it covers the student register); for the rest it is a product choice. |
 | Security | See *Security* below. |
@@ -34,7 +34,7 @@ Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/
 |---|---|---|
 | Neon (US) | The database | AWS Frankfurt, Germany (EU) |
 | Railway (US) | Runs the web and worker servers, holds their redacted logs | EU West, Amsterdam, the Netherlands |
-| Sentry (US) | Error reports, stack traces only, no personal data; and the problem reports people send themselves (User Feedback) | EU data region, Germany |
+| Sentry (US) | Error reports, stack traces only, no personal data; and the problem reports people send themselves (User Feedback) | EU data region, Germany (the DSN's ingest host is `ingest.de.sentry.io`) |
 | Mailjet (France) | Sends email | EU |
 | Cloudflare (US) | The encrypted nightly backups (R2) | EU jurisdiction |
 

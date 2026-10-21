@@ -83,7 +83,7 @@
   "legal_processor_railway_task": "Serverne som kjører Grønt Lys",
   "legal_processor_railway_where": "Amsterdam, Nederland (EU)",
   "legal_processor_sentry_name": "Sentry (USA)",
-  "legal_processor_sentry_task": "Feilrapporter uten personopplysninger, og problemmeldinger du sender selv",
+  "legal_processor_sentry_task": "Feilrapporter uten personopplysninger, og problemmeldinger brukerne sender selv",
   "legal_processor_sentry_where": "Tyskland (EU)",
   "legal_processor_mailjet_name": "Mailjet (Frankrike)",
   "legal_processor_mailjet_task": "Sending av e-post",
