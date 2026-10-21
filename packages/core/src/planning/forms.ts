@@ -86,6 +86,8 @@ export const createPlanForm = createPlanFields.extend({
   // Made by the browser when the dialog opens, so a double submit finds the first plan (AC-1).
   id: z.uuid(),
   year: planYearSchema,
+  // The suggestions kept ticked (AC-2), by their keys; the server works them out again.
+  keep: z.array(z.string().min(1).max(100)).max(1000).optional(),
 })
 
 export type CreatePlanFields = z.infer<typeof createPlanFields>
@@ -119,20 +121,23 @@ export const planLineFields = z.object({
 })
 
 // The browser's form: "Til måned" is needed for a run of months, and never before "Fra måned".
-export const planLineFieldsChecked = planLineFields.superRefine(
-  (value, ctx) => {
-    if (value.when !== 'months') return
-    if (value.toMonth === undefined) {
-      ctx.addIssue({ code: 'custom', path: ['toMonth'], message: 'required' })
-    } else if (value.toMonth < value.fromMonth) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['toMonth'],
-        message: 'period_reversed',
-      })
-    }
-  },
-)
+function checkPeriod(
+  value: Pick<PlanLineFields, 'when' | 'fromMonth' | 'toMonth'>,
+  ctx: z.RefinementCtx,
+) {
+  if (value.when !== 'months') return
+  if (value.toMonth === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['toMonth'], message: 'required' })
+  } else if (value.toMonth < value.fromMonth) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['toMonth'],
+      message: 'period_reversed',
+    })
+  }
+}
+
+export const planLineFieldsChecked = planLineFields.superRefine(checkPeriod)
 
 export const addPlanLineForm = planLineFields.extend({
   // Made by the browser when the dialog opens, so a double submit finds the first line (AC-18).
@@ -140,9 +145,66 @@ export const addPlanLineForm = planLineFields.extend({
   planId: z.uuid(),
 })
 
+// "Endre linje" (AC-6): every field of the line but its teacher, with the version it was read at.
+export const changePlanLineForm = planLineFields
+  .omit({ memberId: true })
+  .extend({
+    lineId: z.uuid(),
+    expectedVersion: z.number().int().min(1),
+  })
+
+// The browser's "Endre linje": the same period checks as "Legg til linje".
+export const changePlanLineFieldsChecked = planLineFields
+  .omit({ memberId: true })
+  .superRefine(checkPeriod)
+
 export type PlanLineFields = z.infer<typeof planLineFields>
 export type PlanLineFieldsInput = z.input<typeof planLineFieldsChecked>
 export type AddPlanLineForm = z.infer<typeof addPlanLineForm>
+export type ChangePlanLineForm = z.infer<typeof changePlanLineForm>
+export type ChangePlanLineFieldsInput = z.input<
+  typeof changePlanLineFieldsChecked
+>
+
+// "Hvorfor endres planen?" (AC-4): blank means none; core asks for it after the lock date.
+export const reasonFields = z.object({
+  reason: optionalText(planTextMax.reason),
+})
+
+// "Fjern linje" (AC-6).
+export const removePlanLineForm = reasonFields.extend({
+  lineId: z.uuid(),
+  expectedVersion: z.number().int().min(1),
+})
+export type RemovePlanLineForm = z.infer<typeof removePlanLineForm>
+
+// "Slik gjennomføres veiledning og kontroll" (AC-4): part of the plan, so a reason after the
+// lock date.
+export const planMethodFields = reasonFields.extend({
+  method: planText(planTextMax.method),
+})
+export const savePlanMethodForm = planMethodFields.extend({
+  planId: z.uuid(),
+  expectedVersion: z.number().int().min(1),
+})
+export type PlanMethodFieldsInput = z.input<typeof planMethodFields>
+export type SavePlanMethodForm = z.infer<typeof savePlanMethodForm>
+
+// "Endre låsedato" (AC-4).
+export const planLockFields = z.object({ lockOn: requiredDay })
+export const movePlanLockForm = planLockFields.extend({
+  planId: z.uuid(),
+  expectedVersion: z.number().int().min(1),
+})
+export type PlanLockFieldsInput = z.input<typeof planLockFields>
+export type MovePlanLockForm = z.infer<typeof movePlanLockForm>
+
+// "Fjern innhold" on a history line (AC-5): why, always.
+export const redactPlanEventForm = z.object({
+  eventId: z.uuid(),
+  reason: planText(planTextMax.reason),
+})
+export type RedactPlanEventForm = z.infer<typeof redactPlanEventForm>
 
 // The period the form's "Når" fields name; none for a run of months without its end.
 export function periodFromFields(

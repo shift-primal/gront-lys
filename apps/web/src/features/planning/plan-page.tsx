@@ -18,15 +18,28 @@ import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { StatTile } from '@gront-lys/ui/stat-tile'
 import { TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
+import { Timeline } from '@gront-lys/ui/timeline'
+import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { whenText } from '#/features/cases/labels'
 import { MAIN_ID } from '#/features/shell/skip-link'
-import type { PlanLineView, PlanPageView } from './actions'
-import { CreatePlanDialog, ExecutionDialog, LineDialog } from './plan-dialogs'
+import type { PlanHistoryView, PlanLineView, PlanPageView } from './actions'
+import {
+  CreatePlanDialog,
+  ExecutionDialog,
+  LineDialog,
+  LockDialog,
+  MethodDialog,
+  RedactPlanDialog,
+  RemoveLineDialog,
+} from './plan-dialogs'
 import { type PlanSearch, planSearch } from './search'
 import {
   day,
   executionsText,
+  filterResultText,
+  historyWords,
   kindWords,
   methodWords,
   periodText,
@@ -38,12 +51,25 @@ import {
 type Open =
   | { readonly kind: 'create' }
   | { readonly kind: 'line'; readonly memberId: string | undefined }
+  | { readonly kind: 'change'; readonly line: PlanLineView }
+  | { readonly kind: 'remove'; readonly line: PlanLineView }
   | { readonly kind: 'execution'; readonly line: PlanLineView }
+  | { readonly kind: 'lock' }
+  | { readonly kind: 'method' }
+
+// What a line can do from the page: each opens its dialog.
+type LineActions = {
+  readonly onRecord: (line: PlanLineView) => void
+  readonly onChange: (line: PlanLineView) => void
+  readonly onRemove: (line: PlanLineView) => void
+  readonly onRedact: (eventId: string) => void
+}
 
 // /s/<slug>/arsplan (spec 0025, AC-13), the faglig leder's view: the year switcher, the lock date
-// and the method text, the counts, the "Lærer" and "Status" filters (in the URL, worked out here
-// on the lines loaded), the lines grouped by teacher with their executions, and "Uten linje".
-// At 390px each line is a card of its own.
+// and the method text with the plan's history, the counts, the "Lærer" and "Status" filters (in
+// the URL, worked out here on the lines loaded), the lines grouped by teacher with their
+// executions and "Historikk", "Uten linje" and "Fjernede linjer" (AC-5, AC-6). At 390px each
+// line is a card of its own.
 export function PlanPage({
   schoolSlug,
   view,
@@ -70,8 +96,16 @@ export function PlanPage({
       document.getElementById(MAIN_ID)?.focus()
     }
   }
+  // The history line "Fjern innhold" was pressed on (AC-5).
+  const [redacting, setRedacting] = useState<string | undefined>()
   const { plan } = view
   const writable = plan !== undefined && !view.readOnly && !plan.closed
+  const actions: LineActions = {
+    onRecord: (line) => start({ kind: 'execution', line }),
+    onChange: (line) => start({ kind: 'change', line }),
+    onRemove: (line) => start({ kind: 'remove', line }),
+    onRedact: setRedacting,
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -113,14 +147,20 @@ export function PlanPage({
       ) : null}
       {plan ? (
         <>
-          <PlanHeader view={view} />
+          <PlanHeader
+            view={view}
+            writable={writable}
+            onLock={() => start({ kind: 'lock' })}
+            onMethod={() => start({ kind: 'method' })}
+            onRedact={setRedacting}
+          />
           <Counts schoolSlug={schoolSlug} view={view} />
           <Lines
             schoolSlug={schoolSlug}
             view={view}
             search={search}
             writable={writable}
-            onRecord={(line) => start({ kind: 'execution', line })}
+            actions={actions}
           />
           {view.withoutLine.length > 0 && search.laerer === undefined ? (
             <WithoutLine
@@ -129,6 +169,12 @@ export function PlanPage({
               onAdd={(memberId) => start({ kind: 'line', memberId })}
             />
           ) : null}
+          <Removed
+            schoolSlug={schoolSlug}
+            view={view}
+            search={search}
+            actions={actions}
+          />
         </>
       ) : (
         <EmptyState
@@ -165,6 +211,55 @@ export function PlanPage({
           onClosed={closed}
         />
       ) : null}
+      {open?.kind === 'change' && plan ? (
+        <LineDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          view={view}
+          planId={plan.id}
+          locked={plan.locked}
+          memberId={open.line.memberId}
+          line={open.line}
+          onOpenChange={close}
+          onClosed={closed}
+        />
+      ) : null}
+      {open?.kind === 'remove' && plan ? (
+        <RemoveLineDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          year={view.year}
+          locked={plan.locked}
+          line={open.line}
+          onOpenChange={close}
+          onClosed={closed}
+        />
+      ) : null}
+      {open?.kind === 'lock' && plan ? (
+        <LockDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          year={view.year}
+          today={view.today}
+          plan={plan}
+          onOpenChange={close}
+        />
+      ) : null}
+      {open?.kind === 'method' && plan ? (
+        <MethodDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          year={view.year}
+          plan={plan}
+          onOpenChange={close}
+        />
+      ) : null}
+      <RedactPlanDialog
+        schoolSlug={schoolSlug}
+        year={view.year}
+        eventId={redacting}
+        onClose={() => setRedacting(undefined)}
+      />
       {open?.kind === 'execution' ? (
         <ExecutionDialog
           key={key}
@@ -180,8 +275,21 @@ export function PlanPage({
   )
 }
 
-// The lock date with "Låst" or "Åpen for endringer til <dato>", and the method text.
-function PlanHeader({ view }: { readonly view: PlanPageView }) {
+// The lock date with "Låst" or "Åpen for endringer til <dato>" and "Endre låsedato" while it is
+// open (AC-4), the method text with "Endre", and the plan's own history (AC-5).
+function PlanHeader({
+  view,
+  writable,
+  onLock,
+  onMethod,
+  onRedact,
+}: {
+  readonly view: PlanPageView
+  readonly writable: boolean
+  readonly onLock: () => void
+  readonly onMethod: () => void
+  readonly onRedact: (eventId: string) => void
+}) {
   const plan = view.plan
   if (!plan) return null
   return (
@@ -202,14 +310,30 @@ function PlanHeader({ view }: { readonly view: PlanPageView }) {
                     {m.plan_open_until({ date: day(plan.lockOn) })}
                   </Badge>
                 )}
+                {writable && !plan.locked ? (
+                  <Button variant="ghost" onClick={onLock}>
+                    {m.plan_lock_change()}
+                  </Button>
+                ) : null}
               </span>
             ),
           },
           {
             term: m.plan_field_method(),
             detail: (
-              <span className="whitespace-pre-line break-words">
-                {plan.method ?? m.plan_method_none()}
+              <span className="flex flex-col items-start gap-2">
+                <span className="whitespace-pre-line break-words">
+                  {plan.method ?? m.plan_method_none()}
+                </span>
+                {writable ? (
+                  <Button
+                    variant="ghost"
+                    aria-label={m.plan_method_change_label()}
+                    onClick={onMethod}
+                  >
+                    {m.plan_method_change()}
+                  </Button>
+                ) : null}
               </span>
             ),
           },
@@ -218,7 +342,88 @@ function PlanHeader({ view }: { readonly view: PlanPageView }) {
       {plan.locked && !plan.closed ? (
         <p className="text-sm text-text-muted">{m.plan_lock_locked_note()}</p>
       ) : null}
+      <History
+        history={plan.history}
+        view={view}
+        summary={m.plan_history_plan()}
+        onRedact={onRedact}
+      />
     </Card>
+  )
+}
+
+// "Historikk" (AC-5): who, when, what changed and why, oldest first, folded away until opened.
+// "Fjern innhold" on each line that holds free text, for the faglig leder.
+function History({
+  history,
+  view,
+  summary,
+  onRedact,
+}: {
+  readonly history: readonly PlanHistoryView[]
+  readonly view: PlanPageView
+  readonly summary: string
+  readonly onRedact: (eventId: string) => void
+}) {
+  if (history.length === 0) return null
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-text-muted underline underline-offset-2">
+        {summary}
+      </summary>
+      <div className="pt-3">
+        <Timeline
+          items={history.map((event) => {
+            const [first, ...changes] = historyWords(event, view)
+            return {
+              id: event.id,
+              meta: m.plan_event_meta({
+                when: whenText(event.at, view.now),
+                who: event.who,
+              }),
+              text: (
+                <div className="flex flex-col gap-1">
+                  <p className="whitespace-pre-wrap break-words">{first}</p>
+                  {changes.length > 0 ? (
+                    <ul className="flex flex-col gap-1">
+                      {changes.map((change) => (
+                        <li key={change} className="break-words">
+                          {change}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {event.reason && !event.redaction ? (
+                    <p className="whitespace-pre-wrap break-words text-text-muted">
+                      {m.plan_event_reason({ reason: event.reason })}
+                    </p>
+                  ) : null}
+                  {event.redaction ? (
+                    <p className="text-text-muted">
+                      {m.plan_redacted_by({
+                        who: event.redaction.who,
+                        when: whenText(event.redaction.at, view.now),
+                        reason: event.redaction.reason,
+                      })}
+                    </p>
+                  ) : null}
+                  {event.redactable ? (
+                    <div>
+                      <Button
+                        variant="ghost"
+                        onClick={() => onRedact(event.id)}
+                      >
+                        {m.plan_redact()}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ),
+            }
+          })}
+        />
+      </div>
+    </details>
   )
 }
 
@@ -274,13 +479,13 @@ function Lines({
   view,
   search,
   writable,
-  onRecord,
+  actions,
 }: {
   readonly schoolSlug: string
   readonly view: PlanPageView
   readonly search: PlanSearch
   readonly writable: boolean
-  readonly onRecord: (line: PlanLineView) => void
+  readonly actions: LineActions
 }) {
   const go = useFilter(schoolSlug)
   const status: PlanStatusFilter = search.status ?? 'alle'
@@ -293,6 +498,7 @@ function Lines({
     .filter((t) => t.lines.length > 0)
   const people = [...view.teachers, ...view.withoutLine]
   const filtered = search.laerer !== undefined || status !== 'alle'
+  const shown = groups.reduce((n, g) => n + g.lines.length, 0)
   return (
     <section aria-labelledby="arsplan-linjer" className="flex flex-col gap-4">
       <h2 id="arsplan-linjer" className="text-xl">
@@ -330,6 +536,10 @@ function Lines({
           </Select>
         </Field>
       </search>
+      {/* A filter change reloads no page, so its result is said out loud (issue 167). */}
+      <VisuallyHidden role="status">
+        {filtered ? filterResultText(shown) : ''}
+      </VisuallyHidden>
       {groups.length === 0 ? (
         filtered ? (
           <EmptyState
@@ -354,25 +564,26 @@ function Lines({
           <p className="text-text-muted">{m.plan_lines_empty()}</p>
         )
       ) : (
+        // A heading per teacher, not a landmark per teacher (issue 167).
         groups.map((group) => (
-          <section
-            key={group.memberId}
-            aria-label={m.plan_teacher_lines({ name: group.name })}
-            className="flex flex-col gap-3"
-          >
+          <div key={group.memberId} className="flex flex-col gap-3">
             <h3 className="text-lg">{group.name}</h3>
-            <ul className="flex flex-col gap-3">
+            <ul
+              aria-label={m.plan_teacher_lines({ name: group.name })}
+              className="flex flex-col gap-3"
+            >
               {group.lines.map((line) => (
                 <Line
                   key={line.id}
                   schoolSlug={schoolSlug}
+                  view={view}
                   line={line}
                   writable={writable}
-                  onRecord={() => onRecord(line)}
+                  actions={actions}
                 />
               ))}
             </ul>
-          </section>
+          </div>
         ))
       )}
     </section>
@@ -380,22 +591,24 @@ function Lines({
 }
 
 // One line (AC-3, AC-7, AC-12): when, what, class, topic, purpose and status, then what was
-// carried out on it.
+// carried out on it, what the faglig leder can do with it, and its "Historikk" (AC-5, AC-6).
 function Line({
   schoolSlug,
+  view,
   line,
   writable,
-  onRecord,
+  actions,
 }: {
   readonly schoolSlug: string
+  readonly view: PlanPageView
   readonly line: PlanLineView
   readonly writable: boolean
-  readonly onRecord: () => void
+  readonly actions: LineActions
 }) {
   const badge = statusBadge(line.status, line.daysLate)
   const counted = line.executions.filter((e) => !e.withdrawn).length
-  const recordable =
-    writable && line.status !== 'left' && line.status !== 'removed'
+  const live = writable && line.status !== 'removed'
+  const recordable = live && line.status !== 'left'
   return (
     <li className="flex flex-col gap-3 rounded-control border border-border p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -472,18 +685,94 @@ function Line({
           </ul>
         </div>
       ) : null}
-      {recordable ? (
-        <div>
+      {line.removedAt ? (
+        <p className="text-sm text-text-muted">
+          {m.plan_removed_on({ date: whenText(line.removedAt, view.now) })}
+        </p>
+      ) : null}
+      {live ? (
+        <div className="flex flex-wrap gap-3">
+          {recordable ? (
+            <Button
+              variant="secondary"
+              aria-label={m.plan_record_for({ topic: line.topic })}
+              onClick={() => actions.onRecord(line)}
+            >
+              {m.plan_record()}
+            </Button>
+          ) : null}
           <Button
-            variant="secondary"
-            aria-label={m.plan_record_for({ topic: line.topic })}
-            onClick={onRecord}
+            variant="ghost"
+            aria-label={m.plan_change_line_for({ topic: line.topic })}
+            onClick={() => actions.onChange(line)}
           >
-            {m.plan_record()}
+            {m.plan_change_line()}
           </Button>
+          {line.removable ? (
+            <Button
+              variant="ghost"
+              aria-label={m.plan_remove_line_for({ topic: line.topic })}
+              onClick={() => actions.onRemove(line)}
+            >
+              {m.plan_remove_line()}
+            </Button>
+          ) : null}
         </div>
       ) : null}
+      <History
+        history={line.history}
+        view={view}
+        summary={m.plan_history_count({ count: line.history.length })}
+        onRedact={actions.onRedact}
+      />
     </li>
+  )
+}
+
+// "Fjernede linjer" (AC-6): removed lines with their history, never overdue, under the teacher
+// filter, and hidden while a status other than "Alle" is chosen.
+function Removed({
+  schoolSlug,
+  view,
+  search,
+  actions,
+}: {
+  readonly schoolSlug: string
+  readonly view: PlanPageView
+  readonly search: PlanSearch
+  readonly actions: LineActions
+}) {
+  if (search.status !== undefined) return null
+  const groups = view.removed.filter(
+    (t) => search.laerer === undefined || t.memberId === search.laerer,
+  )
+  if (groups.length === 0) return null
+  return (
+    <section aria-labelledby="arsplan-fjernet" className="flex flex-col gap-4">
+      <h2 id="arsplan-fjernet" className="text-xl">
+        {m.plan_removed_heading()}
+      </h2>
+      {groups.map((group) => (
+        <div key={group.memberId} className="flex flex-col gap-3">
+          <h3 className="text-lg">{group.name}</h3>
+          <ul
+            aria-label={m.plan_teacher_lines({ name: group.name })}
+            className="flex flex-col gap-3"
+          >
+            {group.lines.map((line) => (
+              <Line
+                key={line.id}
+                schoolSlug={schoolSlug}
+                view={view}
+                line={line}
+                writable={false}
+                actions={actions}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
   )
 }
 

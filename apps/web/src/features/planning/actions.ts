@@ -3,31 +3,48 @@ import { osloDay } from '@gront-lys/core/oslo'
 import {
   type AddPlanExecutionForm,
   type AddPlanLineForm,
+  type ChangePlanLineForm,
   type CreatePlanForm,
+  counts,
   creatableYears,
   daysLate,
   defaultLockOn,
   type ExecutionMethod,
+  hasFreeText,
   isClosed,
   isLocked,
   isPlannedMember,
   type LineStatus,
   lineStatus,
+  type MovePlanLockForm,
+  type PlanEventKind,
   type PlanLineKind,
   type PlanPeriod,
   type PlanPurpose,
   periodOf,
   planCounts,
+  type RedactPlanEventForm,
+  type RemovePlanLineForm,
+  type SavePlanMethodForm,
+  type SuggestionTopics,
 } from '@gront-lys/core/planning'
-import { ok } from '@gront-lys/core/result'
+import { err, ok } from '@gront-lys/core/result'
 import {
   addPlanExecutionRecord,
   addPlanLineRecord,
+  changePlanLineRecord,
   createPlanRecord,
   hospiteringNumbers,
+  movePlanLockRecord,
+  type PlanHistoryRow,
   type PlanPerson,
   readPlan,
+  readSuggestions,
+  redactPlanEventRecord,
+  removePlanLineRecord,
+  savePlanMethodRecord,
 } from '@gront-lys/db'
+import { m } from '@gront-lys/i18n/messages'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
 
 // The annual plan's server function bodies (spec 0025), run by `schoolHandler` on the app role.
@@ -51,8 +68,56 @@ export type PlanExecutionView = {
   readonly withdrawn: boolean
 }
 
+// A history body's values as the page gets them: plain values, or a change as `{ from, to }`.
+type Plain = string | number | boolean | null
+export type PlanHistoryBody = Readonly<
+  Record<string, Plain | { readonly from: Plain; readonly to: Plain }>
+>
+
+const plain = (value: unknown): Plain =>
+  typeof value === 'string' ||
+  typeof value === 'number' ||
+  typeof value === 'boolean'
+    ? value
+    : null
+
+// Only the shapes the plan's events write; anything else in the jsonb is dropped.
+function historyBody(
+  body: Readonly<Record<string, unknown>> | undefined,
+): PlanHistoryBody | undefined {
+  if (!body) return undefined
+  return Object.fromEntries(
+    Object.entries(body).map(([key, value]) => [
+      key,
+      typeof value === 'object' && value !== null
+        ? {
+            from: plain((value as { from?: unknown }).from),
+            to: plain((value as { to?: unknown }).to),
+          }
+        : plain(value),
+    ]),
+  )
+}
+
+// One line of "Historikk" (AC-5): the event as stored, for words.ts to word, with who and when.
+// `body` is the event's own values; the page reads only the keys it knows.
+export type PlanHistoryView = {
+  readonly id: string
+  readonly kind: PlanEventKind
+  readonly at: Date
+  readonly who: string
+  readonly body: PlanHistoryBody | undefined
+  readonly reason: string | undefined
+  readonly redaction:
+    | { readonly who: string; readonly at: Date; readonly reason: string }
+    | undefined
+  // "Fjern innhold" is offered (the faglig leder, an event with free text, an open school).
+  readonly redactable: boolean
+}
+
 export type PlanLineView = {
   readonly id: string
+  readonly version: number
   readonly memberId: string
   readonly kind: PlanLineKind
   readonly classCode: string | undefined
@@ -67,6 +132,10 @@ export type PlanLineView = {
   // Whom "Medansvarlig til stede" offers (AC-7): the current holder of the class's area.
   readonly coPresentOption: PlanOption | undefined
   readonly executions: readonly PlanExecutionView[]
+  // "Fjern linje" is offered: nothing counts on the line (AC-6).
+  readonly removable: boolean
+  readonly removedAt: Date | undefined
+  readonly history: readonly PlanHistoryView[]
 }
 
 export type PlanTeacherView = PlanOption & {
@@ -78,15 +147,20 @@ export type PlanPageView = {
   // The year switcher (AC-13): every year with a plan, plus the years a plan may be made for.
   readonly years: readonly number[]
   readonly today: string
+  // The server's clock, so "i dag kl. 08.12" in "Historikk" reads the same in the browser.
+  readonly now: Date
   // A closed school: the leader reads the plan and writes nothing.
   readonly readOnly: boolean
   readonly plan:
     | {
         readonly id: string
+        readonly version: number
         readonly lockOn: string
         readonly locked: boolean
         readonly closed: boolean
         readonly method: string | undefined
+        // The plan's own history: made, the method text, the lock date (AC-5).
+        readonly history: readonly PlanHistoryView[]
       }
     | undefined
   // "Lag årsplan for <år>" (AC-1), with the lock date the dialog starts from.
@@ -98,6 +172,11 @@ export type PlanPageView = {
   }
   // The lines grouped by teacher, in family name order; removed lines are left out here.
   readonly teachers: readonly PlanTeacherView[]
+  // "Fjernede linjer" (AC-6), by teacher as above.
+  readonly removed: readonly PlanTeacherView[]
+  // Names and class labels a history line may mention, by id and code.
+  readonly names: Readonly<Record<string, string>>
+  readonly classLabels: Readonly<Record<string, string>>
   // "Uten linje": teachers the plan names nowhere.
   readonly withoutLine: readonly PlanOption[]
   // Whom "Legg til linje" offers, and the classes offered now.
@@ -129,6 +208,25 @@ export async function getPlanAction(
     return holder ? { memberId: holder, name: name(holder) ?? '' } : undefined
   }
   const plan = read.plan
+  const canRedact = !readOnly
+  const history = (events: readonly PlanHistoryRow[]): PlanHistoryView[] =>
+    events.map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      at: e.createdAt,
+      who: name(e.actorMemberId) ?? m.plan_someone(),
+      body: historyBody(e.body),
+      reason: e.reason,
+      redaction:
+        e.redactedAt && e.redactionReason
+          ? {
+              who: name(e.redactedByMemberId) ?? m.plan_someone(),
+              at: e.redactedAt,
+              reason: e.redactionReason,
+            }
+          : undefined,
+      redactable: canRedact && hasFreeText(e),
+    }))
   const hospiteringer = await hospiteringNumbers(
     tx,
     read.executions.flatMap((e) =>
@@ -149,6 +247,7 @@ export async function getPlanAction(
     return [
       {
         id: line.id,
+        version: line.version,
         memberId: line.memberId,
         kind: line.kind,
         classCode: line.classCode,
@@ -173,36 +272,46 @@ export async function getPlanAction(
           withdrawn: e.withdrawnAt !== undefined,
           ...hospiteringOf(e.hospiteringCaseId),
         })),
+        removable: !executions.some(counts),
+        removedAt: line.removedAt,
+        history: history(read.events.filter((e) => e.lineId === line.id)),
       },
     ]
   })
   const kept = lines.filter((l) => l.status !== 'removed')
   const planned = read.people.filter(isPlannedMember)
-  const teachers = read.people.flatMap((p) => {
-    const own = kept.filter((l) => l.memberId === p.id)
-    return own.length > 0
-      ? [{ memberId: p.id, name: nameOf(p), lines: own }]
-      : []
-  })
+  const byTeacher = (of: readonly PlanLineView[]) =>
+    read.people.flatMap((p) => {
+      const own = of.filter((l) => l.memberId === p.id)
+      return own.length > 0
+        ? [{ memberId: p.id, name: nameOf(p), lines: own }]
+        : []
+    })
   const creatable = creatableYears(now)
   const view: PlanPageView = {
     year,
     years: [...new Set([...read.years, ...creatable])].sort((a, b) => b - a),
     today,
+    now,
     readOnly,
     plan: plan && {
       id: plan.id,
+      version: plan.version,
       lockOn: plan.lockOn,
       locked: isLocked(plan, now),
       closed: isClosed(plan),
       method: plan.method,
+      history: history(read.events.filter((e) => e.lineId === undefined)),
     },
     create:
       !plan && !readOnly && creatable.includes(year)
         ? { lockOn: defaultLockOn(year, now) }
         : undefined,
     counts: planCounts(lines.map((l) => l.status)),
-    teachers,
+    teachers: byTeacher(kept),
+    removed: byTeacher(lines.filter((l) => l.status === 'removed')),
+    names: Object.fromEntries(read.people.map((p) => [p.id, nameOf(p)])),
+    classLabels: Object.fromEntries(read.classes.map((c) => [c.code, c.label])),
     withoutLine: plan
       ? planned
           .filter((p) => !kept.some((l) => l.memberId === p.id))
@@ -214,12 +323,118 @@ export async function getPlanAction(
   return ok(view)
 }
 
-// "Lag årsplan for <år>" (AC-1).
+// The words a suggested line's topic gets (AC-2), stored on the line as the faglig leder sees it.
+const suggestionTopics = (): SuggestionTopics => ({
+  newTeacher: m.plan_suggest_topic_new_teacher(),
+  routine: m.plan_suggest_topic_routine(),
+})
+
+export type PlanSuggestionView = {
+  readonly key: string
+  readonly name: string
+  readonly topic: string
+  readonly period: PlanPeriod
+  readonly fromLastYear: boolean
+}
+
+// "Forslag til linjer" in "Lag årsplan" (AC-2), under `plan.manage`.
+export async function planSuggestionsAction(
+  { tx, data }: Ctx<{ readonly year: number }>,
+  now = new Date(),
+) {
+  if (!creatableYears(now).includes(data.year)) return err('invalid_year')
+  const read = await readPlan(tx, { year: data.year })
+  if (read.plan) return err('plan_exists')
+  const people = new Map(read.people.map((p) => [p.id, nameOf(p)]))
+  const lines = await readSuggestions(tx, {
+    year: data.year,
+    topics: suggestionTopics(),
+  })
+  return ok(
+    lines.map(
+      (l): PlanSuggestionView => ({
+        key: l.key,
+        name: people.get(l.memberId) ?? m.plan_someone(),
+        topic: l.topic,
+        period: periodOf({ start: l.periodStart, end: l.periodEnd }),
+        fromLastYear: l.source === 'last_year',
+      }),
+    ),
+  )
+}
+
+// "Lag årsplan for <år>" (AC-1, AC-2).
 export async function createPlanAction(
   { tx, actor, scope, data }: Ctx<CreatePlanForm>,
   now = new Date(),
 ) {
   return createPlanRecord(tx, {
+    form: data,
+    schoolId: scope.schoolId,
+    actor,
+    now,
+    topics: suggestionTopics(),
+  })
+}
+
+// "Endre låsedato" (AC-4).
+export async function movePlanLockAction(
+  { tx, actor, scope, data }: Ctx<MovePlanLockForm>,
+  now = new Date(),
+) {
+  return movePlanLockRecord(tx, {
+    form: data,
+    schoolId: scope.schoolId,
+    actor,
+    now,
+  })
+}
+
+// "Slik gjennomføres veiledning og kontroll" (AC-4).
+export async function savePlanMethodAction(
+  { tx, actor, scope, data }: Ctx<SavePlanMethodForm>,
+  now = new Date(),
+) {
+  return savePlanMethodRecord(tx, {
+    form: data,
+    schoolId: scope.schoolId,
+    actor,
+    now,
+  })
+}
+
+// "Endre linje" (AC-4, AC-6).
+export async function changePlanLineAction(
+  { tx, actor, scope, data }: Ctx<ChangePlanLineForm>,
+  now = new Date(),
+) {
+  return changePlanLineRecord(tx, {
+    form: data,
+    schoolId: scope.schoolId,
+    actor,
+    now,
+  })
+}
+
+// "Fjern linje" (AC-4, AC-6).
+export async function removePlanLineAction(
+  { tx, actor, scope, data }: Ctx<RemovePlanLineForm>,
+  now = new Date(),
+) {
+  return removePlanLineRecord(tx, {
+    form: data,
+    schoolId: scope.schoolId,
+    actor,
+    now,
+  })
+}
+
+// "Fjern innhold" on a history line (AC-5), behind the step up.
+export async function redactPlanEventAction(
+  { tx, actor, scope, data }: Ctx<RedactPlanEventForm>,
+  now = new Date(),
+) {
+  return redactPlanEventRecord(tx, {
     form: data,
     schoolId: scope.schoolId,
     actor,

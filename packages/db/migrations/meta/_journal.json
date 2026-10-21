@@ -274,6 +274,13 @@
       "when": 1792584514759,
       "tag": "0038_approval_rule_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1792590086782,
+      "tag": "0039_plan_history_guards",
+      "breakpoints": true
     }
   ]
 }

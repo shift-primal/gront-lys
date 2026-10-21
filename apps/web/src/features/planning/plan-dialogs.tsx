@@ -4,38 +4,63 @@ import {
   type ExecutionFieldsInput,
   executionFieldsFor,
   executionMethods,
+  fieldsFromPeriod,
   type PeriodChoice,
   type PlanLineFieldsInput,
+  type PlanLockFieldsInput,
+  type PlanMethodFieldsInput,
   periodChoices,
   planLineFieldsChecked,
   planLineKinds,
+  planLockFields,
+  planMethodFields,
   planPurposes,
+  planText,
+  planTextMax,
+  reasonFields,
 } from '@gront-lys/core/planning'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
+import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import { Select } from '@gront-lys/ui/select'
+import { toast } from '@gront-lys/ui/toast'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
-import { type ReactNode, useRef, useState } from 'react'
-import type { PlanLineView, PlanPageView } from './actions'
-import { addPlanExecution, addPlanLine, createPlan } from './server'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { z } from 'zod'
+import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
+import type { PlanLineView, PlanPageView, PlanSuggestionView } from './actions'
+import {
+  addPlanExecution,
+  addPlanLine,
+  changePlanLine,
+  createPlan,
+  movePlanLock,
+  planSuggestions,
+  redactPlanEvent,
+  removePlanLine,
+  savePlanMethod,
+} from './server'
 import {
   kindWords,
   methodWords,
   monthName,
   periodChoiceWords,
+  periodText,
   planFieldError,
   purposeWords,
   refusalText,
 } from './words'
 
-// The plan page's dialogs (spec 0025): "Lag årsplan for <år>" (AC-1), "Legg til linje" (AC-3,
-// AC-4) and "Registrer gjennomført" (AC-7). Each makes its id when it opens, so a double submit
-// finds the first write (AC-18), and checks in the browser what core checks again on the server.
+// The plan page's dialogs (spec 0025): "Lag årsplan for <år>" with its suggestions (AC-1, AC-2),
+// "Legg til linje" and "Endre linje" (AC-3, AC-4, AC-6), "Fjern linje" (AC-6), "Endre låsedato"
+// and the method text (AC-4), "Registrer gjennomført" (AC-7) and "Fjern innhold" (AC-5). Each
+// write that adds makes its id when it opens, so a double submit finds the first write (AC-18),
+// and each edit carries the version it was read at. The browser checks what core checks again.
 
 type Answer =
   | { readonly ok: true }
@@ -45,25 +70,94 @@ type Answer =
 const withHealthHint = (hint?: string) =>
   hint ? `${hint} ${m.case_hint_health()}` : m.case_hint_health()
 
-// Runs one write and closes on success after the page reloads; a refusal stays in the dialog.
-function useSubmit(year: number, onOpenChange: (open: boolean) => void) {
+// Runs one write; on success the page reloads, the dialog closes and a toast says what was saved.
+// A refusal stays in the dialog. While the write runs the dialog cannot be closed, so its answer
+// always lands somewhere (issue 167).
+function useSubmit(
+  year: number,
+  onOpenChange: (open: boolean) => void,
+  saved: () => string,
+) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
+  const busy = useRef(false)
   async function run(send: () => Promise<Answer>) {
     setFailure(undefined)
-    const answer = await send().catch(() => undefined)
-    if (!answer) {
-      setFailure(m.admin_failed())
-      return
+    busy.current = true
+    try {
+      const answer = await send().catch(() => undefined)
+      if (!answer) {
+        setFailure(m.admin_failed())
+        return
+      }
+      if (!answer.ok) {
+        setFailure(refusalText(answer.error, year))
+        // The new values load behind the dialog, for when it is opened again.
+        if (answer.error === 'stale') void router.invalidate()
+        return
+      }
+      await router.invalidate()
+      busy.current = false
+      onOpenChange(false)
+      toast({ title: saved() })
+    } finally {
+      busy.current = false
     }
-    if (!answer.ok) {
-      setFailure(refusalText(answer.error, year))
-      return
-    }
-    await router.invalidate()
-    onOpenChange(false)
   }
-  return { failure, run }
+  const guard = (open: boolean) => {
+    if (!open && busy.current) return
+    onOpenChange(open)
+  }
+  return { failure, run, guard }
+}
+
+// After the lock date a plan change asks "Hvorfor endres planen?" (AC-4): required then.
+function withReason<T extends z.ZodType<{ readonly reason?: string }>>(
+  schema: T,
+  locked: boolean,
+) {
+  return locked
+    ? schema.superRefine((value, ctx) => {
+        if (!value.reason) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['reason'],
+            message: 'required',
+          })
+        }
+      })
+    : schema
+}
+
+function ReasonField({
+  name,
+  value,
+  error,
+  onBlur,
+  onChange,
+}: {
+  readonly name: string
+  readonly value: string
+  readonly error: string | undefined
+  readonly onBlur: () => void
+  readonly onChange: (value: string) => void
+}) {
+  return (
+    <Field
+      label={m.plan_field_reason()}
+      hint={withHealthHint(m.plan_hint_reason())}
+      required
+      error={error}
+    >
+      <Textarea
+        name={name}
+        rows={3}
+        value={value}
+        onBlur={onBlur}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </Field>
+  )
 }
 
 function Actions({
@@ -109,8 +203,71 @@ function DialogForm({
   )
 }
 
-// "Lag årsplan for <år>" (AC-1): the lock date, from the later of 15 January and a month from
-// today, and the optional method text.
+type Suggestions =
+  | { readonly state: 'loading' }
+  | { readonly state: 'failed' }
+  | { readonly state: 'ready'; readonly lines: readonly PlanSuggestionView[] }
+
+// "Forslag til linjer" (AC-2): every suggestion ticked; unticking one leaves it out.
+function SuggestionList({
+  suggestions,
+  unticked,
+  onToggle,
+}: {
+  readonly suggestions: Suggestions
+  readonly unticked: ReadonlySet<string>
+  readonly onToggle: (key: string, keep: boolean) => void
+}) {
+  const hintId = useId()
+  if (suggestions.state === 'loading') {
+    return (
+      <p className="text-sm text-text-muted" role="status">
+        {m.plan_suggest_loading()}
+      </p>
+    )
+  }
+  if (suggestions.state === 'failed') {
+    return <InlineStatus tone="warning">{m.plan_suggest_failed()}</InlineStatus>
+  }
+  if (suggestions.lines.length === 0) {
+    return <p className="text-sm text-text-muted">{m.plan_suggest_none()}</p>
+  }
+  return (
+    <fieldset aria-describedby={hintId} className="flex min-w-0 flex-col gap-2">
+      <legend className="mb-1 font-medium">{m.plan_suggest_heading()}</legend>
+      <p id={hintId} className="text-sm text-text-muted">
+        {m.plan_suggest_hint()}
+      </p>
+      {suggestions.lines.map((line) => {
+        const label = m.plan_suggest_line({
+          name: line.name,
+          topic: line.topic,
+          period: periodText(line.period),
+        })
+        return (
+          <Field
+            key={line.key}
+            label={
+              line.fromLastYear
+                ? `${label} (${m.plan_suggest_source_last_year()})`
+                : label
+            }
+            layout="inline"
+          >
+            <Checkbox
+              name={`keep-${line.key}`}
+              checked={!unticked.has(line.key)}
+              onChange={(e) => onToggle(line.key, e.target.checked)}
+            />
+          </Field>
+        )
+      })}
+    </fieldset>
+  )
+}
+
+// "Lag årsplan for <år>" (AC-1, AC-2): the lock date, from the later of 15 January and a month
+// from today, the optional method text, and the suggested lines, all kept unless unticked.
 export function CreatePlanDialog({
   schoolSlug,
   year,
@@ -126,7 +283,37 @@ export function CreatePlanDialog({
   readonly onClosed?: () => void
 }) {
   const id = useRef(crypto.randomUUID())
-  const { failure, run } = useSubmit(year, onOpenChange)
+  const { failure, run, guard } = useSubmit(
+    year,
+    onOpenChange,
+    m.plan_saved_plan,
+  )
+  const [suggestions, setSuggestions] = useState<Suggestions>({
+    state: 'loading',
+  })
+  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    let live = true
+    planSuggestions({ data: { slug: schoolSlug, year } })
+      .then((answer) => {
+        if (!live) return
+        setSuggestions(
+          answer.ok
+            ? { state: 'ready', lines: answer.value }
+            : { state: 'failed' },
+        )
+      })
+      .catch(() => {
+        if (live) setSuggestions({ state: 'failed' })
+      })
+    return () => {
+      live = false
+    }
+  }, [schoolSlug, year])
+  const keep =
+    suggestions.state === 'ready'
+      ? suggestions.lines.map((l) => l.key).filter((k) => !unticked.has(k))
+      : []
   const defaultValues: CreatePlanFieldsInput = { lockOn, method: '' }
   const form = useForm({
     defaultValues,
@@ -134,14 +321,14 @@ export function CreatePlanDialog({
     onSubmit: ({ value }) =>
       run(() =>
         createPlan({
-          data: { ...value, slug: schoolSlug, id: id.current, year },
+          data: { ...value, slug: schoolSlug, id: id.current, year, keep },
         }),
       ),
   })
   return (
     <Dialog
       open
-      onOpenChange={onOpenChange}
+      onOpenChange={guard}
       onClosed={onClosed}
       title={m.plan_create({ year })}
       holdsUnsavedInput
@@ -184,13 +371,25 @@ export function CreatePlanDialog({
             </Field>
           )}
         </form.Field>
+        <SuggestionList
+          suggestions={suggestions}
+          unticked={unticked}
+          onToggle={(key, keepIt) =>
+            setUnticked((current) => {
+              const next = new Set(current)
+              if (keepIt) next.delete(key)
+              else next.add(key)
+              return next
+            })
+          }
+        />
         <InlineStatus tone="danger">{failure}</InlineStatus>
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(submitting) => (
             <Actions
-              submitting={submitting}
+              submitting={submitting || suggestions.state === 'loading'}
               save={m.plan_create_save()}
-              onCancel={() => onOpenChange(false)}
+              onCancel={() => guard(false)}
             />
           )}
         </form.Subscribe>
@@ -229,14 +428,33 @@ function MonthSelect({
   )
 }
 
+// The form's values for a line as saved, to start "Endre linje" from.
+function lineValues(line: PlanLineView): PlanLineFieldsInput {
+  const when = fieldsFromPeriod(line.period)
+  return {
+    memberId: line.memberId,
+    kind: line.kind,
+    classCode: line.classCode ?? '',
+    topic: line.topic,
+    when: when.when,
+    fromMonth: String(when.fromMonth),
+    toMonth: when.toMonth === undefined ? '' : String(when.toMonth),
+    purpose: line.purpose,
+    comment: line.comment ?? '',
+    reason: '',
+  }
+}
+
 // "Legg til linje" (AC-3): the teacher (prefilled from "Uten linje"), what, class, topic, when,
-// purpose and a comment; after the lock date also "Hvorfor endres planen?" (AC-4).
+// purpose and a comment. With `line` it is "Endre linje" (AC-6): every field but the teacher,
+// which never changes. After the lock date both also ask "Hvorfor endres planen?" (AC-4).
 export function LineDialog({
   schoolSlug,
   view,
   planId,
   locked,
   memberId,
+  line,
   onOpenChange,
   onClosed,
 }: {
@@ -245,80 +463,120 @@ export function LineDialog({
   readonly planId: string
   readonly locked: boolean
   readonly memberId: string | undefined
+  readonly line?: PlanLineView
   readonly onOpenChange: (open: boolean) => void
   // Runs once the dialog has closed and focus has returned.
   readonly onClosed?: () => void
 }) {
   const id = useRef(crypto.randomUUID())
   const { year } = view
-  const { failure, run } = useSubmit(year, onOpenChange)
+  const { failure, run, guard } = useSubmit(
+    year,
+    onOpenChange,
+    line ? m.plan_saved_change : m.plan_saved_line,
+  )
   // The month a new line starts in: this month in this year's plan, else January.
   const thisMonth =
     view.today.slice(0, 4) === String(year)
       ? String(Number(view.today.slice(5, 7)))
       : '1'
-  const defaultValues: PlanLineFieldsInput = {
-    memberId: memberId ?? '',
-    kind: '',
-    classCode: '',
-    topic: '',
-    when: 'month',
-    fromMonth: thisMonth,
-    toMonth: '',
-    purpose: '',
-    comment: '',
-    reason: '',
-  }
+  const defaultValues: PlanLineFieldsInput = line
+    ? lineValues(line)
+    : {
+        memberId: memberId ?? '',
+        kind: '',
+        classCode: '',
+        topic: '',
+        when: 'month',
+        fromMonth: thisMonth,
+        toMonth: '',
+        purpose: '',
+        comment: '',
+        reason: '',
+      }
   const form = useForm({
     defaultValues,
-    validators: { onSubmit: planLineFieldsChecked },
-    onSubmit: ({ value }) =>
-      run(() =>
-        addPlanLine({
-          data: {
-            ...value,
-            reason: locked ? value.reason : '',
-            slug: schoolSlug,
-            id: id.current,
-            planId,
-          },
-        }),
-      ),
+    validators: { onSubmit: withReason(planLineFieldsChecked, locked) },
+    onSubmit: ({ value }) => {
+      const reason = locked ? value.reason : ''
+      return run(() =>
+        line
+          ? changePlanLine({
+              data: {
+                kind: value.kind,
+                classCode: value.classCode,
+                topic: value.topic,
+                when: value.when,
+                fromMonth: value.fromMonth,
+                toMonth: value.toMonth,
+                purpose: value.purpose,
+                comment: value.comment,
+                reason,
+                slug: schoolSlug,
+                lineId: line.id,
+                expectedVersion: line.version,
+              },
+            })
+          : addPlanLine({
+              data: {
+                ...value,
+                reason,
+                slug: schoolSlug,
+                id: id.current,
+                planId,
+              },
+            }),
+      )
+    },
   })
   const when = useStore(form.store, (s) => s.values.when)
   const error = (errors: readonly unknown[]) => planFieldError(errors, year)
+  // A class no longer offered stays choosable on the line that has it.
+  const classes =
+    line?.classCode && !view.classes.some((c) => c.code === line.classCode)
+      ? [
+          ...view.classes,
+          { code: line.classCode, label: line.classLabel ?? line.classCode },
+        ]
+      : view.classes
+  const teacher = line ? view.names[line.memberId] : undefined
   return (
     <Dialog
       open
-      onOpenChange={onOpenChange}
+      onOpenChange={guard}
       onClosed={onClosed}
-      title={m.plan_add_line()}
+      title={line ? m.plan_change_line() : m.plan_add_line()}
+      description={
+        line ? m.plan_change_teacher({ name: teacher ?? '' }) : undefined
+      }
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
-        <form.Field name="memberId">
-          {(field) => (
-            <Field
-              label={m.plan_field_teacher()}
-              required
-              error={error(field.state.meta.errors)}
-            >
-              <Select
-                name={field.name}
-                value={String(field.state.value ?? '')}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
+        {line ? null : (
+          <form.Field name="memberId">
+            {(field) => (
+              <Field
+                label={m.plan_field_teacher()}
+                required
+                error={error(field.state.meta.errors)}
               >
-                <option value="">{m.plan_choose()}</option>
-                {view.members.map((p) => (
-                  <option key={p.memberId} value={p.memberId}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-        </form.Field>
+                <Select
+                  name={field.name}
+                  value={String(field.state.value ?? '')}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                >
+                  <option value="">{m.plan_choose()}</option>
+                  {view.members.map((p) => (
+                    <option key={p.memberId} value={p.memberId}>
+                      {p.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </form.Field>
+        )}
         <form.Field name="kind">
           {(field) => (
             <Field
@@ -355,7 +613,7 @@ export function LineDialog({
                 onChange={(e) => field.handleChange(e.target.value)}
               >
                 <option value="">{m.plan_class_none()}</option>
-                {view.classes.map((c) => (
+                {classes.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.label}
                   </option>
@@ -375,7 +633,7 @@ export function LineDialog({
               <Input
                 name={field.name}
                 value={String(field.state.value ?? '')}
-                maxLength={200}
+                maxLength={planTextMax.topic}
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}
               />
@@ -498,20 +756,13 @@ export function LineDialog({
         {locked ? (
           <form.Field name="reason">
             {(field) => (
-              <Field
-                label={m.plan_field_reason()}
-                hint={withHealthHint(m.plan_hint_reason())}
-                required
+              <ReasonField
+                name={field.name}
+                value={String(field.state.value ?? '')}
                 error={error(field.state.meta.errors)}
-              >
-                <Textarea
-                  name={field.name}
-                  rows={3}
-                  value={String(field.state.value ?? '')}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                />
-              </Field>
+                onBlur={field.handleBlur}
+                onChange={field.handleChange}
+              />
             )}
           </form.Field>
         ) : null}
@@ -520,8 +771,262 @@ export function LineDialog({
           {(submitting) => (
             <Actions
               submitting={submitting}
-              save={m.plan_add_line()}
-              onCancel={() => onOpenChange(false)}
+              save={line ? m.plan_change_save() : m.plan_add_line()}
+              onCancel={() => guard(false)}
+            />
+          )}
+        </form.Subscribe>
+      </DialogForm>
+    </Dialog>
+  )
+}
+
+// "Fjern linje" (AC-6): the line moves to "Fjernede linjer" for good; after the lock date with a
+// reason (AC-4).
+export function RemoveLineDialog({
+  schoolSlug,
+  year,
+  locked,
+  line,
+  onOpenChange,
+  onClosed,
+}: {
+  readonly schoolSlug: string
+  readonly year: number
+  readonly locked: boolean
+  readonly line: PlanLineView
+  readonly onOpenChange: (open: boolean) => void
+  readonly onClosed?: () => void
+}) {
+  const { failure, run, guard } = useSubmit(
+    year,
+    onOpenChange,
+    m.plan_saved_remove,
+  )
+  const defaultValues: z.input<typeof reasonFields> = { reason: '' }
+  const form = useForm({
+    defaultValues,
+    validators: { onSubmit: withReason(reasonFields, locked) },
+    onSubmit: ({ value }) =>
+      run(() =>
+        removePlanLine({
+          data: {
+            reason: locked ? value.reason : '',
+            slug: schoolSlug,
+            lineId: line.id,
+            expectedVersion: line.version,
+          },
+        }),
+      ),
+  })
+  const error = (errors: readonly unknown[]) => planFieldError(errors, year)
+  return (
+    <Dialog
+      open
+      onOpenChange={guard}
+      onClosed={onClosed}
+      title={m.plan_remove_title()}
+      description={`${line.topic}. ${m.plan_remove_warning()}`}
+      holdsUnsavedInput={locked}
+    >
+      <DialogForm onSubmit={() => void form.handleSubmit()}>
+        {locked ? (
+          <form.Field name="reason">
+            {(field) => (
+              <ReasonField
+                name={field.name}
+                value={String(field.state.value ?? '')}
+                error={error(field.state.meta.errors)}
+                onBlur={field.handleBlur}
+                onChange={field.handleChange}
+              />
+            )}
+          </form.Field>
+        ) : null}
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" variant="danger" disabled={submitting}>
+                {m.plan_remove_save()}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={submitting}
+                onClick={() => guard(false)}
+              >
+                {m.plan_cancel()}
+              </Button>
+            </div>
+          )}
+        </form.Subscribe>
+      </DialogForm>
+    </Dialog>
+  )
+}
+
+type PlanHead = NonNullable<PlanPageView['plan']>
+
+// "Endre låsedato" (AC-4): offered only before the lock date has passed.
+export function LockDialog({
+  schoolSlug,
+  year,
+  today,
+  plan,
+  onOpenChange,
+}: {
+  readonly schoolSlug: string
+  readonly year: number
+  readonly today: string
+  readonly plan: PlanHead
+  readonly onOpenChange: (open: boolean) => void
+}) {
+  const { failure, run, guard } = useSubmit(
+    year,
+    onOpenChange,
+    m.plan_saved_lock,
+  )
+  const defaultValues: PlanLockFieldsInput = { lockOn: plan.lockOn }
+  const form = useForm({
+    defaultValues,
+    validators: { onSubmit: planLockFields },
+    onSubmit: ({ value }) =>
+      run(() =>
+        movePlanLock({
+          data: {
+            ...planLockFields.parse(value),
+            slug: schoolSlug,
+            planId: plan.id,
+            expectedVersion: plan.version,
+          },
+        }),
+      ),
+  })
+  const first = `${year}-01-01`
+  return (
+    <Dialog open onOpenChange={guard} title={m.plan_lock_title()}>
+      <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <form.Field name="lockOn">
+          {(field) => (
+            <Field
+              label={m.plan_field_lock_on()}
+              hint={m.plan_lock_hint()}
+              required
+              error={planFieldError(field.state.meta.errors, year)}
+            >
+              <Input
+                type="date"
+                name={field.name}
+                min={today > first ? today : first}
+                max={`${year}-12-31`}
+                value={String(field.state.value ?? '')}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <Actions
+              submitting={submitting}
+              save={m.plan_lock_save()}
+              onCancel={() => guard(false)}
+            />
+          )}
+        </form.Subscribe>
+      </DialogForm>
+    </Dialog>
+  )
+}
+
+// "Slik gjennomføres veiledning og kontroll" (AC-4): part of the plan, so after the lock date it
+// asks why, like a line.
+export function MethodDialog({
+  schoolSlug,
+  year,
+  plan,
+  onOpenChange,
+}: {
+  readonly schoolSlug: string
+  readonly year: number
+  readonly plan: PlanHead
+  readonly onOpenChange: (open: boolean) => void
+}) {
+  const { failure, run, guard } = useSubmit(
+    year,
+    onOpenChange,
+    m.plan_saved_method,
+  )
+  const locked = plan.locked
+  const defaultValues: PlanMethodFieldsInput = {
+    method: plan.method ?? '',
+    reason: '',
+  }
+  const form = useForm({
+    defaultValues,
+    validators: { onSubmit: withReason(planMethodFields, locked) },
+    onSubmit: ({ value }) =>
+      run(() =>
+        savePlanMethod({
+          data: {
+            method: value.method,
+            reason: locked ? value.reason : '',
+            slug: schoolSlug,
+            planId: plan.id,
+            expectedVersion: plan.version,
+          },
+        }),
+      ),
+  })
+  const error = (errors: readonly unknown[]) => planFieldError(errors, year)
+  return (
+    <Dialog
+      open
+      onOpenChange={guard}
+      title={m.plan_method_title()}
+      holdsUnsavedInput
+    >
+      <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <form.Field name="method">
+          {(field) => (
+            <Field
+              label={m.plan_field_method()}
+              hint={withHealthHint(m.plan_hint_method())}
+              required
+              error={error(field.state.meta.errors)}
+            >
+              <Textarea
+                name={field.name}
+                rows={6}
+                value={String(field.state.value ?? '')}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        {locked ? (
+          <form.Field name="reason">
+            {(field) => (
+              <ReasonField
+                name={field.name}
+                value={String(field.state.value ?? '')}
+                error={error(field.state.meta.errors)}
+                onBlur={field.handleBlur}
+                onChange={field.handleChange}
+              />
+            )}
+          </form.Field>
+        ) : null}
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <Actions
+              submitting={submitting}
+              save={m.plan_method_save()}
+              onCancel={() => guard(false)}
             />
           )}
         </form.Subscribe>
@@ -549,7 +1054,11 @@ export function ExecutionDialog({
   readonly onClosed?: () => void
 }) {
   const id = useRef(crypto.randomUUID())
-  const { failure, run } = useSubmit(year, onOpenChange)
+  const { failure, run, guard } = useSubmit(
+    year,
+    onOpenChange,
+    m.plan_saved_execution,
+  )
   const inYear = today.slice(0, 4) === String(year)
   const defaultValues: ExecutionFieldsInput = {
     doneOn: inYear ? today : '',
@@ -577,7 +1086,7 @@ export function ExecutionDialog({
   return (
     <Dialog
       open
-      onOpenChange={onOpenChange}
+      onOpenChange={guard}
       onClosed={onClosed}
       title={m.plan_record_title()}
       description={line.topic}
@@ -672,11 +1181,129 @@ export function ExecutionDialog({
             <Actions
               submitting={submitting}
               save={m.plan_record_save()}
-              onCancel={() => onOpenChange(false)}
+              onCancel={() => guard(false)}
             />
           )}
         </form.Subscribe>
       </DialogForm>
     </Dialog>
+  )
+}
+
+const redactForm = z.object({ reason: planText(planTextMax.reason) })
+
+// "Fjern innhold" on a plan history line (AC-5): the faglig leder removes the text of one event,
+// with a reason, and the same text where it still stands on the line or the plan. It cannot be
+// undone, so the dialog says so, and the call steps up first on a session not confirmed in the
+// last 10 minutes (spec 0014, AC-8).
+export function RedactPlanDialog({
+  schoolSlug,
+  year,
+  eventId,
+  onClose,
+}: {
+  readonly schoolSlug: string
+  readonly year: number
+  // The event to redact; the dialog is open while one is set.
+  readonly eventId: string | undefined
+  readonly onClose: () => void
+}) {
+  const router = useRouter()
+  const stepUp = useStepUp()
+  const [failure, setFailure] = useState<string | undefined>()
+  const busy = useRef(false)
+  const form = useForm({
+    defaultValues: { reason: '' },
+    validators: { onSubmit: redactForm },
+    onSubmit: async ({ value }) => {
+      if (!eventId) return
+      setFailure(undefined)
+      busy.current = true
+      try {
+        const answer = await stepUp.withStepUp(() =>
+          redactPlanEvent({
+            data: {
+              slug: schoolSlug,
+              eventId,
+              reason: redactForm.parse(value).reason,
+            },
+          }),
+        )
+        if (answer === stepUpCancelled) return
+        if (!answer.ok) {
+          setFailure(refusalText(answer.error, year))
+          return
+        }
+        busy.current = false
+        close()
+        toast({ title: m.plan_redact_done() })
+        await router.invalidate()
+      } catch {
+        setFailure(m.admin_failed())
+      } finally {
+        busy.current = false
+      }
+    },
+  })
+
+  // Every way out forgets the reason and any refusal, so the next line starts empty.
+  function close() {
+    if (busy.current) return
+    form.reset()
+    setFailure(undefined)
+    onClose()
+  }
+
+  return (
+    <form.Subscribe
+      selector={(s) => [s.isSubmitting, s.values.reason.trim() !== ''] as const}
+    >
+      {([submitting, dirty]) => (
+        <Dialog
+          open={eventId !== undefined}
+          onOpenChange={(next) => {
+            if (!next) close()
+          }}
+          title={m.plan_redact_title()}
+          description={m.plan_redact_warning()}
+          holdsUnsavedInput={dirty}
+          footer={
+            <>
+              <Button variant="secondary" onClick={close} disabled={submitting}>
+                {m.plan_cancel()}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => void form.handleSubmit()}
+                disabled={submitting}
+              >
+                {submitting ? m.plan_redact_busy() : m.plan_redact()}
+              </Button>
+            </>
+          }
+        >
+          <form.Field name="reason">
+            {(field) => (
+              <Field
+                label={m.plan_redact_reason()}
+                hint={m.plan_redact_reason_hint()}
+                error={planFieldError(field.state.meta.errors, year)}
+                required
+              >
+                <Textarea
+                  name={field.name}
+                  rows={3}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
+              </Field>
+            )}
+          </form.Field>
+          <InlineStatus tone="danger">{failure}</InlineStatus>
+          {stepUp.dialog}
+        </Dialog>
+      )}
+    </form.Subscribe>
   )
 }

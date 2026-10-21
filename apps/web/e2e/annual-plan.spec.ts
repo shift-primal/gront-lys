@@ -25,10 +25,11 @@ async function fitsTheWidth(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
-// Spec 0025, milestone 1 (AC-1, AC-3, AC-7, AC-13): on a phone, the faglig leder makes this
-// year's plan, adds a line for the teacher listed under "Uten linje", records a guidance on it,
-// and filters the lines by status.
-test('the faglig leder makes the annual plan and records a guidance', async ({
+// Spec 0025, milestones 1 and 2 (AC-1 to AC-7, AC-13): on a phone, the faglig leder makes this
+// year's plan keeping one suggested line and unticking the other, changes the kept line, adds a
+// line for the teacher listed under "Uten linje", records a guidance, removes a line into
+// "Fjernede linjer", reads a line's "Historikk", and filters the lines by status.
+test('the faglig leder makes the annual plan, changes it and records a guidance', async ({
   browser,
   baseURL,
   leader,
@@ -36,14 +37,19 @@ test('the faglig leder makes the annual plan and records a guidance', async ({
 }) => {
   const school = await data.school()
   await data.member({ schoolId: school.id, userId: leader.userId })
-  const teacher = await data.account()
-  await data.member({
-    schoolId: school.id,
-    userId: teacher.userId,
-    role: 'teacher',
-    givenName: 'Kari',
-    familyName: 'Nordmann',
-  })
+  for (const [givenName, familyName] of [
+    ['Ola', 'Hansen'],
+    ['Kari', 'Nordmann'],
+  ] as const) {
+    const teacher = await data.account()
+    await data.member({
+      schoolId: school.id,
+      userId: teacher.userId,
+      role: 'teacher',
+      givenName,
+      familyName,
+    })
+  }
   await data.offerClass(school.id, 'B')
   const year = Number(
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' })
@@ -74,34 +80,68 @@ test('the faglig leder makes the annual plan and records a guidance', async ({
   await create
     .getByLabel('Slik gjennomføres veiledning og kontroll')
     .fill('Veiledningssamtale med hver lærer hvert halvår.')
+  // Every suggestion starts ticked; Ola's is unticked, so he lands under "Uten linje".
+  const kari = create.getByLabel('Kari Nordmann: Årlig oppfølging, 1. halvår')
+  const ola = create.getByLabel('Ola Hansen: Årlig oppfølging, 1. halvår')
+  await expect(kari).toBeChecked()
+  await expect(ola).toBeChecked()
+  await ola.uncheck()
   await noAxeViolations(page)
   await create.getByRole('button', { name: 'Lag årsplan' }).click()
   await expect(create).toBeHidden()
+  await expect(page.getByText('Årsplanen er laget')).toBeVisible()
   await expect(page.getByText(/Åpen for endringer til/)).toBeVisible()
   await expect(
-    page.getByText('Veiledningssamtale med hver lærer hvert halvår.'),
+    page.getByText('Veiledningssamtale med hver lærer hvert halvår.', {
+      exact: true,
+    }),
   ).toBeVisible()
 
-  // "Uten linje" names the teacher and opens "Legg til linje" for them.
+  // The kept suggestion is Kari's line; "Endre linje" changes everything but the teacher.
+  const group = page.getByRole('list', { name: 'Linjene for Kari Nordmann' })
+  await expect(
+    group.getByText('Årlig oppfølging', { exact: true }),
+  ).toBeVisible()
+  await group
+    .getByRole('button', { name: 'Endre linje: Årlig oppfølging' })
+    .click()
+  const change = page.getByRole('dialog', { name: 'Endre linje' })
+  await expect(change.getByLabel('Lærer')).toHaveCount(0)
+  await change.getByLabel('Klasse').selectOption('B')
+  await change.getByLabel('Hva det gjelder').fill('Kjøring i by, trinn 3')
+  await noAxeViolations(page)
+  await change.getByRole('button', { name: 'Lagre endringen' }).click()
+  await expect(change).toBeHidden()
+  await expect(
+    group.getByText('Kjøring i by, trinn 3', { exact: true }),
+  ).toBeVisible()
+
+  // "Historikk" says what changed, who and when.
+  await group.getByText('Historikk (2)').click()
+  await expect(group.getByText('Endret linjen:')).toBeVisible()
+  await expect(
+    group.getByText(
+      'Hva det gjelder: Årlig oppfølging → Kjøring i by, trinn 3',
+    ),
+  ).toBeVisible()
+  await noAxeViolations(page)
+
+  // "Uten linje" names Ola and opens "Legg til linje" for him.
   await page
-    .getByRole('button', { name: 'Legg til linje for Kari Nordmann' })
+    .getByRole('button', { name: 'Legg til linje for Ola Hansen' })
     .click()
   const line = page.getByRole('dialog', { name: 'Legg til linje' })
   await expect(line.getByLabel('Lærer')).toHaveValue(/.+/)
   // A required field left empty says so before anything is sent.
   await line.getByRole('button', { name: 'Legg til linje' }).click()
   await expect(line.getByText('Fyll ut dette feltet.').first()).toBeVisible()
-  await line.getByRole('combobox', { name: /^Hva/ }).selectOption('both')
-  await line.getByLabel('Klasse').selectOption('B')
-  await line.getByLabel('Hva det gjelder').fill('Kjøring i by, trinn 3')
-  await line.getByLabel('Når').selectOption('first_half')
+  await line.getByRole('combobox', { name: /^Hva/ }).selectOption('control')
+  await line.getByLabel('Hva det gjelder').fill('Sikkerhetskurs på bane')
+  await line.getByLabel('Når').selectOption('second_half')
   await line.getByLabel('Formål').selectOption('routine')
   await noAxeViolations(page)
   await line.getByRole('button', { name: 'Legg til linje' }).click()
   await expect(line).toBeHidden()
-
-  const group = page.getByRole('region', { name: 'Linjene for Kari Nordmann' })
-  await expect(group.getByText('Kjøring i by, trinn 3')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Uten linje' })).toBeHidden()
 
   await group
@@ -120,18 +160,43 @@ test('the faglig leder makes the annual plan and records a guidance', async ({
   await expect(record).toBeHidden()
   await expect(group.getByText('Gjennomført 1 gang')).toBeVisible()
   await expect(
-    group.getByText('Gikk gjennom trinn 3 og kjøring i rundkjøring.'),
+    group.getByText('Gikk gjennom trinn 3 og kjøring i rundkjøring.', {
+      exact: true,
+    }),
   ).toBeVisible()
   await expect(group.getByText('Gjennomført', { exact: true })).toBeVisible()
+  // A line with a counted record offers no "Fjern linje".
+  await expect(group.getByRole('button', { name: /^Fjern linje/ })).toHaveCount(
+    0,
+  )
+
+  // Ola's line is removed into "Fjernede linjer", with its history.
+  const olaLines = page.getByRole('list', { name: 'Linjene for Ola Hansen' })
+  await olaLines
+    .getByRole('button', { name: 'Fjern linje: Sikkerhetskurs på bane' })
+    .click()
+  const remove = page.getByRole('dialog', { name: 'Fjerne linjen?' })
+  await noAxeViolations(page)
+  await remove.getByRole('button', { name: 'Fjern linjen' }).click()
+  await expect(remove).toBeHidden()
+  await expect(
+    page.getByRole('heading', { name: 'Fjernede linjer' }),
+  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Uten linje' })).toBeVisible()
   await noAxeViolations(page)
   await fitsTheWidth(page)
 
-  // The status filter lives in the URL and works on the lines loaded.
+  // The status filter lives in the URL, works on the lines loaded and says what it shows.
   await page.getByLabel('Status').selectOption('forsinket')
   await expect(page).toHaveURL(/status=forsinket/)
   await expect(page.getByText('Ingen linjer passer filteret.')).toBeVisible()
+  await expect(
+    page.getByRole('status').getByText('Viser 0 linjer'),
+  ).toBeAttached()
   await page.getByRole('link', { name: 'Vis alle linjer' }).click()
-  await expect(group.getByText('Kjøring i by, trinn 3')).toBeVisible()
+  await expect(
+    group.getByText('Kjøring i by, trinn 3', { exact: true }),
+  ).toBeVisible()
   await context.close()
 })
 
