@@ -15,7 +15,7 @@ Meetings as a case type (F-023 to F-026): participants, type, agenda points, dec
 ### 23. Annual plan · in-progress
 The yearly plan for guiding and controlling each teacher (F-019, F-020, F-022): create with suggested lines from last year, a lock date after which every change needs a reason, a real planned date per line, and closing the year.
 **Done when:** a new plan starts with suggested lines; lines can be edited freely before the lock date and only with a reason after it; each line has a due date; a closed plan can no longer change.
-spec [0025](../specs/0025-annual-plan/index.md) (shared with #24) · migration `0035` · code in `packages/core/src/planning/`, `packages/db/src/plans.ts`, `apps/web/src/features/planning/`
+spec [0025](../specs/0025-annual-plan/index.md) (shared with #24) · milestones 1 and 2 built · migrations `0035`, `0039` · code in `packages/core/src/planning/`, `packages/db/src/plans.ts`, `apps/web/src/features/planning/`
 Tasks: [issue 122](https://github.com/shift-primal/gront-lys-app/issues/122)
 
 ### 24. Plan executions · in-progress

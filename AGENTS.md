@@ -59,7 +59,7 @@ Doc conventions, so the docs stay small enough to read:
 - Design system: build all UI to `design.md` (art direction and the build mandate); token values live in `packages/ui/src/styles/tokens.css`.
 - Every UI string is a Paraglide message in `packages/i18n/messages/nb.json`; no hardcoded text in components.
 - All UI meets WCAG 2.1 AA: full keyboard use, visible focus, labelled controls, works at 390px wide.
-- Never log or send personal data: logs go through the redacting pino logger, Sentry sends stack traces only. The one exception is a problem report a person writes and sends themselves, to Sentry User Feedback ([spec 0031](docs/specs/0031-report-a-problem.md)).
+- Never log or send personal data: logs go through the redacting pino logger, Sentry sends stack traces only. The one exception is a problem report a person writes and sends themselves, to Sentry User Feedback ([spec 0031](docs/specs/0031-report-a-problem/index.md)).
 - Conventional commits: `feat(inbox): ...`, `fix(db): ...`.
 
 ## Tooling

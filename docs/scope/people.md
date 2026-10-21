@@ -26,17 +26,15 @@ Collect reportable changes (teachers, offered classes, leader roles) as they hap
 **Done when:** every reportable change lands on the next letter on its own; the letter downloads as a PDF; marking it sent clears those changes from readiness.
 Tasks: [issue 148](https://github.com/shift-primal/gront-lys-app/issues/148)
 
-### 40. Approvals matrix
-A read and confirm view of every teacher's approvals across classes (F-038), sharing the same data as the teacher card, so nothing is edited in two places.
-**Done when:** the matrix shows every teacher against every class, and a change made here shows on the teacher card at once (same record).
-Tasks: [issue 150](https://github.com/shift-primal/gront-lys-app/issues/150)
+### 40. Approvals matrix · done
+"Godkjenninger" on Lærere (F-038): every teacher against every class from the card's own rows, confirm in a cell, and the teacher list sorted by regodkjenning. Done · spec [0030](../specs/0030-approvals-matrix/index.md) · code in `packages/core/src/readiness/matrix.ts`, `apps/web/src/features/teachers/` (`matrix*.ts(x)`, `teacher-list.tsx`)
 
 ### 47. Guided school setup
 A guided path for a new school (F-089): school information → classes offered → teachers → authorisations → deputy leads → routines → first annual plan → first report, with a progress card until it's done.
 **Done when:** a new faglig leder can go from an empty school to a green readiness board by following the steps; each step shows what is left and links to the right page.
 Tasks: [issue 156](https://github.com/shift-primal/gront-lys-app/issues/156)
 
-### 51. Faglig leder handover and leaving · needs a decision
-Hand the faglig leder role to a successor or leave with no successor (spec 0002's `handover` and `noSuccessor` rules), with the successor invite, the warning that the successor must be approved as faglig leder (trafikklærerforskriften § 5), and naming any waiting leader invite the handover withdraws. Parked on #16 by specs 0002 and 0010; split out by spec 0013.
-**Done when:** the active faglig leder can hand over to an invited successor or an existing teacher in one confirmed step, or leave with an explicit "no successor" choice; the old leader stays a teacher; every step is in `member_event`.
+### 51. Faglig leder handover and leaving · [spec 0028](../specs/0028-leader-handover/index.md)
+Hand the faglig leder role to an active teacher or faglig medansvarlig in one confirmed step, or step down or leave with no successor after a hard warning (tof § 5-3 (1), § 5-12 (8)). An outside successor joins as a teacher first; there is no successor invite.
+**Done when:** the active faglig leder can hand over to an active teacher or faglig medansvarlig in one confirmed step, or step down or leave with an explicit "no successor" choice; the old leader stays a teacher on a handover; every step is in `member_event`.
 Tasks: [issue 158](https://github.com/shift-primal/gront-lys-app/issues/158)
