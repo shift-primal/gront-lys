@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
+import { addDays, osloDay } from '@gront-lys/core/oslo'
 import type { Page } from '@playwright/test'
 import {
   expect,
@@ -53,11 +54,13 @@ test('the faglig leder reads and filters the school log', async ({
     givenName: 'Kari',
     familyName: 'Nordmann',
   })
-  // Enough older entries for a second page.
+  // Enough older entries for a second page, one a day back from three weeks ago.
+  const from = addDays(osloDay(new Date()), -21)
   await data.auditEntries({
     schoolId: school.id,
     memberId: leaderId,
     count: 60,
+    from,
   })
 
   const { context, page } = await signedInContext(
@@ -75,6 +78,13 @@ test('the faglig leder reads and filters the school log', async ({
   ).toBeVisible()
   await expect(
     page.getByText('Den brukes ikke til å overvåke ansatte.', { exact: false }),
+  ).toBeVisible()
+  // AC-10: changes go at five years, reads at one, with the day the oldest read goes.
+  await expect(
+    page.getByText(
+      'Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Den eldste er fra',
+      { exact: false },
+    ),
   ).toBeVisible()
 
   const rows = logTable(page).getByRole('row')
@@ -97,15 +107,15 @@ test('the faglig leder reads and filters the school log', async ({
   await expect(person).toBeFocused()
 
   // "Til" before "Fra" says so and lists nothing.
-  await page.getByLabel('Fra').fill('2026-10-05')
-  await page.getByLabel('Til').fill('2026-10-01')
+  await page.getByLabel('Fra').fill(addDays(from, 4))
+  await page.getByLabel('Til').fill(from)
   await expect(
     page.getByText('Til-datoen kan ikke være før fra-datoen.'),
   ).toBeVisible()
   await expect(logTable(page)).toHaveCount(0)
 
   // A filter with no match offers "Nullstill filter", which clears every filter.
-  await page.getByLabel('Til').fill('2026-10-06')
+  await page.getByLabel('Til').fill(addDays(from, 5))
   await expect(
     page.getByText('Ingen oppføringer passer filteret.'),
   ).toBeVisible()
@@ -115,8 +125,8 @@ test('the faglig leder reads and filters the school log', async ({
 
   // "Område" and the dates: the leader's older openings only, two Oslo days of them.
   await page.getByLabel('Område').selectOption({ label: 'Innsyn og tilgang' })
-  await page.getByLabel('Fra').fill('2026-09-29')
-  await page.getByLabel('Til').fill('2026-09-30')
+  await page.getByLabel('Fra').fill(addDays(from, -2))
+  await page.getByLabel('Til').fill(addDays(from, -1))
   await expect(page).toHaveURL(/omrade=access/)
   await expect(rows.filter({ hasText: 'Åpnet skolen' })).toHaveCount(2)
 

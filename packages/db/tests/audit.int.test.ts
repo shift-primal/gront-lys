@@ -324,18 +324,22 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
         userId: pagedAccount,
         role: 'faglig_leder',
       })
-      // 120 entries across two logs, some on the same instant.
+      // 120 entries across two logs, some on the same instant, a month ago (inside the year
+      // reads are shown) and one microsecond past a whole second.
+      const base = new Date(
+        Math.floor(Date.now() / 1000) * 1000 - 30 * 24 * 60 * 60 * 1000,
+      ).toISOString()
       await dbs.owner.query(
         `insert into school_event (school_id, actor_member_id, kind, created_at)
-         select $1, $2, 'legal_name_changed', timestamptz '2026-01-01 00:00:00.000001+00' + (g / 2) * interval '1 second'
+         select $1, $2, 'legal_name_changed', $3::timestamptz + interval '1 microsecond' + (g / 2) * interval '1 second'
          from generate_series(1, 60) g`,
-        [paged.id, lead],
+        [paged.id, lead, base],
       )
       await dbs.owner.query(
         `insert into audit_event (school_id, actor_member_id, kind, session_id, created_at)
-         select $1, $2, 'school_opened', gen_random_uuid(), timestamptz '2026-01-01 00:00:00.000001+00' + (g / 2) * interval '1 second'
+         select $1, $2, 'school_opened', gen_random_uuid(), $3::timestamptz + interval '1 microsecond' + (g / 2) * interval '1 second'
          from generate_series(1, 60) g`,
-        [paged.id, lead],
+        [paged.id, lead, base],
       )
     })
 
