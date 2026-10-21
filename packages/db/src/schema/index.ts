@@ -37,7 +37,6 @@ export {
   teacherApprovalPeriod,
   teacherCompetence,
   teacherContinuingEducation,
-  teacherHealth,
   teacherProfile,
 } from './teacher.ts'
 export { schoolTable } from './tenant.ts'

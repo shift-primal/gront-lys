@@ -1,7 +1,11 @@
 import {
+  type ApprovalStatus,
   approvalStatus,
+  b96WithoutBe,
   type ContinuingEducationPart,
   type ContinuingEducationRow,
+  classGroupOf,
+  leaderEducationOn,
 } from '../people/approval-period.ts'
 import {
   type AuthorisationCheck,
@@ -27,6 +31,8 @@ export type ReadinessAuthorisation = {
   readonly classCode: string
   readonly version: number
   readonly endedOn: string | undefined
+  // Spec 0023, AC-19: the day the class's special education was completed.
+  readonly specialEducationOn: string | undefined
   readonly checks: readonly Pick<
     AuthorisationCheck,
     'id' | 'confirmedAt' | 'validUntil'
@@ -39,10 +45,10 @@ export type ReadinessMember = {
   readonly status: MemberStatus
   readonly employmentStatus: EmploymentStatus
   readonly teachesFirstAid: boolean
-  // Spec 0023: the period end SVV set, the health certificate's delivery and the etterutdanning
-  // rows.
-  readonly approvalPeriodEndsOn: string | undefined
-  readonly healthDeliveredOn: string | undefined
+  // Spec 0023: the period SVV set and the etterutdanning rows.
+  readonly approvalPeriod:
+    | { readonly startsOn: string; readonly endsOn: string }
+    | undefined
   readonly continuingEducation: readonly ContinuingEducationRow[]
   readonly competences: readonly CompetencePeriod[]
   readonly authorisations: readonly ReadinessAuthorisation[]
@@ -78,6 +84,8 @@ export type ReadinessRule =
   | 'tlf_19_1'
   | 'tlf_19_2'
   | 'tlf_19_3'
+  | 'svv_new_approval'
+  | 'tlf_9_1'
   | 'tof_6_1_5'
   | 'tof_6_6_5'
   | 'tlf_5_1'
@@ -85,7 +93,6 @@ export type ReadinessRule =
 export type CardSection =
   | 'klassegodkjenninger'
   | 'kompetanse'
-  | 'helseattest'
   | 'godkjenning'
   | 'faglig-medansvarlig'
 
@@ -114,9 +121,11 @@ export type PersonGapKind =
   | 'first_aid_instructor_missing'
   | 'approval_period_missing'
   | 'health_due'
-  | 'health_missing'
+  | 'health_unconfirmed'
   | 'continuing_education_due'
   | 'continuing_education_missing'
+  | 'continuing_education_on_hold'
+  | 'b96_without_be'
   | 'deputy_without_area'
   | 'leader_course_missing'
 
@@ -165,10 +174,11 @@ export type Readiness = {
 export type ReadinessCounts = { readonly red: number; readonly yellow: number }
 
 // The classes whose authorisation gives cover for a class (AC-4): B78 is never authorised on its
-// own and counts through B (spec 0015); only a BE teacher may teach B96 (tlf § 9).
+// own and counts through B (spec 0015); only a BE teacher may teach B96 (tlf § 9 (1), since
+// 1 March 2026).
 export function coveringClasses(code: string): readonly string[] {
   if (code === 'B78') return ['B']
-  if (code === 'B96') return ['B96', 'BE']
+  if (code === 'B96') return ['BE']
   return [code]
 }
 
@@ -177,18 +187,60 @@ type Held = {
   readonly row: ReadinessAuthorisation
   readonly state: AuthorisationState
   readonly active: boolean
+  // Active, and the right to teach the class not lost to a part missing after the period end
+  // (spec 0023 amended, AC-23): the only thing that gives cover or counts as a teacher.
+  readonly teaches: boolean
 }
 
 function heldBy(member: ReadinessMember, today: string): readonly Held[] {
-  return member.authorisations.map((row) => {
+  const rows = member.authorisations.map((row) => {
     const state = authorisationState(row, row.checks, today)
-    return {
-      member,
-      row,
-      state,
-      active: isActiveAuthorisation(state, member, member),
-    }
+    return { row, state, active: isActiveAuthorisation(state, member, member) }
   })
+  const status = statusOf(
+    member,
+    rows.filter((r) => r.active).map((r) => r.row),
+    today,
+  )
+  return rows.map((r) => ({
+    member,
+    ...r,
+    teaches: r.active && !rightLost(r.row.classCode, status),
+  }))
+}
+
+// Spec 0023: the member's approval status over their active classes, none without a period.
+function statusOf(
+  member: ReadinessMember,
+  activeRows: readonly ReadinessAuthorisation[],
+  today: string,
+): ApprovalStatus<ReadinessMember['continuingEducation'][number]> | undefined {
+  if (member.approvalPeriod === undefined) return undefined
+  return approvalStatus(
+    {
+      role: member.role,
+      period: member.approvalPeriod,
+      rows: member.continuingEducation,
+      activeClasses: activeRows.map((row) => ({
+        code: row.classCode,
+        specialEducationOn: row.specialEducationOn,
+      })),
+      leaderEducationOn: leaderEducationOn(member.competences),
+    },
+    today,
+  )
+}
+
+// AC-23: after the end, a missing general part loses every class (tlf § 19 (1)) and a missing
+// class group part that group's classes (§ 19 (2)). B78 counts through B, which owes no group.
+function rightLost(
+  code: string,
+  status: ApprovalStatus<ContinuingEducationRow> | undefined,
+): boolean {
+  const missing = (part: ContinuingEducationPart | undefined) =>
+    part !== undefined &&
+    status?.parts.some((p) => p.part === part && p.state === 'missing') === true
+  return missing('general') || missing(classGroupOf(code))
 }
 
 // Still at the school: not deactivated and not left (spec 0015, AC-6).
@@ -213,19 +265,22 @@ function activeIn(
   held: readonly Held[],
   codes: readonly string[],
 ): Held | undefined {
-  return held.find((h) => h.active && codes.includes(h.row.classCode))
+  return held.find((h) => h.teaches && codes.includes(h.row.classCode))
 }
 
-// A fix for a missing cover: confirm the person's current row in the class when one exists,
-// else their card at "Klassegodkjenninger" (AC-5).
+// A fix for a missing cover: the card at "Godkjenning og etterutdanning" when an active row lost
+// its right to a missing part (AC-23), else confirm the person's current row in the class when one
+// exists, else their card at "Klassegodkjenninger" (AC-5).
 function coverFix(
   held: readonly Held[],
   memberId: string,
   codes: readonly string[],
 ) {
-  const current = held.find(
-    (h) => h.row.endedOn === undefined && codes.includes(h.row.classCode),
-  )
+  const inClass = held.filter((h) => codes.includes(h.row.classCode))
+  if (inClass.some((h) => h.active)) {
+    return { kind: 'card', memberId, section: 'godkjenning' } as const
+  }
+  const current = inClass.find((h) => h.row.endedOn === undefined)
   return current
     ? ({ kind: 'confirm', authorisationId: current.row.id } as const)
     : ({ kind: 'card', memberId, section: 'klassegodkjenninger' } as const)
@@ -383,6 +438,21 @@ function personReadiness(
     })
   }
   gaps.push(...approvalGaps(member, held, today))
+  const activeCodes = held.filter((h) => h.active).map((h) => h.row.classCode)
+  if (b96WithoutBe(activeCodes)) {
+    gaps.push({
+      kind: 'b96_without_be',
+      tone: 'warning',
+      rule: 'tlf_9_1',
+      fix: {
+        kind: 'card',
+        memberId: member.id,
+        section: 'klassegodkjenninger',
+      },
+      memberId: member.id,
+      classCode: 'B96',
+    })
+  }
   if (member.role === 'deputy_lead' && !holdsArea) {
     gaps.push({
       kind: 'deputy_without_area',
@@ -429,21 +499,20 @@ const partRule: Readonly<Record<ContinuingEducationPart, ReadinessRule>> = {
   leader: 'tlf_19_3',
 }
 
-// Spec 0023, AC-7 to AC-9: without a period end, one yellow gap and nothing else; with one, the
-// health certificate and each part owed, yellow in its warning window and red once the period
-// has ended without it (the approval is lost, tlf § 19 and § 20).
+// Spec 0023, AC-7 to AC-9, AC-20: without a period, one yellow gap and nothing else; with one,
+// the health reminder and each part owed, yellow in its warning window and red once the period
+// has ended without it (the approval is lost, tlf § 19), and yellow for a new approval on hold.
 function approvalGaps(
   member: ReadinessMember,
   held: readonly Held[],
   today: string,
 ): readonly ReadinessGap<PersonGapKind>[] {
-  const end = member.approvalPeriodEndsOn
   const fix = {
     kind: 'card',
     memberId: member.id,
     section: 'godkjenning',
   } as const
-  if (end === undefined) {
+  if (member.approvalPeriod === undefined) {
     return [
       {
         kind: 'approval_period_missing',
@@ -454,43 +523,49 @@ function approvalGaps(
       },
     ]
   }
-  const status = approvalStatus(
-    {
-      role: member.role,
-      periodEndsOn: end,
-      healthDeliveredOn: member.healthDeliveredOn,
-      rows: member.continuingEducation,
-      activeClassCodes: held
-        .filter((h) => h.active)
-        .map((h) => h.row.classCode),
-    },
+  const end = member.approvalPeriod.endsOn
+  const status = statusOf(
+    member,
+    held.filter((h) => h.active).map((h) => h.row),
     today,
   )
+  if (status === undefined) return []
   const gaps: ReadinessGap<PersonGapKind>[] = []
-  if (status.health === 'due' || status.health === 'missing') {
+  if (status.health !== undefined) {
+    const due = status.health === 'due'
     gaps.push({
-      kind: status.health === 'due' ? 'health_due' : 'health_missing',
-      tone: status.health === 'due' ? 'warning' : 'danger',
-      rule: status.health === 'due' ? 'tlf_18_5' : 'tlf_20',
-      fix: { kind: 'card', memberId: member.id, section: 'helseattest' },
+      kind: due ? 'health_due' : 'health_unconfirmed',
+      tone: 'warning',
+      rule: due ? 'tlf_18_5' : 'tlf_20',
+      fix,
       memberId: member.id,
       date: end,
     })
   }
   for (const { part, state } of status.parts) {
-    if (state !== 'due' && state !== 'missing') continue
-    gaps.push({
-      kind:
-        state === 'due'
-          ? 'continuing_education_due'
-          : 'continuing_education_missing',
-      tone: state === 'due' ? 'warning' : 'danger',
-      rule: partRule[part],
-      fix,
-      memberId: member.id,
-      date: end,
-      part,
-    })
+    const base = { fix, memberId: member.id, date: end, part }
+    if (state === 'due') {
+      gaps.push({
+        ...base,
+        kind: 'continuing_education_due',
+        tone: 'warning',
+        rule: partRule[part],
+      })
+    } else if (state === 'missing') {
+      gaps.push({
+        ...base,
+        kind: 'continuing_education_missing',
+        tone: 'danger',
+        rule: partRule[part],
+      })
+    } else if (state === 'on_hold') {
+      gaps.push({
+        ...base,
+        kind: 'continuing_education_on_hold',
+        tone: 'warning',
+        rule: 'svv_new_approval',
+      })
+    }
   }
   return gaps
 }

@@ -10,6 +10,7 @@ import {
   readAuthorisationsOf,
   readHeldAreas,
   removeAuthorisation,
+  saveSpecialEducation,
 } from '../src/authorisations.ts'
 import { listTeachers } from '../src/teachers.ts'
 import { type Tx, withSchool } from '../src/tenancy.ts'
@@ -450,6 +451,120 @@ describe.skipIf(!testEnv)('class authorisations (spec 0015)', () => {
         ok: false,
         error: 'stale',
       })
+    })
+  })
+
+  describe('special education (spec 0023, AC-16, AC-21)', () => {
+    async function waiting() {
+      const t = await newTeacher()
+      const added = await asLeader((tx) =>
+        addAuthorisations(tx, {
+          ...byLeader(t.id),
+          classes: [{ code: 'B', validUntil: undefined }],
+          check: undefined,
+        }),
+      )
+      if (!added.ok) throw new Error(added.error)
+      const [id] = added.value.ids
+      if (!id) throw new Error('no row')
+      return { t, id }
+    }
+    const save = (
+      memberId: string,
+      id: string,
+      version: number,
+      specialEducationOn?: string,
+    ) =>
+      asLeader((tx) =>
+        saveSpecialEducation(tx, {
+          ...byLeader(memberId),
+          id,
+          version,
+          specialEducationOn,
+        }),
+      )
+    const dayOf = async (id: string) => {
+      const { rows } = await dbs.owner.query(
+        'select special_education_on::text as day from class_authorisation where id = $1',
+        [id],
+      )
+      return rows[0]?.day
+    }
+
+    it('takes one day for every class added, not after today', async () => {
+      const t = await newTeacher()
+      const add = (specialEducationOn: string) =>
+        asLeader((tx) =>
+          addAuthorisations(tx, {
+            ...byLeader(t.id),
+            classes: [
+              { code: 'BE', validUntil: undefined },
+              { code: 'B96', validUntil: undefined },
+            ],
+            check: undefined,
+            specialEducationOn,
+          }),
+        )
+      expect(await add('2026-10-17')).toEqual({ ok: false, error: 'in_future' })
+      const added = await add('2025-06-01')
+      if (!added.ok) throw new Error(added.error)
+      for (const id of added.value.ids) {
+        expect(await dayOf(id)).toBe('2025-06-01')
+      }
+      const rows = await asLeader((tx) => readAuthorisations(tx, t.id))
+      expect(rows.map((r) => r.specialEducationOn)).toEqual([
+        '2025-06-01',
+        '2025-06-01',
+      ])
+    })
+
+    it('sets, keeps and clears the day on the version loaded, one event each', async () => {
+      const { t, id } = await waiting()
+      expect(await save(t.id, id, 1, '2025-06-01')).toEqual({
+        ok: true,
+        value: { version: 2 },
+      })
+      expect(await save(t.id, id, 2, '2025-06-01')).toEqual({
+        ok: true,
+        value: { version: 2 },
+      })
+      expect(await save(t.id, id, 1, '2025-07-01')).toEqual({
+        ok: false,
+        error: 'stale',
+      })
+      expect(await save(t.id, id, 2, '2026-10-17')).toEqual({
+        ok: false,
+        error: 'in_future',
+      })
+      expect(await save(t.id, id, 2)).toEqual({
+        ok: true,
+        value: { version: 3 },
+      })
+      expect(await dayOf(id)).toBeNull()
+      expect(await events(t.id)).toEqual([
+        'authorisation_added',
+        'special_education_changed',
+        'special_education_changed',
+      ])
+      await dbs.owner.query(
+        `update class_authorisation set ended_on = '2026-10-16' where id = $1`,
+        [id],
+      )
+      expect(await save(t.id, id, 4, '2025-06-01')).toEqual({
+        ok: false,
+        error: 'ended',
+      })
+    })
+
+    it('lets no teacher set their own day: the update finds no row', async () => {
+      const { t, id } = await waiting()
+      expect(
+        await stateAs(
+          t.account,
+          sql`update class_authorisation set special_education_on = '2025-06-01' where id = ${id}`,
+        ),
+      ).toBe('ok')
+      expect(await dayOf(id)).toBeNull()
     })
   })
 

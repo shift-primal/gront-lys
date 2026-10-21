@@ -8,7 +8,6 @@ import {
   saveCompetenceForm,
   teacherContactForm,
   teacherEmploymentForm,
-  teacherHealthForm,
   teacherListStatusSchema,
   teacherTeachingForm,
 } from '@gront-lys/core/people'
@@ -27,7 +26,6 @@ import {
   saveTeacherCompetenceAction,
   saveTeacherContactAction,
   saveTeacherEmploymentAction,
-  saveTeacherHealthAction,
   saveTeacherTeachingAction,
 } from './actions'
 
@@ -95,15 +93,6 @@ export const saveTeacherEmployment = createServerFn({ method: 'POST' })
         stepUp: (data) => data.status === 'left',
       },
     ),
-  )
-
-export const saveTeacherHealth = createServerFn({ method: 'POST' })
-  .validator(schoolInput(teacherHealthForm))
-  .handler(
-    schoolHandler('teacher.editCard', (ctx) => saveTeacherHealthAction(ctx), {
-      ...hide,
-      target: (data) => data.memberId,
-    }),
   )
 
 // "Godkjenning og etterutdanning" (spec 0023, AC-14): the leader's writes, on the card's person.

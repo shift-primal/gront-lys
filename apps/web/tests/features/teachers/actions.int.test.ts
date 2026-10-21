@@ -19,7 +19,6 @@ import {
   removeContinuingEducationAction,
   saveApprovalPeriodAction,
   saveTeacherContactAction,
-  saveTeacherHealthAction,
   saveTeacherTeachingAction,
 } from '../../../src/features/teachers/actions.ts'
 import { signedInAs } from '../../support/signed-in'
@@ -153,21 +152,12 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
     expect(mine).toEqual({ ok: false, error: 'not_found' })
   })
 
-  it('shows the health date to the leader and the person, and lets only the leader edit beyond the contact', async () => {
-    const saved = await runSchoolAction(deps(leaderUser), {
-      action: 'teacher.editCard',
-      hideForbidden: true,
-      targetId: teacher,
-      data: { slug: school.slug, memberId: teacher, deliveredOn: '2026-08-31' },
-      handler: (ctx) => saveTeacherHealthAction(ctx, now),
-    })
-    expect(saved).toEqual({ ok: true, value: { version: 1 } })
+  it('shows the approval to the leader and the person, and lets only the leader edit beyond the contact', async () => {
     const asLeader = await open(leaderUser, teacher)
     if (!asLeader.ok) throw new Error(asLeader.error)
-    expect(asLeader.value.health?.deliveredOn).toBe('2026-08-31')
-    // No period end yet, so nothing counts and nothing is owed (spec 0023, AC-7).
+    // No period yet, so nothing is owed (spec 0023, AC-7).
     expect(asLeader.value.approval?.period).toBeUndefined()
-    expect(asLeader.value.approval?.healthCounted).toBe(false)
+    expect(asLeader.value.approval?.health).toBeUndefined()
     expect(asLeader.value.canList).toBe(true)
     const mine = await runSchoolAction(deps(teacherUser), {
       action: 'school.open',
@@ -177,13 +167,11 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
     })
     if (!mine.ok) throw new Error(mine.error)
     expect(mine.value.memberId).toBe(teacher)
-    expect(mine.value.health?.deliveredOn).toBe('2026-08-31')
     expect(mine.value.approval).toBeDefined()
     expect(mine.value.canList).toBe(false)
     expect(mine.value.editable).toEqual({
       contact: false,
       employment: false,
-      health: false,
       teaching: false,
       competences: false,
       authorisations: false,
@@ -247,7 +235,11 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
         data: { slug: school.slug, ...data },
         handler,
       })
-    const period = { memberId: teacher, periodEndsOn: '2026-12-31' }
+    const period = {
+      memberId: teacher,
+      periodStartsOn: '2025-01-01',
+      periodEndsOn: '2026-12-31',
+    }
     expect(
       await write(teacherUser, period, (ctx) =>
         saveApprovalPeriodAction(ctx, now),
@@ -288,8 +280,8 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
     expect(mine.value.approval).toMatchObject({
       version: 1,
       period: { start: '2025-01-01', end: '2026-12-31' },
-      healthCounted: true,
-      health: 'done',
+      // 14 October 2026 is inside the last six months (spec 0023, AC-13).
+      health: 'due',
       parts: [{ part: 'general', state: 'done' }],
       otherRows: [],
     })
@@ -312,28 +304,6 @@ describe.skipIf(!testEnv)('the teacher list and card actions', () => {
         (ctx) => removeContinuingEducationAction(ctx, now),
       ),
     ).toEqual({ ok: true, value: undefined })
-  })
-
-  // Spec 0023, AC-13: the health column's delivery and its state from the board's own rule.
-  it('lists the health delivery with Mangler or Skal leveres', async () => {
-    await dbs.owner.query(
-      `insert into teacher_approval_period (school_id, member_id, period_ends_on)
-       values ($1, $2, '2025-12-31'), ($1, $3, '2026-12-31')`,
-      [school.id, otherTeacher, leader],
-    )
-    const listed = await list(leaderUser)
-    if (!listed.ok) throw new Error(listed.error)
-    const row = (id: string) => listed.value.rows.find((r) => r.id === id)
-    expect(row(teacher)).toMatchObject({
-      healthDeliveredOn: '2026-08-31',
-      healthState: 'done',
-    })
-    expect(row(otherTeacher)).toMatchObject({
-      healthDeliveredOn: undefined,
-      healthState: 'missing',
-    })
-    expect(row(leader)?.healthState).toBe('due')
-    expect(row(office)).toBeUndefined()
   })
 
   it('answers read_only to a write in a closed school, and still opens the card', async () => {

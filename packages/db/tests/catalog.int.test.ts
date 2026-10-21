@@ -351,7 +351,6 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       teacher_approval_period: all,
       teacher_competence: all,
       teacher_continuing_education: all,
-      teacher_health: all,
       teacher_profile: all,
       // Better Auth's two factor row (spec 0014).
       two_factor: all,
@@ -386,7 +385,6 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       'teacher_approval_period',
       'teacher_competence',
       'teacher_continuing_education',
-      'teacher_health',
       'teacher_profile',
     ])
   })

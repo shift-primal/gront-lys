@@ -38,14 +38,13 @@ export const purgeOrder = [
   'teacher_approval_period',
   'teacher_continuing_education',
   'teacher_competence',
-  'teacher_health',
   'teacher_profile',
   'class_offered',
   'member_invite',
   'member',
 ] as const
 
-// A leaver's own teacher card goes with their name (AC-6): contact, competences, health and the
+// A leaver's own teacher card goes with their name (AC-6): contact, competences and the
 // approval period are about the person, not the school's record of guidance and control.
 // A withdrawn invite keeps its email (spec 0010), so it goes too.
 const cardTables = [
@@ -53,7 +52,6 @@ const cardTables = [
   'teacher_approval_period',
   'teacher_continuing_education',
   'teacher_competence',
-  'teacher_health',
   'teacher_profile',
 ] as const
 

@@ -4,6 +4,7 @@ import type {
   ConfirmAuthorisationForm,
   EndAuthorisationForm,
   RemoveAuthorisationForm,
+  SpecialEducationForm,
 } from '@gront-lys/core/people'
 import { err } from '@gront-lys/core/result'
 import {
@@ -12,6 +13,7 @@ import {
   confirmAuthorisation,
   endAuthorisation,
   removeAuthorisation,
+  saveSpecialEducation,
 } from '@gront-lys/db'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
 
@@ -47,6 +49,7 @@ export function addAuthorisationsAction(
       shownNote: data.check.shownNote,
       checkedOn: data.check.checkedOn,
     },
+    specialEducationOn: data.specialEducationOn,
   })
 }
 
@@ -94,5 +97,20 @@ export async function removeAuthorisationAction(
     ...writer(scope, memberId, now),
     id: data.id,
     version: data.version,
+  })
+}
+
+// "Spesialutdanning" (spec 0023, AC-21): the card is the row's member's.
+export async function saveSpecialEducationAction(
+  { tx, scope, data }: Ctx<SpecialEducationForm>,
+  now = new Date(),
+) {
+  const memberId = await authorisationMemberId(tx, data.id)
+  if (!memberId) return err('stale')
+  return saveSpecialEducation(tx, {
+    ...writer(scope, memberId, now),
+    id: data.id,
+    version: data.version,
+    specialEducationOn: data.specialEducationOn,
   })
 }

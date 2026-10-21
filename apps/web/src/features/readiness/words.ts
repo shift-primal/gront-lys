@@ -47,8 +47,8 @@ const gapWords: Readonly<
   first_aid_instructor_missing: () => m.readiness_gap_first_aid(),
   approval_period_missing: () => m.readiness_gap_approval_period_missing(),
   health_due: (gap) => m.readiness_gap_health_due({ date: dateOf(gap) }),
-  health_missing: (gap) =>
-    m.readiness_gap_health_missing({ date: dateOf(gap) }),
+  health_unconfirmed: (gap) =>
+    m.readiness_gap_health_unconfirmed({ date: dateOf(gap) }),
   continuing_education_due: (gap) =>
     m.readiness_gap_continuing_education_due({
       part: partOf(gap),
@@ -59,6 +59,9 @@ const gapWords: Readonly<
       part: partOf(gap),
       date: dateOf(gap),
     }),
+  continuing_education_on_hold: (gap) =>
+    m.readiness_gap_continuing_education_on_hold({ part: partOf(gap) }),
+  b96_without_be: () => m.readiness_gap_b96_without_be(),
   deputy_without_area: () => m.readiness_gap_deputy_without_area(),
   leader_course_missing: () => m.readiness_gap_leader_course(),
 }
@@ -78,6 +81,8 @@ export const ruleWords: Readonly<Record<ReadinessRule, () => string>> = {
   tlf_19_1: m.readiness_rule_tlf_19_1,
   tlf_19_2: m.readiness_rule_tlf_19_2,
   tlf_19_3: m.readiness_rule_tlf_19_3,
+  svv_new_approval: m.readiness_rule_svv_new_approval,
+  tlf_9_1: m.readiness_rule_tlf_9_1,
   tof_6_1_5: m.readiness_rule_tof_6_1_5,
   tof_6_6_5: m.readiness_rule_tof_6_6_5,
   tlf_5_1: m.readiness_rule_tlf_5_1,

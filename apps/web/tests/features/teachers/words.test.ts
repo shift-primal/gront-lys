@@ -8,7 +8,6 @@ import {
   areaWord,
   authorisationRefusalText,
   authorisationStateWord,
-  healthStateWord,
   kindWord,
   partWord,
   periodText,
@@ -26,23 +25,12 @@ describe('teacher words', () => {
     expect(statusWord('left').text).toBe('Sluttet')
   })
 
-  it('says Mangler or Skal leveres beside a health delivery (spec 0023, AC-13)', () => {
-    expect(healthStateWord('missing')).toEqual({
-      text: 'Mangler',
-      tone: 'danger',
-    })
-    expect(healthStateWord('due')).toEqual({
-      text: 'Skal leveres',
-      tone: 'warning',
-    })
-    expect(healthStateWord('done')).toBeUndefined()
-    expect(healthStateWord(undefined)).toBeUndefined()
-  })
-
   it('names every etterutdanning part with its days (spec 0023, AC-4)', () => {
     for (const part of continuingEducationParts) {
       expect(partWord(part), part).toMatch(/\(\d dager\)$/)
     }
+    // Amended 2026-10-21: B96 sits in the BE group.
+    expect(partWord('be')).toBe('Klasse BE og B kode 96 (2 dager)')
     expect(partWord('heavy')).toBe('Klasse C og D (2 dager)')
   })
 

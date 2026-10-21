@@ -107,39 +107,6 @@ export const teacherProfile = schoolTable(
   },
 )
 
-// The day the health certificate was delivered to Statens vegvesen (spec 0023, AC-3), apart so
-// the policies hide it whole: only the leader and the person read it, only the leader writes it,
-// and leaving deletes it (spec 0013, AC-7, AC-9).
-export const teacherHealth = schoolTable(
-  'teacher_health',
-  {
-    memberId: uuid('member_id').notNull(),
-    deliveredOn: date('delivered_on').notNull(),
-  },
-  {
-    appPolicies: [
-      ...leaderWrites('teacher_health'),
-      pgPolicy('teacher_health_app_update', {
-        for: 'update',
-        to: appRole,
-        using: leader,
-        withCheck: leader,
-      }),
-    ],
-    extras: (t) => [
-      foreignKey({
-        name: memberFk('teacher_health'),
-        columns: [t.schoolId, t.memberId],
-        foreignColumns: [member.schoolId, member.id],
-      }).onDelete('restrict'),
-      uniqueIndex('teacher_health_school_id_member_id_unique').on(
-        t.schoolId,
-        t.memberId,
-      ),
-    ],
-  },
-)
-
 // A teacher's courses and approvals (AC-11). The leader deletes a row typed by mistake.
 export const teacherCompetence = schoolTable(
   'teacher_competence',
@@ -190,12 +157,13 @@ export const teacherCompetence = schoolTable(
   },
 )
 
-// The end of the person's approval period as SVV set it (spec 0023, AC-1); the start, the health
-// window and the etterutdanning warning are worked out from it in core. One row per person.
+// The person's approval period as SVV set it (spec 0023, AC-1); the health window and the
+// etterutdanning warning are worked out from its end in core. One row per person.
 export const teacherApprovalPeriod = schoolTable(
   'teacher_approval_period',
   {
     memberId: uuid('member_id').notNull(),
+    periodStartsOn: date('period_starts_on').notNull(),
     periodEndsOn: date('period_ends_on').notNull(),
   },
   {
@@ -221,6 +189,14 @@ export const teacherApprovalPeriod = schoolTable(
       check(
         'teacher_approval_period_ends_on_range',
         sql`period_ends_on between '1950-01-01' and '2100-12-31'`,
+      ),
+      check(
+        'teacher_approval_period_starts_on_range',
+        sql`period_starts_on between '1950-01-01' and '2100-12-31'`,
+      ),
+      check(
+        'teacher_approval_period_starts_before_end',
+        sql`period_starts_on < period_ends_on`,
       ),
     ],
   },

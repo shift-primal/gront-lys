@@ -267,6 +267,13 @@
       "when": 1792578922992,
       "tag": "0037_hospitering_counted",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792584514759,
+      "tag": "0038_approval_rule_fixes",
+      "breakpoints": true
     }
   ]
 }

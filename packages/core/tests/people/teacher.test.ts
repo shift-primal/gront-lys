@@ -18,7 +18,6 @@ import {
   type TeacherProfile,
   teacherContactForm,
   teacherEmploymentForm,
-  teacherHealthForm,
 } from '../../src/people/teacher.ts'
 
 const today = '2026-10-14'
@@ -194,20 +193,13 @@ describe('the section forms (AC-6, AC-8, AC-13)', () => {
       ),
     ).toEqual(['end_before_start'])
   })
-
-  it('removes the health date when none is sent', () => {
-    expect(teacherHealthForm.parse({ memberId, version: 1 })).toEqual({
-      memberId,
-      version: 1,
-    })
-  })
 })
 
 describe('editableSections (AC-4 to AC-11)', () => {
   it('lets the leader edit every section of a live card', () => {
     expect(
       Object.values(editableSections(leader, teacher, noProfile, false)),
-    ).toEqual([true, true, true, true, true, true, true])
+    ).toEqual([true, true, true, true, true, true])
   })
 
   it('edits nothing in a closed school or on a deactivated member', () => {
@@ -230,7 +222,6 @@ describe('editableSections (AC-4 to AC-11)', () => {
     expect(editableSections(teacherActor, teacher, on, false)).toEqual({
       contact: true,
       employment: false,
-      health: false,
       teaching: false,
       competences: false,
       authorisations: false,

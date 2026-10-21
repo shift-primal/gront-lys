@@ -130,10 +130,6 @@ export const teacherEmploymentParts = z.object(employmentShape)
 export const teacherEmploymentFields =
   teacherEmploymentParts.superRefine(employmentIsWhole)
 
-// "Helseattest" (spec 0023, AC-3): the date it was delivered to Statens vegvesen. The form always
-// holds a date; removing sends none.
-export const teacherHealthFields = z.object({ deliveredOn: day })
-
 // "Undervisning" (AC-10).
 export const teacherTeachingFields = z.object({
   tgk: z.boolean(),
@@ -182,11 +178,6 @@ export const teacherContactForm = teacherContactFields.extend({
 export const teacherEmploymentForm = z
   .object({ memberId, version: version.optional(), ...employmentShape })
   .superRefine(employmentIsWhole)
-export const teacherHealthForm = z.object({
-  memberId,
-  version: version.optional(),
-  deliveredOn: day.optional(),
-})
 export const teacherTeachingForm = teacherTeachingFields.extend({
   memberId,
   version: version.optional(),
@@ -202,7 +193,6 @@ export const removeCompetenceForm = z.object({ id: z.uuid(), version })
 export type TeacherContactForm = z.infer<typeof teacherContactForm>
 export type TeacherEmploymentFields = z.infer<typeof teacherEmploymentFields>
 export type TeacherEmploymentForm = z.infer<typeof teacherEmploymentForm>
-export type TeacherHealthForm = z.infer<typeof teacherHealthForm>
 export type TeacherTeachingForm = z.infer<typeof teacherTeachingForm>
 export type TeacherCompetenceFields = z.infer<typeof teacherCompetenceFields>
 export type AddCompetenceForm = z.infer<typeof addCompetenceForm>
@@ -303,7 +293,6 @@ export function shownEmploymentStatus(
 export type CardSection =
   | 'contact'
   | 'employment'
-  | 'health'
   | 'teaching'
   | 'competences'
   // "Klassegodkjenninger" (spec 0015, AC-1): the leader only.
@@ -316,7 +305,6 @@ export type CardEditable = Readonly<Record<CardSection, boolean>>
 const nothingEditable: CardEditable = {
   contact: false,
   employment: false,
-  health: false,
   teaching: false,
   competences: false,
   authorisations: false,
@@ -337,7 +325,6 @@ export function editableSections(
     return {
       contact: true,
       employment: true,
-      health: true,
       teaching: true,
       competences: true,
       authorisations: true,
@@ -368,8 +355,8 @@ export type EmploymentError =
   | 'invalid_date'
 
 // "Ansettelse" (AC-8, AC-9). Returns the new profile and whether the save is a leaving, which
-// the edge writes in the same transaction: the health row deleted and the member deactivated
-// (an invited member withdrawn first). The edge refuses `deputy_areas_open` before this.
+// the edge writes in the same transaction: the member deactivated (an invited member withdrawn
+// first). The edge refuses `deputy_areas_open` before this.
 export function employmentChange(
   actor: CardActor,
   target: CardMember,
