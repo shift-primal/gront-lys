@@ -56,7 +56,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 32 | [Live inbox updates](inbox.md) | Slice 7 | planned |
 | 33 | [Reports and archived PDF](evidence.md) | Slice 8 | planned |
 | 34 | [Historical backfill and bulk import](evidence.md) | Slice 8 | planned |
-| 35 | [Landing, privacy, and terms pages](launch.md) | Slice 9 | planned |
+| 35 | [Landing, privacy, and terms pages](launch.md) | Slice 9 | done |
 | 36 | [Error monitoring and usage stats](launch.md) | Slice 9 | planned |
 | 37 | [Inspection package](evidence.md) | Next | planned |
 | 38 | [Change notice to Statens vegvesen](people.md) | Next | planned |
@@ -87,7 +87,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 2 done, 3 in progress, 2 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
-- [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem. 1 done, 3 planned.
+- [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem. 2 done, 2 planned.
 
 ## Phases
 
