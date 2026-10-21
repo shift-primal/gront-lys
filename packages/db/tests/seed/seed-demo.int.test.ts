@@ -18,6 +18,9 @@ const demoPassword = 'passord-for-utvikling'
 describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
   let dbs: TestDbs
   let fx: Fixture
+  // One clock for the whole file: the seed stamps with it and every check compares to it, never
+  // the database clock (issue 134).
+  const now = new Date()
 
   beforeAll(() => {
     dbs = connectTestDbs()
@@ -47,7 +50,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       appUrl: testEnv.TEST_DATABASE_URL,
       demoPassword,
       authSecret: 'en-hemmelighet-bare-for-tester-0123456789',
-      now: new Date(),
+      now,
     })
   }
 
@@ -163,7 +166,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
        where s.slug = 'trafikkskole-nord'
        order by m.given_name`,
     )
-    const year = Number(osloDay(new Date()).slice(0, 4))
+    const year = Number(osloDay(now).slice(0, 4))
     expect(rows).toEqual([
       {
         year,
@@ -191,14 +194,14 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
 
   it('gives a Nord teacher a follow up from the faglig leder, due ahead (spec 0019)', async () => {
     const { rows } = await dbs.owner.query(
-      // Today in Europe/Oslo from this process, never the database clock.
+      // Today in Europe/Oslo from the seed's own clock, never the database clock.
       `select c.number, c.step, c.due_on > $1::date as ahead, u.email as owner
        from case_file c
        join school s on s.id = c.school_id
        join member m on m.id = c.owner_member_id
        join "user" u on u.id = m.user_id
        where s.slug = 'trafikkskole-nord' and c.type = 'follow_up'`,
-      [osloDay(new Date())],
+      [osloDay(now)],
     )
     expect(rows).toEqual([
       { number: 1, step: 'open', ahead: true, owner: 'anders@example.no' },
@@ -211,7 +214,8 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       overdue: boolean
       reporter: string
     }>(
-      `select c.step, c.due_on < current_date as overdue, u.email as reporter
+      // Today in Europe/Oslo from the seed's own clock, never the database clock.
+      `select c.step, c.due_on < $1::date as overdue, u.email as reporter
        from case_file c
        join school s on s.id = c.school_id
        join case_person p on p.case_id = c.id and p.role = 'reporter'
@@ -219,6 +223,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
        join "user" u on u.id = m.user_id
        where s.slug = 'trafikkskole-nord' and c.type = 'deviation'
        order by c.number`,
+      [osloDay(now)],
     )
     expect(rows.map((r) => r.step)).toEqual([
       'reported',
@@ -237,7 +242,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     const { rows } = await dbs.owner.query<{ id: string }>(
       `select id from "user" where email = 'silje@example.no'`,
     )
-    const today = osloDay(new Date())
+    const today = osloDay(now)
     const result = await withSchool(
       dbs.app.db,
       { userId: rows[0]?.id ?? '', slug: 'trafikkskole-nord' },

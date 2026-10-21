@@ -182,10 +182,10 @@ async function fillIn(
       'schools',
       `insert into school (slug, display_name, org_number, status, closed_at,
          dpa_signed_on, dpa_version, dpa_signed_by)
-       values ($1, $2, $3, $4, case when $4 = 'closed' then now() end,
+       values ($1, $2, $3, $4, case when $4 = 'closed' then $5::timestamptz end,
          date '2026-09-01', 'demo', 'Demo Bruker')
        on conflict (slug) do nothing`,
-      [s.slug, s.name, s.orgNumber, s.status],
+      [s.slug, s.name, s.orgNumber, s.status, input.now],
     )
     schoolIds.set(
       s.slug,
@@ -285,7 +285,7 @@ async function fillIn(
       id = await one(
         `insert into member (school_id, user_id, given_name, family_name, role, status,
            invited_by_member_id, deactivated_at)
-         values ($1, $2, $3, $4, $5, $6, $7, case when $6 = 'deactivated' then now() end)
+         values ($1, $2, $3, $4, $5, $6, $7, case when $6 = 'deactivated' then $8::timestamptz end)
          returning id`,
         [
           sid,
@@ -295,6 +295,7 @@ async function fillIn(
           member.role,
           member.status,
           invitedBy ?? null,
+          input.now,
         ],
       )
       count('members', 1)
@@ -430,8 +431,8 @@ async function fillIn(
       'authorisation checks',
       `insert into class_authorisation_check (school_id, authorisation_id, shown, checked_on,
          valid_until, confirmed_by_member_id, confirmed_at)
-       values ($1, $2, 'svv', $3, $4, $5, now())`,
-      [sid, id, day(-60), day(auth.validDays), confirmer],
+       values ($1, $2, 'svv', $3, $4, $5, $6)`,
+      [sid, id, day(-60), day(auth.validDays), confirmer, input.now],
     )
   }
 
@@ -472,8 +473,8 @@ async function fillIn(
   await client.query(
     `insert into auth_credential (user_id, account_id, provider_id, password)
      select id, id::text, 'credential', $2 from "user" where lower(email) = any ($1)
-     on conflict (provider_id, account_id) do update set password = excluded.password, updated_at = now()`,
-    [demoAccounts.map((a) => a.email.toLowerCase()), hash],
+     on conflict (provider_id, account_id) do update set password = excluded.password, updated_at = $3`,
+    [demoAccounts.map((a) => a.email.toLowerCase()), hash, input.now],
   )
 }
 
