@@ -173,7 +173,11 @@ async function readPeople(
         ? sql`${inArray(member.role, [...planRoles])} or ${inArray(member.id, [...new Set(extraIds)])}`
         : inArray(member.role, [...planRoles]),
     )
-    .orderBy(asc(member.familyName), asc(member.givenName), asc(member.id))
+    .orderBy(
+      asc(sql`${member.familyName} collate "nb-NO-x-icu"`),
+      asc(sql`${member.givenName} collate "nb-NO-x-icu"`),
+      asc(member.id),
+    )
   return rows.map((r) => ({
     id: r.id,
     role: r.role,

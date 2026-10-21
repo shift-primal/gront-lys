@@ -9,7 +9,7 @@ import {
   type SchoolStatus,
   schoolAccess,
 } from '@gront-lys/core/tenancy'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { Db } from './client.ts'
 import { deputyAreaAssignment, member, school, user } from './schema/index.ts'
 
@@ -174,7 +174,7 @@ export async function readMySchools(
     .from(member)
     .innerJoin(school, eq(school.id, member.schoolId))
     .where(eq(member.userId, input.userId))
-    .orderBy(school.displayName)
+    .orderBy(asc(sql`${school.displayName} collate "nb-NO-x-icu"`))
   return rows.flatMap(({ memberStatus, anonymisedAt, ...row }): MySchool[] => {
     const access = schoolAccess(
       { status: row.schoolStatus },

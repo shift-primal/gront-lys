@@ -78,6 +78,26 @@ describe.skipIf(!testEnv)('activeTeachingMembers', () => {
     expect(listed.value.every((m) => m.name === 'Test Testesen')).toBe(true)
   })
 
+  it('sorts names in bokmål order, Æ, Ø and Å after Z (issue 164)', async () => {
+    const names = { leader: 'Åse', deputy: 'Zara', teacher: 'Øystein' }
+    for (const [key, givenName] of Object.entries(names)) {
+      await dbs.owner.query('update member set given_name = $1 where id = $2', [
+        givenName,
+        ids[key],
+      ])
+    }
+    const listed = await withSchool(
+      dbs.app.db,
+      { userId: leaderUser, slug: school.slug },
+      (tx) => activeTeachingMembers(tx),
+    )
+    expect(listed.ok && listed.value.map((m) => m.name)).toEqual([
+      'Zara Testesen',
+      'Øystein Testesen',
+      'Åse Testesen',
+    ])
+  })
+
   it('reads a member’s status and role, and nothing for another school’s member', async () => {
     const read = await withSchool(
       dbs.app.db,
