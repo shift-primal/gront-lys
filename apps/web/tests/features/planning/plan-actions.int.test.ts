@@ -480,6 +480,29 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
     expect(again.value.plan).toMatchObject({ closed: false, closable: true })
   })
 
+  it('refuses a close before 1 December, and anyone but the faglig leder (AC-16, AC-17)', async () => {
+    const close = (userId: string, at: Date, slug = school.slug) =>
+      runSchoolAction(deps(userId), {
+        action: 'plan.manage',
+        hideForbidden: true,
+        data: { slug, planId, expectedVersion: 3, gapReasons: [] },
+        handler: (ctx) => closePlanAction(ctx, at),
+      })
+    expect(await close(leaderUser, new Date('2026-11-30T10:00:00Z'))).toEqual({
+      ok: false,
+      error: 'too_early',
+    })
+    for (const userId of [teacherUser, deputyUser, officeUser]) {
+      expect(await close(userId, new Date('2026-12-02T10:00:00Z'))).toEqual({
+        ok: false,
+        error: 'not_found',
+      })
+    }
+    expect(
+      await close(leaderUser, new Date('2026-12-02T10:00:00Z'), closed.slug),
+    ).toEqual({ ok: false, error: 'read_only' })
+  })
+
   it('is not found for everyone but the faglig leder', async () => {
     for (const userId of [teacherUser, deputyUser, officeUser]) {
       expect(await page(userId)).toEqual({ ok: false, error: 'not_found' })

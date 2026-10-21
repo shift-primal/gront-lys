@@ -827,7 +827,9 @@ export function LineHead({
             {line.comment}
           </p>
         ) : null}
-        {line.gapReason ? (
+        {/* A reason kept from an earlier close is not shown once the line is done after a
+            reopen; the history still has it. */}
+        {line.gapReason && line.status !== 'done' ? (
           <p className="text-sm whitespace-pre-line break-words">
             {m.plan_gap_reason({ reason: line.gapReason })}
           </p>

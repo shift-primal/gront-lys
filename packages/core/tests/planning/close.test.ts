@@ -8,11 +8,14 @@ import {
 import {
   changeLine,
   moveLock,
+  removeLine,
   savePlanMethod,
 } from '../../src/planning/edit.ts'
+import { withdrawExecution } from '../../src/planning/executions.ts'
 import {
   addExecution,
   addLine,
+  countHospitering,
   type PlanCtx,
   type PlanLineRow,
   type PlanMember,
@@ -364,6 +367,59 @@ describe('the frozen plan (AC-16)', () => {
     ).toEqual({ ok: false, error: 'plan_closed' })
     expect(
       moveLock(closed, { expectedVersion: 3, lockOn: '2027-12-20' }, ctx),
+    ).toEqual({ ok: false, error: 'plan_closed' })
+    expect(
+      removeLine(
+        closed,
+        line(planned),
+        { expectedVersion: 1, reason: 'Glemt' },
+        { executions: [] },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'plan_closed' })
+    expect(
+      withdrawExecution(
+        closed,
+        {
+          id: done,
+          lineId: planned,
+          doneOn: '2027-03-10',
+          method: 'conversation',
+          hospiteringCaseId: undefined,
+          note: 'Samtale',
+          performedByMemberId: leader,
+          coPresentMemberId: undefined,
+          teacherConfirmedAt: undefined,
+          withdrawnAt: undefined,
+          withdrawnReason: undefined,
+          version: 1,
+        },
+        { expectedVersion: 1, reason: 'Feil' },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'plan_closed' })
+    expect(
+      countHospitering(
+        closed,
+        line(planned),
+        { id: done, caseId: removed, note: 'Hospitering' },
+        {
+          hospitering: {
+            id: removed,
+            type: 'hospitering',
+            category: 'leader',
+            stage: 'closed',
+            dueOn: '2027-12-01',
+            observerIds: [leader],
+            observedId: teacherId,
+          },
+          activeLeaderId: leader,
+          counted: false,
+          teacher: active,
+          coPresent: undefined,
+        },
+        ctx,
+      ),
     ).toEqual({ ok: false, error: 'plan_closed' })
   })
 })

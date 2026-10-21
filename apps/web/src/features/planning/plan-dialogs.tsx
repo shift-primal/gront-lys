@@ -1439,14 +1439,21 @@ export function ClosePlanDialog({
     onOpenChange,
     m.plan_saved_close,
   )
-  const named = (teachers: PlanPageView['teachers']) =>
-    teachers.flatMap((t) => t.lines.map((line) => ({ line, name: t.name })))
-  const kept = named(view.teachers)
-  const open = kept.filter(({ line }) => needsGapReason(line.status))
-  const info = [
-    ...kept.filter(({ line }) => line.status === 'left'),
-    ...named(view.removed),
-  ]
+  // The lines as they were when the dialog opened: a refusal reloads the page behind it, and the
+  // fields must stay on the lines they were written for. A line added since is answered with
+  // `gap_reason_required`, and opening the dialog again lists it.
+  const [{ open, info }] = useState(() => {
+    const named = (teachers: PlanPageView['teachers']) =>
+      teachers.flatMap((t) => t.lines.map((line) => ({ line, name: t.name })))
+    const kept = named(view.teachers)
+    return {
+      open: kept.filter(({ line }) => needsGapReason(line.status)),
+      info: [
+        ...kept.filter(({ line }) => line.status === 'left'),
+        ...named(view.removed),
+      ],
+    }
+  })
   const defaultValues: ClosePlanFieldsInput = {
     gapReasons: open.map(({ line }) => ({
       lineId: line.id,

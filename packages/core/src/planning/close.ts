@@ -72,6 +72,8 @@ export function closePlan(
     const executions = facts.executions.filter((e) => e.lineId === line.id)
     return needsGapReason(lineStatus(line, executions, teacher, ctx.now))
   })
+  // A kept reason counts, also one a redaction replaced with "[Fjernet]": the leader may write a
+  // new one, but the close does not ask for it again.
   const missing = open.filter((line) => !(sent.get(line.id) ?? line.gapReason))
   if (missing.length > 0) {
     return {

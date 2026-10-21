@@ -44,8 +44,8 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 20 | [TEA deviations](quality.md) | Slice 4 | done |
 | 21 | [Follow ups](planning.md) | Slice 4 | done |
 | 22 | [Meetings](planning.md) | Slice 4 | done |
-| 23 | [Annual plan](planning.md) | Slice 5 | in-progress |
-| 24 | [Plan executions](planning.md) | Slice 5 | in-progress |
+| 23 | [Annual plan](planning.md) | Slice 5 | done |
+| 24 | [Plan executions](planning.md) | Slice 5 | done |
 | 25 | [Hospitering](planning.md) | Slice 5 | done |
 | 26 | [Search and command palette](inbox.md) | Slice 6 | planned |
 | 27 | [Link related cases](inbox.md) | Slice 6 | planned |
@@ -85,7 +85,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data, owner representative and final export. 7 done, 2 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 6 done, 3 planned.
-- [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 3 done, 2 in progress, 2 planned.
+- [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 5 done, 2 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
 - [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem. 3 done, 1 planned.
