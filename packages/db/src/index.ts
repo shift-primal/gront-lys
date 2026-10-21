@@ -42,7 +42,6 @@ export {
   readThrottle,
   recordAccountEvents,
   replaceBackupCodes,
-  replacePassword,
   resetTwoFactor,
   sessionConfirmedAt,
   stepUpSecrets,

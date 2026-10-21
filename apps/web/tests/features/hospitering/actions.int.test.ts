@@ -19,7 +19,7 @@ import {
   saveDeviationSectionAction,
   updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
-import { addDeviationEntryAction } from '../../../src/features/cases/entry-actions.ts'
+import { addCaseEntryAction } from '../../../src/features/cases/entry-actions.ts'
 import {
   changeHospiteringPeopleAction,
   createHospiteringAction,
@@ -288,7 +288,7 @@ describe.skipIf(!testEnv)('hospitering through the server functions', () => {
         key: 'fact_corrections',
         content: { text: 'Eleven kjørte fire ganger, ikke tre.' },
       },
-      handler: addDeviationEntryAction,
+      handler: addCaseEntryAction,
     })
     expect(corrected).toMatchObject({ ok: true })
 

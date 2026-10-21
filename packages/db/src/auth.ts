@@ -362,38 +362,6 @@ export async function markEmailVerified(db: Db, userId: string): Promise<void> {
   await db.update(user).set({ emailVerified: true }).where(eq(user.id, userId))
 }
 
-// Spec 0006, AC-9 (admin-create and `setPassword`): creates or replaces the account's `credential`
-// row, ends every session of the account, and records `password_set`, in one transaction.
-// Returns how many sessions ended.
-
-export async function replacePassword(
-  db: Db,
-  input: { readonly userId: string; readonly hash: string },
-): Promise<number> {
-  return db.transaction(async (tx) => {
-    await tx
-      .insert(authCredential)
-      .values({
-        userId: input.userId,
-        accountId: input.userId,
-        providerId: 'credential',
-        password: input.hash,
-      })
-      .onConflictDoUpdate({
-        target: [authCredential.providerId, authCredential.accountId],
-        set: { password: input.hash, updatedAt: sql`now()` },
-      })
-    const ended = await tx
-      .delete(session)
-      .where(eq(session.userId, input.userId))
-      .returning({ id: session.id })
-    await tx
-      .insert(accountEvent)
-      .values({ userId: input.userId, kind: 'password_set' })
-    return ended.length
-  })
-}
-
 export type AccountSecurityFacts = {
   readonly isSystemAdmin: boolean
   readonly leaderSchoolCount: number

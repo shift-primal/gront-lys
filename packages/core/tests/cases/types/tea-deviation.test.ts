@@ -4,6 +4,7 @@ import { can } from '../../../src/access/can.ts'
 import { caseTarget, inAudience } from '../../../src/access/case.ts'
 import { caseView, offeredActions } from '../../../src/access/view.ts'
 import {
+  addEntry,
   type CaseChange,
   type CaseContext,
   type CaseEvent,
@@ -25,11 +26,7 @@ import {
   parseReference,
   validateCaseType,
 } from '../../../src/cases/registry.ts'
-import {
-  addTeaEntry,
-  saveTeaDocument,
-  teaDeviationCreate,
-} from '../../../src/cases/tea.ts'
+import { saveTeaDocument, teaDeviationCreate } from '../../../src/cases/tea.ts'
 import type { CaseTrail } from '../../../src/cases/trail.ts'
 import {
   teaDeviation,
@@ -991,7 +988,7 @@ describe('the final report (spec 0021, AC-9)', () => {
   const ctx = ctxOf(leaderId)
   const entryId = '0199a1b2-0000-7000-8000-000000000300'
   const add = (state: CaseState) =>
-    addTeaEntry(
+    addEntry(
       state,
       { id: entryId, key: 'final_report', content: { text: 'Rettet i TSK.' } },
       ctx,
@@ -1009,12 +1006,12 @@ describe('the final report (spec 0021, AC-9)', () => {
       error: 'section_closed',
     })
     expect(
-      addTeaEntry(
+      addEntry(
         stateOf('verifying'),
         { id: entryId, key: 'verification', content: { text: 'Nei.' } },
         ctx,
       ),
-    ).toEqual({ ok: false, error: 'unknown_section' })
+    ).toEqual({ ok: false, error: 'wrong_section_kind' })
   })
 
   it('is still frozen for every other section on the closed case', () => {

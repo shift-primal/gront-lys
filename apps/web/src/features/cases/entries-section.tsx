@@ -23,7 +23,6 @@ import { useForm } from '@tanstack/react-form'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { z } from 'zod'
-import { addTeaEntry } from '#/features/tea/server'
 import type {
   CasePageData,
   DecisionData,
@@ -34,7 +33,7 @@ import { actorName, caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
 import { partyRoleLabels, sectionLabel, whenText } from './labels'
 import { RedactDialog, RedactedNote } from './redact-dialog'
-import { addDeviationEntry, shareCaseEntry } from './server'
+import { addCaseEntry, shareCaseEntry } from './server'
 
 // The words that differ between "Fakta", "Uttalelser", a follow up's "Fremdrift", a meeting's
 // "Vedtak" and a hospitering's "Faktiske rettelser".
@@ -202,7 +201,6 @@ export function EntriesSection({
   const words = entryWords[section.key]
   const shares = shareWords[section.shareTo ?? 'affected']
   // A TEA deviation's entries go through its own server function (spec 0021, AC-9).
-  const add = page.type === 'tea_deviation' ? addTeaEntry : addDeviationEntry
   // The decision whose current entry this is; none for an older entry of its chain.
   const decisionOf = (id: string): DecisionData | undefined =>
     decisions ? page.decisions?.find((d) => d.eventId === id) : undefined
@@ -228,7 +226,7 @@ export function EntriesSection({
       entryId.current ??= crypto.randomUUID()
       const text = value.text.trim()
       try {
-        const answer = await add({
+        const answer = await addCaseEntry({
           data: {
             slug: schoolSlug,
             caseId: page.caseId,

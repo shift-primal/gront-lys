@@ -40,11 +40,11 @@ export type AddEntryData = {
   readonly correctsEventId?: string
 }
 
-// `addDeviationEntry`: one new entry in "Fakta" or "Uttalelser". Core checks the content
+// `addCaseEntry`: one new entry in "Fakta" or "Uttalelser". Core checks the content
 // against the section's schema; the corrected entry is read only after `can` passed. A meeting's
 // decision goes through `addMeetingDecision`, so a leader of the meeting may also correct a
 // redacted one (spec 0020, AC-8).
-export async function addDeviationEntryAction({
+export async function addCaseEntryAction({
   tx,
   actor,
   data,

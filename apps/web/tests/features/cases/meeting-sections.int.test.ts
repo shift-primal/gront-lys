@@ -16,7 +16,7 @@ import {
   caseByReferenceAction,
   saveDeviationSectionAction,
 } from '../../../src/features/cases/actions.ts'
-import { addDeviationEntryAction } from '../../../src/features/cases/entry-actions.ts'
+import { addCaseEntryAction } from '../../../src/features/cases/entry-actions.ts'
 import { createMeetingAction } from '../../../src/features/meetings/actions.ts'
 import { signedInAs } from '../../support/signed-in'
 
@@ -148,7 +148,7 @@ describe.skipIf(!testEnv)('the meeting sections on the app role', () => {
         content,
         correctsEventId,
       },
-      handler: addDeviationEntryAction,
+      handler: addCaseEntryAction,
     })
   }
 

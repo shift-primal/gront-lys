@@ -19,7 +19,7 @@ import {
 } from '../../../src/features/cases/actions.ts'
 import {
   type AddEntryData,
-  addDeviationEntryAction,
+  addCaseEntryAction,
   changeCasePersonAction,
   shareCaseEntryAction,
 } from '../../../src/features/cases/entry-actions.ts'
@@ -123,7 +123,7 @@ describe.skipIf(!testEnv)('the deviation sections on the app role', () => {
     return runSchoolAction(deps(userId), {
       action: 'case.update',
       data: { slug: school.slug, caseId: id, id: randomUUID(), ...input },
-      handler: addDeviationEntryAction,
+      handler: addCaseEntryAction,
     })
   }
 

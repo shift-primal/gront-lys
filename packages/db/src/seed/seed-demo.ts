@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { timelineActor } from '@gront-lys/core/access'
 import {
-  addTeaEntry,
+  addEntry,
   type CaseChange,
   type CaseContext,
   type CaseError,
@@ -792,7 +792,7 @@ async function writeTeaDeviation(
     await asLeader(
       { key: 'addEntry', section: 'final_report' },
       (_tx, ctx) => async (state) =>
-        addTeaEntry(
+        addEntry(
           state,
           {
             id: entryId,
