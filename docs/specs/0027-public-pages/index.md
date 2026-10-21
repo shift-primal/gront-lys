@@ -1,7 +1,9 @@
 # 0027. Public pages: a landing page at `/`, privacy, terms and the processing agreement, with only those pages open to search engines
 
 **Date**: 2026-10-20
-**Status**: In Progress
+**Status**: Done
+
+Condensed on 2026-10-21. The full original (requirements, feature design, build plan, consequences, rationale) is at [git 26c9cc3](https://github.com/shift-primal/gront-lys-app/tree/26c9cc3835e19b5d6e78f81f2b44a27a1bdfa08e/docs/specs/0027-public-pages).
 
 ## Summary
 
@@ -17,15 +19,8 @@ From the faglig leder agent (2026-10-20), quoting [docs/legal/gdpr.md](../../leg
 - **Five years** (law plus product choice): tof § 5-5 (4) "Elevfortegnelsen skal oppbevares i fem år uavhengig av om trafikkskolen eller kursarrangøren er avviklet" (and § 5-6 (4) for opplæringskort) covers student records only. For the faglig leder's documentation and teacher records no period is stated, so the pages say "fem år, valgt etter mønster av kravet til elevfortegnelsen", never that the law requires five years for everything.
 - **Open for the lawyer (#120)**: the legal basis for each purpose, the health certificate date under art. 9, whether a general sub processor authorisation with notice is enough, whether the school log is a kontrolltiltak (arbeidsmiljøloven kap. 9, not in the library), each processor's transfer basis, whether the five year purge can stand as the school's art. 28 (3) (g) instruction or the school must be able to choose return, when the operator may use its technical access, which rights apply to each purpose, breach notice times, liability, price and termination. Each is a "Mangler" box, never invented wording.
 
-## Requirements
+## Acceptance criteria
 
-**User stories**:
-- As a faglig leder looking for a tool, I want a page that says what Grønt Lys does and how to get in touch, so that I can ask for access.
-- As a school signing up, I want to read the processing agreement and see every processor and where it stores data, so that I can sign it before our data goes in.
-- As anyone with an account, I want a privacy page reachable from the sign in page, so that I know what is kept about me and for how long.
-- As the operator, I want only the public pages in search results, so that no app page or staging page is indexed.
-
-**Acceptance criteria** (the contract):
 - **AC-1** (landing): a signed out visit to `/` shows the landing page (status 200): the name, one sentence on what it is, "Logg inn" (to `/logg-inn`), what it covers (deviations and follow ups, TEA deviations, teachers and approvals, meetings and the annual plan, the school log), who it is for, how data is handled (stored in the EU, the school owns its data, links to the three legal pages) and "Ta kontakt" with the operator's email as a `mailto:` link. A signed in visit to `/` still goes to the landing target (spec 0006 AC-5, changed only for signed out visits).
 - **AC-2** (privacy, `/personvern`): art. 13's headings in order: who is responsible, what is kept about your account, why and on what basis, who processes it (the processor table, AC-5), transfers outside the EEA, how long (the account rows of AC-6), your rights and how to use them (by email to the operator, handled by hand until [#137](https://github.com/shift-primal/gront-lys-app/issues/137)), complaints to Datatilsynet, cookies (session, two factor, remembered browser, theme; no tracking), automated decisions (none), and changes. It says the school, not Grønt Lys, is controller for what the school records about you, and links the agreement.
 - **AC-3** (terms, `/vilkar`): what the service is, who the agreement is with (the school), accounts and access (the school's faglig leder decides who gets in, two factor for the leader), the school's data and the agreement, operation and support, what happens when a school stops (closed read only for its last leader, then AC-6's purge), price and termination, changes, and law and venue. Price, termination, liability and venue are "Mangler" boxes.
@@ -54,40 +49,23 @@ From the faglig leder agent (2026-10-20), quoting [docs/legal/gdpr.md](../../leg
 | Draft or final legal text, the agreement's version | `legalText` and `dpaVersion` in `features/public/pages.ts` |
 | Operator's name, org number, contact email | `features/public/operator.ts` (unset until Kasper fills them in) |
 | Retention periods | the constants the code enforces (listed under Where it lives), stated in `nb.json` and the art. 30 record |
-| Every word | `nb.json` (`public_*`, `privacy_*`, `terms_*`, `dpa_*`, `legal_*`) |
+| Every word | `nb.json` (`public_*`, `privacy_*`, `terms_*`, `processing_*` for the agreement, since `dpa_*` belongs to the admin area, `legal_*`) |
 
-## Feature design
+## Rejected options
 
-- **Routes**: `routes/index.tsx` (signed in redirects as before; signed out renders `LandingPage`), `routes/personvern.tsx`, `routes/vilkar.tsx`, `routes/databehandleravtale.tsx`, and server routes `routes/robots[.]txt.ts` and `routes/sitemap[.]xml.ts` (`cache-control: public, max-age=3600`).
-- **Indexing**: the root route's `head` sends `robots` `noindex, nofollow`. A public route's `head` comes from `publicHead(path, title, description, environment)`, which overrides `robots` (TanStack keeps the deepest route's tag per `name`) only when `isIndexable(path, environment)`. The 404 page sits under the root, so it keeps `noindex`.
-- **Pages module** (`features/public/pages.ts`): `publicPages` (path and whether it is legal text), `legalText` (`'draft' | 'final'`), `dpaVersion`, `isIndexable`, `indexablePaths`, `robotsTxt(environment, origin)` and `sitemapXml(origin, paths)`, all pure and unit tested.
-- **Legal parts** (`features/public/legal.tsx`): `LegalPage` (frame, header, the date and version line, the draft notice), `LegalSection` (a `section` named by its `h2`, with an id for linking), `Missing` (the "Mangler" box, built on the new `Callout` in `packages/ui`: a fixed note with a label, no live region), `ProcessorTable` (AC-5) and `RetentionList` (AC-6, grouped as account and school).
-- **Frame**: `PageFrame` gains the footer (`SiteFooter`) and the brand link; nothing else changes for the pages built on it.
-- **Assets**: `apps/web/public/social-card.png` and `apps/web/public/favicon.svg`, served as files by Nitro.
-- **No migration, no server function, no new env var.**
+- **A separate static site** on its own subdomain: no JavaScript, but a second deploy, a second CSP and design copy, and a sign in link that crosses origins. Not worth it for four pages.
+- **Blocking app pages in `robots.txt` instead of `noindex`**: a disallowed page can still be indexed from outside links, and the crawler never reads its `noindex`. Robots rules steer crawling; the meta tag decides indexing.
+- **The agreement as a section of the terms**: the school signs it on its own, and `dpa_version` (spec 0008) names it, so it is its own page.
+- **JSON-LD**: little gain for a four page site; easy to add later.
 
-## Build plan
+## Key invariants
 
-1. `features/public/pages.ts` with its tests; the root `robots` meta and `publicHead`; `robots.txt` and `sitemap.xml`, satisfies **AC-8**, **AC-9**.
-2. The landing page at `/` for signed out visits, the social card and the favicon, satisfies **AC-1**, **AC-9**.
-3. The legal parts and the three legal pages with every "Mangler" box, satisfies **AC-2** to **AC-7**.
-4. The footer and brand link in `PageFrame`, the 404 link, satisfies **AC-10**, **AC-11**.
-5. The art. 30 record with the same periods; e2e over the public pages, `robots.txt`, the sitemap and the meta tags, and the axe run, satisfies **AC-6**, **AC-12**.
-
-## Consequences
-
-**Positive**:
-- A school can read the agreement and the processor list before signing, and the sign in page links privacy and terms.
-- Indexing has one switch per page, so a new app page is `noindex` without anyone remembering it.
-- Filling in the lawyer's answers is editing messages and flipping `legalText`; the structure and facts are already there.
-
-**Negative / tradeoffs**:
-- The legal text lives in `nb.json` like every other string, so long paragraphs sit beside button labels.
-- The periods are stated in words in three places (the code, the pages, the record), kept equal by hand and by this spec's AC-6.
-- Draft legal pages are public (anyone with the link) but not indexed; production should not launch with them in draft.
-
-**Neutral**:
-- `/` now renders a page for signed out visitors instead of redirecting to `/logg-inn`.
+- Indexing has one switch per page: the root route's `head` says `noindex, nofollow`, and only `publicHead` overrides it (TanStack keeps the deepest route's tag per `name`), only when `isIndexable(path, environment, readiness)`. A new app page is never indexable by accident, and the 404 page keeps `noindex`.
+- `/` is indexable only once `operator.email` is set; the legal pages only once `legalText` is `final`. Staging and local dev are never indexable.
+- Paths are ASCII (`/vilkar`, like `/arsplan`).
+- The periods are stated in three places (the code, `nb.json` and the art. 30 record) and kept equal by hand; change all three together.
+- Filling in the lawyer's answers is editing messages, filling `operator.ts`, setting `legalUpdatedOn` and `dpaVersion`, and flipping `legalText` to `final`. Production should not launch with the legal pages in draft.
+- No migration, no server function, no new env var.
 
 ## Gotchas
 
@@ -109,7 +87,3 @@ From the faglig leder agent (2026-10-20), quoting [docs/legal/gdpr.md](../../leg
 
 - [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120)
 - [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
-
-## Rationale
-
-Reasoning and options: see [rationale.md](rationale.md).

@@ -36,7 +36,7 @@ pnpm admin:create <email>        # make a system admin locally, creating the acc
 
 ## Specs
 
-Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`. Ops runbooks (bootstrapping a Railway environment, secrets, database roles, the first admin, Mailjet, backups and the restore drill) live in `docs/runbooks/`.
+Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md`. Scope lives in `docs/scope/`. Ops runbooks (bootstrapping a Railway environment, secrets, database roles, the first admin, Mailjet, backups and the restore drill) live in `docs/runbooks/`. The GDPR art. 30 record lives in `docs/privacy/records-of-processing.md`.
 
 Tasks live in [GitHub Issues](https://github.com/shift-primal/gront-lys-app/issues), labelled `launch` (titles numbered in order, the top one is next) or `after launch`; docs hold no to-do lists, and a spec's Open section only links issues.
 
