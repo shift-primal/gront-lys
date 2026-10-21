@@ -39,11 +39,12 @@ function long(value: string): string {
 }
 
 // Spec 0023 (AC-1, AC-3, AC-5, AC-7, AC-9, AC-14): the board says a teacher has no approval
-// period; the leader follows the link to the card, types this year's end (warned on a day that
-// is not 31 December), sees the general part owed on the board, records the health delivery and
-// the part, and the board has nothing left for the teacher, on a phone. The teacher then reads
-// it all on their own card, without a way to change it, on a wide screen.
-test('a faglig leder records the approval period, the health delivery and etterutdanning', async ({
+// period; the leader follows the link to the card, types this year's end (the start fills in,
+// and a day that is not 31 December is warned), sees the general part owed on the board and the
+// health window on the card, records the part, and the board has only the health reminder left
+// for the teacher, on a phone. The teacher then reads it all on their own card, without a way to
+// change it, on a wide screen.
+test('a faglig leder records the approval period and etterutdanning', async ({
   browser,
   baseURL,
   leader,
@@ -90,6 +91,11 @@ test('a faglig leder records the approval period, the health delivery and etteru
   await expect(approval.getByText('Ikke registrert').first()).toBeVisible()
   await approval.getByRole('button', { name: 'Endre' }).click()
   const endField = approval.getByLabel('Godkjenningsperioden slutter')
+  await endField.fill(end)
+  // The end fills in the start (AC-1).
+  await expect(approval.getByLabel('Godkjenningsperioden startet')).toHaveValue(
+    periodStart(end),
+  )
   await endField.fill(`${year}-12-30`)
   await expect(
     approval.getByText('Godkjenningsperioder slutter vanligvis 31. desember.'),
@@ -116,21 +122,15 @@ test('a faglig leder records the approval period, the health delivery and etteru
     .first()
     .click()
 
-  const health = section(page, 'Helseattest')
+  // The health window, with nothing to record (AC-3, AC-17).
   await expect(
-    health.getByText(`Leveres mellom 1. juli ${year} og 31. desember ${year}.`),
-  ).toBeVisible()
-  await health.getByRole('button', { name: 'Endre' }).click()
-  await health.getByLabel('Levert til Statens vegvesen').fill(today())
-  await health.getByRole('button', { name: 'Lagre' }).click()
-  // A delivery before 1 July is outside this period's window, which has not opened yet then.
-  await expect(
-    health.getByText(
-      today() >= `${year}-07-01`
-        ? 'Levert for denne perioden'
-        : 'Gjelder ikke denne perioden',
+    approval.getByText(
+      `Helseattesten leveres til Statens vegvesen mellom 1. juli ${year} og 31. desember ${year}.`,
     ),
   ).toBeVisible()
+  await expect(approval.getByLabel('Levert til Statens vegvesen')).toHaveCount(
+    0,
+  )
 
   await approval.getByRole('button', { name: 'Registrer fullført del' }).click()
   const add = page.getByRole('dialog', { name: 'Registrer fullført del' })
@@ -154,7 +154,14 @@ test('a faglig leder records the approval period, the health delivery and etteru
   await expect(
     page.getByText(/Generell del \(5 dager\) er ikke registrert/),
   ).toHaveCount(0)
-  await expect(page.getByText('Ingen mangler hos lærerne.')).toBeVisible()
+  // From 1 July the board reminds about the health certificate until the period ends (AC-13).
+  await expect(
+    today() >= `${year}-07-01`
+      ? page.getByText(
+          `Helseattesten skal leveres til Statens vegvesen innen 31. desember ${year}`,
+        )
+      : page.getByText('Ingen mangler hos lærerne.'),
+  ).toBeVisible()
   await context.close()
 
   const own = await signedInContext(browser, baseURL ?? '', teacher)
@@ -171,9 +178,9 @@ test('a faglig leder records the approval period, the health delivery and etteru
   await own.context.close()
 })
 
-// AC-8, AC-6 and AC-1: a period that ended last year without a health delivery is red on the
-// board; on the card the leader removes a part registered by mistake, cancels removing the end
-// (the date stays), then removes it.
+// AC-8, AC-13, AC-6 and AC-1: a period that ended last year asks on the board whether the person
+// was approved again; on the card the leader removes a part registered by mistake, cancels
+// removing the period (the dates stay), then removes it.
 test('a faglig leder sees an ended period in red and removes it', async ({
   browser,
   baseURL,
@@ -206,7 +213,7 @@ test('a faglig leder sees an ended period in red and removes it', async ({
   await open(page, `/s/${school.slug}/laerere/klasser`)
   await expect(
     page.getByText(
-      `Helseattesten ble ikke levert i perioden som sluttet ${long(ended)}`,
+      `Perioden sluttet ${long(ended)}. Sjekk på Din side hos Statens vegvesen at personen er regodkjent, og registrer den nye perioden.`,
     ),
   ).toBeVisible()
 
@@ -226,18 +233,21 @@ test('a faglig leder sees an ended period in red and removes it', async ({
   await expect(approval.getByText(/^Fullført /)).toHaveCount(0)
 
   const clear = page.getByRole('dialog', {
-    name: 'Fjerne sluttdatoen for godkjenningsperioden?',
+    name: 'Fjerne godkjenningsperioden?',
   })
-  await approval.getByRole('button', { name: 'Fjern datoen' }).click()
+  await approval.getByRole('button', { name: 'Fjern perioden' }).click()
   await clear.getByRole('button', { name: 'Avbryt' }).click()
   await expect(clear).toBeHidden()
   await approval.getByRole('button', { name: 'Endre' }).click()
   await expect(approval.getByLabel('Godkjenningsperioden slutter')).toHaveValue(
     ended,
   )
+  await expect(approval.getByLabel('Godkjenningsperioden startet')).toHaveValue(
+    periodStart(ended),
+  )
   await approval.getByRole('button', { name: 'Avbryt' }).click()
-  await approval.getByRole('button', { name: 'Fjern datoen' }).click()
-  await clear.getByRole('button', { name: 'Fjern datoen' }).click()
+  await approval.getByRole('button', { name: 'Fjern perioden' }).click()
+  await clear.getByRole('button', { name: 'Fjern perioden' }).click()
   await expect(clear).toBeHidden()
   await expect(approval.getByText('Ikke registrert').first()).toBeVisible()
   await context.close()

@@ -37,7 +37,6 @@ export const schoolActions = {
     roles: leaderOnly,
     self: ['teacher', 'deputy_lead'],
   },
-  'teacher.viewHealth': { roles: leaderOnly, self: everyRole },
   // The teacher list and card (spec 0013, AC-1): the leader lists and edits every card; a
   // teacher or deputy edits their own mobile, and core then checks the leader's switch.
   'teacher.list': { roles: leaderOnly },

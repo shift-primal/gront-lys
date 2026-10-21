@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import { periodStart } from '@gront-lys/core/people'
 import { createDirectPool } from '@gront-lys/db'
 import { hashPassword, symmetricEncrypt } from 'better-auth/crypto'
 
@@ -44,7 +45,6 @@ const caseTables = [
   'teacher_approval_period',
   'teacher_continuing_education',
   'teacher_competence',
-  'teacher_health',
   'teacher_profile',
   // Invite links before members (spec 0008's purge order).
   'member_invite',
@@ -251,16 +251,18 @@ export function e2eData() {
       )
     },
 
-    // The approval period's end on a member's card (spec 0023), 31 December `years` from now.
+    // The approval period on a member's card (spec 0023), ending 31 December `years` from now
+    // and starting where the form would prefill it.
     async approvalPeriod(
       schoolId: string,
       memberId: string,
       years = 3,
     ): Promise<void> {
+      const end = `${new Date().getUTCFullYear() + years}-12-31`
       await pool.query(
-        `insert into teacher_approval_period (school_id, member_id, period_ends_on)
-         values ($1, $2, $3)`,
-        [schoolId, memberId, `${new Date().getUTCFullYear() + years}-12-31`],
+        `insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on)
+         values ($1, $2, $3, $4)`,
+        [schoolId, memberId, periodStart(end), end],
       )
     },
 

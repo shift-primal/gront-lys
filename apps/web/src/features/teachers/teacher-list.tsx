@@ -25,7 +25,7 @@ import { useState } from 'react'
 import { roleWord } from '#/features/people/words'
 import type { TeacherListRow } from './actions'
 import { TeachersTabs } from './teachers-tabs'
-import { day, healthStateWord, statusWord } from './words'
+import { statusWord } from './words'
 
 const filterWords: Readonly<Record<TeacherListStatus, () => string>> = {
   current: m.teachers_filter_current,
@@ -172,7 +172,6 @@ export function TeacherListPage({
               <TableHeaderCell>{m.teachers_col_email()}</TableHeaderCell>
               <TableHeaderCell>{m.teachers_col_mobile()}</TableHeaderCell>
               <TableHeaderCell>{m.teachers_col_status()}</TableHeaderCell>
-              <TableHeaderCell>{m.teachers_col_health()}</TableHeaderCell>
               <TableHeaderCell>{m.teachers_col_teaching()}</TableHeaderCell>
               <TableHeaderCell>{m.teachers_col_classes()}</TableHeaderCell>
             </tr>
@@ -226,7 +225,6 @@ function TeacherRow({
   readonly row: TeacherListRow
 }) {
   const status = statusWord(row.status)
-  const health = healthStateWord(row.healthState)
   const markers = teachingMarkers(row)
   return (
     <TableRow>
@@ -246,14 +244,6 @@ function TeacherRow({
       <TableCell label={m.teachers_col_mobile()}>{row.mobile ?? ''}</TableCell>
       <TableCell label={m.teachers_col_status()}>
         <Badge tone={status.tone}>{status.text}</Badge>
-      </TableCell>
-      <TableCell label={m.teachers_col_health()}>
-        <span className="flex flex-col items-start gap-1">
-          {row.healthDeliveredOn
-            ? m.teachers_health_delivered({ date: day(row.healthDeliveredOn) })
-            : null}
-          {health ? <Badge tone={health.tone}>{health.text}</Badge> : null}
-        </span>
       </TableCell>
       <TableCell label={m.teachers_col_teaching()}>
         <span className="flex flex-wrap gap-1">

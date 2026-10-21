@@ -102,12 +102,6 @@ describe('school actions (AC-2)', () => {
     expect(can(leader, { ...own, targetMemberId: teacherId }).ok).toBe(false)
   })
 
-  it('lets anyone view their own health certificate', () => {
-    const health = { kind: 'school', key: 'teacher.viewHealth' } as const
-    expect(can(office, { ...health, targetMemberId: officeId }).ok).toBe(true)
-    expect(can(deputy, { ...health, targetMemberId: teacherId }).ok).toBe(false)
-  })
-
   it('refuses writes in a closed school with read_only, reads still pass', () => {
     const closed = member('faglig_leder', leaderId, { access: 'read_only' })
     expect(can(closed, { kind: 'school', key: 'member.invite' })).toEqual({

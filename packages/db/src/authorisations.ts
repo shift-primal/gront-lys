@@ -4,6 +4,7 @@ import {
   canConfirm,
   canEnd,
   canRecordCheck,
+  canRecordDoneOn,
   canRemove,
   latestCheck,
 } from '@gront-lys/core/people'
@@ -53,6 +54,8 @@ export type AuthorisationRow = {
   readonly classLabel: string
   readonly sortOrder: number
   readonly endedOn: string | undefined
+  // Spec 0023, AC-19: the day the class's special education was completed.
+  readonly specialEducationOn: string | undefined
   readonly createdAt: Date
   readonly checks: readonly AuthorisationCheckRow[]
 }
@@ -151,6 +154,7 @@ export async function readAuthorisationsOf(
       classLabel: label,
       sortOrder,
       endedOn: a.endedOn ?? undefined,
+      specialEducationOn: a.specialEducationOn ?? undefined,
       createdAt: a.createdAt,
       checks: checks.filter((c) => c.authorisationId === a.id).map(checkOf),
     })
@@ -223,11 +227,16 @@ export async function addAuthorisations(
       readonly validUntil: string | undefined
     }[]
     readonly check: CheckInput | undefined
+    readonly specialEducationOn?: string | undefined
   },
 ): Promise<
   Result<{ readonly ids: readonly string[] }, AddAuthorisationsError>
 > {
   const { check, classes } = input
+  if (input.specialEducationOn !== undefined) {
+    const allowed = canRecordDoneOn(input.specialEducationOn, input.today)
+    if (!allowed.ok) return allowed
+  }
   if (check) {
     for (const c of classes) {
       if (c.validUntil === undefined) return err('invalid_date')
@@ -255,6 +264,7 @@ export async function addAuthorisations(
             schoolId: input.schoolId,
             memberId: input.memberId,
             classCode: c.code,
+            specialEducationOn: input.specialEducationOn ?? null,
             createdAt: input.now,
           })),
         )
@@ -426,6 +436,50 @@ export async function endAuthorisation(
   return ok({ version: written.version })
 }
 
+// "Spesialutdanning" (spec 0023, AC-21): sets or clears the special education day on a current
+// row, on the version the page loaded. An equal save writes nothing. Records
+// `special_education_changed`.
+export async function saveSpecialEducation(
+  tx: Tx,
+  input: AuthorisationWrite & {
+    readonly id: string
+    readonly version: number
+    readonly specialEducationOn: string | undefined
+  },
+): Promise<
+  Result<
+    { readonly version: number },
+    CardWriteError | 'ended' | 'in_future' | 'invalid_date'
+  >
+> {
+  if (input.specialEducationOn !== undefined) {
+    const allowed = canRecordDoneOn(input.specialEducationOn, input.today)
+    if (!allowed.ok) return allowed
+  }
+  const found = await lockedAuthorisation(tx, input)
+  if (!found.ok) return found
+  const { row } = found.value
+  if (row.endedOn !== null) return err('ended')
+  if ((row.specialEducationOn ?? undefined) === input.specialEducationOn) {
+    return ok({ version: row.version })
+  }
+  if (row.version !== input.version) return err('stale')
+  const [written] = await tx
+    .update(classAuthorisation)
+    .set({ specialEducationOn: input.specialEducationOn ?? null })
+    .where(
+      and(
+        eq(classAuthorisation.id, row.id),
+        eq(classAuthorisation.version, row.version),
+        isNull(classAuthorisation.endedOn),
+      ),
+    )
+    .returning({ version: classAuthorisation.version })
+  if (!written) return err('stale')
+  await recordEvents(tx, input, ['special_education_changed'])
+  return ok({ version: written.version })
+}
+
 // "Fjern" (AC-5): deletes a row still waiting for its first check, typed by mistake. A row with a
 // check is never deleted (the check's foreign key is the backstop). Records
 // `authorisation_removed`.
@@ -493,6 +547,7 @@ async function recordEvents(
     | 'authorisation_confirmed'
     | 'authorisation_ended'
     | 'authorisation_removed'
+    | 'special_education_changed'
   )[],
 ): Promise<void> {
   for (const kind of kinds) {

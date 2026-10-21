@@ -91,6 +91,7 @@ export const memberEventWords: Readonly<Record<MemberEventKind, Words>> = {
   approval_period_removed: () => m.audit_m_approval_period_removed(),
   continuing_education_added: () => m.audit_m_continuing_education_added(),
   continuing_education_removed: () => m.audit_m_continuing_education_removed(),
+  special_education_changed: () => m.audit_m_special_education_changed(),
 }
 
 export const schoolEventWords: Readonly<Record<SchoolEventKind, Words>> = {

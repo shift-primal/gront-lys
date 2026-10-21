@@ -27,7 +27,6 @@ const caseTables = [
   'teacher_approval_period',
   'teacher_continuing_education',
   'teacher_competence',
-  'teacher_health',
   'teacher_profile',
   'class_offered',
   // Invite links before members (spec 0008's purge order).

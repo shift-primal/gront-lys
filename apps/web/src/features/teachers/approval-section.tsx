@@ -1,10 +1,13 @@
 import {
   approvalPeriodFields,
   type ContinuingEducationPart,
+  cardDaySchema,
   continuingEducationFields,
   continuingEducationParts,
   earliestCardDay,
-  endsOnNewYearsEve,
+  type PeriodWarning,
+  periodStart,
+  periodWarnings,
   type RequirementState,
 } from '@gront-lys/core/people'
 import type { ContinuingEducationRecord } from '@gront-lys/db'
@@ -36,9 +39,10 @@ import {
   teacherFieldError,
 } from './words'
 
-// "Godkjenning og etterutdanning" (spec 0023, AC-1, AC-2, AC-5): the period end the leader types
-// from Statens vegvesen, the period worked out from it, and each etterutdanning part owed with
-// the completion that counts for this period. Shown only to the leader and the person (AC-14).
+// "Godkjenning og etterutdanning" (spec 0023, AC-1 to AC-5, AC-19, AC-20): the period the leader
+// types from Statens vegvesen, its start prefilled from the end, when the health certificate is
+// due, and each etterutdanning part owed with the completion that counts for this period, or why
+// none is owed. Shown only to the leader and the person (AC-14).
 
 type Answer =
   | { readonly ok: true }
@@ -53,6 +57,17 @@ type Open =
   | { readonly kind: 'add' }
   | { readonly kind: 'remove'; readonly row: ContinuingEducationRecord }
   | { readonly kind: 'clear' }
+
+const periodWarningWords: Readonly<Record<PeriodWarning, () => string>> = {
+  end_not_new_years_eve: m.teachers_approval_not_new_years_eve,
+  start_not_new_year: m.teachers_approval_not_new_year,
+  start_before_2025: m.teachers_approval_before_2025,
+  unusual_length: m.teachers_approval_unusual_length,
+}
+
+// A typed date the warnings and the prefill may read: a whole, real day.
+const typedDay = (value: string) =>
+  cardDaySchema.safeParse(value).success ? value : undefined
 
 export function ApprovalSection({ schoolSlug, card }: SectionProps) {
   const approval = card.approval
@@ -69,6 +84,7 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
     if (!isOpen) setOpen(undefined)
   }
   const startOf = (view: ApprovalView | undefined) => ({
+    periodStartsOn: view?.period?.start ?? '',
     periodEndsOn: view?.period?.end ?? '',
   })
   const form = useForm({
@@ -80,6 +96,7 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
           slug: schoolSlug,
           memberId: card.memberId,
           version: approval?.version,
+          periodStartsOn: value.periodStartsOn,
           periodEndsOn: value.periodEndsOn,
         },
       }).catch(() => undefined)
@@ -92,8 +109,14 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
   })
   const { answer, save } = useSave(form)
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
-  const typed = useStore(form.store, (s) => s.values.periodEndsOn)
+  const warnings = useStore(form.store, (s) =>
+    periodWarnings(
+      typedDay(s.values.periodStartsOn),
+      typedDay(s.values.periodEndsOn),
+    ),
+  )
   if (!approval) return null
+  const period = approval.period
 
   const read = () => (
     <div className="flex flex-col gap-6">
@@ -102,13 +125,13 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
           items={[
             {
               term: m.teachers_field_period_ends(),
-              detail: approval.period ? (
+              detail: period ? (
                 <span className="flex flex-col gap-1">
-                  {day(approval.period.end)}
+                  {day(period.end)}
                   <span className="text-sm text-text-muted">
                     {m.teachers_approval_period({
-                      from: day(approval.period.start),
-                      to: day(approval.period.end),
+                      from: day(period.start),
+                      to: day(period.end),
                     })}
                   </span>
                 </span>
@@ -119,7 +142,7 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
           ]}
         />
         <p className="text-sm text-text-muted">{m.teachers_approval_note()}</p>
-        {editable && approval.period ? (
+        {editable && period ? (
           <div>
             <Button
               variant="secondary"
@@ -130,6 +153,7 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
           </div>
         ) : null}
       </div>
+      <Health approval={approval} />
       <ContinuingEducation
         approval={approval}
         editable={editable}
@@ -150,7 +174,19 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
           renderRead={read}
           renderEdit={() => (
             <div className="flex flex-col gap-4">
-              <form.Field name="periodEndsOn">
+              <form.Field
+                name="periodEndsOn"
+                listeners={{
+                  // AC-1: an end typed while the start is empty prefills the start, and never
+                  // overwrites one the leader typed.
+                  onChange: ({ value }) => {
+                    const end = typedDay(value)
+                    if (end && form.getFieldValue('periodStartsOn') === '') {
+                      form.setFieldValue('periodStartsOn', periodStart(end))
+                    }
+                  },
+                }}
+              >
                 {(field) => (
                   <DateField
                     field={field}
@@ -160,12 +196,21 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
                   />
                 )}
               </form.Field>
-              {/^\d{4}-\d{2}-\d{2}$/.test(typed) &&
-              !endsOnNewYearsEve(typed) ? (
-                <InlineStatus tone="warning">
-                  {m.teachers_approval_not_new_years_eve()}
+              <form.Field name="periodStartsOn">
+                {(field) => (
+                  <DateField
+                    field={field}
+                    label={m.teachers_field_period_starts()}
+                    required
+                    today={card.today}
+                  />
+                )}
+              </form.Field>
+              {warnings.map((warning) => (
+                <InlineStatus key={warning} tone="warning">
+                  {periodWarningWords[warning]()}
                 </InlineStatus>
-              ) : null}
+              ))}
               <p className="text-sm text-text-muted">
                 {m.teachers_approval_note()}
               </p>
@@ -205,15 +250,36 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
           memberId={card.memberId}
           version={approval.version}
           onOpenChange={close}
-          onRemoved={() => form.reset({ periodEndsOn: '' })}
+          onRemoved={() => form.reset({ periodStartsOn: '', periodEndsOn: '' })}
         />
       ) : null}
     </>
   )
 }
 
+// AC-3: when the health certificate is due, and how to get it in on time. Nothing about the
+// certificate itself is stored.
+function Health({ approval }: { readonly approval: ApprovalView }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-lg">{m.teachers_health_heading()}</h3>
+      {approval.period ? (
+        <p>
+          {m.teachers_health_window({
+            from: day(approval.period.healthWindowStart),
+            to: day(approval.period.end),
+          })}
+        </p>
+      ) : null}
+      <p className="text-sm text-text-muted">{m.teachers_health_note()}</p>
+    </div>
+  )
+}
+
 // A part's state as a badge beside it: the deadline while it is due, "Mangler" once the period
-// has ended without it (AC-8, AC-9); nothing before the warning starts or once done.
+// has ended without it (AC-8, AC-9), "Gjelder ut perioden" for a new approval and "Satt på vent"
+// while the general part is missing (AC-19, AC-20); nothing before the warning starts or once
+// done.
 function stateBadge(
   state: RequirementState | undefined,
   end: string | undefined,
@@ -221,8 +287,15 @@ function stateBadge(
   if (state === 'due' && end) {
     return { text: m.teachers_ce_due({ date: day(end) }), tone: 'warning' }
   }
-  if (state === 'missing')
+  if (state === 'missing') {
     return { text: m.teachers_ce_missing(), tone: 'danger' }
+  }
+  if (state === 'covered') {
+    return { text: m.teachers_ce_covered(), tone: 'ok' }
+  }
+  if (state === 'on_hold') {
+    return { text: m.teachers_ce_on_hold(), tone: 'warning' }
+  }
   return undefined
 }
 
@@ -267,6 +340,7 @@ function ContinuingEducation({
       <ul className="flex flex-col gap-3">
         {approval.parts.map(({ part, row, state }) => {
           const badge = stateBadge(state, end)
+          const newApproval = state === 'covered' || state === 'on_hold'
           return (
             <li
               key={part}
@@ -277,7 +351,9 @@ function ContinuingEducation({
                 <p className="flex flex-wrap items-center gap-2 text-sm">
                   {row
                     ? m.teachers_ce_done({ date: day(row.completedOn) })
-                    : m.teachers_ce_none()}
+                    : newApproval
+                      ? m.teachers_ce_covered_note()
+                      : m.teachers_ce_none()}
                   {badge ? <Badge tone={badge.tone}>{badge.text}</Badge> : null}
                 </p>
               </div>
@@ -355,7 +431,8 @@ function AddPartDialog({
   const form = useForm({
     defaultValues: {
       part:
-        approval.parts.find((p) => p.row === undefined)?.part ??
+        approval.parts.find((p) => p.row === undefined && p.state !== 'covered')
+          ?.part ??
         choices[0] ??
         'general',
       completedOn: '',
@@ -501,7 +578,7 @@ function RemovePartDialog({
   )
 }
 
-// "Fjern datoen" on the period end (AC-1), after a confirm.
+// "Fjern perioden" (AC-1), after a confirm.
 function ClearPeriodDialog({
   schoolSlug,
   memberId,
@@ -513,7 +590,7 @@ function ClearPeriodDialog({
   readonly memberId: string
   readonly version: number | undefined
   readonly onOpenChange: (open: boolean) => void
-  // Called only once the date is gone, so a cancelled confirm leaves the form as it was.
+  // Called only once the dates are gone, so a cancelled confirm leaves the form as it was.
   readonly onRemoved: () => void
 }) {
   const { failure, run } = useSubmit((open) => {

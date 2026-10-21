@@ -2,7 +2,7 @@
 
 Grønt Lys's record of processing activities: as controller for accounts (art. 30 (1)), and as processor for the schools (art. 30 (2)). The periods are the ones the code enforces and the public pages state ([spec 0027](../specs/0027-public-pages/index.md), AC-6); change all three together. Hand this to Datatilsynet on request (art. 30 (4)).
 
-Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/issues/120)): whether the health certificate date is art. 9 data and on what basis, and whether the five year periods hold up. The operator's name, org number and contact are filled in with the public pages (`apps/web/src/features/public/operator.ts`).
+Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/issues/120)): whether the five year periods hold up. The health certificate delivery date was dropped on 2026-10-21 ([spec 0023](../specs/0023-approval-period-etterutdanning/index.md), AC-17) rather than settle whether it is art. 9 data. The operator's name, org number and contact are filled in with the public pages (`apps/web/src/features/public/operator.ts`).
 
 ## Controller: accounts (art. 30 (1))
 
@@ -23,7 +23,7 @@ Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/
 |---|---|
 | Processor | The operator of Grønt Lys (as above). |
 | Controllers | Each school with a recorded processing agreement (`school.dpa_signed_on`, `dpa_version`, `dpa_signed_by`); the admin area lists them. |
-| Processing | Storing, showing, changing and deleting what the school records: people and roles, teacher cards (employment, classes, approvals, competences, etterutdanning, the date a health certificate was delivered), deviations, follow ups, TEA deviations (the school's elevnummer, never a name), meetings with minutes and decisions, the annual plan with its executions, and the school log. Sending email for the school (invites, resets). Nightly backups. |
+| Processing | Storing, showing, changing and deleting what the school records: people and roles, teacher cards (employment, classes, approvals, competences, etterutdanning), deviations, follow ups, TEA deviations (the school's elevnummer, never a name), meetings with minutes and decisions, the annual plan with its executions, and the school log. Sending email for the school (invites, resets). Nightly backups. |
 | Transfers | As for accounts. |
 | Deletion | While the school runs: kept. A person who left: name and login removed after 31 December of the fifth year after deactivation (`retention` task, spec 0024). A closed school: read only for its last faglig leder, then deleted with everything it recorded after 31 December of the fifth year after closing (`retention` task). School log entries: deleted at five years old (`prune_audit_log`, spec 0016); case events follow the case. Backups: 35 days. Neon's own restore history: up to 7 days. The five years follow tof § 5-5 (4) by analogy (it covers the student register); for the rest it is a product choice. |
 | Security | See *Security* below. |

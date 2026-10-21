@@ -89,10 +89,9 @@ export type DemoCard = {
   readonly teachesTim?: boolean
   readonly teachesFirstAid?: boolean
   // Spec 0023: the approval period ends 31 December this many years after this year; none is
-  // "Ikke registrert". The health certificate was delivered this many days from today, and each
-  // etterutdanning part completed this many days from today.
+  // "Ikke registrert", and starts where the form would prefill it. Each etterutdanning part was
+  // completed this many days from today.
   readonly periodEndsYears?: number
-  readonly healthDeliveredDays?: number
   readonly continuingEducation?: readonly {
     readonly part: ContinuingEducationPart
     readonly completedDays: number
@@ -325,7 +324,6 @@ export const demoCards: readonly DemoCard[] = [
     teachesTgk: true,
     teachesFirstAid: true,
     periodEndsYears: 0,
-    healthDeliveredDays: -20,
     continuingEducation: [
       { part: 'general', completedDays: -300 },
       { part: 'mc', completedDays: -250 },

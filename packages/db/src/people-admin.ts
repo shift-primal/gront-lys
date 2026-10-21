@@ -44,7 +44,6 @@ import {
   school,
   teacherApprovalPeriod,
   teacherContinuingEducation,
-  teacherHealth,
   teacherProfile,
   user,
 } from './schema/index.ts'
@@ -725,13 +724,6 @@ export async function changeMemberRole(
         ),
       )
     if ((card?.n ?? 0) > 0) return err('teacher_card_open')
-    // A health date with no profile row (the member counts as "Aktiv") is open too: only
-    // leaving through the card deletes it, and an office member's would sit out of reach.
-    const [health] = await tx
-      .select({ n: count() })
-      .from(teacherHealth)
-      .where(eq(teacherHealth.memberId, input.memberId))
-    if ((health?.n ?? 0) > 0) return err('teacher_card_open')
     // So are an approval period and etterutdanning parts (spec 0023) with no profile row: leaving
     // through the card keeps them (AC-15), so they pass only once the profile reads `left`.
     const [left] = await tx

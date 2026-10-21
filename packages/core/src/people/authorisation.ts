@@ -146,6 +146,8 @@ export const addAuthorisationsForm = z
       .min(1, { message: 'classes_required' })
       .max(authorisableClassCodes.length),
     check: z.object(checkBase).optional(),
+    // Spec 0023, AC-21: one special education day for every class added.
+    specialEducationOn: cardDaySchema.optional(),
   })
   .superRefine((value, ctx) => {
     const codes = value.classes.map((c) => c.code)
@@ -182,9 +184,16 @@ export const endAuthorisationForm = z.object({
   endedOn: cardDaySchema,
 })
 export const removeAuthorisationForm = z.object({ id, version })
+// "Spesialutdanning" (spec 0023, AC-21): no day clears it.
+export const specialEducationForm = z.object({
+  id,
+  version,
+  specialEducationOn: cardDaySchema.optional(),
+})
 
 export type EndAuthorisationForm = z.infer<typeof endAuthorisationForm>
 export type RemoveAuthorisationForm = z.infer<typeof removeAuthorisationForm>
+export type SpecialEducationForm = z.infer<typeof specialEducationForm>
 
 export type ConfirmAuthorisationForm = z.infer<typeof confirmAuthorisationForm>
 export type AddAuthorisationsForm = z.infer<typeof addAuthorisationsForm>
@@ -248,6 +257,32 @@ function dialogCheckIssues(
   if (!value.attested) issue('attest_required', ['attested'])
 }
 
+// "Spesialutdanning fullført" (spec 0023, AC-21): empty, or a day in the card's bounds and not
+// after today.
+function specialEducationIssues(
+  typed: string,
+  today: string,
+  ctx: z.RefinementCtx,
+) {
+  if (typed === '') return
+  const issue = (message: string) =>
+    ctx.addIssue({ code: 'custom', message, path: ['specialEducationOn'] })
+  const parsed = cardDaySchema.safeParse(typed)
+  if (!parsed.success || !withinDateBounds(parsed.data, today)) {
+    issue('invalid_date')
+  } else if (parsed.data > today) {
+    issue('in_future')
+  }
+}
+
+export function specialEducationFieldsOn(today: string) {
+  return z
+    .object({ specialEducationOn: z.string() })
+    .superRefine((value, ctx) =>
+      specialEducationIssues(value.specialEducationOn, today, ctx),
+    )
+}
+
 // "Bekreft" and "Bekreft på nytt" (AC-4).
 export function confirmAuthorisationFieldsOn(today: string) {
   return z
@@ -275,6 +310,7 @@ export function addAuthorisationsFieldsOn(today: string) {
       when: z.enum(['now', 'later']),
       ...dialogCheck,
       validUntil: z.record(z.string(), z.string()),
+      specialEducationOn: z.string(),
     })
     .superRefine((value, ctx) => {
       if (value.classes.length === 0) {
@@ -284,6 +320,7 @@ export function addAuthorisationsFieldsOn(today: string) {
           path: ['classes'],
         })
       }
+      specialEducationIssues(value.specialEducationOn, today, ctx)
       if (value.when === 'later') return
       dialogCheckIssues(
         value,
@@ -361,6 +398,7 @@ export function toAddAuthorisations(
           attested: fields.attested,
         }
       : undefined,
+    specialEducationOn: fields.specialEducationOn || undefined,
   }
 }
 

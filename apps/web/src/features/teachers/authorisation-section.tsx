@@ -8,6 +8,7 @@ import {
   endAuthorisationFieldsOn,
   latestCardDay,
   periodEndHint,
+  specialEducationFieldsOn,
   toAddAuthorisations,
   toConfirmAuthorisation,
 } from '@gront-lys/core/people'
@@ -30,6 +31,7 @@ import {
   confirmAuthorisation,
   endAuthorisation,
   removeAuthorisation,
+  saveSpecialEducation,
 } from './authorisations'
 import {
   areaWord,
@@ -55,6 +57,7 @@ type Open =
   | { readonly kind: 'end'; readonly row: AuthorisationView }
   | { readonly kind: 'remove'; readonly row: AuthorisationView }
   | { readonly kind: 'checks'; readonly row: AuthorisationView }
+  | { readonly kind: 'special'; readonly row: AuthorisationView }
 
 export function AuthorisationSection({
   schoolSlug,
@@ -148,6 +151,15 @@ export function AuthorisationSection({
       {open?.kind === 'checks' ? (
         <ChecksDialog key={key} row={open.row} onOpenChange={close} />
       ) : null}
+      {editable && open?.kind === 'special' ? (
+        <SpecialEducationDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          row={open.row}
+          today={card.today}
+          onOpenChange={close}
+        />
+      ) : null}
     </Card>
   )
 }
@@ -159,7 +171,9 @@ function AuthorisationItem({
 }: {
   readonly row: AuthorisationView
   readonly editable: boolean
-  readonly onOpen: (kind: 'confirm' | 'end' | 'remove' | 'checks') => void
+  readonly onOpen: (
+    kind: 'confirm' | 'end' | 'remove' | 'checks' | 'special',
+  ) => void
 }) {
   const state = authorisationStateWord(row.state, row.endedOn)
   const { latest } = row
@@ -189,6 +203,13 @@ function AuthorisationItem({
             </p>
           </>
         ) : null}
+        {row.specialEducationOn ? (
+          <p className="text-sm">
+            {m.teachers_auth_special_text({
+              date: day(row.specialEducationOn),
+            })}
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">
         {editable && current ? (
@@ -213,6 +234,15 @@ function AuthorisationItem({
             onClick={() => onOpen('checks')}
           >
             {m.teachers_auth_checks()}
+          </Button>
+        ) : null}
+        {editable && current ? (
+          <Button
+            variant="ghost"
+            aria-label={m.teachers_auth_special_label(label)}
+            onClick={() => onOpen('special')}
+          >
+            {m.teachers_auth_special()}
           </Button>
         ) : null}
         {editable && current ? (
@@ -458,6 +488,7 @@ function AddDialog({
     checkedOn: today,
     validUntil: {},
     attested: false,
+    specialEducationOn: '',
   })
   // The class whose "Gyldig til" was typed first: every other ticked class shows its current
   // value until its own is typed. The code, not the value, so a half typed date never sticks.
@@ -586,6 +617,101 @@ function AddDialog({
             />
           </>
         ) : null}
+        <SpecialEducationInput
+          value={values.specialEducationOn}
+          error={errors.specialEducationOn}
+          today={today}
+          onChange={(specialEducationOn) => change({ specialEducationOn })}
+        />
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+        <DialogButtons busy={busy} onCancel={() => onOpenChange(false)} />
+      </form>
+    </Dialog>
+  )
+}
+
+// "Spesialutdanning fullført" (spec 0023, AC-21): optional, not after today.
+function SpecialEducationInput({
+  value,
+  error,
+  today,
+  onChange,
+}: {
+  readonly value: string
+  readonly error: string | undefined
+  readonly today: string
+  readonly onChange: (value: string) => void
+}) {
+  return (
+    <Field
+      label={m.teachers_auth_field_special()}
+      hint={m.teachers_auth_special_hint()}
+      error={error}
+    >
+      <Input
+        type="date"
+        name="specialEducationOn"
+        min={earliestCardDay}
+        max={today}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </Field>
+  )
+}
+
+// "Spesialutdanning" on a current row (spec 0023, AC-21): sets, changes or clears the day.
+function SpecialEducationDialog({
+  schoolSlug,
+  row,
+  today,
+  onOpenChange,
+}: {
+  readonly schoolSlug: string
+  readonly row: AuthorisationView
+  readonly today: string
+  readonly onOpenChange: (open: boolean) => void
+}) {
+  const { failure, busy, run } = useSubmit(onOpenChange)
+  const [specialEducationOn, setDay] = useState(row.specialEducationOn ?? '')
+  const [errors, setErrors] = useState<Errors>({})
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const checked = specialEducationFieldsOn(today).safeParse({
+      specialEducationOn,
+    })
+    setErrors(errorsOf(checked))
+    if (!checked.success) return
+    void run(() =>
+      saveSpecialEducation({
+        data: {
+          slug: schoolSlug,
+          id: row.id,
+          version: row.version,
+          specialEducationOn: specialEducationOn || undefined,
+        },
+      }),
+    )
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={onOpenChange}
+      title={m.teachers_auth_special_title({ klasse: row.classLabel })}
+      holdsUnsavedInput
+    >
+      <form
+        method="post"
+        noValidate
+        className="flex flex-col gap-5"
+        onSubmit={submit}
+      >
+        <SpecialEducationInput
+          value={specialEducationOn}
+          error={errors.specialEducationOn}
+          today={today}
+          onChange={setDay}
+        />
         <InlineStatus tone="danger">{failure}</InlineStatus>
         <DialogButtons busy={busy} onCancel={() => onOpenChange(false)} />
       </form>

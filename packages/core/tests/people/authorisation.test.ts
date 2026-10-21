@@ -18,6 +18,8 @@ import {
   latestCheck,
   periodEndHint,
   sortAuthorisations,
+  specialEducationFieldsOn,
+  specialEducationForm,
   toAddAuthorisations,
   toConfirmAuthorisation,
 } from '../../src/people/authorisation.ts'
@@ -370,6 +372,7 @@ describe('the add dialog (AC-3)', () => {
     checkedOn: '',
     validUntil: {},
     attested: false,
+    specialEducationOn: '',
   } as const
 
   it('asks nothing more when checking later', () => {
@@ -412,6 +415,35 @@ describe('the add dialog (AC-3)', () => {
     expect(input.classes).toEqual([{ code: 'B', validUntil: '2028-12-31' }])
     expect(addAuthorisationsForm.safeParse(input).success).toBe(true)
     expect(toAddAuthorisations(memberId, later).check).toBeUndefined()
+    expect(
+      toAddAuthorisations(memberId, later).specialEducationOn,
+    ).toBeUndefined()
+  })
+
+  it('takes one optional special education day, not after today (spec 0023, AC-21)', () => {
+    const on = (specialEducationOn: string) =>
+      issues(
+        addAuthorisationsFields.safeParse({ ...later, specialEducationOn }),
+      )
+    expect(on('')).toEqual([])
+    expect(on('2025-06-01')).toEqual([])
+    expect(on('2026-10-17')).toEqual(['specialEducationOn:in_future'])
+    expect(on('2026-02-30')).toEqual(['specialEducationOn:invalid_date'])
+    expect(
+      toAddAuthorisations(memberId, {
+        ...later,
+        specialEducationOn: '2025-06-01',
+      }).specialEducationOn,
+    ).toBe('2025-06-01')
+    const dialog = specialEducationFieldsOn(today)
+    expect(issues(dialog.safeParse({ specialEducationOn: '' }))).toEqual([])
+    expect(
+      issues(dialog.safeParse({ specialEducationOn: '2026-10-17' })),
+    ).toEqual(['specialEducationOn:in_future'])
+    expect(specialEducationForm.parse({ id, version: 1 })).toEqual({
+      id,
+      version: 1,
+    })
   })
 })
 

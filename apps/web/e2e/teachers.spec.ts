@@ -89,14 +89,6 @@ test('a faglig leder keeps a teacher card on a phone', async ({
   await employment.getByRole('button', { name: 'Lagre' }).click()
   await expect(employment.getByText('Fra 1. august 2020')).toBeVisible()
 
-  const health = section(page, 'Helseattest')
-  await health.getByRole('button', { name: 'Endre' }).click()
-  await health.getByLabel('Levert til Statens vegvesen').fill('2026-01-15')
-  await health.getByRole('button', { name: 'Lagre' }).click()
-  await expect(
-    health.getByRole('button', { name: 'Fjern datoen' }),
-  ).toBeVisible()
-
   const teaching = section(page, 'Undervisning')
   await teaching.getByRole('button', { name: 'Endre' }).click()
   await teaching.getByLabel('Underviser på trafikalt grunnkurs (TGK)').check()

@@ -61,6 +61,7 @@ export {
   readAuthorisationsOf,
   readHeldAreas,
   removeAuthorisation,
+  saveSpecialEducation,
 } from './authorisations.ts'
 export {
   linkedDecisionIds,
@@ -285,7 +286,6 @@ export {
   saveTeacherCompetence,
   saveTeacherContact,
   saveTeacherEmployment,
-  saveTeacherHealth,
   saveTeacherTeaching,
   type TeacherCard,
   type TeacherRow,

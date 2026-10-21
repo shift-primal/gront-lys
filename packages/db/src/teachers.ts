@@ -8,7 +8,7 @@ import {
   canRecordDoneOn,
   canSaveCompetence,
   canSaveOwnContact,
-  canSetPeriodEnd,
+  canSetPeriod,
   competenceChanged,
   type EmploymentError,
   employmentChange,
@@ -51,7 +51,6 @@ import {
   teacherApprovalPeriod,
   teacherCompetence,
   teacherContinuingEducation,
-  teacherHealth,
   teacherProfile,
   user,
 } from './schema/index.ts'
@@ -78,10 +77,6 @@ export type TeacherRow = {
   readonly status: MemberStatus
   readonly email: string | undefined
   readonly profile: TeacherProfile
-  // Spec 0023: the health certificate's delivery day and the approval period's end, which the
-  // health column reads through core's `healthState` (AC-13).
-  readonly healthDeliveredOn: string | undefined
-  readonly approvalPeriodEndsOn: string | undefined
   // The member's first aid instructor approvals, for `firstAidMissing`.
   readonly firstAidApprovals: readonly {
     readonly kind: CompetenceKind
@@ -208,17 +203,10 @@ export async function listTeachers(
       member,
       email: user.email,
       profile: teacherProfile,
-      healthDeliveredOn: teacherHealth.deliveredOn,
-      approvalPeriodEndsOn: teacherApprovalPeriod.periodEndsOn,
     })
     .from(member)
     .leftJoin(user, eq(user.id, member.userId))
     .leftJoin(teacherProfile, eq(teacherProfile.memberId, member.id))
-    .leftJoin(teacherHealth, eq(teacherHealth.memberId, member.id))
-    .leftJoin(
-      teacherApprovalPeriod,
-      eq(teacherApprovalPeriod.memberId, member.id),
-    )
     .where(where)
     .orderBy(
       asc(sql`${member.familyName} collate "nb-NO-x-icu"`),
@@ -256,8 +244,6 @@ export async function listTeachers(
       status: r.member.status,
       email: r.email ?? undefined,
       profile: profileOf(r.profile),
-      healthDeliveredOn: r.healthDeliveredOn ?? undefined,
-      approvalPeriodEndsOn: r.approvalPeriodEndsOn ?? undefined,
       firstAidApprovals: approvals
         .filter((a) => a.memberId === r.member.id)
         .map((a) => ({
@@ -305,13 +291,13 @@ export type TeacherCard = {
   readonly email: string | undefined
   readonly profile: TeacherProfile
   readonly profileVersion: number | undefined
-  // Only when the caller may see the health date (`teacher.viewHealth`).
-  readonly health:
-    | { readonly deliveredOn: string; readonly version: number }
-    | undefined
-  // Spec 0023, read with the health date and under the same rule (AC-14).
+  // Spec 0023, only when the caller may see the card's approval section (AC-14).
   readonly approvalPeriod:
-    | { readonly endsOn: string; readonly version: number }
+    | {
+        readonly startsOn: string
+        readonly endsOn: string
+        readonly version: number
+      }
     | undefined
   readonly continuingEducation: readonly ContinuingEducationRecord[]
   readonly competences: readonly CompetenceRow[]
@@ -326,68 +312,58 @@ export type ContinuingEducationRecord = {
 // One card (AC-4, AC-5): the header, every section's values and versions, and the competences.
 export async function readTeacherCard(
   tx: Tx,
-  input: { readonly memberId: string; readonly withHealth: boolean },
+  input: { readonly memberId: string; readonly withApproval: boolean },
 ): Promise<TeacherCard | undefined> {
   const target = await findCardMember(tx, input.memberId)
   if (!target) return undefined
-  const [account, [profile], health, period, parts, competences] =
-    await Promise.all([
-      target.userId
-        ? tx
-            .select({ email: user.email })
-            .from(user)
-            .where(eq(user.id, target.userId))
-        : Promise.resolve([]),
-      tx
-        .select()
-        .from(teacherProfile)
-        .where(eq(teacherProfile.memberId, target.id)),
-      input.withHealth
-        ? tx
-            .select()
-            .from(teacherHealth)
-            .where(eq(teacherHealth.memberId, target.id))
-        : Promise.resolve([]),
-      input.withHealth
-        ? tx
-            .select()
-            .from(teacherApprovalPeriod)
-            .where(eq(teacherApprovalPeriod.memberId, target.id))
-        : Promise.resolve([]),
-      input.withHealth
-        ? tx
-            .select({
-              id: teacherContinuingEducation.id,
-              part: teacherContinuingEducation.part,
-              completedOn: teacherContinuingEducation.completedOn,
-            })
-            .from(teacherContinuingEducation)
-            .where(eq(teacherContinuingEducation.memberId, target.id))
-            .orderBy(
-              asc(teacherContinuingEducation.completedOn),
-              asc(teacherContinuingEducation.id),
-            )
-        : Promise.resolve([]),
-      tx
-        .select()
-        .from(teacherCompetence)
-        .where(eq(teacherCompetence.memberId, target.id)),
-    ])
-  const [healthRow] = health
+  const [account, [profile], period, parts, competences] = await Promise.all([
+    target.userId
+      ? tx
+          .select({ email: user.email })
+          .from(user)
+          .where(eq(user.id, target.userId))
+      : Promise.resolve([]),
+    tx
+      .select()
+      .from(teacherProfile)
+      .where(eq(teacherProfile.memberId, target.id)),
+    input.withApproval
+      ? tx
+          .select()
+          .from(teacherApprovalPeriod)
+          .where(eq(teacherApprovalPeriod.memberId, target.id))
+      : Promise.resolve([]),
+    input.withApproval
+      ? tx
+          .select({
+            id: teacherContinuingEducation.id,
+            part: teacherContinuingEducation.part,
+            completedOn: teacherContinuingEducation.completedOn,
+          })
+          .from(teacherContinuingEducation)
+          .where(eq(teacherContinuingEducation.memberId, target.id))
+          .orderBy(
+            asc(teacherContinuingEducation.completedOn),
+            asc(teacherContinuingEducation.id),
+          )
+      : Promise.resolve([]),
+    tx
+      .select()
+      .from(teacherCompetence)
+      .where(eq(teacherCompetence.memberId, target.id)),
+  ])
   const [periodRow] = period
   return {
     member: target,
     email: account[0]?.email ?? undefined,
     profile: profileOf(profile),
     profileVersion: profile?.version,
-    health: healthRow
-      ? {
-          deliveredOn: healthRow.deliveredOn,
-          version: healthRow.version,
-        }
-      : undefined,
     approvalPeriod: periodRow
-      ? { endsOn: periodRow.periodEndsOn, version: periodRow.version }
+      ? {
+          startsOn: periodRow.periodStartsOn,
+          endsOn: periodRow.periodEndsOn,
+          version: periodRow.version,
+        }
       : undefined,
     continuingEducation: parts,
     competences: competences.map(competenceOf),
@@ -460,7 +436,7 @@ class Refused extends Error {
 // The one write path of the three profile sections (AC-5, AC-12, AC-13): lock, read, let `plan`
 // check and build the new profile, compare, then one INSERT or UPDATE on the version the page
 // loaded, and the events. Equal values write nothing, and no row with default values stays no
-// row. A leaving also deletes the health row and deactivates the member (AC-9).
+// row. A leaving also deactivates the member (AC-9).
 async function saveProfile<E extends string>(
   tx: Tx,
   input: CardWrite & { readonly version: number | undefined },
@@ -543,19 +519,14 @@ async function saveProfile<E extends string>(
   return ok({ version })
 }
 
-// AC-9: the health date goes (the approval period and etterutdanning rows stay, spec 0023
-// AC-15), and the member stops reaching the school through spec 0010's own
-// paths, which record their own events. An invited member is withdrawn first.
+// AC-9: the member stops reaching the school through spec 0010's own paths, which record their
+// own events (the approval period and etterutdanning rows stay, spec 0023 AC-15). An invited
+// member is withdrawn first.
 async function leave(
   sp: Tx,
   input: CardWrite,
   target: CardTarget,
 ): Promise<void> {
-  const removed = await sp
-    .delete(teacherHealth)
-    .where(eq(teacherHealth.memberId, target.id))
-    .returning({ id: teacherHealth.id })
-  if (removed.length > 0) await recordEvents(sp, input, ['health_removed'])
   const people = {
     schoolId: input.schoolId,
     actorMemberId: input.actorMemberId,
@@ -635,90 +606,6 @@ export function saveTeacherTeaching(
       },
     }),
   )
-}
-
-// "Helseattest" (AC-7, spec 0023 AC-3): set, change, or remove the delivery date (no
-// `deliveredOn`). Records `health_changed` or `health_removed`.
-export async function saveTeacherHealth(
-  tx: Tx,
-  input: CardWrite & {
-    readonly version: number | undefined
-    readonly deliveredOn: string | undefined
-    readonly today: string
-  },
-): Promise<
-  Result<
-    { readonly version: number | undefined },
-    CardWriteError | 'invalid_date' | 'in_future'
-  >
-> {
-  if (input.deliveredOn !== undefined) {
-    const allowed = canRecordDoneOn(input.deliveredOn, input.today)
-    if (!allowed.ok) return allowed
-  }
-  const locked = await lockCard(tx, input)
-  if (!locked.ok) return locked
-  const [row] = await tx
-    .select()
-    .from(teacherHealth)
-    .where(eq(teacherHealth.memberId, input.memberId))
-  if (row?.deliveredOn === input.deliveredOn) {
-    return ok({ version: row?.version })
-  }
-  if (!row && input.deliveredOn === undefined) return ok({ version: undefined })
-  if (row?.version !== input.version) return err('stale')
-  if (row && input.deliveredOn === undefined) {
-    const removed = await tx
-      .delete(teacherHealth)
-      .where(
-        and(
-          eq(teacherHealth.id, row.id),
-          eq(teacherHealth.version, row.version),
-        ),
-      )
-      .returning({ id: teacherHealth.id })
-    if (removed.length === 0) return err('stale')
-    await recordEvents(tx, input, ['health_removed'])
-    return ok({ version: undefined })
-  }
-  const deliveredOn = input.deliveredOn
-  if (deliveredOn === undefined) return ok({ version: undefined })
-  let version: number
-  try {
-    const [written] = row
-      ? await tx
-          .update(teacherHealth)
-          .set({ deliveredOn })
-          .where(
-            and(
-              eq(teacherHealth.id, row.id),
-              eq(teacherHealth.version, row.version),
-            ),
-          )
-          .returning({ version: teacherHealth.version })
-      : await tx.transaction((sp) =>
-          sp
-            .insert(teacherHealth)
-            .values({
-              schoolId: input.schoolId,
-              memberId: input.memberId,
-              deliveredOn,
-            })
-            .returning({ version: teacherHealth.version }),
-        )
-    if (!written) return err('stale')
-    version = written.version
-  } catch (error) {
-    if (
-      mapConstraintError(error).constraint ===
-      'teacher_health_school_id_member_id_unique'
-    ) {
-      return err('stale')
-    }
-    throw error
-  }
-  await recordEvents(tx, input, ['health_changed'])
-  return ok({ version })
 }
 
 export type CompetenceError = CardWriteError | 'in_future' | 'invalid_date'
@@ -849,24 +736,36 @@ export async function removeTeacherCompetence(
   return ok()
 }
 
-// "Godkjenningsperioden slutter" (spec 0023, AC-1): set, change, or remove the end (no
-// `periodEndsOn`). Records `approval_period_changed` or `approval_period_removed`.
+// "Godkjenningsperioden startet" and "slutter" (spec 0023, AC-1): set, change, or remove the
+// period (neither date). Records `approval_period_changed` or `approval_period_removed`.
 export async function saveApprovalPeriod(
   tx: Tx,
   input: CardWrite & {
     readonly version: number | undefined
+    readonly periodStartsOn: string | undefined
     readonly periodEndsOn: string | undefined
     readonly today: string
   },
 ): Promise<
   Result<
     { readonly version: number | undefined },
-    CardWriteError | 'invalid_date'
+    CardWriteError | 'invalid_date' | 'start_not_before_end'
   >
 > {
-  if (input.periodEndsOn !== undefined) {
-    const allowed = canSetPeriodEnd(input.periodEndsOn, input.today)
+  const { periodStartsOn, periodEndsOn } = input
+  const given =
+    periodStartsOn !== undefined && periodEndsOn !== undefined
+      ? { periodStartsOn, periodEndsOn }
+      : undefined
+  if (given) {
+    const allowed = canSetPeriod(
+      given.periodStartsOn,
+      given.periodEndsOn,
+      input.today,
+    )
     if (!allowed.ok) return allowed
+  } else if (periodStartsOn !== undefined || periodEndsOn !== undefined) {
+    return err('invalid_date')
   }
   const locked = await lockCard(tx, input)
   if (!locked.ok) return locked
@@ -874,12 +773,14 @@ export async function saveApprovalPeriod(
     .select()
     .from(teacherApprovalPeriod)
     .where(eq(teacherApprovalPeriod.memberId, input.memberId))
-  if (row?.periodEndsOn === input.periodEndsOn) {
+  if (
+    row?.periodStartsOn === given?.periodStartsOn &&
+    row?.periodEndsOn === given?.periodEndsOn
+  ) {
     return ok({ version: row?.version })
   }
   if (row?.version !== input.version) return err('stale')
-  const periodEndsOn = input.periodEndsOn
-  if (row && periodEndsOn === undefined) {
+  if (row && given === undefined) {
     const removed = await tx
       .delete(teacherApprovalPeriod)
       .where(
@@ -893,13 +794,13 @@ export async function saveApprovalPeriod(
     await recordEvents(tx, input, ['approval_period_removed'])
     return ok({ version: undefined })
   }
-  if (periodEndsOn === undefined) return ok({ version: undefined })
+  if (given === undefined) return ok({ version: undefined })
   let version: number
   try {
     const [written] = row
       ? await tx
           .update(teacherApprovalPeriod)
-          .set({ periodEndsOn })
+          .set(given)
           .where(
             and(
               eq(teacherApprovalPeriod.id, row.id),
@@ -913,7 +814,7 @@ export async function saveApprovalPeriod(
             .values({
               schoolId: input.schoolId,
               memberId: input.memberId,
-              periodEndsOn,
+              ...given,
             })
             .returning({ version: teacherApprovalPeriod.version }),
         )
