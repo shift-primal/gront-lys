@@ -33,3 +33,8 @@ A person with memberships in several schools switches between them from the acco
 Show everything held about a person and delete or anonymise them (F-069), keeping school owned records as "Slettet bruker".
 **Done when:** the faglig leder can preview what a deletion will change, confirm with step up, and the person is removed while case history stays intact and anonymised.
 Tasks: [issue 137](https://github.com/shift-primal/gront-lys-app/issues/137)
+
+### 56. Owner representative and final export · GA
+A way in for the school's owner (tof § 5-3 (9)), cases about the faglig leder that the leader cannot see, and a dated export and early deletion when the school closes (GDPR art. 28 (3) g). Spec [0029](../specs/0029-owner-role-final-export/index.md)
+**Done when:** support can appoint an owner representative, a teacher can report the faglig leder to them, and the owner representative or last leader of a closed school can download everything, and the owner can delete it early.
+Tasks: [issue 160](https://github.com/shift-primal/gront-lys-app/issues/160)

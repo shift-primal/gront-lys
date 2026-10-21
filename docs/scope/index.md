@@ -61,7 +61,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 37 | [Inspection package](evidence.md) | Next | planned |
 | 38 | [Change notice to Statens vegvesen](people.md) | Next | planned |
 | 39 | [Hospitering frequency rules and categories](planning.md) | Next | planned |
-| 40 | [Approvals matrix](people.md) | Next | planned |
+| 40 | [Approvals matrix](people.md) | Next | done |
 | 41 | [Office reports and handling](quality.md) | Next | planned |
 | 42 | [Student feedback](quality.md) | Next | planned |
 | 43 | [Leader deviation log](quality.md) | Next | planned |
@@ -69,7 +69,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 45 | [Year wheel](planning.md) | Next | planned |
 | 46 | [Phone capture for teachers and office](inbox.md) | Next | planned |
 | 47 | [Guided school setup](people.md) | Next | planned |
-| 48 | [Report a problem](launch.md) | Next | in-progress |
+| 48 | [Report a problem](launch.md) | Next | done |
 | 49 | [Secrets from Bitwarden Secrets Manager](foundations.md) | Foundation | done |
 | 50 | [Local development and Railway environments](foundations.md) | Foundation | done |
 | 51 | [Faglig leder handover and leaving](people.md) | Next | planned |
@@ -77,17 +77,18 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 53 | [Approval period and etterutdanning](people.md) | Slice 3 | done |
 | 54 | [Redaction and retention, wired](foundations.md) | Foundation | done |
 | 55 | [Strict Content Security Policy](launch.md) | Slice 9 | done |
+| 56 | [Owner representative and final export](access.md) | Next | planned |
 
 ## Epics
 
 - [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets, demo data, Railway environments, redaction and retention. 10 done.
-- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data. 7 done, 1 planned.
+- [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data, owner representative and final export. 7 done, 2 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
-- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 5 done, 4 planned.
+- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 6 done, 3 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 3 done, 2 in progress, 2 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
 - [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
-- [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem. 2 done, 1 in progress, 1 planned.
+- [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem. 3 done, 1 planned.
 
 ## Phases
 
@@ -101,7 +102,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - **Slice 7 (28 to 32):** the inbox pulls every source together and keeps itself current.
 - **Slice 8 (33, 34):** evidence for the inspection authority, and old records brought in.
 - **Slice 9 (35, 36, 55):** ready for the first real school.
-- **Next (37 to 48):** the brief's Next list, numbered so you can pick them up in order after launch.
+- **Next (37 to 48, 51, 56):** the brief's Next list, numbered so you can pick them up in order after launch.
 
 ## Deferred (Later)
 

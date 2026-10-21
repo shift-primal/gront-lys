@@ -17,7 +17,5 @@ Script and style rules with nonces for TanStack Start's inline hydration script,
 
 ## Next
 
-### 48. Report a problem · in-progress
-A "report a problem" button (F-004) that sends a short description, the page, and the school to you as support, without personal data about students.
-**Done when:** any signed in user can send a problem report from any page and gets a confirmation; you receive it with the page and school attached.
-In progress · spec [0031](../specs/0031-report-a-problem.md) (Sentry User Feedback, no migration) · tasks: [issue 157](https://github.com/shift-primal/gront-lys-app/issues/157)
+### 48. Report a problem · done
+"Meld fra om et problem" in the account menu (F-004) sends the text, the page and the school to Sentry User Feedback, the address only when a reply is wanted. Done · spec [0031](../specs/0031-report-a-problem/index.md) · code in `apps/web/src/features/support/`, `packages/core/src/support/`
