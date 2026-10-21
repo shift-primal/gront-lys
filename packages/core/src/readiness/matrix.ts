@@ -13,8 +13,9 @@ import {
 // and class codes only; the words are the web app's.
 
 // Why an active authorisation gives no right to teach the class (AC-7): a part missing after the
-// period end (tlf § 19 (1) or (2)), or B96 with no active BE (tlf § 9 (1)).
-export type MatrixNoRight = 'tlf_19_1' | 'tlf_19_2' | 'tlf_9_1'
+// period end (tlf § 19 (1) or (2)), the period ended with no new one typed (§ 21 (1)), or B96
+// with no active BE (tlf § 9 (1)).
+export type MatrixNoRight = 'tlf_19_1' | 'tlf_19_2' | 'tlf_21' | 'tlf_9_1'
 
 export type MatrixCell = {
   readonly classCode: string

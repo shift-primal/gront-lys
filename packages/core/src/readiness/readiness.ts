@@ -84,7 +84,7 @@ export type ReadinessRule =
   | 'tof_5_2'
   | 'tlf_18'
   | 'tlf_18_5'
-  | 'tlf_20'
+  | 'tlf_21'
   | 'tlf_19_1'
   | 'tlf_19_2'
   | 'tlf_19_3'
@@ -198,11 +198,11 @@ export type Held = {
   readonly row: ReadinessAuthorisation
   readonly state: AuthorisationState
   readonly active: boolean
-  // Active, and the right to teach the class not lost to a part missing after the period end
-  // (spec 0023 amended, AC-23): the only thing that gives cover or counts as a teacher.
+  // Active, and the right to teach the class not lost after the period end (spec 0023 amended,
+  // AC-23 and AC-24): the only thing that gives cover or counts as a teacher.
   readonly teaches: boolean
   // Which rule took the right, when an active row lost it (the matrix words it, spec 0030).
-  readonly lostTo: 'tlf_19_1' | 'tlf_19_2' | undefined
+  readonly lostTo: LostTo | undefined
 }
 
 export function heldBy(
@@ -246,17 +246,23 @@ function statusOf(
   )
 }
 
+type LostTo = 'tlf_19_1' | 'tlf_19_2' | 'tlf_21'
+
 // AC-23: after the end, a missing general part loses every class (tlf § 19 (1)) and a missing
 // class group part that group's classes (§ 19 (2)). B78 counts through B, which owes no group.
+// AC-24: otherwise, once the period has ended every class is lost until the leader types the new
+// one, since renewal shows only on Din side (§ 18 (6), § 20 (1), § 21 (1)). The health reminder
+// is `unconfirmed` exactly when today is past the end.
 function rightLost(
   code: string,
   status: ApprovalStatus<ContinuingEducationRow> | undefined,
-): 'tlf_19_1' | 'tlf_19_2' | undefined {
+): LostTo | undefined {
   const missing = (part: ContinuingEducationPart | undefined) =>
     part !== undefined &&
     status?.parts.some((p) => p.part === part && p.state === 'missing') === true
   if (missing('general')) return 'tlf_19_1'
-  return missing(classGroupOf(code)) ? 'tlf_19_2' : undefined
+  if (missing(classGroupOf(code))) return 'tlf_19_2'
+  return status?.health === 'unconfirmed' ? 'tlf_21' : undefined
 }
 
 // Still at the school: not deactivated and not left (spec 0015, AC-6).
@@ -566,11 +572,12 @@ function approvalGaps(
   if (status === undefined) return []
   const gaps: ReadinessGap<PersonGapKind>[] = []
   if (status.health !== undefined) {
+    // AC-8: red after the end, since the person may not teach until the new period is typed.
     const due = status.health === 'due'
     gaps.push({
       kind: due ? 'health_due' : 'health_unconfirmed',
-      tone: 'warning',
-      rule: due ? 'tlf_18_5' : 'tlf_20',
+      tone: due ? 'warning' : 'danger',
+      rule: due ? 'tlf_18_5' : 'tlf_21',
       fix,
       memberId: member.id,
       date: end,

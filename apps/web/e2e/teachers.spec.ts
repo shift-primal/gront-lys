@@ -305,6 +305,11 @@ test('a faglig leder assigns and ends a deputy area with step up', async ({
     page.getByRole('button', { name: 'Tildel Traktor (T)' }),
   ).toBeDisabled()
   await expect(page.getByText('Mangler gyldig godkjenning i T')).toBeVisible()
+  await expect(
+    page.getByText(
+      'Meld skriftlig fra til Statens vegvesen straks når faglig medansvarlig byttes eller slutter i rollen, også når personene fortsetter ved skolen (trafikkopplæringsforskriften § 5-3 (6)).',
+    ),
+  ).toBeVisible()
 
   await page.getByRole('button', { name: 'Legg til klasser' }).click()
   const add = page.getByRole('dialog', { name: 'Legg til klasser' })

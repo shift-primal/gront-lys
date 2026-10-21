@@ -79,7 +79,7 @@ export const ruleWords: Readonly<Record<ReadinessRule, () => string>> = {
   tof_5_2: m.readiness_rule_tof_5_2,
   tlf_18: m.readiness_rule_tlf_18,
   tlf_18_5: m.readiness_rule_tlf_18_5,
-  tlf_20: m.readiness_rule_tlf_20,
+  tlf_21: m.readiness_rule_tlf_21,
   tlf_19_1: m.readiness_rule_tlf_19_1,
   tlf_19_2: m.readiness_rule_tlf_19_2,
   tlf_19_3: m.readiness_rule_tlf_19_3,
