@@ -3,6 +3,7 @@ import {
   caseBadge,
   type InboxCase,
   type InboxViewer,
+  inboxGroups,
   inboxItems,
   picksCase,
   receiptsSince,
@@ -607,5 +608,110 @@ describe('TEA deviations in the inbox (spec 0021, AC-11, AC-5)', () => {
       { viewer: leader, now },
     )
     expect(deviationItem?.badge.kind).toBe('overdue')
+  })
+})
+
+describe('hospiteringer in the inbox (spec 0026, AC-6)', () => {
+  const at = new Date('2026-10-01T08:00:00Z')
+  const hos = (extra: Partial<InboxCase> = {}) =>
+    open({
+      type: 'hospitering',
+      stage: 'new',
+      step: 'planned',
+      ownerMemberId: leaderId,
+      reporterMemberId: leaderId,
+      dueOn: '2026-10-20',
+      stepChangedAt: at,
+      savedSections: ['plan'],
+      ...extra,
+    })
+  const observed = (sections: readonly string[], extra = {}) =>
+    hos({
+      stage: 'in_progress',
+      step: 'observed',
+      dueOn: '2026-10-01',
+      savedSections: ['plan', ...sections],
+      ...extra,
+    })
+  const reasonOf = (c: InboxCase, viewer: InboxViewer) =>
+    inboxItems([c], { viewer, now })[0]?.reason.kind
+
+  it('tells everyone on a planned one, under "Planlagt" with "Åpne"', () => {
+    const c = hos({ viewerRoles: ['observed'] })
+    expect(inboxItems([c], { viewer: teacher, now })).toEqual([
+      expect.objectContaining({
+        reference: `HOS-${c.number}`,
+        group: 'planlagt',
+        badge: { kind: 'planned', tone: 'neutral' },
+        reason: { kind: 'hospitering_planned', dueOn: '2026-10-20' },
+        action: 'apne',
+      }),
+    ])
+    expect(
+      reasonOf(hos({ viewerRoles: ['observer', 'reporter'] }), leader),
+    ).toBe('hospitering_planned')
+    // Nobody else, not even a leader: its new cases never wait for a leader.
+    expect(picksCase(hos({ ownerMemberId: otherId }), leader, now)).toBe(false)
+    expect(picksCase(hos({ ownerMemberId: otherId }), deputy, now)).toBe(false)
+  })
+
+  it('asks the owner to move it once its date has come in Oslo, under "Skriv"', () => {
+    const c = hos({ dueOn: '2026-10-03', viewerRoles: ['observer'] })
+    expect(inboxItems([c], { viewer: leader, now })).toEqual([
+      expect.objectContaining({
+        group: 'skriv',
+        badge: { kind: 'write', tone: 'warning' },
+        reason: { kind: 'hospitering_due', dueOn: '2026-10-03' },
+        action: 'apne',
+      }),
+    ])
+    // The observed teacher only hears it is planned; the owner keeps it as planned before.
+    expect(reasonOf({ ...c, viewerRoles: ['observed'] }, teacher)).toBe(
+      'hospitering_planned',
+    )
+    expect(reasonOf(hos({ dueOn: '2026-10-04' }), leader)).toBe(
+      'hospitering_planned',
+    )
+  })
+
+  it('asks each voice for its own part in turn, then both for the joint closing', () => {
+    const observer = (s: readonly string[]) =>
+      observed(s, { viewerRoles: ['observer'] })
+    const seen = (s: readonly string[]) =>
+      observed(s, { ownerMemberId: otherId, viewerRoles: ['observed'] })
+    expect(inboxItems([observer([])], { viewer: leader, now })).toEqual([
+      expect.objectContaining({
+        group: 'skriv',
+        badge: { kind: 'write', tone: 'warning' },
+        reason: { kind: 'write_observation', at },
+        action: 'skriv',
+      }),
+    ])
+    expect(picksCase(seen([]), teacher, now)).toBe(false)
+    expect(reasonOf(seen(['observation']), teacher)).toBe('write_reflection')
+    expect(reasonOf(seen(['observation', 'reflection']), teacher)).toBe(
+      'joint_closing',
+    )
+    expect(reasonOf(observer(['observation', 'reflection']), leader)).toBe(
+      'joint_closing',
+    )
+    expect(
+      picksCase(
+        seen(['observation', 'reflection', 'joint_closing']),
+        teacher,
+        now,
+      ),
+    ).toBe(false)
+    // The owner with nothing to write keeps it as their own case.
+    expect(reasonOf(observer(['observation']), leader)).toBe('handling')
+  })
+
+  it('puts "Skriv" after "Referat" and before "Venter på deg"', () => {
+    expect(inboxGroups.indexOf('skriv')).toBe(
+      inboxGroups.indexOf('referat') + 1,
+    )
+    expect(inboxGroups.indexOf('skriv')).toBeLessThan(
+      inboxGroups.indexOf('venter'),
+    )
   })
 })

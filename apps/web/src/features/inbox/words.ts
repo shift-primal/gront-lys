@@ -16,6 +16,7 @@ export const groupWords: Readonly<Record<InboxGroup, () => string>> = {
   snart: () => m.inbox_group_snart(),
   kontroll: () => m.inbox_group_kontroll(),
   referat: () => m.inbox_group_referat(),
+  skriv: () => m.inbox_group_skriv(),
   venter: () => m.inbox_group_venter(),
   invitert: () => m.inbox_group_invitert(),
   planlagt: () => m.inbox_group_planlagt(),
@@ -26,6 +27,7 @@ export const groupTones: Readonly<Record<InboxGroup, BadgeTone>> = {
   snart: 'warning',
   kontroll: 'info',
   referat: 'warning',
+  skriv: 'warning',
   venter: 'info',
   invitert: 'info',
   planlagt: 'neutral',
@@ -61,6 +63,8 @@ export function badgeWord(badge: InboxBadge): string {
       return m.badge_invited()
     case 'confirm_minutes':
       return m.badge_confirm_minutes()
+    case 'write':
+      return m.badge_write()
   }
 }
 
@@ -84,6 +88,23 @@ export function reasonWords(
       : m.inbox_reason_meeting_planned_undated()
   }
   if (reason.kind === 'confirm_minutes') return m.inbox_reason_confirm_minutes()
+  // A hospitering's own lines (spec 0026, AC-6).
+  if (reason.kind === 'hospitering_due') {
+    return reason.dueOn
+      ? m.inbox_reason_hospitering_due({ date: dayText(reason.dueOn) })
+      : m.inbox_reason_hospitering_due_undated()
+  }
+  if (reason.kind === 'hospitering_planned') {
+    return reason.dueOn
+      ? m.inbox_reason_hospitering_planned({ date: dayText(reason.dueOn) })
+      : m.inbox_reason_hospitering_planned_undated()
+  }
+  if (reason.kind === 'write_observation') {
+    return m.inbox_reason_write_observation()
+  }
+  if (reason.kind === 'write_reflection')
+    return m.inbox_reason_write_reflection()
+  if (reason.kind === 'joint_closing') return m.inbox_reason_joint_closing()
   const when = whenText(reason.at, now)
   if (reason.kind === 'handling') return m.inbox_reason_handling({ when })
   if (reason.kind === 'for_control') {
@@ -119,5 +140,7 @@ export function actionWord(action: InboxAction): string {
       return m.inbox_action_apne()
     case 'bekreft':
       return m.inbox_action_bekreft()
+    case 'skriv':
+      return m.inbox_action_skriv()
   }
 }

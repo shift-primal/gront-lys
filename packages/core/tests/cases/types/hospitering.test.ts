@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MemberActor } from '../../../src/access/actor.ts'
-import { type CaseAction, can } from '../../../src/access/can.ts'
+import { type CaseAction, can, canChange } from '../../../src/access/can.ts'
 import { caseTarget, isCaseLeader } from '../../../src/access/case.ts'
 import { allowedActions, caseView } from '../../../src/access/view.ts'
 import {
@@ -14,9 +14,15 @@ import {
   saveSection,
   stepMoveNeeds,
 } from '../../../src/cases/case.ts'
-import { newHospiteringFormChecked } from '../../../src/cases/forms.ts'
 import {
+  hospiteringPeopleFormFor,
+  moveHospiteringFormFor,
+  newHospiteringFormChecked,
+} from '../../../src/cases/forms.ts'
+import {
+  hospiteringChangePeople,
   hospiteringCreate,
+  hospiteringMove,
   hospiteringPeople,
   saveHospiteringDocument,
 } from '../../../src/cases/hospitering.ts'
@@ -792,5 +798,254 @@ describe('the browser’s create form (AC-2)', () => {
     expect(messages({ ...form, observedMemberId: '' })[0]).toBe(
       'observedMemberId:observed_required',
     )
+  })
+})
+
+describe('"Flytt hospiteringen" (AC-5)', () => {
+  const move = (
+    state: CaseState,
+    input: { dueOn: string; reason?: string; counted?: boolean },
+    by = leaderId,
+  ) =>
+    hospiteringMove(
+      state,
+      {
+        expectedVersion: state.case.version,
+        dueOn: input.dueOn,
+        reason: input.reason,
+        counted: input.counted ?? false,
+      },
+      ctxOf(by),
+    )
+
+  it('moves the date with its reason, as a moved date on the timeline', () => {
+    const result = move(stateOf('planned'), {
+      dueOn: '2026-11-04',
+      reason: 'Eleven var syk.',
+    })
+    if (!result.ok) throw new Error(result.error)
+    expect(result.value.patch).toEqual({
+      expectedVersion: 1,
+      values: { dueOn: '2026-11-04' },
+    })
+    expect(result.value.events).toMatchObject([
+      {
+        kind: 'due_changed',
+        reason: 'Eleven var syk.',
+        body: { from: '2026-10-03', to: '2026-11-04' },
+      },
+    ])
+  })
+
+  it('needs a reason for a new date', () => {
+    expect(move(stateOf('planned'), { dueOn: '2026-11-04' })).toEqual({
+      ok: false,
+      error: 'reason_required',
+    })
+  })
+
+  it('never puts an observed one after today, in Europe/Oslo', () => {
+    expect(
+      move(stateOf('observed'), { dueOn: '2026-10-04', reason: 'Feil dato' }),
+    ).toEqual({ ok: false, error: 'hospitering_in_future' })
+    expect(
+      move(stateOf('observed'), { dueOn: '2026-10-01', reason: 'Feil dato' })
+        .ok,
+    ).toBe(true)
+  })
+
+  it('keeps the date of one counted on a plan line, and of a closed one', () => {
+    expect(
+      move(stateOf('planned'), {
+        dueOn: '2026-11-04',
+        reason: 'Flyttet',
+        counted: true,
+      }),
+    ).toEqual({ ok: false, error: 'hospitering_counted' })
+    expect(
+      move(stateOf('closed'), { dueOn: '2026-10-01', reason: 'Flyttet' }),
+    ).toEqual({ ok: false, error: 'case_frozen' })
+  })
+
+  it('is a date change only a leader or the owner may make', () => {
+    const state = stateOf('planned')
+    const result = move(state, { dueOn: '2026-11-04', reason: 'Flyttet' })
+    if (!result.ok) throw new Error(result.error)
+    const target = caseTarget(state)
+    expect(canChange(leader, target, result.value).ok).toBe(true)
+    expect(canChange(teacher, target, result.value).ok).toBe(false)
+  })
+
+  it('checks the same rules in the browser', () => {
+    const observed = moveHospiteringFormFor({
+      dueOn: '2026-10-01',
+      observed: true,
+      today: '2026-10-03',
+    })
+    expect(
+      observed.safeParse({ dueOn: '2026-10-04', reason: 'x' }).error?.issues,
+    ).toMatchObject([{ path: ['dueOn'], message: 'hospitering_in_future' }])
+    expect(
+      observed.safeParse({ dueOn: '2026-10-02', reason: '' }).error?.issues,
+    ).toMatchObject([{ path: ['reason'], message: 'required' }])
+    expect(
+      observed.safeParse({ dueOn: '2026-10-01', reason: '' }).success,
+    ).toBe(true)
+  })
+})
+
+describe('"Endre deltakere" (AC-4)', () => {
+  const change = (
+    state: CaseState,
+    input: {
+      observedMemberId?: string
+      observerMemberIds: readonly string[]
+      ownerRole?: MemberRole
+    },
+    by = leaderId,
+  ) =>
+    hospiteringChangePeople(
+      state,
+      {
+        ...input,
+        activeLeaderId: leaderId,
+        members,
+      },
+      ctxOf(by),
+    )
+
+  it('swaps the observed teacher and adds a medansvarlig in one change', () => {
+    const state = stateOf('planned')
+    const result = change(state, {
+      observedMemberId: colleagueId,
+      observerMemberIds: [leaderId, deputyId],
+    })
+    if (!result.ok) throw new Error(result.error)
+    expect(result.value.removePeople).toEqual([
+      { memberId: teacherId, role: 'observed' },
+    ])
+    expect(result.value.addPeople).toEqual([
+      { memberId: colleagueId, role: 'observed' },
+      { memberId: deputyId, role: 'observer' },
+    ])
+    expect(result.value.events.map((e) => e.kind)).toEqual([
+      'person_removed',
+      'person_added',
+      'person_added',
+    ])
+    // Checked as the type's own flow: a leader or the owner, never the observed teacher.
+    const target = caseTarget(state)
+    expect(canChange(leader, target, result.value).ok).toBe(true)
+    expect(canChange(teacher, target, result.value).ok).toBe(false)
+    expect(
+      can(leader, { kind: 'case', target, key: 'changeFlowPeople' }).ok,
+    ).toBe(true)
+    expect(
+      can(teacher, { kind: 'case', target, key: 'changeFlowPeople' }).ok,
+    ).toBe(false)
+  })
+
+  it('writes nothing when the same people are named', () => {
+    expect(
+      change(stateOf('planned'), {
+        observedMemberId: teacherId,
+        observerMemberIds: [leaderId],
+      }),
+    ).toEqual({ ok: true, value: { events: [] } })
+  })
+
+  it('keeps AC-2’s rules', () => {
+    const state = stateOf('planned')
+    expect(
+      change(state, { observedMemberId: teacherId, observerMemberIds: [] }),
+    ).toEqual({ ok: false, error: 'observer_required' })
+    expect(
+      change(state, {
+        observedMemberId: deputyId,
+        observerMemberIds: [leaderId, deputyId],
+      }),
+    ).toEqual({ ok: false, error: 'same_person' })
+    expect(
+      change(state, {
+        observedMemberId: undefined,
+        observerMemberIds: [leaderId],
+      }),
+    ).toEqual({ ok: false, error: 'observed_required' })
+  })
+
+  it('changes people only while planned', () => {
+    const people = {
+      observedMemberId: colleagueId,
+      observerMemberIds: [leaderId],
+    }
+    expect(change(stateOf('observed'), people)).toEqual({
+      ok: false,
+      error: 'invalid_transition',
+    })
+    expect(change(stateOf('closed'), people)).toEqual({
+      ok: false,
+      error: 'case_frozen',
+    })
+  })
+
+  it('keeps a teacher who owns a collegial one on it', () => {
+    const state = stateOf('planned', {
+      creator: teacher,
+      overrides: {
+        category: 'collegial',
+        audience: 'restricted',
+        observedMemberId: colleagueId,
+        observerMemberIds: [teacherId],
+      },
+    })
+    expect(
+      change(
+        state,
+        {
+          observedMemberId: colleagueId,
+          observerMemberIds: [deputyId],
+          ownerRole: 'teacher',
+        },
+        teacherId,
+      ),
+    ).toEqual({ ok: false, error: 'creator_not_involved' })
+    const swapped = change(
+      state,
+      {
+        observedMemberId: deputyId,
+        observerMemberIds: [teacherId],
+        ownerRole: 'teacher',
+      },
+      teacherId,
+    )
+    if (!swapped.ok) throw new Error(swapped.error)
+    // The owner may change them; the colleague observed may not.
+    const target = caseTarget(state)
+    expect(canChange(teacher, target, swapped.value).ok).toBe(true)
+    expect(
+      canChange(member('teacher', colleagueId), target, swapped.value).ok,
+    ).toBe(false)
+  })
+
+  it('checks the same rules in the browser', () => {
+    const collegial = hospiteringPeopleFormFor('collegial')
+    expect(
+      collegial.safeParse({ observedMemberId: teacherId, observerMemberId: '' })
+        .error?.issues,
+    ).toMatchObject([
+      { path: ['observerMemberId'], message: 'observer_required' },
+    ])
+    expect(
+      hospiteringPeopleFormFor('leader').safeParse({
+        observedMemberId: deputyId,
+        observerMemberId: deputyId,
+      }).error?.issues,
+    ).toMatchObject([{ path: ['observerMemberId'], message: 'same_person' }])
+    expect(
+      hospiteringPeopleFormFor('leader').safeParse({
+        observedMemberId: teacherId,
+        observerMemberId: '',
+      }).success,
+    ).toBe(true)
   })
 })

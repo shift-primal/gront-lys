@@ -203,6 +203,7 @@ export {
   addPlanLineRecord,
   applyPlanChange,
   createPlanRecord,
+  hospiteringCounted,
   type LockedPlan,
   loadPlanForUpdate,
   type PlanClass,

@@ -14,6 +14,7 @@ import type {
   CaseStage,
   Severity,
 } from '../cases/values.ts'
+import { osloDay } from '../oslo.ts'
 import type { DeputyArea } from '../tenancy/values.ts'
 
 // One open case as the inbox reads it (spec 0007): the spine, the reporter, and when it entered
@@ -50,16 +51,21 @@ export type InboxCase = {
   // A TEA deviation's `report.registrationType` (spec 0021, AC-5), the one report value the inbox
   // reads; core shows "Etterregistrering" from it only to a viewer who reads `report`.
   readonly registrationType?: string
+  // A hospitering's saved section keys (spec 0026, AC-6), for whose part is still to write; none
+  // on every other type.
+  readonly savedSections?: readonly string[]
 }
 
 // "Til kontroll" (spec 0019, AC-8) has its own group, before the cases waiting to be assessed.
 // "Bekreft referat" and "Invitert til møte" (spec 0020, AC-12) each have theirs: a receipt asks
-// something of the viewer, an invitation only tells them.
+// something of the viewer, an invitation only tells them. "Skriv" (spec 0026, AC-6) holds a
+// hospitering's parts the viewer is to write, and its move once the date has come.
 export const inboxGroups = [
   'forfalt',
   'snart',
   'kontroll',
   'referat',
+  'skriv',
   'venter',
   'invitert',
   'planlagt',
@@ -86,6 +92,8 @@ export type InboxBadge =
   | { readonly kind: 'planned'; readonly tone: 'neutral' }
   | { readonly kind: 'invited'; readonly tone: 'info' }
   | { readonly kind: 'confirm_minutes'; readonly tone: 'warning' }
+  // A hospitering's part for the viewer to write, or its move to make (spec 0026, AC-6).
+  | { readonly kind: 'write'; readonly tone: 'warning' }
 
 export type InboxReason =
   // A new case the viewer owns, or one nobody has taken yet (the viewer leads but does not own it).
@@ -102,6 +110,13 @@ export type InboxReason =
   | { readonly kind: 'invited'; readonly dueOn: string | undefined }
   // A closed meeting whose current minutes the viewer has not confirmed, since it closed.
   | { readonly kind: 'confirm_minutes'; readonly at: Date }
+  // A hospitering (spec 0026, AC-6): its date has come and the owner moves it ("Flytt til
+  // gjennomført"), it is planned for the viewer, or the viewer's own part waits to be written.
+  | { readonly kind: 'hospitering_due'; readonly dueOn: string | undefined }
+  | { readonly kind: 'hospitering_planned'; readonly dueOn: string | undefined }
+  | { readonly kind: 'write_observation'; readonly at: Date }
+  | { readonly kind: 'write_reflection'; readonly at: Date }
+  | { readonly kind: 'joint_closing'; readonly at: Date }
 
 export type InboxItem = {
   readonly caseId: string
@@ -121,6 +136,7 @@ export type InboxAction =
   | 'kontroller'
   | 'apne'
   | 'bekreft'
+  | 'skriv'
 
 export type InboxViewer = Pick<MemberActor, 'memberId' | 'role' | 'deputyAreas'>
 
@@ -148,9 +164,11 @@ function isOpen(stage: CaseStage): stage is OpenStage {
 // current minutes the viewer, a current participant, has not confirmed, within `receiptDays` of
 // its latest close ("Bekreft referat"); and for a faglig leder or deputy lead every new case they
 // may read but neither own nor reported, of a type whose new cases wait for a leader
-// (`inboxLeadersSeeNew`). One reason per case, so it shows once. The database already left out
+// (`inboxLeadersSeeNew`). Ahead of the owner's rule, a hospitering's own (spec 0026, AC-6,
+// `hospiteringPick`). One reason per case, so it shows once. The database already left out
 // what they may not read. `picked()` in `@gront-lys/db` is the same rule as SQL.
 type InboxPick =
+  | HospiteringPick
   | 'owned'
   | 'step'
   | 'invited'
@@ -163,6 +181,60 @@ export const inboxMeeting = {
   invitedStep: 'planned',
   role: 'participant',
 } as const
+
+// The hospitering rules (spec 0026, AC-6), named so the SQL mirror says the same.
+export const inboxHospitering = {
+  type: 'hospitering',
+  plannedStep: 'planned',
+  observedStep: 'observed',
+  observer: 'observer',
+  observed: 'observed',
+  observation: 'observation',
+  reflection: 'reflection',
+  jointClosing: 'joint_closing',
+} as const
+
+type HospiteringPick =
+  | 'hospitering_due'
+  | 'hospitering_planned'
+  | 'write_observation'
+  | 'write_reflection'
+  | 'joint_closing'
+
+// A hospitering's reason for this viewer, the first that matches: while planned, the owner once
+// its date (Europe/Oslo) has come ("Flytt til gjennomført"), else everyone on it and the owner;
+// while observed, each observer until the observation is saved, then the observed until the
+// reflection is, then both until the joint closing is. Anyone else, and an owner with nothing to
+// write, falls through to the other rules.
+function hospiteringPick(
+  c: InboxCase,
+  viewer: InboxViewer,
+  now: Date,
+): HospiteringPick | undefined {
+  const h = inboxHospitering
+  if (c.type !== h.type) return undefined
+  const observer = c.viewerRoles.includes(h.observer)
+  const observed = c.viewerRoles.includes(h.observed)
+  const owner = c.ownerMemberId === viewer.memberId
+  const saved = (key: string) => (c.savedSections ?? []).includes(key)
+  if (c.step === h.plannedStep) {
+    if (owner && c.dueOn !== undefined && c.dueOn <= osloDay(now)) {
+      return 'hospitering_due'
+    }
+    return owner || observer || observed ? 'hospitering_planned' : undefined
+  }
+  if (c.step !== h.observedStep) return undefined
+  if (observer && !saved(h.observation)) return 'write_observation'
+  if (observed && saved(h.observation) && !saved(h.reflection)) {
+    return 'write_reflection'
+  }
+  return (observer || observed) &&
+    saved(h.observation) &&
+    saved(h.reflection) &&
+    !saved(h.jointClosing)
+    ? 'joint_closing'
+    : undefined
+}
 
 function isParticipant(c: InboxCase): boolean {
   return (
@@ -200,6 +272,8 @@ function pickOf(
     if (viewer.role === 'faglig_leder' && movers.includes('faglig_leder')) {
       return 'step'
     }
+    const hospitering = hospiteringPick(c, viewer, now)
+    if (hospitering) return hospitering
     if (c.ownerMemberId === viewer.memberId) return 'owned'
     if (c.viewerRoles.some((role) => movers.includes(role))) return 'step'
   }
@@ -285,6 +359,7 @@ const groupOfBadge: Record<
   due: 'snart',
   for_control: 'kontroll',
   confirm_minutes: 'referat',
+  write: 'skriv',
   new: 'venter',
   invited: 'invitert',
   planned: 'planlagt',
@@ -364,6 +439,31 @@ function itemOf(
   }
   // The other picks take open cases only; the guard says so to the type.
   if (!isOpen(c.stage)) return undefined
+  if (pick === 'hospitering_planned') {
+    return {
+      badge: { kind: 'planned', tone: 'neutral' },
+      reason: { kind: 'hospitering_planned', dueOn: c.dueOn },
+      action: 'apne',
+    }
+  }
+  if (pick === 'hospitering_due') {
+    return {
+      badge: { kind: 'write', tone: 'warning' },
+      reason: { kind: 'hospitering_due', dueOn: c.dueOn },
+      action: 'apne',
+    }
+  }
+  if (
+    pick === 'write_observation' ||
+    pick === 'write_reflection' ||
+    pick === 'joint_closing'
+  ) {
+    return {
+      badge: { kind: 'write', tone: 'warning' },
+      reason: { kind: pick, at: c.stepChangedAt },
+      action: 'skriv',
+    }
+  }
   if (pick === 'step') {
     return {
       badge: { kind: 'for_control', tone: 'info' },

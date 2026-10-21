@@ -1,3 +1,4 @@
+import { osloDay } from '../oslo.ts'
 import { err, ok, type Result } from '../result.ts'
 import type { DeputyArea, MemberRole } from '../tenancy/values.ts'
 import {
@@ -7,17 +8,21 @@ import {
   type CaseError,
   type CasePerson,
   type CaseState,
+  changeFields,
   createCase,
   type NewCaseEvent,
+  removePerson,
   saveSection,
 } from './case.ts'
 import type { SuggestedMember } from './flows.ts'
+import { meetingInFuture } from './meeting.ts'
 import {
   type HospiteringCategory,
+  hospiteringCategories,
   hospiteringCollegialObserverRoles,
   hospiteringObservedRoles,
 } from './types/hospitering.ts'
-import type { Audience } from './values.ts'
+import { type Audience, isFrozen } from './values.ts'
 
 // A hospitering's flows (spec 0026): the create, and its section saves. Pure: the members'
 // status and role, the active faglig leder and the class's area come in from the edge.
@@ -248,6 +253,102 @@ export function saveHospiteringDocument(
       content:
         typeof plan.origin === 'string' ? planContent(plan) : input.content,
       expectedVersion: input.expectedVersion,
+    },
+    ctx,
+  )
+}
+
+// The roles "Endre deltakere" sets (AC-4): the type's `flowRoles`.
+const flowRoles: readonly CasePerson['role'][] = ['observer', 'observed']
+
+// "Endre deltakere" (spec 0026, AC-4): who is observed and who observes, by AC-2's rules
+// (`hospiteringPeople`), only while the hospitering is planned (`case_frozen` once closed or
+// cancelled, `invalid_transition` once observed). The people who leave are removed and the new
+// ones added in one change, each with its own person event, which `canChange` checks as this
+// flow. A teacher who owns it stays the observer or the observed (`creator_not_involved`), as when
+// they made it. Naming the same people again is an empty change.
+export function hospiteringChangePeople(
+  state: CaseState,
+  input: Omit<HospiteringPeopleInput, 'category'> & {
+    // The owner's role, read by the edge.
+    readonly ownerRole?: MemberRole
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const current = state.case
+  if (current.type !== 'hospitering') return err('invalid_transition')
+  if (isFrozen(current.stage)) return err('case_frozen')
+  if (current.step !== 'planned') return err('invalid_transition')
+  const category = hospiteringCategories.find((c) => c === current.category)
+  if (!category) return err('invalid_category')
+  const people = hospiteringPeople({ ...input, category })
+  if (!people.ok) return people
+  if (
+    input.ownerRole === 'teacher' &&
+    !people.value.some((p) => p.memberId === current.ownerMemberId)
+  ) {
+    return err('creator_not_involved')
+  }
+  const same = (a: CasePerson, b: CasePerson) =>
+    a.memberId === b.memberId && a.role === b.role
+  const before = state.people.filter((p) => flowRoles.includes(p.role))
+  const leaving = before.filter((p) => !people.value.some((q) => same(p, q)))
+  const coming = people.value.filter((p) => !before.some((q) => same(p, q)))
+  const removePeople: CasePerson[] = []
+  const addPeople: CasePerson[] = []
+  const events: NewCaseEvent[] = []
+  for (const person of leaving) {
+    const change = removePerson(state, person, ctx)
+    if (!change.ok) return change
+    removePeople.push(...(change.value.removePeople ?? []))
+    events.push(...change.value.events)
+  }
+  for (const person of coming) {
+    const change = addPerson(
+      state,
+      { ...person, member: memberOf({ ...input, category }, person.memberId) },
+      ctx,
+    )
+    if (!change.ok) return change
+    addPeople.push(...(change.value.addPeople ?? []))
+    events.push(...change.value.events)
+  }
+  return ok({
+    ...(removePeople.length > 0 ? { removePeople } : {}),
+    ...(addPeople.length > 0 ? { addPeople } : {}),
+    events,
+  })
+}
+
+// "Flytt hospiteringen" (spec 0026, AC-5): the date, with its reason (`due_changed`, spec 0003
+// AC-5). Once observed, a date after today in Europe/Oslo is `hospitering_in_future`, so an
+// observed hospitering never has a future date. While it is counted on a plan line (`counted`,
+// read by the edge; spec 0025 AC-9) the date stays as counted (`hospitering_counted`). The
+// generic due change refuses a hospitering's date, so this is the only way it moves; the time is
+// part of "Planlegging".
+export function hospiteringMove(
+  state: CaseState,
+  input: {
+    readonly expectedVersion: number
+    readonly dueOn: string
+    readonly reason?: string
+    readonly counted: boolean
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const current = state.case
+  if (current.type !== 'hospitering') return err('invalid_transition')
+  if (isFrozen(current.stage)) return err('case_frozen')
+  if (input.counted) return err('hospitering_counted')
+  if (current.step === 'observed' && meetingInFuture(input, osloDay(ctx.now))) {
+    return err('hospitering_in_future')
+  }
+  return changeFields(
+    state,
+    {
+      expectedVersion: input.expectedVersion,
+      dueOn: input.dueOn,
+      reason: input.reason,
     },
     ctx,
   )

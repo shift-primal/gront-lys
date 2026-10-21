@@ -2,8 +2,10 @@ import { can, timelineActor } from '@gront-lys/core/access'
 import {
   caseReference,
   hospitering,
+  hospiteringChangePeople,
   hospiteringCollegialObserverRoles,
   hospiteringCreate,
+  hospiteringMove,
   hospiteringObservedRoles,
   type newHospiteringForm,
 } from '@gront-lys/core/cases'
@@ -16,14 +18,18 @@ import {
   areaOf,
   type ClassOption,
   createCaseRecord,
+  hospiteringCounted,
   licenceClasses,
   listOfferedClasses,
   type MemberOption,
+  memberStatus,
   memberStatuses,
   readAuthorisationsOf,
+  updateCase,
 } from '@gront-lys/db'
 import type { z } from 'zod'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
+import { staleOf } from '#/features/cases/actions'
 
 // The hospitering server function bodies (spec 0026), run by `schoolHandler` inside the school's
 // transaction after the school action's check.
@@ -216,4 +222,103 @@ export async function hospiteringOptionsAction({
     today,
   }
   return { ok: true as const, value }
+}
+
+export type MoveHospiteringData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  readonly expectedVersion: number
+  readonly dueOn: string
+  readonly reason?: string
+}
+
+// "Flytt hospiteringen" (AC-5): core's `hospiteringMove` through `updateCase`, declared as the
+// date change it is (`changeDue`: a leader or the owner). Whether a plan line counts it is read
+// under the row lock and after `can` passed.
+export async function moveHospiteringAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<MoveHospiteringData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    action: { key: 'changeFields', fields: ['due'] },
+    act: async (state) =>
+      hospiteringMove(
+        state,
+        {
+          expectedVersion: data.expectedVersion,
+          dueOn: data.dueOn,
+          reason: data.reason,
+          counted: await hospiteringCounted(tx, state.case.id),
+        },
+        ctx,
+      ),
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { version: result.value.case.version } }
+}
+
+export type HospiteringPeopleData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  readonly observedMemberId: string
+  // The colleague on a collegial one, the optional medansvarlig on the faglig leder's own.
+  readonly observerMemberId?: string
+}
+
+// "Endre deltakere" (AC-4): core's `hospiteringChangePeople` through `updateCase`, declared as
+// the type's own people flow (`changeFlowPeople`: leaders and the owner). As on "Ny
+// hospitering", the active faglig leder is always an observer on their own, read here; the named
+// members' status and role, and the owner's role, are read only once `can` passed.
+export async function changeHospiteringPeopleAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<HospiteringPeopleData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    action: { key: 'changeFlowPeople' },
+    act: async (state) => {
+      const leaderId =
+        state.case.category === 'leader' ? await activeLeaderId(tx) : undefined
+      const observerMemberIds = [
+        ...(leaderId ? [leaderId] : []),
+        ...(data.observerMemberId ? [data.observerMemberId] : []),
+      ]
+      const [members, owner] = await Promise.all([
+        memberStatuses(tx, [data.observedMemberId, ...observerMemberIds]),
+        memberStatus(tx, { memberId: state.case.ownerMemberId }),
+      ])
+      return hospiteringChangePeople(
+        state,
+        {
+          observedMemberId: data.observedMemberId,
+          observerMemberIds,
+          activeLeaderId: leaderId,
+          members,
+          ownerRole: owner?.role,
+        },
+        ctx,
+      )
+    },
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { version: result.value.case.version } }
 }

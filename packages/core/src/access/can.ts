@@ -32,6 +32,9 @@ export const caseActionKeys = [
   // A participant confirms reading the current minutes of a meeting (spec 0020, AC-11): a
   // receipt, not content, so also on a closed case.
   'confirmMinutes',
+  // A type's own people flow for its `flowRoles` (spec 0026, AC-4: a hospitering's "Endre
+  // deltakere"): leaders and the owner, on a type that has such roles.
+  'changeFlowPeople',
 ] as const
 export const sectionActionKeys = [
   'saveSection',
@@ -297,6 +300,8 @@ function canCase(
       return target.people.some(
         (p) => p.memberId === actor.memberId && p.role === 'participant',
       )
+    case 'changeFlowPeople':
+      return (def.flowRoles ?? []).length > 0 && (leader || owner)
   }
 }
 
@@ -383,6 +388,7 @@ function eventAction(
   stepAction: ReturnType<typeof stepActionOf>,
   scoped: readonly CasePersonRole[],
   movesOutOfStepMovers: boolean,
+  flows: readonly CasePersonRole[],
 ): CaseAction | undefined {
   const key = eventActions[event.kind]
   if (!key) return undefined
@@ -397,6 +403,10 @@ function eventAction(
   const role = roleOf(event)
   if (role !== undefined && scoped.includes(role) && stepAction) {
     return { key: stepAction }
+  }
+  // A place only the type's own flow sets (spec 0026, AC-4) is checked as that flow.
+  if (role !== undefined && flows.includes(role)) {
+    return { key: 'changeFlowPeople' }
   }
   if (key === 'addPerson' || key === 'removePerson') return { key, role }
   if (
@@ -431,7 +441,13 @@ export function canChange(
   const scoped = stepRoles(def)
   const movesOutOfStepMovers = def.stepMovers?.[target.step] !== undefined
   for (const event of change.events) {
-    const action = eventAction(event, stepAction, scoped, movesOutOfStepMovers)
+    const action = eventAction(
+      event,
+      stepAction,
+      scoped,
+      movesOutOfStepMovers,
+      def.flowRoles ?? [],
+    )
     if (!action) continue
     const check = can(
       actor,

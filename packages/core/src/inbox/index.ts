@@ -9,6 +9,7 @@ export {
   type InboxReason,
   type InboxViewer,
   inboxGroups,
+  inboxHospitering,
   inboxItems,
   inboxMeeting,
   leadsInbox,

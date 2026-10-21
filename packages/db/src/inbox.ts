@@ -9,10 +9,11 @@ import {
 } from '@gront-lys/core/cases'
 import {
   type InboxCase,
+  inboxHospitering,
   inboxMeeting,
   receiptsSince,
 } from '@gront-lys/core/inbox'
-import { and, eq, gte, inArray, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, not, or, type SQL, sql } from 'drizzle-orm'
 import { memberNames } from './people.ts'
 import { caseFile, licenceClass } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
@@ -116,10 +117,53 @@ function meetingPicked(input: InboxQuery): SQL | undefined {
   )
 }
 
+// A hospitering's saved section keys (spec 0026, AC-6); null on every other type. A redacted
+// snapshot keeps its row, so it counts as saved, as on the case page.
+const savedSectionsOf = sql<
+  string[] | null
+>`(case when ${caseFile.type} = ${inboxHospitering.type} then coalesce((select array_agg(s.section_key order by s.section_key) from case_section s where s.case_id = ${caseFile.id}), '{}') end)`
+
+// A hospitering waiting on the member for its own part (spec 0026, AC-6), as `hospiteringPick`
+// in core: planned with them observing or observed, or observed with their part to write. Its
+// owner is already picked as the owner.
+function hospiteringPicked(memberId: string): SQL | undefined {
+  const h = inboxHospitering
+  const holds = (...roles: string[]) =>
+    sql`exists (select 1 from case_person p where p.case_id = ${caseFile.id} and p.member_id = ${memberId} and p.role::text in (${sql.join(
+      roles.map((r) => sql`${r}`),
+      sql`, `,
+    )}))`
+  const saved = (key: string) =>
+    sql`exists (select 1 from case_section s where s.case_id = ${caseFile.id} and s.section_key = ${key})`
+  return and(
+    eq(caseFile.type, h.type),
+    or(
+      and(eq(caseFile.step, h.plannedStep), holds(h.observer, h.observed)),
+      and(
+        eq(caseFile.step, h.observedStep),
+        or(
+          and(holds(h.observer), not(saved(h.observation))),
+          and(
+            holds(h.observed),
+            saved(h.observation),
+            not(saved(h.reflection)),
+          ),
+          and(
+            holds(h.observer, h.observed),
+            saved(h.observation),
+            saved(h.reflection),
+            not(saved(h.jointClosing)),
+          ),
+        ),
+      ),
+    ),
+  )
+}
+
 // AC-3 as SQL: open cases the member owns, open cases at a step where the member's place on the
 // case moves it (spec 0019, AC-8) or, for the faglig leder, a step only they leave (spec 0021,
-// AC-11), the meetings of `meetingPicked`, plus new cases they did not
-// report, of a type whose new cases wait for a leader. The same rule as `picksCase` in core, so
+// AC-11), open hospiteringer waiting on their part (`hospiteringPicked`, spec 0026, AC-6), the
+// meetings of `meetingPicked`, plus new cases they did not report, of a type whose new cases wait for a leader. The same rule as `picksCase` in core, so
 // the count and the list agree; one row per case, so a case counts once. RLS leaves out what they
 // may not read.
 function picked(input: InboxQuery): SQL | undefined {
@@ -128,6 +172,7 @@ function picked(input: InboxQuery): SQL | undefined {
   const moves = or(
     holdsStepRole(input.memberId),
     input.fagligLeder ? atFagligLederStep() : undefined,
+    hospiteringPicked(input.memberId),
   )
   const meetings = meetingPicked(input)
   if (!input.includeNewUnowned) return or(and(open, or(owned, moves)), meetings)
@@ -173,6 +218,7 @@ export async function listInboxCases(
       minutesVersion: minutesVersionOf,
       minutesReadVersion: minutesReadVersionOf(input.memberId),
       registrationType: registrationTypeOf,
+      savedSections: savedSectionsOf,
     })
     .from(caseFile)
     .leftJoin(licenceClass, eq(licenceClass.code, caseFile.classCode))
@@ -208,6 +254,7 @@ export async function listInboxCases(
     ...(r.registrationType === null
       ? {}
       : { registrationType: r.registrationType }),
+    ...(r.savedSections === null ? {} : { savedSections: r.savedSections }),
   }))
 }
 

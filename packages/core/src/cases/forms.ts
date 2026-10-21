@@ -350,6 +350,72 @@ export type FactCorrectionForm = z.input<typeof factCorrectionForm>
 export type JointClosingForm = z.input<typeof jointClosingForm>
 export type LeaderCommentForm = z.input<typeof leaderCommentForm>
 
+// "Flytt hospiteringen" (spec 0026, AC-5): the date, with a reason when it changes.
+export const moveHospiteringForm = z.object({
+  dueOn: requiredDay,
+  reason: optionalText(1000),
+})
+
+export type MoveHospiteringForm = z.input<typeof moveHospiteringForm>
+
+// The browser's "Flytt hospiteringen": a changed date needs the reason, and once observed a date
+// after `today` is refused (`hospitering_in_future`); the server checks both again in core.
+export function moveHospiteringFormFor(base: {
+  readonly dueOn: string | undefined
+  readonly observed: boolean
+  readonly today: string
+}) {
+  return moveHospiteringForm.superRefine((value, ctx) => {
+    if (
+      base.observed &&
+      typeof value.dueOn === 'string' &&
+      value.dueOn > base.today
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dueOn'],
+        message: 'hospitering_in_future',
+      })
+    }
+    if (value.dueOn !== base.dueOn && !value.reason) {
+      ctx.addIssue({ code: 'custom', path: ['reason'], message: 'required' })
+    }
+  })
+}
+
+// "Endre deltakere" (spec 0026, AC-4): who is observed, and the observer the form names: the
+// colleague on a collegial one, the optional medansvarlig beside the faglig leder on theirs.
+export const hospiteringPeopleForm = z.object({
+  observedMemberId: newHospiteringForm.shape.observedMemberId,
+  observerMemberId: newHospiteringForm.shape.observerMemberId,
+})
+
+export type HospiteringPeopleForm = z.input<typeof hospiteringPeopleForm>
+
+// The browser's "Endre deltakere": the same people rules as "Ny hospitering" (AC-2), for the
+// case's own kind; the server checks them again in core.
+export function hospiteringPeopleFormFor(category: string | undefined) {
+  return hospiteringPeopleForm.superRefine((value, ctx) => {
+    if (category === 'collegial' && !value.observerMemberId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['observerMemberId'],
+        message: 'observer_required',
+      })
+    }
+    if (
+      value.observerMemberId !== undefined &&
+      value.observerMemberId === value.observedMemberId
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['observerMemberId'],
+        message: 'same_person',
+      })
+    }
+  })
+}
+
 // "Flytt møtet" (spec 0020, AC-7): the date, the time and the length in one save, with the place
 // and the purpose of "Tid og sted" beside them. A new date needs a reason; the time, the length,
 // the place and the purpose need none.
