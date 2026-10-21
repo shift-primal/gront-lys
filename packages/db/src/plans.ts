@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { AccessActor } from '@gront-lys/core/access'
 import type { EmploymentStatus } from '@gront-lys/core/people'
 import {
@@ -5,19 +6,39 @@ import {
   type AddPlanLineForm,
   addExecution,
   addLine,
+  type ChangePlanLineForm,
   type CountHospiteringForm,
   type CreatePlanForm,
+  changeLine,
   countHospitering,
   createPlan,
   hasLeft,
+  type LineUpdate,
+  type MovePlanLockForm,
+  moveLock,
   type PlanChange,
   type PlanCtx,
   type PlanError,
+  type PlanEventKind,
+  type PlanEventRow,
   type PlanExecutionRow,
   type PlanLineRow,
   type PlanMember,
   type PlanRow,
+  type PlanUpdate,
+  periodDates,
+  periodFromFields,
   planRoles,
+  type RedactPlanEventForm,
+  type RemovePlanLineForm,
+  redactPlanEvent,
+  removeLine,
+  type SavePlanMethodForm,
+  type SuggestedLine,
+  type SuggestionMember,
+  type SuggestionTopics,
+  savePlanMethod,
+  suggestLines,
 } from '@gront-lys/core/planning'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
@@ -94,6 +115,36 @@ function executionRow(r: ExecutionRecord): PlanExecutionRow {
   }
 }
 
+type EventRecord = typeof planEvent.$inferSelect
+
+// A history line as the page and redaction read it (AC-5).
+export type PlanHistoryRow = PlanEventRow & {
+  readonly planId: string
+  readonly lineId: string | undefined
+  readonly executionId: string | undefined
+  readonly actorMemberId: string
+  readonly createdAt: Date
+  readonly redactedByMemberId: string | undefined
+  readonly redactionReason: string | undefined
+}
+
+function eventRow(r: EventRecord): PlanHistoryRow {
+  return {
+    id: r.id,
+    planId: r.planId,
+    lineId: r.lineId ?? undefined,
+    executionId: r.executionId ?? undefined,
+    kind: r.kind,
+    body: r.body ?? undefined,
+    reason: r.reason ?? undefined,
+    actorMemberId: r.actorMemberId,
+    createdAt: r.createdAt,
+    redactedAt: r.redactedAt ?? undefined,
+    redactedByMemberId: r.redactedByMemberId ?? undefined,
+    redactionReason: r.redactionReason ?? undefined,
+  }
+}
+
 // Someone a plan page names: the teachers it plans for, and whoever performed or was present.
 export type PlanPerson = PlanMember & {
   readonly givenName: string | undefined
@@ -113,8 +164,10 @@ export type PlanRead = {
   // Every line of the plan, removed ones too, and every execution on them.
   readonly lines: readonly PlanLineRow[]
   readonly executions: readonly PlanExecutionRow[]
+  // The plan's whole history, in the order it was written (AC-5).
+  readonly events: readonly PlanHistoryRow[]
   // Every member in planRoles, whatever their status, by family name (AC-13), plus anyone a
-  // line or an execution names.
+  // line, an execution or a history line names.
   readonly people: readonly PlanPerson[]
   // The classes offered now, for "Legg til linje" (AC-3).
   readonly classes: readonly PlanClass[]
@@ -225,7 +278,23 @@ export async function readPlan(
             .orderBy(asc(planExecution.doneOn), asc(planExecution.id))
         ).map(executionRow)
       : []
+  const events = plan
+    ? (
+        await tx
+          .select()
+          .from(planEvent)
+          .where(eq(planEvent.planId, plan.id))
+          // The id is made at insert, under the plan's row lock, so it is the order the writes
+          // happened in, also when two writes read the clock in the other order (issue 167).
+          .orderBy(asc(planEvent.id))
+      ).map(eventRow)
+    : []
   const people = await readPeople(tx, [
+    ...events.flatMap((e) =>
+      e.redactedByMemberId
+        ? [e.actorMemberId, e.redactedByMemberId]
+        : [e.actorMemberId],
+    ),
     ...lines.map((l) => l.memberId),
     ...executions.flatMap((e) =>
       e.coPresentMemberId
@@ -258,6 +327,7 @@ export async function readPlan(
     years,
     lines,
     executions,
+    events,
     people,
     classes: classRows
       .filter((c) => offered.has(c.code))
@@ -294,14 +364,39 @@ export async function loadPlanForUpdate(
   return { plan: planRow(found), lines: lines.map(lineRow) }
 }
 
+// The stored columns a plan edit sets.
+function planColumns(set: PlanUpdate) {
+  return {
+    ...(set.lockOn !== undefined ? { lockOn: set.lockOn } : {}),
+    ...('method' in set ? { method: set.method ?? null } : {}),
+  }
+}
+
+// The stored columns a line edit sets; a key present with `undefined` clears a nullable column.
+function lineColumns(set: LineUpdate) {
+  return {
+    ...(set.kind !== undefined ? { kind: set.kind } : {}),
+    ...(set.topic !== undefined ? { topic: set.topic } : {}),
+    ...(set.periodStart !== undefined ? { periodStart: set.periodStart } : {}),
+    ...(set.periodEnd !== undefined ? { periodEnd: set.periodEnd } : {}),
+    ...(set.purpose !== undefined ? { purpose: set.purpose } : {}),
+    ...('classCode' in set ? { classCode: set.classCode ?? null } : {}),
+    ...('comment' in set ? { comment: set.comment ?? null } : {}),
+    ...('removedAt' in set ? { removedAt: set.removedAt ?? null } : {}),
+  }
+}
+
 // Writes a change from core: the rows, then one `plan_event` per event with `ctx.now` and the
-// actor, then the notice (ids and a kind only). Rows are stamped with `ctx.now` too.
+// actor, then the notice (ids and a kind only). Rows are stamped with `ctx.now` too. An edit
+// writes only while the row's version is still the one core checked; under the plan's row lock
+// it always is, so a miss is a bug and throws. An empty change writes nothing.
 export async function applyPlanChange(
   tx: Tx,
   at: { readonly schoolId: string; readonly planId: string },
   change: PlanChange,
   ctx: PlanCtx,
 ): Promise<void> {
+  if (change.events.length === 0) return
   const planId = at.planId
   const stamp = { createdAt: ctx.now, updatedAt: ctx.now }
   if (change.insertPlan) {
@@ -312,6 +407,20 @@ export async function applyPlanChange(
       method: change.insertPlan.method ?? null,
     })
   }
+  if (change.updatePlan) {
+    const set: PlanUpdate = change.updatePlan.set
+    const updated = await tx
+      .update(annualPlan)
+      .set(planColumns(set))
+      .where(
+        and(
+          eq(annualPlan.id, planId),
+          eq(annualPlan.version, change.updatePlan.version),
+        ),
+      )
+      .returning({ id: annualPlan.id })
+    if (updated.length !== 1) throw new Error('plan changed under its lock')
+  }
   for (const line of change.insertLines ?? []) {
     await tx.insert(planLine).values({
       ...line,
@@ -320,6 +429,21 @@ export async function applyPlanChange(
       classCode: line.classCode ?? null,
       comment: line.comment ?? null,
     })
+  }
+  for (const edit of change.updateLines ?? []) {
+    const set: LineUpdate = edit.set
+    const updated = await tx
+      .update(planLine)
+      .set(lineColumns(set))
+      .where(
+        and(
+          eq(planLine.id, edit.id),
+          eq(planLine.planId, planId),
+          eq(planLine.version, edit.version),
+        ),
+      )
+      .returning({ id: planLine.id })
+    if (updated.length !== 1) throw new Error('line changed under its lock')
   }
   for (const e of change.insertExecutions ?? []) {
     await tx.insert(planExecution).values({
@@ -330,22 +454,24 @@ export async function applyPlanChange(
       coPresentMemberId: e.coPresentMemberId ?? null,
     })
   }
-  if (change.events.length > 0) {
-    await tx.insert(planEvent).values(
-      change.events.map((e) => ({
-        schoolId: at.schoolId,
-        createdAt: ctx.now,
-        updatedAt: ctx.now,
-        planId,
-        lineId: e.lineId ?? null,
-        executionId: e.executionId ?? null,
-        kind: e.kind,
-        body: e.body ? { ...e.body } : null,
-        reason: e.reason ?? null,
-        actorMemberId: ctx.actor,
-      })),
-    )
-  }
+  await tx.insert(planEvent).values(
+    change.events.map((e) => ({
+      schoolId: at.schoolId,
+      createdAt: ctx.now,
+      updatedAt: ctx.now,
+      planId,
+      lineId: e.lineId ?? null,
+      executionId: e.executionId ?? null,
+      kind: e.kind,
+      body: e.body ? { ...e.body } : null,
+      reason: e.reason ?? null,
+      actorMemberId: ctx.actor,
+    })),
+  )
+  await notifyPlan(tx, planId)
+}
+
+async function notifyPlan(tx: Tx, planId: string): Promise<void> {
   await tx.execute(
     sql`select pg_notify('school_events', json_build_object('schoolId', app_school_id(), 'kind', 'plan', 'id', ${planId}::uuid)::text)`,
   )
@@ -376,28 +502,163 @@ const memberOf = (actor: AccessActor): string => {
 
 export type Written = { readonly id: string; readonly replayed: boolean }
 
+// The first event of a kind a write left, to compare a repeat of its form with (AC-18): the
+// history keeps what the form said, also after the row was changed. Undefined once redacted.
+async function firstBody(
+  tx: Tx,
+  where: { readonly kind: PlanEventKind } & (
+    | { readonly planId: string }
+    | { readonly lineId: string }
+    | { readonly executionId: string }
+  ),
+): Promise<Readonly<Record<string, unknown>> | undefined> {
+  const [found] = await tx
+    .select({ body: planEvent.body })
+    .from(planEvent)
+    .where(
+      and(
+        eq(planEvent.kind, where.kind),
+        'planId' in where
+          ? eq(planEvent.planId, where.planId)
+          : 'lineId' in where
+            ? eq(planEvent.lineId, where.lineId)
+            : eq(planEvent.executionId, where.executionId),
+      ),
+    )
+    .orderBy(asc(planEvent.id))
+    .limit(1)
+  return found?.body ?? undefined
+}
+
+// Every value the form sent matches what the history kept; nothing to compare after a redaction.
+function sameAs(
+  body: Readonly<Record<string, unknown>> | undefined,
+  sent: Readonly<Record<string, unknown>>,
+): boolean {
+  if (body === undefined) return true
+  return Object.entries(sent).every(
+    ([key, value]) => (body[key] ?? null) === (value ?? null),
+  )
+}
+
 async function replayedPlan(
   tx: Tx,
-  input: { id: string; year: number },
+  input: Pick<CreatePlanForm, 'id' | 'year' | 'lockOn' | 'method'>,
 ): Promise<Result<Written & { year: number }, 'id_conflict'> | undefined> {
   const [found] = await tx
     .select({ year: annualPlan.year })
     .from(annualPlan)
     .where(eq(annualPlan.id, input.id))
   if (!found) return undefined
-  return found.year === input.year
+  const events = await tx
+    .select({
+      kind: planEvent.kind,
+      body: planEvent.body,
+      createdAt: planEvent.createdAt,
+    })
+    .from(planEvent)
+    .where(
+      and(
+        eq(planEvent.planId, input.id),
+        inArray(planEvent.kind, ['plan_created', 'method_saved']),
+      ),
+    )
+    .orderBy(asc(planEvent.id))
+  const created = events.find((e) => e.kind === 'plan_created')
+  // Only the method the create form wrote counts, stamped with the same time as the plan; a
+  // later save of the method is not part of the form.
+  const method = events.find(
+    (e) =>
+      e.kind === 'method_saved' &&
+      e.createdAt.getTime() === created?.createdAt.getTime(),
+  )
+  const methodTo = (method?.body?.method as { to?: unknown } | undefined)?.to
+  const same =
+    found.year === input.year &&
+    sameAs(created?.body ?? undefined, { lockOn: input.lockOn }) &&
+    (method === undefined
+      ? input.method === undefined
+      : method.body === null || methodTo === (input.method ?? null))
+  return same
     ? ok({ id: input.id, year: found.year, replayed: true })
     : err('id_conflict')
 }
 
-// "Lag årsplan for <år>" (AC-1). A repeat of the same form answers with the first plan.
+// The suggestions "Lag årsplan" offers for a year (AC-2): last year's plan's lines, every member
+// in planRoles with their start date, and the classes offered now.
+export async function readSuggestions(
+  tx: Tx,
+  input: { readonly year: number; readonly topics: SuggestionTopics },
+): Promise<readonly SuggestedLine[]> {
+  const [lastYear] = await tx
+    .select({ id: annualPlan.id })
+    .from(annualPlan)
+    .where(eq(annualPlan.year, input.year - 1))
+  const lines = lastYear
+    ? (
+        await tx
+          .select()
+          .from(planLine)
+          .where(eq(planLine.planId, lastYear.id))
+          .orderBy(asc(planLine.periodStart), asc(planLine.id))
+      ).map(lineRow)
+    : []
+  const members = await tx
+    .select({
+      id: member.id,
+      role: member.role,
+      status: member.status,
+      employmentStatus: teacherProfile.employmentStatus,
+      employedFrom: teacherProfile.employedFrom,
+    })
+    .from(member)
+    .leftJoin(
+      teacherProfile,
+      and(
+        eq(teacherProfile.schoolId, member.schoolId),
+        eq(teacherProfile.memberId, member.id),
+      ),
+    )
+    .where(inArray(member.role, [...planRoles]))
+    .orderBy(asc(member.familyName), asc(member.givenName), asc(member.id))
+  const offered = new Set(
+    (await listOfferedClasses(tx))
+      .filter((c) => c.removedOn === undefined)
+      .map((c) => c.code),
+  )
+  return suggestLines({
+    year: input.year,
+    lastYear: lines,
+    members: members.map(
+      (m): SuggestionMember => ({
+        id: m.id,
+        role: m.role,
+        status: m.status,
+        employmentStatus: (m.employmentStatus ?? undefined) as
+          | EmploymentStatus
+          | undefined,
+        employedFrom: m.employedFrom ?? undefined,
+      }),
+    ),
+    offered,
+    topics: input.topics,
+  })
+}
+
+// "Lag årsplan for <år>" (AC-1, AC-2). The suggestions are worked out again here and only the
+// ones whose keys the form kept are written; a suggestion gone since the dialog opened (a teacher
+// who left) is not. A repeat of the same form answers with the first plan.
 export async function createPlanRecord(
   tx: Tx,
   input: {
-    readonly form: Omit<CreatePlanForm, 'slug'>
+    readonly form: Omit<CreatePlanForm, 'slug' | 'keep'> & {
+      readonly keep?: readonly string[]
+    }
     readonly schoolId: string
     readonly actor: AccessActor
     readonly now: Date
+    // The topic words of a suggested line, from the UI's messages; none keeps no suggestion.
+    readonly topics?: SuggestionTopics
   },
 ): Promise<Result<Written & { year: number }, PlanError | 'id_conflict'>> {
   const earlier = await replayedPlan(tx, input.form)
@@ -407,7 +668,22 @@ export async function createPlanRecord(
     .select({ id: annualPlan.id })
     .from(annualPlan)
     .where(eq(annualPlan.year, input.form.year))
-  const change = createPlan(input.form, { exists: !!existing }, ctx)
+  const keep = new Set(input.form.keep ?? [])
+  const topics = input.topics
+  const lines =
+    topics && keep.size > 0 && !existing
+      ? (await readSuggestions(tx, { year: input.form.year, topics })).filter(
+          (l) => keep.has(l.key),
+        )
+      : []
+  const change = createPlan(
+    input.form,
+    {
+      exists: !!existing,
+      lines: lines.map((l) => ({ ...l, id: randomUUID() })),
+    },
+    ctx,
+  )
   if (!change.ok) return change
   const applied = await applyOrConflict(
     tx,
@@ -456,16 +732,34 @@ async function planMember(
 
 async function replayedLine(
   tx: Tx,
-  input: { id: string; planId: string; memberId: string },
+  input: Omit<AddPlanLineForm, 'slug'>,
 ): Promise<Result<Written, 'id_conflict'> | undefined> {
   const [found] = await tx
-    .select({ planId: planLine.planId, memberId: planLine.memberId })
+    .select({
+      planId: planLine.planId,
+      memberId: planLine.memberId,
+      year: annualPlan.year,
+    })
     .from(planLine)
+    .innerJoin(annualPlan, eq(annualPlan.id, planLine.planId))
     .where(eq(planLine.id, input.id))
   if (!found) return undefined
-  return found.planId === input.planId && found.memberId === input.memberId
-    ? ok({ id: input.id, replayed: true })
-    : err('id_conflict')
+  const period = periodFromFields(input)
+  const dates = period && periodDates(found.year, period)
+  const added = await firstBody(tx, { kind: 'line_added', lineId: input.id })
+  const same =
+    found.planId === input.planId &&
+    found.memberId === input.memberId &&
+    sameAs(added, {
+      kind: input.kind,
+      classCode: input.classCode,
+      topic: input.topic,
+      periodStart: dates?.start,
+      periodEnd: dates?.end,
+      purpose: input.purpose,
+      comment: input.comment,
+    })
+  return same ? ok({ id: input.id, replayed: true }) : err('id_conflict')
 }
 
 // "Legg til linje" (AC-3, AC-4, AC-18).
@@ -483,16 +777,13 @@ export async function addPlanLineRecord(
   const ctx = { now: input.now, actor: memberOf(input.actor) }
   const locked = await loadPlanForUpdate(tx, input.form.planId)
   if (!locked) return err('not_found')
-  const classCode = input.form.classCode
-  const classOffered =
-    classCode === undefined ||
-    (await listOfferedClasses(tx)).some(
-      (c) => c.code === classCode && c.removedOn === undefined,
-    )
   const change = addLine(
     locked.plan,
     input.form,
-    { member: await planMember(tx, input.form.memberId), classOffered },
+    {
+      member: await planMember(tx, input.form.memberId),
+      classOffered: await classOffered(tx, input.form.classCode),
+    },
     ctx,
   )
   if (!change.ok) return change
@@ -508,16 +799,202 @@ export async function addPlanLineRecord(
   return ok({ id: input.form.id, replayed: false })
 }
 
+async function classOffered(
+  tx: Tx,
+  classCode: string | undefined,
+): Promise<boolean> {
+  return (
+    classCode === undefined ||
+    (await listOfferedClasses(tx)).some(
+      (c) => c.code === classCode && c.removedOn === undefined,
+    )
+  )
+}
+
+// A line under its plan's row lock, with the plan; undefined when the school has no such line.
+async function lockedLine(
+  tx: Tx,
+  lineId: string,
+): Promise<{ plan: PlanRow; line: PlanLineRow } | undefined> {
+  const [found] = await tx
+    .select({ planId: planLine.planId })
+    .from(planLine)
+    .where(eq(planLine.id, lineId))
+  if (!found) return undefined
+  const locked = await loadPlanForUpdate(tx, found.planId)
+  const line = locked?.lines.find((l) => l.id === lineId)
+  return locked && line ? { plan: locked.plan, line } : undefined
+}
+
+// The plan under its row lock, with the version the form was read at checked by core.
+async function lockedPlan(
+  tx: Tx,
+  planId: string,
+): Promise<PlanRow | undefined> {
+  return (await loadPlanForUpdate(tx, planId))?.plan
+}
+
+type EditInput<F> = {
+  readonly form: F
+  readonly schoolId: string
+  readonly actor: AccessActor
+  readonly now: Date
+}
+
+// "Endre låsedato" (AC-4, AC-18).
+export async function movePlanLockRecord(
+  tx: Tx,
+  input: EditInput<Omit<MovePlanLockForm, 'slug'>>,
+): Promise<Result<{ readonly id: string }, PlanError | 'not_found'>> {
+  const ctx = { now: input.now, actor: memberOf(input.actor) }
+  const plan = await lockedPlan(tx, input.form.planId)
+  if (!plan) return err('not_found')
+  const change = moveLock(plan, input.form, ctx)
+  if (!change.ok) return change
+  await applyPlanChange(
+    tx,
+    { schoolId: input.schoolId, planId: plan.id },
+    change.value,
+    ctx,
+  )
+  return ok({ id: plan.id })
+}
+
+// "Slik gjennomføres veiledning og kontroll" (AC-4, AC-18).
+export async function savePlanMethodRecord(
+  tx: Tx,
+  input: EditInput<Omit<SavePlanMethodForm, 'slug'>>,
+): Promise<Result<{ readonly id: string }, PlanError | 'not_found'>> {
+  const ctx = { now: input.now, actor: memberOf(input.actor) }
+  const plan = await lockedPlan(tx, input.form.planId)
+  if (!plan) return err('not_found')
+  const change = savePlanMethod(plan, input.form, ctx)
+  if (!change.ok) return change
+  await applyPlanChange(
+    tx,
+    { schoolId: input.schoolId, planId: plan.id },
+    change.value,
+    ctx,
+  )
+  return ok({ id: plan.id })
+}
+
+// "Endre linje" (AC-4, AC-6, AC-18).
+export async function changePlanLineRecord(
+  tx: Tx,
+  input: EditInput<Omit<ChangePlanLineForm, 'slug'>>,
+): Promise<Result<{ readonly id: string }, PlanError | 'not_found'>> {
+  const ctx = { now: input.now, actor: memberOf(input.actor) }
+  const found = await lockedLine(tx, input.form.lineId)
+  if (!found) return err('not_found')
+  const change = changeLine(
+    found.plan,
+    found.line,
+    input.form,
+    { classOffered: await classOffered(tx, input.form.classCode) },
+    ctx,
+  )
+  if (!change.ok) return change
+  await applyPlanChange(
+    tx,
+    { schoolId: input.schoolId, planId: found.plan.id },
+    change.value,
+    ctx,
+  )
+  return ok({ id: found.line.id })
+}
+
+// "Fjern linje" (AC-4, AC-6, AC-18).
+export async function removePlanLineRecord(
+  tx: Tx,
+  input: EditInput<Omit<RemovePlanLineForm, 'slug'>>,
+): Promise<Result<{ readonly id: string }, PlanError | 'not_found'>> {
+  const ctx = { now: input.now, actor: memberOf(input.actor) }
+  const found = await lockedLine(tx, input.form.lineId)
+  if (!found) return err('not_found')
+  const executions = await tx
+    .select({ withdrawnAt: planExecution.withdrawnAt })
+    .from(planExecution)
+    .where(eq(planExecution.lineId, found.line.id))
+  const change = removeLine(
+    found.plan,
+    found.line,
+    input.form,
+    {
+      executions: executions.map((e) => ({
+        withdrawnAt: e.withdrawnAt ?? undefined,
+      })),
+    },
+    ctx,
+  )
+  if (!change.ok) return change
+  await applyPlanChange(
+    tx,
+    { schoolId: input.schoolId, planId: found.plan.id },
+    change.value,
+    ctx,
+  )
+  return ok({ id: found.line.id })
+}
+
+// "Fjern innhold" on a plan history line (AC-5): core's check, then `app_redact_plan_event`
+// (migration 0035), the only path that clears an event and the live text it carried, under the
+// plan's row lock so no edit of that text runs in between. Also on a closed plan (AC-16).
+export async function redactPlanEventRecord(
+  tx: Tx,
+  input: EditInput<Omit<RedactPlanEventForm, 'slug'>>,
+): Promise<Result<{ readonly id: string }, PlanError | 'not_found'>> {
+  const [head] = await tx
+    .select({ planId: planEvent.planId })
+    .from(planEvent)
+    .where(eq(planEvent.id, input.form.eventId))
+  if (!head) return err('not_found')
+  await loadPlanForUpdate(tx, head.planId)
+  // Read again under the lock, so a redaction that won a race answers as already_redacted.
+  const [found] = await tx
+    .select()
+    .from(planEvent)
+    .where(eq(planEvent.id, input.form.eventId))
+  if (!found) return err('not_found')
+  const checked = redactPlanEvent(eventRow(found), input.form)
+  if (!checked.ok) return checked
+  await tx.execute(
+    sql`select app_redact_plan_event(${found.id}::uuid, ${checked.value.reason}, ${input.now.toISOString()}::timestamptz)`,
+  )
+  await notifyPlan(tx, found.planId)
+  return ok({ id: found.id })
+}
+
 async function replayedExecution(
   tx: Tx,
-  input: { id: string; lineId: string },
+  input: { id: string; lineId: string } & (
+    | Pick<
+        AddPlanExecutionForm,
+        'doneOn' | 'method' | 'note' | 'coPresentMemberId'
+      >
+    | Pick<CountHospiteringForm, 'caseId' | 'note'>
+  ),
 ): Promise<Result<Written, 'id_conflict'> | undefined> {
   const [found] = await tx
     .select({ lineId: planExecution.lineId })
     .from(planExecution)
     .where(eq(planExecution.id, input.id))
   if (!found) return undefined
-  return found.lineId === input.lineId
+  const added = await firstBody(tx, {
+    kind: 'execution_added',
+    executionId: input.id,
+  })
+  const sent =
+    'caseId' in input
+      ? { hospiteringCaseId: input.caseId, note: input.note }
+      : {
+          doneOn: input.doneOn,
+          method: input.method,
+          note: input.note,
+          coPresentMemberId: input.coPresentMemberId,
+          hospiteringCaseId: undefined,
+        }
+  return found.lineId === input.lineId && sameAs(added, sent)
     ? ok({ id: input.id, replayed: true })
     : err('id_conflict')
 }
@@ -555,18 +1032,13 @@ export async function addPlanExecutionRecord(
   const earlier = await replayedExecution(tx, input.form)
   if (earlier) return earlier
   const ctx = { now: input.now, actor: memberOf(input.actor) }
-  const [found] = await tx
-    .select({ planId: planLine.planId })
-    .from(planLine)
-    .where(eq(planLine.id, input.form.lineId))
+  const found = await lockedLine(tx, input.form.lineId)
   if (!found) return err('not_found')
-  const locked = await loadPlanForUpdate(tx, found.planId)
-  const line = locked?.lines.find((l) => l.id === input.form.lineId)
-  if (!locked || !line) return err('not_found')
+  const { plan, line } = found
   const teacher = await planMember(tx, line.memberId)
   if (!teacher) return err('not_found')
   const change = addExecution(
-    locked.plan,
+    plan,
     line,
     input.form,
     { teacher, coPresent: await coPresentFor(tx, line.classCode) },
@@ -575,7 +1047,7 @@ export async function addPlanExecutionRecord(
   if (!change.ok) return change
   const applied = await applyOrConflict(
     tx,
-    { schoolId: input.schoolId, planId: locked.plan.id },
+    { schoolId: input.schoolId, planId: plan.id },
     change.value,
     ctx,
   )
@@ -602,14 +1074,9 @@ export async function countHospiteringRecord(
   const earlier = await replayedExecution(tx, input.form)
   if (earlier) return earlier
   const ctx = { now: input.now, actor: memberOf(input.actor) }
-  const [found] = await tx
-    .select({ planId: planLine.planId })
-    .from(planLine)
-    .where(eq(planLine.id, input.form.lineId))
+  const found = await lockedLine(tx, input.form.lineId)
   if (!found) return err('not_found')
-  const locked = await loadPlanForUpdate(tx, found.planId)
-  const line = locked?.lines.find((l) => l.id === input.form.lineId)
-  if (!locked || !line) return err('not_found')
+  const { plan, line } = found
   const [teacher, state, leaderId, counted] = await Promise.all([
     planMember(tx, line.memberId),
     loadCase(tx, { caseId: input.form.caseId }),
@@ -621,7 +1088,7 @@ export async function countHospiteringRecord(
   const holding = (role: string) =>
     state.value.people.filter((p) => p.role === role).map((p) => p.memberId)
   const change = countHospitering(
-    locked.plan,
+    plan,
     line,
     input.form,
     {
@@ -644,7 +1111,7 @@ export async function countHospiteringRecord(
   if (!change.ok) return change
   const applied = await applyOrConflict(
     tx,
-    { schoolId: input.schoolId, planId: locked.plan.id },
+    { schoolId: input.schoolId, planId: plan.id },
     change.value,
     ctx,
   )

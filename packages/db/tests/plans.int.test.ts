@@ -164,7 +164,7 @@ describe.skipIf(!testEnv)('annual plan (spec 0025)', () => {
         kind: 'method_saved',
         created_at: now,
         actor_member_id: leader,
-        body: { method: { to: 'Samtale hver vår' } },
+        body: { method: { from: null, to: 'Samtale hver vår' } },
       },
       {
         kind: 'plan_created',

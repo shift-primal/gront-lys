@@ -65,7 +65,7 @@ Tests cite these build plan tasks. Build after #13's last milestone frees the mi
 
 1. Thin thread: migration 0035 with all four tables, core values, periods and the plan actions for create (no suggestions), add line and record an execution; the plan page for the faglig leder with one line and its execution; school actions and RLS; a demo plan in the seed (AC-1, AC-3, AC-7, AC-13, AC-17, AC-18, AC-19).
 2. Lock, history and suggestions: lock date and reasons, change and remove, "Historikk" inline with redaction, the method text, suggested lines (AC-2, AC-4, AC-5, AC-6).
-3. Teachers, confirm and warnings: "Min plan" and "Der du var med", confirm, withdraw, status and overdue badges, the Innboks lines, the readiness gap and its prefilled fix, `countHospitering` (AC-8 to AC-12, AC-14, AC-15).
+3. Teachers, confirm and warnings: "Min plan" and "Der du var med", confirm, withdraw, status and overdue badges, the Innboks lines, the readiness gap and its prefilled fix (AC-8, AC-10 to AC-12, AC-14, AC-15); `countHospitering` (AC-9) is already built, task 9.
 4. Close the year: the close dialog with gap reasons, reopen, the frozen plan, e2e and axe at 390px (AC-16).
 
 ## Feature design
@@ -166,7 +166,7 @@ Relationships: `annual_plan` 1:N `plan_line` 1:N `plan_execution`; `plan_executi
 6. Lock date, change and remove with reasons, "Historikk", redaction, the method text, satisfies **AC-4**, **AC-5**, **AC-6**.
 7. `suggestLines` and `planSuggestions` with the checklist in the create dialog, satisfies **AC-2**.
 8. "Min plan", "Der du var med", confirm, withdraw, `lineStatus` and the badges, satisfies **AC-8**, **AC-10**, **AC-11**, **AC-12**.
-9. `countHospitering` (core and db), ready for spec 0026, satisfies **AC-9**.
+9. `countHospitering` (core and db), ready for spec 0026, satisfies **AC-9**. Done, built with spec 0026 in PR #177.
 10. Readiness gap `plan_line_missing` with its words and the `?ny=` fix; `planSummary` and the Innboks lines, satisfies **AC-14**, **AC-15**.
 11. Close and reopen with gap reasons and the frozen plan; Playwright and axe over the plan page, "Min plan" and the dialogs at 390px, satisfies **AC-16**, **AC-13**.
 

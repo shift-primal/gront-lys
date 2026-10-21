@@ -14,14 +14,20 @@ import {
 import {
   addPlanExecutionAction,
   addPlanLineAction,
+  changePlanLineAction,
   createPlanAction,
   getPlanAction,
+  planSuggestionsAction,
+  redactPlanEventAction,
+  removePlanLineAction,
 } from '../../../src/features/planning/actions.ts'
 import { signedInAs } from '../../support/signed-in'
 
-// Spec 0025, milestone 1 through the school handler: the faglig leder makes the plan, adds a line
-// and records a guidance (AC-1, AC-3, AC-7); the page groups the lines by teacher with status and
-// counts (AC-13); only the faglig leder reaches it, and a closed school reads it only (AC-17).
+// Spec 0025 through the school handler: the faglig leder sees the suggestions, makes the plan, adds
+// a line and records a guidance (AC-1, AC-2, AC-3, AC-7); the page groups the lines by teacher
+// with status and counts (AC-13); a change and a removal show in "Historikk" and "Fjernede
+// linjer", and a redaction there (AC-5, AC-6); only the faglig leder reaches it, and a closed
+// school reads it only (AC-17).
 describe.skipIf(!testEnv)('the annual plan actions', () => {
   let dbs: TestDbs
   let fx: Fixture
@@ -174,6 +180,34 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
     expect(later.value.create).toBeUndefined()
   })
 
+  const suggestions = (userId: string) =>
+    runSchoolAction(deps(userId), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: { slug: school.slug, year: 2026 },
+      handler: (ctx) => planSuggestionsAction(ctx, now),
+    })
+
+  it('suggests a routine line for each teacher until the plan is made (AC-2)', async () => {
+    const answer = await suggestions(leaderUser)
+    if (!answer.ok) throw new Error(answer.error)
+    expect(answer.value).toEqual([
+      {
+        key: `member:${deputy}`,
+        name: 'Test Aas',
+        topic: 'Årlig oppfølging',
+        period: { kind: 'half', half: 1 },
+        fromLastYear: false,
+      },
+      expect.objectContaining({ key: `member:${teacher}`, name: 'Test Berg' }),
+      expect.objectContaining({ key: `member:${newcomer}` }),
+    ])
+    expect(await suggestions(teacherUser)).toEqual({
+      ok: false,
+      error: 'not_found',
+    })
+  })
+
   it('makes the plan, adds a line and records a guidance on it', async () => {
     expect(await create(leaderUser)).toEqual({
       ok: true,
@@ -204,6 +238,10 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
     expect(record).toEqual({
       ok: true,
       value: { id: executionId, replayed: false },
+    })
+    expect(await suggestions(leaderUser)).toEqual({
+      ok: false,
+      error: 'plan_exists',
     })
   })
 
@@ -259,6 +297,93 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
       true,
     )
     expect(answer.value.counts).toEqual({ lines: 1, done: 0, overdue: 1 })
+  })
+
+  const lineView = async () => {
+    const answer = await page(leaderUser)
+    if (!answer.ok) throw new Error(answer.error)
+    return answer.value
+  }
+
+  it('changes a line and shows the change in its history, with who and why (AC-5, AC-6)', async () => {
+    const before = (await lineView()).teachers[0]?.lines[0]
+    expect(before?.history.map((e) => [e.kind, e.who])).toEqual([
+      ['line_added', 'Test Testesen'],
+      ['execution_added', 'Test Testesen'],
+    ])
+    const changed = await runSchoolAction(deps(leaderUser), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        lineId,
+        expectedVersion: before?.version ?? 0,
+        kind: 'both' as const,
+        classCode: 'A',
+        topic: 'Kjøring i by',
+        when: 'month' as const,
+        fromMonth: 3,
+        toMonth: undefined,
+        purpose: 'routine' as const,
+        comment: 'Elevens navn',
+        reason: undefined,
+      },
+      handler: (ctx) => changePlanLineAction(ctx, now),
+    })
+    expect(changed).toEqual({ ok: true, value: { id: lineId } })
+    const after = (await lineView()).teachers[0]?.lines[0]
+    expect(after).toMatchObject({ comment: 'Elevens navn', version: 2 })
+    const event = after?.history.at(-1)
+    expect(event).toMatchObject({
+      kind: 'line_changed',
+      body: { comment: { from: null, to: 'Elevens navn' } },
+      redactable: true,
+    })
+    const redacted = await runSchoolAction(deps(leaderUser), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: { slug: school.slug, eventId: event?.id ?? '', reason: 'Navn' },
+      handler: (ctx) => redactPlanEventAction(ctx, now),
+    })
+    expect(redacted).toEqual({ ok: true, value: { id: event?.id } })
+    const cleared = (await lineView()).teachers[0]?.lines[0]
+    expect(cleared?.comment).toBe('[Fjernet]')
+    expect(cleared?.history.at(-1)).toMatchObject({
+      body: undefined,
+      redaction: { who: 'Test Testesen', reason: 'Navn' },
+      redactable: false,
+    })
+  })
+
+  it('removes a line with nothing counted on it into "Fjernede linjer" (AC-6)', async () => {
+    const before = await lineView()
+    const line = before.teachers[0]?.lines[0]
+    expect(line?.removable).toBe(true)
+    const removed = await runSchoolAction(deps(leaderUser), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        lineId,
+        expectedVersion: line?.version ?? 0,
+        reason: undefined,
+      },
+      handler: (ctx) => removePlanLineAction(ctx, now),
+    })
+    expect(removed).toEqual({ ok: true, value: { id: lineId } })
+    const after = await lineView()
+    expect(after.teachers).toEqual([])
+    expect(after.removed[0]?.lines[0]).toMatchObject({
+      id: lineId,
+      status: 'removed',
+      removedAt: now,
+    })
+    expect(after.counts).toEqual({ lines: 0, done: 0, overdue: 0 })
+    expect(after.withoutLine.map((m) => m.memberId)).toEqual([
+      deputy,
+      teacher,
+      newcomer,
+    ])
   })
 
   it('is not found for everyone but the faglig leder', async () => {

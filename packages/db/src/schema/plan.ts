@@ -18,6 +18,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
@@ -76,7 +77,7 @@ export const annualPlan = schoolTable(
         for: 'select',
         to: appRole,
         using: leaderOr(
-          `exists (select 1 from member m where m.school_id = annual_plan.school_id and m.user_id = app_user_id() and m.role in ('teacher', 'deputy_lead'))`,
+          `exists (select 1 from member m where m.school_id = annual_plan.school_id and m.user_id = app_user_id() and m.status = 'active' and m.role in ('teacher', 'deputy_lead'))`,
         ),
       }),
       ...leaderWrites('annual_plan'),
@@ -146,6 +147,8 @@ export const planLine = schoolTable(
         columns: [t.classCode],
         foreignColumns: [licenceClass.code],
       }).onDelete('restrict'),
+      // For plan_event_line_fk: a history line names a line of its own plan.
+      unique('plan_line_plan_scope_key').on(t.schoolId, t.planId, t.id),
       index('plan_line_plan_member_idx').on(t.schoolId, t.planId, t.memberId),
       index('plan_line_member_idx').on(t.schoolId, t.memberId),
       check('plan_line_kind_valid', oneOf('kind', planLineKinds)),
@@ -232,6 +235,8 @@ export const planExecution = schoolTable(
       uniqueIndex('plan_execution_hospitering_unique')
         .on(t.schoolId, t.hospiteringCaseId)
         .where(sql`hospitering_case_id is not null and withdrawn_at is null`),
+      // For plan_event_execution_fk: a history line names an execution on its own line.
+      unique('plan_execution_line_scope_key').on(t.schoolId, t.lineId, t.id),
       index('plan_execution_line_idx').on(t.schoolId, t.lineId),
       index('plan_execution_co_present_idx')
         .on(t.schoolId, t.coPresentMemberId)
@@ -296,15 +301,21 @@ export const planEvent = schoolTable(
         columns: [t.schoolId, t.planId],
         foreignColumns: [annualPlan.schoolId, annualPlan.id],
       }).onDelete('restrict'),
+      // Through the plan and the line, so an event never names a line of another plan or an
+      // execution of another line (issue 167).
       foreignKey({
         name: 'plan_event_line_fk',
-        columns: [t.schoolId, t.lineId],
-        foreignColumns: [planLine.schoolId, planLine.id],
+        columns: [t.schoolId, t.planId, t.lineId],
+        foreignColumns: [planLine.schoolId, planLine.planId, planLine.id],
       }).onDelete('restrict'),
       foreignKey({
         name: 'plan_event_execution_fk',
-        columns: [t.schoolId, t.executionId],
-        foreignColumns: [planExecution.schoolId, planExecution.id],
+        columns: [t.schoolId, t.lineId, t.executionId],
+        foreignColumns: [
+          planExecution.schoolId,
+          planExecution.lineId,
+          planExecution.id,
+        ],
       }).onDelete('restrict'),
       foreignKey({
         name: 'plan_event_actor_fk',
@@ -320,6 +331,11 @@ export const planEvent = schoolTable(
       index('plan_event_plan_idx').on(t.schoolId, t.planId, t.createdAt, t.id),
       index('plan_event_execution_idx').on(t.schoolId, t.executionId),
       check('plan_event_kind_valid', oneOf('kind', planEventKinds)),
+      // An execution's event names its line too, so plan_event_execution_fk checks it.
+      check(
+        'plan_event_execution_on_line',
+        sql`execution_id is null or line_id is not null`,
+      ),
       check(
         'plan_event_body_object',
         sql`body is null or (jsonb_typeof(body) = 'object' and octet_length(body::text) <= 65536)`,

@@ -1,16 +1,21 @@
-import type {
-  ExecutionMethod,
-  LineStatus,
-  PeriodChoice,
-  PlanLineKind,
-  PlanPeriod,
-  PlanPurpose,
-  PlanStatusFilter,
+import {
+  type ExecutionMethod,
+  executionMethods,
+  type LineStatus,
+  type PeriodChoice,
+  type PlanLineKind,
+  type PlanPeriod,
+  type PlanPurpose,
+  type PlanStatusFilter,
+  periodOf,
+  planLineKinds,
+  planPurposes,
 } from '@gront-lys/core/planning'
 import { m } from '@gront-lys/i18n/messages'
 import type { BadgeTone } from '@gront-lys/ui/badge'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { dayText } from '#/features/cases/labels'
+import type { PlanHistoryView } from './actions'
 
 // The annual plan's words (spec 0025): kinds, purposes, methods, periods, statuses and refusals
 // in bokmål, never a code.
@@ -134,6 +139,11 @@ const refusals: Readonly<Record<string, (year: number) => string>> = {
   invalid_hospitering: () => m.plan_error_invalid_hospitering(),
   hospitering_counted: () => m.case_error_hospitering_counted(),
   read_only: () => m.plan_error_read_only(),
+  stale: () => m.plan_error_stale(),
+  plan_locked: () => m.plan_error_plan_locked(),
+  line_has_execution: () => m.plan_error_line_has_execution(),
+  already_redacted: () => m.plan_error_already_redacted(),
+  not_redactable: () => m.plan_error_not_redactable(),
 }
 
 // A refusal the server answered, as words; anything unknown gets the plain retry line.
@@ -154,4 +164,180 @@ export function planFieldError(
     return refusalText('period_reversed', year)
   }
   return fieldMessage(errors)
+}
+
+// "Viser <n> linjer" after a filter change, for screen readers (issue 167).
+export function filterResultText(count: number): string {
+  return count === 1
+    ? m.plan_filter_result_one()
+    : m.plan_filter_result({ count })
+}
+
+// A history body's values are what the app wrote; anything else reads as nothing.
+const text = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined
+
+const fromTo = (
+  body: Readonly<Record<string, unknown>>,
+  key: string,
+): { readonly from: unknown; readonly to: unknown } | undefined => {
+  const value = body[key]
+  return typeof value === 'object' && value !== null
+    ? (value as { from: unknown; to: unknown })
+    : undefined
+}
+
+const oneOf = <T extends string>(
+  values: readonly T[],
+  value: unknown,
+): T | undefined =>
+  typeof value === 'string' && (values as readonly string[]).includes(value)
+    ? (value as T)
+    : undefined
+
+const periodWords = (start: unknown, end: unknown): string | undefined => {
+  const s = text(start)
+  const e = text(end)
+  return s && e ? periodText(periodOf({ start: s, end: e })) : undefined
+}
+
+type Lookup = {
+  readonly names: Readonly<Record<string, string>>
+  readonly classLabels: Readonly<Record<string, string>>
+}
+
+// "Hva: Veiledning → Kontroll", one per changed field of a `line_changed` (AC-5).
+function lineChanges(
+  body: Readonly<Record<string, unknown>>,
+  lookup: Lookup,
+): string[] {
+  const none = m.plan_event_change_empty()
+  const change = (
+    field: string,
+    from: string | undefined,
+    to: string | undefined,
+  ) => m.plan_event_change({ field, from: from ?? none, to: to ?? none })
+  const changes: string[] = []
+  const kind = fromTo(body, 'kind')
+  if (kind) {
+    const word = (v: unknown) => {
+      const k = oneOf(planLineKinds, v)
+      return k ? kindWords[k]() : undefined
+    }
+    changes.push(change(m.plan_field_kind(), word(kind.from), word(kind.to)))
+  }
+  const klass = fromTo(body, 'classCode')
+  if (klass) {
+    const word = (v: unknown) => {
+      const code = text(v)
+      return code ? (lookup.classLabels[code] ?? code) : undefined
+    }
+    changes.push(change(m.plan_field_class(), word(klass.from), word(klass.to)))
+  }
+  const topic = fromTo(body, 'topic')
+  if (topic) {
+    changes.push(change(m.plan_field_topic(), text(topic.from), text(topic.to)))
+  }
+  const start = fromTo(body, 'periodStart')
+  const end = fromTo(body, 'periodEnd')
+  if (start && end) {
+    changes.push(
+      change(
+        m.plan_field_when(),
+        periodWords(start.from, end.from),
+        periodWords(start.to, end.to),
+      ),
+    )
+  }
+  const purpose = fromTo(body, 'purpose')
+  if (purpose) {
+    const word = (v: unknown) => {
+      const p = oneOf(planPurposes, v)
+      return p ? purposeWords[p]() : undefined
+    }
+    changes.push(
+      change(m.plan_field_purpose(), word(purpose.from), word(purpose.to)),
+    )
+  }
+  const comment = fromTo(body, 'comment')
+  if (comment) {
+    changes.push(
+      change(m.plan_field_comment(), text(comment.from), text(comment.to)),
+    )
+  }
+  return changes
+}
+
+// What a history line says happened (AC-5): its first line, then any changes, one per line.
+// A redacted line says "Innhold fjernet", since its values are gone.
+export function historyWords(
+  event: PlanHistoryView,
+  lookup: Lookup,
+): readonly string[] {
+  if (event.redaction) return [m.plan_event_redacted()]
+  const body = event.body ?? {}
+  switch (event.kind) {
+    case 'plan_created':
+      return [
+        m.plan_event_plan_created({
+          year: String(body.year ?? ''),
+          date: day(text(body.lockOn) ?? ''),
+        }),
+      ]
+    case 'method_saved':
+      return [
+        m.plan_event_method_saved({
+          text: text(fromTo(body, 'method')?.to) ?? '',
+        }),
+      ]
+    case 'lock_moved': {
+      const lock = fromTo(body, 'lockOn')
+      return [
+        m.plan_event_lock_moved({
+          from: day(text(lock?.from) ?? ''),
+          to: day(text(lock?.to) ?? ''),
+        }),
+      ]
+    }
+    case 'line_added': {
+      const kind = oneOf(planLineKinds, body.kind)
+      const memberId = text(body.memberId)
+      return [
+        m.plan_event_line_added({
+          name: (memberId && lookup.names[memberId]) || m.plan_someone(),
+          kind: kind ? kindWords[kind]() : '',
+          topic: text(body.topic) ?? '',
+          period: periodWords(body.periodStart, body.periodEnd) ?? '',
+        }),
+      ]
+    }
+    case 'line_changed':
+      return [m.plan_event_line_changed(), ...lineChanges(body, lookup)]
+    case 'line_removed':
+      return [m.plan_event_line_removed()]
+    case 'execution_added': {
+      const method = oneOf(executionMethods, body.method)
+      return [
+        m.plan_event_execution_added({
+          date: day(text(body.doneOn) ?? ''),
+          method: method ? methodWords[method]() : '',
+          note: text(body.note) ?? '',
+        }),
+      ]
+    }
+    case 'execution_withdrawn':
+      return [m.plan_event_execution_withdrawn()]
+    case 'execution_confirmed':
+      return [m.plan_event_execution_confirmed()]
+    case 'gap_reason_set':
+      return [
+        m.plan_event_gap_reason_set({
+          text: text(fromTo(body, 'gapReason')?.to) ?? '',
+        }),
+      ]
+    case 'plan_closed':
+      return [m.plan_event_plan_closed()]
+    case 'plan_reopened':
+      return [m.plan_event_plan_reopened()]
+  }
 }

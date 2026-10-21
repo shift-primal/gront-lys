@@ -11,6 +11,7 @@ import type {
 } from './forms.ts'
 import { periodFromFields } from './forms.ts'
 import { inYear, periodDates } from './period.ts'
+import type { SuggestedLine } from './suggest.ts'
 import {
   defaultLockDay,
   type ExecutionMethod,
@@ -93,12 +94,40 @@ export type NewPlanEvent = {
   readonly reason?: string
 }
 
+// What a plan edit sets (AC-4): the lock date or the method text.
+export type PlanUpdate = Partial<Pick<PlanRow, 'lockOn' | 'method'>>
+
+// What a line edit sets (AC-4, AC-6). A key present with `undefined` clears that column.
+export type LineUpdate = Partial<
+  Pick<
+    PlanLineRow,
+    | 'kind'
+    | 'classCode'
+    | 'topic'
+    | 'periodStart'
+    | 'periodEnd'
+    | 'purpose'
+    | 'comment'
+    | 'removedAt'
+  >
+>
+
 export type PlanChange = {
   readonly insertPlan?: NewPlan
   readonly insertLines?: readonly NewPlanLine[]
   readonly insertExecutions?: readonly NewPlanExecution[]
+  // An edit of a stored row, written only while its version is still the one core read (AC-18).
+  readonly updatePlan?: { readonly version: number; readonly set: PlanUpdate }
+  readonly updateLines?: readonly {
+    readonly id: string
+    readonly version: number
+    readonly set: LineUpdate
+  }[]
   readonly events: readonly NewPlanEvent[]
 }
+
+// A change that writes nothing: a repeat of what is already stored.
+export const emptyChange: PlanChange = { events: [] }
 
 // Whom a line is about, as the line's rules read them (AC-3, AC-12).
 export type PlanMember = {
@@ -126,6 +155,11 @@ export type PlanError =
   | 'co_present_invalid'
   | 'invalid_hospitering'
   | 'hospitering_counted'
+  | 'stale'
+  | 'plan_locked'
+  | 'line_has_execution'
+  | 'already_redacted'
+  | 'not_redactable'
 
 const year = (now: Date) => Number(osloDay(now).slice(0, 4))
 
@@ -169,10 +203,15 @@ export function hasLeft(
   return m.status === 'deactivated' || m.employmentStatus === 'left'
 }
 
-// "Lag årsplan for <år>" (AC-1). `exists` is whether the school already has a plan for the year.
+// "Lag årsplan for <år>" (AC-1, AC-2). `exists` is whether the school already has a plan for the
+// year; `lines` are the suggestions the faglig leder kept, each with the id the edge made for it.
+// They never need a reason, whatever the lock date.
 export function createPlan(
   input: Pick<CreatePlanForm, 'id' | 'year' | 'lockOn' | 'method'>,
-  facts: { readonly exists: boolean },
+  facts: {
+    readonly exists: boolean
+    readonly lines?: readonly (SuggestedLine & { readonly id: string })[]
+  },
   ctx: PlanCtx,
 ): Result<PlanChange, PlanError> {
   if (!creatableYears(ctx.now).includes(input.year)) return err('invalid_year')
@@ -186,8 +225,29 @@ export function createPlan(
   if (input.method) {
     events.push({
       kind: 'method_saved',
-      body: { method: { to: input.method } },
+      body: { method: { from: null, to: input.method } },
     })
+  }
+  const lines: NewPlanLine[] = (facts.lines ?? [])
+    .filter(
+      (l) =>
+        inYear(input.year, l.periodStart) && inYear(input.year, l.periodEnd),
+    )
+    .map((l) => ({
+      id: l.id,
+      planId: input.id,
+      memberId: l.memberId,
+      kind: l.kind,
+      classCode: l.classCode,
+      topic: l.topic,
+      periodStart: l.periodStart,
+      periodEnd: l.periodEnd,
+      purpose: l.purpose,
+      source: l.source,
+      comment: undefined,
+    }))
+  for (const line of lines) {
+    events.push({ kind: 'line_added', lineId: line.id, body: lineBody(line) })
   }
   return ok({
     insertPlan: {
@@ -196,6 +256,7 @@ export function createPlan(
       lockOn: input.lockOn,
       method: input.method,
     },
+    ...(lines.length > 0 ? { insertLines: lines } : {}),
     events,
   })
 }
@@ -245,7 +306,7 @@ export function addLine(
 }
 
 // A line as its `line_added` event keeps it: every field, nothing left out.
-function lineBody(line: NewPlanLine): Record<string, unknown> {
+export function lineBody(line: NewPlanLine): Record<string, unknown> {
   return {
     memberId: line.memberId,
     kind: line.kind,
