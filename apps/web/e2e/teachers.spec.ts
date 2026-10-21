@@ -333,7 +333,7 @@ test('a faglig leder assigns and ends a deputy area with step up', async ({
     assign.getByText('Du må bekrefte undervisningspraksis'),
   ).toBeVisible()
   await assign
-    .getByLabel('Tora Traktor har minst 3 års undervisningspraksis i T')
+    .getByLabel('Tora Traktor har faktisk undervist i minst 3 år i T')
     .check()
   await noAxeViolations(page)
   await data.confirmSessions(leader.userId, 11)

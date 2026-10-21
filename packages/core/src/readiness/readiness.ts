@@ -252,7 +252,8 @@ type LostTo = 'tlf_19_1' | 'tlf_19_2' | 'tlf_21'
 // class group part that group's classes (§ 19 (2)). B78 counts through B, which owes no group.
 // AC-24: otherwise, once the period has ended every class is lost until the leader types the new
 // one, since renewal shows only on Din side (§ 18 (6), § 20 (1), § 21 (1)). The health reminder
-// is `unconfirmed` exactly when today is past the end.
+// is `unconfirmed` exactly when today is past the end. A part is only `missing` past the end too,
+// so the § 19 rules no longer change cover; they name the more specific reason on the matrix.
 function rightLost(
   code: string,
   status: ApprovalStatus<ContinuingEducationRow> | undefined,

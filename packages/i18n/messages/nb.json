@@ -1491,7 +1491,7 @@
   "teachers_deputy_missing": "Mangler gyldig godkjenning i {klasser}",
   "teachers_deputy_leader_covers": "Du har selv godkjenning i disse klassene, så skolen trenger ikke en faglig medansvarlig for området (trafikkopplæringsforskriften § 6-6 (5)).",
   "teachers_deputy_assign_title": "Tildel {omrade}",
-  "teachers_deputy_law": "Faglig medansvarlig må ha undervisningsrett og minst 3 års undervisningspraksis i hver klasse i området (trafikkopplæringsforskriften § 6-6 (5)). Tell årene personen faktisk har undervist i klassen, ikke tiden siden klassegodkjenningen. Faglig leder har likevel hovedansvaret.",
+  "teachers_deputy_law": "Faglig medansvarlig må ha undervisningsrett og minst 3 års undervisningspraksis i hver klasse i området (trafikkopplæringsforskriften § 6-6 (5)). Faglig leder har likevel hovedansvaret. Tell årene personen faktisk har undervist i klassen, ikke tiden siden klassegodkjenningen.",
   "teachers_deputy_practice": "{name} har faktisk undervist i minst 3 år i {klasser}",
   "teachers_deputy_error_practice_required": "Du må bekrefte undervisningspraksis",
   "teachers_deputy_takeover_note": "{name} har området i dag. Det avsluttes når du tildeler det.",
