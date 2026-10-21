@@ -127,6 +127,26 @@ export async function planYears(tx: Tx): Promise<number[]> {
   return rows.map((r) => r.year)
 }
 
+// Whether a hospitering is counted on a plan line (spec 0026, AC-5; spec 0025, AC-9): an
+// execution naming it that is not withdrawn. Under RLS, so only for a reader of executions (the
+// faglig leder, the line's teacher); the guard for every other mover comes with the count.
+export async function hospiteringCounted(
+  tx: Tx,
+  caseId: string,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: planExecution.id })
+    .from(planExecution)
+    .where(
+      and(
+        eq(planExecution.hospiteringCaseId, caseId),
+        isNull(planExecution.withdrawnAt),
+      ),
+    )
+    .limit(1)
+  return row !== undefined
+}
+
 async function readPeople(
   tx: Tx,
   extraIds: readonly string[],

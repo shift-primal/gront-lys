@@ -11,6 +11,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import type { CasePageData } from './actions'
 import { caseErrorText, memberName } from './case-words'
+import { ChangeHospiteringPeopleButton } from './hospitering-flow'
 import { personRoleLabel } from './labels'
 import { changeCasePerson } from './server'
 
@@ -173,6 +174,8 @@ export function PeopleSection({
           </Button>
         </div>
       ) : null}
+      {/* A hospitering's observer and observed (spec 0026, AC-4). */}
+      <ChangeHospiteringPeopleButton page={page} schoolSlug={schoolSlug} />
       <InlineStatus tone="danger">{pending ? undefined : failure}</InlineStatus>
       <Dialog
         open={pending !== undefined}

@@ -23,6 +23,7 @@ import {
   FollowUpDescriptionSection,
   SubtasksSection,
 } from './follow-up-sections'
+import { MoveHospiteringButton } from './hospitering-flow'
 import {
   HospiteringPlanSection,
   HospiteringTextSection,
@@ -316,6 +317,9 @@ export function CasePage({
                   primary={index === 0 && !page.offered.sendToControl}
                 />
               ))}
+              {page.canMoveHospitering ? (
+                <MoveHospiteringButton page={page} schoolSlug={schoolSlug} />
+              ) : null}
               <MoreMenu page={page} schoolSlug={schoolSlug} />
             </div>
           </Card>

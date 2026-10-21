@@ -17,12 +17,19 @@ import {
   caseByReferenceAction,
   moveCaseAction,
   saveDeviationSectionAction,
+  updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
 import { addDeviationEntryAction } from '../../../src/features/cases/entry-actions.ts'
 import {
+  changeHospiteringPeopleAction,
   createHospiteringAction,
   hospiteringOptionsAction,
+  moveHospiteringAction,
 } from '../../../src/features/hospitering/actions.ts'
+import {
+  myInboxAction,
+  myInboxCountAction,
+} from '../../../src/features/inbox/actions.ts'
 import { signedInAs } from '../../support/signed-in'
 
 // Spec 0026, AC-2, AC-3, AC-5 and AC-10 on the app role, under RLS: "Ny hospitering" and its
@@ -335,5 +342,219 @@ describe.skipIf(!testEnv)('hospitering through the server functions', () => {
     expect(await page('colleague', ref)).toMatchObject({
       category: 'collegial',
     })
+  })
+
+  function moveDate(
+    name: string,
+    p: CasePageData,
+    dueOn: string,
+    reason?: string,
+  ) {
+    return runSchoolAction(deps(name), {
+      action: 'case.update',
+      data: {
+        slug: school.slug,
+        caseId: p.caseId,
+        seenEventId: p.seenEventId,
+        expectedVersion: p.version,
+        dueOn,
+        reason,
+      },
+      handler: moveHospiteringAction,
+    })
+  }
+
+  function changePeople(
+    name: string,
+    p: CasePageData,
+    observed: string,
+    observer?: string,
+  ) {
+    return runSchoolAction(deps(name), {
+      action: 'case.update',
+      data: {
+        slug: school.slug,
+        caseId: p.caseId,
+        seenEventId: p.seenEventId,
+        observedMemberId: who(members, observed),
+        observerMemberId: observer ? who(members, observer) : undefined,
+      },
+      handler: changeHospiteringPeopleAction,
+    })
+  }
+
+  // The viewer's inbox reason on this case, and whether the nav count agrees with the list.
+  async function inboxOf(name: string, caseId: string) {
+    const list = await runSchoolAction(deps(name), {
+      action: 'case.list',
+      data: { slug: school.slug },
+      handler: myInboxAction,
+    })
+    const count = await runSchoolAction(deps(name), {
+      action: 'case.list',
+      data: { slug: school.slug },
+      handler: myInboxCountAction,
+    })
+    if (!list.ok || !count.ok) throw new Error('inbox refused')
+    expect(count.value.count).toBe(list.value.items.length)
+    return list.value.items.find((i) => i.caseId === caseId)?.reason.kind
+  }
+
+  it('moves the date with a reason, never through the generic field change, never into the future once observed (AC-5)', async () => {
+    const ref = await reference('leader', { dueOn: addDays(today, 7) })
+    const p = await page('leader', ref)
+    expect(p.canMoveHospitering).toBe(true)
+    expect((await page('teacher', ref)).canMoveHospitering).toBeUndefined()
+    expect(await moveDate('leader', p, addDays(today, 9))).toEqual({
+      ok: false,
+      error: 'reason_required',
+    })
+    expect(
+      await moveDate('teacher', p, addDays(today, 9), 'Passer bedre'),
+    ).toEqual({ ok: false, error: 'forbidden' })
+    expect(
+      await runSchoolAction(deps('leader'), {
+        action: 'case.update',
+        data: {
+          slug: school.slug,
+          caseId: p.caseId,
+          expectedVersion: p.version,
+          fields: { dueOn: addDays(today, 9), reason: 'Passer bedre' },
+        },
+        handler: updateCaseFieldsAction,
+      }),
+    ).toEqual({ ok: false, error: 'field_not_allowed' })
+    expect(
+      await moveDate('leader', p, addDays(today, -1), 'Den ble gjort i går.'),
+    ).toMatchObject({ ok: true })
+    const moved = await page('leader', ref)
+    expect(moved.dueOn).toBe(addDays(today, -1))
+    expect(moved.events[0]).toMatchObject({ kind: 'due_changed' })
+
+    expect(await move('leader', ref, 'observed')).toMatchObject({ ok: true })
+    const observed = await page('leader', ref)
+    expect(
+      await moveDate('leader', observed, addDays(today, 1), 'Feil dato'),
+    ).toEqual({ ok: false, error: 'hospitering_in_future' })
+    expect(
+      await moveDate('leader', observed, addDays(today, -2), 'Feil dato'),
+    ).toMatchObject({ ok: true })
+  })
+
+  it('keeps the date of one counted on a plan line (AC-5)', async () => {
+    const ref = await reference('leader', {})
+    const p = await page('leader', ref)
+    const year = Number(addDays(today, -1).slice(0, 4))
+    const plan = await dbs.owner.query<{ id: string }>(
+      `insert into annual_plan (school_id, year, lock_on) values ($1, $2, $3) returning id`,
+      [school.id, year, `${year}-01-15`],
+    )
+    const line = await dbs.owner.query<{ id: string }>(
+      `insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source)
+       values ($1, $2, $3, 'guidance', 'Hospitering', $4, $5, 'routine', 'by_hand') returning id`,
+      [
+        school.id,
+        plan.rows[0]?.id,
+        who(members, 'teacher'),
+        `${year}-01-01`,
+        `${year}-12-31`,
+      ],
+    )
+    await dbs.owner.query(
+      `insert into plan_execution (school_id, line_id, done_on, method, note, performed_by_member_id, hospitering_case_id)
+       values ($1, $2, $3, 'lesson_observation', 'Hospitering', $4, $5)`,
+      [
+        school.id,
+        line.rows[0]?.id,
+        addDays(today, -1),
+        who(members, 'leader'),
+        p.caseId,
+      ],
+    )
+    expect(await moveDate('leader', p, addDays(today, -3), 'Flyttet')).toEqual({
+      ok: false,
+      error: 'hospitering_counted',
+    })
+  })
+
+  it('changes who takes part while planned, for a leader or the owner only (AC-4)', async () => {
+    const ref = await reference('leader', { dueOn: addDays(today, 7) })
+    const p = await page('leader', ref)
+    expect(p.hospiteringPeopleOptions?.leader?.id).toBe(who(members, 'leader'))
+    expect(p.hospiteringPeopleOptions?.observers.map((o) => o.id)).toEqual([
+      who(members, 'deputy'),
+    ])
+    expect(
+      (await page('teacher', ref)).hospiteringPeopleOptions,
+    ).toBeUndefined()
+    expect(await changePeople('teacher', p, 'colleague')).toEqual({
+      ok: false,
+      error: 'forbidden',
+    })
+    expect(await changePeople('leader', p, 'deputy', 'deputy')).toEqual({
+      ok: false,
+      error: 'same_person',
+    })
+    expect(
+      await changePeople('leader', p, 'colleague', 'deputy'),
+    ).toMatchObject({ ok: true })
+    const changed = await page('leader', ref)
+    expect(
+      changed.people
+        .filter((x) => x.role !== 'reporter')
+        .map((x) => `${x.role}:${x.memberId}`)
+        .sort(),
+    ).toEqual(
+      [
+        `observed:${who(members, 'colleague')}`,
+        `observer:${who(members, 'deputy')}`,
+        `observer:${who(members, 'leader')}`,
+      ].sort(),
+    )
+    // The teacher no longer on it no longer reads it.
+    expect(await read('teacher', ref)).toEqual({
+      ok: false,
+      error: 'not_found',
+    })
+    expect(await page('colleague', ref)).toMatchObject({ step: 'planned' })
+
+    expect(await move('leader', ref, 'cancel', 'Avlyst')).toMatchObject({
+      ok: true,
+    })
+    expect(
+      await changePeople('leader', await page('leader', ref), 'teacher'),
+    ).toEqual({ ok: false, error: 'case_frozen' })
+  })
+
+  it('waits in each voice’s inbox for its part, and the count agrees (AC-6)', async () => {
+    const ref = await reference('leader', { dueOn: addDays(today, 7) })
+    const p = await page('leader', ref)
+    expect(await inboxOf('teacher', p.caseId)).toBe('hospitering_planned')
+    expect(await inboxOf('leader', p.caseId)).toBe('hospitering_planned')
+    expect(await inboxOf('colleague', p.caseId)).toBeUndefined()
+
+    expect(
+      await moveDate('leader', p, today, 'Vi tok den i dag.'),
+    ).toMatchObject({ ok: true })
+    expect(await inboxOf('leader', p.caseId)).toBe('hospitering_due')
+    expect(await inboxOf('teacher', p.caseId)).toBe('hospitering_planned')
+
+    expect(await move('leader', ref, 'observed')).toMatchObject({ ok: true })
+    expect(await inboxOf('leader', p.caseId)).toBe('write_observation')
+    expect(await inboxOf('teacher', p.caseId)).toBeUndefined()
+    expect(
+      await saveDoc('leader', ref, 'observation', { text: 'Tydelig mål.' }),
+    ).toMatchObject({ ok: true })
+    expect(await inboxOf('teacher', p.caseId)).toBe('write_reflection')
+    expect(await inboxOf('leader', p.caseId)).toBe('handling')
+    expect(
+      await saveDoc('teacher', ref, 'reflection', { text: 'Det gikk fint.' }),
+    ).toMatchObject({ ok: true })
+    expect(await inboxOf('teacher', p.caseId)).toBe('joint_closing')
+    expect(await inboxOf('leader', p.caseId)).toBe('joint_closing')
+    expect(
+      await saveDoc('teacher', ref, 'joint_closing', { text: 'Enige.' }),
+    ).toMatchObject({ ok: true })
+    expect(await inboxOf('teacher', p.caseId)).toBeUndefined()
   })
 })

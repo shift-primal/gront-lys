@@ -68,8 +68,8 @@ Tests cite these build plan tasks. Build after spec 0025's milestone 1 (its migr
 | `createHospitering` | `case.create` | `id`, `category`, `audience`, `observedMemberId`, `observerMemberIds`, `date`, `startsAt?`, `classCode?`, `arena`, `arenaDetail?`, `place?`, `purpose`, `origin`, `spotCheckReason?`, `title` | `{ reference }` | `forbidden`, `observed_required`, `observer_required`, `same_person`, `creator_not_involved`, `field_required`, `reason_required` |
 | `hospiteringOptions` | `case.create` | `observedMemberId?` | members by role, classes, `today`, `leaderActive` | none |
 | `listHospitering` | `case.list` | tab, filters, cursor | rows, `nextDue` | none |
-| `changeHospiteringPeople` | `case.update` | `caseId`, `expectedVersion`, observers, observed | view | `stale`, `forbidden`, `invalid_transition`, AC-4's errors |
-| `moveHospitering` | `case.update` | `caseId`, `expectedVersion`, `date`, `startsAt?`, `reason` | view | `reason_required`, `hospitering_in_future`, `hospitering_counted`, `stale` |
+| `changeHospiteringPeople` | `case.update` | `caseId`, `seenEventId`, observed, the named observer (the faglig leder is added on their own) | `{ version }` | `forbidden`, `invalid_transition`, `case_frozen`, AC-4's errors |
+| `moveHospitering` | `case.update` | `caseId`, `expectedVersion`, `dueOn`, `reason` (the time is part of "Planlegging") | `{ version }` | `reason_required`, `hospitering_in_future`, `hospitering_counted`, `stale`, `field_not_allowed` from the generic field change |
 | `countHospiteringForPlan` | `plan.manage` | `caseId`, `lineId`, `note` | `{ lineId }` | `invalid_hospitering`, `hospitering_counted`, `plan_closed`, `not_found` |
 | existing `saveCaseSection`, `addCaseEntry`, `moveCase`, `moveWithNote` | `case.update` | as today | view | `section_closed`, `section_required`, `reason_required`, `forbidden` |
 

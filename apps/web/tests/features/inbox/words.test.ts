@@ -23,6 +23,7 @@ describe('groupWords and groupTones (AC-4)', () => {
     expect(groupWords.kontroll()).toBe('Til kontroll')
     expect(groupWords.venter()).toBe('Venter på deg')
     expect(groupWords.planlagt()).toBe('Planlagt')
+    expect(groupWords.skriv()).toBe('Skriv')
   })
 
   it('gives overdue the danger tone and soon due the warning tone', () => {
@@ -31,6 +32,7 @@ describe('groupWords and groupTones (AC-4)', () => {
       snart: 'warning',
       kontroll: 'info',
       referat: 'warning',
+      skriv: 'warning',
       venter: 'info',
       invitert: 'info',
       planlagt: 'neutral',
@@ -231,5 +233,35 @@ describe('meetings in the inbox (spec 0020, AC-12)', () => {
     ).toBe('Bekreft at du har lest referatet.')
     expect(actionWord('apne')).toBe('Åpne')
     expect(actionWord('bekreft')).toBe('Bekreft')
+  })
+})
+
+describe('a hospitering in the inbox (spec 0026, AC-6)', () => {
+  it('words its reasons, badge and button', () => {
+    expect(
+      reasonWords(
+        { kind: 'hospitering_due', dueOn: '2026-10-03' },
+        now,
+        'hospitering',
+      ),
+    ).toMatch(/Flytt til gjennomført\.$/)
+    expect(
+      reasonWords(
+        { kind: 'hospitering_planned', dueOn: undefined },
+        now,
+        'hospitering',
+      ),
+    ).toBe('Hospitering planlagt.')
+    expect(
+      reasonWords({ kind: 'write_observation', at: today }, now, 'hospitering'),
+    ).toBe('Skriv observasjonen.')
+    expect(
+      reasonWords({ kind: 'write_reflection', at: today }, now, 'hospitering'),
+    ).toBe('Skriv refleksjonen.')
+    expect(
+      reasonWords({ kind: 'joint_closing', at: today }, now, 'hospitering'),
+    ).toBe('Skriv felles avslutning.')
+    expect(badgeWord({ kind: 'write', tone: 'warning' })).toBe('Skriv')
+    expect(actionWord('skriv')).toBe('Skriv')
   })
 })

@@ -200,6 +200,7 @@ function meetingBadgeWord(badge: CaseBadge): string {
     case 'invited':
     case 'confirm_minutes':
     case 'backfill':
+    case 'write':
       return badgeWord(badge)
   }
 }

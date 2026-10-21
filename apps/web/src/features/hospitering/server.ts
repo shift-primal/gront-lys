@@ -1,8 +1,17 @@
-import { newHospiteringForm } from '@gront-lys/core/cases'
+import {
+  hospiteringPeopleForm,
+  moveHospiteringForm,
+  newHospiteringForm,
+} from '@gront-lys/core/cases'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
-import { createHospiteringAction, hospiteringOptionsAction } from './actions'
+import {
+  changeHospiteringPeopleAction,
+  createHospiteringAction,
+  hospiteringOptionsAction,
+  moveHospiteringAction,
+} from './actions'
 
 // The hospitering server functions of spec 0026. The bodies live in `actions.ts`.
 
@@ -15,3 +24,28 @@ export const createHospitering = createServerFn({ method: 'POST' })
 export const hospiteringOptions = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))
   .handler(schoolHandler('case.create', hospiteringOptionsAction))
+
+// "Flytt hospiteringen" (AC-5): a new date needs a reason, which core checks.
+export const moveHospitering = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      moveHospiteringForm.extend({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        expectedVersion: z.number().int().nonnegative(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', moveHospiteringAction))
+
+// "Endre deltakere" (AC-4).
+export const changeHospiteringPeople = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      hospiteringPeopleForm.extend({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', changeHospiteringPeopleAction))

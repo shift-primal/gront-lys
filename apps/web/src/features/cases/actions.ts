@@ -42,8 +42,10 @@ import {
   type HospiteringLeaderComment,
   type HospiteringPlan,
   type HospiteringText,
+  hospiteringCollegialObserverRoles,
   hospiteringJointClosingSchema,
   hospiteringLeaderCommentSchema,
+  hospiteringObservedRoles,
   hospiteringPlanSchema,
   hospiteringTextSchema,
   type MeetingAgenda,
@@ -91,6 +93,7 @@ import {
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import { err } from '@gront-lys/core/result'
+import type { MemberRole } from '@gront-lys/core/tenancy'
 import {
   activeLeaderId,
   activeMembers,
@@ -386,6 +389,16 @@ export type CasePageData = {
   readonly receipts?: ReceiptsData
   // "Flytt møtet" (AC-7): for a leader or the owner of an open meeting.
   readonly canMoveMeeting?: boolean
+  // "Flytt hospiteringen" (spec 0026, AC-5): for a leader or the owner of an open hospitering.
+  readonly canMoveHospitering?: boolean
+  // "Endre deltakere" (AC-4): who it may name, only for a leader or the owner while planned. On
+  // the faglig leder's own, `leader` is the active faglig leder, always an observer, and
+  // `observers` the deputy leads who may join them; on a collegial one, everyone who may observe.
+  readonly hospiteringPeopleOptions?: {
+    readonly leader?: MemberOption
+    readonly observable: readonly MemberOption[]
+    readonly observers: readonly MemberOption[]
+  }
   // The people on the case the viewer may see: everyone for leaders and the owner, else only
   // their own place (spec 0004).
   readonly people: readonly CasePerson[]
@@ -928,6 +941,12 @@ export async function caseByReferenceAction({
         names[id] ? [{ id, name: names[id] }] : [],
       )
     : undefined
+  const hospiteringPeopleOptions =
+    isHospitering &&
+    current.step === 'planned' &&
+    offered.case.includes('changeFlowPeople')
+      ? await hospiteringPeopleOptionsOf(tx, current.category)
+      : undefined
   const classLabel = current.classCode
     ? (await licenceClasses(tx)).find((c) => c.code === current.classCode)
         ?.label
@@ -981,6 +1000,10 @@ export async function caseByReferenceAction({
       isMeeting && meetingPlan !== undefined
         ? offers('plan', 'saveSection') && offered.case.includes('changeDue')
         : undefined,
+    // The same check `moveHospitering` runs: `changeDue`, on a hospitering not closed or cancelled.
+    canMoveHospitering:
+      isHospitering && offered.case.includes('changeDue') ? true : undefined,
+    hospiteringPeopleOptions,
     people: view.people,
     suggestedAffected,
     memberOptions,
@@ -1016,6 +1039,37 @@ export async function caseByReferenceAction({
 
 // "Vis eldre" (AC-9): the next page of lines and their names only, so a click does not rebuild
 // the whole page. A hidden case answers `not_found` like the page does.
+// Who "Endre deltakere" may name (spec 0026, AC-4), by AC-2's roles: the active members, whose
+// role every member may read, as on "Ny hospitering".
+async function hospiteringPeopleOptionsOf(
+  tx: Tx,
+  category: string | undefined,
+): Promise<CasePageData['hospiteringPeopleOptions']> {
+  const [members, leaderId] = await Promise.all([
+    activeMembers(tx),
+    activeLeaderId(tx),
+  ])
+  const roles = await memberStatuses(
+    tx,
+    members.map((option) => option.id),
+  )
+  const withRoles = (allowed: readonly MemberRole[]) =>
+    members.filter((option) => {
+      const role = roles[option.id]?.role
+      return role !== undefined && allowed.includes(role)
+    })
+  const leader = members.find((option) => option.id === leaderId)
+  return {
+    ...(category === 'leader' && leader ? { leader } : {}),
+    observable: withRoles(hospiteringObservedRoles),
+    observers: withRoles(
+      category === 'leader'
+        ? ['deputy_lead']
+        : hospiteringCollegialObserverRoles,
+    ),
+  }
+}
+
 export async function olderCaseLinesAction({
   tx,
   actor,
@@ -1192,8 +1246,12 @@ export async function updateCaseFieldsAction({
     // member id exists. A category or owner change on a type that limits its creators'
     // categories also reads the role of the owner the case will have (spec 0020, AC-2).
     act: async (state) => {
-      // A meeting's date moves only with "Flytt møtet" (spec 0020, AC-7).
-      if (state.case.type === 'meeting' && fields.dueOn !== undefined) {
+      // A meeting's date moves only with "Flytt møtet" (spec 0020, AC-7), a hospitering's only
+      // with "Flytt hospiteringen" (spec 0026, AC-5).
+      if (
+        (state.case.type === 'meeting' || state.case.type === 'hospitering') &&
+        fields.dueOn !== undefined
+      ) {
         return err('field_not_allowed')
       }
       const owner =

@@ -42,6 +42,10 @@ export function fieldMessage(errors: readonly unknown[]): string | undefined {
     if (issue.message === 'meeting_in_future') {
       return m.case_error_meeting_in_future()
     }
+    // "Flytt hospiteringen" to a date after today once observed (spec 0026, AC-5).
+    if (issue.message === 'hospitering_in_future') {
+      return m.case_error_hospitering_in_future()
+    }
     // "Ny hospitering" (spec 0026, AC-2, AC-11).
     if (issue.message === 'observer_required') {
       return m.case_error_observer_required()
