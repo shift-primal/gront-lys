@@ -35,7 +35,7 @@ import {
 } from '@gront-lys/core/cases'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import { listCaseLinks, writeCaseLink } from './case-links.ts'
 import { mapConstraintError } from './errors.ts'
 import { activeLeaderId } from './people.ts'
@@ -113,10 +113,22 @@ export function toCaseEvent(row: typeof caseEvent.$inferSelect): CaseEvent {
   }
 }
 
-// CasePatch uses `undefined` for "set to null"; Drizzle's `.set()` would skip it instead.
-function caseColumns(patch: CasePatch): Partial<typeof caseFile.$inferInsert> {
+const caseFileColumns = getTableColumns(caseFile)
+
+// CasePatch uses `undefined` for "set to null"; Drizzle's `.set()` would skip it instead. A not
+// null column (title, stage, step, owner, audience) set to `undefined` is left out, never a null
+// the database refuses (issue 161).
+export function caseColumns(
+  patch: CasePatch,
+): Partial<typeof caseFile.$inferInsert> {
   return Object.fromEntries(
-    Object.entries(patch).map(([key, value]) => [key, value ?? null]),
+    Object.entries(patch).flatMap(([key, value]): [string, unknown][] =>
+      value !== undefined
+        ? [[key, value]]
+        : caseFileColumns[key as keyof typeof caseFileColumns].notNull
+          ? []
+          : [[key, null]],
+    ),
   )
 }
 
@@ -440,16 +452,16 @@ export async function eventsSince(
   input: { caseId: string; seenEventId?: string },
 ): Promise<CaseEvent[]> {
   const seen = input.seenEventId
-  const known =
-    Boolean(seen) &&
-    (
-      await tx
-        .select({ id: caseEvent.id })
-        .from(caseEvent)
-        .where(
-          and(eq(caseEvent.id, seen ?? ''), eq(caseEvent.caseId, input.caseId)),
-        )
-    ).length > 0
+  const known = seen
+    ? (
+        await tx
+          .select({ id: caseEvent.id })
+          .from(caseEvent)
+          .where(
+            and(eq(caseEvent.id, seen), eq(caseEvent.caseId, input.caseId)),
+          )
+      ).length > 0
+    : false
   const newest = await listCaseEvents(tx, {
     caseId: input.caseId,
     afterEventId: known ? seen : undefined,
@@ -471,6 +483,11 @@ async function applyCaseChange(
   number?: number,
 ): Promise<Result<Applied, 'stale' | 'id_taken'>> {
   if (isEmptyChange(change)) return ok({})
+  // One key at most once (CaseChange): a second write of a key would read as stale.
+  const keys = new Set((change.sections ?? []).map((s) => s.key))
+  if (keys.size !== (change.sections ?? []).length) {
+    throw new Error('a case change saves one section twice')
+  }
   const sections: CaseSection[] = []
   let patched: CaseRow | undefined
   if (change.insert) {
@@ -877,7 +894,8 @@ export async function updateCase<E>(
   const applied = await applyWhole(tx, input.caseId, change.value)
   if (!applied.ok) {
     if (applied.error === 'stale') return stale()
-    // Only a note, entry or receipt has its own id, and nothing else was written with it.
+    // `id_taken`: only a note, entry or receipt has its own id. Whatever came with it (a move's
+    // patch, say) rolled back with the savepoint, so a replay answers from what is stored.
     const earlier = input.replay
       ? await replayedWrite(tx, input.caseId, input.replay)
       : undefined
@@ -897,7 +915,10 @@ function notifyCase(tx: Tx, caseId: string): Promise<unknown> {
   )
 }
 
-// Removes an event's text and leaves a marker; also on a closed or cancelled case.
+// Removes an event's text and leaves a marker; also on a closed or cancelled case. It locks the
+// event row only, not the case: a redaction writes nothing on the case and turns on the role
+// alone (the faglig leder), so a case change meanwhile cannot make it wrong, and the event lock
+// runs two redactions of one event one after the other.
 export async function redactEvent<E>(
   tx: Tx,
   input: {

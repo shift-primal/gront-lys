@@ -29,7 +29,7 @@ WORKDIR /app
 COPY --from=build --chown=postgres:postgres /runtime/node_modules ./node_modules
 COPY --from=build --chown=postgres:postgres /repo/.env.schema /repo/.env.staging /repo/.env.production ./
 COPY --chmod=755 ops/backup/backup.sh ops/backup/restore.sh /
-COPY ops/backup/counts.sql /
+COPY ops/backup/counts.sql ops/backup/connection.sh /
 USER postgres
 # The base image's entrypoint starts a server; this image only runs clients.
 ENTRYPOINT []

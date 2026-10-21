@@ -73,7 +73,11 @@ export function LeaderTwoFactor({ school }: { readonly school: AdminSchool }) {
         description={m.leader_reset_two_factor_text()}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setConfirming(false)}>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+            >
               {m.ui_cancel()}
             </Button>
             <Button

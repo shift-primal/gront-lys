@@ -49,7 +49,7 @@ import {
 
 // A TEA deviation's handling steps on the case page (spec 0021, AC-4, AC-6, AC-7): "Undersøkelse",
 // "Retting i TSK", "Varsling" and "Kontroll i TEA", each written only at its own step and saved on
-// its own through `saveDeviationSection`, where core's `saveTeaDocument` checks it again. Earlier
+// its own through `saveCaseSection`, where core's `saveTeaDocument` checks it again. Earlier
 // steps come read only, later ones not at all (`CasePageData`). After a send back or a reopen the
 // step must be saved again before the case moves on, even with the same content.
 

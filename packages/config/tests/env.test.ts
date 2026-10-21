@@ -198,6 +198,16 @@ describe('authEnvSchema (spec 0006)', () => {
     expect(parse('http://app.example.no')).toThrow(/https/)
   })
 
+  it('refuses a path or a trailing slash, which links would drop or double (issue 161)', () => {
+    const parse = (url: string) => () =>
+      parseEnv(authEnvSchema, {
+        BETTER_AUTH_SECRET: secret,
+        BETTER_AUTH_URL: url,
+      })
+    expect(parse('https://app.example.no/app')).toThrow(/bare origin/)
+    expect(parse('https://app.example.no/')).toThrow(/bare origin/)
+  })
+
   it('refuses a short secret and a missing url', () => {
     expect(() =>
       parseEnv(authEnvSchema, { BETTER_AUTH_SECRET: 'short' }),

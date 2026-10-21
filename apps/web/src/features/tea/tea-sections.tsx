@@ -31,12 +31,12 @@ import {
   teaTimingLabels,
 } from '#/features/cases/labels'
 import { saveAnswer } from '#/features/cases/save-answer'
-import { saveDeviationSection } from '#/features/cases/server'
+import { saveCaseSection } from '#/features/cases/server'
 import { EditableSection } from '#/features/shell/editable-section'
 import { type TeaFieldApi, TeaReportFields } from './report-fields'
 
 // A TEA deviation's "Meldingen" and "Vurdering av meldingen" on the case page (spec 0021, AC-3,
-// AC-4), each saved on its own through `saveDeviationSection`. The page sends a section only as
+// AC-4), each saved on its own through `saveCaseSection`. The page sends a section only as
 // `sectionSteps` allows: a form at its step, read only once it is done.
 
 export type TeaSectionProps = {
@@ -55,7 +55,7 @@ export type TeaSectionKey =
   | 'notification'
   | 'verification'
 
-// One step section's save through `saveDeviationSection`, where core's `saveTeaDocument` checks it.
+// One step section's save through `saveCaseSection`, where core's `saveTeaDocument` checks it.
 export function saveTeaSection(
   props: Props & { readonly router: AnyRouter },
   key: TeaSectionKey,
@@ -64,7 +64,7 @@ export function saveTeaSection(
 ): Promise<SectionSaveResult> {
   return saveAnswer(
     () =>
-      saveDeviationSection({
+      saveCaseSection({
         data: {
           slug: props.schoolSlug,
           caseId: props.page.caseId,

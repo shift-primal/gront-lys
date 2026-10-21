@@ -31,11 +31,11 @@ import { fieldMessage } from './form-errors'
 import { sectionLabel } from './labels'
 import { MoveMeetingButton } from './meeting-move'
 import { saveAnswer } from './save-answer'
-import { saveDeviationSection, saveMinutesAndClose } from './server'
+import { saveCaseSection, saveMinutesAndClose } from './server'
 
 // A meeting's sections (spec 0020, AC-4, AC-5). "Tid og sted" is a read view that changes only
 // through "Flytt møtet" (AC-7). "Dagsorden", "Referat" and "Leders notat" are document sections the organiser
-// (the owner) and leaders write, each saved on its own through spec 0018's `saveDeviationSection`
+// (the owner) and leaders write, each saved on its own through spec 0018's `saveCaseSection`
 // against the section's own version; saving what is already saved writes nothing. "Vedtak" is an
 // entries section and uses `EntriesSection`. The page shows "Leders notat" only when the server
 // sent it, which it does for a leader of the meeting alone.
@@ -55,7 +55,7 @@ function save(
 ): Promise<SectionSaveResult> {
   return saveAnswer(
     () =>
-      saveDeviationSection({
+      saveCaseSection({
         data: {
           slug: props.schoolSlug,
           caseId: props.page.caseId,

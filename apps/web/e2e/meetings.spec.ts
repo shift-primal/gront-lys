@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
+import { addDays, osloDay } from '@gront-lys/core/oslo'
 import type { Page } from '@playwright/test'
 import { expect, open, signedInContext, test } from './support/fixtures'
 import { holdToasts, settled } from './support/settled'
@@ -697,4 +698,61 @@ test('a leader takes a deviation up in a meeting and finds it under "Tidligere"'
   )
   await expect(rp.getByRole('main')).not.toContainText('MØT-1')
   await asReporter.context.close()
+})
+
+// "Vis flere" on a filtered list (spec 0020, AC-14, issue 161): the next page goes on from the
+// last date shown with the same filter, so it adds only staff meetings.
+test('"Vis flere" on a filtered Møter list adds the next page with the same filter', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const leaderId = await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  const today = osloDay(new Date())
+  // MØT-1 to MØT-51 are staff meetings a day apart; MØT-52 is guidance on the day of the last.
+  for (let n = 1; n <= 51; n++) {
+    await data.meeting({
+      schoolId: school.id,
+      title: `Personalmøte ${n}`,
+      ownerMemberId: leaderId,
+      dueOn: addDays(today, n),
+      category: 'all_staff',
+    })
+  }
+  await data.meeting({
+    schoolId: school.id,
+    title: 'Veiledning med Tor',
+    ownerMemberId: leaderId,
+    dueOn: addDays(today, 51),
+    category: 'guidance',
+  })
+
+  const { page, context } = await signedInContext(
+    browser,
+    baseURL ?? '',
+    leader,
+    { viewport: desktop },
+  )
+  await open(page, `/s/${school.slug}/moter?category=all_staff`)
+  const table = page.getByRole('table', {
+    name: 'Kommende møter, det tidligste først',
+  })
+  const rows = table.getByRole('row')
+  // The header row, then the first 50.
+  await expect(rows).toHaveCount(51)
+  await expect(rows.nth(1)).toContainText('Personalmøte 1')
+  await page.getByRole('button', { name: 'Vis flere' }).click()
+  await expect(rows).toHaveCount(52)
+  await expect(rows.last()).toContainText('Personalmøte 51')
+  await expect(table).not.toContainText('Veiledning med Tor')
+  await expect(page.getByRole('button', { name: 'Vis flere' })).toHaveCount(0)
+  await context.close()
 })

@@ -27,14 +27,14 @@ import type { CasePageData, DocumentData } from './actions'
 import { fieldMessage } from './form-errors'
 import { sectionLabel } from './labels'
 import { saveAnswer } from './save-answer'
-import { saveDeviationSection } from './server'
+import { saveCaseSection } from './server'
 
 // A hospitering's sections (spec 0026, AC-3). Each is written by its own voice only, and only at
 // its step: "Planlegging" by the leaders and the owner while planned or observed, "Observasjon"
 // by the observer, "Refleksjon" by the observed teacher and "Felles avslutning" by either of the
 // two once it has happened, and "Leders kommentar" by a leader, also after closing. The server
 // sends a section as a form only to its writers at its step (`canSave`), so the page never reads
-// the registry. Every section saves through spec 0018's `saveDeviationSection` against its own
+// the registry. Every section saves through spec 0018's `saveCaseSection` against its own
 // version; saving what is already saved writes nothing. "Faktiske rettelser" is an entries
 // section and uses `EntriesSection`.
 
@@ -58,7 +58,7 @@ function save(
 ): Promise<SectionSaveResult> {
   return saveAnswer(
     () =>
-      saveDeviationSection({
+      saveCaseSection({
         data: {
           slug: props.schoolSlug,
           caseId: props.page.caseId,

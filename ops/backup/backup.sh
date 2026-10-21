@@ -15,6 +15,9 @@ for name in DATABASE_URL_UNPOOLED BACKUP_AGE_RECIPIENT BACKUP_BUCKET BACKUP_ENDP
   fi
 done
 
+source "$(dirname "$0")/connection.sh"
+split_password DATABASE_URL_UNPOOLED
+
 # libpq looks for its own root certificate unless told to use the system store, which is what
 # sslmode=verify-full means for the Neon strings (AC-15). A local string without it stays as is.
 if [[ "$DATABASE_URL_UNPOOLED" == *sslmode=verify-full* ]]; then

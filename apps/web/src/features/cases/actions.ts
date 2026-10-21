@@ -1303,7 +1303,7 @@ function changedFields(fields: CaseFieldsChange): ChangeableField[] {
 
 // AC-12: "Ansvar og frist", through `updateCase`. The form sends only what differs from what it
 // loaded, so `can` checks exactly the fields that change. The description has its own save,
-// `saveDeviationSection` (spec 0018, AC-4).
+// `saveCaseSection` (spec 0018, AC-4).
 export async function updateCaseFieldsAction({
   tx,
   actor,
@@ -1390,7 +1390,7 @@ export type SectionData = {
 // repeated tick writes nothing. A meeting's "Dagsorden", "Referat" and "Leders notat" save here
 // too (spec 0020, AC-4, AC-5), through `saveMeetingDocument`. Any save whose content equals the
 // saved version writes nothing.
-export async function saveDeviationSectionAction({
+export async function saveCaseSectionAction({
   tx,
   actor,
   data,

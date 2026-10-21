@@ -128,6 +128,25 @@ describe('accountLanding (spec 0006, AC-1)', () => {
     expect(fake.isSystemAdmin).toHaveBeenCalledWith(platformDb, { userId })
   })
 
+  it('lands on no_school, with a warn line, when the platform connection fails (issue 161)', async () => {
+    const warn = vi.fn()
+    configurePlatformFns({
+      db: platformDb,
+      resolveSession: async () => signedInAs(signedIn?.userId),
+      logger: { warn },
+    })
+    fake.isSystemAdmin.mockRejectedValue(new Error('connection refused'))
+
+    await expect(accountLanding({ data: {} })).resolves.toEqual({
+      ok: true,
+      value: { kind: 'no_school' },
+    })
+    expect(warn).toHaveBeenCalledWith(
+      { event: 'platform_read_failed', action: 'account_landing' },
+      'platform_read_failed',
+    )
+  })
+
   it('asks nothing about the admin row when there is a school to open', async () => {
     fake.readMySchools.mockResolvedValue([school('sor')])
     fake.isSystemAdmin.mockResolvedValue(true)

@@ -152,8 +152,9 @@ export function caseView(
           (readsSection(event.sectionKey) ||
             (sharedToMe(event.sectionKey) && shared.has(event.id)))
         )
-      // A note is also read by who wrote it: the controller's note on "Godkjenn og lukk" or
-      // "Send tilbake" (spec 0019, AC-6), though the controller reads no other notes.
+      // A note is also read by whoever wrote it, for anyone who writes one with a move but reads
+      // no other notes: the controller's note on "Godkjenn og lukk" or "Send tilbake" (spec 0019,
+      // AC-6), say.
       case 'note_added':
         return (
           readsNotes ||

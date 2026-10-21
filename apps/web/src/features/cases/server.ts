@@ -21,7 +21,7 @@ import {
   olderCaseLinesAction,
   reportDeviationAction,
   reportOptionsAction,
-  saveDeviationSectionAction,
+  saveCaseSectionAction,
   saveMinutesAndCloseAction,
   updateCaseFieldsAction,
 } from './actions'
@@ -99,7 +99,7 @@ export const updateCaseFields = createServerFn({ method: 'POST' })
 // note (spec 0020, AC-4, AC-5), a TEA deviation's step sections (spec 0021, AC-4) and a
 // hospitering's sections (spec 0026, AC-3). Core checks the content against the section's schema, so the
 // validator only bounds its shape.
-export const saveDeviationSection = createServerFn({ method: 'POST' })
+export const saveCaseSection = createServerFn({ method: 'POST' })
   .validator(
     schoolInput(
       z.object({
@@ -125,7 +125,7 @@ export const saveDeviationSection = createServerFn({ method: 'POST' })
           'notification',
           'verification',
           // A hospitering's (spec 0026, AC-3), each only at its own steps. A meeting's plan has
-          // the same key and is refused here (`saveDeviationSectionAction`).
+          // the same key and is refused here (`saveCaseSectionAction`).
           'plan',
           'observation',
           'reflection',
@@ -137,7 +137,7 @@ export const saveDeviationSection = createServerFn({ method: 'POST' })
       }),
     ),
   )
-  .handler(schoolHandler('case.update', saveDeviationSectionAction))
+  .handler(schoolHandler('case.update', saveCaseSectionAction))
 
 // "Flytt møtet" (spec 0020, AC-7): the date and the plan in one save; a new date needs a reason.
 // Core checks the plan against its schema.

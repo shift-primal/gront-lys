@@ -15,7 +15,7 @@ import {
 import {
   type CasePageData,
   caseByReferenceAction,
-  saveDeviationSectionAction,
+  saveCaseSectionAction,
 } from '../../../src/features/cases/actions.ts'
 import {
   addCaseEntryAction,
@@ -129,7 +129,7 @@ describe.skipIf(!testEnv)('the follow up sections on the app role', () => {
     return runSchoolAction(deps(name), {
       action: 'case.update',
       data: { slug: school.slug, caseId, key, content, expectedSectionVersion },
-      handler: saveDeviationSectionAction,
+      handler: saveCaseSectionAction,
     })
   }
 

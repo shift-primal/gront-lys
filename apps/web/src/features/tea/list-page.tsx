@@ -191,7 +191,7 @@ export function TeaListPage({
             disabled={loading}
             onClick={() => void showMore()}
           >
-            {m.deviations_more()}
+            {m.list_show_more()}
           </Button>
           <InlineStatus tone="danger">
             {failed ? m.tea_list_more_failed() : null}
@@ -294,10 +294,16 @@ function DueCell({
     : m.follow_ups_due_none()
 }
 
+const leaderFiltersOff = {
+  teacher: undefined,
+  foundFrom: undefined,
+  foundThrough: undefined,
+} as const
+
 // "Status" and "Hva er feil" for everyone, and for leaders "Lærer", "Oppdaget fra" and "til"
 // (AC-10). Each change is a new URL, a default left out of it, built on the URL as it is now, not
 // on the rows last loaded, so two quick changes in a row both hold. The teachers are offered only
-// to leaders; for anyone else the server would drop those filters anyway.
+// to leaders; for anyone else the server drops those filters, and so does the next URL.
 function Filters({
   schoolSlug,
   list,
@@ -312,7 +318,11 @@ function Filters({
       to: '/s/$schoolSlug/tea-avvik',
       params: { schoolSlug },
       search: (current) =>
-        teaListSearchOf({ ...teaListFiltersOf(current), ...change }),
+        teaListSearchOf({
+          ...teaListFiltersOf(current),
+          ...(list.leads ? {} : leaderFiltersOff),
+          ...change,
+        }),
     })
   return (
     <search className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

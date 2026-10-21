@@ -1151,7 +1151,7 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
       ])
     })
 
-    it('accepts in a paused school, and refuses in a closed one', async () => {
+    it('accepts in a paused school, and refuses in a closed one, already on the view', async () => {
       const paused = await fx.school()
       const p = await invite(paused.id)
       if (!p.result.ok) throw new Error(p.result.error)
@@ -1186,6 +1186,15 @@ describe.skipIf(!testEnv)('school provisioning (spec 0008)', () => {
         tokenHash: hashOf(c.token),
       })
       if (!lookup) throw new Error('no lookup')
+      // The page reads it as gone before any button (issue 161).
+      expect(
+        await withInvite(dbs.app.db, lookup, async (tx) => {
+          const v = await readInviteView(tx, lookup)
+          return v
+            ? { ok: true as const, value: v }
+            : { ok: false as const, error: 'gone' }
+        }),
+      ).toEqual({ ok: false, error: 'gone' })
       expect(
         await withInvite(dbs.app.db, lookup, (tx) =>
           acceptInvite(tx, {

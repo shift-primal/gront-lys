@@ -21,7 +21,7 @@ import { memberName } from './case-words'
 import { fieldMessage } from './form-errors'
 import { dayText, foundByLabels } from './labels'
 import { saveAnswer } from './save-answer'
-import { saveDeviationSection } from './server'
+import { saveCaseSection } from './server'
 
 function formOf(description: DescriptionData | undefined): DescriptionForm {
   return {
@@ -46,7 +46,7 @@ function sameAs(saved: Saved, description: DescriptionData | undefined) {
 }
 
 // "Hva det gjelder" (spec 0007, AC-9, AC-13; spec 0018, AC-4): what happened and the report's
-// details, editable by those offered `saveSection`, saved through `saveDeviationSection`. After a
+// details, editable by those offered `saveSection`, saved through `saveCaseSection`. After a
 // stale answer, saving again writes this content over the newer version.
 export function DescriptionSection({
   page,
@@ -71,7 +71,7 @@ export function DescriptionSection({
       }
       answer.current = await saveAnswer(
         () =>
-          saveDeviationSection({
+          saveCaseSection({
             data: {
               slug: schoolSlug,
               caseId: page.caseId,

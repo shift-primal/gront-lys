@@ -6,7 +6,7 @@ Neon's own point in time restore stays the first answer to "undo the last hour".
 
 Staging has no backup: it holds only demo data.
 
-The image is `ops/backup/Dockerfile`: `postgres:18` (so `pg_dump` matches the server's major), `age`, `rclone` and varlock. `backup.sh` runs nightly; `restore.sh` and `counts.sql` are for the drill below, on your own machine.
+The image is `ops/backup/Dockerfile`: `postgres:18` (so `pg_dump` matches the server's major), `age`, `rclone` and varlock. `backup.sh` runs nightly; `restore.sh` and `counts.sql` are for the drill below, on your own machine. Both scripts source `connection.sh`, which moves the password out of the connection string into `PGPASSWORD`, so it never shows in a client's arguments.
 
 ## Set it up (once)
 

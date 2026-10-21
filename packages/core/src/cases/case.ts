@@ -103,7 +103,8 @@ function trailOf(def: CaseTypeDefinition, state: CaseState): CaseTrail {
 
 export type NewCase = Omit<CaseRow, 'number' | 'closedAt' | 'version'>
 
-// A key left out keeps its column; a key set to `undefined` sets it to null.
+// A key left out keeps its column; a nullable key set to `undefined` sets it to null, and a not
+// null one (title, stage, step, owner, audience) set to `undefined` keeps its column too.
 export type CasePatch = {
   readonly [K in
     | 'title'

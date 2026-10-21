@@ -706,7 +706,7 @@ describe('spawns (spec 0019, AC-10)', () => {
 describe('creatorCategories and refusePastDue (spec 0020, AC-1, AC-3)', () => {
   const withCategories = {
     categories: ['planned_visit', 'spot_check'],
-    fields: { ...inspection.fields, category: 'optional' },
+    fields: { ...inspection.fields, category: 'required' },
   } as const
   const problems = (patch: Partial<CaseTypeDefinition>) => {
     const check = validateCaseType(
@@ -734,6 +734,15 @@ describe('creatorCategories and refusePastDue (spec 0020, AC-1, AC-3)', () => {
     expect(problems({ creatorCategories: { deputy_lead: [] } })).toEqual([
       'creatorCategories for deputy_lead lets it create nothing',
     ])
+  })
+
+  it('refuses creatorCategories on a type whose category is not required (issue 161)', () => {
+    expect(
+      problems({
+        creatorCategories: { deputy_lead: ['spot_check'] },
+        fields: { ...withCategories.fields, category: 'optional' },
+      }),
+    ).toEqual(['creatorCategories is set, but category is optional'])
   })
 
   it('refuses refusePastDue on a type without a due date', () => {

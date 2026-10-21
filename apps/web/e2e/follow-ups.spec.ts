@@ -988,3 +988,57 @@ test('the Tiltak list filters in the URL, with presets per role, cards at 390px 
   expect(await sideways(bp), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await asBystander.context.close()
 })
+
+// "Vis flere" on a filtered list (spec 0019, AC-12, issue 161): the next page keeps the filter,
+// so the rows it adds match it too, and focus moves to the first of them.
+test('"Vis flere" on a filtered Tiltak list adds the next page with the same filter', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  const leaderId = await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+    givenName: 'Liv',
+    familyName: 'Leder',
+  })
+  const dueOn = addDays(osloDay(new Date()), 10)
+  const followUp = (title: string, category: string) =>
+    data.followUp({
+      schoolId: school.id,
+      reporterMemberId: leaderId,
+      ownerMemberId: leaderId,
+      title,
+      dueOn,
+      category,
+    })
+  // TIL-1 to TIL-52 about equipment, with a documentation one in between (TIL-26) that the
+  // filter leaves out on both pages.
+  for (let n = 1; n <= 53; n++) {
+    await (n === 26
+      ? followUp('Oppdater rutinen', 'documentation')
+      : followUp(`Utstyr ${n}`, 'equipment'))
+  }
+
+  const { page, context } = await signedInContext(
+    browser,
+    baseURL ?? '',
+    leader,
+    { viewport: desktop },
+  )
+  await open(page, `/s/${school.slug}/tiltak?category=equipment`)
+  const table = page.getByRole('table', { name: 'Tiltak, de nyeste først' })
+  const references = table.getByRole('rowheader').getByRole('link')
+  await expect(references).toHaveCount(50)
+  await expect(references.first()).toHaveText('TIL-53')
+  await page.getByRole('button', { name: 'Vis flere' }).click()
+  await expect(references).toHaveCount(52)
+  await expect(references.last()).toHaveText('TIL-1')
+  await expect(table).not.toContainText('Oppdater rutinen')
+  await expect(references.nth(50)).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Vis flere' })).toHaveCount(0)
+  await context.close()
+})
