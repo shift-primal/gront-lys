@@ -11,6 +11,8 @@ export type UiStrings = {
   readonly save: string
   readonly cancel: string
   readonly saved: string
+  // A save that threw (no network): the section stays in edit with this line.
+  readonly saveFailed: string
   readonly seeChanges: string
   readonly keepMine: string
   readonly conflict: string

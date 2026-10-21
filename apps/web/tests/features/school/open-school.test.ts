@@ -147,6 +147,19 @@ describe('openSchool (spec 0006, AC-13)', () => {
     })
   })
 
+  it('only reads on a hover preload: no remembered school, nothing in the school log (issue 164)', async () => {
+    for (const access of ['full', 'read_only'] as const) {
+      fake.opens.next = scope({ access })
+      const answer = await openSchool({
+        data: { slug: 'trafikkskole-sor', preload: true },
+      })
+      expect(answer).toMatchObject({ ok: true, value: { access } })
+    }
+
+    expect(fake.rememberLastSchool).not.toHaveBeenCalled()
+    expect(fake.recordAuditEvent).not.toHaveBeenCalled()
+  })
+
   it('opens a closed school read only and still remembers it, since its transaction cannot write', async () => {
     fake.opens.next = scope({ access: 'read_only' })
 

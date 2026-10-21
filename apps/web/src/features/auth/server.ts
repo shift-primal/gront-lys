@@ -49,6 +49,7 @@ export type ServerContext = {
 }
 
 let built: ServerContext | undefined
+let pools: readonly { end: () => Promise<void> }[] = []
 
 export function serverContext(): ServerContext {
   if (built) return built
@@ -59,10 +60,11 @@ export function serverContext(): ServerContext {
     ...parseEnv(emailOnEnvSchema),
   }
   const logger = createLogger({ service: 'web', level: env.LOG_LEVEL })
-  const { db } = createPooledDb(env.DATABASE_URL, { max: 5 })
-  const { db: platformDb } = createPlatformDb(env.DATABASE_URL_PLATFORM, {
-    max: 2,
-  })
+  const app = createPooledDb(env.DATABASE_URL, { max: 5 })
+  const platform = createPlatformDb(env.DATABASE_URL_PLATFORM, { max: 2 })
+  const { db } = app
+  const platformDb = platform.db
+  pools = [app.pool, platform.pool]
   const auth = createAuth({
     db,
     secret: env.BETTER_AUTH_SECRET,
@@ -110,4 +112,13 @@ export function serverContext(): ServerContext {
     },
   }
   return built
+}
+
+// Ends both pools once the server stopped taking requests (Nitro's `close` hook on SIGTERM), so
+// the process exits instead of waiting on idle connections (issue 164).
+export async function closeServerContext(): Promise<void> {
+  const ending = pools
+  pools = []
+  built = undefined
+  await Promise.all(ending.map((pool) => pool.end()))
 }

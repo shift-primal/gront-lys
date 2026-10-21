@@ -13,6 +13,7 @@ export function uiStrings(): UiStrings {
     save: m.ui_save(),
     cancel: m.ui_cancel(),
     saved: m.ui_saved(),
+    saveFailed: m.ui_save_failed(),
     seeChanges: m.ui_see_changes(),
     keepMine: m.ui_keep_mine(),
     conflict: m.ui_conflict(),

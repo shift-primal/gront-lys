@@ -73,41 +73,52 @@ export function AccountPage({
   const [busy, setBusy] = useState(false)
   const others = sessions.filter((s) => !s.current).length
 
+  // A thrown call (no network) shows the retry line; `busy` always clears (issue 164).
   async function end(id: string) {
     setBusy(true)
-    const result = await endSession({ data: { sessionId: id } })
-    // This session ended meanwhile: say nothing, the reload goes to sign in.
-    if (!result.ok && result.error !== 'unauthenticated') {
-      setOutcome({ tone: 'info', text: m.sessions_gone() })
-    } else if (result.ok) {
-      setOutcome({ tone: 'ok', text: m.sessions_ended_one() })
+    try {
+      const result = await endSession({ data: { sessionId: id } })
+      // This session ended meanwhile: say nothing, the reload goes to sign in.
+      if (!result.ok && result.error !== 'unauthenticated') {
+        setOutcome({ tone: 'info', text: m.sessions_gone() })
+      } else if (result.ok) {
+        setOutcome({ tone: 'ok', text: m.sessions_ended_one() })
+      }
+      await router.invalidate()
+    } catch {
+      setOutcome({ tone: 'danger', text: m.admin_failed() })
+    } finally {
+      setBusy(false)
     }
-    await router.invalidate()
-    setBusy(false)
   }
 
   async function endOthers() {
     setBusy(true)
-    const result = await endOtherSessions({ data: {} })
-    setConfirming(false)
-    if (!result.ok) {
-      // This session ended meanwhile: the reload goes to sign in.
+    try {
+      const result = await endOtherSessions({ data: {} })
+      setConfirming(false)
+      if (!result.ok) {
+        // This session ended meanwhile: the reload goes to sign in.
+        await router.invalidate()
+        return
+      }
+      const count = result.value.ended
+      setOutcome({
+        tone: 'ok',
+        text:
+          count === 0
+            ? m.sessions_ended_none()
+            : count === 1
+              ? m.sessions_ended_one()
+              : m.sessions_ended_many({ count }),
+      })
       await router.invalidate()
+    } catch {
+      setConfirming(false)
+      setOutcome({ tone: 'danger', text: m.admin_failed() })
+    } finally {
       setBusy(false)
-      return
     }
-    const count = result.value.ended
-    setOutcome({
-      tone: 'ok',
-      text:
-        count === 0
-          ? m.sessions_ended_none()
-          : count === 1
-            ? m.sessions_ended_one()
-            : m.sessions_ended_many({ count }),
-    })
-    await router.invalidate()
-    setBusy(false)
   }
 
   return (

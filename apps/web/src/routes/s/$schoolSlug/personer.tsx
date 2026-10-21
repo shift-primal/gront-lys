@@ -7,7 +7,9 @@ import { pageHead } from '#/features/shell/page-head'
 
 const search = z.object({
   side: z.coerce.number().int().min(1).optional().catch(undefined),
-  visDeaktiverte: z.coerce.boolean().optional().catch(undefined),
+  // The router reads `?visDeaktiverte=true` as a boolean; anything else ("nei") is off, which
+  // z.coerce.boolean would read as on (issue 164).
+  visDeaktiverte: z.boolean().optional().catch(undefined),
 })
 
 // The faglig leder's people page (spec 0010). Anyone else gets the not found page (AC-2).

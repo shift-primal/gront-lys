@@ -362,10 +362,13 @@ export function SubtasksSection(
               >
                 {doc.canSave ? (
                   <Field label={item.text} layout="inline">
+                    {/* aria-disabled, not disabled: disabling the box just ticked would
+                        drop the keyboard focus to the page (issue 164); `tick` ignores a
+                        second one while a save runs. */}
                     <Checkbox
                       name={`subtask-${item.id}`}
                       checked={checked}
-                      disabled={ticking !== undefined}
+                      aria-disabled={ticking !== undefined || undefined}
                       onChange={(e) => void tick(item, e.target.checked)}
                     />
                   </Field>

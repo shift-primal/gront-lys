@@ -16,7 +16,7 @@ import { AppShell } from '#/features/shell/app-shell'
 // closed school the read only banner. Signed out goes to /logg-inn with `til` (AC-5). An account
 // that must use two factor and has not set it up goes to its setup (spec 0014, AC-4).
 export const Route = createFileRoute('/s/$schoolSlug')({
-  beforeLoad: async ({ params, location }) => {
+  beforeLoad: async ({ params, location, preload }) => {
     // A slug that cannot exist is not found, never a failed validation.
     if (!isValidSlug(params.schoolSlug)) {
       await requireAccount(location)
@@ -26,7 +26,7 @@ export const Route = createFileRoute('/s/$schoolSlug')({
     // The inbox count rides along on every navigation inside the school (spec 0007, AC-7). It is
     // only a pill, so a failed count shows none instead of failing every school page.
     const [opened, count] = await Promise.all([
-      openSchool({ data }),
+      openSchool({ data: { ...data, preload } }),
       myInboxCount({ data }).catch(() => undefined),
     ])
     if (opened.ok) {

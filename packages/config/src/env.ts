@@ -2,25 +2,36 @@ import { z } from 'zod'
 
 const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ })
 
+// What the web process shows outside itself: the browser's Sentry config and release, the
+// public origin, and the deployed commit `/api/health` names. Part of the server env, so boot
+// checks it with the rest; read alone where a page or route needs it (issue 164).
+const publicEnvShape = {
+  APP_ENV: z.enum(['development', 'staging', 'production']),
+  APP_URL: z.url(),
+  SENTRY_DSN: z
+    .url()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  // Railway's own: the deployed commit, Sentry's release (spec 0012, AC-9).
+  RAILWAY_GIT_COMMIT_SHA: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+}
+
+export const publicEnvSchema = z.object(publicEnvShape)
+
+export type PublicEnv = z.infer<typeof publicEnvSchema>
+
 export const serverEnvSchema = z
   .object({
-    APP_ENV: z.enum(['development', 'staging', 'production']),
-    APP_URL: z.url(),
+    ...publicEnvShape,
     DATABASE_URL: postgresUrl,
     DATABASE_URL_PLATFORM: postgresUrl,
     DATABASE_URL_UNPOOLED: postgresUrl,
-    SENTRY_DSN: z
-      .url()
-      .optional()
-      .or(z.literal('').transform(() => undefined)),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
       .default('info'),
-    // Railway's own: the deployed commit, Sentry's release (spec 0012, AC-9).
-    RAILWAY_GIT_COMMIT_SHA: z
-      .string()
-      .optional()
-      .transform((value) => value || undefined),
   })
   .superRefine((env, ctx) => {
     if (env.APP_ENV !== 'development' && !env.SENTRY_DSN) {

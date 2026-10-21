@@ -91,12 +91,17 @@ function TurnedOn({
 
   async function forget() {
     setForgetting(true)
-    const answer = await forgetBrowsers({ data: {} })
-    setForgotten(
-      answer.ok ? m.two_factor_browsers_forgotten() : m.admin_failed(),
-    )
-    await router.invalidate()
-    setForgetting(false)
+    try {
+      const answer = await forgetBrowsers({ data: {} })
+      setForgotten(
+        answer.ok ? m.two_factor_browsers_forgotten() : m.admin_failed(),
+      )
+      await router.invalidate()
+    } catch {
+      setForgotten(m.admin_failed())
+    } finally {
+      setForgetting(false)
+    }
   }
 
   return (
@@ -430,7 +435,9 @@ function RecoveryCodes({
     link.href = url
     link.download = m.two_factor_codes_file_name()
     link.click()
-    URL.revokeObjectURL(url)
+    // Some browsers start the download only after `click` returns, so the URL must outlive it
+    // (issue 164); the codes are already on the screen, so a minute's wait leaks nothing new.
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
   return (

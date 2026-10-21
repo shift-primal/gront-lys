@@ -64,6 +64,14 @@ export default definePlugin((nitroApp) => {
     },
   )
   nitroApp.hooks?.hook('request', () => ready)
+  // SIGTERM (a Railway deploy or restart): once the last request is done, close the pools and
+  // send what Sentry still holds (issue 164).
+  nitroApp.hooks?.hook('close', async () => {
+    const { closeServerContext } = await import('#/features/auth/server')
+    await closeServerContext()
+    await Sentry.flush(2_000)
+    log.info('web stopped')
+  })
 
   const headers = securityHeaders(env.APP_URL, env.SENTRY_DSN)
   nitroApp.hooks?.hook('response', (response) => {

@@ -13,7 +13,11 @@ const search = z.object({ token: z.string().optional().catch(undefined) })
 // address bar as soon as it is read.
 export const Route = createFileRoute('/bekreft-epost')({
   validateSearch: search,
-  headers: () => ({ 'Referrer-Policy': 'no-referrer' }),
+  // No caching either: the token is in the address the page was served for (issue 164).
+  headers: () => ({
+    'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'no-store',
+  }),
   head: () =>
     pageHead(m.confirm_email_title(), [
       { name: 'referrer', content: 'no-referrer' },
