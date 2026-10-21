@@ -1125,10 +1125,8 @@ async function hospiteringPeopleOptionsOf(
   tx: Tx,
   category: string | undefined,
 ): Promise<CasePageData['hospiteringPeopleOptions']> {
-  const [members, leaderId] = await Promise.all([
-    activeMembers(tx),
-    activeLeaderId(tx),
-  ])
+  const members = await activeMembers(tx)
+  const leaderId = await activeLeaderId(tx)
   const roles = await memberStatuses(
     tx,
     members.map((option) => option.id),

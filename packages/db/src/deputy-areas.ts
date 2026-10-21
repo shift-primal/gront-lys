@@ -72,13 +72,11 @@ async function activeClasses(
   status: MemberStatus,
   today: string,
 ): Promise<readonly string[]> {
-  const [rows, [profile]] = await Promise.all([
-    readAuthorisations(tx, memberId),
-    tx
-      .select({ employmentStatus: teacherProfile.employmentStatus })
-      .from(teacherProfile)
-      .where(eq(teacherProfile.memberId, memberId)),
-  ])
+  const rows = await readAuthorisations(tx, memberId)
+  const [profile] = await tx
+    .select({ employmentStatus: teacherProfile.employmentStatus })
+    .from(teacherProfile)
+    .where(eq(teacherProfile.memberId, memberId))
   const employment: { readonly employmentStatus: EmploymentStatus } = {
     employmentStatus: profile?.employmentStatus ?? 'active',
   }
@@ -94,16 +92,14 @@ async function activeClasses(
 }
 
 async function offeredByArea(tx: Tx) {
-  const [classes, offered] = await Promise.all([
-    tx
-      .select({ code: licenceClass.code, deputyArea: licenceClass.deputyArea })
-      .from(licenceClass)
-      .orderBy(asc(licenceClass.sortOrder)),
-    tx
-      .select({ code: classOffered.classCode })
-      .from(classOffered)
-      .where(isNull(classOffered.removedOn)),
-  ])
+  const classes = await tx
+    .select({ code: licenceClass.code, deputyArea: licenceClass.deputyArea })
+    .from(licenceClass)
+    .orderBy(asc(licenceClass.sortOrder))
+  const offered = await tx
+    .select({ code: classOffered.classCode })
+    .from(classOffered)
+    .where(isNull(classOffered.removedOn))
   const shaped = classes.map((c) => ({
     code: c.code,
     deputyArea: c.deputyArea ?? undefined,
@@ -158,29 +154,31 @@ export async function readDeputySection(
     readonly today: string
   },
 ): Promise<DeputySection> {
-  const [classesOf, holders, history, memberActive, leaderActive] =
-    await Promise.all([
-      offeredByArea(tx),
-      currentHolders(tx),
-      tx
-        .select({
-          id: deputyAreaAssignment.id,
-          area: deputyAreaAssignment.area,
-          assignedOn: deputyAreaAssignment.assignedOn,
-          endedOn: deputyAreaAssignment.endedOn,
-        })
-        .from(deputyAreaAssignment)
-        .where(
-          and(
-            eq(deputyAreaAssignment.memberId, input.memberId),
-            isNotNull(deputyAreaAssignment.endedOn),
-          ),
-        ),
-      activeClasses(tx, input.memberId, input.memberStatus, input.today),
-      input.leaderId
-        ? activeClasses(tx, input.leaderId, 'active', input.today)
-        : Promise.resolve([]),
-    ])
+  const classesOf = await offeredByArea(tx)
+  const holders = await currentHolders(tx)
+  const history = await tx
+    .select({
+      id: deputyAreaAssignment.id,
+      area: deputyAreaAssignment.area,
+      assignedOn: deputyAreaAssignment.assignedOn,
+      endedOn: deputyAreaAssignment.endedOn,
+    })
+    .from(deputyAreaAssignment)
+    .where(
+      and(
+        eq(deputyAreaAssignment.memberId, input.memberId),
+        isNotNull(deputyAreaAssignment.endedOn),
+      ),
+    )
+  const memberActive = await activeClasses(
+    tx,
+    input.memberId,
+    input.memberStatus,
+    input.today,
+  )
+  const leaderActive = input.leaderId
+    ? await activeClasses(tx, input.leaderId, 'active', input.today)
+    : []
   return {
     areas: deputyAreas.map((area) => ({
       area,
@@ -232,14 +230,12 @@ export async function assignDeputyArea(
   const holder = (await currentHolders(tx)).get(input.area)
   if (holder?.memberId !== input.expectedHolderId) return err('stale')
   if (holder?.memberId === target.id) return err('stale')
-  const [[profile], active, classesOf] = await Promise.all([
-    tx
-      .select({ employmentStatus: teacherProfile.employmentStatus })
-      .from(teacherProfile)
-      .where(eq(teacherProfile.memberId, target.id)),
-    activeClasses(tx, target.id, target.status, input.today),
-    offeredByArea(tx),
-  ])
+  const [profile] = await tx
+    .select({ employmentStatus: teacherProfile.employmentStatus })
+    .from(teacherProfile)
+    .where(eq(teacherProfile.memberId, target.id))
+  const active = await activeClasses(tx, target.id, target.status, input.today)
+  const classesOf = await offeredByArea(tx)
   const eligible = deputyEligibility(
     target,
     { employmentStatus: profile?.employmentStatus ?? 'active' },
@@ -338,18 +334,16 @@ async function followAreas(
   leaders: LeaderContext,
   memberId: string,
 ): Promise<void> {
-  const [[row], [held]] = await Promise.all([
-    tx.select().from(member).where(eq(member.id, memberId)),
-    tx
-      .select({ n: count() })
-      .from(deputyAreaAssignment)
-      .where(
-        and(
-          eq(deputyAreaAssignment.memberId, memberId),
-          isNull(deputyAreaAssignment.endedOn),
-        ),
+  const [row] = await tx.select().from(member).where(eq(member.id, memberId))
+  const [held] = await tx
+    .select({ n: count() })
+    .from(deputyAreaAssignment)
+    .where(
+      and(
+        eq(deputyAreaAssignment.memberId, memberId),
+        isNull(deputyAreaAssignment.endedOn),
       ),
-  ])
+    )
   if (!row) return
   const to = roleAfterAreas(row.role, held?.n ?? 0)
   if (to === 'unchanged') return

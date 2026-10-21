@@ -117,13 +117,11 @@ export async function listTeachersAction(
     classFilter: data.classCode ? { code: data.classCode, today } : undefined,
     sort: data.sort,
   })
-  const [authorisations, classes] = await Promise.all([
-    readAuthorisationsOf(
-      tx,
-      listed.rows.map((row) => row.id),
-    ),
-    licenceClasses(tx),
-  ])
+  const authorisations = await readAuthorisationsOf(
+    tx,
+    listed.rows.map((row) => row.id),
+  )
+  const classes = await licenceClasses(tx)
   const rows: TeacherListRow[] = listed.rows.map((row) => {
     const cell = classesCell(
       authorisations.get(row.id) ?? [],
@@ -409,16 +407,14 @@ async function cardFor(
   })
   if (!card) return err('not_found')
   const leader = can(actor, { kind: 'school', key: 'deputyArea.assign' }).ok
-  const [authorisations, classes, deputy] = await Promise.all([
-    readAuthorisations(tx, card.member.id),
-    licenceClasses(tx),
-    readDeputySection(tx, {
-      memberId: card.member.id,
-      memberStatus: card.member.status,
-      leaderId: leader ? scope.memberId : undefined,
-      today,
-    }),
-  ])
+  const authorisations = await readAuthorisations(tx, card.member.id)
+  const classes = await licenceClasses(tx)
+  const deputy = await readDeputySection(tx, {
+    memberId: card.member.id,
+    memberStatus: card.member.status,
+    leaderId: leader ? scope.memberId : undefined,
+    today,
+  })
   const heldAreas = deputy.areas.filter(
     (a) => a.holder?.memberId === card.member.id,
   )

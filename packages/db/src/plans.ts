@@ -1077,12 +1077,10 @@ export async function countHospiteringRecord(
   const found = await lockedLine(tx, input.form.lineId)
   if (!found) return err('not_found')
   const { plan, line } = found
-  const [teacher, state, leaderId, counted] = await Promise.all([
-    planMember(tx, line.memberId),
-    loadCase(tx, { caseId: input.form.caseId }),
-    activeLeaderId(tx),
-    hospiteringCounted(tx, input.form.caseId),
-  ])
+  const teacher = await planMember(tx, line.memberId)
+  const state = await loadCase(tx, { caseId: input.form.caseId })
+  const leaderId = await activeLeaderId(tx)
+  const counted = await hospiteringCounted(tx, input.form.caseId)
   if (!teacher || !state.ok) return err('not_found')
   const c = state.value.case
   const holding = (role: string) =>

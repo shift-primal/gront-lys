@@ -33,10 +33,8 @@ export async function getSchoolInfoAction(
 ) {
   const info = await readSchoolInfo(tx, scope.schoolId)
   if (!info) return err('not_found')
-  const [classes, addable] = await Promise.all([
-    listOfferedClasses(tx),
-    addableClasses(tx),
-  ])
+  const classes = await listOfferedClasses(tx)
+  const addable = await addableClasses(tx)
   return ok({
     info,
     classes,
