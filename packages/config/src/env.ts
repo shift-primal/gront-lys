@@ -102,13 +102,19 @@ export type ClientIpEnv = z.infer<typeof clientIpEnvSchema>
 export const authEnvSchema = z.object({
   ...clientIpEnvSchema.shape,
   BETTER_AUTH_SECRET: z.string().min(32),
-  BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }).refine(
-    (url) => {
-      const { protocol, hostname } = new URL(url)
-      return protocol === 'https:' || localHosts.includes(hostname)
-    },
-    { message: 'must use https unless the host is localhost' },
-  ),
+  BETTER_AUTH_URL: z
+    .url({ protocol: /^https?$/ })
+    .refine(
+      (url) => {
+        const { protocol, hostname } = new URL(url)
+        return protocol === 'https:' || localHosts.includes(hostname)
+      },
+      { message: 'must use https unless the host is localhost' },
+    )
+    // Links are built on it as `${origin}/path`, and invite links drop any path (issue 161).
+    .refine((url) => new URL(url).origin === url, {
+      message: 'must be a bare origin, with no path or trailing slash',
+    }),
 })
 
 export type AuthEnv = z.infer<typeof authEnvSchema>

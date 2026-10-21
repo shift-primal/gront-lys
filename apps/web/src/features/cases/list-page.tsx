@@ -184,7 +184,7 @@ export function DeviationListPage({
             disabled={loading}
             onClick={() => void showMore()}
           >
-            {m.deviations_more()}
+            {m.list_show_more()}
           </Button>
           <InlineStatus tone="danger">
             {failed ? m.deviations_more_failed() : null}

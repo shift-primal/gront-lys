@@ -528,6 +528,11 @@ describe('the role table (AC-17)', () => {
       ok: false,
       error: 'cannot_spawn',
     })
+    // An unknown type is a refusal too, never a throw (issue 161).
+    expect(spawn(fl, inArea, 'no_such_type')).toEqual({
+      ok: false,
+      error: 'cannot_spawn',
+    })
     // "Ta opp i møte" (spec 0020, AC-13): a deviation spawns meetings too, for the same leaders.
     expect(spawn(fl, inArea, 'meeting').ok).toBe(true)
     expect(spawn(deputy, inArea, 'meeting').ok).toBe(true)

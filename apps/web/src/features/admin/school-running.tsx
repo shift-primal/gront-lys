@@ -203,6 +203,7 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
               <>
                 <Button
                   variant="secondary"
+                  disabled={busy === 'close'}
                   onClick={() => setConfirming(false)}
                 >
                   {m.ui_cancel()}

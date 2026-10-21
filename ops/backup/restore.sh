@@ -17,6 +17,8 @@ if [ -z "${RESTORE_DATABASE_URL:-}" ]; then
   echo "restore failed: RESTORE_DATABASE_URL is not set" >&2
   exit 1
 fi
+source "$(dirname "$0")/connection.sh"
+split_password RESTORE_DATABASE_URL
 if [[ "$RESTORE_DATABASE_URL" == *sslmode=verify-full* ]]; then
   export PGSSLROOTCERT="${PGSSLROOTCERT:-system}"
 fi

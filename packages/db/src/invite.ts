@@ -87,7 +87,7 @@ export type InviteView = {
   readonly needsPassword: boolean
 }
 
-// What the invite page shows, read inside `withInvite`.
+// What the invite page shows, read inside `withInvite`; nothing for a link into a closed school.
 export async function readInviteView(
   tx: Tx,
   input: {
@@ -97,7 +97,7 @@ export async function readInviteView(
   },
 ): Promise<InviteView | undefined> {
   const [found] = await tx
-    .select({ schoolName: school.displayName })
+    .select({ schoolName: school.displayName, status: school.status })
     .from(school)
     .where(eq(school.id, input.schoolId))
   const [account] = await tx
@@ -108,7 +108,11 @@ export async function readInviteView(
     .select({ role: member.role })
     .from(member)
     .where(eq(member.id, input.memberId))
-  if (!found || !account || !invited) return undefined
+  // A closed school refuses the accept (`lockLeaderContext`), so the page says so up front
+  // instead of reading as ready (issue 161).
+  if (!found || found.status === 'closed' || !account || !invited) {
+    return undefined
+  }
   return {
     schoolName: found.schoolName,
     email: account.email,

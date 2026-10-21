@@ -24,6 +24,8 @@ export type CatalogTable = {
   readonly appSelectColumns: readonly string[]
   readonly platformPrivileges: readonly string[]
   readonly platformUpdateColumns: readonly string[]
+  // A `<table>_append_only` trigger that fires (enabled, not replica only) as BEFORE UPDATE FOR
+  // EACH ROW (tgtype bits 1, 2 and 16).
   readonly hasAppendOnlyTrigger: boolean
 }
 
@@ -155,7 +157,8 @@ export function readCatalog(db: Queryable): Promise<CatalogTable[]> {
            where att.attrelid = c.oid and a.grantee = 'gront_lys_platform'::regrole
              and a.privilege_type = 'UPDATE' order by 1) as "platformUpdateColumns",
          exists (select 1 from pg_trigger t join pg_proc f on f.oid = t.tgfoid
-           where t.tgrelid = c.oid and not t.tgisinternal and t.tgenabled <> 'D'
+           where t.tgrelid = c.oid and not t.tgisinternal and t.tgenabled in ('O', 'A')
+           and t.tgtype & 19 = 19
            and t.tgname = c.relname || '_append_only'
            and f.proname = c.relname || '_append_only'
            and f.pronamespace = 'public'::regnamespace) as "hasAppendOnlyTrigger"

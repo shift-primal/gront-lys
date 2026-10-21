@@ -78,7 +78,17 @@ test('an admin creates a school, invites its leader, and the leader lands in it'
     viewport: { width: 390, height: 844 },
   })
   const invitee = await fresh.newPage()
-  await invitee.goto(link)
+  // A tab already on /invitasjon, from a link that is no good, reads the next link opened in it,
+  // though only the fragment changes (issue 161).
+  await invitee.goto(`/invitasjon#t=${'x'.repeat(43)}`)
+  await expect(
+    invitee.getByText(
+      'Lenken er ikke gyldig lenger. Be den som inviterte deg om en ny.',
+    ),
+  ).toBeVisible()
+  await invitee.evaluate((hash) => {
+    window.location.hash = hash
+  }, new URL(link).hash)
   await expect(
     invitee.getByRole('heading', {
       name: `Velkommen til Fjordbyen Trafikkskole ${run}`,

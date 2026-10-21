@@ -145,6 +145,11 @@ export function validateCaseType(
           : []),
       ],
     ),
+    // `can` checks a create's category only when it has one, so a narrowed creator on an
+    // optional category could create a case with none (issue 161).
+    def.creatorCategories !== undefined &&
+      def.fields.category !== 'required' &&
+      `creatorCategories is set, but category is ${def.fields.category}`,
     ...Object.entries(def.creatorCategories ?? {}).flatMap(
       ([role, categories]): string[] => [
         ...((def.creators as readonly string[]).includes(role)

@@ -185,7 +185,7 @@ export function HospiteringListPage({
             disabled={loading}
             onClick={() => void showMore()}
           >
-            {m.deviations_more()}
+            {m.list_show_more()}
           </Button>
           <InlineStatus tone="danger">
             {failed ? m.hospiterings_more_failed() : null}

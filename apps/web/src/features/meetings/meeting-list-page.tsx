@@ -194,7 +194,7 @@ export function MeetingListPage({
             disabled={loading}
             onClick={() => void showMore()}
           >
-            {m.deviations_more()}
+            {m.list_show_more()}
           </Button>
           <InlineStatus tone="danger">
             {failed ? m.meetings_more_failed() : null}

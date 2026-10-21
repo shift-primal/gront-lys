@@ -187,6 +187,8 @@ export async function useEmailChangeLink(
         ),
       )
     if (taken) return err('email_taken')
+    // A savepoint: a unique violation aborts only it, so the transaction can still answer
+    // `email_taken` instead of failing on its next statement.
     try {
       await tx.transaction(async (sp) => {
         await sp

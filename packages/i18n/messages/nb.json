@@ -1627,7 +1627,7 @@
   "deviations_age_today": "I dag",
   "deviations_age_one": "1 dag",
   "deviations_age_many": "{count} dager",
-  "deviations_more": "Vis flere",
+  "list_show_more": "Vis flere",
   "deviations_more_failed": "Kunne ikke hente flere avvik. Prøv igjen.",
   "deviations_filter_empty_heading": "Ingen treff",
   "deviations_filter_empty": "Ingen avvik passer filteret.",

@@ -409,12 +409,18 @@ function WaitingInvite({
       </div>
       <Dialog
         open={confirming}
-        onOpenChange={setConfirming}
+        onOpenChange={(open) => {
+          if (busy !== 'withdraw') setConfirming(open)
+        }}
         title={m.leader_withdraw_title()}
         description={m.leader_withdraw_text()}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setConfirming(false)}>
+            <Button
+              variant="secondary"
+              disabled={busy === 'withdraw'}
+              onClick={() => setConfirming(false)}
+            >
               {m.ui_cancel()}
             </Button>
             <Button

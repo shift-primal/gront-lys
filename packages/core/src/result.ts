@@ -1,3 +1,5 @@
+// An expected failure is a string code, made with `err`. `E` stays open for the rare refusal
+// that carries data, such as `updateCase`'s `stale` answer with the current case.
 export type Result<T, E> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: E }

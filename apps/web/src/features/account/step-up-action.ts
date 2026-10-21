@@ -14,7 +14,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import type { z } from 'zod'
 import type { AccountHandlerContext } from '#/features/access/account-fn'
-import { requestFacts } from '#/features/auth/auth'
+import { requestFacts, sameText } from '#/features/auth/auth'
 import { serverContext } from '#/features/auth/server'
 import { stepUpThrottleKey } from '#/features/auth/throttle-keys'
 import type { stepUpAnswer } from './confirm-step-up'
@@ -114,7 +114,10 @@ async function checkCode(
   const codes = parseCodes(
     await symmetricDecrypt({ key: deps.secret, data: stored.backupCodes }),
   )
-  if (!codes.includes(code)) return false
+  // Every stored code, in constant time, so timing tells nothing about a guess (issue 161).
+  if (!codes.reduce((found, c) => sameText(c, code) || found, false)) {
+    return false
+  }
   const next = await symmetricEncrypt({
     key: deps.secret,
     data: JSON.stringify(codes.filter((c) => c !== code)),

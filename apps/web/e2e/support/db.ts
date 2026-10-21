@@ -353,6 +353,37 @@ export function e2eData() {
       return `TIL-${counter.n}`
     },
 
+    // A planned meeting as "Møter" reads it (spec 0020, AC-14): the spine and its owner, with no
+    // agenda, time or participants. For list tests only, like `followUp`.
+    async meeting(input: {
+      readonly schoolId: string
+      readonly title: string
+      readonly ownerMemberId: string
+      readonly dueOn: string
+      readonly category: string
+    }): Promise<string> {
+      const counter = await one<{ n: number }>(
+        `insert into case_counter (school_id, type, last_number) values ($1, 'meeting', 1)
+         on conflict (school_id, type) do update set last_number = case_counter.last_number + 1
+         returning last_number as n`,
+        [input.schoolId],
+      )
+      await pool.query(
+        `insert into case_file (school_id, type, number, title, stage, step,
+           owner_member_id, audience, category, due_on)
+         values ($1, 'meeting', $2, $3, 'new', 'planned', $4, 'standard', $5, $6)`,
+        [
+          input.schoolId,
+          counter.n,
+          input.title,
+          input.ownerMemberId,
+          input.category,
+          input.dueOn,
+        ],
+      )
+      return `MØT-${counter.n}`
+    },
+
     // An annual plan for the year, made once, and a line for the member over the whole year
     // (spec 0025), so "Tell for årsplanen" has a line to offer (spec 0026, AC-7).
     async planLine(input: {

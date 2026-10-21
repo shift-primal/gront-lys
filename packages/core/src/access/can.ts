@@ -1,6 +1,10 @@
 import type { CaseChange, NewCaseEvent } from '../cases/case.ts'
 import { stepRoles } from '../cases/define.ts'
-import { type CaseTypeRegistry, caseTypeOf } from '../cases/registry.ts'
+import {
+  type CaseTypeRegistry,
+  caseTypeOf,
+  caseTypes,
+} from '../cases/registry.ts'
 import type {
   Audience,
   CaseEventKind,
@@ -327,7 +331,9 @@ export function canSpawn(
     )
     if (!linked.ok) return linked
     if (!isCaseLeader(actor, source, types)) return forbidden
-    if (!caseTypeOf(type, types).creators.includes(actor.role)) return forbidden
+    // An unknown type falls through to `cannot_spawn` below, never a throw (issue 161).
+    const spawned = (types ?? caseTypes)[type]
+    if (spawned && !spawned.creators.includes(actor.role)) return forbidden
   }
   const spawns = caseTypeOf(source.type, types).spawns ?? []
   return spawns.includes(type) ? allowed : err('cannot_spawn')

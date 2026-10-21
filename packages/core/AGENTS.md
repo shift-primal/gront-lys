@@ -72,7 +72,7 @@ pnpm --filter @gront-lys/core typecheck
 ## Conventions
 
 - Only Zod as a dependency. No framework, db, or I/O imports, and no reading the clock or randomness; pass `now` and ids in.
-- Expected failures return `err('<code>')` with a string literal code; callers map it at the edge.
+- Expected failures return `err('<code>')` with a string literal code; callers map it at the edge. `Result`'s error type is open on purpose, for the rare refusal that carries data (`updateCase`'s `stale` answer with the current case), built as `{ ok: false, error: { … } }`.
 - One subpath export per domain (`./tenancy`, `./cases` and so on), each with an `index.ts` barrel. Add the export to `package.json` with the folder.
 - The value lists in `values.ts` also generate the database CHECK constraints, so a change there needs a migration in the same change.
 - A new case type is one `defineCaseType` file in `src/cases/types/`, added to `registered` in `src/cases/registry.ts`, then `pnpm db:generate` for the CHECKs it changes. `validateCaseType` must accept it. No other core code changes, but the web app needs its words in `apps/web/src/features/cases/labels.ts` (`labels.test.ts` fails without them).
