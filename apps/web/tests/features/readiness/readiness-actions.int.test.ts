@@ -120,7 +120,7 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
     expect(view.today).toBe('2026-10-16')
     expect(view.classes.map((c) => [c.code, c.tone])).toEqual([
       ['B', 'danger'],
-      ['S', 'danger'],
+      ['S', 'warning'],
     ])
     const b = view.classes[0]
     expect(b?.cover).toEqual({ by: 'none' })
@@ -170,8 +170,8 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
     const answer = await board(leaderUser)
     const counts = await summary(leaderUser)
     if (!answer.ok || !counts.ok) throw new Error('refused')
-    // B, S and the teacher are red; the deputy and the leader yellow.
-    expect(answer.value.counts).toEqual({ red: 3, yellow: 2 })
+    // B and the teacher are red; S, the deputy and the leader yellow.
+    expect(answer.value.counts).toEqual({ red: 2, yellow: 3 })
     expect(counts.value).toEqual(answer.value.counts)
   })
 

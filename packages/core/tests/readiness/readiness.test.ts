@@ -134,15 +134,32 @@ describe('class cover (spec 0022, AC-4, AC-5)', () => {
     expect(c?.teacherCount).toBe(0)
   })
 
-  it('needs no leader for S, but someone qualified to teach it', () => {
+  it('needs no leader for S, and asks in yellow for someone qualified to teach it', () => {
     const none = classOf(facts(['S'], [leader()]), 'S')
     expect(none?.cover).toEqual({ by: 'not_required' })
     expect(kinds(none?.gaps ?? [])).toEqual(['no_teacher'])
+    expect(none?.tone).toBe('warning')
     const taught = classOf(
       facts(['S'], [leader(), member('t', { authorisations: [auth('S')] })]),
       'S',
     )
     expect(taught?.tone).toBe('ok')
+  })
+
+  // The right to teach is the person's approval, not their account (issue 164).
+  it('counts a teacher not signed in yet, but not a deactivated one or a leaver', () => {
+    const count = (over: Partial<ReadinessMember>) =>
+      classOf(
+        facts(
+          ['S'],
+          [leader(), member('t', { authorisations: [auth('S')], ...over })],
+        ),
+        'S',
+      )?.teacherCount
+    expect(count({ status: 'invited' })).toBe(1)
+    expect(count({ status: 'no_login' })).toBe(1)
+    expect(count({ status: 'deactivated' })).toBe(0)
+    expect(count({ employmentStatus: 'left' })).toBe(0)
   })
 
   it('counts B for B78, and only BE for B96 (tlf § 9 (1))', () => {

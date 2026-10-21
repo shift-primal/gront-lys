@@ -2,6 +2,7 @@
 // A `signedIn` route is visited as the worker's faglig leder; `$schoolSlug` becomes their school (spec 0006, AC-16).
 // A route with `$reference` opens the worker's case file instead, in that case's school (spec 0007, AC-15).
 // A `withCase` route opens in that case's school too, so its list has a row (spec 0018, AC-13).
+// `$memberId` becomes the leader's own member id, so a teacher card opens on their own card.
 // An `admin` route is visited as the worker's system admin; `$schoolId` becomes the leader's first school (spec 0008).
 export const routes = [
   { path: '/' },
@@ -35,6 +36,7 @@ export const routes = [
   { path: '/s/$schoolSlug/laerere', signedIn: true },
   { path: '/s/$schoolSlug/laerere/godkjenninger', signedIn: true },
   { path: '/s/$schoolSlug/laerere/klasser', signedIn: true },
+  { path: '/s/$schoolSlug/laerere/$memberId', signedIn: true },
   { path: '/s/$schoolSlug/mitt-laererkort', signedIn: true },
   { path: '/s/$schoolSlug/logg', signedIn: true },
   { path: '/s/$schoolSlug/sak/$reference', signedIn: true },
@@ -49,6 +51,7 @@ export async function routeUrl(
   route: AppRoute,
   leader: {
     readonly schools: readonly { readonly id: string; readonly slug: string }[]
+    readonly memberId: string
   },
   caseFile: () => Promise<{
     readonly slug: string
@@ -68,4 +71,5 @@ export async function routeUrl(
   return route.path
     .replace('$schoolSlug', leader.schools[0]?.slug ?? '')
     .replace('$schoolId', leader.schools[0]?.id ?? '')
+    .replace('$memberId', leader.memberId)
 }

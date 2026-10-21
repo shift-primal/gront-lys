@@ -19,6 +19,7 @@ export default defineConfig({
           name: 'integration',
           include: ['{apps,packages}/*/tests/**/*.int.test.ts'],
           globalSetup: ['./vitest.integration.ts'],
+          setupFiles: ['./vitest.integration.setup.ts'],
           fileParallelism: false,
           testTimeout: 30_000,
           hookTimeout: 60_000,

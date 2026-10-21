@@ -194,7 +194,7 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
     expect(answer.value).toEqual([
       {
         key: `member:${deputy}`,
-        name: 'Test Aas',
+        name: 'Test Andersen',
         topic: 'Årlig oppfølging',
         period: { kind: 'half', half: 1 },
         fromLastYear: false,

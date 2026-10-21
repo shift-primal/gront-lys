@@ -330,42 +330,40 @@ export async function readTeacherCard(
 ): Promise<TeacherCard | undefined> {
   const target = await findCardMember(tx, input.memberId)
   if (!target) return undefined
-  const [account, [profile], period, parts, competences] = await Promise.all([
-    target.userId
-      ? tx
-          .select({ email: user.email })
-          .from(user)
-          .where(eq(user.id, target.userId))
-      : Promise.resolve([]),
-    tx
-      .select()
-      .from(teacherProfile)
-      .where(eq(teacherProfile.memberId, target.id)),
-    input.withApproval
-      ? tx
-          .select()
-          .from(teacherApprovalPeriod)
-          .where(eq(teacherApprovalPeriod.memberId, target.id))
-      : Promise.resolve([]),
-    input.withApproval
-      ? tx
-          .select({
-            id: teacherContinuingEducation.id,
-            part: teacherContinuingEducation.part,
-            completedOn: teacherContinuingEducation.completedOn,
-          })
-          .from(teacherContinuingEducation)
-          .where(eq(teacherContinuingEducation.memberId, target.id))
-          .orderBy(
-            asc(teacherContinuingEducation.completedOn),
-            asc(teacherContinuingEducation.id),
-          )
-      : Promise.resolve([]),
-    tx
-      .select()
-      .from(teacherCompetence)
-      .where(eq(teacherCompetence.memberId, target.id)),
-  ])
+  const account = target.userId
+    ? await tx
+        .select({ email: user.email })
+        .from(user)
+        .where(eq(user.id, target.userId))
+    : []
+  const [profile] = await tx
+    .select()
+    .from(teacherProfile)
+    .where(eq(teacherProfile.memberId, target.id))
+  const period = input.withApproval
+    ? await tx
+        .select()
+        .from(teacherApprovalPeriod)
+        .where(eq(teacherApprovalPeriod.memberId, target.id))
+    : []
+  const parts = input.withApproval
+    ? await tx
+        .select({
+          id: teacherContinuingEducation.id,
+          part: teacherContinuingEducation.part,
+          completedOn: teacherContinuingEducation.completedOn,
+        })
+        .from(teacherContinuingEducation)
+        .where(eq(teacherContinuingEducation.memberId, target.id))
+        .orderBy(
+          asc(teacherContinuingEducation.completedOn),
+          asc(teacherContinuingEducation.id),
+        )
+    : []
+  const competences = await tx
+    .select()
+    .from(teacherCompetence)
+    .where(eq(teacherCompetence.memberId, target.id))
   const [periodRow] = period
   return {
     member: target,
@@ -610,7 +608,8 @@ export function saveTeacherTeaching(
     readonly firstAid: boolean
   },
 ) {
-  return saveProfile(tx, input, (before) =>
+  // `never`: this save adds no refusal of its own (a bare `ok` would widen it to `string`).
+  return saveProfile<never>(tx, input, (before) =>
     ok({
       profile: {
         ...before,

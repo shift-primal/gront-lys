@@ -33,6 +33,8 @@ export function freshIp(): string {
 
 export type Leader = E2eAccount & {
   readonly schools: readonly E2eSchool[]
+  // The leader's member id in the first school, for the routes that open their own card.
+  readonly memberId: string
   readonly storageState: string
 }
 
@@ -205,7 +207,10 @@ export const test = base.extend<
       const first = await data.school()
       const second = await data.school()
       const account = await data.account()
-      await data.member({ schoolId: first.id, userId: account.userId })
+      const memberId = await data.member({
+        schoolId: first.id,
+        userId: account.userId,
+      })
       await data.member({
         schoolId: second.id,
         userId: account.userId,
@@ -217,7 +222,12 @@ export const test = base.extend<
         account,
         'leader',
       )
-      await use({ ...account, schools: [first, second], storageState })
+      await use({
+        ...account,
+        schools: [first, second],
+        memberId,
+        storageState,
+      })
       await data.cleanup()
     },
     { scope: 'worker' },

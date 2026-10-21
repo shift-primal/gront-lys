@@ -183,12 +183,10 @@ export async function hospiteringOptionsAction({
   if (!creates()) return { ok: false as const, error: 'forbidden' as const }
   const now = new Date()
   const today = osloDay(now)
-  const [members, leaderId, offered, licence] = await Promise.all([
-    activeMembers(tx),
-    activeLeaderId(tx),
-    listOfferedClasses(tx),
-    licenceClasses(tx),
-  ])
+  const members = await activeMembers(tx)
+  const leaderId = await activeLeaderId(tx)
+  const offered = await listOfferedClasses(tx)
+  const licence = await licenceClasses(tx)
   const roles = await memberStatuses(
     tx,
     members.map((option) => option.id),
@@ -325,10 +323,13 @@ export async function changeHospiteringPeopleAction({
         ...(leaderId ? [leaderId] : []),
         ...(data.observerMemberId ? [data.observerMemberId] : []),
       ]
-      const [members, owner] = await Promise.all([
-        memberStatuses(tx, [data.observedMemberId, ...observerMemberIds]),
-        memberStatus(tx, { memberId: state.case.ownerMemberId }),
+      const members = await memberStatuses(tx, [
+        data.observedMemberId,
+        ...observerMemberIds,
       ])
+      const owner = await memberStatus(tx, {
+        memberId: state.case.ownerMemberId,
+      })
       return hospiteringChangePeople(
         state,
         {
