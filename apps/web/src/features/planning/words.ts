@@ -145,6 +145,8 @@ const refusals: Readonly<Record<string, (year: number) => string>> = {
   already_redacted: () => m.plan_error_already_redacted(),
   not_redactable: () => m.plan_error_not_redactable(),
   execution_withdrawn: () => m.plan_error_execution_withdrawn(),
+  too_early: () => m.plan_error_too_early(),
+  gap_reason_required: () => m.plan_error_gap_reason_required(),
   not_found: () => m.plan_error_not_found(),
 }
 

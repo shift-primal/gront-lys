@@ -301,3 +301,27 @@ export type ConfirmPlanExecutionForm = z.infer<typeof confirmPlanExecutionForm>
 
 export type CountHospiteringForm = z.infer<typeof countHospiteringForm>
 export type CountHospiteringFormInput = z.input<typeof countHospiteringForm>
+
+// "Avslutt året" (AC-16): "Hvorfor ble den ikke gjennomført?" for each line still planned or
+// overdue, by the line's id. Core checks the list against the lines under the plan's row lock.
+export const closePlanFields = z.object({
+  gapReasons: z
+    .array(z.object({ lineId: z.uuid(), reason: planText(planTextMax.reason) }))
+    .max(1000),
+})
+export const closePlanForm = closePlanFields.extend({
+  planId: z.uuid(),
+  expectedVersion: z.number().int().min(1),
+})
+export type ClosePlanFieldsInput = z.input<typeof closePlanFields>
+export type ClosePlanForm = z.infer<typeof closePlanForm>
+
+// "Åpne året igjen" (AC-16): why, always.
+export const reopenPlanFields = z.object({
+  reason: planText(planTextMax.reason),
+})
+export const reopenPlanForm = reopenPlanFields.extend({
+  planId: z.uuid(),
+  expectedVersion: z.number().int().min(1),
+})
+export type ReopenPlanForm = z.infer<typeof reopenPlanForm>

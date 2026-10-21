@@ -32,6 +32,7 @@ import type {
   PlanPageView,
 } from './actions'
 import {
+  ClosePlanDialog,
   CreatePlanDialog,
   ExecutionDialog,
   LineDialog,
@@ -39,6 +40,7 @@ import {
   MethodDialog,
   RedactPlanDialog,
   RemoveLineDialog,
+  ReopenPlanDialog,
   WithdrawExecutionDialog,
 } from './plan-dialogs'
 import { type PlanSearch, planSearch } from './search'
@@ -69,6 +71,8 @@ type Open =
   // press with the version reloaded behind it.
   | { readonly kind: 'lock'; readonly plan: PlanHead }
   | { readonly kind: 'method'; readonly plan: PlanHead }
+  | { readonly kind: 'close'; readonly plan: PlanHead }
+  | { readonly kind: 'reopen'; readonly plan: PlanHead }
 
 type PlanHead = NonNullable<PlanPageView['plan']>
 
@@ -197,6 +201,8 @@ export function PlanPage({
             writable={writable}
             onLock={() => start({ kind: 'lock', plan })}
             onMethod={() => start({ kind: 'method', plan })}
+            onClose={() => start({ kind: 'close', plan })}
+            onReopen={() => start({ kind: 'reopen', plan })}
             onRedact={setRedacting}
           />
           <Counts schoolSlug={schoolSlug} view={view} />
@@ -299,6 +305,26 @@ export function PlanPage({
           onOpenChange={close}
         />
       ) : null}
+      {open?.kind === 'close' ? (
+        <ClosePlanDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          view={view}
+          plan={open.plan}
+          onOpenChange={close}
+          onClosed={closed}
+        />
+      ) : null}
+      {open?.kind === 'reopen' ? (
+        <ReopenPlanDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          year={view.year}
+          plan={open.plan}
+          onOpenChange={close}
+          onClosed={closed}
+        />
+      ) : null}
       <RedactPlanDialog
         schoolSlug={schoolSlug}
         year={view.year}
@@ -331,18 +357,23 @@ export function PlanPage({
 }
 
 // The lock date with "Låst" or "Åpen for endringer til <dato>" and "Endre låsedato" while it is
-// open (AC-4), the method text with "Endre", and the plan's own history (AC-5).
+// open (AC-4), the method text with "Endre", "Avslutt året" from 1 December or "Åpne året igjen"
+// once it is closed (AC-16), and the plan's own history (AC-5).
 function PlanHeader({
   view,
   writable,
   onLock,
   onMethod,
+  onClose,
+  onReopen,
   onRedact,
 }: {
   readonly view: PlanPageView
   readonly writable: boolean
   readonly onLock: () => void
   readonly onMethod: () => void
+  readonly onClose: () => void
+  readonly onReopen: () => void
   readonly onRedact: (eventId: string) => void
 }) {
   const plan = view.plan
@@ -396,6 +427,19 @@ function PlanHeader({
       />
       {plan.locked && !plan.closed ? (
         <p className="text-sm text-text-muted">{m.plan_lock_locked_note()}</p>
+      ) : null}
+      {plan.closed ? (
+        <p className="text-sm text-text-muted">{m.plan_closed_note()}</p>
+      ) : null}
+      {plan.closable || plan.reopenable ? (
+        <div>
+          <Button
+            variant="secondary"
+            onClick={plan.closable ? onClose : onReopen}
+          >
+            {plan.closable ? m.plan_close() : m.plan_reopen()}
+          </Button>
+        </div>
       ) : null}
       <History
         history={plan.history}

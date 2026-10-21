@@ -94,10 +94,15 @@ export type NewPlanEvent = {
   readonly reason?: string
 }
 
-// What a plan edit sets (AC-4): the lock date or the method text.
-export type PlanUpdate = Partial<Pick<PlanRow, 'lockOn' | 'method'>>
+// What a plan edit sets (AC-4, AC-16): the lock date, the method text, or closing and reopening
+// the year. A key present with `undefined` clears that column.
+export type PlanUpdate = Partial<
+  Pick<PlanRow, 'lockOn' | 'method' | 'closedAt'> & {
+    readonly closedByMemberId: string
+  }
+>
 
-// What a line edit sets (AC-4, AC-6). A key present with `undefined` clears that column.
+// What a line edit sets (AC-4, AC-6, AC-16). A key present with `undefined` clears that column.
 export type LineUpdate = Partial<
   Pick<
     PlanLineRow,
@@ -109,6 +114,7 @@ export type LineUpdate = Partial<
     | 'purpose'
     | 'comment'
     | 'removedAt'
+    | 'gapReason'
   >
 >
 
@@ -174,6 +180,8 @@ export type PlanError =
   | 'already_redacted'
   | 'not_redactable'
   | 'execution_withdrawn'
+  | 'too_early'
+  | 'gap_reason_required'
   | 'not_found'
 
 const year = (now: Date) => Number(osloDay(now).slice(0, 4))

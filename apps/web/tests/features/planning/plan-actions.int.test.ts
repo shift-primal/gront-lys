@@ -15,19 +15,21 @@ import {
   addPlanExecutionAction,
   addPlanLineAction,
   changePlanLineAction,
+  closePlanAction,
   createPlanAction,
   getPlanAction,
   planSuggestionsAction,
   redactPlanEventAction,
   removePlanLineAction,
+  reopenPlanAction,
 } from '../../../src/features/planning/actions.ts'
 import { signedInAs } from '../../support/signed-in'
 
 // Spec 0025 through the school handler: the faglig leder sees the suggestions, makes the plan, adds
 // a line and records a guidance (AC-1, AC-2, AC-3, AC-7); the page groups the lines by teacher
 // with status and counts (AC-13); a change and a removal show in "Historikk" and "Fjernede
-// linjer", and a redaction there (AC-5, AC-6); only the faglig leder reaches it, and a closed
-// school reads it only (AC-17).
+// linjer", and a redaction there (AC-5, AC-6); the year closes from 1 December and reopens
+// (AC-16); only the faglig leder reaches it, and a closed school reads it only (AC-17).
 describe.skipIf(!testEnv)('the annual plan actions', () => {
   let dbs: TestDbs
   let fx: Fixture
@@ -388,6 +390,94 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
       teacher,
       newcomer,
     ])
+  })
+
+  it('closes the year from 1 December, freezing the page, and reopens it (AC-16)', async () => {
+    const may = await page(leaderUser, 2026)
+    if (!may.ok) throw new Error(may.error)
+    expect(may.value.plan).toMatchObject({
+      closable: false,
+      reopenable: false,
+    })
+    const december = new Date('2026-12-02T10:00:00Z')
+    const read = () =>
+      runSchoolAction(deps(leaderUser), {
+        action: 'plan.view',
+        hideForbidden: true,
+        data: { slug: school.slug, year: 2026 },
+        handler: (ctx) => getPlanAction(ctx, december),
+      })
+    // A line nothing was carried out on, so the close asks why.
+    const added = await runSchoolAction(deps(leaderUser), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        id: randomUUID(),
+        planId,
+        memberId: newcomer,
+        kind: 'control' as const,
+        classCode: undefined,
+        topic: 'Sikkerhetskurs på bane',
+        when: 'second_half' as const,
+        fromMonth: 7,
+        toMonth: undefined,
+        purpose: 'routine' as const,
+        comment: undefined,
+        reason: undefined,
+      },
+      handler: (ctx) => addPlanLineAction(ctx, now),
+    })
+    expect(added.ok).toBe(true)
+    const before = await read()
+    if (!before.ok || !before.value.plan) throw new Error('no plan')
+    expect(before.value.plan).toMatchObject({
+      closable: true,
+      reopenable: false,
+    })
+    const open = before.value.teachers
+      .flatMap((t) => t.lines)
+      .filter((l) => l.status === 'planned' || l.status === 'overdue')
+    expect(open.length).toBeGreaterThan(0)
+    const closed = await runSchoolAction(deps(leaderUser), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        planId,
+        expectedVersion: before.value.plan.version,
+        gapReasons: open.map((l) => ({ lineId: l.id, reason: 'Ikke rukket' })),
+      },
+      handler: (ctx) => closePlanAction(ctx, december),
+    })
+    expect(closed).toEqual({ ok: true, value: { id: planId } })
+    const after = await read()
+    if (!after.ok || !after.value.plan) throw new Error('no plan')
+    expect(after.value.plan).toMatchObject({
+      closed: true,
+      closable: false,
+      reopenable: true,
+    })
+    expect(after.value.counts.overdue).toBe(0)
+    const lines = after.value.teachers.flatMap((t) => t.lines)
+    for (const l of open) {
+      expect(lines.find((x) => x.id === l.id)?.gapReason).toBe('Ikke rukket')
+    }
+    const reopened = await runSchoolAction(deps(leaderUser), {
+      action: 'plan.manage',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        planId,
+        expectedVersion: after.value.plan.version,
+        reason: 'Glemte en gjennomføring',
+      },
+      handler: (ctx) => reopenPlanAction(ctx, december),
+    })
+    expect(reopened).toEqual({ ok: true, value: { id: planId } })
+    const again = await read()
+    if (!again.ok) throw new Error(again.error)
+    expect(again.value.plan).toMatchObject({ closed: false, closable: true })
   })
 
   it('is not found for everyone but the faglig leder', async () => {

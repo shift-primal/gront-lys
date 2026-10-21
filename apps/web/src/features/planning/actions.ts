@@ -5,8 +5,10 @@ import {
   type AddPlanLineForm,
   awaitsConfirm,
   type ChangePlanLineForm,
+  type ClosePlanForm,
   type ConfirmPlanExecutionForm,
   type CreatePlanForm,
+  canClose,
   counts,
   creatableYears,
   daysLate,
@@ -28,6 +30,7 @@ import {
   planCounts,
   type RedactPlanEventForm,
   type RemovePlanLineForm,
+  type ReopenPlanForm,
   type SavePlanMethodForm,
   type SuggestionTopics,
   type WithdrawPlanExecutionForm,
@@ -37,6 +40,7 @@ import {
   addPlanExecutionRecord,
   addPlanLineRecord,
   changePlanLineRecord,
+  closePlanRecord,
   confirmPlanExecutionRecord,
   createPlanRecord,
   hospiteringNumbers,
@@ -49,6 +53,7 @@ import {
   readSuggestions,
   redactPlanEventRecord,
   removePlanLineRecord,
+  reopenPlanRecord,
   savePlanMethodRecord,
   unconfirmedCount,
   withdrawPlanExecutionRecord,
@@ -195,6 +200,10 @@ export type PlanPageView = {
         readonly lockOn: string
         readonly locked: boolean
         readonly closed: boolean
+        // "Avslutt året" is offered: from 1 December of the year, open, in an open school, and
+        // "Åpne året igjen" once it is closed (AC-16).
+        readonly closable: boolean
+        readonly reopenable: boolean
         readonly method: string | undefined
         // The plan's own history: made, the method text, the lock date (AC-5).
         readonly history: readonly PlanHistoryView[]
@@ -340,6 +349,8 @@ export async function getPlanAction(
       lockOn: plan.lockOn,
       locked: isLocked(plan, now),
       closed: isClosed(plan),
+      closable: !readOnly && !isClosed(plan) && canClose(plan, now),
+      reopenable: !readOnly && isClosed(plan),
       method: plan.method,
       history: history(read.events.filter((e) => e.lineId === undefined)),
     },
@@ -462,6 +473,32 @@ export async function removePlanLineAction(
   now = new Date(),
 ) {
   return removePlanLineRecord(tx, {
+    form: data,
+    schoolId: scope.schoolId,
+    actor,
+    now,
+  })
+}
+
+// "Avslutt året" (AC-16).
+export async function closePlanAction(
+  { tx, actor, scope, data }: Ctx<ClosePlanForm>,
+  now = new Date(),
+) {
+  return closePlanRecord(tx, {
+    form: data,
+    schoolId: scope.schoolId,
+    actor,
+    now,
+  })
+}
+
+// "Åpne året igjen" (AC-16).
+export async function reopenPlanAction(
+  { tx, actor, scope, data }: Ctx<ReopenPlanForm>,
+  now = new Date(),
+) {
+  return reopenPlanRecord(tx, {
     form: data,
     schoolId: scope.schoolId,
     actor,

@@ -2,12 +2,14 @@ import {
   addPlanExecutionForm,
   addPlanLineForm,
   changePlanLineForm,
+  closePlanForm,
   confirmPlanExecutionForm,
   createPlanForm,
   movePlanLockForm,
   planYearSchema,
   redactPlanEventForm,
   removePlanLineForm,
+  reopenPlanForm,
   savePlanMethodForm,
   withdrawPlanExecutionForm,
 } from '@gront-lys/core/planning'
@@ -18,6 +20,7 @@ import {
   addPlanExecutionAction,
   addPlanLineAction,
   changePlanLineAction,
+  closePlanAction,
   confirmPlanExecutionAction,
   createPlanAction,
   getMyPlanAction,
@@ -27,6 +30,7 @@ import {
   planSummaryAction,
   redactPlanEventAction,
   removePlanLineAction,
+  reopenPlanAction,
   savePlanMethodAction,
   withdrawPlanExecutionAction,
 } from './actions'
@@ -122,3 +126,11 @@ export const confirmPlanExecution = createServerFn({ method: 'POST' })
       hide,
     ),
   )
+
+export const closePlan = createServerFn({ method: 'POST' })
+  .validator(schoolInput(closePlanForm))
+  .handler(schoolHandler('plan.manage', (ctx) => closePlanAction(ctx), hide))
+
+export const reopenPlan = createServerFn({ method: 'POST' })
+  .validator(schoolInput(reopenPlanForm))
+  .handler(schoolHandler('plan.manage', (ctx) => reopenPlanAction(ctx), hide))

@@ -1,10 +1,13 @@
 import {
+  type ClosePlanFieldsInput,
   type CreatePlanFieldsInput,
+  closePlanFields,
   createPlanFields,
   type ExecutionFieldsInput,
   executionFieldsFor,
   executionMethods,
   fieldsFromPeriod,
+  needsGapReason,
   type PeriodChoice,
   type PlanLineFieldsInput,
   type PlanLockFieldsInput,
@@ -18,6 +21,7 @@ import {
   planText,
   planTextMax,
   reasonFields,
+  reopenPlanFields,
   withdrawPlanExecutionFields,
 } from '@gront-lys/core/planning'
 import { m } from '@gront-lys/i18n/messages'
@@ -44,11 +48,13 @@ import {
   addPlanExecution,
   addPlanLine,
   changePlanLine,
+  closePlan,
   createPlan,
   movePlanLock,
   planSuggestions,
   redactPlanEvent,
   removePlanLine,
+  reopenPlan,
   savePlanMethod,
   withdrawPlanExecution,
 } from './server'
@@ -66,8 +72,8 @@ import {
 
 // The plan page's dialogs (spec 0025): "Lag årsplan for <år>" with its suggestions (AC-1, AC-2),
 // "Legg til linje" and "Endre linje" (AC-3, AC-4, AC-6), "Fjern linje" (AC-6), "Endre låsedato"
-// and the method text (AC-4), "Registrer gjennomført" (AC-7), "Trekk tilbake" (AC-8) and "Fjern
-// innhold" (AC-5). Each
+// and the method text (AC-4), "Registrer gjennomført" (AC-7), "Trekk tilbake" (AC-8), "Fjern
+// innhold" (AC-5), and "Avslutt året" and "Åpne året igjen" (AC-16). Each
 // write that adds makes its id when it opens, so a double submit finds the first write (AC-18),
 // and each edit carries the version it was read at. The browser checks what core checks again.
 
@@ -102,7 +108,12 @@ function useSubmit(
       if (!answer.ok) {
         setFailure(refusalText(answer.error, year))
         // The new values load behind the dialog, for when it is opened again.
-        if (answer.error === 'stale') void router.invalidate()
+        if (
+          answer.error === 'stale' ||
+          answer.error === 'gap_reason_required'
+        ) {
+          void router.invalidate()
+        }
         return
       }
       await router.invalidate()
@@ -1403,5 +1414,223 @@ export function RedactPlanDialog({
         </Dialog>
       )}
     </form.Subscribe>
+  )
+}
+
+// "Avslutt året" (AC-16): "Hvorfor ble den ikke gjennomført?" for each line still planned or
+// overdue, starting from the reason an earlier close kept; lines of a teacher who left and removed
+// lines are listed with no field. Each line is a group named by its teacher, topic and period.
+export function ClosePlanDialog({
+  schoolSlug,
+  view,
+  plan,
+  onOpenChange,
+  onClosed,
+}: {
+  readonly schoolSlug: string
+  readonly view: PlanPageView
+  readonly plan: PlanHead
+  readonly onOpenChange: (open: boolean) => void
+  readonly onClosed?: () => void
+}) {
+  const year = view.year
+  const { failure, run, guard } = useSubmit(
+    year,
+    onOpenChange,
+    m.plan_saved_close,
+  )
+  const named = (teachers: PlanPageView['teachers']) =>
+    teachers.flatMap((t) => t.lines.map((line) => ({ line, name: t.name })))
+  const kept = named(view.teachers)
+  const open = kept.filter(({ line }) => needsGapReason(line.status))
+  const info = [
+    ...kept.filter(({ line }) => line.status === 'left'),
+    ...named(view.removed),
+  ]
+  const defaultValues: ClosePlanFieldsInput = {
+    gapReasons: open.map(({ line }) => ({
+      lineId: line.id,
+      reason: line.gapReason ?? '',
+    })),
+  }
+  const form = useForm({
+    defaultValues,
+    validators: { onSubmit: closePlanFields },
+    onSubmit: ({ value }) =>
+      run(() =>
+        closePlan({
+          data: {
+            ...closePlanFields.parse(value),
+            slug: schoolSlug,
+            planId: plan.id,
+            expectedVersion: plan.version,
+          },
+        }),
+      ),
+  })
+  const dirty = useStore(form.store, (s) =>
+    s.values.gapReasons.some(
+      (g, i) => g.reason !== defaultValues.gapReasons[i]?.reason,
+    ),
+  )
+  const lineLabel = (line: PlanLineView, name: string) =>
+    m.plan_suggest_line({
+      name,
+      topic: line.topic,
+      period: periodText(line.period),
+    })
+  return (
+    <Dialog
+      open
+      onOpenChange={guard}
+      onClosed={onClosed}
+      title={m.plan_close_title({ year })}
+      description={m.plan_close_warning()}
+      holdsUnsavedInput={dirty}
+    >
+      <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <section className="flex flex-col gap-4">
+          <h3 className="text-lg">{m.plan_close_open_heading()}</h3>
+          {open.length === 0 ? (
+            <p className="text-text-muted">{m.plan_close_none()}</p>
+          ) : (
+            <>
+              <p className="text-sm text-text-muted">
+                {m.plan_close_open_lead()}
+              </p>
+              {open.map(({ line, name }, i) => (
+                <fieldset key={line.id} className="flex min-w-0 flex-col gap-2">
+                  <legend className="mb-1 font-medium break-words">
+                    {lineLabel(line, name)}
+                  </legend>
+                  <form.Field name={`gapReasons[${i}].reason`}>
+                    {(field) => (
+                      <Field
+                        label={m.plan_field_gap_reason()}
+                        hint={withHealthHint()}
+                        required
+                        error={planFieldError(field.state.meta.errors, year)}
+                      >
+                        <Textarea
+                          name={field.name}
+                          rows={2}
+                          value={String(field.state.value ?? '')}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                        />
+                      </Field>
+                    )}
+                  </form.Field>
+                </fieldset>
+              ))}
+            </>
+          )}
+        </section>
+        {info.length > 0 ? (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-lg">{m.plan_close_info_heading()}</h3>
+            <p className="text-sm text-text-muted">
+              {m.plan_close_info_lead()}
+            </p>
+            <ul className="flex flex-col gap-1 text-sm">
+              {info.map(({ line, name }) => (
+                <li key={line.id} className="break-words">
+                  {lineLabel(line, name)}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <Actions
+              submitting={submitting}
+              save={m.plan_close_save()}
+              onCancel={() => guard(false)}
+            />
+          )}
+        </form.Subscribe>
+      </DialogForm>
+    </Dialog>
+  )
+}
+
+// "Åpne året igjen" (AC-16): always with a reason, which the plan's history keeps.
+export function ReopenPlanDialog({
+  schoolSlug,
+  year,
+  plan,
+  onOpenChange,
+  onClosed,
+}: {
+  readonly schoolSlug: string
+  readonly year: number
+  readonly plan: PlanHead
+  readonly onOpenChange: (open: boolean) => void
+  readonly onClosed?: () => void
+}) {
+  const { failure, run, guard } = useSubmit(
+    year,
+    onOpenChange,
+    m.plan_saved_reopen,
+  )
+  const defaultValues: z.input<typeof reopenPlanFields> = { reason: '' }
+  const form = useForm({
+    defaultValues,
+    validators: { onSubmit: reopenPlanFields },
+    onSubmit: ({ value }) =>
+      run(() =>
+        reopenPlan({
+          data: {
+            reason: value.reason,
+            slug: schoolSlug,
+            planId: plan.id,
+            expectedVersion: plan.version,
+          },
+        }),
+      ),
+  })
+  const dirty = useStore(form.store, (s) => s.values.reason.trim() !== '')
+  return (
+    <Dialog
+      open
+      onOpenChange={guard}
+      onClosed={onClosed}
+      title={m.plan_reopen_title({ year })}
+      description={m.plan_reopen_warning()}
+      holdsUnsavedInput={dirty}
+    >
+      <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <form.Field name="reason">
+          {(field) => (
+            <Field
+              label={m.plan_field_reopen_reason()}
+              hint={withHealthHint()}
+              required
+              error={planFieldError(field.state.meta.errors, year)}
+            >
+              <Textarea
+                name={field.name}
+                rows={3}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <Actions
+              submitting={submitting}
+              save={m.plan_reopen_save()}
+              onCancel={() => guard(false)}
+            />
+          )}
+        </form.Subscribe>
+      </DialogForm>
+    </Dialog>
   )
 }
