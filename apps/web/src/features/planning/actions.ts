@@ -3,7 +3,9 @@ import { osloDay } from '@gront-lys/core/oslo'
 import {
   type AddPlanExecutionForm,
   type AddPlanLineForm,
+  awaitsConfirm,
   type ChangePlanLineForm,
+  type ConfirmPlanExecutionForm,
   type CreatePlanForm,
   counts,
   creatableYears,
@@ -18,6 +20,7 @@ import {
   lineStatus,
   type MovePlanLockForm,
   type PlanEventKind,
+  type PlanExecutionRow,
   type PlanLineKind,
   type PlanPeriod,
   type PlanPurpose,
@@ -27,22 +30,28 @@ import {
   type RemovePlanLineForm,
   type SavePlanMethodForm,
   type SuggestionTopics,
+  type WithdrawPlanExecutionForm,
 } from '@gront-lys/core/planning'
 import { err, ok } from '@gront-lys/core/result'
 import {
   addPlanExecutionRecord,
   addPlanLineRecord,
   changePlanLineRecord,
+  confirmPlanExecutionRecord,
   createPlanRecord,
   hospiteringNumbers,
   movePlanLockRecord,
+  overdueLineCount,
   type PlanHistoryRow,
   type PlanPerson,
+  readMyPlan,
   readPlan,
   readSuggestions,
   redactPlanEventRecord,
   removePlanLineRecord,
   savePlanMethodRecord,
+  unconfirmedCount,
+  withdrawPlanExecutionRecord,
 } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
@@ -58,6 +67,7 @@ export type PlanOption = { readonly memberId: string; readonly name: string }
 
 export type PlanExecutionView = {
   readonly id: string
+  readonly version: number
   // "HOS-<n>", the hospitering it was counted from (AC-9), only when the reader sees that case.
   readonly hospitering?: string
   readonly doneOn: string
@@ -66,6 +76,31 @@ export type PlanExecutionView = {
   readonly performedBy: string
   readonly coPresent: string | undefined
   readonly withdrawn: boolean
+  // "Trukket tilbake: <grunn>" (AC-8).
+  readonly withdrawnReason: string | undefined
+  // "Bekreftet av <navn> <dato>" (AC-10): when the line's teacher confirmed it.
+  readonly confirmedAt: Date | undefined
+}
+
+// An execution as both views show it; the names come from `name`.
+function executionView(
+  e: PlanExecutionRow,
+  name: (id: string | undefined) => string | undefined,
+  hospitering: { readonly hospitering?: string },
+): PlanExecutionView {
+  return {
+    id: e.id,
+    version: e.version,
+    doneOn: e.doneOn,
+    method: e.method,
+    note: e.note,
+    performedBy: name(e.performedByMemberId) ?? '',
+    coPresent: name(e.coPresentMemberId),
+    withdrawn: e.withdrawnAt !== undefined,
+    withdrawnReason: e.withdrawnReason,
+    confirmedAt: e.teacherConfirmedAt,
+    ...hospitering,
+  }
 }
 
 // A history body's values as the page gets them: plain values, or a change as `{ from, to }`.
@@ -126,6 +161,8 @@ export type PlanLineView = {
   readonly period: PlanPeriod
   readonly purpose: PlanPurpose
   readonly comment: string | undefined
+  // Why the line was never carried out, set when the year is closed (AC-16).
+  readonly gapReason: string | undefined
   readonly status: LineStatus
   // "<n> dager forsinket" (AC-12), only while overdue.
   readonly daysLate: number | undefined
@@ -187,6 +224,32 @@ export type PlanPageView = {
 const nameOf = (m: Pick<PlanPerson, 'givenName' | 'familyName'>) =>
   [m.givenName, m.familyName].filter(Boolean).join(' ')
 
+// "Historikk" (AC-5) as both views show it. Only the faglig leder's view, in an open school,
+// offers "Fjern innhold".
+function historyViews(
+  events: readonly PlanHistoryRow[],
+  name: (id: string | undefined) => string | undefined,
+  canRedact: boolean,
+): PlanHistoryView[] {
+  return events.map((e) => ({
+    id: e.id,
+    kind: e.kind,
+    at: e.createdAt,
+    who: name(e.actorMemberId) ?? m.plan_someone(),
+    body: historyBody(e.body),
+    reason: e.reason,
+    redaction:
+      e.redactedAt && e.redactionReason
+        ? {
+            who: name(e.redactedByMemberId) ?? m.plan_someone(),
+            at: e.redactedAt,
+            reason: e.redactionReason,
+          }
+        : undefined,
+    redactable: canRedact && hasFreeText(e),
+  }))
+}
+
 // "Årsplan" (AC-13), the faglig leder's view, under `plan.view`.
 export async function getPlanAction(
   { tx, scope, data }: Ctx<{ readonly year?: number }>,
@@ -208,25 +271,8 @@ export async function getPlanAction(
     return holder ? { memberId: holder, name: name(holder) ?? '' } : undefined
   }
   const plan = read.plan
-  const canRedact = !readOnly
-  const history = (events: readonly PlanHistoryRow[]): PlanHistoryView[] =>
-    events.map((e) => ({
-      id: e.id,
-      kind: e.kind,
-      at: e.createdAt,
-      who: name(e.actorMemberId) ?? m.plan_someone(),
-      body: historyBody(e.body),
-      reason: e.reason,
-      redaction:
-        e.redactedAt && e.redactionReason
-          ? {
-              who: name(e.redactedByMemberId) ?? m.plan_someone(),
-              at: e.redactedAt,
-              reason: e.redactionReason,
-            }
-          : undefined,
-      redactable: canRedact && hasFreeText(e),
-    }))
+  const history = (events: readonly PlanHistoryRow[]) =>
+    historyViews(events, name, !readOnly)
   const hospiteringer = await hospiteringNumbers(
     tx,
     read.executions.flatMap((e) =>
@@ -258,20 +304,14 @@ export async function getPlanAction(
         period: periodOf({ start: line.periodStart, end: line.periodEnd }),
         purpose: line.purpose,
         comment: line.comment,
+        gapReason: line.gapReason,
         status,
         daysLate:
           status === 'overdue' ? daysLate(line.periodEnd, now) : undefined,
         coPresentOption: coPresentOf(line.classCode),
-        executions: executions.map((e) => ({
-          id: e.id,
-          doneOn: e.doneOn,
-          method: e.method,
-          note: e.note,
-          performedBy: name(e.performedByMemberId) ?? '',
-          coPresent: name(e.coPresentMemberId),
-          withdrawn: e.withdrawnAt !== undefined,
-          ...hospiteringOf(e.hospiteringCaseId),
-        })),
+        executions: executions.map((e) =>
+          executionView(e, name, hospiteringOf(e.hospiteringCaseId)),
+        ),
         removable: !executions.some(counts),
         removedAt: line.removedAt,
         history: history(read.events.filter((e) => e.lineId === line.id)),
@@ -466,4 +506,192 @@ export async function addPlanExecutionAction(
     actor,
     now,
   })
+}
+
+// "Trekk tilbake" (AC-8).
+export async function withdrawPlanExecutionAction(
+  { tx, actor, scope, data }: Ctx<WithdrawPlanExecutionForm>,
+  now = new Date(),
+) {
+  return withdrawPlanExecutionRecord(tx, {
+    form: data,
+    schoolId: scope.schoolId,
+    actor,
+    now,
+  })
+}
+
+// "Bekreft at dette stemmer" (AC-10), the line's own teacher.
+export async function confirmPlanExecutionAction(
+  { tx, actor, scope, data }: Ctx<ConfirmPlanExecutionForm>,
+  now = new Date(),
+) {
+  return confirmPlanExecutionRecord(tx, {
+    form: data,
+    schoolId: scope.schoolId,
+    actor,
+    now,
+  })
+}
+
+// An execution on the teacher's own line, with "Bekreft at dette stemmer" when it is offered.
+export type MyExecutionView = PlanExecutionView & {
+  readonly confirmable: boolean
+}
+
+export type MyPlanLineView = Omit<
+  PlanLineView,
+  'executions' | 'coPresentOption' | 'removable' | 'removedAt'
+> & {
+  readonly executions: readonly MyExecutionView[]
+}
+
+// "Der du var med" (AC-11): an execution naming the member present, with the line's teacher and
+// topic only.
+export type PresentView = Omit<PlanExecutionView, 'confirmedAt'> & {
+  readonly teacher: string
+  readonly topic: string
+}
+
+export type MyPlanView = {
+  readonly year: number
+  // Every year with a plan, and the current one.
+  readonly years: readonly number[]
+  readonly today: string
+  readonly now: Date
+  // A closed school: nothing to confirm.
+  readonly readOnly: boolean
+  readonly plan:
+    | {
+        readonly lockOn: string
+        readonly locked: boolean
+        readonly closed: boolean
+        readonly method: string | undefined
+      }
+    | undefined
+  readonly lines: readonly MyPlanLineView[]
+  readonly present: readonly PresentView[]
+  // Names and class labels a history line may mention.
+  readonly names: Readonly<Record<string, string>>
+  readonly classLabels: Readonly<Record<string, string>>
+}
+
+// "Min plan" (AC-11), for a teacher or deputy lead, under `plan.read`.
+export async function getMyPlanAction(
+  { tx, actor, scope, data }: Ctx<{ readonly year?: number }>,
+  now = new Date(),
+) {
+  const today = osloDay(now)
+  const current = Number(today.slice(0, 4))
+  const year = data.year ?? current
+  const read = await readMyPlan(tx, { year, memberId: actor.memberId })
+  const readOnly = scope.access === 'read_only'
+  const people = new Map(read.people.map((p) => [p.id, p]))
+  const name = (id: string | undefined) => {
+    const p = id ? people.get(id) : undefined
+    return p ? nameOf(p) : undefined
+  }
+  const label = (code: string | undefined) =>
+    code ? (read.classLabels[code] ?? code) : undefined
+  const plan = read.plan
+  const me = read.me ?? { status: 'active', employmentStatus: undefined }
+  const hospiteringer = await hospiteringNumbers(
+    tx,
+    [...read.executions, ...read.present].flatMap((e) =>
+      e.hospiteringCaseId ? [e.hospiteringCaseId] : [],
+    ),
+  )
+  const hospiteringOf = (caseId: string | undefined) => {
+    const number = caseId ? hospiteringer.get(caseId) : undefined
+    return number === undefined
+      ? {}
+      : { hospitering: caseReference('hospitering', number) }
+  }
+  const lines: MyPlanLineView[] = read.lines.map((line) => {
+    const executions = read.executions.filter((e) => e.lineId === line.id)
+    const status = lineStatus(line, executions, me, now, plan)
+    return {
+      id: line.id,
+      version: line.version,
+      memberId: line.memberId,
+      kind: line.kind,
+      classCode: line.classCode,
+      classLabel: label(line.classCode),
+      topic: line.topic,
+      period: periodOf({ start: line.periodStart, end: line.periodEnd }),
+      purpose: line.purpose,
+      comment: line.comment,
+      gapReason: line.gapReason,
+      status,
+      daysLate:
+        status === 'overdue' ? daysLate(line.periodEnd, now) : undefined,
+      executions: executions.map((e) => ({
+        ...executionView(e, name, hospiteringOf(e.hospiteringCaseId)),
+        confirmable: !readOnly && awaitsConfirm(e),
+      })),
+      history: historyViews(
+        read.events.filter((e) => e.lineId === line.id),
+        name,
+        false,
+      ),
+    }
+  })
+  const view: MyPlanView = {
+    year,
+    years: [...new Set([...read.years, current])].sort((a, b) => b - a),
+    today,
+    now,
+    readOnly,
+    plan: plan && {
+      lockOn: plan.lockOn,
+      locked: isLocked(plan, now),
+      closed: isClosed(plan),
+      method: plan.method,
+    },
+    lines,
+    present: read.present.map((e) => {
+      const { confirmedAt: _, ...shown } = executionView(
+        e,
+        name,
+        hospiteringOf(e.hospiteringCaseId),
+      )
+      return {
+        ...shown,
+        teacher: name(e.teacherId) ?? m.plan_someone(),
+        topic: e.topic,
+      }
+    }),
+    names: Object.fromEntries(read.people.map((p) => [p.id, nameOf(p)])),
+    classLabels: read.classLabels,
+  }
+  return ok(view)
+}
+
+// The Innboks lines (AC-15): the faglig leder's overdue lines, or the member's executions to
+// confirm, each with the year its link opens.
+export type PlanSummaryView =
+  | {
+      readonly kind: 'overdue'
+      readonly count: number
+      readonly year: number | undefined
+    }
+  | {
+      readonly kind: 'confirm'
+      readonly count: number
+      readonly year: number | undefined
+    }
+
+export async function planSummaryAction(
+  { tx, actor }: Ctx<unknown>,
+  now = new Date(),
+) {
+  if (actor.role === 'faglig_leder') {
+    const overdue = await overdueLineCount(tx, now)
+    return ok<PlanSummaryView>({ kind: 'overdue', ...overdue })
+  }
+  const waiting = await unconfirmedCount(tx, {
+    memberId: actor.memberId,
+    now,
+  })
+  return ok<PlanSummaryView>({ kind: 'confirm', ...waiting })
 }

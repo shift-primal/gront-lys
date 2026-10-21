@@ -165,9 +165,9 @@ Relationships: `annual_plan` 1:N `plan_line` 1:N `plan_execution`; `plan_executi
 5. The plan page for the faglig leder with the create, line and execution dialogs and the navigation item; demo plan in the seed, satisfies **AC-1**, **AC-3**, **AC-7**, **AC-13**.
 6. Lock date, change and remove with reasons, "Historikk", redaction, the method text, satisfies **AC-4**, **AC-5**, **AC-6**.
 7. `suggestLines` and `planSuggestions` with the checklist in the create dialog, satisfies **AC-2**.
-8. "Min plan", "Der du var med", confirm, withdraw, `lineStatus` and the badges, satisfies **AC-8**, **AC-10**, **AC-11**, **AC-12**.
+8. "Min plan", "Der du var med", confirm, withdraw, `lineStatus` and the badges, satisfies **AC-8**, **AC-10**, **AC-11**, **AC-12**. Done in milestone 3; the confirm locks its `plan_execution` row, not the plan, since a teacher may not lock `annual_plan`.
 9. `countHospitering` (core and db), ready for spec 0026, satisfies **AC-9**. Done, built with spec 0026 in PR #177.
-10. Readiness gap `plan_line_missing` with its words and the `?ny=` fix; `planSummary` and the Innboks lines, satisfies **AC-14**, **AC-15**.
+10. Readiness gap `plan_line_missing` with its words and the `?ny=` fix; `planSummary` and the Innboks lines, satisfies **AC-14**, **AC-15**. Done in milestone 3.
 11. Close and reopen with gap reasons and the frozen plan; Playwright and axe over the plan page, "Min plan" and the dialogs at 390px, satisfies **AC-16**, **AC-13**.
 
 ## Consequences

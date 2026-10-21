@@ -309,5 +309,15 @@ function Fix({
           {m.readiness_fix_teachers()}
         </Link>
       )
+    case 'plan':
+      return readOnly ? null : (
+        <Link
+          to="/s/$schoolSlug/arsplan"
+          params={{ schoolSlug }}
+          search={{ ny: fix.memberId }}
+        >
+          {m.readiness_fix_plan({ name: fix.name })}
+        </Link>
+      )
   }
 }

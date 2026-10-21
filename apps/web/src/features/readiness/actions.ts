@@ -41,6 +41,8 @@ export type ReadinessFixView =
     }
   | { readonly kind: 'people' }
   | { readonly kind: 'teachers' }
+  // "Legg til linje" on the annual plan for the member (spec 0025, AC-14).
+  | { readonly kind: 'plan'; readonly memberId: string; readonly name: string }
 
 export type ReadinessGapView<K extends string> = {
   readonly kind: K
@@ -53,6 +55,8 @@ export type ReadinessGapView<K extends string> = {
   readonly date: string | undefined
   // The etterutdanning part the words name (spec 0023, AC-9).
   readonly part: ContinuingEducationPart | undefined
+  // The plan year the words name (spec 0025, AC-14).
+  readonly year: number | undefined
 }
 
 export type ClassRowView = {
@@ -91,7 +95,9 @@ const nameOf = (m: {
 
 async function compute(tx: Ctx<unknown>['tx'], now: Date) {
   const today = osloDay(now)
-  const read = await readReadinessFacts(tx)
+  const read = await readReadinessFacts(tx, {
+    year: Number(today.slice(0, 4)),
+  })
   return { today, read, result: readiness(read.facts, today) }
 }
 
@@ -116,7 +122,9 @@ export async function getReadinessAction(
       const row = read.offered.find((c) => c.code === fix.classCode)
       return row && { kind: 'tea', row }
     }
-    if (fix.kind === 'card') return { ...fix, name: name(fix.memberId) ?? '' }
+    if (fix.kind === 'card' || fix.kind === 'plan') {
+      return { ...fix, name: name(fix.memberId) ?? '' }
+    }
     return fix
   }
   const gapOf = <K extends string>(
@@ -130,6 +138,7 @@ export async function getReadinessAction(
     classLabel: label(gap.classCode),
     date: gap.date,
     part: gap.part,
+    year: gap.year,
   })
   const roles = new Map(read.facts.members.map((m) => [m.id, m.role]))
   const view: ReadinessView = {

@@ -18,6 +18,7 @@ import {
   planText,
   planTextMax,
   reasonFields,
+  withdrawPlanExecutionFields,
 } from '@gront-lys/core/planning'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
@@ -33,7 +34,12 @@ import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { z } from 'zod'
 import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
-import type { PlanLineView, PlanPageView, PlanSuggestionView } from './actions'
+import type {
+  PlanExecutionView,
+  PlanLineView,
+  PlanPageView,
+  PlanSuggestionView,
+} from './actions'
 import {
   addPlanExecution,
   addPlanLine,
@@ -44,8 +50,10 @@ import {
   redactPlanEvent,
   removePlanLine,
   savePlanMethod,
+  withdrawPlanExecution,
 } from './server'
 import {
+  day,
   kindWords,
   methodWords,
   monthName,
@@ -58,7 +66,8 @@ import {
 
 // The plan page's dialogs (spec 0025): "Lag årsplan for <år>" with its suggestions (AC-1, AC-2),
 // "Legg til linje" and "Endre linje" (AC-3, AC-4, AC-6), "Fjern linje" (AC-6), "Endre låsedato"
-// and the method text (AC-4), "Registrer gjennomført" (AC-7) and "Fjern innhold" (AC-5). Each
+// and the method text (AC-4), "Registrer gjennomført" (AC-7), "Trekk tilbake" (AC-8) and "Fjern
+// innhold" (AC-5). Each
 // write that adds makes its id when it opens, so a double submit finds the first write (AC-18),
 // and each edit carries the version it was read at. The browser checks what core checks again.
 
@@ -849,6 +858,95 @@ export function RemoveLineDialog({
             <div className="flex flex-wrap gap-3">
               <Button type="submit" variant="danger" disabled={submitting}>
                 {m.plan_remove_save()}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={submitting}
+                onClick={() => guard(false)}
+              >
+                {m.plan_cancel()}
+              </Button>
+            </div>
+          )}
+        </form.Subscribe>
+      </DialogForm>
+    </Dialog>
+  )
+}
+
+// "Trekk tilbake" (AC-8): the execution stays on the line, struck through with the reason, and no
+// longer counts. Always with a reason, against the version it was read at.
+export function WithdrawExecutionDialog({
+  schoolSlug,
+  year,
+  execution,
+  onOpenChange,
+  onClosed,
+}: {
+  readonly schoolSlug: string
+  readonly year: number
+  readonly execution: PlanExecutionView
+  readonly onOpenChange: (open: boolean) => void
+  readonly onClosed?: () => void
+}) {
+  const { failure, run, guard } = useSubmit(
+    year,
+    onOpenChange,
+    m.plan_saved_withdraw,
+  )
+  const defaultValues: z.input<typeof withdrawPlanExecutionFields> = {
+    reason: '',
+  }
+  const form = useForm({
+    defaultValues,
+    validators: { onSubmit: withdrawPlanExecutionFields },
+    onSubmit: ({ value }) =>
+      run(() =>
+        withdrawPlanExecution({
+          data: {
+            reason: value.reason,
+            slug: schoolSlug,
+            executionId: execution.id,
+            expectedVersion: execution.version,
+          },
+        }),
+      ),
+  })
+  const dirty = useStore(form.store, (s) => s.values.reason.trim() !== '')
+  return (
+    <Dialog
+      open
+      onOpenChange={guard}
+      onClosed={onClosed}
+      title={m.plan_withdraw_title()}
+      description={`${day(execution.doneOn)}, ${methodWords[execution.method]()}. ${m.plan_withdraw_warning()}`}
+      holdsUnsavedInput={dirty}
+    >
+      <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <form.Field name="reason">
+          {(field) => (
+            <Field
+              label={m.plan_field_withdraw_reason()}
+              hint={withHealthHint()}
+              required
+              error={planFieldError(field.state.meta.errors, year)}
+            >
+              <Textarea
+                name={field.name}
+                rows={3}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <InlineStatus tone="danger">{failure}</InlineStatus>
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(submitting) => (
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" variant="danger" disabled={submitting}>
+                {m.plan_withdraw_save()}
               </Button>
               <Button
                 variant="secondary"

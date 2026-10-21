@@ -17,6 +17,8 @@ import { PageHeader } from '@gront-lys/ui/page-header'
 import { Link } from '@tanstack/react-router'
 import { caseBadgeWord } from '#/features/cases/case-words'
 import { typeLabel } from '#/features/cases/labels'
+import type { PlanSummaryView } from '#/features/planning/actions'
+import { PlanSummary } from '#/features/planning/summary'
 import { ReadinessSummary } from '#/features/readiness/summary'
 import {
   actionWord,
@@ -41,6 +43,7 @@ export function InboxPage({
   items,
   now,
   readiness,
+  plan,
   createsFollowUps,
   createsMeetings,
   createsHospitering,
@@ -49,6 +52,7 @@ export function InboxPage({
   readonly items: readonly InboxItem[]
   readonly now: Date
   readonly readiness: ReadinessCounts | undefined
+  readonly plan: PlanSummaryView | undefined
   readonly createsFollowUps: boolean
   readonly createsMeetings: boolean
   readonly createsHospitering: boolean
@@ -128,6 +132,7 @@ export function InboxPage({
       {readiness ? (
         <ReadinessSummary schoolSlug={schoolSlug} counts={readiness} />
       ) : null}
+      {plan ? <PlanSummary schoolSlug={schoolSlug} summary={plan} /> : null}
       {items.length === 0 ? (
         <EmptyState
           heading={m.inbox_empty_heading()}

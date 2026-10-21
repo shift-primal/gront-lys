@@ -33,7 +33,7 @@ const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 //
 //   Faglig leder:        Oversikt, Innboks, Personer, Skolen, Årsplan, Lærere, Avvik og oppfølging, Rutiner, Rapporter og arkiv, Logg
 //   Faglig medansvarlig: Oversikt, Innboks, Årsplan, Mitt lærerkort, Avvik og oppfølging, Rutiner
-//   Trafikklærer:        Innboks, Meld avvik, Mitt lærerkort, Min side
+//   Trafikklærer:        Innboks, Meld avvik, Årsplan, Mitt lærerkort, Min side
 //   Kontor:              Innboks, Meld avvik, Rutiner
 //
 // School pages live under /s/<slug>/ (spec 0006), so each item is a route path with `$schoolSlug`.
@@ -109,12 +109,12 @@ export const navItems = [
     counts: undefined,
   },
   {
-    // The annual plan (spec 0025, AC-13), the faglig leder's only until "Min plan" (AC-11)
-    // opens it to teachers and deputies.
+    // The annual plan (spec 0025, AC-13); a teacher or deputy lead sees "Min plan" there
+    // (AC-11). Never office.
     to: '/s/$schoolSlug/arsplan',
     label: () => m.nav_annual_plan(),
     icon: CalendarRange,
-    roles: leaderOnly,
+    roles: staff,
     counts: undefined,
   },
   {

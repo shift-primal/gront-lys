@@ -48,6 +48,8 @@ describe('the plan page words', () => {
       'plan_locked',
       'already_redacted',
       'not_redactable',
+      'execution_withdrawn',
+      'not_found',
     ]) {
       expect(refusalText(code, 2027)).not.toBe(
         refusalText('something_else', 2027),
@@ -149,17 +151,23 @@ describe('the plan history words', () => {
 })
 
 describe('the plan page URL', () => {
-  it('keeps a valid year, teacher and status, and drops the rest', () => {
+  it('keeps a valid year, teacher, status and the readiness fix’s teacher, and drops the rest', () => {
     const id = '00000000-0000-4000-8000-000000000001'
-    expect(planSearch({ ar: 2027, laerer: id, status: 'forsinket' })).toEqual({
+    expect(
+      planSearch({ ar: 2027, laerer: id, status: 'forsinket', ny: id }),
+    ).toEqual({
       ar: 2027,
       laerer: id,
       status: 'forsinket',
+      ny: id,
     })
-    expect(planSearch({ ar: 1999, laerer: 'x', status: 'alle' })).toEqual({
+    expect(
+      planSearch({ ar: 1999, laerer: 'x', status: 'alle', ny: 'x' }),
+    ).toEqual({
       ar: undefined,
       laerer: undefined,
       status: undefined,
+      ny: undefined,
     })
   })
 })

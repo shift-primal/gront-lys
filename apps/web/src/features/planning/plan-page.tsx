@@ -1,3 +1,4 @@
+import { osloDay } from '@gront-lys/core/oslo'
 import {
   matchesStatus,
   type PlanStatusFilter,
@@ -21,10 +22,15 @@ import { TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
 import { Timeline } from '@gront-lys/ui/timeline'
 import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { whenText } from '#/features/cases/labels'
 import { MAIN_ID } from '#/features/shell/skip-link'
-import type { PlanHistoryView, PlanLineView, PlanPageView } from './actions'
+import type {
+  PlanExecutionView,
+  PlanHistoryView,
+  PlanLineView,
+  PlanPageView,
+} from './actions'
 import {
   CreatePlanDialog,
   ExecutionDialog,
@@ -33,6 +39,7 @@ import {
   MethodDialog,
   RedactPlanDialog,
   RemoveLineDialog,
+  WithdrawExecutionDialog,
 } from './plan-dialogs'
 import { type PlanSearch, planSearch } from './search'
 import {
@@ -54,6 +61,10 @@ type Open =
   | { readonly kind: 'change'; readonly line: PlanLineView }
   | { readonly kind: 'remove'; readonly line: PlanLineView }
   | { readonly kind: 'execution'; readonly line: PlanLineView }
+  | {
+      readonly kind: 'withdraw'
+      readonly execution: PlanExecutionView
+    }
   // The plan as it was when the dialog opened, so a stale answer is not saved over by the next
   // press with the version reloaded behind it.
   | { readonly kind: 'lock'; readonly plan: PlanHead }
@@ -66,6 +77,7 @@ type LineActions = {
   readonly onRecord: (line: PlanLineView) => void
   readonly onChange: (line: PlanLineView) => void
   readonly onRemove: (line: PlanLineView) => void
+  readonly onWithdraw: (execution: PlanExecutionView) => void
   readonly onRedact: (eventId: string) => void
 }
 
@@ -90,6 +102,11 @@ export function PlanPage({
     setKey((k) => k + 1)
     setOpen(next)
   }
+  // Closes only the dialog asking: "Lag årsplan" closes after its write has reloaded the page,
+  // by when the `ny` fix may already have opened "Legg til linje" (AC-14).
+  const closeFor = (kind: Open['kind']) => (isOpen: boolean) => {
+    if (!isOpen) setOpen((o) => (o?.kind === kind ? undefined : o))
+  }
   const close = (isOpen: boolean) => {
     if (!isOpen) setOpen(undefined)
   }
@@ -108,8 +125,32 @@ export function PlanPage({
     onRecord: (line) => start({ kind: 'execution', line }),
     onChange: (line) => start({ kind: 'change', line }),
     onRemove: (line) => start({ kind: 'remove', line }),
+    onWithdraw: (execution) => start({ kind: 'withdraw', execution }),
     onRedact: setRedacting,
   }
+  // The readiness board's fix (AC-14): `?ny=<memberId>` opens "Legg til linje" for that teacher,
+  // or "Lag årsplan" first when the year has no plan; once the plan is made, the line follows.
+  // The parameter leaves the URL when the line dialog opens, so a reload does not open it again.
+  const navigate = useNavigate()
+  const ny = search.ny
+  const hasPlan = plan !== undefined
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the fix or the plan changes, not on every render's new closures.
+  useEffect(() => {
+    if (ny === undefined) return
+    if (hasPlan) {
+      if (writable && view.members.some((p) => p.memberId === ny)) {
+        start({ kind: 'line', memberId: ny })
+      }
+      void navigate({
+        to: '/s/$schoolSlug/arsplan',
+        params: { schoolSlug },
+        search: (current) => ({ ...planSearch(current), ny: undefined }),
+        replace: true,
+      })
+    } else if (view.create) {
+      start({ kind: 'create' })
+    }
+  }, [ny, hasPlan])
 
   return (
     <div className="flex flex-col gap-6">
@@ -199,7 +240,7 @@ export function PlanPage({
           schoolSlug={schoolSlug}
           year={view.year}
           lockOn={view.create.lockOn}
-          onOpenChange={close}
+          onOpenChange={closeFor('create')}
           onClosed={closed}
         />
       ) : null}
@@ -264,6 +305,16 @@ export function PlanPage({
         eventId={redacting}
         onClose={() => setRedacting(undefined)}
       />
+      {open?.kind === 'withdraw' ? (
+        <WithdrawExecutionDialog
+          key={key}
+          schoolSlug={schoolSlug}
+          year={view.year}
+          execution={open.execution}
+          onOpenChange={close}
+          onClosed={closed}
+        />
+      ) : null}
       {open?.kind === 'execution' ? (
         <ExecutionDialog
           key={key}
@@ -356,16 +407,20 @@ function PlanHeader({
   )
 }
 
+// What "Historikk" needs from either view: the server's clock and the names and classes a
+// history line may mention.
+export type HistoryLookup = Pick<PlanPageView, 'now' | 'names' | 'classLabels'>
+
 // "Historikk" (AC-5): who, when, what changed and why, oldest first, folded away until opened.
 // "Fjern innhold" on each line that holds free text, for the faglig leder.
-function History({
+export function History({
   history,
   view,
   summary,
   onRedact,
 }: {
   readonly history: readonly PlanHistoryView[]
-  readonly view: PlanPageView
+  readonly view: HistoryLookup
   readonly summary: string
   readonly onRedact: (eventId: string) => void
 }) {
@@ -609,86 +664,40 @@ function Line({
   readonly writable: boolean
   readonly actions: LineActions
 }) {
-  const badge = statusBadge(line.status, line.daysLate)
-  const counted = line.executions.filter((e) => !e.withdrawn).length
   const live = writable && line.status !== 'removed'
   const recordable = live && line.status !== 'left'
+  const teacher = view.names[line.memberId] ?? m.plan_someone()
   return (
     <li className="flex flex-col gap-3 rounded-control border border-border p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
-            <span>{periodText(line.period)}</span>
-            <span aria-hidden="true">·</span>
-            <span>{kindWords[line.kind]()}</span>
-            {line.classLabel ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{line.classLabel}</span>
-              </>
-            ) : null}
-            <span aria-hidden="true">·</span>
-            <span>{purposeWords[line.purpose]()}</span>
-          </p>
-          <p className="font-medium break-words">{line.topic}</p>
-          {line.comment ? (
-            <p className="text-sm whitespace-pre-line break-words">
-              {line.comment}
-            </p>
-          ) : null}
-        </div>
-        <div className="shrink-0">
-          <Badge tone={badge.tone}>{badge.text}</Badge>
-        </div>
-      </div>
-      {line.executions.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold">{executionsText(counted)}</p>
-          <ul className="flex flex-col gap-2">
-            {line.executions.map((e) => (
-              <li
-                key={e.id}
-                className="flex flex-col gap-1 border-l-2 border-border pl-3 text-sm"
-              >
-                <p className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={cn('font-medium', e.withdrawn && 'line-through')}
-                  >
-                    {day(e.doneOn)}, {methodWords[e.method]()}
-                  </span>
-                  {e.withdrawn ? (
-                    <Badge tone="neutral">{m.plan_execution_withdrawn()}</Badge>
-                  ) : null}
-                  {e.hospitering ? (
-                    <Link
-                      to="/s/$schoolSlug/sak/$reference"
-                      params={{ schoolSlug, reference: e.hospitering }}
-                    >
-                      {e.hospitering}
-                    </Link>
-                  ) : null}
-                </p>
-                <p
-                  className={cn(
-                    'whitespace-pre-line break-words',
-                    e.withdrawn && 'line-through',
-                  )}
+      <LineHead line={line} />
+      <Executions
+        schoolSlug={schoolSlug}
+        executions={line.executions}
+        status={(e) =>
+          e.withdrawn ? null : (
+            <p className="flex flex-wrap items-center gap-3 text-text-muted">
+              {e.confirmedAt
+                ? m.plan_confirmed_by({
+                    name: teacher,
+                    date: day(osloDay(e.confirmedAt)),
+                  })
+                : m.plan_not_confirmed()}
+              {writable ? (
+                <Button
+                  variant="ghost"
+                  aria-label={m.plan_withdraw_for({
+                    date: day(e.doneOn),
+                    method: methodWords[e.method](),
+                  })}
+                  onClick={() => actions.onWithdraw(e)}
                 >
-                  {e.note}
-                </p>
-                <p className="text-text-muted">
-                  {m.plan_execution_by({ name: e.performedBy })}
-                </p>
-                {e.coPresent ? (
-                  <p className="text-text-muted">
-                    {m.plan_execution_present({ name: e.coPresent })}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+                  {m.plan_withdraw()}
+                </Button>
+              ) : null}
+            </p>
+          )
+        }
+      />
       {line.removedAt ? (
         <p className="text-sm text-text-muted">
           {m.plan_removed_on({ date: whenText(line.removedAt, view.now) })}
@@ -730,6 +739,142 @@ function Line({
         onRedact={actions.onRedact}
       />
     </li>
+  )
+}
+
+// A line's head, the same for the faglig leder and "Min plan" (AC-11, AC-12): when, what, class
+// and purpose, the topic and comment, why it was never carried out, and the status badge.
+export function LineHead({
+  line,
+}: {
+  readonly line: Pick<
+    PlanLineView,
+    | 'period'
+    | 'kind'
+    | 'classLabel'
+    | 'purpose'
+    | 'topic'
+    | 'comment'
+    | 'gapReason'
+    | 'status'
+    | 'daysLate'
+  >
+}) {
+  const badge = statusBadge(line.status, line.daysLate)
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
+          <span>{periodText(line.period)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{kindWords[line.kind]()}</span>
+          {line.classLabel ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{line.classLabel}</span>
+            </>
+          ) : null}
+          <span aria-hidden="true">·</span>
+          <span>{purposeWords[line.purpose]()}</span>
+        </p>
+        <p className="font-medium break-words">{line.topic}</p>
+        {line.comment ? (
+          <p className="text-sm whitespace-pre-line break-words">
+            {line.comment}
+          </p>
+        ) : null}
+        {line.gapReason ? (
+          <p className="text-sm whitespace-pre-line break-words">
+            {m.plan_gap_reason({ reason: line.gapReason })}
+          </p>
+        ) : null}
+      </div>
+      <div className="shrink-0">
+        <Badge tone={badge.tone}>{badge.text}</Badge>
+      </div>
+    </div>
+  )
+}
+
+// "Gjennomført <n> ganger" and each execution (AC-7, AC-8): date, method, the hospitering it
+// was counted from, the note, who performed it and who was present. A withdrawn one is struck
+// through with its reason; `status` adds what the view shows of the confirm (AC-10).
+export function Executions<E extends PlanExecutionView>({
+  schoolSlug,
+  executions,
+  status,
+}: {
+  readonly schoolSlug: string
+  readonly executions: readonly E[]
+  readonly status: (execution: E) => ReactNode
+}) {
+  if (executions.length === 0) return null
+  const counted = executions.filter((e) => !e.withdrawn).length
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-semibold">{executionsText(counted)}</p>
+      <ul className="flex flex-col gap-2">
+        {executions.map((e) => (
+          <li
+            key={e.id}
+            className="flex flex-col gap-1 border-l-2 border-border pl-3 text-sm"
+          >
+            <ExecutionBody schoolSlug={schoolSlug} execution={e} />
+            {status(e)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+// One execution's record, as every view shows it.
+export function ExecutionBody({
+  schoolSlug,
+  execution: e,
+}: {
+  readonly schoolSlug: string
+  readonly execution: Omit<PlanExecutionView, 'confirmedAt'>
+}) {
+  return (
+    <>
+      <p className="flex flex-wrap items-center gap-2">
+        <span className={cn('font-medium', e.withdrawn && 'line-through')}>
+          {day(e.doneOn)}, {methodWords[e.method]()}
+        </span>
+        {e.hospitering ? (
+          <Link
+            to="/s/$schoolSlug/sak/$reference"
+            params={{ schoolSlug, reference: e.hospitering }}
+          >
+            {e.hospitering}
+          </Link>
+        ) : null}
+      </p>
+      <p
+        className={cn(
+          'whitespace-pre-line break-words',
+          e.withdrawn && 'line-through',
+        )}
+      >
+        {e.note}
+      </p>
+      <p className="text-text-muted">
+        {m.plan_execution_by({ name: e.performedBy })}
+      </p>
+      {e.coPresent ? (
+        <p className="text-text-muted">
+          {m.plan_execution_present({ name: e.coPresent })}
+        </p>
+      ) : null}
+      {e.withdrawn ? (
+        <p className="font-medium whitespace-pre-line break-words">
+          {e.withdrawnReason
+            ? m.plan_execution_withdrawn_reason({ reason: e.withdrawnReason })
+            : m.plan_execution_withdrawn()}
+        </p>
+      ) : null}
+    </>
   )
 }
 

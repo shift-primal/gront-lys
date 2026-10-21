@@ -2,12 +2,14 @@ import {
   addPlanExecutionForm,
   addPlanLineForm,
   changePlanLineForm,
+  confirmPlanExecutionForm,
   createPlanForm,
   movePlanLockForm,
   planYearSchema,
   redactPlanEventForm,
   removePlanLineForm,
   savePlanMethodForm,
+  withdrawPlanExecutionForm,
 } from '@gront-lys/core/planning'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
@@ -16,26 +18,39 @@ import {
   addPlanExecutionAction,
   addPlanLineAction,
   changePlanLineAction,
+  confirmPlanExecutionAction,
   createPlanAction,
+  getMyPlanAction,
   getPlanAction,
   movePlanLockAction,
   planSuggestionsAction,
+  planSummaryAction,
   redactPlanEventAction,
   removePlanLineAction,
   savePlanMethodAction,
+  withdrawPlanExecutionAction,
 } from './actions'
 
 // The annual plan's server functions (spec 0025). Every write is the active faglig leder's
-// (`plan.manage`, a write action, so a closed school answers `read_only`). The leader's page
-// reads under `plan.view`, the leader's alone but no write, so a closed school's leader still
-// reads the plan; everyone else gets `not_found` until "Min plan" (AC-11). Redacting a history
-// line steps up first (spec 0014, AC-8).
+// (`plan.manage`, a write action, so a closed school answers `read_only`) but the teacher's
+// confirm (`plan.confirm`, also a write). The leader's page reads under `plan.view`, the leader's
+// alone but no write, so a closed school's leader still reads the plan; "Min plan" and the
+// Innboks line read under `plan.read`, never for office (AC-11, AC-17). Redacting a history line
+// steps up first (spec 0014, AC-8).
 
 const hide = { hideForbidden: true } as const
 
 export const getPlan = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({ year: planYearSchema.optional() })))
   .handler(schoolHandler('plan.view', (ctx) => getPlanAction(ctx), hide))
+
+export const getMyPlan = createServerFn({ method: 'GET' })
+  .validator(schoolInput(z.object({ year: planYearSchema.optional() })))
+  .handler(schoolHandler('plan.read', (ctx) => getMyPlanAction(ctx), hide))
+
+export const planSummary = createServerFn({ method: 'GET' })
+  .validator(schoolInput(z.object({})))
+  .handler(schoolHandler('plan.read', (ctx) => planSummaryAction(ctx), hide))
 
 export const planSuggestions = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({ year: planYearSchema })))
@@ -86,4 +101,24 @@ export const redactPlanEvent = createServerFn({ method: 'POST' })
       ...hide,
       stepUp: true,
     }),
+  )
+
+export const withdrawPlanExecution = createServerFn({ method: 'POST' })
+  .validator(schoolInput(withdrawPlanExecutionForm))
+  .handler(
+    schoolHandler(
+      'plan.manage',
+      (ctx) => withdrawPlanExecutionAction(ctx),
+      hide,
+    ),
+  )
+
+export const confirmPlanExecution = createServerFn({ method: 'POST' })
+  .validator(schoolInput(confirmPlanExecutionForm))
+  .handler(
+    schoolHandler(
+      'plan.confirm',
+      (ctx) => confirmPlanExecutionAction(ctx),
+      hide,
+    ),
   )
