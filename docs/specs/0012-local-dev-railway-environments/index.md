@@ -56,7 +56,7 @@ Network, email and security
 - **AC-21** (region): both Railway environments run in EU West (Amsterdam). Every service that holds or processes personal data stays in the EU.
 - **AC-22** (domains): until the product domain exists, staging and production use Railway's generated `*.up.railway.app` names. Each is generated in Railway before that environment's first deploy and committed into `.env.staging` or `.env.production` as `APP_URL` and `BETTER_AUTH_URL`. Since 2026-10-17 production is `grontlys.haugestol.com` and staging `staging-grontlys.haugestol.com`, added in Railway and then Cloudflare as the runbook describes, and the env files use them (the Railway names fail Better Auth's origin check, on purpose).
 - **AC-23** (staging access): staging stays open while it is on a Railway name and holds only demo data. Once it is behind Cloudflare, it sits behind Cloudflare Access with a bypass for `/api/health` and `/api/email/events`.
-- **AC-24** (email): staging runs `EMAIL_TRANSPORT=disabled`. Production follows spec 0009: `disabled` until the sending domain exists, then `mailjet`.
+- **AC-24** (email): staging and production run `EMAIL_TRANSPORT=mailjet` (spec 0009). Each has its own Mailjet account, sender name and webhook secret: production the main account, sending as `ikke-svar@grontlys.haugestol.com`; staging a sub-account, sending as `ikke-svar@staging-grontlys.haugestol.com`, so its events never reach production. *Changed 2026-10-21 (Kasper):* staging used to run `disabled`; it sends now so the email flows can be tried there first. Staging's demo accounts use `@example.no`, so test email there only with addresses you own.
 - **AC-25** (client IP): Better Auth reads the client IP from `x-real-ip`, which Railway's edge sets (the leftmost `x-forwarded-for` entry can be spoofed). On staging, a request with a spoofed `x-forwarded-for` or `x-real-ip` does not change the IP the sign in throttle counts (the spec 0006 live check, now against Railway). When Cloudflare goes in front, the header becomes `cf-connecting-ip` and the check runs again. *Note (2026-10-16):* the product domain is `grontlys.haugestol.com` (staging `staging-grontlys.haugestol.com`). Only staging is proxied by Cloudflare: Railway cannot limit its edge to Cloudflare, so a proxied service can be reached directly with a forged `cf-connecting-ip`. Production stays DNS only on `x-real-ip`. `CLIENT_IP_HEADER` (default `x-real-ip`, `cf-connecting-ip` in `.env.staging`) picks the header per environment.
 
 Operations
@@ -84,7 +84,7 @@ Reasoning and options: see [rationale.md](rationale.md).
 |---|---|---|---|
 | Runs on | your machine | Railway `staging`, EU West | Railway `production`, EU West |
 | Database | compose `postgres:18`, `gront_lys` (tests: `gront_lys_test`) | Neon branch `staging`, demo data, suspends when idle | Neon branch `production` (the default branch), always on |
-| Secrets from | none (`.env.development` is committed) | Bitwarden project `gront-lys-staging` | Bitwarden project `gront-lys-production` |
+| Secrets from | none (`.env.development` is committed) | Bitwarden project `staging-gront-lys` | Bitwarden project `production-gront-lys` |
 | Follows | your working tree | `main`, deploys after `Check` passes | `production` branch, deploys by hand |
 | Email | `outbox` | `disabled` | `disabled`, then `mailjet` (spec 0009) |
 | Sentry | off | on, environment `staging` | on, environment `production` |

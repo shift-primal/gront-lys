@@ -140,7 +140,7 @@ const emailFrom = z
   })
 
 // The worker sends email (spec 0006; spec 0009, AC-7): to files in development and tests,
-// nowhere in staging and in production until the product domain exists, then through Mailjet.
+// through Mailjet in staging and production (spec 0012, AC-24), or nowhere when `disabled`.
 // Production refuses `outbox`, so a deploy never writes mail to disk (spec 0012, AC-7); `mailjet`
 // refuses to boot without its sender and API pair.
 export const emailEnvSchema = z
@@ -175,7 +175,7 @@ export const emailEnvSchema = z
 export type EmailEnv = z.infer<typeof emailEnvSchema>
 
 // The web app takes Mailjet's events (spec 0009, AC-6, AC-7): basic auth `mailjet:<secret>`.
-// Without the secret the route answers 404, so development and staging take no events.
+// Without the secret the route answers 404, so development takes no events.
 export const emailEventsEnvSchema = z.object({
   MAILJET_WEBHOOK_SECRET: z
     .string()
