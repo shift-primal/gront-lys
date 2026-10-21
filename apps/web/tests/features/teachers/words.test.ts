@@ -8,7 +8,9 @@ import {
   areaWord,
   authorisationRefusalText,
   authorisationStateWord,
+  day,
   kindWord,
+  matrixCellWord,
   partWord,
   periodText,
   refusalText,
@@ -138,5 +140,24 @@ describe('teacher words', () => {
     expect(authorisationRefusalText('has_checks')).toMatch(/Avslutt den/)
     expect(areaWord('mc')).toBe('MC (A1, A2, A)')
     expect(areaWord('tractor')).toBe('Traktor (T)')
+  })
+})
+
+// Spec 0030, AC-5: the matrix cell's state and its date as one badge.
+describe('matrix cell words', () => {
+  it('words each state with the latest Gyldig til', () => {
+    const at = (state: 'waiting' | 'valid' | 'expiring' | 'expired') =>
+      matrixCellWord({
+        state,
+        validUntil: state === 'waiting' ? undefined : '2026-12-31',
+      })
+    expect(at('valid')).toEqual({
+      text: `Gyldig til ${day('2026-12-31')}`,
+      tone: 'ok',
+    })
+    expect(at('expiring').text).toBe(`Utløper ${day('2026-12-31')}`)
+    expect(at('expiring').tone).toBe('warning')
+    expect(at('expired')).toMatchObject({ tone: 'danger' })
+    expect(at('waiting')).toEqual({ text: 'Venter på kontroll', tone: 'info' })
   })
 })

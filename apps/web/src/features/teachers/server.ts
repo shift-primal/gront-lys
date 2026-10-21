@@ -8,6 +8,7 @@ import {
   saveCompetenceForm,
   teacherContactForm,
   teacherEmploymentForm,
+  teacherListSortSchema,
   teacherListStatusSchema,
   teacherTeachingForm,
 } from '@gront-lys/core/people'
@@ -44,6 +45,7 @@ export const listTeachers = createServerFn({ method: 'GET' })
         status: teacherListStatusSchema,
         page: z.int().min(1),
         classCode: authorisableClassSchema.optional(),
+        sort: teacherListSortSchema.optional(),
       }),
     ),
   )

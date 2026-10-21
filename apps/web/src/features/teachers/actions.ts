@@ -30,6 +30,7 @@ import {
   sortCompetences,
   type TeacherContactForm,
   type TeacherEmploymentForm,
+  type TeacherListSort,
   type TeacherListStatus,
   type TeacherProfile,
   type TeacherTeachingForm,
@@ -84,6 +85,8 @@ export type TeacherListRow = {
   // "Klasser" (spec 0015, AC-12): active class codes in class order, and "(venter)".
   readonly classes: readonly string[]
   readonly classesWaiting: boolean
+  // "Regodkjenning" (spec 0030, AC-10): the approval period's end.
+  readonly periodEndsOn: string | undefined
 }
 
 const nameOf = (m: {
@@ -102,6 +105,7 @@ export async function listTeachersAction(
     readonly status: TeacherListStatus
     readonly page: number
     readonly classCode?: string | undefined
+    readonly sort?: TeacherListSort | undefined
   }>,
   now = new Date(),
 ) {
@@ -111,6 +115,7 @@ export async function listTeachersAction(
     status: data.status,
     page: data.page,
     classFilter: data.classCode ? { code: data.classCode, today } : undefined,
+    sort: data.sort,
   })
   const [authorisations, classes] = await Promise.all([
     readAuthorisationsOf(
@@ -143,6 +148,7 @@ export async function listTeachersAction(
       ),
       classes: cell.codes,
       classesWaiting: cell.waiting,
+      periodEndsOn: row.periodEndsOn,
     }
   })
   return ok({

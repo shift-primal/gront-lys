@@ -212,3 +212,18 @@ export function areaWord(area: DeputyArea): string {
 export function authorisationRefusalText(error: string): string {
   return (authorisationRefusals[error] ?? (() => refusalText(error)))()
 }
+
+// The approvals matrix (spec 0030, AC-5): the state and its date as one badge.
+export function matrixCellWord(cell: {
+  readonly state: 'waiting' | 'valid' | 'expiring' | 'expired'
+  readonly validUntil: string | undefined
+}): { readonly text: string; readonly tone: BadgeTone } {
+  const date = cell.validUntil ? day(cell.validUntil) : ''
+  const text = {
+    waiting: () => m.matrix_cell_waiting(),
+    valid: () => m.matrix_cell_valid({ date }),
+    expiring: () => m.matrix_cell_expiring({ date }),
+    expired: () => m.matrix_cell_expired({ date }),
+  }[cell.state]()
+  return { text, tone: authorisationTones[cell.state] }
+}

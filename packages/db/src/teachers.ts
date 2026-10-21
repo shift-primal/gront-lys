@@ -16,6 +16,7 @@ import {
   profileChanges,
   type TeacherCompetenceFields,
   type TeacherEmploymentFields,
+  type TeacherListSort,
   type TeacherListStatus,
   type TeacherProfile,
 } from '@gront-lys/core/people'
@@ -77,6 +78,8 @@ export type TeacherRow = {
   readonly status: MemberStatus
   readonly email: string | undefined
   readonly profile: TeacherProfile
+  // The approval period's end, the list's "Regodkjenning" (spec 0030, AC-10).
+  readonly periodEndsOn: string | undefined
   // The member's first aid instructor approvals, for `firstAidMissing`.
   readonly firstAidApprovals: readonly {
     readonly kind: CompetenceKind
@@ -166,6 +169,8 @@ export async function listTeachers(
     readonly classFilter?:
       | { readonly code: string; readonly today: string }
       | undefined
+    // Spec 0030, AC-10: by name (default) or by the period end, soonest first, none last.
+    readonly sort?: TeacherListSort | undefined
   },
 ): Promise<{
   readonly rows: readonly TeacherRow[]
@@ -203,12 +208,20 @@ export async function listTeachers(
       member,
       email: user.email,
       profile: teacherProfile,
+      periodEndsOn: teacherApprovalPeriod.periodEndsOn,
     })
     .from(member)
     .leftJoin(user, eq(user.id, member.userId))
     .leftJoin(teacherProfile, eq(teacherProfile.memberId, member.id))
+    .leftJoin(
+      teacherApprovalPeriod,
+      eq(teacherApprovalPeriod.memberId, member.id),
+    )
     .where(where)
     .orderBy(
+      ...(input.sort === 'period'
+        ? [sql`${teacherApprovalPeriod.periodEndsOn} asc nulls last`]
+        : []),
       asc(sql`${member.familyName} collate "nb-NO-x-icu"`),
       asc(sql`${member.givenName} collate "nb-NO-x-icu"`),
       asc(member.id),
@@ -244,6 +257,7 @@ export async function listTeachers(
       status: r.member.status,
       email: r.email ?? undefined,
       profile: profileOf(r.profile),
+      periodEndsOn: r.periodEndsOn ?? undefined,
       firstAidApprovals: approvals
         .filter((a) => a.memberId === r.member.id)
         .map((a) => ({

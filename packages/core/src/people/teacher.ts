@@ -33,13 +33,18 @@ export const teacherListStatuses = [
   'left',
 ] as const
 
+// The list order (spec 0030, AC-10): by name, or by the approval period's end (regodkjenning).
+export const teacherListSorts = ['name', 'period'] as const
+
 export const employmentStatusSchema = z.enum(employmentStatuses)
 export const competenceKindSchema = z.enum(competenceKinds)
 export const teacherListStatusSchema = z.enum(teacherListStatuses)
+export const teacherListSortSchema = z.enum(teacherListSorts)
 
 export type EmploymentStatus = z.infer<typeof employmentStatusSchema>
 export type CompetenceKind = z.infer<typeof competenceKindSchema>
 export type TeacherListStatus = z.infer<typeof teacherListStatusSchema>
+export type TeacherListSort = z.infer<typeof teacherListSortSchema>
 
 // The earliest date any card field takes (AC-17); the latest is today plus 20 years, which needs
 // today, so `withinDateBounds` checks it at save time.

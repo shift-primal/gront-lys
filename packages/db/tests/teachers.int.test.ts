@@ -856,5 +856,54 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
       )
       expect(none.rows).toEqual([])
     })
+
+    // Spec 0030, AC-10: its own school, so the other tests' periods do not move the order.
+    it('sorts by the period end, soonest first and none last, and returns the end', async () => {
+      const own = await fx.school()
+      const ownLeaderAccount = await fx.user()
+      const ownLeader = await fx.member({
+        schoolId: own.id,
+        userId: ownLeaderAccount,
+        role: 'faglig_leder',
+      })
+      const late = await fx.member({
+        schoolId: own.id,
+        userId: await fx.user(),
+      })
+      const early = await fx.member({
+        schoolId: own.id,
+        userId: await fx.user(),
+      })
+      await dbs.owner.query(
+        `insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on)
+         values ($1, $2, '2027-01-01', '2031-12-31'), ($1, $3, '2025-01-01', '2026-12-31')`,
+        [own.id, late, early],
+      )
+      const list = async (sort?: 'name' | 'period') => {
+        const result = await withSchool(
+          dbs.app.db,
+          { userId: ownLeaderAccount, slug: own.slug },
+          (tx) =>
+            listTeachers(tx, {
+              q: undefined,
+              status: 'current',
+              page: 1,
+              sort,
+            }),
+        )
+        if (!result.ok) throw new Error(result.error)
+        return result.value.rows
+      }
+      const byPeriod = await list('period')
+      expect(byPeriod.map((r) => [r.id, r.periodEndsOn])).toEqual([
+        [early, '2026-12-31'],
+        [late, '2031-12-31'],
+        [ownLeader, undefined],
+      ])
+      // The fixture gives everyone the same name, so the name order falls back to the id.
+      expect((await list()).map((r) => r.id)).toEqual(
+        [ownLeader, late, early].sort(),
+      )
+    })
   })
 })

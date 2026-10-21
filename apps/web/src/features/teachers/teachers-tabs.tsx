@@ -3,8 +3,8 @@ import { TabCount, TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
 import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link } from '@tanstack/react-router'
 
-// "Lærere" and "Klasser" (spec 0022): two pages behind one header, as links so a reload and the
-// back button keep the tab. `red` is the board's "må fikses" count (AC-9).
+// "Lærere", "Godkjenninger" (spec 0030) and "Klasser" (spec 0022): three pages behind one header,
+// as links so a reload and the back button keep the tab. `red` is the board's "må fikses" count (AC-9).
 export function TeachersTabs({
   schoolSlug,
   red,
@@ -23,6 +23,14 @@ export function TeachersTabs({
         className={tabLinkStyles}
       >
         {m.teachers_tab_teachers()}
+      </Link>
+      <Link
+        to="/s/$schoolSlug/laerere/godkjenninger"
+        params={{ schoolSlug }}
+        activeOptions={exact}
+        className={tabLinkStyles}
+      >
+        {m.teachers_tab_approvals()}
       </Link>
       <Link
         to="/s/$schoolSlug/laerere/klasser"
