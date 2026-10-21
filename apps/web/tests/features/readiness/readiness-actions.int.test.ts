@@ -186,8 +186,8 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
   // certificate, the general part and the leader part, each linking to the card.
   it('lists what the approval period still owes, worded, with the card section', async () => {
     await dbs.owner.query(
-      `insert into teacher_approval_period (school_id, member_id, period_ends_on)
-       values ($1, $2, '2026-12-31')`,
+      `insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on)
+       values ($1, $2, '2025-01-01', '2026-12-31')`,
       [school.id, leader],
     )
     await dbs.owner.query(
@@ -206,7 +206,7 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
       ['leader_course_missing', 'warning', 'tlf_5_1', ''],
     ])
     const [health, part] = mine?.gaps ?? []
-    expect(health?.fix).toMatchObject({ kind: 'card', section: 'helseattest' })
+    expect(health?.fix).toMatchObject({ kind: 'card', section: 'godkjenning' })
     expect(part?.fix).toMatchObject({ kind: 'card', section: 'godkjenning' })
     expect(part && gapText(part)).toBe(
       'Faglig leder (3 dager) er ikke registrert som fullført. Fristen er 31. desember 2026',

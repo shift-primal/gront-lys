@@ -32,6 +32,8 @@ export const classAuthorisation = schoolTable(
     classCode: text('class_code').notNull(),
     // "Not before the created day" (AC-5) is checked in core, since that day is Europe/Oslo's.
     endedOn: date('ended_on', { mode: 'string' }),
+    // Spec 0023, AC-19: the day the class's special education was completed, if from 2025.
+    specialEducationOn: date('special_education_on', { mode: 'string' }),
   },
   {
     appPolicies: [
@@ -77,6 +79,10 @@ export const classAuthorisation = schoolTable(
         .where(sql`ended_on is null`),
       // An automatic only B is covered by the B approval (AC-3).
       check('class_authorisation_not_b78', sql`class_code <> 'B78'`),
+      check(
+        'class_authorisation_special_education_range',
+        sql`special_education_on between '1950-01-01' and '2100-12-31'`,
+      ),
     ],
   },
 )

@@ -22,7 +22,7 @@ Kasper chose each fork on 2026-10-18, in three rounds of decision cards in the p
 
 ### What the health certificate records
 
-1. **Delivery date** (chosen): the date it went to SVV, checked against the last six months of the period, which is exactly what § 18 (5) asks.
+1. **Delivery date** (chosen on 2026-10-18, dropped on 2026-10-21, see the amendment below): the date it went to SVV, checked against the last six months of the period, which is exactly what § 18 (5) asks.
 2. **Keep "gyldig til"**: no change, but a validity date says nothing about delivery in the window.
 3. **A tick per period**: nothing to check it against.
 
@@ -47,7 +47,7 @@ Kasper chose each fork on 2026-10-18, in three rounds of decision cards in the p
 
 The period end is the one fact everything else hangs off, and it is SVV's to decide, so the app asks for it once and derives the rest. That keeps the board honest: it never guesses an approval exists, never moves a date, and turns red only when the law's own consequence has happened. Dates are the minimum the board needs, and they keep health details and course paperwork out of the product.
 
-The derived period start avoids a second date per person. It is exact for § 36 first periods and for five year renewals. It is one year late for a § 30 (2) extension, which errs on the strict side and stays visible; an optional start date can be added if a school meets it.
+The derived period start avoids a second date per person. It is exact for § 36 first periods and for five year renewals. It is one year late for a § 30 (2) extension, which errs on the strict side and stays visible; an optional start date can be added if a school meets it. (Superseded on 2026-10-21: the start is stored, see below.)
 
 ## Legal basis
 
@@ -70,3 +70,23 @@ From `docs/legal/trafikklaererforskriften.md` (tlf, FOR-2024-10-15-2556) and `do
 - tof § 6-6 (1) d and f: the faglig leder sees to "nødvendig faglig utvikling" and that "bare kvalifisert undervisningspersonell gir undervisning".
 
 Not in the text, so left open in the spec: who exactly receives the health certificate (SVV is implied by § 18 (6) and § 31), how a person is put in a § 36 group, and whether a January renewal decision leaves a gap.
+
+## Amendment 2026-10-21
+
+Research against Statens vegvesen's pages on 2026-10-21 ([#119](https://github.com/shift-primal/gront-lys-app/issues/119#issuecomment-6314643831)) found four gaps in the 2026-10-18 model, and Kasper's decision on [#120](https://github.com/shift-primal/gront-lys-app/issues/120) removed a fifth thing. The faglig leder agent checked each change against `docs/legal/` and SVV's text.
+
+- **The start is stored.** A teacher first approved in 2025 or later gets a five year period from 1 January the year after, not a § 36 group period, so the start cannot be derived from the end. The form prefills the start from the end (`periodStart`) when it is empty and never overwrites one the leader typed. Rejected: keep deriving it and add an override flag (two ways to say one fact).
+- **New approvals owe no etterutdanning this period.** SVV: a class or faglig leder approval from the special education completed after 1 January 2025 "gjelder ut perioden" without etterutdanning, but is "midlertidig satt på vent" until the general part is done. Built with one optional date per class authorisation and the leader education's own competence date; the strict reading (the education falls inside the current period) is built, and the wider reading (any approval from 2025 skips the next period too) is open with SVV. Rejected: a tick per part ("ny godkjenning"), which says nothing about which period it belongs to.
+- **B96 sits in the BE group, and needs BE.** Since 1 March 2026 only a teacher approved in BE may teach B96 (tlf § 9 (1)); SVV lists B96 under the BE etterutdanning. A B96 authorisation without BE gives no cover and a yellow `b96_without_be`; whether a B96 only approval from before 1 March 2026 still counts is open with SVV.
+- **The health certificate date is dropped.** It is probably art. 9 data with a weak basis, SVV holds the delivery anyway, and the product only needs to remind. The board reminds in the last six months (`health_due`) and, after the end, asks the leader to check that the person was approved again (`health_unconfirmed`). Rejected: keep the date with a stated art. 9 basis (a lawyer question for a fact SVV already has).
+- **The help text warns** that the certificate cannot be delivered before all five general days are registered, and that course providers may take up to 7 days to report them, so the general part should be done by the end of November.
+
+Recorded consequence: with no delivery date the board can never say a certificate is missing, so the red health gap is gone for good. The cover drop for a teacher whose general part is missing after the end waits for [#179](https://github.com/shift-primal/gront-lys-app/issues/179).
+
+### Legal basis for the amendment
+
+- tlf § 9 (1): "Trafikklærer med godkjenning i klasse BE kan undervise i klasse B kode 96."
+- tlf § 18 (6), as above: a renewal runs five years from 1 January after the previous end; SVV applies the same to a first approval from 2025.
+- tlf § 19 (1): without the general part the teacher "mister … godkjenningen"; SVV's "satt på vent" for a new class or leader approval is its practice under this, not text in the regulation.
+- tlf § 20 (1): no certificate in the period loses the approval; the app only reminds.
+- Statens vegvesen's pages on etterutdanning and the health certificate for trafikklærere (vegvesen.no, read 2026-10-21, quoted in the [#119 research](https://github.com/shift-primal/gront-lys-app/issues/119#issuecomment-6314643831)): the 2025 new approval rule, B96 in the BE group, delivery only after the general part is registered, and up to 7 days for the course provider to report.

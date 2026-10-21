@@ -99,7 +99,7 @@ describe('the demo data (spec 0017)', () => {
     expect(
       nord.some(
         (c) =>
-          c.healthDeliveredDays !== undefined &&
+          c.periodEndsYears !== undefined &&
           (c.continuingEducation ?? []).some((p) => p.part === 'leader'),
       ),
     ).toBe(true)

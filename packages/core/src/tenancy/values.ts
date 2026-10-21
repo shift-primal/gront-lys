@@ -55,6 +55,8 @@ export const memberEventKinds = [
   'approval_period_removed',
   'continuing_education_added',
   'continuing_education_removed',
+  // A class's special education day (spec 0023, AC-16, AC-21).
+  'special_education_changed',
 ] as const
 export const schoolStatuses = ['active', 'suspended', 'closed'] as const
 export const deputyAreas = ['mc', 'am146', 'tractor'] as const

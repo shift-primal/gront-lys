@@ -18,6 +18,7 @@ import {
   teaDeviationCreate,
 } from '@gront-lys/core/cases'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
+import { periodStart } from '@gront-lys/core/people'
 import { defaultLockOn } from '@gront-lys/core/planning'
 import type { Result } from '@gront-lys/core/result'
 import { hashPassword, symmetricEncrypt } from 'better-auth/crypto'
@@ -347,19 +348,12 @@ async function fillIn(
       ],
     )
     if (card.periodEndsYears !== undefined) {
+      const end = `${Number(today.slice(0, 4)) + card.periodEndsYears}-12-31`
       await write(
         'approval periods',
-        `insert into teacher_approval_period (school_id, member_id, period_ends_on)
-         values ($1, $2, $3) on conflict (school_id, member_id) do nothing`,
-        [sid, mid, `${Number(today.slice(0, 4)) + card.periodEndsYears}-12-31`],
-      )
-    }
-    if (card.healthDeliveredDays !== undefined) {
-      await write(
-        'health certificates',
-        `insert into teacher_health (school_id, member_id, delivered_on)
-         values ($1, $2, $3) on conflict (school_id, member_id) do nothing`,
-        [sid, mid, day(card.healthDeliveredDays)],
+        `insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on)
+         values ($1, $2, $3, $4) on conflict (school_id, member_id) do nothing`,
+        [sid, mid, periodStart(end), end],
       )
     }
     for (const done of card.continuingEducation ?? []) {

@@ -16,7 +16,6 @@ import {
   teacherApprovalPeriod,
   teacherCompetence,
   teacherContinuingEducation,
-  teacherHealth,
   teacherProfile,
 } from './schema/index.ts'
 import { listOfferedClasses, type OfferedClass } from './school-info.ts'
@@ -63,7 +62,7 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
       familyName: member.familyName,
       employmentStatus: teacherProfile.employmentStatus,
       teachesFirstAid: teacherProfile.teachesFirstAid,
-      healthDeliveredOn: teacherHealth.deliveredOn,
+      approvalPeriodStartsOn: teacherApprovalPeriod.periodStartsOn,
       approvalPeriodEndsOn: teacherApprovalPeriod.periodEndsOn,
     })
     .from(member)
@@ -72,13 +71,6 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
       and(
         eq(teacherProfile.schoolId, member.schoolId),
         eq(teacherProfile.memberId, member.id),
-      ),
-    )
-    .leftJoin(
-      teacherHealth,
-      and(
-        eq(teacherHealth.schoolId, member.schoolId),
-        eq(teacherHealth.memberId, member.id),
       ),
     )
     .leftJoin(
@@ -142,8 +134,10 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
     status: m.status,
     employmentStatus: m.employmentStatus ?? 'active',
     teachesFirstAid: m.teachesFirstAid ?? false,
-    approvalPeriodEndsOn: m.approvalPeriodEndsOn ?? undefined,
-    healthDeliveredOn: m.healthDeliveredOn ?? undefined,
+    approvalPeriod:
+      m.approvalPeriodStartsOn && m.approvalPeriodEndsOn
+        ? { startsOn: m.approvalPeriodStartsOn, endsOn: m.approvalPeriodEndsOn }
+        : undefined,
     continuingEducation: partsOf.get(m.id) ?? [],
     competences: competencesOf.get(m.id) ?? [],
     authorisations: (authorisationsOf.get(m.id) ?? []).map((a) => ({
@@ -151,6 +145,7 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
       classCode: a.classCode,
       version: a.version,
       endedOn: a.endedOn,
+      specialEducationOn: a.specialEducationOn,
       checks: a.checks,
     })),
   }))

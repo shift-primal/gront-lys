@@ -3,6 +3,7 @@ import {
   confirmAuthorisationForm,
   endAuthorisationForm,
   removeAuthorisationForm,
+  specialEducationForm,
 } from '@gront-lys/core/people'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -25,6 +26,7 @@ import {
   confirmAuthorisationAction,
   endAuthorisationAction,
   removeAuthorisationAction,
+  saveSpecialEducationAction,
 } from '../../../src/features/teachers/authorisation-actions.ts'
 import { signedInAs } from '../../support/signed-in'
 
@@ -143,6 +145,27 @@ describe.skipIf(!testEnv)('the class authorisation actions', () => {
       handler: (ctx) => removeAuthorisationAction(ctx, now),
     })
 
+  const special = (
+    userId: string,
+    id: string,
+    version: number,
+    specialEducationOn: string,
+  ) =>
+    runSchoolAction(deps(userId), {
+      action: 'authorisation.confirm',
+      hideForbidden: true,
+      data: {
+        slug: school.slug,
+        // As the dialog sends it: an empty day clears it.
+        ...specialEducationForm.parse({
+          id,
+          version,
+          specialEducationOn: specialEducationOn || undefined,
+        }),
+      },
+      handler: (ctx) => saveSpecialEducationAction(ctx, now),
+    })
+
   const open = (userId: string, memberId: string) =>
     runSchoolAction(deps(userId), {
       action: 'teacher.viewCard',
@@ -211,6 +234,38 @@ describe.skipIf(!testEnv)('the class authorisation actions', () => {
       ok: false,
       error: 'stale',
     })
+  })
+
+  // Spec 0023, AC-21: the leader records and clears a class's special education day, never one
+  // after today, and the card shows it.
+  it('records the special education day for the leader only', async () => {
+    const card = await open(leaderUser, teacher)
+    if (!card.ok) throw new Error(card.error)
+    const row = card.value.authorisations.current.find(
+      (r) => r.classCode === 'B',
+    )
+    if (!row) throw new Error('no B row')
+    expect(await special(teacherUser, row.id, row.version, today)).toEqual({
+      ok: false,
+      error: 'not_found',
+    })
+    expect(
+      await special(leaderUser, row.id, row.version, '2026-10-17'),
+    ).toEqual({ ok: false, error: 'in_future' })
+    const saved = await special(leaderUser, row.id, row.version, '2025-05-02')
+    if (!saved.ok) throw new Error(saved.error)
+    expect(await special(leaderUser, row.id, row.version, today)).toEqual({
+      ok: false,
+      error: 'stale',
+    })
+    const after = await open(teacherUser, teacher)
+    if (!after.ok) throw new Error(after.error)
+    expect(
+      after.value.authorisations.current.find((r) => r.id === row.id),
+    ).toMatchObject({ specialEducationOn: '2025-05-02' })
+    expect(
+      (await special(leaderUser, row.id, saved.value.version, '')).ok,
+    ).toBe(true)
   })
 
   it('ends and removes for the leader only, and lists every check newest first (AC-5, AC-7)', async () => {

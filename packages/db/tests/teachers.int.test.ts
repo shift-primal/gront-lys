@@ -1,3 +1,4 @@
+import { periodStart } from '@gront-lys/core/people'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { changeMemberRole } from '../src/people-admin.ts'
@@ -13,7 +14,6 @@ import {
   saveTeacherCompetence,
   saveTeacherContact,
   saveTeacherEmployment,
-  saveTeacherHealth,
   saveTeacherTeaching,
 } from '../src/teachers.ts'
 import { type Tx, withSchool } from '../src/tenancy.ts'
@@ -291,8 +291,7 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         sql`update teacher_profile set teacher_can_edit_contact = false where member_id = ${teacher}`,
         sql`update teacher_profile set member_id = ${other} where member_id = ${teacher}`,
         sql`insert into teacher_profile (school_id, member_id) values (${s.id}, ${teacher})`,
-        sql`insert into teacher_health (school_id, member_id, delivered_on) values (${s.id}, ${teacher}, ${today})`,
-        sql`insert into teacher_approval_period (school_id, member_id, period_ends_on) values (${s.id}, ${teacher}, '2026-12-31')`,
+        sql`insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on) values (${s.id}, ${teacher}, '2025-01-01', '2026-12-31')`,
         sql`insert into teacher_continuing_education (school_id, member_id, part, completed_on) values (${s.id}, ${teacher}, 'general', ${today})`,
         sql`insert into teacher_competence (school_id, member_id, kind, valid_from) values (${s.id}, ${teacher}, 'other', ${today})`,
       ]) {
@@ -328,26 +327,12 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
     })
 
     it('shows a teacher only their own rows, and office or the platform none (AC-15)', async () => {
-      await asLeader((tx) =>
-        saveTeacherHealth(tx, {
-          ...byLeader(other),
-          version: undefined,
-          deliveredOn: '2026-08-01',
-          today,
-        }),
-      )
-      const seen = await run(teacherAccount, (tx) =>
-        tx.execute(sql`select member_id from teacher_health`),
-      )
-      expect(seen.rows).toEqual([])
       const own = await run(teacherAccount, (tx) =>
         tx.execute(sql`select member_id from teacher_profile`),
       )
       expect(own.rows).toEqual([{ member_id: teacher }])
       const asOffice = await run(officeAccount, (tx) =>
-        tx.execute(
-          sql`select 1 from teacher_profile union all select 1 from teacher_health`,
-        ),
+        tx.execute(sql`select 1 from teacher_profile`),
       )
       expect(asOffice.rows).toEqual([])
       expect(
@@ -367,57 +352,19 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
     })
   })
 
-  describe('health (AC-7, spec 0023 AC-3)', () => {
-    it('sets, changes, keeps and removes the date, one event each', async () => {
-      const fresh = await newTeacher()
-      const save = (version: number | undefined, deliveredOn?: string) =>
-        asLeader((tx) =>
-          saveTeacherHealth(tx, {
-            ...byLeader(fresh),
-            version,
-            deliveredOn,
-            today,
-          }),
-        )
-      expect(await save(undefined, '2026-08-01')).toEqual({
-        ok: true,
-        value: { version: 1 },
-      })
-      expect(await save(1, '2026-09-01')).toEqual({
-        ok: true,
-        value: { version: 2 },
-      })
-      expect(await save(2, '2026-09-01')).toEqual({
-        ok: true,
-        value: { version: 2 },
-      })
-      expect(await save(1, '2026-09-15')).toEqual({ ok: false, error: 'stale' })
-      expect(await save(2, '2047-01-01')).toEqual({
-        ok: false,
-        error: 'invalid_date',
-      })
-      // Spec 0023, AC-3: a delivery is never after today.
-      expect(await save(2, '2026-10-15')).toEqual({
-        ok: false,
-        error: 'in_future',
-      })
-      expect(await save(2)).toEqual({ ok: true, value: { version: undefined } })
-      expect(await events(fresh)).toEqual([
-        'health_changed',
-        'health_changed',
-        'health_removed',
-      ])
-    })
-  })
-
   describe('approval period and etterutdanning (spec 0023)', () => {
-    it('sets, changes, keeps and removes the period end, one event each (AC-1, AC-16)', async () => {
+    it('sets, changes, keeps and removes the period, one event each (AC-1, AC-16)', async () => {
       const fresh = await newTeacher()
-      const save = (version: number | undefined, periodEndsOn?: string) =>
+      const save = (
+        version: number | undefined,
+        periodEndsOn?: string,
+        periodStartsOn = periodEndsOn && periodStart(periodEndsOn),
+      ) =>
         asLeader((tx) =>
           saveApprovalPeriod(tx, {
             ...byLeader(fresh),
             version,
+            periodStartsOn,
             periodEndsOn,
             today,
           }),
@@ -439,7 +386,20 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         ok: false,
         error: 'invalid_date',
       })
-      expect(await save(2)).toEqual({ ok: true, value: { version: undefined } })
+      // A start the leader typed, and one not before the end.
+      expect(await save(2, '2031-12-31', '2026-01-01')).toEqual({
+        ok: true,
+        value: { version: 3 },
+      })
+      expect(await save(3, '2031-12-31', '2031-12-31')).toEqual({
+        ok: false,
+        error: 'start_not_before_end',
+      })
+      expect(await save(3, undefined, '2026-01-01')).toEqual({
+        ok: false,
+        error: 'invalid_date',
+      })
+      expect(await save(3)).toEqual({ ok: true, value: { version: undefined } })
       expect(await save(undefined)).toEqual({
         ok: true,
         value: { version: undefined },
@@ -447,8 +407,16 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
       expect(await events(fresh)).toEqual([
         'approval_period_changed',
         'approval_period_changed',
+        'approval_period_changed',
         'approval_period_removed',
       ])
+      // The database holds the start before the end too.
+      expect(
+        await stateAs(
+          leaderAccount,
+          sql`insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on) values (${s.id}, ${fresh}, '2026-12-31', '2026-12-31')`,
+        ),
+      ).toBe('23514')
     })
 
     it('adds and removes a part, refusing a duplicate and a future day (AC-5, AC-16)', async () => {
@@ -506,26 +474,21 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         'continuing_education_removed',
       ])
       const card = await asLeader((tx) =>
-        readTeacherCard(tx, { memberId: fresh, withHealth: true }),
+        readTeacherCard(tx, { memberId: fresh, withApproval: true }),
       )
       expect(card?.continuingEducation.map((r) => r.completedOn)).toEqual([
         '2026-02-01',
       ])
     })
 
-    it('reads the period, health and parts on the card, and only with the health rule (AC-14)', async () => {
+    it('reads the period and parts on the card, and only when asked (AC-14)', async () => {
       const fresh = await newTeacher()
       await asLeader(async (tx) => {
         await saveApprovalPeriod(tx, {
           ...byLeader(fresh),
           version: undefined,
+          periodStartsOn: '2025-01-01',
           periodEndsOn: '2026-12-31',
-          today,
-        })
-        await saveTeacherHealth(tx, {
-          ...byLeader(fresh),
-          version: undefined,
-          deliveredOn: '2026-08-01',
           today,
         })
         await addContinuingEducation(tx, {
@@ -536,25 +499,21 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         })
       })
       const card = await asLeader((tx) =>
-        readTeacherCard(tx, { memberId: fresh, withHealth: true }),
+        readTeacherCard(tx, { memberId: fresh, withApproval: true }),
       )
-      expect(card?.approvalPeriod).toEqual({ endsOn: '2026-12-31', version: 1 })
-      expect(card?.health).toEqual({ deliveredOn: '2026-08-01', version: 1 })
+      expect(card?.approvalPeriod).toEqual({
+        startsOn: '2025-01-01',
+        endsOn: '2026-12-31',
+        version: 1,
+      })
       expect(
         card?.continuingEducation.map((r) => [r.part, r.completedOn]),
       ).toEqual([['general', '2025-05-01']])
       const hidden = await asLeader((tx) =>
-        readTeacherCard(tx, { memberId: fresh, withHealth: false }),
+        readTeacherCard(tx, { memberId: fresh, withApproval: false }),
       )
       expect(hidden?.approvalPeriod).toBeUndefined()
       expect(hidden?.continuingEducation).toEqual([])
-      const listed = await asLeader((tx) =>
-        listTeachers(tx, { q: undefined, status: 'current', page: 1 }),
-      )
-      expect(listed.rows.find((r) => r.id === fresh)).toMatchObject({
-        healthDeliveredOn: '2026-08-01',
-        approvalPeriodEndsOn: '2026-12-31',
-      })
     })
 
     it('shows the person their own rows and hides another person’s (AC-14)', async () => {
@@ -563,6 +522,7 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
           await saveApprovalPeriod(tx, {
             ...byLeader(memberId),
             version: undefined,
+            periodStartsOn: '2026-01-01',
             periodEndsOn: '2027-12-31',
             today,
           })
@@ -607,7 +567,7 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
       expect(
         await stateAs(
           leaderAccount,
-          sql`insert into teacher_approval_period (school_id, member_id, period_ends_on) values (${s.id}, ${office}, '2026-12-31')`,
+          sql`insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on) values (${s.id}, ${office}, '2025-01-01', '2026-12-31')`,
         ),
       ).toBe('23514')
       expect(
@@ -632,20 +592,12 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         }),
       )
 
-    it('sets left, deletes the health date and deactivates the member, all logged', async () => {
+    it('sets left and deactivates the member, all logged', async () => {
       const fresh = await newTeacher()
-      await asLeader((tx) =>
-        saveTeacherHealth(tx, {
-          ...byLeader(fresh),
-          version: undefined,
-          deliveredOn: '2026-08-01',
-          today,
-        }),
-      )
-      // Spec 0023, AC-15: the period end and the part rows stay.
+      // Spec 0023, AC-15: the period and the part rows stay.
       await dbs.owner.query(
-        `insert into teacher_approval_period (school_id, member_id, period_ends_on)
-         values ($1, $2, '2026-12-31')`,
+        `insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on)
+         values ($1, $2, '2025-01-01', '2026-12-31')`,
         [s.id, fresh],
       )
       await dbs.owner.query(
@@ -659,11 +611,10 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
       })
       expect((await profile(fresh))?.employment_status).toBe('left')
       const { rows } = await dbs.owner.query(
-        `select m.status, (select count(*)::int from teacher_health h where h.member_id = m.id) as health
-           from member m where m.id = $1`,
+        'select status from member where id = $1',
         [fresh],
       )
-      expect(rows[0]).toEqual({ status: 'deactivated', health: 0 })
+      expect(rows[0]).toEqual({ status: 'deactivated' })
       const { rows: kept } = await dbs.owner.query(
         `select (select count(*)::int from teacher_approval_period where member_id = $1) as period,
            (select count(*)::int from teacher_continuing_education where member_id = $1) as parts`,
@@ -671,9 +622,7 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
       )
       expect(kept[0]).toEqual({ period: 1, parts: 1 })
       expect(await events(fresh)).toEqual([
-        'health_changed',
         'employment_changed',
-        'health_removed',
         'member_deactivated',
       ])
     })
@@ -766,29 +715,6 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
       expect(await change()).toEqual({ ok: true, value: undefined })
     })
 
-    it('is refused while a health date exists with no profile row', async () => {
-      const fresh = await newTeacher()
-      await asLeader((tx) =>
-        saveTeacherHealth(tx, {
-          ...byLeader(fresh),
-          version: undefined,
-          deliveredOn: '2026-07-01',
-          today,
-        }),
-      )
-      expect(
-        await asLeader((tx) =>
-          changeMemberRole(tx, {
-            schoolId: s.id,
-            actorMemberId: leader,
-            memberId: fresh,
-            to: 'office',
-            now,
-          }),
-        ),
-      ).toEqual({ ok: false, error: 'teacher_card_open' })
-    })
-
     it('is refused while a period or a part exists with no profile row (spec 0023)', async () => {
       const toOffice = (memberId: string) =>
         asLeader((tx) =>
@@ -805,6 +731,7 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         saveApprovalPeriod(tx, {
           ...byLeader(withPeriod),
           version: undefined,
+          periodStartsOn: '2025-01-01',
           periodEndsOn: '2026-12-31',
           today,
         }),
@@ -873,7 +800,7 @@ describe.skipIf(!testEnv)('teacher list and card (spec 0013)', () => {
         error: 'in_future',
       })
       const card = await run(leaderAccount, (tx) =>
-        readTeacherCard(tx, { memberId: fresh, withHealth: false }),
+        readTeacherCard(tx, { memberId: fresh, withApproval: false }),
       )
       expect(card?.competences.map((c) => c.issuer)).toEqual([
         'Norsk Førstehjelpsråd',

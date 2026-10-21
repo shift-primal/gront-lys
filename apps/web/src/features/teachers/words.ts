@@ -4,7 +4,6 @@ import type {
   CompetenceKind,
   ContinuingEducationPart,
   EmploymentStatus,
-  RequirementState,
 } from '@gront-lys/core/people'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
@@ -37,20 +36,6 @@ export function statusWord(status: EmploymentStatus): {
   readonly tone: BadgeTone
 } {
   return { text: statusWords[status](), tone: statusTones[status] }
-}
-
-// The teacher list's "Mangler" or "Skal leveres" beside a health delivery (spec 0023, AC-13),
-// from the same core state the board reads.
-export function healthStateWord(
-  state: RequirementState | undefined,
-): { readonly text: string; readonly tone: BadgeTone } | undefined {
-  if (state === 'missing') {
-    return { text: m.teachers_requirement_missing(), tone: 'danger' }
-  }
-  if (state === 'due') {
-    return { text: m.teachers_requirement_due(), tone: 'warning' }
-  }
-  return undefined
 }
 
 // An etterutdanning part's name with its days (spec 0023, AC-4).
@@ -107,6 +92,8 @@ const refusals: Readonly<Record<string, () => string>> = {
   invalid_date: m.teachers_error_invalid_date,
   in_future: m.teachers_error_in_future,
   duplicate: m.teachers_error_duplicate,
+  start_not_before_end: m.teachers_error_start_not_before_end,
+  period_incomplete: m.teachers_error_period_incomplete,
   not_eligible: m.teachers_deputy_error_not_eligible,
 }
 

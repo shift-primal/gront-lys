@@ -50,12 +50,10 @@ export function DpaPage() {
             m.processing_data_contact(),
             m.processing_data_employment(),
             m.processing_data_competence(),
-            m.processing_data_health(),
             m.processing_data_cases(),
             m.processing_data_log(),
           ]}
         />
-        <Missing>{m.processing_missing_health()}</Missing>
       </LegalSection>
       <LegalSection id="instrukser" title={m.processing_instructions_title()}>
         <p>{m.processing_instructions_text()}</p>

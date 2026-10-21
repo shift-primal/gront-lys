@@ -18,20 +18,18 @@ import {
   type EmploymentStatus,
   editableSections,
   firstAidMissing,
-  healthState,
   isActiveAuthorisation,
   latestCheck,
   leaderCoversArea,
+  leaderEducationOn,
   type RemoveCompetenceForm,
   type RemoveContinuingEducationForm,
-  type RequirementState,
   type SaveCompetenceForm,
   shownEmploymentStatus,
   sortAuthorisations,
   sortCompetences,
   type TeacherContactForm,
   type TeacherEmploymentForm,
-  type TeacherHealthForm,
   type TeacherListStatus,
   type TeacherProfile,
   type TeacherTeachingForm,
@@ -62,7 +60,6 @@ import {
   saveTeacherCompetence,
   saveTeacherContact,
   saveTeacherEmployment,
-  saveTeacherHealth,
   saveTeacherTeaching,
 } from '@gront-lys/db'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
@@ -80,10 +77,6 @@ export type TeacherListRow = {
   readonly email: string | undefined
   readonly mobile: string | undefined
   readonly status: EmploymentStatus
-  // Spec 0023, AC-13: the delivery day, and "Mangler" or "Skal leveres" from core's
-  // `healthState`, the board's own rule; none for someone who has left.
-  readonly healthDeliveredOn: string | undefined
-  readonly healthState: RequirementState | undefined
   readonly tgk: boolean
   readonly tim: boolean
   readonly firstAid: boolean
@@ -140,11 +133,6 @@ export async function listTeachersAction(
       email: row.email,
       mobile: row.profile.mobile,
       status: shownEmploymentStatus(row, row.profile),
-      healthDeliveredOn: row.healthDeliveredOn,
-      healthState:
-        shownEmploymentStatus(row, row.profile) === 'left'
-          ? undefined
-          : healthState(row.healthDeliveredOn, row.approvalPeriodEndsOn, today),
       tgk: row.profile.teachesTgk,
       tim: row.profile.teachesTim,
       firstAid: row.profile.teachesFirstAid,
@@ -189,6 +177,8 @@ export type AuthorisationView = {
   readonly sortOrder: number
   readonly state: AuthorisationState
   readonly endedOn: string | undefined
+  // Spec 0023, AC-21: "Spesialutdanning fullført".
+  readonly specialEducationOn: string | undefined
   readonly createdDay: string
   readonly checks: readonly AuthorisationCheckView[]
   readonly endWarnings: readonly DeputyArea[]
@@ -240,6 +230,7 @@ export function authorisationView(
     sortOrder: row.sortOrder,
     state: authorisationState(row, row.checks, today),
     endedOn: row.endedOn,
+    specialEducationOn: row.specialEducationOn,
     createdDay: osloDay(row.createdAt),
     checks,
     endWarnings: row.endedOn ? [] : areasNeedingClass(row.classCode, heldAreas),
@@ -371,13 +362,8 @@ export type TeacherCardView = {
   readonly status: EmploymentStatus
   readonly profile: TeacherProfile
   readonly profileVersion: number | undefined
-  readonly showHealth: boolean
-  readonly health:
-    | { readonly deliveredOn: string; readonly version: number }
-    | undefined
-  // "Godkjenning og etterutdanning" (spec 0023), shown with the health date to the leader and the
-  // person only (AC-14): the period worked out in core, what each part owed stands at, and
-  // whether the delivery counts for this period.
+  // "Godkjenning og etterutdanning" (spec 0023), shown to the leader and the person only
+  // (AC-14): the period, the health reminder and what each part owed stands at, from core.
   readonly approval: ApprovalView | undefined
   readonly firstAidMissing: boolean
   readonly competences: {
@@ -406,12 +392,15 @@ async function cardFor(
   now: Date,
 ) {
   const today = osloDay(now)
-  const showHealth = can(actor, {
+  const showApproval = can(actor, {
     kind: 'school',
-    key: 'teacher.viewHealth',
+    key: 'teacher.viewCard',
     targetMemberId: memberId,
   }).ok
-  const card = await readTeacherCard(tx, { memberId, withHealth: showHealth })
+  const card = await readTeacherCard(tx, {
+    memberId,
+    withApproval: showApproval,
+  })
   if (!card) return err('not_found')
   const leader = can(actor, { kind: 'school', key: 'deputyArea.assign' }).ok
   const [authorisations, classes, deputy] = await Promise.all([
@@ -440,17 +429,14 @@ async function cardFor(
     status: shownEmploymentStatus(card.member, card.profile),
     profile: card.profile,
     profileVersion: card.profileVersion,
-    showHealth,
-    health: card.health,
-    approval: showHealth
+    approval: showApproval
       ? {
           ...approvalStatus(
             {
               role: card.member.role,
-              periodEndsOn: card.approvalPeriod?.endsOn,
-              healthDeliveredOn: card.health?.deliveredOn,
+              period: card.approvalPeriod,
               rows: card.continuingEducation,
-              activeClassCodes: authorisations
+              activeClasses: authorisations
                 .filter((row) =>
                   isActiveAuthorisation(
                     authorisationState(row, row.checks, today),
@@ -458,7 +444,11 @@ async function cardFor(
                     card.profile,
                   ),
                 )
-                .map((row) => row.classCode),
+                .map((row) => ({
+                  code: row.classCode,
+                  specialEducationOn: row.specialEducationOn,
+                })),
+              leaderEducationOn: leaderEducationOn(card.competences),
             },
             today,
           ),
@@ -501,8 +491,8 @@ async function cardFor(
   return ok(view)
 }
 
-// One card (AC-1, AC-4, AC-5): the header and every section, the health date only for the leader
-// and the card's own person.
+// One card (AC-1, AC-4, AC-5): the header and every section, the approval section only for the
+// leader and the card's own person.
 export function getTeacherCardAction(
   ctx: Ctx<{ readonly memberId: string }>,
   now = new Date(),
@@ -569,20 +559,7 @@ export function saveTeacherEmploymentAction(
   })
 }
 
-// "Helseattest" (AC-7, spec 0023 AC-3): no `deliveredOn` removes the date.
-export function saveTeacherHealthAction(
-  { tx, scope, data }: Ctx<TeacherHealthForm>,
-  now = new Date(),
-) {
-  return saveTeacherHealth(tx, {
-    ...writer(scope, data.memberId, now),
-    version: data.version,
-    deliveredOn: data.deliveredOn,
-    today: osloDay(now),
-  })
-}
-
-// "Godkjenningsperioden slutter" (spec 0023, AC-1): no `periodEndsOn` removes the date.
+// "Godkjenningsperioden startet" and "slutter" (spec 0023, AC-1): neither date removes the period.
 export function saveApprovalPeriodAction(
   { tx, scope, data }: Ctx<ApprovalPeriodForm>,
   now = new Date(),
@@ -590,6 +567,7 @@ export function saveApprovalPeriodAction(
   return saveApprovalPeriod(tx, {
     ...writer(scope, data.memberId, now),
     version: data.version,
+    periodStartsOn: data.periodStartsOn,
     periodEndsOn: data.periodEndsOn,
     today: osloDay(now),
   })

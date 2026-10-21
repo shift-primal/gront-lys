@@ -33,8 +33,8 @@ describe('the readiness words', () => {
     expect(gapText(gap('continuing_education_due'))).toBe(
       'Generell del (5 dager) er ikke registrert som fullført. Fristen er 30. juni 2026',
     )
-    expect(gapText(gap('health_missing'))).toBe(
-      'Helseattesten ble ikke levert i perioden som sluttet 30. juni 2026',
+    expect(gapText(gap('health_unconfirmed'))).toBe(
+      'Perioden sluttet 30. juni 2026. Sjekk på Din side hos Statens vegvesen at personen er regodkjent, og registrer den nye perioden.',
     )
   })
 

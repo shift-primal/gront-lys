@@ -15,6 +15,7 @@ function auth(
   code: string,
   until = '2029-12-31',
   endedOn?: string,
+  specialEducationOn?: string,
 ): ReadinessAuthorisation {
   n += 1
   return {
@@ -22,6 +23,7 @@ function auth(
     classCode: code,
     version: 1,
     endedOn,
+    specialEducationOn,
     checks:
       until !== 'waiting'
         ? [
@@ -46,8 +48,7 @@ function member(
     employmentStatus: 'active',
     teachesFirstAid: false,
     // A period far enough ahead that nothing is due yet (spec 0023).
-    approvalPeriodEndsOn: '2031-12-31',
-    healthDeliveredOn: undefined,
+    approvalPeriod: { startsOn: '2027-01-01', endsOn: '2031-12-31' },
     continuingEducation: [],
     competences: [],
     authorisations: [],
@@ -144,15 +145,24 @@ describe('class cover (spec 0022, AC-4, AC-5)', () => {
     expect(taught?.tone).toBe('ok')
   })
 
-  it('counts B for B78, and BE or B96 for B96', () => {
+  it('counts B for B78, and only BE for B96 (tlf § 9 (1))', () => {
     expect(coveringClasses('B78')).toEqual(['B'])
-    expect(coveringClasses('B96')).toEqual(['B96', 'BE'])
+    expect(coveringClasses('B96')).toEqual(['BE'])
     const f = facts(['B78', 'B96'], [leader(auth('B'), auth('BE'))])
     expect(classOf(f, 'B78')?.cover.by).toBe('leader')
     expect(classOf(f, 'B96')?.cover.by).toBe('leader')
     expect(classOf(facts(['B96'], [leader(auth('B'))]), 'B96')?.cover.by).toBe(
       'none',
     )
+    const b96Only = classOf(
+      facts(
+        ['B96'],
+        [leader(auth('B96')), member('t', { authorisations: [auth('B96')] })],
+      ),
+      'B96',
+    )
+    expect(b96Only?.cover.by).toBe('none')
+    expect(b96Only?.teacherCount).toBe(0)
   })
 
   it('lets the area holder cover the area’s classes', () => {
@@ -345,8 +355,9 @@ describe('counts (spec 0022, AC-9, AC-10)', () => {
   })
 })
 
-describe('approval period (spec 0023, AC-7 to AC-10)', () => {
+describe('approval period (spec 0023, AC-7 to AC-10, AC-19 to AC-22)', () => {
   const end = '2026-12-31'
+  const group1 = { startsOn: '2025-01-01', endsOn: end }
   const peopleOn = (day: string, members: readonly ReadinessMember[]) =>
     readiness(facts([], members), day).people
   const done = (part: string, completedOn = '2025-03-01') => ({
@@ -356,9 +367,9 @@ describe('approval period (spec 0023, AC-7 to AC-10)', () => {
   })
   const ready = { competences: [course] }
 
-  it('gives one yellow gap and nothing else without a period end', () => {
+  it('gives one yellow gap and nothing else without a period', () => {
     const [p] = peopleOn('2027-03-01', [
-      member('t', { approvalPeriodEndsOn: undefined }),
+      member('t', { approvalPeriod: undefined }),
     ])
     expect(p?.gaps).toEqual([
       {
@@ -371,9 +382,9 @@ describe('approval period (spec 0023, AC-7 to AC-10)', () => {
     ])
   })
 
-  it('turns the health certificate yellow on the window start and red the day after the end', () => {
+  it('reminds about the health certificate from the window start, and stays yellow after the end', () => {
     const t = member('t', {
-      approvalPeriodEndsOn: end,
+      approvalPeriod: group1,
       continuingEducation: [done('general')],
     })
     expect(peopleOn('2026-06-30', [leader(), t])).toEqual(
@@ -381,33 +392,24 @@ describe('approval period (spec 0023, AC-7 to AC-10)', () => {
     )
     for (const day of ['2026-07-01', end]) {
       const p = peopleOn(day, [t]).find((x) => x.memberId === 't')
-      expect(p?.gaps.map((g) => [g.kind, g.rule, g.date])).toEqual([
-        ['health_due', 'tlf_18_5', end],
+      expect(p?.gaps.map((g) => [g.kind, g.tone, g.rule, g.date])).toEqual([
+        ['health_due', 'warning', 'tlf_18_5', end],
       ])
+      expect(p?.gaps[0]?.fix).toEqual({
+        kind: 'card',
+        memberId: 't',
+        section: 'godkjenning',
+      })
     }
     const late = peopleOn('2027-01-01', [t]).find((x) => x.memberId === 't')
     expect(late?.gaps.map((g) => [g.kind, g.tone, g.rule])).toEqual([
-      ['health_missing', 'danger', 'tlf_20'],
+      ['health_unconfirmed', 'warning', 'tlf_20'],
     ])
-  })
-
-  it('counts a delivery only inside the window', () => {
-    const on = (deliveredOn: string) =>
-      peopleOn('2026-11-01', [
-        member('t', {
-          approvalPeriodEndsOn: end,
-          healthDeliveredOn: deliveredOn,
-          continuingEducation: [done('general')],
-        }),
-      ])
-    expect(on('2026-07-01')).toEqual([])
-    expect(kinds(on('2026-06-30')[0]?.gaps ?? [])).toEqual(['health_due'])
   })
 
   it('turns each missing part yellow twelve months ahead and red after the end, with its rule', () => {
     const t = member('t', {
-      approvalPeriodEndsOn: end,
-      healthDeliveredOn: '2026-08-01',
+      approvalPeriod: group1,
       authorisations: [auth('B'), auth('A2'), auth('C')],
     })
     expect(peopleOn('2025-12-31', [t])).toEqual([])
@@ -426,7 +428,16 @@ describe('approval period (spec 0023, AC-7 to AC-10)', () => {
     ])[0]
     expect(missing?.gaps.map((g) => [g.kind, g.part, g.tone])).toEqual([
       ['continuing_education_missing', 'mc', 'danger'],
+      ['health_unconfirmed', undefined, 'warning'],
     ])
+  })
+
+  it('counts from the stored start, not one derived from the end', () => {
+    const t = member('t', {
+      approvalPeriod: { startsOn: '2026-01-01', endsOn: '2030-12-31' },
+      continuingEducation: [done('general', '2027-05-01')],
+    })
+    expect(peopleOn('2030-03-01', [t])).toEqual([])
   })
 
   it('asks the faglig leder for the leader part and a deputy lead not', () => {
@@ -434,7 +445,7 @@ describe('approval period (spec 0023, AC-7 to AC-10)', () => {
     const leaderGaps = peopleOn(at, [
       member('leader', {
         role: 'faglig_leder',
-        approvalPeriodEndsOn: end,
+        approvalPeriod: group1,
         continuingEducation: [done('general')],
         ...ready,
       }),
@@ -445,7 +456,7 @@ describe('approval period (spec 0023, AC-7 to AC-10)', () => {
     const deputy = peopleOn(at, [
       member('d', {
         role: 'deputy_lead',
-        approvalPeriodEndsOn: end,
+        approvalPeriod: group1,
         continuingEducation: [done('general')],
       }),
     ])
@@ -456,15 +467,74 @@ describe('approval period (spec 0023, AC-7 to AC-10)', () => {
     ])
   })
 
-  it('never counts a row from an earlier period, so a new end date asks again (AC-10)', () => {
-    const t = (periodEnd: string) =>
+  it('owes nothing this period for a new approval, and puts it on hold without the general part', () => {
+    const t = (rows: readonly ReturnType<typeof done>[]) =>
       member('t', {
-        approvalPeriodEndsOn: periodEnd,
-        healthDeliveredOn: '2026-08-01',
+        approvalPeriod: group1,
+        authorisations: [auth('BE', '2031-12-31', undefined, '2025-06-01')],
+        continuingEducation: rows,
+      })
+    expect(
+      peopleOn('2026-03-01', [t([])])[0]?.gaps.map((g) => [g.kind, g.part]),
+    ).toEqual([['continuing_education_due', 'general']])
+    const after = peopleOn('2027-01-01', [t([])])[0]
+    expect(after?.gaps.map((g) => [g.kind, g.part, g.tone, g.rule])).toEqual([
+      ['continuing_education_missing', 'general', 'danger', 'tlf_19_1'],
+      ['health_unconfirmed', undefined, 'warning', 'tlf_20'],
+      ['continuing_education_on_hold', 'be', 'warning', 'svv_new_approval'],
+    ])
+    expect(
+      kinds(peopleOn('2027-01-01', [t([done('general')])])[0]?.gaps ?? []),
+    ).toEqual(['health_unconfirmed'])
+  })
+
+  it('covers the leader part from a faglig leder education taken in 2025', () => {
+    const gaps = peopleOn('2026-06-01', [
+      member('leader', {
+        role: 'faglig_leder',
+        approvalPeriod: group1,
+        continuingEducation: [done('general')],
+        competences: [{ ...course, validFrom: '2025-04-01' }],
+      }),
+    ])
+    expect(gaps).toEqual([])
+  })
+
+  it('flags B96 without BE in yellow, and owes no BE part for it (AC-22)', () => {
+    const p = peopleOn('2026-03-01', [
+      member('t', {
+        authorisations: [auth('B'), auth('B96')],
+      }),
+    ])[0]
+    expect(p?.gaps).toEqual([
+      {
+        kind: 'b96_without_be',
+        tone: 'warning',
+        rule: 'tlf_9_1',
+        fix: { kind: 'card', memberId: 't', section: 'klassegodkjenninger' },
+        memberId: 't',
+        classCode: 'B96',
+      },
+    ])
+    expect(
+      peopleOn('2026-03-01', [
+        member('t', { authorisations: [auth('B96'), auth('BE')] }),
+      ]),
+    ).toEqual([])
+  })
+
+  it('never counts a row from an earlier period, so a new period asks again (AC-10)', () => {
+    const t = (period: { startsOn: string; endsOn: string }) =>
+      member('t', {
+        approvalPeriod: period,
         continuingEducation: [done('general', '2025-02-01')],
       })
-    expect(peopleOn('2027-01-02', [t(end)])).toEqual([])
-    const next = peopleOn('2031-07-01', [t('2031-12-31')])[0]
+    expect(kinds(peopleOn('2027-01-02', [t(group1)])[0]?.gaps ?? [])).toEqual([
+      'health_unconfirmed',
+    ])
+    const next = peopleOn('2031-07-01', [
+      t({ startsOn: '2027-01-01', endsOn: '2031-12-31' }),
+    ])[0]
     expect(kinds(next?.gaps ?? [])).toEqual([
       'health_due',
       'continuing_education_due',

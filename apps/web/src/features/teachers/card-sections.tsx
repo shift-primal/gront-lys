@@ -5,7 +5,6 @@ import {
   latestCardDay,
   teacherContactFields,
   teacherEmploymentFields,
-  teacherHealthFields,
   teacherTeachingFields,
 } from '@gront-lys/core/people'
 import { m } from '@gront-lys/i18n/messages'
@@ -26,17 +25,13 @@ import type { z } from 'zod'
 import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
 import { EditableSection } from '#/features/shell/editable-section'
 import type { TeacherCardView } from './actions'
-import { HealthDate } from './health-date'
 import {
   saveTeacherContact,
   saveTeacherEmployment,
-  saveTeacherHealth,
   saveTeacherTeaching,
 } from './server'
 import {
-  day,
   periodText,
-  refusalText,
   sectionResult,
   statusWord,
   teacherFieldError,
@@ -50,10 +45,6 @@ type SectionProps = {
   readonly schoolSlug: string
   readonly card: TeacherCardView
 }
-
-type Answer =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly error: string }
 
 type FieldApi<V> = {
   readonly name: string
@@ -273,8 +264,7 @@ const notice = () => (
   <InlineStatus tone="info">{m.teachers_employment_notice()}</InlineStatus>
 )
 
-// "Ansettelse" (AC-8, AC-9). "Sluttet" asks first: it deactivates the person and deletes the
-// health date.
+// "Ansettelse" (AC-8, AC-9). "Sluttet" asks first: it deactivates the person.
 export function EmploymentSection({ schoolSlug, card }: SectionProps) {
   const stepUp = useStepUp()
   const router = useRouter()
@@ -426,148 +416,6 @@ export function EmploymentSection({ schoolSlug, card }: SectionProps) {
         }
       />
       {stepUp.dialog}
-    </>
-  )
-}
-
-// "Helseattest" (AC-7, spec 0023 AC-3): the delivery date only, never the certificate. "Fjern
-// datoen" asks first.
-export function HealthSection({ schoolSlug, card }: SectionProps) {
-  const router = useRouter()
-  const [removing, setRemoving] = useState(false)
-  const [failure, setFailure] = useState<string | undefined>()
-  const startOf = (c: TeacherCardView) => ({
-    deliveredOn: c.health?.deliveredOn ?? '',
-  })
-  const form = useForm({
-    defaultValues: startOf(card),
-    validators: { onSubmit: teacherHealthFields },
-    onSubmit: async ({ value }) => {
-      const sent = await saveTeacherHealth({
-        data: {
-          slug: schoolSlug,
-          memberId: card.memberId,
-          version: card.health?.version,
-          deliveredOn: value.deliveredOn,
-        },
-      }).catch(() => undefined)
-      answer.current = sectionResult(sent)
-      if (answer.current.ok) {
-        form.reset(value)
-        await router.invalidate()
-      }
-    },
-  })
-  const { answer, save } = useSave(form)
-  const dirty = useStore(form.store, (s) => !s.isDefaultValue)
-
-  async function remove() {
-    setFailure(undefined)
-    const sent: Answer | undefined = await saveTeacherHealth({
-      data: {
-        slug: schoolSlug,
-        memberId: card.memberId,
-        version: card.health?.version,
-      },
-    }).catch(() => undefined)
-    if (!sent?.ok) {
-      setFailure(sent ? refusalText(sent.error) : m.admin_failed())
-      return
-    }
-    setRemoving(false)
-    form.reset({ deliveredOn: '' })
-    await router.invalidate()
-  }
-
-  // Spec 0023, AC-3: with a period end, when the delivery is due.
-  const period = card.approval?.period
-  const note = () => (
-    <div className="flex flex-col gap-2">
-      {period ? (
-        <p>
-          {m.teachers_health_window({
-            from: day(period.healthWindowStart),
-            to: day(period.end),
-          })}
-        </p>
-      ) : null}
-      <p className="text-sm text-text-muted">{m.teachers_health_note()}</p>
-    </div>
-  )
-  const read = () => (
-    <div className="flex flex-col gap-4">
-      <DescriptionList
-        items={[
-          {
-            term: m.teachers_field_delivered_on(),
-            detail: <HealthDate card={card} />,
-          },
-        ]}
-      />
-      {note()}
-      {card.editable.health && card.health ? (
-        <div>
-          <Button variant="secondary" onClick={() => setRemoving(true)}>
-            {m.teachers_health_remove()}
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  )
-
-  if (!card.editable.health) {
-    return (
-      <ReadCard id="helseattest" title={m.teachers_health_heading()}>
-        {read()}
-      </ReadCard>
-    )
-  }
-  return (
-    <>
-      <EditableSection
-        id="helseattest"
-        title={m.teachers_health_heading()}
-        isDirty={dirty}
-        labels={{ edit: m.teachers_edit() }}
-        renderRead={read}
-        renderEdit={() => (
-          <div className="flex flex-col gap-4">
-            <form.Field name="deliveredOn">
-              {(field) => (
-                <DateField
-                  field={field}
-                  label={m.teachers_field_delivered_on()}
-                  required
-                  today={card.today}
-                  max={card.today}
-                />
-              )}
-            </form.Field>
-            {note()}
-          </div>
-        )}
-        onSave={save}
-        onKeepMine={save}
-        onCancel={() => form.reset(startOf(card))}
-      />
-      <Dialog
-        open={removing}
-        onOpenChange={setRemoving}
-        title={m.teachers_health_remove_title()}
-        description={m.teachers_health_remove_body()}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setRemoving(false)}>
-              {m.teachers_cancel()}
-            </Button>
-            <Button variant="danger" onClick={() => void remove()}>
-              {m.teachers_health_remove()}
-            </Button>
-          </>
-        }
-      >
-        <InlineStatus tone="danger">{failure}</InlineStatus>
-      </Dialog>
     </>
   )
 }
