@@ -48,7 +48,7 @@ The work touches the permission model (a new reader of closed schools, a new cas
 
 ### Cases about the faglig leder
 
-**A new audience `owner` on deviations (chosen).** Visibility stays in `app_case_visible`, leading in `isCaseLeader`, so every list, count and log follows without new filters. The deviation flow already has everything a concern needs (statements, assessment, conclusion, sharing with an affected person).
+**A new audience `owner_rep` on deviations (chosen).** Visibility stays in `app_case_visible`, leading in `isCaseLeader`, so every list, count and log follows without new filters. The deviation flow already has everything a concern needs (statements, assessment, conclusion, sharing with an affected person).
 
 **A separate "varsling" form outside the case model.** Its own visibility rules, timeline and inbox, which spec 0020 and spec 0026 already rejected for meetings and hospitering.
 
@@ -70,3 +70,15 @@ Sources: `docs/legal/` (tof, gdpr.md), spec 0024's rationale, `docs/privacy/reco
 - **Concerns about the leader**: not regulated in the driving school rules. aml § 2 A-2 (1) (internal reporting to the employer or its representative), § 2 A-2 (2) (always to a public authority), § 2 A-6 (1) (routines at five or more employees). A lawyer should confirm whether teachers are employees, who the employer is, and whether the tool may be the routine.
 - **Art. 28 (3) g**: deletion or return at the controller's choice, of all personal data; no format set; offer machine readable plus PDFs, and offer deletion. Whether § 5-5 (4) binds the processor is for a lawyer.
 - **§ 5-11 (5)**: the signed printout names the faglig leder with no fallback; § 5-12 (8) lets Statens vegvesen set a deadline for winding up a school with no leader. Do not promise a printout signed by the leader after closing; date the export. Ask Statens vegvesen whether the owner may sign.
+
+## Cross check (another model, 2026-10-21)
+
+A read only review against the code found gaps the first draft left to the builder; each is now settled in `index.md`:
+
+- Core hides sections, notes and people from non leaders, so the closed school rule needed a core notion too (`readsAsLeader`, AC-8), not only `can` and SQL.
+- The closed school transaction is read only, so the export's rate limit runs in its own transaction; only the download route takes the window, and the event is written after the ZIP is built (AC-12). The download is a POST fetched by the page, so errors show as toasts and a cross site page cannot start it.
+- `can` checks the role directly for redaction, audience and class changes and for the default owner at create, so the owner cases need explicit branches (AC-20, AC-22). The audience is named `owner_rep`, since `owner` already means the case owner in `inAudience`.
+- Leak paths to the leader closed: the case owner no longer grants sight of an `owner_rep` case, owner changes may only name the owner representative, the leader may only be added as `affected`, nothing spawns from one, and archived PDFs must be scoped (AC-14, AC-19, AC-21 to AC-23).
+- The export needs column lists from the app role's grants, a school file, date formats, table labels and a checksum format (AC-13).
+- The owner representative now needs two factor, and support can reset it (AC-10).
+- Smaller: lock then read for the invite error codes, no reuse of old rows, notice recipients read before closing, the reminder keyed to the retention date only, `>=` for the seven days, the Logg words for the new kinds.
