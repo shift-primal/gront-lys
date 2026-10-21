@@ -91,3 +91,6 @@ export const lockGraceDays = 30
 
 // From this day of the year the next year's plan may be made (AC-1).
 export const nextYearFrom = '11-01'
+
+// From this day of the plan year the faglig leder may close it (AC-16).
+export const closeFrom = '12-01'

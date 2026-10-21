@@ -7,14 +7,17 @@ import {
   addExecution,
   addLine,
   type ChangePlanLineForm,
+  type ClosePlanForm,
   type ConfirmPlanExecutionForm,
   type CountHospiteringForm,
   type CreatePlanForm,
   changeLine,
+  closePlan,
   confirmExecution,
   countHospitering,
   createPlan,
   type ExecutionUpdate,
+  type GapReasonRefusal,
   hasLeft,
   type LineUpdate,
   type MovePlanLockForm,
@@ -35,8 +38,10 @@ import {
   planRoles,
   type RedactPlanEventForm,
   type RemovePlanLineForm,
+  type ReopenPlanForm,
   redactPlanEvent,
   removeLine,
+  reopenPlan,
   type SavePlanMethodForm,
   type SuggestedLine,
   type SuggestionMember,
@@ -377,6 +382,10 @@ function planColumns(set: PlanUpdate) {
   return {
     ...(set.lockOn !== undefined ? { lockOn: set.lockOn } : {}),
     ...('method' in set ? { method: set.method ?? null } : {}),
+    ...('closedAt' in set ? { closedAt: set.closedAt ?? null } : {}),
+    ...('closedByMemberId' in set
+      ? { closedByMemberId: set.closedByMemberId ?? null }
+      : {}),
   }
 }
 
@@ -391,6 +400,7 @@ function lineColumns(set: LineUpdate) {
     ...('classCode' in set ? { classCode: set.classCode ?? null } : {}),
     ...('comment' in set ? { comment: set.comment ?? null } : {}),
     ...('removedAt' in set ? { removedAt: set.removedAt ?? null } : {}),
+    ...('gapReason' in set ? { gapReason: set.gapReason ?? null } : {}),
   }
 }
 
@@ -1000,6 +1010,75 @@ export async function redactPlanEventRecord(
   )
   await notifyPlan(tx, found.planId)
   return ok({ id: found.id })
+}
+
+// "Avslutt året" (AC-16, AC-18): the lines, their executions and their teachers read under the
+// plan's row lock, since adding a line or an execution does not bump the plan's version, so a
+// line added while the dialog was open is never closed without a reason.
+export async function closePlanRecord(
+  tx: Tx,
+  input: EditInput<Omit<ClosePlanForm, 'slug'>>,
+): Promise<
+  Result<{ readonly id: string }, PlanError | 'not_found'> | GapReasonRefusal
+> {
+  const ctx = { now: input.now, actor: memberOf(input.actor) }
+  const locked = await loadPlanForUpdate(tx, input.form.planId)
+  if (!locked) return err('not_found')
+  const lineIds = locked.lines.map((l) => l.id)
+  const executions =
+    lineIds.length > 0
+      ? await tx
+          .select({
+            lineId: planExecution.lineId,
+            withdrawnAt: planExecution.withdrawnAt,
+          })
+          .from(planExecution)
+          .where(inArray(planExecution.lineId, lineIds))
+      : []
+  const people = await readPeople(
+    tx,
+    locked.lines.map((l) => l.memberId),
+  )
+  const change = closePlan(
+    locked.plan,
+    input.form,
+    {
+      lines: locked.lines,
+      executions: executions.map((e) => ({
+        lineId: e.lineId,
+        withdrawnAt: e.withdrawnAt ?? undefined,
+      })),
+      teachers: new Map(people.map((p) => [p.id, p])),
+    },
+    ctx,
+  )
+  if (!change.ok) return change
+  await applyPlanChange(
+    tx,
+    { schoolId: input.schoolId, planId: locked.plan.id },
+    change.value,
+    ctx,
+  )
+  return ok({ id: locked.plan.id })
+}
+
+// "Åpne året igjen" (AC-16, AC-18): with a reason; the gap reasons stay on their lines.
+export async function reopenPlanRecord(
+  tx: Tx,
+  input: EditInput<Omit<ReopenPlanForm, 'slug'>>,
+): Promise<Result<{ readonly id: string }, PlanError | 'not_found'>> {
+  const ctx = { now: input.now, actor: memberOf(input.actor) }
+  const plan = await lockedPlan(tx, input.form.planId)
+  if (!plan) return err('not_found')
+  const change = reopenPlan(plan, input.form, ctx)
+  if (!change.ok) return change
+  await applyPlanChange(
+    tx,
+    { schoolId: input.schoolId, planId: plan.id },
+    change.value,
+    ctx,
+  )
+  return ok({ id: plan.id })
 }
 
 async function replayedExecution(

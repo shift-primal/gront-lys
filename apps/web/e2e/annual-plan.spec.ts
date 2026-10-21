@@ -452,3 +452,134 @@ test('the teacher confirms on "Min plan" and the faglig leder withdraws', async 
   ).toBeVisible()
   await desk.context.close()
 })
+
+// Spec 0025, milestone 4 (AC-16): on a phone, the faglig leder closes last year's plan, writing
+// why the line never carried out was not, finds the plan frozen with no overdue badge, and opens
+// the year again with a reason the history keeps.
+test('the faglig leder closes the year with a reason per line and reopens it', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leaderId = await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+  })
+  const ids: Record<string, string> = {}
+  for (const [givenName, familyName] of [
+    ['Kari', 'Nordmann'],
+    ['Ola', 'Hansen'],
+  ] as const) {
+    const teacher = await data.account()
+    ids[givenName] = await data.member({
+      schoolId: school.id,
+      userId: teacher.userId,
+      role: 'teacher',
+      givenName,
+      familyName,
+    })
+  }
+  // Last year's plan can always be closed: 1 December of it has passed.
+  const year =
+    Number(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' })
+        .format(new Date())
+        .slice(0, 4),
+    ) - 1
+  await data.planLine({
+    schoolId: school.id,
+    year,
+    memberId: ids.Kari ?? '',
+    topic: 'Årlig oppfølging',
+  })
+  const done = await data.planLine({
+    schoolId: school.id,
+    year,
+    memberId: ids.Ola ?? '',
+    topic: 'Kjøring i by',
+  })
+  await data.planExecution({
+    schoolId: school.id,
+    lineId: done,
+    doneOn: `${year}-06-10`,
+    performedBy: leaderId,
+    note: 'Gikk gjennom kjøring i by.',
+  })
+
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/arsplan?ar=${year}`)
+  const kari = page.getByRole('list', { name: 'Linjene for Kari Nordmann' })
+  await expect(kari.getByText(/dager forsinket$/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Avslutt året' }).click()
+  const close = page.getByRole('dialog', { name: `Avslutte året ${year}?` })
+  // Only the line never carried out asks why.
+  await expect(
+    close.getByLabel('Hvorfor ble den ikke gjennomført?'),
+  ).toHaveCount(1)
+  await expect(
+    close.getByRole('group', { name: /^Kari Nordmann: Årlig oppfølging/ }),
+  ).toBeVisible()
+  await close.getByRole('button', { name: 'Avslutt året' }).click()
+  await expect(close.getByText('Fyll ut dette feltet.')).toBeVisible()
+  await close
+    .getByLabel('Hvorfor ble den ikke gjennomført?')
+    .fill('Læreren var sykmeldt i høst')
+  await noAxeViolations(page)
+  await close.getByRole('button', { name: 'Avslutt året' }).click()
+  await expect(close).toBeHidden()
+
+  // The frozen plan: the reason on the line, no overdue badge, nothing to change.
+  await expect(
+    page.getByText(/^Året er avsluttet, og planen kan ikke endres/),
+  ).toBeVisible()
+  await expect(
+    kari.getByText('Ikke gjennomført fordi: Læreren var sykmeldt i høst'),
+  ).toBeVisible()
+  await expect(page.getByText(/dager forsinket$/)).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: /^Registrer gjennomført/ }),
+  ).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Endre linje/ })).toHaveCount(
+    0,
+  )
+  await expect(
+    page.getByRole('button', { name: 'Legg til linje' }),
+  ).toHaveCount(0)
+  await noAxeViolations(page)
+  await fitsTheWidth(page)
+
+  await page.getByRole('button', { name: 'Åpne året igjen' }).click()
+  const reopen = page.getByRole('dialog', { name: `Åpne året ${year} igjen?` })
+  await reopen
+    .getByLabel('Hvorfor åpnes året igjen?')
+    .fill('Glemte å registrere en samtale')
+  await noAxeViolations(page)
+  await reopen.getByRole('button', { name: 'Åpne året igjen' }).click()
+  await expect(reopen).toBeHidden()
+  await expect(page.getByText('Året er åpnet igjen')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Avslutt året' })).toBeVisible()
+  // The reason stays on the line, and the history keeps the close and the reopen.
+  await expect(
+    kari.getByText('Ikke gjennomført fordi: Læreren var sykmeldt i høst'),
+  ).toBeVisible()
+  await page.getByText('Historikk for planen').click()
+  await expect(page.getByText('Avsluttet året.')).toBeVisible()
+  await expect(page.getByText('Åpnet året igjen.')).toBeVisible()
+  await expect(
+    page.getByText('Grunn: Glemte å registrere en samtale'),
+  ).toBeVisible()
+  await noAxeViolations(page)
+  await fitsTheWidth(page)
+  await context.close()
+})

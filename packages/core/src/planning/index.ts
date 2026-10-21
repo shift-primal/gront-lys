@@ -1,5 +1,12 @@
 // The annual plan and its executions (spec 0025), exported as `@gront-lys/core/planning`.
 export {
+  canClose,
+  closePlan,
+  type GapReasonRefusal,
+  needsGapReason,
+  reopenPlan,
+} from './close.ts'
+export {
   changeLine,
   hasFreeText,
   moveLock,
@@ -23,6 +30,8 @@ export {
   addPlanLineForm,
   type ChangePlanLineFieldsInput,
   type ChangePlanLineForm,
+  type ClosePlanFieldsInput,
+  type ClosePlanForm,
   type ConfirmPlanExecutionForm,
   type CountHospiteringForm,
   type CountHospiteringFormInput,
@@ -31,6 +40,8 @@ export {
   type CreatePlanForm,
   changePlanLineFieldsChecked,
   changePlanLineForm,
+  closePlanFields,
+  closePlanForm,
   confirmPlanExecutionForm,
   countHospiteringForm,
   createPlanFields,
@@ -57,9 +68,12 @@ export {
   planYearSchema,
   type RedactPlanEventForm,
   type RemovePlanLineForm,
+  type ReopenPlanForm,
   reasonFields,
   redactPlanEventForm,
   removePlanLineForm,
+  reopenPlanFields,
+  reopenPlanForm,
   type SavePlanMethodForm,
   savePlanMethodForm,
   type WithdrawPlanExecutionForm,
@@ -120,6 +134,7 @@ export {
   suggestLines,
 } from './suggest.ts'
 export {
+  closeFrom,
   type ExecutionMethod,
   executionMethods,
   type PlanEventKind,

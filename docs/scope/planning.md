@@ -12,17 +12,11 @@ Meetings as a case type (F-023 to F-026): participants, type, agenda points, dec
 
 ## Slice 5: The year's guidance and control
 
-### 23. Annual plan · in-progress
-The yearly plan for guiding and controlling each teacher (F-019, F-020, F-022): create with suggested lines from last year, a lock date after which every change needs a reason, a real planned date per line, and closing the year.
-**Done when:** a new plan starts with suggested lines; lines can be edited freely before the lock date and only with a reason after it; each line has a due date; a closed plan can no longer change.
-spec [0025](../specs/0025-annual-plan/index.md) (shared with #24) · milestones 1 and 2 built · migrations `0035`, `0039` · code in `packages/core/src/planning/`, `packages/db/src/plans.ts`, `apps/web/src/features/planning/`
-Tasks: [issue 122](https://github.com/shift-primal/gront-lys-app/issues/122)
+### 23. Annual plan · done
+The yearly plan for guiding and controlling each teacher (F-019, F-020, F-022): suggested lines from last year, a lock date after which every change needs a reason, a period and due date per line, "Min plan" for teachers, and closing the year with a reason for each line never carried out. Done · spec [0025](../specs/0025-annual-plan/index.md)
 
-### 24. Plan executions · in-progress
-Register a completed guidance or control on a plan line (F-021): link a hospitering case or record another control. Overdue lines go to the inbox.
-**Done when:** a plan line can be ticked off by linking a hospitering or entering a control; an overdue line shows up in the inbox with how many days late.
-spec [0025](../specs/0025-annual-plan/index.md) (shared with #23; recording an execution lands in #23's thin thread) · build after #23's first two milestones
-Tasks: [issue 122](https://github.com/shift-primal/gront-lys-app/issues/122)
+### 24. Plan executions · done
+Register a completed guidance or control on a plan line (F-021), by hand or by counting a hospitering, with the teacher's confirm; overdue lines show in Innboks with how many days late. Done · spec [0025](../specs/0025-annual-plan/index.md)
 
 ### 25. Hospitering · done
 Peer observation as a case type (F-044, F-045, F-046): a short planning form, then the observer's observation, the observed teacher's reflection and fact corrections, a joint closing, and the leader's comment, each written only by its owner. Closing a case offers to count it for the teacher's plan line. Follow ups and meetings can be spun off. Done · spec [0026](../specs/0026-hospitering/index.md)

@@ -1,11 +1,13 @@
 # 0025. Annual plan and executions: one plan per calendar year with a line per teacher and period, every guidance or control recorded on its line, and a history an inspector can trust
 
 **Date**: 2026-10-19
-**Status**: In Progress
+**Status**: Done
+
+Condensed on 2026-10-21. The full original (user stories, feature design, value sourcing, build plan, rationale, test scenarios) is at [git 7ac01cc](https://github.com/shift-primal/gront-lys-app/tree/7ac01cce3d748b303085535ddb381d302ecb5a6c/docs/specs/0025-annual-plan).
 
 ## Summary
 
-The faglig leder must make a yearly plan for guiding and controlling every teacher, and document in writing what was actually done (trafikkopplæringsforskriften § 6-6 (2)). Grønt Lys gets an "Årsplan" page: one plan per calendar year, a line per teacher saying what to guide or check and roughly when (a month, a few months, or a half year), and on each line a record of every guidance or control carried out, with its date, how it was done and what happened. After the lock date (15 January by default, or a month after the plan is made when that is later) every change to a line needs a reason, and every change lands in a history nobody can edit. Teachers see their own lines and confirm what was recorded about them, the readiness board warns about teachers with no line, Innboks counts overdue lines, and at year end the leader closes the plan with a reason for each line never carried out. It covers scope #23 and #24; hospitering (#25, [spec 0026](../0026-hospitering/index.md)) ticks a line through the same record.
+The faglig leder must make a yearly plan for guiding and controlling every teacher, and document in writing what was actually done (trafikkopplæringsforskriften § 6-6 (2)). Grønt Lys has an "Årsplan" page: one plan per calendar year, a line per teacher saying what to guide or check and roughly when (a month, a few months, or a half year), and on each line a record of every guidance or control carried out, with its date, how it was done and what happened. After the lock date (15 January by default, or a month after the plan is made when that is later) every change to a line needs a reason, and every change lands in a history nobody can edit. Teachers see their own lines and confirm what was recorded about them, the readiness board warns about teachers with no line, Innboks counts overdue lines, and from 1 December the leader closes the year with a reason for each line never carried out, which freezes the plan until it is opened again with a reason. It covers scope #23 and #24; hospitering (#25, [spec 0026](../0026-hospitering/index.md)) ticks a line through the same record.
 
 ## Legal basis
 
@@ -17,16 +19,24 @@ From the faglig leder agent (2026-10-19), quoting [docs/legal](../../legal/). La
 - **Not regulated**: frequency, calendar versus school year, changing the plan during the year, keeping a change log, the teacher's right to comment, and how long the record is kept. Every one of those here is a product choice, and the UI never calls it law.
 - **Personal data**: the plan and the record rest on GDPR art. 6 (1) c (the duty in § 6-6 (2)). The teacher has the right of access (art. 15), so they see their own lines. Evaluative notes beyond the minimum need art. 6 (1) f; the free text hint keeps notes to what was done.
 
-## Requirements
+## Decision
 
-**User stories**:
-- As a faglig leder, I want a plan per year that names each teacher, what I will guide or check, and roughly when, so that I meet tof § 6-6 (2) and can show it at an inspection.
-- As a faglig leder, I want to record each guidance or control on its line with date, method and content, so that the written documentation exists the moment the work is done.
-- As a faglig leder, I want changes after the lock date explained and kept, so that an inspector can trust the plan was not rewritten afterwards.
-- As a faglig leder, I want to be warned about teachers with no line and lines that are overdue, so that nobody is left without follow up for a year.
-- As a teacher, I want to see what is planned for me and confirm what was recorded, so that I can prepare and the record carries both our names.
+Four plan tables beside the case model, with an append only history guarded like the case timeline.
 
-**Acceptance criteria** (the contract):
+- **Tables** (migration `0035_annual_plan.sql`, tightened by `0039_plan_history_guards.sql`; all `schoolTable` with forced RLS, open school rules and composite FKs, every FK `ON DELETE restrict`): `annual_plan` (one per school and year, `lock_on`, `method`, `closed_at` and `closed_by_member_id` set together), `plan_line` (teacher, kind, class, topic, `period_start` and `period_end` as first and last of month, purpose, source, comment, `removed_at`, `gap_reason`), `plan_execution` (date, method, optional `hospitering_case_id` with a partial unique index while not withdrawn, note, performer, co present, `teacher_confirmed_at`, `withdrawn_at` and `withdrawn_reason`) and `plan_event` (kind, `body` as `{ from, to }` per field or the full new row, reason, actor, `created_at` from the app, the three redaction columns). CHECKs come from core's value lists. Column grants decide what the app role may change; `plan_event_append_only()` refuses every UPDATE but an exact redaction on every role, and `app_redact_plan_event` is the only path that also replaces the live free text.
+- **Versions**: plan edits (method, lock, close, reopen) bump `annual_plan.version`; line edits bump `plan_line.version`; withdraw and confirm bump `plan_execution.version`; adding a line or an execution bumps nothing.
+- **Core** (`@gront-lys/core/planning`): each action is `(state, input, ctx)` with `ctx = { now, actor }`, returns `Result<PlanChange, PlanError>` and never writes; `lineStatus` decides every status on read, nothing derived is stored.
+- **Edge**: `packages/db/src/plans.ts` runs core's check under the plan's row lock and writes the change and its events in one transaction with `pg_notify`; `apps/web/src/features/planning/server.ts` wraps every function in `schoolInput` and `schoolHandler` under the `plan.*` actions.
+- **Picks** (Kasper, 2026-10-19): only guidance or control with the faglig leder present ticks a line; calendar year; warn on the board and the plan for a teacher with no line; the teacher confirms but the line counts without it; only the faglig leder registers, naming the medansvarlig as present; teachers see their own lines; overdue lines as an Innboks summary until #29; periods as a month, a month range or a half year; close from 1 December; a medansvarlig sees own lines and executions naming them.
+- **Decided in the spec**: an execution made by mistake is withdrawn with a reason, never deleted; the lock date only moves before it passes, and a plan made mid year gets a month before it locks; redaction also replaces the live free text with "[Fjernet]"; a line's teacher never changes; lines of a teacher who left are `left`, never overdue and never asked for a gap reason; suggestions come from last year's plan and `employed_from` (frequency rules are #149); the faglig leder never gets a line; the readiness gap is per person, so a missing plan shows on every teacher instead of a separate school gap; reopening keeps the gap reasons, and the next close may change them.
+
+## Rejected options
+
+- **The plan as a case**: lines inside a JSON section cannot be listed per teacher or due date (spec 0003 keeps anything a list filters on on the spine), a section save versions the whole plan so edits to different lines conflict, and case visibility does not fit "a teacher sees their own lines of a shared plan".
+- **Each plan line as its own case**: 30 or more cases a year crowd every case list and reference series, the year, lock date, method text and closing have no home, and every line would need its own visibility exception.
+
+## Acceptance criteria
+
 - **AC-1** (create a plan): the active faglig leder sees "Lag årsplan for <år>" on "Årsplan" when the year has no plan: the current Oslo year at any time, and the next year from 1 November. The dialog asks "Låsedato" (default the later of 15 January of that year and today plus 30 days, capped at 31 December, so a school starting mid year is not born locked; any date inside the year that is not before today is accepted, else `lock_outside_year` or `lock_in_past`; hint "Etter låsedatoen må hver endring begrunnes. Planen låses aldri helt.") and "Slik gjennomføres veiledning og kontroll" (optional at create, 1 to 4000, hint "Beskriv generelt hvordan du veileder og kontrollerer, for eksempel for nye og erfarne lærere. Statens vegvesen ber om det."). A second plan for the same year returns `plan_exists` ("Det finnes allerede en årsplan for <år>"). One transaction writes the plan, the kept suggested lines (AC-2) and their events, with the form's id as the idempotency key. Lines written by "Lag årsplan" never need a reason, whatever the lock date (their `line_added` events carry `reason` null).
 - **AC-2** (suggested lines): the create dialog lists suggestions as a checklist, all ticked: each line of last year's plan that was not removed and whose teacher is still an active member in `planRoles` (`teacher`, `deputy_lead`), moved one year with the same months, kind, class, topic and purpose (`source` `last_year`; the class is dropped when it is no longer offered); then, for each active member in `planRoles` with no suggestion yet, one line of kind `both`: when `teacher_profile.employed_from` is on or after 1 January of the year before the plan year, purpose `new_teacher` "Ny lærer", topic "Oppfølging av ny lærer", `source` `new_teacher`, and the single month `max(January, the month after employed_from)` capped at December, all in the plan year; otherwise (older or no `employed_from`) purpose `routine` "Rutine", topic "Årlig oppfølging", `source` `by_hand`, period "1. halvår". The faglig leder never gets a line. Unticked suggestions are not written. With no suggestions the dialog says "Ingen forslag. Du legger til linjer etterpå."
 - **AC-3** (a line): "Legg til linje" asks "Lærer" (an active member in `planRoles`, required), "Hva" (`guidance` "Veiledning", `control` "Kontroll", `both` "Veiledning og kontroll", required), "Klasse" (optional, a currently offered class), "Hva det gjelder" (1 to 200, hint "For eksempel trinn 3, kjøring i by, eller sikkerhetskurs på bane"), "Når" (a month, "Fra måned" and "Til måned", or "1. halvår" or "2. halvår", always inside the plan year; stored as `period_start` the first day and `period_end` the last day), "Formål" (`routine` "Rutine", `new_teacher` "Ny lærer", `follow_up` "Oppfølging", `other` "Annet", required) and "Kommentar" (optional, 1 to 1000). The line's due date is `period_end`. Every free text field (topic, comment, method, notes, reasons, gap reasons) shows spec 0018 AC-12's hint.
@@ -47,83 +57,8 @@ From the faglig leder agent (2026-10-19), quoting [docs/legal](../../legal/). La
 - **AC-18** (conflicts and repeats): plan and line writes carry `expectedVersion` (`stale` with the current values, writing nothing); adding a line or an execution uses the form's id, so a repeat returns the first result and the same id for something else returns `id_conflict` (spec 0003 AC-11). A refused write writes nothing. Each write sends `pg_notify('school_events', …)` with the school id, kind `plan` and the plan id only.
 - **AC-19** (retention): the four tables join `purgeOrder` (spec 0024) in the order `plan_event`, `plan_execution`, `plan_line`, `annual_plan`, all before `case_link`, `case_file` and `member` (their FKs are `ON DELETE restrict`); a pseudonymised leaver's lines and executions stay with the member id. Nothing else is deleted before the school purge (the five years of spec 0024 are a product choice).
 
-## Decision
+## Key invariants
 
-**Chosen option**: Option 2, four plan tables beside the case model, with an append only history guarded like the case timeline.
-
-- **Tables** (migration `0035_annual_plan.sql`, all `schoolTable` with forced RLS, open school rules and composite FKs): `annual_plan`, `plan_line`, `plan_execution`, `plan_event` as in *Feature design*. Generated CHECKs from core's value lists (`planLineKinds`, `planPurposes`, `planLineSources`, `executionMethods`, `planEventKinds`).
-- **Core** (`packages/core/src/planning/`, exported as `@gront-lys/core/planning`): values, `planPeriod` (month, month range, half year to dates and back; due date), `suggestLines`, the plan actions (`createPlan`, `savePlanMethod`, `moveLock`, `addLine`, `changeLine`, `removeLine`, `addExecution`, `countHospitering`, `withdrawExecution`, `confirmExecution`, `closePlan`, `reopenPlan`, `redactPlanEvent`), each `(state, input, ctx)` with `ctx = { now, actor }` returning `Result<PlanChange, PlanError>` and never writing; `lineStatus`, `overdueLines`, `planRoles`. The readiness gap goes in `packages/core/src/readiness/`.
-- **DB** (`packages/db/src/schema/plan.ts`, `packages/db/src/plans.ts`): `readPlan` (the leader's whole plan), `readMyPlan` (a member's own lines and present executions), `planYears`, `loadPlanForUpdate` (row lock on the plan, then the lines), `applyPlanChange`, `overdueLineCount`, `unconfirmedCount`, `planLineMembers` (for readiness). Each helper runs core's check before its first write.
-- **Server functions** (`apps/web/src/features/planning/server.ts`, `schoolInput` and `schoolHandler`): `getPlan`, `getMyPlan`, `planSuggestions`, `createPlan`, `savePlanMethod`, `movePlanLock`, `addPlanLine`, `changePlanLine`, `removePlanLine`, `addPlanExecution`, `withdrawPlanExecution`, `confirmPlanExecution`, `closePlan`, `reopenPlan`, `redactPlanEvent` (step up), `planSummary`. `countHospitering` is called by spec 0026's server function.
-- **Web**: route `apps/web/src/routes/s/$schoolSlug/arsplan/`, the plan page, "Min plan", the line, execution, close and lock dialogs, the Innboks lines in `features/planning/summary.tsx`, Paraglide keys `plan_*`.
-- **Picks** (Kasper, 2026-10-19): only guidance or control with the faglig leder present ticks a line; calendar year; warn on the board and the plan for a teacher with no line; the teacher confirms but the line counts without it; only the faglig leder registers, naming the medansvarlig as present; teachers see their own lines; overdue lines as an Innboks summary until #29; periods as a month, a month range or a half year; close from 1 December; a medansvarlig sees own lines and executions naming them.
-- **Decided in the spec**: an execution made by mistake is withdrawn with a reason, never deleted; the lock date only moves before it passes, and a plan made mid year gets a month before it locks; redaction also replaces the live free text with "[Fjernet]"; a line's teacher never changes; lines of a teacher who left are `left`, never overdue and never asked for a gap reason; suggestions come from last year's plan and `employed_from` (frequency rules are #39); the faglig leder never gets a line; the history allows redaction as the case timeline does; the readiness gap is per person, so a missing plan shows on every teacher instead of a separate school gap.
-
-### Milestones
-
-Tests cite these build plan tasks. Build after #13's last milestone frees the migration lane, and before spec 0026's migration.
-
-1. Thin thread: migration 0035 with all four tables, core values, periods and the plan actions for create (no suggestions), add line and record an execution; the plan page for the faglig leder with one line and its execution; school actions and RLS; a demo plan in the seed (AC-1, AC-3, AC-7, AC-13, AC-17, AC-18, AC-19).
-2. Lock, history and suggestions: lock date and reasons, change and remove, "Historikk" inline with redaction, the method text, suggested lines (AC-2, AC-4, AC-5, AC-6).
-3. Teachers, confirm and warnings: "Min plan" and "Der du var med", confirm, withdraw, status and overdue badges, the Innboks lines, the readiness gap and its prefilled fix (AC-8, AC-10 to AC-12, AC-14, AC-15); `countHospitering` (AC-9) is already built, task 9.
-4. Close the year: the close dialog with gap reasons, reopen, the frozen plan, e2e and axe at 390px (AC-16).
-
-## Feature design
-
-**Data model sketch**:
-
-| Table | Columns | Constraints |
-|---|---|---|
-| `annual_plan` | `id` uuid, `school_id`, `year` smallint, `lock_on` date, `method` text null (1 to 4000), `closed_at` timestamptz null, `closed_by_member_id` uuid null, `version`, `created_at`, `updated_at` | `annual_plan_year_unique (school_id, year)`; CHECK `year between 2020 and 2100`; CHECK `lock_on` inside `year`; CHECK closed columns both set or both null; FK closer to `member` |
-| `plan_line` | `id` uuid, `school_id`, `plan_id`, `member_id`, `kind` text, `class_code` text null, `topic` text (1 to 200), `period_start` date, `period_end` date, `purpose` text, `source` text, `comment` text null (1 to 1000), `removed_at` timestamptz null, `gap_reason` text null (1 to 1000), `version`, timestamps | FKs `(school_id, plan_id)` to `annual_plan`, `(school_id, member_id)` to `member`, `class_code` to `licence_class`; CHECKs from the value lists; `period_start` is a first of month, `period_end` a last of month, `period_start <= period_end`; index `(school_id, plan_id, member_id)` and `(school_id, member_id)` |
-| `plan_execution` | `id` uuid, `school_id`, `line_id`, `done_on` date, `method` text, `hospitering_case_id` uuid null, `note` text (1 to 4000), `performed_by_member_id`, `co_present_member_id` null, `teacher_confirmed_at` timestamptz null, `withdrawn_at` timestamptz null, `withdrawn_reason` text null, `version`, timestamps | FKs to `plan_line`, `member` (twice), `(school_id, hospitering_case_id)` to `case_file`; CHECK withdrawn columns both set or both null; CHECK `method = 'lesson_observation'` when `hospitering_case_id` is set; partial unique `plan_execution_hospitering_unique (school_id, hospitering_case_id) where hospitering_case_id is not null and withdrawn_at is null`; index `(school_id, line_id)` |
-| `plan_event` | `id` uuid, `school_id`, `plan_id`, `line_id` null, `execution_id` null, `kind` text, `body` jsonb null, `reason` text null, `actor_member_id`, `created_at` (no default; the app writes `ctx.now`), `redacted_at`, `redacted_by_member_id`, `redaction_reason` | FKs to plan, line, execution, member, all `ON DELETE restrict`; CHECK kind from `planEventKinds`; CHECK `plan_event_reason_required` for `execution_withdrawn` and `plan_reopened` unless redacted; trigger `plan_event_append_only()` (only an exact redaction, every role); index `(school_id, line_id, created_at, id)` |
-
-Relationships: `annual_plan` 1:N `plan_line` 1:N `plan_execution`; `plan_execution` N:1 `case_file` (optional); `plan_event` N:1 plan, and optionally line and execution. Event kinds: `plan_created`, `method_saved`, `lock_moved`, `line_added`, `line_changed`, `line_removed`, `execution_added`, `execution_withdrawn`, `execution_confirmed`, `gap_reason_set`, `plan_closed`, `plan_reopened`. Redactable kinds: `method_saved`, `line_added`, `line_changed`, `line_removed`, `execution_added`, `execution_withdrawn`, `gap_reason_set`, `plan_reopened`. Every FK on the four tables is `ON DELETE restrict`. "Inside the plan year" for lines and executions spans two tables, so core checks it and the migration does not try to express it as a CHECK. Which writes bump which `version`: plan edits (method, lock, close, reopen) bump `annual_plan.version`; line edits bump `plan_line.version`; withdraw and confirm bump `plan_execution.version`; adding a line or an execution bumps nothing.
-
-**State transitions**:
-- Plan: `open` (`closed_at` null; before or after `lock_on`) → `closed` (from 1 December) → `open` again by reopen with a reason.
-- Line: `planned` → `overdue` (time passes) → `done` (an execution counts); any of these → `removed`; `left` whenever the teacher leaves. Withdrawing the last execution puts a line back to `planned` or `overdue`.
-- Execution: counted → withdrawn (final); `teacher_confirmed_at` set once, any time before withdrawal.
-
-**API surface** (server functions, all `schoolInput` plus `schoolHandler`):
-
-| Function | Action key | Key inputs | Key outputs | Key errors |
-|---|---|---|---|---|
-| `getPlan` | `plan.view` | `year?` | plan, lines grouped by teacher with status, executions, history, teachers without a line, `today`, `readOnly` | `not_found` |
-| `getMyPlan` | `plan.read` | `year?` | plan header, own lines with executions and history, "Der du var med" | `not_found` (office) |
-| `planSuggestions` | `plan.manage` | `year` | suggested lines with teacher names | `plan_exists` |
-| `createPlan` | `plan.manage` | `id`, `year`, `lockOn`, `method?`, `lines` (kept suggestions) | `{ year }` | `plan_exists`, `invalid_year`, `lock_outside_year` |
-| `savePlanMethod`, `movePlanLock` | `plan.manage` | `planId`, `expectedVersion`, value, `reason?` (method after the lock) | plan | `stale`, `reason_required`, `lock_in_past`, `plan_closed` |
-| `addPlanLine` | `plan.manage` | `id`, `planId`, line fields, `reason?` | line | `reason_required`, `member_not_planned`, `period_outside_year`, `invalid_class`, `plan_closed` |
-| `changePlanLine`, `removePlanLine` | `plan.manage` | `lineId`, `expectedVersion`, changed fields (never `member_id`), `reason?` | line | `stale`, `reason_required`, `line_has_execution`, `line_removed`, `period_outside_year`, `invalid_class`, `plan_closed` |
-| `addPlanExecution` | `plan.manage` | `id`, `lineId`, `doneOn`, `method`, `note`, `coPresentMemberId?` | execution | `date_in_future`, `date_outside_year`, `co_present_invalid`, `line_removed`, `line_left`, `plan_closed` |
-| `withdrawPlanExecution` | `plan.manage` | `executionId`, `expectedVersion`, `reason` | execution | `stale`, `reason_required`, `plan_closed` |
-| `confirmPlanExecution` | `plan.confirm` | `executionId`, `expectedVersion` | execution | `stale`, `execution_withdrawn`, `not_found` |
-| `closePlan` | `plan.manage` | `planId`, `expectedVersion`, `gapReasons` by line id | plan | `too_early`, `gap_reason_required`, `stale` |
-| `reopenPlan` | `plan.manage` | `planId`, `expectedVersion`, `reason` | plan | `reason_required`, `stale` |
-| `redactPlanEvent` | `plan.manage`, step up | `eventId`, `reason` | event (and the live text replaced, AC-5) | `already_redacted`, `not_redactable` |
-| `planSummary` | `plan.read` | none | `{ overdue }` for the faglig leder, `{ toConfirm }` for others | none (Innboks skips the line on `not_found`) |
-
-**Value sourcing**:
-
-| Action | Value | Source |
-|---|---|---|
-| every action | today, the plan year bounds, "after the lock date", "from 1 December", overdue | `osloDay(ctx.now)` from the server clock, never the client or the database clock |
-| every write | `plan_event.created_at` | `ctx.now` |
-| create | default lock date | later of 15 January and `osloDay(ctx.now)` plus 30 days, capped at 31 December |
-| create | suggested lines | last year's `plan_line` rows (not removed), active members in `planRoles` (`member.status`, `teacher_profile.employment_status`), `teacher_profile.employed_from`, current `class_offered` |
-| add line | teacher list, classes | `activeMembers` filtered to `planRoles`; `class_offered` current rows with `licence_class` |
-| add execution | "Medansvarlig til stede" options | `licence_class.deputy_area` of the line's class and that area's current `deputy_area_assignment` |
-| add execution | `performed_by_member_id` | the acting member (the active faglig leder) |
-| count hospitering | `done_on`, `hospitering_case_id`, co present, note prefill | the case's `due_on`, its id, its second `observer` person, its `plan` section's purpose (spec 0026) |
-| confirm | `teacher_confirmed_at` | `ctx.now` |
-| status | `left` | `member.status = 'deactivated'` or `teacher_profile.employment_status = 'left'` |
-| readiness gap | lines per member this year | `planLineMembers(tx, year)` read in `readReadinessFacts` |
-| Innboks | counts | `overdueLineCount(tx, now)` over plans not closed for this and last Oslo year, `unconfirmedCount(tx, memberId, years)` |
-| history | who and when | `plan_event.actor_member_id`, `created_at`; names from `memberNames` |
-
-**Key invariants**:
 - One plan per school and year; a line, its period and its executions are always inside that year.
 - After the lock date no line changes without a reason, and every change of any kind leaves a `plan_event` that is never edited except by a redaction.
 - Only the active faglig leder registers guidance or control, and each record names who performed it, when, how and what happened.
@@ -133,66 +68,26 @@ Relationships: `annual_plan` 1:N `plan_line` 1:N `plan_execution`; `plan_executi
 - A teacher reads only their own lines and the executions naming them; office reads nothing.
 - Nothing stored is derived: status, overdue and counts are computed on read from `lineStatus`.
 
-**Security model**: school data under spec 0002's RLS; plan access as AC-17, written once in RLS policies plus the `plan.*` school actions in `can` (no case visibility involved, since a plan is not a case). Personal data: the teacher's name (by member id), what is planned for them and what was done; no health data or student names (the hint on every text field, redaction for mistakes). Compliance scope: GDPR art. 6 (1) c, art. 5 (1) c, art. 15 (the teacher's view). `plan_event` is the audit trail of the plan; adding it to the school log (spec 0016) is a follow up. Logs and notifications carry ids and kinds only.
+## Gotchas
 
-**Configuration required**: none.
+- Adding a line or an execution does not bump the plan's version, so `closePlanRecord` reads the lines, their executions and their teachers under `loadPlanForUpdate`'s row lock: a line added while the close dialog was open answers `gap_reason_required` with its id (the dialog reloads and asks to be opened again), and a reason for a line done by then is ignored.
+- A closed plan is frozen in core (`plan_closed` from every action but the confirm, redaction and reopen), not by a database rule; the grants and triggers still allow the leader's columns.
+- After a reopen the gap reasons stay on their lines; the next close accepts a kept reason with nothing sent and writes `gap_reason_set` only for a changed one.
+- A teacher may not lock `annual_plan` (its UPDATE policy is the leader's), so the confirm locks its own `plan_execution` row instead.
+- History is ordered by `plan_event.id` (uuidv7, made under the plan's lock), not by `created_at`, since two writes may read the clock in the other order.
+- A redaction replaces live text only where it still equals the redacted text, so a later edit is never overwritten.
+- The plan's history is not in the school log ("Logg") until spec 0016 adds `plan_event` as a source; the signed printout for an inspection waits for #145.
 
-**Critical test scenarios**:
-- Happy path: create the 2027 plan with last year's lines suggested, record a guidance on a line, the teacher confirms it, close the year with a reason for the one line never carried out, verifies **AC-1**, **AC-2**, **AC-7**, **AC-10**, **AC-16**.
-- Lock date: a change on 15 January needs no reason, on 16 January it returns `reason_required`, and with a reason the history shows it, verifies **AC-4**, **AC-5**.
-- Failure case: two leaders' tabs change the same line, the second gets `stale` and nothing is written; a repeated execution form returns the first result, verifies **AC-18**.
-- Overdue and left: a line ending 31 March is "2 dager forsinket" on 2 April (Oslo), and shows "Sluttet" once the teacher is deactivated, but a `done` line stays `done` after the teacher leaves, verifies **AC-12**.
-- Suggestions: a teacher employed 10 December the year before gets a `new_teacher` line for January; one employed 15 March this year gets April; one employed in 2019 gets `routine` for "1. halvår"; a moved line whose class is no longer offered loses its class, verifies **AC-2**.
-- Mid year start: a plan created on 1 October gets a lock date of 31 October, and its suggested lines need no reason, verifies **AC-1**, **AC-4**.
-- Remove and change: removing a line with a counted execution returns `line_has_execution`; changing a line's teacher is not accepted; recording on a `left` line returns `line_left`, verifies **AC-6**, **AC-7**.
-- Redaction: redacting an `execution_added` event nulls its body and sets the execution's note to "[Fjernet]"; a direct UPDATE of the note by the app role fails, verifies **AC-5**, **AC-8**.
-- Page counts: with one removed, one done and one `left` line, "<n> linjer" is 2, "<n> gjennomført" is 1, and the `left` line shows only under `alle`, verifies **AC-13**.
-- Innboks: an unclosed plan from two years back adds nothing to the overdue count; last year's does, and the link carries its `ar`, verifies **AC-15**.
-- Close race: an execution added while the close dialog is open makes that line's gap reason ignored, and a line left without one returns `gap_reason_required`, verifies **AC-16**.
-- Co present: a deputy lead named present reads that execution and only the teacher and topic of its line through a raw query, and nothing of the teacher's other lines, verifies **AC-11**, **AC-17**.
-- Purge: the school purge deletes the four tables before `case_file` and `member` with no FK error, verifies **AC-19**.
-- Hospitering: a collegial or still open case returns `invalid_hospitering`, a second count of the same case `hospitering_counted`, verifies **AC-9**.
-- Auth/permission: a teacher reading another teacher's line through a raw query gets zero rows; office gets `not_found` from `getMyPlan`; a teacher's update of anything but `teacher_confirmed_at` fails, verifies **AC-11**, **AC-17**.
-- Append only: an UPDATE of a `plan_event` that is not a redaction fails on every role, verifies **AC-5**.
-- Readiness: a teacher with no line this year gets `plan_line_missing`; adding a line clears it, verifies **AC-14**.
+## Where it lives
 
-## Build plan
+- Core: `packages/core/src/planning/` (`values.ts`, `period.ts`, `plan.ts`, `edit.ts`, `executions.ts`, `close.ts`, `suggest.ts`, `forms.ts`), the readiness gap in `packages/core/src/readiness/`
+- DB: `packages/db/migrations/0035_annual_plan.sql`, `0039_plan_history_guards.sql`, `packages/db/src/schema/plan.ts`, `packages/db/src/plans.ts`
+- Web: `apps/web/src/features/planning/` (server functions, `actions.ts`, the plan page, "Min plan", the dialogs, the Innboks line), route `apps/web/src/routes/s/$schoolSlug/arsplan/`
+- Tests: `packages/core/tests/planning/`, `packages/db/tests/plans*.int.test.ts`, `apps/web/tests/features/planning/`, `apps/web/e2e/annual-plan.spec.ts`
 
-1. Migration 0035 (`pnpm db:generate` plus a custom part for forced RLS, grants, the policies, the confirm guard trigger, `plan_event_append_only()` and the touch triggers); catalog guard entries (`appendOnlyLogTables`, no app DELETE); the four tables in `purgeOrder`, satisfies **AC-5**, **AC-17**, **AC-19**.
-2. Core `planning`: values, `planPeriod`, `planRoles`, `createPlan`, `addLine`, `addExecution` with their errors and tests, satisfies **AC-1**, **AC-3**, **AC-7**.
-3. DB `plans.ts`: `readPlan`, `loadPlanForUpdate`, `applyPlanChange` with the replay and version checks and `pg_notify`, satisfies **AC-18**.
-4. School actions `plan.read`, `plan.view`, `plan.manage`, `plan.confirm` in `schoolActions` and the role table test; server functions `getPlan`, `createPlan`, `addPlanLine`, `addPlanExecution`, satisfies **AC-17**.
-5. The plan page for the faglig leder with the create, line and execution dialogs and the navigation item; demo plan in the seed, satisfies **AC-1**, **AC-3**, **AC-7**, **AC-13**.
-6. Lock date, change and remove with reasons, "Historikk", redaction, the method text, satisfies **AC-4**, **AC-5**, **AC-6**.
-7. `suggestLines` and `planSuggestions` with the checklist in the create dialog, satisfies **AC-2**.
-8. "Min plan", "Der du var med", confirm, withdraw, `lineStatus` and the badges, satisfies **AC-8**, **AC-10**, **AC-11**, **AC-12**. Done in milestone 3; the confirm locks its `plan_execution` row, not the plan, since a teacher may not lock `annual_plan`.
-9. `countHospitering` (core and db), ready for spec 0026, satisfies **AC-9**. Done, built with spec 0026 in PR #177.
-10. Readiness gap `plan_line_missing` with its words and the `?ny=` fix; `planSummary` and the Innboks lines, satisfies **AC-14**, **AC-15**. Done in milestone 3.
-11. Close and reopen with gap reasons and the frozen plan; Playwright and axe over the plan page, "Min plan" and the dialogs at 390px, satisfies **AC-16**, **AC-13**.
-
-## Consequences
-
-**Positive**:
-- The school's documentation of guidance and control (§ 6-6 (2)) exists in one place, per teacher and per year, with dates, content and a trail an inspector can trust.
-- Lists, overdue counts and the readiness gap are plain SQL over typed columns.
-- Teachers see and confirm their own record, which serves both the "kvittere ut" suggestion and GDPR access.
-
-**Negative / tradeoffs**:
-- Four new tables and an append only guard that repeat what the case model already does for cases (timeline, redaction, versions), so two such histories exist.
-- The plan's history is not in the school log ("Logg") until spec 0016 adds `plan_event` as a sixth source.
-- No real inbox items: overdue lines and confirm requests are summary lines until #29.
-- Suggestions ignore frequency rules (#39) and teacher categories, so the leader adjusts more by hand at first.
-- The signed, dated printout for an inspection (tof § 5-11 (5)) waits for #33.
-
-**Neutral**:
-- `readiness` gains its first gap that reads data outside the people tables.
-- A new feature folder `planning` in core, db and web, as AGENTS.md's folder by feature names it.
-- Migration 0035 must be the only migration in flight when it merges (the migration lane rule).
-
-## Follow-up
+## Open
 
 Open work is tracked in GitHub Issues:
-- [Build the annual plan and plan executions](https://github.com/shift-primal/gront-lys-app/issues/122)
 - [Reports and archived PDF](https://github.com/shift-primal/gront-lys-app/issues/145)
 - [Full inbox](https://github.com/shift-primal/gront-lys-app/issues/141)
 - [Hospitering frequency rules and categories](https://github.com/shift-primal/gront-lys-app/issues/149)
@@ -200,7 +95,3 @@ Open work is tracked in GitHub Issues:
 - [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
 - [Faglig leder handover and leaving](https://github.com/shift-primal/gront-lys-app/issues/158)
 - [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119)
-
-## Rationale
-
-Reasoning and options: see [rationale.md](rationale.md).
