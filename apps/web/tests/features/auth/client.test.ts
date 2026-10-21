@@ -159,6 +159,18 @@ describe('signInWithEmail (spec 0006, AC-1, AC-17)', () => {
       signInWithEmail({ email: 'ola@example.no', password: 'x' }),
     ).resolves.toMatchObject({ status: 400, code: undefined })
   })
+
+  it('answers status 0 when the request gets no answer at all, instead of throwing (issue 164)', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await expect(
+      signInWithEmail({ email: 'ola@example.no', password: 'x' }),
+    ).resolves.toEqual({ ok: false, status: 0 })
+    await expect(verifyTotp({ code: '123456' })).resolves.toEqual({
+      ok: false,
+      status: 0,
+    })
+  })
 })
 
 describe('requestPasswordReset and resetPassword (AC-7, AC-8)', () => {

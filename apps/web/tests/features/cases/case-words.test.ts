@@ -331,6 +331,12 @@ describe('a TEA deviation’s words (spec 0021)', () => {
     )
   })
 
+  it('words a class the TEA report refused, and reads an unknown code as "try again" (#164)', () => {
+    expect(caseErrorText('invalid_class')).toBe('Velg en av klassene i listen.')
+    expect(caseErrorText('toString')).toBe('Kunne ikke lagre. Prøv igjen.')
+    expect(caseErrorText('no_such_code')).toBe('Kunne ikke lagre. Prøv igjen.')
+  })
+
   it('words the new refusals (AC-14)', () => {
     expect(caseErrorText('student_reference_invalid')).toBe(
       'Skriv elevnummeret, bare tall',

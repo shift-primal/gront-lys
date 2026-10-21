@@ -25,7 +25,8 @@ export function ForgotPage() {
     onSubmit: async ({ value }) => {
       setFailure(undefined)
       const answer = await requestPasswordReset(value.email.trim())
-      if (!answer.ok && answer.status === 429) {
+      // No answer at all says nothing about the account, so it may show its own line.
+      if (!answer.ok && (answer.status === 429 || answer.status === 0)) {
         setFailure(signInFailureMessage(answer))
         return
       }
