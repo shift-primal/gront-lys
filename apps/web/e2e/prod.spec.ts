@@ -16,13 +16,29 @@ test('the production build answers 404 on /styleguide', async ({ request }) => {
   expect(await res.text()).not.toContain('data-styleguide')
 })
 
-test('the production build sends a signed out visit to the sign in page', async ({
+test('the production build shows a signed out visit the landing page (spec 0027)', async ({
   request,
 }) => {
   const res = await request.get('/')
   expect(res.status()).toBe(200)
-  expect(new URL(res.url()).pathname).toBe('/logg-inn')
-  expect(await res.text()).toContain('Logg inn')
+  expect(new URL(res.url()).pathname).toBe('/')
+  const html = await res.text()
+  expect(html).toContain('href="/logg-inn"')
+  expect(html).toContain('href="/personvern"')
+})
+
+test('the production build serves the social card, the favicon, robots.txt and the sitemap', async ({
+  request,
+}) => {
+  const card = await request.get('/social-card.png')
+  expect(card.status()).toBe(200)
+  expect(card.headers()['content-type']).toBe('image/png')
+  const icon = await request.get('/favicon.svg')
+  expect(icon.status()).toBe(200)
+  expect((await request.get('/robots.txt')).status()).toBe(200)
+  const sitemap = await request.get('/sitemap.xml')
+  expect(sitemap.status()).toBe(200)
+  expect(await sitemap.text()).toContain('<urlset')
 })
 
 // A path with a broken percent escape (scanners send these) threw a URIError in h3 before any route

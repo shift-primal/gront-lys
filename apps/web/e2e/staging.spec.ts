@@ -32,7 +32,7 @@ test('health answers ok for the deployed commit', async ({ request }) => {
   if (commit) expect(body.commit).toBe(commit)
 })
 
-test('a signed out visit lands on the sign in page with no errors', async ({
+test('a signed out visit sees the landing page, and the sign in page, with no errors', async ({
   page,
 }) => {
   const errors: string[] = []
@@ -44,10 +44,13 @@ test('a signed out visit lands on the sign in page with no errors', async ({
     errors.push(`${msg.text()} ${msg.location().url}`)
   })
   await page.goto('/')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByRole('main').getByRole('link', { name: 'Logg inn' }).click()
   await expect(page).toHaveURL(/\/logg-inn$/)
   await expect(page.getByRole('button', { name: 'Logg inn' })).toBeVisible()
-  const axe = await new AxeBuilder({ page }).analyze()
-  expect(axe.violations).toEqual([])
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   expect(errors).toEqual([])
 })
 

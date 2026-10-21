@@ -4,6 +4,10 @@
 // A `withCase` route opens in that case's school too, so its list has a row (spec 0018, AC-13).
 // An `admin` route is visited as the worker's system admin; `$schoolId` becomes the leader's first school (spec 0008).
 export const routes = [
+  { path: '/' },
+  { path: '/personvern' },
+  { path: '/vilkar' },
+  { path: '/databehandleravtale' },
   { path: '/logg-inn' },
   { path: '/glemt-passord' },
   { path: '/tilbakestill-passord' },

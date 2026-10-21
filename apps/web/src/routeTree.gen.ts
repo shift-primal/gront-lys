@@ -12,13 +12,18 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as BekreftEpostRouteImport } from './routes/bekreft-epost'
+import { Route as DatabehandleravtaleRouteImport } from './routes/databehandleravtale'
 import { Route as GlemtPassordRouteImport } from './routes/glemt-passord'
 import { Route as IngenSkoleRouteImport } from './routes/ingen-skole'
 import { Route as InvitasjonRouteImport } from './routes/invitasjon'
 import { Route as LoggInnRouteImport } from './routes/logg-inn'
+import { Route as PersonvernRouteImport } from './routes/personvern'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StyleguideRouteImport } from './routes/styleguide'
 import { Route as TilbakestillPassordRouteImport } from './routes/tilbakestill-passord'
 import { Route as VelgSkoleRouteImport } from './routes/velg-skole'
+import { Route as VilkarRouteImport } from './routes/vilkar'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as KontoIndexRouteImport } from './routes/konto/index'
@@ -63,6 +68,11 @@ const BekreftEpostRoute = BekreftEpostRouteImport.update({
   path: '/bekreft-epost',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DatabehandleravtaleRoute = DatabehandleravtaleRouteImport.update({
+  id: '/databehandleravtale',
+  path: '/databehandleravtale',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GlemtPassordRoute = GlemtPassordRouteImport.update({
   id: '/glemt-passord',
   path: '/glemt-passord',
@@ -83,6 +93,21 @@ const LoggInnRoute = LoggInnRouteImport.update({
   path: '/logg-inn',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PersonvernRoute = PersonvernRouteImport.update({
+  id: '/personvern',
+  path: '/personvern',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StyleguideRoute = StyleguideRouteImport.update({
   id: '/styleguide',
   path: '/styleguide',
@@ -96,6 +121,11 @@ const TilbakestillPassordRoute = TilbakestillPassordRouteImport.update({
 const VelgSkoleRoute = VelgSkoleRouteImport.update({
   id: '/velg-skole',
   path: '/velg-skole',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VilkarRoute = VilkarRouteImport.update({
+  id: '/vilkar',
+  path: '/vilkar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -247,13 +277,18 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/bekreft-epost': typeof BekreftEpostRoute
+  '/databehandleravtale': typeof DatabehandleravtaleRoute
   '/glemt-passord': typeof GlemtPassordRoute
   '/ingen-skole': typeof IngenSkoleRoute
   '/invitasjon': typeof InvitasjonRoute
   '/logg-inn': typeof LoggInnRoute
+  '/personvern': typeof PersonvernRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/styleguide': typeof StyleguideRoute
   '/tilbakestill-passord': typeof TilbakestillPassordRoute
   '/velg-skole': typeof VelgSkoleRoute
+  '/vilkar': typeof VilkarRoute
   '/s/$schoolSlug': typeof SSchoolSlugRouteRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/konto/to-trinn': typeof KontoToTrinnRoute
@@ -286,13 +321,18 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/bekreft-epost': typeof BekreftEpostRoute
+  '/databehandleravtale': typeof DatabehandleravtaleRoute
   '/glemt-passord': typeof GlemtPassordRoute
   '/ingen-skole': typeof IngenSkoleRoute
   '/invitasjon': typeof InvitasjonRoute
   '/logg-inn': typeof LoggInnRoute
+  '/personvern': typeof PersonvernRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/styleguide': typeof StyleguideRoute
   '/tilbakestill-passord': typeof TilbakestillPassordRoute
   '/velg-skole': typeof VelgSkoleRoute
+  '/vilkar': typeof VilkarRoute
   '/api/health': typeof ApiHealthRoute
   '/konto/to-trinn': typeof KontoToTrinnRoute
   '/admin': typeof AdminIndexRoute
@@ -326,13 +366,18 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/bekreft-epost': typeof BekreftEpostRoute
+  '/databehandleravtale': typeof DatabehandleravtaleRoute
   '/glemt-passord': typeof GlemtPassordRoute
   '/ingen-skole': typeof IngenSkoleRoute
   '/invitasjon': typeof InvitasjonRoute
   '/logg-inn': typeof LoggInnRoute
+  '/personvern': typeof PersonvernRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/styleguide': typeof StyleguideRoute
   '/tilbakestill-passord': typeof TilbakestillPassordRoute
   '/velg-skole': typeof VelgSkoleRoute
+  '/vilkar': typeof VilkarRoute
   '/s/$schoolSlug': typeof SSchoolSlugRouteRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/konto/to-trinn': typeof KontoToTrinnRoute
@@ -368,13 +413,18 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/bekreft-epost'
+    | '/databehandleravtale'
     | '/glemt-passord'
     | '/ingen-skole'
     | '/invitasjon'
     | '/logg-inn'
+    | '/personvern'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/styleguide'
     | '/tilbakestill-passord'
     | '/velg-skole'
+    | '/vilkar'
     | '/s/$schoolSlug'
     | '/api/health'
     | '/konto/to-trinn'
@@ -407,13 +457,18 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/bekreft-epost'
+    | '/databehandleravtale'
     | '/glemt-passord'
     | '/ingen-skole'
     | '/invitasjon'
     | '/logg-inn'
+    | '/personvern'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/styleguide'
     | '/tilbakestill-passord'
     | '/velg-skole'
+    | '/vilkar'
     | '/api/health'
     | '/konto/to-trinn'
     | '/admin'
@@ -446,13 +501,18 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/bekreft-epost'
+    | '/databehandleravtale'
     | '/glemt-passord'
     | '/ingen-skole'
     | '/invitasjon'
     | '/logg-inn'
+    | '/personvern'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/styleguide'
     | '/tilbakestill-passord'
     | '/velg-skole'
+    | '/vilkar'
     | '/s/$schoolSlug'
     | '/api/health'
     | '/konto/to-trinn'
@@ -487,13 +547,18 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   BekreftEpostRoute: typeof BekreftEpostRoute
+  DatabehandleravtaleRoute: typeof DatabehandleravtaleRoute
   GlemtPassordRoute: typeof GlemtPassordRoute
   IngenSkoleRoute: typeof IngenSkoleRoute
   InvitasjonRoute: typeof InvitasjonRoute
   LoggInnRoute: typeof LoggInnRoute
+  PersonvernRoute: typeof PersonvernRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StyleguideRoute: typeof StyleguideRoute
   TilbakestillPassordRoute: typeof TilbakestillPassordRoute
   VelgSkoleRoute: typeof VelgSkoleRoute
+  VilkarRoute: typeof VilkarRoute
   SSchoolSlugRouteRoute: typeof SSchoolSlugRouteRouteWithChildren
   ApiHealthRoute: typeof ApiHealthRoute
   KontoToTrinnRoute: typeof KontoToTrinnRoute
@@ -525,6 +590,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BekreftEpostRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/databehandleravtale': {
+      id: '/databehandleravtale'
+      path: '/databehandleravtale'
+      fullPath: '/databehandleravtale'
+      preLoaderRoute: typeof DatabehandleravtaleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/glemt-passord': {
       id: '/glemt-passord'
       path: '/glemt-passord'
@@ -553,6 +625,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoggInnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/personvern': {
+      id: '/personvern'
+      path: '/personvern'
+      fullPath: '/personvern'
+      preLoaderRoute: typeof PersonvernRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/styleguide': {
       id: '/styleguide'
       path: '/styleguide'
@@ -572,6 +665,13 @@ declare module '@tanstack/react-router' {
       path: '/velg-skole'
       fullPath: '/velg-skole'
       preLoaderRoute: typeof VelgSkoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vilkar': {
+      id: '/vilkar'
+      path: '/vilkar'
+      fullPath: '/vilkar'
+      preLoaderRoute: typeof VilkarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -840,13 +940,18 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRouteRoute: AdminRouteRouteWithChildren,
   BekreftEpostRoute: BekreftEpostRoute,
+  DatabehandleravtaleRoute: DatabehandleravtaleRoute,
   GlemtPassordRoute: GlemtPassordRoute,
   IngenSkoleRoute: IngenSkoleRoute,
   InvitasjonRoute: InvitasjonRoute,
   LoggInnRoute: LoggInnRoute,
+  PersonvernRoute: PersonvernRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   StyleguideRoute: StyleguideRoute,
   TilbakestillPassordRoute: TilbakestillPassordRoute,
   VelgSkoleRoute: VelgSkoleRoute,
+  VilkarRoute: VilkarRoute,
   SSchoolSlugRouteRoute: SSchoolSlugRouteRouteWithChildren,
   ApiHealthRoute: ApiHealthRoute,
   KontoToTrinnRoute: KontoToTrinnRoute,

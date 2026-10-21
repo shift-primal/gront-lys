@@ -114,6 +114,10 @@ Keyboard: each tab is a link, reached with Tab and followed with Enter.
 When: the result of an action, shown next to what changed. Tones: `ok`, `info`, `warning`, `danger`. It always shows an icon and words.
 Success, info and warning are announced politely (`role="status"`); an error is announced at once (`role="alert"`). The container stays in the page and the message is put into it, so screen readers announce the change. An error is never shown only in a toast.
 
+### Callout
+
+When: a fixed note that belongs to the page, not the result of an action, such as a part of a legal page that is still missing. A bold label (`label`, "Mangler:") and the words, with an icon, in the warning colours. It is no live region, so many on one page are never read out on load. For the result of an action use InlineStatus.
+
 ### Toast
 
 When: only low importance or background results, such as "Utkast lagret automatisk". Call `toast({ title, description })`; one `ToastRegion` sits near the root.

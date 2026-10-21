@@ -7,6 +7,9 @@ export type ClientConfig = {
   readonly sentryDsn?: string
   readonly environment: string
   readonly release?: string
+  // `APP_URL`'s origin, so absolute links (canonical, social card) read the same on the server
+  // and after hydration, whatever host the page was opened on (spec 0027).
+  readonly origin?: string
 }
 
 export const CLIENT_CONFIG_ID = 'client-config'
@@ -25,12 +28,16 @@ export function parseClientConfig(
   try {
     const value: unknown = JSON.parse(text ?? '')
     if (typeof value !== 'object' || value === null) throw new Error()
-    const { sentryDsn, environment, release } = value as Record<string, unknown>
+    const { sentryDsn, environment, release, origin } = value as Record<
+      string,
+      unknown
+    >
     return {
       sentryDsn: typeof sentryDsn === 'string' ? sentryDsn : undefined,
       environment:
         typeof environment === 'string' ? environment : 'development',
       release: typeof release === 'string' ? release : undefined,
+      origin: typeof origin === 'string' ? origin : undefined,
     }
   } catch {
     return { environment: 'development' }
@@ -51,6 +58,16 @@ export const getClientConfig = createIsomorphicFn()
       sentryDsn: nonEmpty(process.env.SENTRY_DSN),
       environment: process.env.APP_ENV ?? 'development',
       release: nonEmpty(process.env.RAILWAY_GIT_COMMIT_SHA),
+      origin: appOrigin(),
     }),
   )
   .client((): ClientConfig => readClientConfig(document))
+
+// `APP_URL`'s origin on the server; the boot check has already validated it.
+export function appOrigin(): string | undefined {
+  try {
+    return new URL(process.env.APP_URL ?? '').origin
+  } catch {
+    return undefined
+  }
+}
