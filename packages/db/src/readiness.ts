@@ -4,7 +4,7 @@ import type {
 } from '@gront-lys/core/people'
 import type { ReadinessFacts, ReadinessMember } from '@gront-lys/core/readiness'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
-import { and, asc, eq, isNull, ne } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import {
   type AuthorisationRow,
   readAuthorisationsOf,
@@ -82,7 +82,11 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
     )
     .where(ne(member.role, 'office'))
     // The board lists people by family name within a tone (AC-6); the core sort keeps this order.
-    .orderBy(asc(member.familyName), asc(member.givenName), asc(member.id))
+    .orderBy(
+      asc(sql`${member.familyName} collate "nb-NO-x-icu"`),
+      asc(sql`${member.givenName} collate "nb-NO-x-icu"`),
+      asc(member.id),
+    )
   const competences = await tx
     .select({
       memberId: teacherCompetence.memberId,

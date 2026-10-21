@@ -608,7 +608,8 @@ export function saveTeacherTeaching(
     readonly firstAid: boolean
   },
 ) {
-  return saveProfile(tx, input, (before) =>
+  // `never`: this save adds no refusal of its own (a bare `ok` would widen it to `string`).
+  return saveProfile<never>(tx, input, (before) =>
     ok({
       profile: {
         ...before,

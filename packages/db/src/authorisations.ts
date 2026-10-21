@@ -9,15 +9,13 @@ import {
   latestCheck,
 } from '@gront-lys/core/people'
 import { err, ok, type Result } from '@gront-lys/core/result'
-import type { DeputyArea, MemberRole } from '@gront-lys/core/tenancy'
+import type { MemberRole } from '@gront-lys/core/tenancy'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { mapConstraintError } from './errors.ts'
 import { recordMemberEvent } from './people-admin.ts'
 import {
   classAuthorisation,
   classAuthorisationCheck,
-  classOffered,
-  deputyAreaAssignment,
   licenceClass,
   member,
   teacherProfile,
@@ -505,38 +503,6 @@ export async function removeAuthorisation(
   if (removed.length === 0) return err('stale')
   await recordEvents(tx, input, ['authorisation_removed'])
   return ok()
-}
-
-// The member's current deputy areas, each with the area's classes the school offers today, for
-// the warning on "Avslutt" (AC-5) and the deputy section.
-export async function readHeldAreas(
-  tx: Tx,
-  memberId: string,
-): Promise<
-  readonly {
-    readonly area: DeputyArea
-    readonly offeredClasses: readonly string[]
-  }[]
-> {
-  const held = await tx
-    .select({ area: deputyAreaAssignment.area })
-    .from(deputyAreaAssignment)
-    .where(
-      and(
-        eq(deputyAreaAssignment.memberId, memberId),
-        isNull(deputyAreaAssignment.endedOn),
-      ),
-    )
-  if (held.length === 0) return []
-  const offered = await tx
-    .select({ code: licenceClass.code, area: licenceClass.deputyArea })
-    .from(classOffered)
-    .innerJoin(licenceClass, eq(licenceClass.code, classOffered.classCode))
-    .where(isNull(classOffered.removedOn))
-  return held.map(({ area }) => ({
-    area,
-    offeredClasses: offered.filter((o) => o.area === area).map((o) => o.code),
-  }))
 }
 
 async function recordEvents(

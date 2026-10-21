@@ -9,8 +9,17 @@ import type { DeputyArea } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import type { BadgeTone } from '@gront-lys/ui/badge'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
+import {
+  type RefusalOf,
+  type RefusalWords,
+  refusalWords,
+  type SchoolWideRefusal,
+} from '#/features/access/refusal-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { dayText } from '#/features/cases/labels'
+import type * as authorisationFns from './authorisations'
+import type * as deputyAreaFns from './deputy-areas'
+import type * as cardFns from './server'
 
 // The teacher list and card's words (spec 0013): statuses, warnings, kinds, dates and refusals in
 // bokmål, never a code. Dates are YYYY-MM-DD days and show as nb-NO with the year.
@@ -81,7 +90,11 @@ export function kindWord(kind: CompetenceKind): string {
   return kindWords[kind]()
 }
 
-const refusals: Readonly<Record<string, () => string>> = {
+// Every refusal of the card's and the deputy areas' server functions (issue 164): a new code
+// without words fails to compile.
+type CardRefusal = RefusalOf<typeof cardFns> | RefusalOf<typeof deputyAreaFns>
+
+const refusals: RefusalWords<CardRefusal> = {
   stale: m.teachers_error_stale,
   read_only: m.teachers_error_read_only,
   not_allowed: m.teachers_error_not_allowed,
@@ -93,13 +106,17 @@ const refusals: Readonly<Record<string, () => string>> = {
   in_future: m.teachers_error_in_future,
   duplicate: m.teachers_error_duplicate,
   start_not_before_end: m.teachers_error_start_not_before_end,
-  period_incomplete: m.teachers_error_period_incomplete,
   not_eligible: m.teachers_deputy_error_not_eligible,
+}
+
+// The custom issues of core's form refinements that no server function answers.
+const fieldRefusals: Readonly<Record<string, () => string>> = {
+  period_incomplete: m.teachers_error_period_incomplete,
 }
 
 // A refusal the server answered, as words; anything unknown gets the plain retry line.
 export function refusalText(error: string): string {
-  return (refusals[error] ?? m.admin_failed)()
+  return (refusalWords<() => string>(refusals, error) ?? m.admin_failed)()
 }
 
 // A field's first issue: the custom codes from core's refinements, then the shared words.
@@ -113,7 +130,9 @@ export function teacherFieldError(
   )
   if (!issue) return undefined
   if (issue.code === 'custom' && typeof issue.message === 'string') {
-    const words = refusals[issue.message]
+    const words =
+      refusalWords<() => string>(fieldRefusals, issue.message) ??
+      refusalWords<() => string>(refusals, issue.message)
     if (words) return words()
   }
   if (name === 'mobile') return m.teachers_error_mobile()
@@ -183,7 +202,16 @@ export function shownText(
   return m.teachers_auth_shown_other_text({ note: note ?? '' })
 }
 
-const authorisationRefusals: Readonly<Record<string, () => string>> = {
+// The authorisation writes' own refusals, beside the card's (issue 164), and the custom issues of
+// their forms. A new code without words anywhere fails to compile.
+type AuthorisationRefusal = Exclude<
+  RefusalOf<typeof authorisationFns>,
+  SchoolWideRefusal | CardRefusal
+>
+
+const authorisationRefusals: Readonly<
+  Record<AuthorisationRefusal, () => string> & Record<string, () => string>
+> = {
   ended: m.teachers_auth_error_ended,
   before_check: m.teachers_auth_error_before_check,
   has_checks: m.teachers_auth_error_has_checks,
@@ -210,7 +238,10 @@ export function areaWord(area: DeputyArea): string {
 
 // A refusal the authorisation writes answered, as words.
 export function authorisationRefusalText(error: string): string {
-  return (authorisationRefusals[error] ?? (() => refusalText(error)))()
+  return (
+    refusalWords<() => string>(authorisationRefusals, error) ??
+    (() => refusalText(error))
+  )()
 }
 
 // The approvals matrix (spec 0030, AC-5): the state and its date as one badge.

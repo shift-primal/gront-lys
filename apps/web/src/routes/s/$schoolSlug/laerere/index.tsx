@@ -36,13 +36,16 @@ export const Route = createFileRoute('/s/$schoolSlug/laerere/')({
     if (!context.school) return undefined
     const [answer, summary] = await Promise.all([
       listTeachers({ data: { slug: params.schoolSlug, ...deps } }),
-      readinessSummary({ data: { slug: params.schoolSlug } }),
+      // Only the tab's count: a failure here must not take the list down (issue 164).
+      readinessSummary({ data: { slug: params.schoolSlug } }).catch(
+        () => undefined,
+      ),
     ])
     if (!answer.ok) throw notFound()
     return {
       ...answer.value,
       // The "Klasser" tab's count (spec 0022, AC-9).
-      red: summary.ok ? summary.value.red : 0,
+      red: summary?.ok ? summary.value.red : 0,
       q: deps.q,
       status: deps.status,
       classCode: deps.classCode,

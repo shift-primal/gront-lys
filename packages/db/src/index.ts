@@ -59,7 +59,6 @@ export {
   endAuthorisation,
   readAuthorisations,
   readAuthorisationsOf,
-  readHeldAreas,
   removeAuthorisation,
   saveSpecialEducation,
 } from './authorisations.ts'

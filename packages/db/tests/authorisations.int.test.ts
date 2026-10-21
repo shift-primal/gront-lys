@@ -8,7 +8,6 @@ import {
   endAuthorisation,
   readAuthorisations,
   readAuthorisationsOf,
-  readHeldAreas,
   removeAuthorisation,
   saveSpecialEducation,
 } from '../src/authorisations.ts'
@@ -600,45 +599,6 @@ describe.skipIf(!testEnv)('class authorisations (spec 0015)', () => {
           return r.rows[0]?.n
         }),
       ).toBe(0)
-    })
-  })
-
-  describe('held areas (AC-5)', () => {
-    it('lists the member’s current areas with the classes the school offers in each', async () => {
-      const t = await newTeacher()
-      await dbs.owner.query(
-        `insert into class_offered (school_id, class_code, offered_from)
-         values ($1, 'A', '2026-01-01'), ($1, 'A2', '2026-01-01'), ($1, 'B', '2026-01-01')`,
-        [s.id],
-      )
-      await dbs.owner.query(
-        `insert into deputy_area_assignment (school_id, area, member_id, assigned_on, ended_on)
-         values ($1, 'am146', $2, '2026-01-01', '2026-02-01'),
-           ($1, 'tractor', $2, '2026-01-01', null)`,
-        [s.id, t.id],
-      )
-      expect(await asLeader((tx) => readHeldAreas(tx, t.id))).toEqual([
-        { area: 'tractor', offeredClasses: [] },
-      ])
-      await dbs.owner.query(
-        `update deputy_area_assignment set ended_on = '2026-10-01'
-         where member_id = $1 and ended_on is null`,
-        [t.id],
-      )
-      await dbs.owner.query(
-        `insert into deputy_area_assignment (school_id, area, member_id, assigned_on)
-         values ($1, 'mc', $2, '2026-10-01')`,
-        [s.id, t.id],
-      )
-      const held = await asLeader((tx) => readHeldAreas(tx, t.id))
-      expect(held.map((h) => [h.area, [...h.offeredClasses].sort()])).toEqual([
-        ['mc', ['A', 'A2']],
-      ])
-      await dbs.owner.query(
-        `update deputy_area_assignment set ended_on = '2026-10-16'
-         where member_id = $1 and ended_on is null`,
-        [t.id],
-      )
     })
   })
 
