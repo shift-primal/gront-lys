@@ -8,8 +8,8 @@ import {
   OperatorFacts,
 } from './legal'
 
-// `/vilkar` (spec 0027, AC-3): the terms of use between Grønt Lys and the school. Price,
-// termination, liability and venue wait on the lawyer as "Mangler" boxes.
+// `/vilkar` (spec 0027, AC-3): the terms of use between Grønt Lys and the school. Operation,
+// price and termination wait on the operator, and liability on the lawyer, as "Mangler" boxes.
 export function TermsPage() {
   return (
     <LegalPage title={m.terms_title()} lead={m.terms_lead()}>
@@ -19,7 +19,7 @@ export function TermsPage() {
       <LegalSection id="parter" title={m.terms_parties_title()}>
         <p>{m.terms_parties_text()}</p>
         <OperatorFacts />
-        <Missing>{m.terms_missing_parties()}</Missing>
+        <p>{m.terms_parties_owner()}</p>
       </LegalSection>
       <LegalSection id="kontoer" title={m.terms_accounts_title()}>
         <Bullets
@@ -29,7 +29,7 @@ export function TermsPage() {
             m.terms_accounts_two_factor(),
           ]}
         />
-        <Missing>{m.terms_missing_accounts()}</Missing>
+        <p>{m.terms_accounts_misuse()}</p>
       </LegalSection>
       <LegalSection id="data" title={m.terms_data_title()}>
         <p>
@@ -62,10 +62,10 @@ export function TermsPage() {
         <Missing>{m.terms_missing_liability()}</Missing>
       </LegalSection>
       <LegalSection id="endringer" title={m.terms_changes_title()}>
-        <Missing>{m.terms_missing_changes()}</Missing>
+        <p>{m.terms_changes_text()}</p>
       </LegalSection>
       <LegalSection id="lovvalg" title={m.terms_law_title()}>
-        <Missing>{m.terms_missing_law()}</Missing>
+        <p>{m.terms_law_text()}</p>
       </LegalSection>
     </LegalPage>
   )

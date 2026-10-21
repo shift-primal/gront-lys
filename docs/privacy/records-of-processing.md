@@ -2,19 +2,19 @@
 
 Grønt Lys's record of processing activities: as controller for accounts (art. 30 (1)), and as processor for the schools (art. 30 (2)). The periods are the ones the code enforces and the public pages state ([spec 0027](../specs/0027-public-pages/index.md), AC-6); change all three together. Hand this to Datatilsynet on request (art. 30 (4)).
 
-Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/issues/120)): the legal basis for each controller purpose, each processor's transfer basis, and whether the health certificate date is art. 9 data. The operator's name, org number and contact are filled in with the public pages (`apps/web/src/features/public/operator.ts`).
+Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/issues/120)): whether the health certificate date is art. 9 data and on what basis, and whether the five year periods hold up. The operator's name, org number and contact are filled in with the public pages (`apps/web/src/features/public/operator.ts`).
 
 ## Controller: accounts (art. 30 (1))
 
 | Field | Entry |
 |---|---|
 | Controller | The operator of Grønt Lys (name, org number and contact: not filled in yet). No data protection officer appointed. |
-| Purposes | Signing people in and keeping accounts safe; sending the email a person asks for or needs (invites, password reset, confirming a new address); detecting and stopping abuse (throttling, security events). |
+| Purposes | Signing people in and keeping accounts safe; sending the email a person asks for or needs (invites, password reset, confirming a new address); detecting and stopping abuse (throttling, security events). Basis for all three: legitimate interest, art. 6 (1) (f) (recital 49); not (b), since the contract is with the school, not the person. |
 | People | Everyone with an account: school staff and the operator's system admins. |
 | Data | Name, email address, password hash, two factor secret and recovery codes (encrypted), sessions with IP address and browser, account security events with IP address and browser, email delivery status (no address, subject or body), the last school opened. |
 | Recipients | The processors below. The Pwned Passwords check (Have I Been Pwned) gets the first five characters of a SHA-1 hash of a new password, never the password or the email. |
-| Transfers | Stored in the EU. Neon, Railway, Sentry and Cloudflare are US companies; basis open (#120). |
-| Deletion | Account: while it exists, deleted by hand on request until [#137](https://github.com/shift-primal/gront-lys-app/issues/137). Session: at sign out, or 7 days without use. Remembered browser: 30 days. Account security events: IP address and browser cleared after 90 days, the event deleted after 5 years. Email delivery rows: 90 days. A queued email holds the address in the job until sent, at most 7 days after a failed send. Sign in throttling rows with the IP: 1 day. Password reset links: 1 hour. Invite links: valid 7 days, hash and expiry cleared 30 days after expiry. Backups: 35 days. |
+| Transfers | Stored in the EU, but Neon (contracted through Databricks, Inc.), Railway, Sentry and Cloudflare are US companies, so the data can be reached from the US (EDPB Guidelines 05/2021). Basis: the EU–US Data Privacy Framework (art. 45, in the EEA since JCD 169/2024), each certified by its own statement, with the 2021 SCCs in each DPA as fallback (art. 46 (2) (c)). Backups are encrypted with our key before they reach Cloudflare. Mailjet is an EU company: no transfer. |
+| Deletion | Account: while it exists, deleted by hand on request until [#137](https://github.com/shift-primal/gront-lys-app/issues/137). Session: at sign out, or 7 days without use. Remembered browser: 30 days. Account security events: IP address and browser cleared after 90 days, the event deleted after 5 years. Email delivery rows: 90 days. A queued email holds the address in the job until sent, at most 7 days after a failed send. Sign in throttling rows with the IP: 1 day. Password reset links: 1 hour. Invite links: valid 7 days, hash and expiry cleared 30 days after expiry. Backups: 35 days. Neon's own restore history: up to 7 days (Launch plan). |
 | Security | See *Security* below. |
 
 ## Processor: the schools' records (art. 30 (2))
@@ -25,7 +25,7 @@ Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/
 | Controllers | Each school with a recorded processing agreement (`school.dpa_signed_on`, `dpa_version`, `dpa_signed_by`); the admin area lists them. |
 | Processing | Storing, showing, changing and deleting what the school records: people and roles, teacher cards (employment, classes, approvals, competences, etterutdanning, the date a health certificate was delivered), deviations, follow ups, TEA deviations (the school's elevnummer, never a name), meetings with minutes and decisions, the annual plan with its executions, and the school log. Sending email for the school (invites, resets). Nightly backups. |
 | Transfers | As for accounts. |
-| Deletion | While the school runs: kept. A person who left: name and login removed after 31 December of the fifth year after deactivation (`retention` task, spec 0024). A closed school: read only for its last faglig leder, then deleted with everything it recorded after 31 December of the fifth year after closing (`retention` task). School log entries: deleted at five years old (`prune_audit_log`, spec 0016); case events follow the case. Backups: 35 days. The five years follow tof § 5-5 (4) by analogy (it covers the student register); for the rest it is a product choice. |
+| Deletion | While the school runs: kept. A person who left: name and login removed after 31 December of the fifth year after deactivation (`retention` task, spec 0024). A closed school: read only for its last faglig leder, then deleted with everything it recorded after 31 December of the fifth year after closing (`retention` task). School log entries: deleted at five years old (`prune_audit_log`, spec 0016); case events follow the case. Backups: 35 days. Neon's own restore history: up to 7 days. The five years follow tof § 5-5 (4) by analogy (it covers the student register); for the rest it is a product choice. |
 | Security | See *Security* below. |
 
 ## Processors used
@@ -38,7 +38,7 @@ Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/
 | Mailjet (France) | Sends email | EU |
 | Cloudflare (US) | The encrypted nightly backups (R2) | EU jurisdiction |
 
-Not yet checked: how long Mailjet keeps sent messages and logs, and how long Neon keeps its own restore history.
+Not yet checked: how long Mailjet keeps sent messages and their logs (it keeps statistics 13 months on paid plans); ask legal@mailjet.com for its DPA.
 
 ## Activities
 

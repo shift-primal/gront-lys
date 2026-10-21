@@ -11,7 +11,7 @@ import {
 } from './legal'
 
 // `/databehandleravtale` (spec 0027, AC-4): the agreement each school signs, in the order of
-// GDPR art. 28 (3). The facts come from the code; the legal duties wait on the lawyer.
+// GDPR art. 28 (3). The facts come from the code, the duties from art. 28 (issue 120).
 export function DpaPage() {
   return (
     <LegalPage
@@ -23,7 +23,7 @@ export function DpaPage() {
         <p>{m.processing_parties_text()}</p>
         <OperatorFacts />
         <p>{m.processing_parties_operator()}</p>
-        <Missing>{m.processing_missing_operator_access()}</Missing>
+        <p>{m.processing_parties_access()}</p>
       </LegalSection>
       <LegalSection id="behandlingen" title={m.processing_subject_title()}>
         <Bullets
@@ -58,13 +58,14 @@ export function DpaPage() {
         <Missing>{m.processing_missing_health()}</Missing>
       </LegalSection>
       <LegalSection id="instrukser" title={m.processing_instructions_title()}>
-        <Missing>{m.processing_missing_instructions()}</Missing>
+        <p>{m.processing_instructions_text()}</p>
+        <p>{m.processing_instructions_unlawful()}</p>
       </LegalSection>
       <LegalSection
         id="taushetsplikt"
         title={m.processing_confidentiality_title()}
       >
-        <Missing>{m.processing_missing_confidentiality()}</Missing>
+        <p>{m.processing_confidentiality_text()}</p>
       </LegalSection>
       <LegalSection id="sikkerhet" title={m.processing_security_title()}>
         <Bullets
@@ -84,14 +85,16 @@ export function DpaPage() {
       >
         <p>{m.processing_subprocessors_text()}</p>
         <ProcessorTable />
-        <Missing>{m.processing_missing_subprocessors()}</Missing>
+        <p>{m.processing_subprocessors_authorisation()}</p>
+        <p>{m.processing_subprocessors_duties()}</p>
       </LegalSection>
       <LegalSection id="rettigheter" title={m.processing_rights_title()}>
         <p>{m.processing_rights_text()}</p>
         <ContactEmail />
       </LegalSection>
       <LegalSection id="sikkerhetsbrudd" title={m.processing_breach_title()}>
-        <Missing>{m.processing_missing_breach()}</Missing>
+        <p>{m.processing_breach_text()}</p>
+        <p>{m.processing_breach_dpia()}</p>
       </LegalSection>
       <LegalSection id="sletting" title={m.processing_deletion_title()}>
         <Bullets
@@ -101,7 +104,7 @@ export function DpaPage() {
             m.legal_end_purge(),
           ]}
         />
-        <Missing>{m.processing_missing_deletion()}</Missing>
+        <p>{m.processing_deletion_instruction()}</p>
         <h3 className="font-semibold">{m.processing_retention_title()}</h3>
         <SchoolRetention />
         <Missing>{m.legal_missing_mailjet_retention()}</Missing>
@@ -110,13 +113,13 @@ export function DpaPage() {
         <p>{m.processing_log_what()}</p>
         <p>{m.processing_log_why()}</p>
         <p>{m.processing_log_how_long()}</p>
-        <Missing>{m.processing_missing_log()}</Missing>
+        <p>{m.processing_log_employer()}</p>
       </LegalSection>
       <LegalSection id="revisjon" title={m.processing_audit_title()}>
-        <Missing>{m.processing_missing_audit()}</Missing>
+        <p>{m.processing_audit_text()}</p>
       </LegalSection>
       <LegalSection id="varighet" title={m.processing_term_title()}>
-        <Missing>{m.processing_missing_term()}</Missing>
+        <p>{m.processing_term_text()}</p>
       </LegalSection>
     </LegalPage>
   )
