@@ -17,7 +17,7 @@ import {
   type CasePageData,
   caseByReferenceAction,
   moveCaseAction,
-  saveDeviationSectionAction,
+  saveCaseSectionAction,
   updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
 import { changeCasePersonAction } from '../../../src/features/cases/entry-actions.ts'
@@ -446,7 +446,7 @@ describe.skipIf(!testEnv)(
           content,
           expectedSectionVersion: version,
         },
-        handler: saveDeviationSectionAction,
+        handler: saveCaseSectionAction,
       })
       expect(answer.ok).toBe(true)
     }

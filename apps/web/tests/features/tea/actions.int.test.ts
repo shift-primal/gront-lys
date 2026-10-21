@@ -16,7 +16,7 @@ import {
   type CasePageData,
   caseByReferenceAction,
   moveCaseAction,
-  saveDeviationSectionAction,
+  saveCaseSectionAction,
 } from '../../../src/features/cases/actions.ts'
 import {
   createTeaDeviationAction,
@@ -140,7 +140,7 @@ describe.skipIf(!testEnv)('TEA deviations through the server functions', () => {
         content,
         expectedSectionVersion,
       },
-      handler: saveDeviationSectionAction,
+      handler: saveCaseSectionAction,
     })
   }
 

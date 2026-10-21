@@ -16,7 +16,7 @@ import {
   type CasePageData,
   caseByReferenceAction,
   moveCaseAction,
-  saveDeviationSectionAction,
+  saveCaseSectionAction,
   updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
 import { addCaseEntryAction } from '../../../src/features/cases/entry-actions.ts'
@@ -169,7 +169,7 @@ describe.skipIf(!testEnv)('hospitering through the server functions', () => {
     return runSchoolAction(deps(name), {
       action: 'case.update',
       data: { slug: school.slug, caseId: p.caseId, key, content },
-      handler: saveDeviationSectionAction,
+      handler: saveCaseSectionAction,
     })
   }
 

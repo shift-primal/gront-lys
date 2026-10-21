@@ -23,7 +23,7 @@ import {
   reportDeviationAction,
   reportOptionsAction,
   type SectionData,
-  saveDeviationSectionAction,
+  saveCaseSectionAction,
   updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
 import {
@@ -168,7 +168,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
         content: input.content,
         expectedSectionVersion: input.expectedSectionVersion,
       },
-      handler: saveDeviationSectionAction,
+      handler: saveCaseSectionAction,
     })
   }
 
@@ -737,7 +737,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     )
   })
 
-  it('saves the description details through saveDeviationSection, by its writers only (AC-4)', async () => {
+  it('saves the description details through saveCaseSection, by its writers only (AC-4)', async () => {
     const answer = await report(teacherUser, randomUUID(), school.slug, {
       category: 'vehicle_incident',
       vehicle: 'EL 12345',

@@ -15,7 +15,7 @@ import {
   type CasePageData,
   caseByReferenceAction,
   reportDeviationAction,
-  saveDeviationSectionAction,
+  saveCaseSectionAction,
 } from '../../../src/features/cases/actions.ts'
 import {
   type AddEntryData,
@@ -155,7 +155,7 @@ describe.skipIf(!testEnv)('the deviation sections on the app role', () => {
         content,
         expectedSectionVersion,
       },
-      handler: saveDeviationSectionAction,
+      handler: saveCaseSectionAction,
     })
   }
 

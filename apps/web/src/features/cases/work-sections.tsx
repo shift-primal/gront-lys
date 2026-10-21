@@ -40,10 +40,10 @@ import {
 } from './labels'
 import { EscalateMeetingLink, SpawnFollowUpLink } from './linked-cases'
 import { saveAnswer } from './save-answer'
-import { saveDeviationSection } from './server'
+import { saveCaseSection } from './server'
 
 // "Parter", "Vurdering" and "Konklusjon" (spec 0018, AC-8 to AC-10): document sections the
-// leader and the owner read and write, each saved on its own through `saveDeviationSection`.
+// leader and the owner read and write, each saved on its own through `saveCaseSection`.
 
 type Props = {
   readonly page: CasePageData
@@ -58,7 +58,7 @@ function save(
 ): Promise<SectionSaveResult> {
   return saveAnswer(
     () =>
-      saveDeviationSection({
+      saveCaseSection({
         data: {
           slug: props.schoolSlug,
           caseId: props.page.caseId,

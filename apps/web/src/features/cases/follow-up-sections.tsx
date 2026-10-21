@@ -31,11 +31,11 @@ import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
 import { dayText, sectionLabel } from './labels'
 import { saveAnswer } from './save-answer'
-import { saveDeviationSection } from './server'
+import { saveCaseSection } from './server'
 
 // A follow up's "Beskrivelse" and "Deloppgaver" (spec 0019, AC-3, AC-4): document sections the
 // leader and the owner write, which the teachers it concerns and the controller read. Both save
-// through spec 0018's `saveDeviationSection`, against the section's own version. "Fremdrift" is
+// through spec 0018's `saveCaseSection`, against the section's own version. "Fremdrift" is
 // an entries section and uses `EntriesSection`.
 
 type Props = {
@@ -49,7 +49,7 @@ function send(
   version: number | undefined,
   content: Record<string, unknown>,
 ) {
-  return saveDeviationSection({
+  return saveCaseSection({
     data: {
       slug: props.schoolSlug,
       caseId: props.page.caseId,

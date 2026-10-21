@@ -10,7 +10,7 @@ import { createTeaDeviationAction, teaReportOptionsAction } from './actions'
 import { listTeaDeviationsAction } from './list-actions'
 
 // The TEA deviation server functions of spec 0021. The bodies live in `actions.ts`; the case page
-// saves the step sections ("Meldingen" to "Kontroll i TEA") through `saveDeviationSection`, like
+// saves the step sections ("Meldingen" to "Kontroll i TEA") through `saveCaseSection`, like
 // every other document section, and shares a final report entry through `shareCaseEntry`.
 
 // "Meld TEA-avvik" (AC-2). The form's id makes a repeat land on the first case.

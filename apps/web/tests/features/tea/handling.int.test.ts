@@ -16,7 +16,7 @@ import {
   type CasePageData,
   caseByReferenceAction,
   moveCaseAction,
-  saveDeviationSectionAction,
+  saveCaseSectionAction,
   updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
 import {
@@ -152,7 +152,7 @@ describe.skipIf(!testEnv)(
           content,
           expectedSectionVersion: versionOf(at, key),
         },
-        handler: saveDeviationSectionAction,
+        handler: saveCaseSectionAction,
       })
     }
 
