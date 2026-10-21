@@ -213,6 +213,7 @@ describe.skipIf(!testEnv)(
         if (!answer.ok) throw new Error('refused')
         expect(answer.value.source).toEqual({
           caseId: deviationId,
+          type: 'deviation',
           reference: 'AVV-1',
           title: 'Nesten kollisjon',
           classCode,

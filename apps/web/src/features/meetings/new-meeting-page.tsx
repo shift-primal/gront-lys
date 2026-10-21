@@ -175,7 +175,9 @@ export function NewMeetingPage({
               })}
             </p>
             <p className="text-sm text-text-muted">
-              {m.meeting_from_source_hint()}
+              {from.type === 'hospitering'
+                ? m.meeting_from_hospitering_hint()
+                : m.meeting_from_source_hint()}
             </p>
           </div>
         ) : null}
@@ -275,7 +277,9 @@ export function NewMeetingPage({
                     ))}
                     {from?.restricted && chosen.length > 0 ? (
                       <p className="text-sm">
-                        {m.meeting_source_restricted_confirm()}
+                        {from.type === 'hospitering'
+                          ? m.meeting_hospitering_restricted_confirm()
+                          : m.meeting_source_restricted_confirm()}
                       </p>
                     ) : null}
                   </div>

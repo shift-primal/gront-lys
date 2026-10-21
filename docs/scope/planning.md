@@ -24,11 +24,8 @@ Register a completed guidance or control on a plan line (F-021): link a hospiter
 spec [0025](../specs/0025-annual-plan/index.md) (shared with #23; recording an execution lands in #23's thin thread) · build after #23's first two milestones
 Tasks: [issue 122](https://github.com/shift-primal/gront-lys-app/issues/122)
 
-### 25. Hospitering · in-progress
-Peer observation as a case type (F-044, F-045, F-046): a short planning form, then the observer's observation, the observed teacher's reflection and fact corrections, a joint closing, and the leader's comment, each written only by its owner. Closing a case offers to count it for the teacher's plan line. Follow ups and deviations can be spun off.
-**Done when:** each person gets an inbox item for their own section and can only write that section; closing needs the joint closing or a reason; a closed hospitering can tick its plan line in one step; people are picked by name.
-spec [0026](../specs/0026-hospitering/index.md) · build after spec 0025's migration (migration `0036`, values only); "Tell for årsplanen" needs #24 · code in `packages/core/src/cases/types/hospitering.ts`, `packages/core/src/cases/hospitering.ts`, `apps/web/src/features/hospitering/`
-Tasks: [issue 123](https://github.com/shift-primal/gront-lys-app/issues/123)
+### 25. Hospitering · done
+Peer observation as a case type (F-044, F-045, F-046): a short planning form, then the observer's observation, the observed teacher's reflection and fact corrections, a joint closing, and the leader's comment, each written only by its owner. Closing a case offers to count it for the teacher's plan line. Follow ups and meetings can be spun off. Done · spec [0026](../specs/0026-hospitering/index.md)
 
 ## Next
 

@@ -1,3 +1,4 @@
+import { caseReference } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import {
   type AddPlanExecutionForm,
@@ -23,6 +24,7 @@ import {
   addPlanExecutionRecord,
   addPlanLineRecord,
   createPlanRecord,
+  hospiteringNumbers,
   type PlanPerson,
   readPlan,
 } from '@gront-lys/db'
@@ -39,6 +41,8 @@ export type PlanOption = { readonly memberId: string; readonly name: string }
 
 export type PlanExecutionView = {
   readonly id: string
+  // "HOS-<n>", the hospitering it was counted from (AC-9), only when the reader sees that case.
+  readonly hospitering?: string
   readonly doneOn: string
   readonly method: ExecutionMethod
   readonly note: string
@@ -125,6 +129,18 @@ export async function getPlanAction(
     return holder ? { memberId: holder, name: name(holder) ?? '' } : undefined
   }
   const plan = read.plan
+  const hospiteringer = await hospiteringNumbers(
+    tx,
+    read.executions.flatMap((e) =>
+      e.hospiteringCaseId ? [e.hospiteringCaseId] : [],
+    ),
+  )
+  const hospiteringOf = (caseId: string | undefined) => {
+    const number = caseId ? hospiteringer.get(caseId) : undefined
+    return number === undefined
+      ? {}
+      : { hospitering: caseReference('hospitering', number) }
+  }
   const lines: PlanLineView[] = read.lines.flatMap((line) => {
     const teacher = people.get(line.memberId)
     if (!teacher) return []
@@ -155,6 +171,7 @@ export async function getPlanAction(
           performedBy: name(e.performedByMemberId) ?? '',
           coPresent: name(e.coPresentMemberId),
           withdrawn: e.withdrawnAt !== undefined,
+          ...hospiteringOf(e.hospiteringCaseId),
         })),
       },
     ]

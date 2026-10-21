@@ -1,7 +1,10 @@
 import {
+  type CaseView,
   type ChangeableField,
+  can,
   canSpawn,
   isCaseLeader,
+  type MemberActor,
   offeredActions,
   type SectionActionKey,
   timelineActor,
@@ -101,6 +104,7 @@ import {
   type CaseLinkRow,
   createCaseRecord,
   findCaseByReference,
+  hospiteringPlanLines,
   licenceClasses,
   listCaseLinks,
   loadCase,
@@ -318,6 +322,14 @@ export type ReceiptsData = {
   readonly canConfirm: boolean
 }
 
+// A line "Tell for årsplanen" offers (spec 0026, AC-7).
+export type HospiteringPlanLine = {
+  readonly id: string
+  readonly topic: string
+  readonly periodStart: string
+  readonly periodEnd: string
+}
+
 export type CasePageData = {
   readonly reference: string
   readonly caseId: string
@@ -391,6 +403,21 @@ export type CasePageData = {
   readonly canMoveMeeting?: boolean
   // "Flytt hospiteringen" (spec 0026, AC-5): for a leader or the owner of an open hospitering.
   readonly canMoveHospitering?: boolean
+  // "Tell for årsplanen" (spec 0026, AC-7), only on a closed `leader` hospitering: the line it is
+  // counted on, for that line's readers (the faglig leder, the observed teacher); else, for the
+  // active faglig leder observing it, the offer: the plan for the year of its date, whether that
+  // plan is closed, the observed teacher's lines that may take it, and "Hva ble gjort" prefilled.
+  readonly planCount?:
+    | { readonly kind: 'counted'; readonly topic: string }
+    | {
+        readonly kind: 'offer'
+        readonly year: number
+        readonly hasPlan: boolean
+        readonly closed: boolean
+        readonly teacherId: string
+        readonly lines: readonly HospiteringPlanLine[]
+        readonly note: string
+      }
   // "Endre deltakere" (AC-4): who it may name, only for a leader or the owner while planned. On
   // the faglig leder's own, `leader` is the active faglig leder, always an observer, and
   // `observers` the deputy leads who may join them; on a collegial one, everyone who may observe.
@@ -947,6 +974,9 @@ export async function caseByReferenceAction({
     offered.case.includes('changeFlowPeople')
       ? await hospiteringPeopleOptionsOf(tx, current.category)
       : undefined
+  const planCount = isHospitering
+    ? await planCountOf(tx, actor, view, hospiteringPlan?.content?.purpose)
+    : undefined
   const classLabel = current.classCode
     ? (await licenceClasses(tx)).find((c) => c.code === current.classCode)
         ?.label
@@ -1004,6 +1034,7 @@ export async function caseByReferenceAction({
     canMoveHospitering:
       isHospitering && offered.case.includes('changeDue') ? true : undefined,
     hospiteringPeopleOptions,
+    planCount,
     people: view.people,
     suggestedAffected,
     memberOptions,
@@ -1039,6 +1070,54 @@ export async function caseByReferenceAction({
 
 // "Vis eldre" (AC-9): the next page of lines and their names only, so a click does not rebuild
 // the whole page. A hidden case answers `not_found` like the page does.
+// "Tell for årsplanen" (spec 0026, AC-7) as the page shows it; see `CasePageData.planCount`. The
+// offer needs `plan.manage` (the active faglig leder) and their place as an observer, the same
+// rules `countHospitering` checks again.
+async function planCountOf(
+  tx: Tx,
+  actor: MemberActor,
+  view: Pick<CaseView, 'case' | 'people'>,
+  purpose: string | undefined,
+): Promise<CasePageData['planCount']> {
+  const current = view.case
+  if (
+    current.category !== 'leader' ||
+    current.stage !== 'closed' ||
+    current.dueOn === undefined
+  ) {
+    return undefined
+  }
+  const offers =
+    can(actor, { kind: 'school', key: 'plan.manage' }).ok &&
+    view.people.some(
+      (p) => p.role === 'observer' && p.memberId === actor.memberId,
+    )
+  const teacherId = view.people.find((p) => p.role === 'observed')?.memberId
+  const year = Number(current.dueOn.slice(0, 4))
+  const read = await hospiteringPlanLines(tx, {
+    caseId: current.id,
+    year,
+    memberId: teacherId,
+    withLines: offers,
+  })
+  if (read.counted) return { kind: 'counted', topic: read.counted.topic }
+  if (!offers || teacherId === undefined) return undefined
+  return {
+    kind: 'offer',
+    year,
+    hasPlan: read.plan !== undefined,
+    closed: read.plan?.closed ?? false,
+    teacherId,
+    lines: read.lines.map((l) => ({
+      id: l.id,
+      topic: l.topic,
+      periodStart: l.periodStart,
+      periodEnd: l.periodEnd,
+    })),
+    note: purpose ?? '',
+  }
+}
+
 // Who "Endre deltakere" may name (spec 0026, AC-4), by AC-2's roles: the active members, whose
 // role every member may read, as on "Ny hospitering".
 async function hospiteringPeopleOptionsOf(

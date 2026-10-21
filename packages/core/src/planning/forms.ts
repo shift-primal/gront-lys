@@ -207,3 +207,16 @@ export const addPlanExecutionForm = executionFields.extend({
 export type ExecutionFields = z.infer<typeof executionFields>
 export type ExecutionFieldsInput = z.input<typeof executionFields>
 export type AddPlanExecutionForm = z.infer<typeof addPlanExecutionForm>
+
+// "Tell for årsplanen" (AC-9; spec 0026 AC-7): the line, the hospitering and "Hva ble gjort",
+// prefilled from the hospitering's purpose.
+export const countHospiteringForm = z.object({
+  // Made by the browser when the dialog opens, so a double submit finds the first record.
+  id: z.uuid(),
+  lineId: z.uuid(),
+  caseId: z.uuid(),
+  note: planText(planTextMax.note),
+})
+
+export type CountHospiteringForm = z.infer<typeof countHospiteringForm>
+export type CountHospiteringFormInput = z.input<typeof countHospiteringForm>

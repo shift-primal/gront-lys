@@ -100,6 +100,9 @@ function filtered(query: CaseListQuery): SQL | undefined {
     filters.attendingMemberId === undefined
       ? undefined
       : attending(filters.attendingMemberId),
+    filters.personAs === undefined
+      ? undefined
+      : onCaseAs(filters.personAs.memberId, filters.personAs.roles),
     filters.due === undefined ? undefined : dueWithin(filters.due),
     filters.section === undefined ? undefined : sectionMatches(filters.section),
     query.dueOrder ? dueKeyset(query.dueOrder) : undefined,

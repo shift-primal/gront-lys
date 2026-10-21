@@ -141,7 +141,8 @@ export async function createFollowUpAction({
 // teachers its people in the source type's role who are active teaching members, all read under
 // the creator's RLS and through `caseView`, so it shows only people the creator may see. The
 // prefill is role aware (spec 0020, AC-8): a deviation's or a TEA deviation's `affected`, a
-// meeting's `participant`, and nobody from a staff meeting. From a meeting decision it also names the decision (its chain
+// meeting's `participant`, a hospitering's `observed` (spec 0026, AC-9), and nobody from a staff
+// meeting. From a meeting decision it also names the decision (its chain
 // root) and fills in its current text as the description. The title stays empty.
 export type FollowUpSource = {
   readonly caseId: string
@@ -162,6 +163,8 @@ function prefillRole(state: CaseState): CasePersonRole | undefined {
   if (state.case.type === 'meeting') {
     return state.case.category === 'all_staff' ? undefined : 'participant'
   }
+  // A hospitering's observed teacher (spec 0026, AC-9), never the observer.
+  if (state.case.type === 'hospitering') return 'observed'
   return undefined
 }
 

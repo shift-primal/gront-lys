@@ -268,6 +268,12 @@ export function nextStepLine(page: CasePageData): string {
   if (page.type === 'hospitering' && page.stage === 'cancelled') {
     return m.case_next_hospitering_cancelled()
   }
+  // A closed one of the faglig leder's waits for its count on the plan (AC-7).
+  if (page.type === 'hospitering' && page.stage === 'closed') {
+    return page.planCount?.kind === 'offer'
+      ? m.case_next_hospitering_closed_count()
+      : m.case_next_hospitering_closed()
+  }
   switch (page.stage) {
     case 'closed':
       return m.case_next_closed()

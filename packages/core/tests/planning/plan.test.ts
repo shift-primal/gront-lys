@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   addExecution,
   addLine,
+  countHospitering,
   creatableYears,
   createPlan,
   daysLate,
   defaultLockOn,
+  type HospiteringToCount,
   isPlannedMember,
   lineStatus,
   matchesStatus,
@@ -364,6 +366,129 @@ describe('addExecution (AC-7)', () => {
         ctx,
       ),
     ).toEqual({ ok: false, error: 'plan_closed' })
+  })
+})
+
+// Spec 0025 AC-9 and spec 0026 AC-7: a closed leader hospitering counted on the observed
+// teacher's line, as a lesson observation on the hospitering's date.
+describe('countHospitering (spec 0026, AC-7)', () => {
+  const caseId = '00000000-0000-4000-8000-0000000000d1'
+  const hospitering: HospiteringToCount = {
+    id: caseId,
+    type: 'hospitering',
+    category: 'leader',
+    stage: 'closed',
+    dueOn: '2027-03-08',
+    observerIds: [leader, deputyId],
+    observedId: teacherId,
+  }
+  const facts = {
+    hospitering,
+    activeLeaderId: leader,
+    counted: false,
+    teacher: activeTeacher,
+    coPresent: deputyId,
+  }
+  const input = { id: executionId, caseId, note: 'Observerte kjøring i by' }
+  const ctx = at('2027-03-10')
+
+  it('records a lesson observation on the case date, linked to the case', () => {
+    const counted = countHospitering(plan, line, input, facts, ctx)
+    expect(counted.ok).toBe(true)
+    if (!counted.ok) return
+    expect(counted.value.insertExecutions?.[0]).toMatchObject({
+      lineId,
+      doneOn: '2027-03-08',
+      method: 'lesson_observation',
+      hospiteringCaseId: caseId,
+      performedByMemberId: leader,
+      coPresentMemberId: deputyId,
+    })
+    expect(counted.value.events[0]).toMatchObject({
+      kind: 'execution_added',
+      body: { hospiteringCaseId: caseId, method: 'lesson_observation' },
+    })
+  })
+
+  it('names the second observer present only when they hold the line class area', () => {
+    const elsewhere = countHospitering(
+      plan,
+      line,
+      input,
+      { ...facts, coPresent: undefined },
+      ctx,
+    )
+    const noClass = countHospitering(
+      plan,
+      { ...line, classCode: undefined },
+      input,
+      facts,
+      ctx,
+    )
+    for (const result of [elsewhere, noClass]) {
+      expect(result.ok).toBe(true)
+      if (!result.ok) return
+      expect(result.value.insertExecutions?.[0]?.coPresentMemberId).toBe(
+        undefined,
+      )
+    }
+  })
+
+  it('refuses anything but a closed leader hospitering of the line teacher in the plan year', () => {
+    const refused = (h: Partial<HospiteringToCount>, leaderId = leader) =>
+      countHospitering(
+        plan,
+        line,
+        input,
+        {
+          ...facts,
+          hospitering: { ...hospitering, ...h },
+          activeLeaderId: leaderId,
+        },
+        ctx,
+      )
+    const invalid = { ok: false, error: 'invalid_hospitering' }
+    expect(refused({ type: 'meeting' })).toEqual(invalid)
+    expect(refused({ category: 'collegial' })).toEqual(invalid)
+    expect(refused({ stage: 'in_progress' })).toEqual(invalid)
+    expect(refused({ observerIds: [deputyId] })).toEqual(invalid)
+    expect(refused({ observedId: deputyId })).toEqual(invalid)
+    expect(refused({ dueOn: '2026-12-30' })).toEqual(invalid)
+    // A faglig leder who is not the active one on the case: someone else took over.
+    expect(refused({}, '00000000-0000-4000-8000-000000000009')).toEqual(invalid)
+  })
+
+  it('refuses a case already counted, a closed plan, a removed line and a teacher who left', () => {
+    expect(
+      countHospitering(plan, line, input, { ...facts, counted: true }, ctx),
+    ).toEqual({ ok: false, error: 'hospitering_counted' })
+    expect(
+      countHospitering(
+        { ...plan, closedAt: new Date() },
+        line,
+        input,
+        facts,
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'plan_closed' })
+    expect(
+      countHospitering(
+        plan,
+        { ...line, removedAt: new Date() },
+        input,
+        facts,
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'line_removed' })
+    expect(
+      countHospitering(
+        plan,
+        line,
+        input,
+        { ...facts, teacher: { ...activeTeacher, status: 'deactivated' } },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'line_left' })
   })
 })
 

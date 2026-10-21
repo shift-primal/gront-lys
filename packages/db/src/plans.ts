@@ -5,8 +5,11 @@ import {
   type AddPlanLineForm,
   addExecution,
   addLine,
+  type CountHospiteringForm,
   type CreatePlanForm,
+  countHospitering,
   createPlan,
+  hasLeft,
   type PlanChange,
   type PlanCtx,
   type PlanError,
@@ -19,9 +22,12 @@ import {
 import { err, ok, type Result } from '@gront-lys/core/result'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { loadCase } from './cases.ts'
 import { mapConstraintError } from './errors.ts'
+import { activeLeaderId } from './people.ts'
 import {
   annualPlan,
+  caseFile,
   deputyAreaAssignment,
   licenceClass,
   member,
@@ -128,23 +134,17 @@ export async function planYears(tx: Tx): Promise<number[]> {
 }
 
 // Whether a hospitering is counted on a plan line (spec 0026, AC-5; spec 0025, AC-9): an
-// execution naming it that is not withdrawn. Under RLS, so only for a reader of executions (the
-// faglig leder, the line's teacher); the guard for every other mover comes with the count.
+// execution naming it that is not withdrawn. Through `app_hospitering_counted` (migration 0037),
+// which reads past `plan_execution`'s RLS, so a deputy lead who may move the case's date gets the
+// right answer too; false for a case the caller cannot see.
 export async function hospiteringCounted(
   tx: Tx,
   caseId: string,
 ): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: planExecution.id })
-    .from(planExecution)
-    .where(
-      and(
-        eq(planExecution.hospiteringCaseId, caseId),
-        isNull(planExecution.withdrawnAt),
-      ),
-    )
-    .limit(1)
-  return row !== undefined
+  const result = await tx.execute<{ counted: boolean }>(
+    sql`select app_hospitering_counted(${caseId}::uuid) as counted`,
+  )
+  return result.rows[0]?.counted === true
 }
 
 async function readPeople(
@@ -579,4 +579,156 @@ export async function addPlanExecutionRecord(
     return (await replayedExecution(tx, input.form)) ?? err('id_conflict')
   }
   return ok({ id: input.form.id, replayed: false })
+}
+
+// "Tell for årsplanen" (spec 0025 AC-9, spec 0026 AC-7, AC-18): the hospitering read under the
+// faglig leder's own visibility and its people, the active faglig leder, whether a line already
+// counts it, then core's `countHospitering` under the plan's row lock. The same form sent twice
+// answers as a replay; a count racing another count of the same case loses to the unique index
+// and answers `hospitering_counted`.
+export async function countHospiteringRecord(
+  tx: Tx,
+  input: {
+    readonly form: CountHospiteringForm
+    readonly schoolId: string
+    readonly actor: AccessActor
+    readonly now: Date
+  },
+): Promise<Result<Written, PlanError | 'id_conflict' | 'not_found'>> {
+  const earlier = await replayedExecution(tx, input.form)
+  if (earlier) return earlier
+  const ctx = { now: input.now, actor: memberOf(input.actor) }
+  const [found] = await tx
+    .select({ planId: planLine.planId })
+    .from(planLine)
+    .where(eq(planLine.id, input.form.lineId))
+  if (!found) return err('not_found')
+  const locked = await loadPlanForUpdate(tx, found.planId)
+  const line = locked?.lines.find((l) => l.id === input.form.lineId)
+  if (!locked || !line) return err('not_found')
+  const [teacher, state, leaderId, counted] = await Promise.all([
+    planMember(tx, line.memberId),
+    loadCase(tx, { caseId: input.form.caseId }),
+    activeLeaderId(tx),
+    hospiteringCounted(tx, input.form.caseId),
+  ])
+  if (!teacher || !state.ok) return err('not_found')
+  const c = state.value.case
+  const holding = (role: string) =>
+    state.value.people.filter((p) => p.role === role).map((p) => p.memberId)
+  const change = countHospitering(
+    locked.plan,
+    line,
+    input.form,
+    {
+      hospitering: {
+        id: c.id,
+        type: c.type,
+        category: c.category,
+        stage: c.stage,
+        dueOn: c.dueOn,
+        observerIds: holding('observer'),
+        observedId: holding('observed')[0],
+      },
+      activeLeaderId: leaderId,
+      counted,
+      teacher,
+      coPresent: await coPresentFor(tx, line.classCode),
+    },
+    ctx,
+  )
+  if (!change.ok) return change
+  const applied = await applyOrConflict(
+    tx,
+    { schoolId: input.schoolId, planId: locked.plan.id },
+    change.value,
+    ctx,
+  )
+  if (!applied.ok) {
+    if (applied.constraint === 'plan_execution_hospitering_unique') {
+      return err('hospitering_counted')
+    }
+    return (await replayedExecution(tx, input.form)) ?? err('id_conflict')
+  }
+  return ok({ id: input.form.id, replayed: false })
+}
+
+// What a hospitering's page shows of the plan (spec 0026, AC-7): the line it is counted on, for
+// whoever reads that execution (the faglig leder, the line's teacher), and, when asked for the
+// count, the plan for the year and the observed teacher's lines that may take it: not removed,
+// and none once the teacher has left.
+export async function hospiteringPlanLines(
+  tx: Tx,
+  input: {
+    readonly caseId: string
+    readonly year: number
+    readonly memberId: string | undefined
+    readonly withLines: boolean
+  },
+): Promise<{
+  readonly counted?: { readonly topic: string }
+  readonly plan?: { readonly id: string; readonly closed: boolean }
+  readonly lines: readonly Pick<
+    PlanLineRow,
+    'id' | 'topic' | 'kind' | 'periodStart' | 'periodEnd'
+  >[]
+}> {
+  const [counted] = await tx
+    .select({ topic: planLine.topic })
+    .from(planExecution)
+    .innerJoin(planLine, eq(planLine.id, planExecution.lineId))
+    .where(
+      and(
+        eq(planExecution.hospiteringCaseId, input.caseId),
+        isNull(planExecution.withdrawnAt),
+      ),
+    )
+    .limit(1)
+  if (counted || !input.withLines || input.memberId === undefined) {
+    return { ...(counted ? { counted } : {}), lines: [] }
+  }
+  const [plan] = await tx
+    .select({ id: annualPlan.id, closedAt: annualPlan.closedAt })
+    .from(annualPlan)
+    .where(eq(annualPlan.year, input.year))
+  if (!plan) return { lines: [] }
+  const teacher = await planMember(tx, input.memberId)
+  const lines =
+    teacher && !hasLeft(teacher)
+      ? await tx
+          .select({
+            id: planLine.id,
+            topic: planLine.topic,
+            kind: planLine.kind,
+            periodStart: planLine.periodStart,
+            periodEnd: planLine.periodEnd,
+          })
+          .from(planLine)
+          .where(
+            and(
+              eq(planLine.planId, plan.id),
+              eq(planLine.memberId, input.memberId),
+              isNull(planLine.removedAt),
+            ),
+          )
+          .orderBy(asc(planLine.periodStart), asc(planLine.id))
+      : []
+  return {
+    plan: { id: plan.id, closed: plan.closedAt !== null },
+    lines,
+  }
+}
+
+// The cases executions were counted from (spec 0025, AC-9), by id, for the plan to name: only
+// the ones the reader may see (RLS), as type and number for the reference.
+export async function hospiteringNumbers(
+  tx: Tx,
+  caseIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  if (caseIds.length === 0) return new Map()
+  const rows = await tx
+    .select({ id: caseFile.id, number: caseFile.number })
+    .from(caseFile)
+    .where(inArray(caseFile.id, [...caseIds]))
+  return new Map(rows.map((r) => [r.id, r.number]))
 }
