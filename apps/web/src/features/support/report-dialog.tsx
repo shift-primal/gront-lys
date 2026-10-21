@@ -38,11 +38,11 @@ export function ReportDialog({
     validators: { onSubmit: formSchema },
     onSubmit: async ({ value }) => {
       setFailure(undefined)
-      const report = problemReportSchema.parse({
-        ...value,
-        path: window.location.pathname,
-      })
       try {
+        const report = problemReportSchema.parse({
+          ...value,
+          path: window.location.pathname,
+        })
         const answer = schoolSlug
           ? await reportProblemInSchool({
               data: { slug: schoolSlug, ...report },
