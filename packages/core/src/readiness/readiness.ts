@@ -20,6 +20,7 @@ import {
   firstAidMissing,
   isCurrentCompetence,
 } from '../people/teacher.ts'
+import { planRoles } from '../planning/values.ts'
 import type { DeputyArea, MemberRole, MemberStatus } from '../tenancy/values.ts'
 
 // The compliance readiness board (spec 0022): one pure computation of whether the school is
@@ -68,6 +69,9 @@ export type ReadinessFacts = {
   readonly members: readonly ReadinessMember[]
   // The current holder of each area, by member id.
   readonly areaHolders: Readonly<Partial<Record<DeputyArea, string>>>
+  // Spec 0025, AC-14: who has a line that is not removed in the current Oslo year's plan, by
+  // member id; none when that year has no plan.
+  readonly planLineMembers: readonly string[]
 }
 
 export type ReadinessTone = 'ok' | 'warning' | 'danger'
@@ -89,6 +93,7 @@ export type ReadinessRule =
   | 'tof_6_1_5'
   | 'tof_6_6_5'
   | 'tlf_5_1'
+  | 'tof_6_6_2'
 
 export type CardSection =
   | 'klassegodkjenninger'
@@ -106,6 +111,8 @@ export type ReadinessFix =
     }
   | { readonly kind: 'people' }
   | { readonly kind: 'teachers' }
+  // "Legg til linje" for the member on the annual plan (spec 0025, AC-14).
+  | { readonly kind: 'plan'; readonly memberId: string }
 
 export type ClassGapKind =
   | 'no_leader'
@@ -128,6 +135,7 @@ export type PersonGapKind =
   | 'b96_without_be'
   | 'deputy_without_area'
   | 'leader_course_missing'
+  | 'plan_line_missing'
 
 export type ReadinessGap<K extends string> = {
   readonly kind: K
@@ -142,6 +150,8 @@ export type ReadinessGap<K extends string> = {
   readonly date?: string
   // The etterutdanning part a gap names (spec 0023, AC-9).
   readonly part?: ContinuingEducationPart
+  // The plan year a gap names (spec 0025, AC-14).
+  readonly year?: number
 }
 
 export type ClassCover =
@@ -399,6 +409,7 @@ function personReadiness(
   member: ReadinessMember,
   held: readonly Held[],
   holdsArea: boolean,
+  hasPlanLine: boolean,
   today: string,
 ): PersonReadiness {
   const gaps: ReadinessGap<PersonGapKind>[] = []
@@ -487,6 +498,21 @@ function personReadiness(
       rule: 'tlf_5_1',
       fix: { kind: 'card', memberId: member.id, section: 'kompetanse' },
       memberId: member.id,
+    })
+  }
+  // Spec 0025, AC-14: a teacher or deputy lead with no line in this year's plan, whether or not
+  // the plan exists. The faglig leder never gets a line.
+  if (
+    (planRoles as readonly MemberRole[]).includes(member.role) &&
+    !hasPlanLine
+  ) {
+    gaps.push({
+      kind: 'plan_line_missing',
+      tone: 'warning',
+      rule: 'tof_6_6_2',
+      fix: { kind: 'plan', memberId: member.id },
+      memberId: member.id,
+      year: Number(today.slice(0, 4)),
     })
   }
   const ordered = [
@@ -613,10 +639,17 @@ export function readiness(facts: ReadinessFacts, today: string): Readiness {
       ),
     )
   const holders = new Set(Object.values(facts.areaHolders))
+  const planned = new Set(facts.planLineMembers)
   const people = facts.members
     .filter((m) => atSchool(m) && teachingRoles.includes(m.role))
     .map((m) =>
-      personReadiness(m, heldOf.get(m.id) ?? [], holders.has(m.id), today),
+      personReadiness(
+        m,
+        heldOf.get(m.id) ?? [],
+        holders.has(m.id),
+        planned.has(m.id),
+        today,
+      ),
     )
     .filter((p) => p.gaps.length > 0)
     .sort((a, b) => toneRank(b.tone) - toneRank(a.tone))

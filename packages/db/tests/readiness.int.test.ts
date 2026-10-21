@@ -51,7 +51,7 @@ describe.skipIf(!testEnv)('readReadinessFacts', () => {
     const read = await withSchool(
       dbs.app.db,
       { userId: leaderUser, slug: school.slug },
-      (tx) => readReadinessFacts(tx),
+      (tx) => readReadinessFacts(tx, { year: 2026 }),
     )
     if (!read.ok) throw new Error(read.error)
     expect(read.value.facts.members.map((m) => m.id)).toEqual([

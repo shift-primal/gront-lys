@@ -246,7 +246,12 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     const result = await withSchool(
       dbs.app.db,
       { userId: rows[0]?.id ?? '', slug: 'trafikkskole-nord' },
-      async (tx) => readiness((await readReadinessFacts(tx)).facts, today),
+      async (tx) =>
+        readiness(
+          (await readReadinessFacts(tx, { year: Number(today.slice(0, 4)) }))
+            .facts,
+          today,
+        ),
     )
     if (!result.ok) throw new Error(result.error)
     expect(result.value.classes.map((c) => [c.code, c.tone])).toEqual([

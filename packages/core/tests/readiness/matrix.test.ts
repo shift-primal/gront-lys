@@ -72,6 +72,7 @@ function facts(
     offered: offered.map((code) => ({ code, teaConfirmedOn: '2026-01-10' })),
     members,
     areaHolders: {},
+    planLineMembers: members.map((m) => m.id),
   }
 }
 

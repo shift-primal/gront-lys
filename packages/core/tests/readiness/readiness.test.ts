@@ -82,16 +82,19 @@ const licenceClasses: ReadinessFacts['licenceClasses'] = [
   { code: 'S', deputyArea: undefined, sortOrder: 18 },
 ]
 
+// Every member has a plan line unless a test says otherwise (spec 0025, AC-14).
 function facts(
   offered: readonly string[],
   members: readonly ReadinessMember[],
   areaHolders: ReadinessFacts['areaHolders'] = {},
+  planLineMembers: readonly string[] = members.map((m) => m.id),
 ): ReadinessFacts {
   return {
     licenceClasses,
     offered: offered.map((code) => ({ code, teaConfirmedOn: '2026-01-10' })),
     members,
     areaHolders,
+    planLineMembers,
   }
 }
 
@@ -610,5 +613,69 @@ describe('cover after a lost right (spec 0023 amended, AC-23)', () => {
     const c = classOf(facts(['B'], [leader(auth('B')), t]), 'B')
     expect(c?.cover).toEqual({ by: 'leader', memberId: 'leader' })
     expect(c?.teacherCount).toBe(1)
+  })
+})
+
+describe('annual plan line (spec 0025, AC-14)', () => {
+  const gapsOf = (f: ReadinessFacts, id: string) =>
+    readiness(f, today).people.find((p) => p.memberId === id)?.gaps ?? []
+
+  it('warns about a teacher or deputy lead with no line in this year’s plan', () => {
+    const f = facts(
+      ['B'],
+      [
+        leader(auth('B')),
+        member('t', { authorisations: [auth('B')] }),
+        member('d', { role: 'deputy_lead', authorisations: [auth('B')] }),
+      ],
+      {},
+      ['leader'],
+    )
+    const [gap] = gapsOf(f, 't')
+    expect(gap).toEqual({
+      kind: 'plan_line_missing',
+      tone: 'warning',
+      rule: 'tof_6_6_2',
+      fix: { kind: 'plan', memberId: 't' },
+      memberId: 't',
+      year: 2026,
+    })
+    expect(kinds(gapsOf(f, 'd'))).toContain('plan_line_missing')
+  })
+
+  it('never warns about the faglig leder, and clears once the teacher has a line', () => {
+    const f = facts(
+      ['B'],
+      [leader(auth('B')), member('t', { authorisations: [auth('B')] })],
+      {},
+      ['t'],
+    )
+    expect(kinds(gapsOf(f, 'leader'))).not.toContain('plan_line_missing')
+    expect(gapsOf(f, 't')).toEqual([])
+  })
+
+  it('leaves out a teacher who left or was deactivated', () => {
+    const f = facts(
+      ['B'],
+      [
+        leader(auth('B')),
+        member('t', { employmentStatus: 'left' }),
+        member('x', { status: 'deactivated' }),
+      ],
+      {},
+      ['leader'],
+    )
+    expect(gapsOf(f, 't')).toEqual([])
+    expect(gapsOf(f, 'x')).toEqual([])
+  })
+
+  it('counts as yellow on its own', () => {
+    const f = facts(
+      ['B'],
+      [leader(auth('B')), member('t', { authorisations: [auth('B')] })],
+      {},
+      [],
+    )
+    expect(readiness(f, today).counts).toEqual({ red: 0, yellow: 1 })
   })
 })

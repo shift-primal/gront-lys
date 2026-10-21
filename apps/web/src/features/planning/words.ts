@@ -144,6 +144,8 @@ const refusals: Readonly<Record<string, (year: number) => string>> = {
   line_has_execution: () => m.plan_error_line_has_execution(),
   already_redacted: () => m.plan_error_already_redacted(),
   not_redactable: () => m.plan_error_not_redactable(),
+  execution_withdrawn: () => m.plan_error_execution_withdrawn(),
+  not_found: () => m.plan_error_not_found(),
 }
 
 // A refusal the server answered, as words; anything unknown gets the plain retry line.

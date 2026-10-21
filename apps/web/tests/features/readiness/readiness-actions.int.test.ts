@@ -156,14 +156,17 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
         row: { id: expiredId, classCode: 'B', state: 'expired' },
       },
     })
-    // No one here has a period end recorded yet (spec 0023, AC-7).
+    // No one here has a period end recorded yet (spec 0023, AC-7), and the school has no annual
+    // plan, so the teacher and the deputy have no line in it (spec 0025, AC-14).
     expect(rest.flatMap((p) => p.gaps.map((g) => g.kind)).sort()).toEqual([
       'approval_period_missing',
       'approval_period_missing',
       'deputy_without_area',
       'leader_course_missing',
+      'plan_line_missing',
     ])
     expect(first?.gaps.map((g) => g.kind)).toContain('approval_period_missing')
+    expect(first?.gaps.map((g) => g.kind)).toContain('plan_line_missing')
   })
 
   it('gives the summary the board’s own counts', async () => {

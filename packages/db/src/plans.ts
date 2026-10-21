@@ -7,15 +7,19 @@ import {
   addExecution,
   addLine,
   type ChangePlanLineForm,
+  type ConfirmPlanExecutionForm,
   type CountHospiteringForm,
   type CreatePlanForm,
   changeLine,
+  confirmExecution,
   countHospitering,
   createPlan,
+  type ExecutionUpdate,
   hasLeft,
   type LineUpdate,
   type MovePlanLockForm,
   moveLock,
+  overdueSummary,
   type PlanChange,
   type PlanCtx,
   type PlanError,
@@ -39,6 +43,10 @@ import {
   type SuggestionTopics,
   savePlanMethod,
   suggestLines,
+  summaryYears,
+  toConfirmSummary,
+  type WithdrawPlanExecutionForm,
+  withdrawExecution,
 } from '@gront-lys/core/planning'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import type { DeputyArea } from '@gront-lys/core/tenancy'
@@ -386,10 +394,24 @@ function lineColumns(set: LineUpdate) {
   }
 }
 
+// The stored columns withdrawing or confirming an execution sets (AC-8, AC-10).
+function executionColumns(set: ExecutionUpdate) {
+  return {
+    ...(set.teacherConfirmedAt !== undefined
+      ? { teacherConfirmedAt: set.teacherConfirmedAt }
+      : {}),
+    ...(set.withdrawnAt !== undefined ? { withdrawnAt: set.withdrawnAt } : {}),
+    ...(set.withdrawnReason !== undefined
+      ? { withdrawnReason: set.withdrawnReason }
+      : {}),
+  }
+}
+
 // Writes a change from core: the rows, then one `plan_event` per event with `ctx.now` and the
 // actor, then the notice (ids and a kind only). Rows are stamped with `ctx.now` too. An edit
 // writes only while the row's version is still the one core checked; under the plan's row lock
-// it always is, so a miss is a bug and throws. An empty change writes nothing.
+// (an execution's: its own row lock) it always is, so a miss is a bug and throws. An empty change
+// writes nothing.
 export async function applyPlanChange(
   tx: Tx,
   at: { readonly schoolId: string; readonly planId: string },
@@ -444,6 +466,21 @@ export async function applyPlanChange(
       )
       .returning({ id: planLine.id })
     if (updated.length !== 1) throw new Error('line changed under its lock')
+  }
+  for (const edit of change.updateExecutions ?? []) {
+    const updated = await tx
+      .update(planExecution)
+      .set(executionColumns(edit.set))
+      .where(
+        and(
+          eq(planExecution.id, edit.id),
+          eq(planExecution.version, edit.version),
+        ),
+      )
+      .returning({ id: planExecution.id })
+    if (updated.length !== 1) {
+      throw new Error('execution changed under its lock')
+    }
   }
   for (const e of change.insertExecutions ?? []) {
     await tx.insert(planExecution).values({
@@ -1200,4 +1237,379 @@ export async function hospiteringNumbers(
     .from(caseFile)
     .where(inArray(caseFile.id, [...caseIds]))
   return new Map(rows.map((r) => [r.id, r.number]))
+}
+
+// An execution with its line's plan under the plan's row lock (the leader's writes); undefined
+// when the school has no such execution.
+async function lockedExecution(
+  tx: Tx,
+  executionId: string,
+): Promise<{ plan: PlanRow; execution: PlanExecutionRow } | undefined> {
+  const [head] = await tx
+    .select({ planId: planLine.planId })
+    .from(planExecution)
+    .innerJoin(planLine, eq(planLine.id, planExecution.lineId))
+    .where(eq(planExecution.id, executionId))
+  if (!head) return undefined
+  const plan = await lockedPlan(tx, head.planId)
+  // The execution's own row too, which the teacher's confirm locks without the plan's, then read
+  // again under both, so a withdrawal or confirm that won a race answers as an empty change or
+  // `stale`, never as a missed update.
+  const [found] = await tx
+    .select()
+    .from(planExecution)
+    .where(eq(planExecution.id, executionId))
+    .for('no key update')
+  return plan && found ? { plan, execution: executionRow(found) } : undefined
+}
+
+// "Trekk tilbake" (AC-8, AC-18): the active faglig leder, with a reason, under the plan's row lock.
+export async function withdrawPlanExecutionRecord(
+  tx: Tx,
+  input: EditInput<Omit<WithdrawPlanExecutionForm, 'slug'>>,
+): Promise<Result<{ readonly id: string }, PlanError | 'not_found'>> {
+  const ctx = { now: input.now, actor: memberOf(input.actor) }
+  const found = await lockedExecution(tx, input.form.executionId)
+  if (!found) return err('not_found')
+  const change = withdrawExecution(found.plan, found.execution, input.form, ctx)
+  if (!change.ok) return change
+  await applyPlanChange(
+    tx,
+    { schoolId: input.schoolId, planId: found.plan.id },
+    change.value,
+    ctx,
+  )
+  return ok({ id: found.execution.id })
+}
+
+// "Bekreft at dette stemmer" (AC-10, AC-18): the line's own teacher. A teacher may not lock the
+// plan's row (its UPDATE policy is the leader's), so the confirm locks the execution's own row,
+// which the teacher may update; RLS shows it only on their own line or one naming them present,
+// and core refuses the latter.
+export async function confirmPlanExecutionRecord(
+  tx: Tx,
+  input: EditInput<Omit<ConfirmPlanExecutionForm, 'slug'>>,
+): Promise<Result<{ readonly id: string }, PlanError | 'not_found'>> {
+  const ctx = { now: input.now, actor: memberOf(input.actor) }
+  const [found] = await tx
+    .select({
+      execution: planExecution,
+      planId: planLine.planId,
+      memberId: planLine.memberId,
+    })
+    .from(planExecution)
+    .innerJoin(planLine, eq(planLine.id, planExecution.lineId))
+    .where(eq(planExecution.id, input.form.executionId))
+    .for('no key update', { of: planExecution })
+  if (!found) return err('not_found')
+  const change = confirmExecution(
+    { memberId: found.memberId },
+    executionRow(found.execution),
+    input.form,
+    ctx,
+  )
+  if (!change.ok) return change
+  await applyPlanChange(
+    tx,
+    { schoolId: input.schoolId, planId: found.planId },
+    change.value,
+    ctx,
+  )
+  return ok({ id: found.execution.id })
+}
+
+// An execution that names the member present (AC-11, "Der du var med"), with only the teacher
+// and topic of its line.
+export type PresentExecution = PlanExecutionRow & {
+  readonly teacherId: string
+  readonly topic: string
+}
+
+export type MyPlanRead = {
+  readonly plan: PlanRow | undefined
+  readonly years: readonly number[]
+  // The member's own lines that are not removed, the executions on them and their history.
+  readonly lines: readonly PlanLineRow[]
+  readonly executions: readonly PlanExecutionRow[]
+  readonly events: readonly PlanHistoryRow[]
+  readonly present: readonly PresentExecution[]
+  // The member as `lineStatus` reads them.
+  readonly me: Pick<PlanMember, 'status' | 'employmentStatus'> | undefined
+  // Everyone the page names, and every class's label.
+  readonly people: readonly PlanPerson[]
+  readonly classLabels: Readonly<Record<string, string>>
+}
+
+// "Min plan" (AC-11): what a teacher or deputy lead reads of a year's plan, the plan's own head,
+// their lines and "Der du var med". RLS holds them to these rows; the queries ask for no more.
+export async function readMyPlan(
+  tx: Tx,
+  input: { readonly year: number; readonly memberId: string },
+): Promise<MyPlanRead> {
+  const years = await planYears(tx)
+  const [found] = await tx
+    .select()
+    .from(annualPlan)
+    .where(eq(annualPlan.year, input.year))
+  const plan = found ? planRow(found) : undefined
+  const me = await planMember(tx, input.memberId)
+  const classRows = await tx
+    .select({ code: licenceClass.code, label: licenceClass.label })
+    .from(licenceClass)
+  const classLabels = Object.fromEntries(
+    classRows.map((c) => [c.code, c.label]),
+  )
+  if (!plan) {
+    return {
+      plan,
+      years,
+      lines: [],
+      executions: [],
+      events: [],
+      present: [],
+      me,
+      people: [],
+      classLabels,
+    }
+  }
+  const lines = (
+    await tx
+      .select()
+      .from(planLine)
+      .where(
+        and(
+          eq(planLine.planId, plan.id),
+          eq(planLine.memberId, input.memberId),
+          isNull(planLine.removedAt),
+        ),
+      )
+      .orderBy(asc(planLine.periodStart), asc(planLine.id))
+  ).map(lineRow)
+  const lineIds = lines.map((l) => l.id)
+  const executions =
+    lineIds.length > 0
+      ? (
+          await tx
+            .select()
+            .from(planExecution)
+            .where(inArray(planExecution.lineId, lineIds))
+            .orderBy(asc(planExecution.doneOn), asc(planExecution.id))
+        ).map(executionRow)
+      : []
+  const events =
+    lineIds.length > 0
+      ? (
+          await tx
+            .select()
+            .from(planEvent)
+            .where(
+              and(
+                eq(planEvent.planId, plan.id),
+                inArray(planEvent.lineId, lineIds),
+              ),
+            )
+            .orderBy(asc(planEvent.id))
+        ).map(eventRow)
+      : []
+  const presentRows = await tx
+    .select({
+      execution: planExecution,
+      teacherId: planLine.memberId,
+      topic: planLine.topic,
+    })
+    .from(planExecution)
+    .innerJoin(planLine, eq(planLine.id, planExecution.lineId))
+    .where(
+      and(
+        eq(planLine.planId, plan.id),
+        eq(planExecution.coPresentMemberId, input.memberId),
+      ),
+    )
+    .orderBy(asc(planExecution.doneOn), asc(planExecution.id))
+  const present = presentRows.map((r) => ({
+    ...executionRow(r.execution),
+    teacherId: r.teacherId,
+    topic: r.topic,
+  }))
+  const ids = new Set([
+    ...events.flatMap((e) =>
+      e.redactedByMemberId
+        ? [e.actorMemberId, e.redactedByMemberId]
+        : [e.actorMemberId],
+    ),
+    ...[...executions, ...present].flatMap((e) =>
+      e.coPresentMemberId
+        ? [e.performedByMemberId, e.coPresentMemberId]
+        : [e.performedByMemberId],
+    ),
+    ...present.map((e) => e.teacherId),
+  ])
+  const people =
+    ids.size > 0
+      ? (
+          await tx
+            .select({
+              id: member.id,
+              role: member.role,
+              status: member.status,
+              givenName: member.givenName,
+              familyName: member.familyName,
+            })
+            .from(member)
+            .where(inArray(member.id, [...ids]))
+        ).map((r) => ({
+          id: r.id,
+          role: r.role,
+          status: r.status,
+          employmentStatus: undefined,
+          givenName: r.givenName ?? undefined,
+          familyName: r.familyName ?? undefined,
+        }))
+      : []
+  return {
+    plan,
+    years,
+    lines,
+    executions,
+    events,
+    present,
+    me,
+    people,
+    classLabels,
+  }
+}
+
+// "<n> linjer i årsplanen er forsinket" for the faglig leder's Innboks (AC-15): core's count over
+// the plans for this and last Oslo year that are not closed.
+export async function overdueLineCount(
+  tx: Tx,
+  now: Date,
+): Promise<{ readonly count: number; readonly year: number | undefined }> {
+  const plans = (
+    await tx
+      .select()
+      .from(annualPlan)
+      .where(
+        and(
+          inArray(annualPlan.year, [...summaryYears(now)]),
+          isNull(annualPlan.closedAt),
+        ),
+      )
+  ).map(planRow)
+  if (plans.length === 0) return { count: 0, year: undefined }
+  const lines = (
+    await tx
+      .select()
+      .from(planLine)
+      .where(
+        and(
+          inArray(
+            planLine.planId,
+            plans.map((p) => p.id),
+          ),
+          isNull(planLine.removedAt),
+        ),
+      )
+  ).map(lineRow)
+  const executions =
+    lines.length > 0
+      ? await tx
+          .select({
+            lineId: planExecution.lineId,
+            withdrawnAt: planExecution.withdrawnAt,
+          })
+          .from(planExecution)
+          .where(
+            inArray(
+              planExecution.lineId,
+              lines.map((l) => l.id),
+            ),
+          )
+      : []
+  const teachers =
+    lines.length > 0
+      ? await tx
+          .select({
+            id: member.id,
+            status: member.status,
+            employmentStatus: teacherProfile.employmentStatus,
+          })
+          .from(member)
+          .leftJoin(
+            teacherProfile,
+            and(
+              eq(teacherProfile.schoolId, member.schoolId),
+              eq(teacherProfile.memberId, member.id),
+            ),
+          )
+          .where(inArray(member.id, [...new Set(lines.map((l) => l.memberId))]))
+      : []
+  return overdueSummary(
+    plans,
+    lines,
+    executions.map((e) => ({
+      lineId: e.lineId,
+      withdrawnAt: e.withdrawnAt ?? undefined,
+    })),
+    new Map(
+      teachers.map((t) => [
+        t.id,
+        {
+          status: t.status,
+          employmentStatus: (t.employmentStatus ?? undefined) as
+            | EmploymentStatus
+            | undefined,
+        },
+      ]),
+    ),
+    now,
+  )
+}
+
+// "Du har <n> gjennomføringer å bekrefte" (AC-15): executions on the member's own lines, in the
+// plans for this and last Oslo year, neither withdrawn nor confirmed. Closed plans count too: the
+// teacher confirms on a closed plan (AC-10).
+export async function unconfirmedCount(
+  tx: Tx,
+  input: { readonly memberId: string; readonly now: Date },
+): Promise<{ readonly count: number; readonly year: number | undefined }> {
+  const rows = await tx
+    .select({
+      year: annualPlan.year,
+      withdrawnAt: planExecution.withdrawnAt,
+      teacherConfirmedAt: planExecution.teacherConfirmedAt,
+    })
+    .from(planExecution)
+    .innerJoin(planLine, eq(planLine.id, planExecution.lineId))
+    .innerJoin(annualPlan, eq(annualPlan.id, planLine.planId))
+    .where(
+      and(
+        eq(planLine.memberId, input.memberId),
+        inArray(annualPlan.year, [...summaryYears(input.now)]),
+        isNull(planExecution.withdrawnAt),
+        isNull(planExecution.teacherConfirmedAt),
+      ),
+    )
+  return toConfirmSummary(
+    rows.map((r) => ({
+      year: r.year,
+      withdrawnAt: r.withdrawnAt ?? undefined,
+      teacherConfirmedAt: r.teacherConfirmedAt ?? undefined,
+    })),
+    input.now,
+  )
+}
+
+// Who has a line that is not removed in a year's plan (AC-14), for the readiness board; none when
+// the year has no plan.
+export async function planLineMembers(
+  tx: Tx,
+  year: number,
+): Promise<readonly string[]> {
+  const rows = await tx
+    .selectDistinct({ memberId: planLine.memberId })
+    .from(planLine)
+    .innerJoin(annualPlan, eq(annualPlan.id, planLine.planId))
+    .where(and(eq(annualPlan.year, year), isNull(planLine.removedAt)))
+  return rows.map((r) => r.memberId)
 }

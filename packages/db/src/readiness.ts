@@ -9,6 +9,7 @@ import {
   type AuthorisationRow,
   readAuthorisationsOf,
 } from './authorisations.ts'
+import { planLineMembers } from './plans.ts'
 import {
   deputyAreaAssignment,
   licenceClass,
@@ -22,7 +23,8 @@ import { listOfferedClasses, type OfferedClass } from './school-info.ts'
 import type { Tx } from './tenancy.ts'
 
 // The facts the readiness board computes over (spec 0022), on the app role for the faglig leder,
-// who reads every row of these tables. A fixed number of reads, none per member (AC-12).
+// who reads every row of these tables. A fixed number of reads, none per member (AC-12). `year`
+// is the current Oslo year, whose annual plan lines the board reads (spec 0025, AC-14).
 
 export type ReadinessRead = {
   readonly facts: ReadinessFacts
@@ -39,7 +41,10 @@ export type ReadinessRead = {
   readonly authorisations: ReadonlyMap<string, AuthorisationRow>
 }
 
-export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
+export async function readReadinessFacts(
+  tx: Tx,
+  input: { readonly year: number },
+): Promise<ReadinessRead> {
   const classes = await tx
     .select({
       code: licenceClass.code,
@@ -115,6 +120,7 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
     })
     .from(deputyAreaAssignment)
     .where(isNull(deputyAreaAssignment.endedOn))
+  const planned = await planLineMembers(tx, input.year)
 
   const competencesOf = new Map<string, CompetencePeriod[]>()
   for (const c of competences) {
@@ -169,6 +175,7 @@ export async function readReadinessFacts(tx: Tx): Promise<ReadinessRead> {
       })),
       members: readinessMembers,
       areaHolders,
+      planLineMembers: planned,
     },
     labels: new Map(classes.map((c) => [c.code, c.label])),
     names: new Map(

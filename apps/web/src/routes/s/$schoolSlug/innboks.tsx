@@ -3,6 +3,7 @@ import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { InboxPage } from '#/features/inbox/inbox-page'
 import { myInbox } from '#/features/inbox/server'
+import { planSummary } from '#/features/planning/server'
 import { readinessSummary } from '#/features/readiness/server'
 import { pageHead } from '#/features/shell/page-head'
 
@@ -18,16 +19,21 @@ export const Route = createFileRoute('/s/$schoolSlug/innboks')({
       const data = { slug: params.schoolSlug }
       // The faglig leder's readiness line (spec 0022, AC-10); nobody else asks for it. Only a
       // summary, so a failed count shows no line instead of failing the inbox.
-      const [inbox, readiness] = await Promise.all([
+      // The annual plan's line (spec 0025, AC-15) for everyone but office, the same way.
+      const [inbox, readiness, plan] = await Promise.all([
         myInbox({ data }),
         context.school.role === 'faglig_leder'
           ? readinessSummary({ data }).catch(() => undefined)
+          : undefined,
+        context.school.role !== 'office'
+          ? planSummary({ data }).catch(() => undefined)
           : undefined,
       ])
       if (!inbox.ok) throw notFound()
       return {
         ...inbox.value,
         readiness: readiness?.ok ? readiness.value : undefined,
+        plan: plan?.ok ? plan.value : undefined,
         // "Nytt tiltak" beside "Meld avvik" for those who may create one (spec 0019, AC-2).
         createsFollowUps: followUp.creators.includes(context.school.role),
         // "Nytt møte" for those who may plan one (spec 0020, AC-3).
@@ -50,6 +56,7 @@ function Inbox() {
       items={inbox.items}
       now={inbox.now}
       readiness={inbox.readiness}
+      plan={inbox.plan}
       createsFollowUps={inbox.createsFollowUps}
       createsMeetings={inbox.createsMeetings}
       createsHospitering={inbox.createsHospitering}

@@ -50,7 +50,9 @@ export async function getApprovalsMatrixAction(
   now = new Date(),
 ) {
   const today = osloDay(now)
-  const read = await readReadinessFacts(tx)
+  const read = await readReadinessFacts(tx, {
+    year: Number(today.slice(0, 4)),
+  })
   const matrix = approvalsMatrix(read.facts, today)
   const names = (id: string) => read.names.get(id)
   const rows = matrix.rows.map(

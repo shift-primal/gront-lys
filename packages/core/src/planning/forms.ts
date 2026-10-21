@@ -280,5 +280,24 @@ export const countHospiteringForm = z.object({
   note: planText(planTextMax.note),
 })
 
+// "Trekk tilbake" on an execution (AC-8): why, always, against the version it was read at.
+export const withdrawPlanExecutionFields = z.object({
+  reason: planText(planTextMax.reason),
+})
+export const withdrawPlanExecutionForm = withdrawPlanExecutionFields.extend({
+  executionId: z.uuid(),
+  expectedVersion: z.number().int().min(1),
+})
+export type WithdrawPlanExecutionForm = z.infer<
+  typeof withdrawPlanExecutionForm
+>
+
+// "Bekreft at dette stemmer" on the teacher's own line (AC-10).
+export const confirmPlanExecutionForm = z.object({
+  executionId: z.uuid(),
+  expectedVersion: z.number().int().min(1),
+})
+export type ConfirmPlanExecutionForm = z.infer<typeof confirmPlanExecutionForm>
+
 export type CountHospiteringForm = z.infer<typeof countHospiteringForm>
 export type CountHospiteringFormInput = z.input<typeof countHospiteringForm>

@@ -306,32 +306,149 @@ test('after the lock date each change asks why, and a history entry can be remov
   await context.close()
 })
 
-// A teacher has no "Årsplan" in the menu and gets the not found page (AC-11 waits for "Min plan").
-test('the plan page is the faglig leder’s alone for now', async ({
+// Spec 0025, milestone 3 (AC-8, AC-10, AC-11, AC-14, AC-15): on a phone, the teacher follows the
+// Innboks line to "Min plan" and confirms the conversation recorded on their line; the faglig leder
+// sees who confirmed and withdraws it with a reason, and follows the readiness fix for the teacher
+// with no line straight into "Legg til linje". Office has no "Årsplan".
+test('the teacher confirms on "Min plan" and the faglig leder withdraws', async ({
   browser,
   baseURL,
+  leader,
   data,
 }) => {
+  test.slow()
   const school = await data.school()
+  const leaderId = await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+  })
   const teacher = await data.account()
-  await data.member({
+  const memberId = await data.member({
     schoolId: school.id,
     userId: teacher.userId,
     role: 'teacher',
+    givenName: 'Kari',
+    familyName: 'Nordmann',
   })
-  const { context, page } = await signedInContext(
-    browser,
-    baseURL ?? '',
-    teacher,
-  )
-  await open(page, `/s/${school.slug}/innboks`)
+  const other = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: other.userId,
+    role: 'teacher',
+    givenName: 'Ola',
+    familyName: 'Hansen',
+  })
+  const office = await data.account()
+  await data.member({
+    schoolId: school.id,
+    userId: office.userId,
+    role: 'office',
+  })
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Oslo',
+  }).format(new Date())
+  const year = Number(today.slice(0, 4))
+  const lineId = await data.planLine({
+    schoolId: school.id,
+    year,
+    memberId,
+    topic: 'Årlig oppfølging',
+  })
+  await data.planExecution({
+    schoolId: school.id,
+    lineId,
+    doneOn: today,
+    performedBy: leaderId,
+    note: 'Gikk gjennom trinn 3 sammen.',
+  })
+
+  const mine = await signedInContext(browser, baseURL ?? '', teacher, {
+    viewport: { width: 390, height: 844 },
+  })
+  await open(mine.page, `/s/${school.slug}/innboks`)
   await expect(
-    page.getByRole('heading', { name: 'Innboks', level: 1 }),
+    mine.page.getByText('Du har 1 gjennomføring å bekrefte'),
   ).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Årsplan' })).toHaveCount(0)
+  await mine.page.getByRole('link', { name: 'Gå til Min plan' }).click()
+  await expect(
+    mine.page.getByRole('heading', { name: 'Min plan', level: 1 }),
+  ).toBeVisible()
+  await expect(
+    mine.page.getByText('Gikk gjennom trinn 3 sammen.', { exact: true }),
+  ).toBeVisible()
+  await noAxeViolations(mine.page)
+  await mine.page
+    .getByRole('button', { name: /^Bekreft at dette stemmer: / })
+    .click()
+  await expect(
+    mine.page.getByText('Gjennomføringen er bekreftet'),
+  ).toBeVisible()
+  await expect(mine.page.getByText(/^Du bekreftet /)).toBeVisible()
+  await expect(
+    mine.page.getByRole('button', { name: /^Bekreft at dette stemmer/ }),
+  ).toHaveCount(0)
+  await noAxeViolations(mine.page)
+  await fitsTheWidth(mine.page)
+  await mine.context.close()
+
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
   await open(page, `/s/${school.slug}/arsplan`)
+  const group = page.getByRole('list', { name: 'Linjene for Kari Nordmann' })
+  await expect(group.getByText(/^Bekreftet av Kari Nordmann /)).toBeVisible()
+  await group.getByRole('button', { name: /^Trekk tilbake: / }).click()
+  const withdraw = page.getByRole('dialog', {
+    name: 'Trekke tilbake gjennomføringen?',
+  })
+  await withdraw.getByRole('button', { name: 'Trekk tilbake' }).click()
+  await expect(withdraw.getByText('Fyll ut dette feltet.')).toBeVisible()
+  await withdraw
+    .getByLabel('Hvorfor trekkes den tilbake?')
+    .fill('Registrert på feil lærer')
+  await noAxeViolations(page)
+  await withdraw.getByRole('button', { name: 'Trekk tilbake' }).click()
+  await expect(withdraw).toBeHidden()
   await expect(
-    page.getByRole('heading', { name: 'Fant ikke siden', level: 1 }),
+    page.getByText('Gjennomføringen er trukket tilbake'),
   ).toBeVisible()
+  await expect(
+    group.getByText('Trukket tilbake: Registrert på feil lærer'),
+  ).toBeVisible()
+  await expect(
+    group.getByRole('button', { name: /^Trekk tilbake/ }),
+  ).toHaveCount(0)
+  await noAxeViolations(page)
+  await fitsTheWidth(page)
+
+  // Ola has no line this year: the readiness fix opens "Legg til linje" with him chosen.
+  await open(page, `/s/${school.slug}/laerere/klasser`)
+  await page
+    .getByRole('link', { name: 'Legg til linje for Ola Hansen' })
+    .click()
+  const line = page.getByRole('dialog', { name: 'Legg til linje' })
+  await expect(line).toBeVisible()
+  await expect(page).not.toHaveURL(/ny=/)
+  await expect(line.getByLabel('Lærer').locator('option:checked')).toHaveText(
+    'Ola Hansen',
+  )
   await context.close()
+
+  // Office has no "Årsplan" in the menu and gets the not found page.
+  const desk = await signedInContext(browser, baseURL ?? '', office)
+  await open(desk.page, `/s/${school.slug}/innboks`)
+  await expect(
+    desk.page.getByRole('heading', { name: 'Innboks', level: 1 }),
+  ).toBeVisible()
+  await expect(desk.page.getByRole('link', { name: 'Årsplan' })).toHaveCount(0)
+  await open(desk.page, `/s/${school.slug}/arsplan`)
+  await expect(
+    desk.page.getByRole('heading', { name: 'Fant ikke siden', level: 1 }),
+  ).toBeVisible()
+  await desk.context.close()
 })

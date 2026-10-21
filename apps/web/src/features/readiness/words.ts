@@ -64,6 +64,8 @@ const gapWords: Readonly<
   b96_without_be: () => m.readiness_gap_b96_without_be(),
   deputy_without_area: () => m.readiness_gap_deputy_without_area(),
   leader_course_missing: () => m.readiness_gap_leader_course(),
+  plan_line_missing: (gap) =>
+    m.readiness_gap_plan_line_missing({ year: gap.year ?? '' }),
 }
 
 export function gapText(gap: Gap): string {
@@ -86,6 +88,7 @@ export const ruleWords: Readonly<Record<ReadinessRule, () => string>> = {
   tof_6_1_5: m.readiness_rule_tof_6_1_5,
   tof_6_6_5: m.readiness_rule_tof_6_6_5,
   tlf_5_1: m.readiness_rule_tlf_5_1,
+  tof_6_6_2: m.readiness_rule_tof_6_6_2,
 }
 
 export const gapKinds = Object.keys(gapWords) as readonly (

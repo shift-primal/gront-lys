@@ -112,6 +112,14 @@ export type LineUpdate = Partial<
   >
 >
 
+// What withdrawing or confirming an execution sets (AC-8, AC-10); nothing else of it changes.
+export type ExecutionUpdate = Partial<
+  Pick<
+    PlanExecutionRow,
+    'teacherConfirmedAt' | 'withdrawnAt' | 'withdrawnReason'
+  >
+>
+
 export type PlanChange = {
   readonly insertPlan?: NewPlan
   readonly insertLines?: readonly NewPlanLine[]
@@ -122,6 +130,11 @@ export type PlanChange = {
     readonly id: string
     readonly version: number
     readonly set: LineUpdate
+  }[]
+  readonly updateExecutions?: readonly {
+    readonly id: string
+    readonly version: number
+    readonly set: ExecutionUpdate
   }[]
   readonly events: readonly NewPlanEvent[]
 }
@@ -160,6 +173,8 @@ export type PlanError =
   | 'line_has_execution'
   | 'already_redacted'
   | 'not_redactable'
+  | 'execution_withdrawn'
+  | 'not_found'
 
 const year = (now: Date) => Number(osloDay(now).slice(0, 4))
 

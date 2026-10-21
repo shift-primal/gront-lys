@@ -18,6 +18,7 @@ describe('the readiness words', () => {
     classLabel: 'Klasse B',
     date: '2026-06-30',
     part: 'general' as const,
+    year: 2026,
   })
 
   it('words every gap kind with its values', () => {
@@ -35,6 +36,16 @@ describe('the readiness words', () => {
     )
     expect(gapText(gap('health_unconfirmed'))).toBe(
       'Perioden sluttet 30. juni 2026. Sjekk på Din side hos Statens vegvesen at personen er regodkjent, og registrer den nye perioden.',
+    )
+  })
+
+  // Spec 0025, AC-14.
+  it('words the missing plan line with its year and cites § 6-6 (2)', () => {
+    expect(gapText(gap('plan_line_missing'))).toBe(
+      'Har ingen linje i årsplanen for 2026',
+    )
+    expect(ruleWords.tof_6_6_2()).toContain(
+      'trafikkopplæringsforskriften § 6-6 (2)',
     )
   })
 

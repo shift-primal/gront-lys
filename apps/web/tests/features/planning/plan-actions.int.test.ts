@@ -270,12 +270,15 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
     expect(line?.executions).toEqual([
       {
         id: executionId,
+        version: 1,
         doneOn: '2026-05-04',
         method: 'conversation',
         note: 'Gikk gjennom trinn 3.',
         performedBy: 'Test Testesen',
         coPresent: 'Test Andersen',
         withdrawn: false,
+        withdrawnReason: undefined,
+        confirmedAt: undefined,
       },
     ])
     // "Uten linje": everyone the plan names nowhere, by family name.
@@ -293,9 +296,10 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
       status: 'overdue',
       daysLate: 40,
     })
-    expect(answer.value.teachers[0]?.lines[0]?.executions[0]?.withdrawn).toBe(
-      true,
-    )
+    expect(answer.value.teachers[0]?.lines[0]?.executions[0]).toMatchObject({
+      withdrawn: true,
+      withdrawnReason: 'Feil linje',
+    })
     expect(answer.value.counts).toEqual({ lines: 1, done: 0, overdue: 1 })
   })
 

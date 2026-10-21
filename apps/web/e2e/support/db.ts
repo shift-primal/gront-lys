@@ -391,16 +391,17 @@ export function e2eData() {
       readonly year: number
       readonly memberId: string
       readonly topic: string
-    }): Promise<void> {
+    }): Promise<string> {
       const plan = await one<{ id: string }>(
         `insert into annual_plan (school_id, year, lock_on) values ($1, $2, $3)
          on conflict (school_id, year) do update set year = excluded.year
          returning id`,
         [input.schoolId, input.year, `${input.year}-01-15`],
       )
-      await pool.query(
+      const line = await one<{ id: string }>(
         `insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source)
-         values ($1, $2, $3, 'guidance', $4, $5, $6, 'routine', 'by_hand')`,
+         values ($1, $2, $3, 'guidance', $4, $5, $6, 'routine', 'by_hand')
+         returning id`,
         [
           input.schoolId,
           plan.id,
@@ -408,6 +409,29 @@ export function e2eData() {
           input.topic,
           `${input.year}-01-01`,
           `${input.year}-12-31`,
+        ],
+      )
+      return line.id
+    },
+
+    // A conversation recorded on the line by the member, so the line's teacher has it to confirm
+    // (spec 0025, AC-10).
+    async planExecution(input: {
+      readonly schoolId: string
+      readonly lineId: string
+      readonly doneOn: string
+      readonly performedBy: string
+      readonly note: string
+    }): Promise<void> {
+      await pool.query(
+        `insert into plan_execution (school_id, line_id, done_on, method, note, performed_by_member_id)
+         values ($1, $2, $3, 'conversation', $4, $5)`,
+        [
+          input.schoolId,
+          input.lineId,
+          input.doneOn,
+          input.note,
+          input.performedBy,
         ],
       )
     },
