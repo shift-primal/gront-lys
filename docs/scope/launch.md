@@ -14,10 +14,8 @@ Error monitoring and a health check, plus privacy friendly usage counts (which f
 **Done when:** a server or browser error reaches you with enough context to fix it and no personal data; usage counts are visible in one place; no cookie banner is needed.
 Tasks: [issue 136](https://github.com/shift-primal/gront-lys-app/issues/136)
 
-### 55. Strict Content Security Policy · needs a decision
-Script and style rules with nonces for TanStack Start's inline hydration script, so the security headers are complete before the first public page goes live.
-**Done when:** every page sends a CSP with no `unsafe-inline` for scripts, hydration still works, and an e2e check fails if the header goes missing.
-Tasks: [issue 127](https://github.com/shift-primal/gront-lys-app/issues/127)
+### 55. Strict Content Security Policy · done
+Script and style rules with nonces for TanStack Start's inline hydration script, so the security headers are complete before the first public page goes live. Done · spec [0001](../specs/0001-stack-architecture/index.md) · code in `apps/web/src/features/shell/csp.ts`, `apps/web/src/nitro/security-headers.ts`
 
 ## Next
 
