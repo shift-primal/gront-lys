@@ -202,4 +202,4 @@ Do staging first, then production. For each environment:
 | Staging sits behind Access | `/` redirects to Cloudflare Access; `/api/health` answers 200; the Railway name is gone | AC-22, AC-23 |
 | Sentry sees both sides | Throw a test error on the server and in the browser: both arrive tagged with `<env>` and the commit | AC-9 |
 | Staging has demo data only | `select email from "user";` on `staging` lists only the demo accounts | AC-16, AC-17 |
-| Email | Staging: `EMAIL_TRANSPORT=disabled` in `.env.staging`; production follows spec 0009 | AC-24 |
+| Email | Both run `EMAIL_TRANSPORT=mailjet`, each with its own Mailjet account and sender ([email runbook](email-mailjet.md)) | AC-24 |
