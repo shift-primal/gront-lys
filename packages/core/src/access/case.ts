@@ -1,5 +1,6 @@
 import type { CasePerson, CaseState } from '../cases/case.ts'
 import type { CaseAudience } from '../cases/define.ts'
+import { type CaseTypeRegistry, caseTypes } from '../cases/registry.ts'
 import {
   type Audience,
   type CasePersonRole,
@@ -36,9 +37,27 @@ export function caseTarget(state: CaseState): CaseTarget {
 }
 
 // The faglig leder leads every case. A deputy leads the cases in an area they hold, unless
-// the case is restricted (tof § 6-6 (5): the faglig leder keeps the main responsibility).
-export function isCaseLeader(actor: AccessActor, target: CaseTarget): boolean {
+// the case is restricted (tof § 6-6 (5): the faglig leder keeps the main responsibility). Nobody
+// leads a case they are on in the type's `observedNotLeader` role (spec 0026, AC-10): the
+// observed teacher never leads their own hospitering.
+export function isCaseLeader(
+  actor: AccessActor,
+  target: CaseTarget,
+  types: CaseTypeRegistry = caseTypes,
+): boolean {
   if (actor.kind !== 'member') return false
+  // A type outside the registry (a test fixture) declares no such role.
+  const observed = Object.hasOwn(types, target.type)
+    ? types[target.type]?.observedNotLeader
+    : undefined
+  if (
+    observed !== undefined &&
+    target.people.some(
+      (p) => p.memberId === actor.memberId && p.role === observed,
+    )
+  ) {
+    return false
+  }
   if (actor.role === 'faglig_leder') return true
   return (
     actor.role === 'deputy_lead' &&
@@ -53,11 +72,12 @@ export function inAudience(
   actor: AccessActor,
   target: CaseTarget,
   audiences: readonly CaseAudience[],
+  types?: CaseTypeRegistry,
 ): boolean {
   if (actor.kind !== 'member') return true
   return audiences.some((a) => {
     if (a === 'everyone') return true
-    if (a === 'leader') return isCaseLeader(actor, target)
+    if (a === 'leader') return isCaseLeader(actor, target, types)
     if (a === 'owner') return target.ownerMemberId === actor.memberId
     // The school's active faglig leder, never a deputy, whatever the area or audience (spec 0021,
     // AC-8). A member actor is active by construction: `withSchool` admits only active members.

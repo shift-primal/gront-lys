@@ -151,6 +151,13 @@ function canCreate(
   if (actor.kind !== 'member') return allowed
   const def = caseTypeOf(action.type, types)
   if (!def.creators.includes(actor.role)) return forbidden
+  // Never an audience the type does not allow (spec 0026, AC-12).
+  if (
+    def.allowedAudiences !== undefined &&
+    !def.allowedAudiences.includes(action.audience)
+  ) {
+    return forbidden
+  }
   const categories = def.creatorCategories?.[actor.role]
   if (
     categories !== undefined &&
@@ -175,13 +182,13 @@ function canCase(
 ): boolean {
   if (actor.kind !== 'member') return action.key !== 'redact'
   const target = action.target
-  const leader = isCaseLeader(actor, target)
+  const leader = isCaseLeader(actor, target, types)
   const owner = target.ownerMemberId === actor.memberId
   const def = caseTypeOf(target.type, types)
   // Whether the actor is among a step's `stepMovers`, or the step lists none.
   const movesAt = (step: string): boolean => {
     const movers = def.stepMovers?.[step]
-    return movers === undefined || inAudience(actor, target, movers)
+    return movers === undefined || inAudience(actor, target, movers, types)
   }
 
   switch (action.key) {
@@ -189,7 +196,7 @@ function canCase(
     // 0019, AC-6): out of control, only the controller or a leader moves a follow up.
     case 'changeStep': {
       const movers = def.stepMovers?.[target.step]
-      return movers ? inAudience(actor, target, movers) : leader || owner
+      return movers ? inAudience(actor, target, movers, types) : leader || owner
     }
     // Nobody changes a derived title or due date (spec 0021, AC-2, AC-5, AC-13).
     case 'changeTitle':
@@ -200,11 +207,14 @@ function canCase(
     case 'link':
       return leader || owner
     // A place held only at one step (the controller, spec 0019 AC-6) comes and goes with the
-    // step move, never through a plain person change.
+    // step move, and a type's `flowRoles` (a hospitering's observer and observed, spec 0026
+    // AC-4) only through its own flows, never through a plain person change.
     case 'addPerson':
     case 'removePerson':
       return (
-        (action.role === undefined || !stepRoles(def).includes(action.role)) &&
+        (action.role === undefined ||
+          (!stepRoles(def).includes(action.role) &&
+            !(def.flowRoles ?? []).includes(action.role))) &&
         (leader || owner)
       )
     // Leaders cancel and reopen (spec 0003). At a step the type lists in `stepMovers`, cancelling
@@ -229,8 +239,15 @@ function canCase(
           action.toArea !== undefined &&
           actor.deputyAreas.includes(action.toArea))
       )
-    // A deputy may open their own work up to the team, never hide it from themselves.
+    // A deputy may open their own work up to the team, never hide it from themselves. Never to
+    // an audience the type does not allow (spec 0026, AC-10: a hospitering is never `team`).
     case 'changeAudience':
+      if (
+        def.allowedAudiences !== undefined &&
+        !def.allowedAudiences.includes(action.toAudience)
+      ) {
+        return false
+      }
       return (
         actor.role === 'faglig_leder' ||
         (leader &&
@@ -252,7 +269,7 @@ function canCase(
         })
       )
     case 'addNote':
-      return inAudience(actor, target, def.notesReaders)
+      return inAudience(actor, target, def.notesReaders, types)
     case 'redact':
       return actor.role === 'faglig_leder'
     case 'saveSection':
@@ -261,7 +278,7 @@ function canCase(
       // An unknown section is core's `unknown_section`, which reveals nothing.
       if (!Object.hasOwn(sections, action.section)) return true
       const section = sections[action.section]
-      return section ? inAudience(actor, target, section.writers) : true
+      return section ? inAudience(actor, target, section.writers, types) : true
     }
     // A leader who may also write the section (spec 0021, AC-9: only the faglig leder shares a
     // TEA deviation's final report).
@@ -269,7 +286,10 @@ function canCase(
       const section = Object.hasOwn(def.sections, action.section)
         ? def.sections[action.section]
         : undefined
-      return leader && (!section || inAudience(actor, target, section.writers))
+      return (
+        leader &&
+        (!section || inAudience(actor, target, section.writers, types))
+      )
     }
     // Only a current participant confirms, for their own reading (spec 0020, AC-11, AC-15);
     // nobody confirms for someone else, a leader or the organiser included.
@@ -301,7 +321,7 @@ export function canSpawn(
       types,
     )
     if (!linked.ok) return linked
-    if (!isCaseLeader(actor, source)) return forbidden
+    if (!isCaseLeader(actor, source, types)) return forbidden
     if (!caseTypeOf(type, types).creators.includes(actor.role)) return forbidden
   }
   const spawns = caseTypeOf(source.type, types).spawns ?? []

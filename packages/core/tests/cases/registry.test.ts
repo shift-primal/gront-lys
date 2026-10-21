@@ -26,6 +26,7 @@ import {
 } from '../../src/cases/registry.ts'
 import { deviation } from '../../src/cases/types/deviation.ts'
 import { followUp } from '../../src/cases/types/follow-up.ts'
+import { hospitering } from '../../src/cases/types/hospitering.ts'
 import { meeting } from '../../src/cases/types/meeting.ts'
 import { caseText } from '../../src/cases/values.ts'
 
@@ -413,6 +414,7 @@ describe('the registered types (AC-1, AC-15)', () => {
       'follow_up',
       'meeting',
       'tea_deviation',
+      'hospitering',
     ])
     expect(caseTypeSteps).toEqual([
       ['deviation', 'reported', 'new'],
@@ -435,6 +437,10 @@ describe('the registered types (AC-1, AC-15)', () => {
       ['tea_deviation', 'verifying', 'in_progress'],
       ['tea_deviation', 'closed', 'closed'],
       ['tea_deviation', 'cancelled', 'cancelled'],
+      ['hospitering', 'planned', 'new'],
+      ['hospitering', 'observed', 'in_progress'],
+      ['hospitering', 'closed', 'closed'],
+      ['hospitering', 'cancelled', 'cancelled'],
     ])
   })
 
@@ -513,6 +519,8 @@ describe('categories (spec 0018, AC-1, AC-2)', () => {
       ['tea_deviation', 'wrong_class'],
       ['tea_deviation', 'duplicate'],
       ['tea_deviation', 'other'],
+      ['hospitering', 'leader'],
+      ['hospitering', 'collegial'],
     ])
   })
 
@@ -870,5 +878,68 @@ describe('derived fields, sectionSteps and the faglig leder audience (spec 0021,
     expect(problems({ categoryCheck: () => undefined })).toEqual([
       'categoryCheck is set, but there are no categories',
     ])
+  })
+})
+
+describe('allowedAudiences, flowRoles, orReason and observedNotLeader (spec 0026, AC-12)', () => {
+  const problems = (patch: Partial<CaseTypeDefinition>) => {
+    const check = validateCaseType(
+      { ...(inspection as CaseTypeDefinition), ...patch },
+      [deviation],
+    )
+    return check.ok ? [] : check.error
+  }
+
+  it('takes a list holding the default audience, known flow roles and a role that never leads', () => {
+    expect(
+      problems({
+        allowedAudiences: ['restricted', 'standard'],
+        flowRoles: ['observer', 'observed'],
+        observedNotLeader: 'observed',
+        sectionRequired: [
+          { from: 'reviewing', to: 'done', section: 'plan', orReason: true },
+        ],
+      }),
+    ).toEqual([])
+  })
+
+  it('refuses a default audience outside the list, an unknown audience and an empty list', () => {
+    expect(problems({ allowedAudiences: ['standard'] })).toEqual([
+      'default audience restricted is not in allowedAudiences',
+    ])
+    expect(
+      problems({
+        allowedAudiences: ['restricted', 'everyone' as never],
+      }),
+    ).toEqual(['allowedAudiences names unknown audience everyone'])
+    expect(problems({ allowedAudiences: [] })).toEqual([
+      'allowedAudiences allows no audience',
+      'default audience restricted is not in allowedAudiences',
+    ])
+  })
+
+  it('refuses a flow role the type lacks, the reporter and a step role', () => {
+    expect(problems({ flowRoles: ['controller'] })).toEqual([
+      'flowRoles names controller, which is not a person role',
+    ])
+    expect(problems({ flowRoles: ['reporter'] })).toEqual([
+      'flowRoles names reporter',
+    ])
+    expect(
+      problems({
+        flowRoles: ['observer'],
+        stepMovers: { reviewing: ['observer'] },
+      }),
+    ).toEqual(['flowRoles names observer, which is a step role'])
+  })
+
+  it('refuses observedNotLeader naming a role the type lacks', () => {
+    expect(problems({ observedNotLeader: 'affected' })).toEqual([
+      'observedNotLeader names affected, which is not a person role',
+    ])
+  })
+
+  it('accepts the hospitering declaration', () => {
+    expect(validateCaseType(hospitering)).toMatchObject({ ok: true })
   })
 })

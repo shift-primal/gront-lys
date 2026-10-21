@@ -58,11 +58,26 @@ describe('case labels', () => {
     expect(sectionRequiredText('deviation', 'conclusion')).toEqual({
       line: 'Skriv konklusjonen før du lukker saken.',
       link: 'Gå til konklusjonen',
+      reason: 'Grunn',
     })
     expect(sectionRequiredText('deviation', 'assessment')).toEqual({
       line: 'Noe må skrives i saken før den kan gå videre. Last siden på nytt for å se hva.',
       link: 'Vurdering',
+      reason: 'Grunn',
     })
+  })
+
+  it('asks why a hospitering closes without its joint closing (spec 0026, AC-5)', () => {
+    expect(sectionRequiredText('hospitering', 'joint_closing')).toEqual({
+      line: 'Felles avslutning er ikke skrevet. Skriv den først, eller si hvorfor hospiteringen lukkes uten.',
+      link: 'Gå til felles avslutning',
+      reason: 'Hvorfor lukkes den uten felles avslutning?',
+    })
+    expect(personRoleLabel('observer', 'hospitering')).toBe('Observatør')
+    expect(personRoleLabel('observed', 'hospitering')).toBe('Observert')
+    expect(personRoleLabel('reporter', 'hospitering')).toBe(
+      'Planla hospiteringen',
+    )
   })
 
   it('names every way a deviation is found, and a missing category (spec 0018)', () => {

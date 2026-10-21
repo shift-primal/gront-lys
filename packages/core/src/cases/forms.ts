@@ -12,6 +12,12 @@ import {
 } from './types/deviation.ts'
 import { maxFollowUpAffected, maxFollowUpSubtasks } from './types/follow-up.ts'
 import {
+  hospiteringArenas,
+  hospiteringAudiences,
+  hospiteringCategories,
+  hospiteringOrigins,
+} from './types/hospitering.ts'
+import {
   maxMeetingAgendaItems,
   maxMeetingParticipants,
   meetingCategories,
@@ -238,6 +244,111 @@ export const newMeetingForm = z.object({
 })
 
 export type NewMeetingForm = z.input<typeof newMeetingForm>
+
+// "Ny hospitering" (spec 0026, AC-2). "Observatør" is the one observer of a collegial hospitering,
+// or the optional "Medansvarlig som er med" on the faglig leder's own, who is always an observer
+// and so not sent. The rules across fields are `newHospiteringFormChecked`, which the browser
+// runs; the server checks them all again in core.
+export const newHospiteringForm = z.object({
+  id: z.uuid(),
+  category: requiredChoice(hospiteringCategories),
+  observedMemberId: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.uuid({
+      error: (issue) =>
+        issue.input === undefined ? 'observed_required' : undefined,
+    }),
+  ),
+  observerMemberId: optional(z.uuid()),
+  dueOn: requiredDay,
+  startsAt: optional(z.string().regex(meetingTimePattern)),
+  classCode: optional(classCodeSchema),
+  arena: requiredChoice(hospiteringArenas),
+  arenaDetail: optionalText(200),
+  place: optionalText(200),
+  purpose: caseText(2000),
+  origin: requiredChoice(hospiteringOrigins),
+  spotCheckReason: optionalText(1000),
+  audience: requiredChoice(hospiteringAudiences),
+  title: caseTitleSchema,
+})
+
+export type NewHospiteringForm = z.input<typeof newHospiteringForm>
+
+// The plan's own rule (AC-2, AC-3): "Hvorfor uanmeldt?" for a spot check.
+function spotCheckIssues(
+  value: { readonly origin?: unknown; readonly spotCheckReason?: unknown },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.origin === 'spot_check' && !value.spotCheckReason) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['spotCheckReason'],
+      message: 'required',
+    })
+  }
+}
+
+// What "Ny hospitering" checks across its fields before sending (AC-2): a collegial hospitering
+// names its observer (`observer_required`), never the observed teacher (`same_person`), and a spot
+// check its reason.
+export const newHospiteringFormChecked = newHospiteringForm.superRefine(
+  (value, ctx) => {
+    if (value.category === 'collegial' && !value.observerMemberId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['observerMemberId'],
+        message: 'observer_required',
+      })
+    }
+    if (
+      value.observerMemberId !== undefined &&
+      value.observerMemberId === value.observedMemberId
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['observerMemberId'],
+        message: 'same_person',
+      })
+    }
+    spotCheckIssues(value, ctx)
+  },
+)
+
+// A hospitering's "Planlegging" on the case page (AC-3): the plan without its date, which moves
+// with "Flytt hospiteringen".
+export const hospiteringPlanForm = z
+  .object({
+    startsAt: newHospiteringForm.shape.startsAt,
+    arena: newHospiteringForm.shape.arena,
+    arenaDetail: optionalText(200),
+    place: optionalText(200),
+    purpose: caseText(2000),
+    origin: newHospiteringForm.shape.origin,
+    spotCheckReason: optionalText(1000),
+  })
+  .superRefine(spotCheckIssues)
+
+// "Observasjon" and "Refleksjon" (AC-3).
+export const hospiteringTextForm = z.object({ text: caseText(10000) })
+
+// One "Faktiske rettelser" entry (AC-3).
+export const factCorrectionForm = z.object({ text: caseText(2000) })
+
+// "Felles avslutning" (AC-3).
+export const jointClosingForm = z.object({
+  text: caseText(4000),
+  nextSteps: optionalText(2000),
+})
+
+// "Leders kommentar" (AC-3).
+export const leaderCommentForm = z.object({ text: caseText(4000) })
+
+export type HospiteringPlanForm = z.input<typeof hospiteringPlanForm>
+export type HospiteringTextForm = z.input<typeof hospiteringTextForm>
+export type FactCorrectionForm = z.input<typeof factCorrectionForm>
+export type JointClosingForm = z.input<typeof jointClosingForm>
+export type LeaderCommentForm = z.input<typeof leaderCommentForm>
 
 // "Flytt møtet" (spec 0020, AC-7): the date, the time and the length in one save, with the place
 // and the purpose of "Tid og sted" beside them. A new date needs a reason; the time, the length,

@@ -1,6 +1,7 @@
 import {
   decisionEntryForm,
   deviationPartyRoles,
+  factCorrectionForm,
   factEntryForm,
   statementEntryForm,
 } from '@gront-lys/core/cases'
@@ -35,8 +36,8 @@ import { partyRoleLabels, sectionLabel, whenText } from './labels'
 import { RedactDialog, RedactedNote } from './redact-dialog'
 import { addDeviationEntry, shareCaseEntry } from './server'
 
-// The words that differ between "Fakta", "Uttalelser", a follow up's "Fremdrift" and a meeting's
-// "Vedtak".
+// The words that differ between "Fakta", "Uttalelser", a follow up's "Fremdrift", a meeting's
+// "Vedtak" and a hospitering's "Faktiske rettelser".
 const entryWords: Readonly<
   Record<string, { readonly add: () => string; readonly field: () => string }>
 > = {
@@ -60,6 +61,11 @@ const entryWords: Readonly<
   final_report: {
     add: () => m.tea_entry_add_final_report(),
     field: () => m.tea_field_final_report(),
+  },
+  // A hospitering's (spec 0026, AC-3): the observed teacher's corrections, never the observation.
+  fact_corrections: {
+    add: () => m.case_entry_add_fact_corrections(),
+    field: () => m.case_field_entry_fact_corrections(),
   },
 }
 
@@ -93,6 +99,13 @@ const statementValidator: z.ZodType<unknown, EntryValues> = statementEntryForm
 const factValidator: z.ZodType<unknown, EntryValues> = factEntryForm
   .omit({ id: true })
   .extend({ givenBy: z.unknown(), needsFollowUp: z.boolean() })
+// A hospitering's correction (spec 0026, AC-3) is shorter than a fact.
+const correctionValidator: z.ZodType<unknown, EntryValues> =
+  factCorrectionForm.extend({
+    givenBy: z.unknown(),
+    share: z.boolean(),
+    needsFollowUp: z.boolean(),
+  })
 // A decision (spec 0020, AC-4) says whether it needs a follow up; it has no `givenBy` or share.
 const decisionValidator: z.ZodType<unknown, EntryValues> = decisionEntryForm
   .omit({ id: true })
@@ -206,7 +219,9 @@ export function EntriesSection({
         ? statementValidator
         : decisions
           ? decisionValidator
-          : factValidator,
+          : section.key === 'fact_corrections'
+            ? correctionValidator
+            : factValidator,
     },
     onSubmit: async ({ value }) => {
       setFailure(undefined)
@@ -290,6 +305,11 @@ export function EntriesSection({
       )}
       {section.key === 'final_report' && section.canAdd ? (
         <p className="text-sm text-text-muted">{m.tea_final_report_lead()}</p>
+      ) : null}
+      {section.key === 'fact_corrections' ? (
+        <p className="text-sm text-text-muted">
+          {m.hospitering_fact_corrections_lead()}
+        </p>
       ) : null}
       {section.entries.length === 0 ? (
         <p>{empty}</p>

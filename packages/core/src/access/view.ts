@@ -79,12 +79,13 @@ function sectionReader(
   actor: AccessActor,
   target: CaseTarget,
   def: CaseTypeDefinition,
+  types?: CaseTypeRegistry,
 ): (key: string) => boolean {
   return (key) => {
     const section = Object.hasOwn(def.sections, key)
       ? def.sections[key]
       : undefined
-    return section ? inAudience(actor, target, section.readers) : false
+    return section ? inAudience(actor, target, section.readers, types) : false
   }
 }
 
@@ -109,9 +110,9 @@ export function caseView(
   const def = caseTypeOf(state.case.type, types)
   const target = caseTarget(state)
   const me = actor.kind === 'member' ? actor.memberId : undefined
-  const readsSection = sectionReader(actor, target, def)
-  const readsPeople = inAudience(actor, target, def.peopleReaders)
-  const readsNotes = inAudience(actor, target, def.notesReaders)
+  const readsSection = sectionReader(actor, target, def, types)
+  const readsPeople = inAudience(actor, target, def.peopleReaders, types)
+  const readsNotes = inAudience(actor, target, def.notesReaders, types)
   const shared = sharedEntryIds(input.shareEvents)
   const sharedToMe = (key: string): boolean => {
     const shareTo = def.sections[key]?.shareTo
@@ -281,7 +282,7 @@ export function allowedActions(
   const def = caseTypeOf(state.case.type, types)
   // A section the actor cannot read has no key at all, so its existence never shows (spec 0020,
   // AC-5: the leader note).
-  const readsSection = sectionReader(actor, target, def)
+  const readsSection = sectionReader(actor, target, def, types)
   const sections = Object.fromEntries(
     Object.entries(def.sections)
       .filter(([section]) => readsSection(section))

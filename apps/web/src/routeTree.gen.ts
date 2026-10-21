@@ -42,6 +42,7 @@ import { Route as SSchoolSlugMittLaererkortRouteImport } from './routes/s/$schoo
 import { Route as SSchoolSlugPersonerRouteImport } from './routes/s/$schoolSlug/personer'
 import { Route as SSchoolSlugSkoleRouteImport } from './routes/s/$schoolSlug/skole'
 import { Route as SSchoolSlugArsplanIndexRouteImport } from './routes/s/$schoolSlug/arsplan/index'
+import { Route as SSchoolSlugHospiteringNyRouteImport } from './routes/s/$schoolSlug/hospitering/ny'
 import { Route as SSchoolSlugLaerereIndexRouteImport } from './routes/s/$schoolSlug/laerere/index'
 import { Route as SSchoolSlugLaerereMemberIdRouteImport } from './routes/s/$schoolSlug/laerere/$memberId'
 import { Route as SSchoolSlugLaerereKlasserRouteImport } from './routes/s/$schoolSlug/laerere/klasser'
@@ -219,6 +220,12 @@ const SSchoolSlugArsplanIndexRoute = SSchoolSlugArsplanIndexRouteImport.update({
   path: '/arsplan/',
   getParentRoute: () => SSchoolSlugRouteRoute,
 } as any)
+const SSchoolSlugHospiteringNyRoute =
+  SSchoolSlugHospiteringNyRouteImport.update({
+    id: '/hospitering/ny',
+    path: '/hospitering/ny',
+    getParentRoute: () => SSchoolSlugRouteRoute,
+  } as any)
 const SSchoolSlugLaerereIndexRoute = SSchoolSlugLaerereIndexRouteImport.update({
   id: '/laerere/',
   path: '/laerere/',
@@ -306,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/s/$schoolSlug/personer': typeof SSchoolSlugPersonerRoute
   '/s/$schoolSlug/skole': typeof SSchoolSlugSkoleRoute
   '/s/$schoolSlug/': typeof SSchoolSlugIndexRoute
+  '/s/$schoolSlug/hospitering/ny': typeof SSchoolSlugHospiteringNyRoute
   '/s/$schoolSlug/laerere/$memberId': typeof SSchoolSlugLaerereMemberIdRoute
   '/s/$schoolSlug/laerere/klasser': typeof SSchoolSlugLaerereKlasserRoute
   '/s/$schoolSlug/moter/ny': typeof SSchoolSlugMoterNyRoute
@@ -349,6 +357,7 @@ export interface FileRoutesByTo {
   '/s/$schoolSlug/personer': typeof SSchoolSlugPersonerRoute
   '/s/$schoolSlug/skole': typeof SSchoolSlugSkoleRoute
   '/s/$schoolSlug': typeof SSchoolSlugIndexRoute
+  '/s/$schoolSlug/hospitering/ny': typeof SSchoolSlugHospiteringNyRoute
   '/s/$schoolSlug/laerere/$memberId': typeof SSchoolSlugLaerereMemberIdRoute
   '/s/$schoolSlug/laerere/klasser': typeof SSchoolSlugLaerereKlasserRoute
   '/s/$schoolSlug/moter/ny': typeof SSchoolSlugMoterNyRoute
@@ -395,6 +404,7 @@ export interface FileRoutesById {
   '/s/$schoolSlug/personer': typeof SSchoolSlugPersonerRoute
   '/s/$schoolSlug/skole': typeof SSchoolSlugSkoleRoute
   '/s/$schoolSlug/': typeof SSchoolSlugIndexRoute
+  '/s/$schoolSlug/hospitering/ny': typeof SSchoolSlugHospiteringNyRoute
   '/s/$schoolSlug/laerere/$memberId': typeof SSchoolSlugLaerereMemberIdRoute
   '/s/$schoolSlug/laerere/klasser': typeof SSchoolSlugLaerereKlasserRoute
   '/s/$schoolSlug/moter/ny': typeof SSchoolSlugMoterNyRoute
@@ -442,6 +452,7 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/personer'
     | '/s/$schoolSlug/skole'
     | '/s/$schoolSlug/'
+    | '/s/$schoolSlug/hospitering/ny'
     | '/s/$schoolSlug/laerere/$memberId'
     | '/s/$schoolSlug/laerere/klasser'
     | '/s/$schoolSlug/moter/ny'
@@ -485,6 +496,7 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/personer'
     | '/s/$schoolSlug/skole'
     | '/s/$schoolSlug'
+    | '/s/$schoolSlug/hospitering/ny'
     | '/s/$schoolSlug/laerere/$memberId'
     | '/s/$schoolSlug/laerere/klasser'
     | '/s/$schoolSlug/moter/ny'
@@ -530,6 +542,7 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/personer'
     | '/s/$schoolSlug/skole'
     | '/s/$schoolSlug/'
+    | '/s/$schoolSlug/hospitering/ny'
     | '/s/$schoolSlug/laerere/$memberId'
     | '/s/$schoolSlug/laerere/klasser'
     | '/s/$schoolSlug/moter/ny'
@@ -800,6 +813,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSchoolSlugArsplanIndexRouteImport
       parentRoute: typeof SSchoolSlugRouteRoute
     }
+    '/s/$schoolSlug/hospitering/ny': {
+      id: '/s/$schoolSlug/hospitering/ny'
+      path: '/hospitering/ny'
+      fullPath: '/s/$schoolSlug/hospitering/ny'
+      preLoaderRoute: typeof SSchoolSlugHospiteringNyRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
     '/s/$schoolSlug/laerere/': {
       id: '/s/$schoolSlug/laerere/'
       path: '/laerere'
@@ -898,6 +918,7 @@ interface SSchoolSlugRouteRouteChildren {
   SSchoolSlugPersonerRoute: typeof SSchoolSlugPersonerRoute
   SSchoolSlugSkoleRoute: typeof SSchoolSlugSkoleRoute
   SSchoolSlugIndexRoute: typeof SSchoolSlugIndexRoute
+  SSchoolSlugHospiteringNyRoute: typeof SSchoolSlugHospiteringNyRoute
   SSchoolSlugLaerereMemberIdRoute: typeof SSchoolSlugLaerereMemberIdRoute
   SSchoolSlugLaerereKlasserRoute: typeof SSchoolSlugLaerereKlasserRoute
   SSchoolSlugMoterNyRoute: typeof SSchoolSlugMoterNyRoute
@@ -920,6 +941,7 @@ const SSchoolSlugRouteRouteChildren: SSchoolSlugRouteRouteChildren = {
   SSchoolSlugPersonerRoute: SSchoolSlugPersonerRoute,
   SSchoolSlugSkoleRoute: SSchoolSlugSkoleRoute,
   SSchoolSlugIndexRoute: SSchoolSlugIndexRoute,
+  SSchoolSlugHospiteringNyRoute: SSchoolSlugHospiteringNyRoute,
   SSchoolSlugLaerereMemberIdRoute: SSchoolSlugLaerereMemberIdRoute,
   SSchoolSlugLaerereKlasserRoute: SSchoolSlugLaerereKlasserRoute,
   SSchoolSlugMoterNyRoute: SSchoolSlugMoterNyRoute,

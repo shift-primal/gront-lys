@@ -219,6 +219,16 @@ export type CaseError =
   | 'triage_not_tea'
   // The check in TEA found it still wrong, so the case goes back to correcting (spec 0021, AC-7).
   | 'verification_failed'
+  // A hospitering dated after today has not happened yet (spec 0026, AC-5).
+  | 'hospitering_in_future'
+  // A hospitering's observer and observed (spec 0026, AC-2, AC-4, AC-11).
+  | 'observer_required'
+  | 'observed_required'
+  | 'same_person'
+  // A teacher plans a hospitering they observe or are observed in (AC-2).
+  | 'creator_not_involved'
+  // A hospitering counted on a plan line keeps its date (AC-5, spec 0025 AC-9).
+  | 'hospitering_counted'
 
 function typeOf(key: string, ctx: CaseContext): CaseTypeDefinition {
   return caseTypeOf(key, ctx.types)
@@ -474,8 +484,11 @@ function stageOf(def: CaseTypeDefinition, step: string): CaseStage {
 }
 
 export type MoveNeeds = {
-  // The first `sectionRequired` section of this move with no saved row yet.
+  // The first `sectionRequired` section of this move with no saved row yet, a rule without
+  // `orReason` before one with it.
   readonly missingSection: string | undefined
+  // The missing section's rule says `orReason` (spec 0026, AC-5): a reason may stand in for it.
+  readonly reasonForSection: boolean
   // Whether the move is in `reasonRequired`.
   readonly reason: boolean
 }
@@ -496,12 +509,29 @@ export function moveNeeds(
     savedSinceEntry !== undefined && sectionOpen(def, section, move.from)
       ? savedSinceEntry.includes(section)
       : savedSections.includes(section)
+  const missing = def.sectionRequired.filter(
+    (rule) => applies(rule) && !saved(rule.section),
+  )
+  const rule =
+    missing.find((r) => r.orReason !== true) ??
+    missing.find((r) => r.orReason === true)
   return {
-    missingSection: def.sectionRequired.find(
-      (rule) => applies(rule) && !saved(rule.section),
-    )?.section,
+    missingSection: rule?.section,
+    reasonForSection: rule?.orReason === true,
     reason: def.reasonRequired.some(applies),
   }
+}
+
+// Whether a move has a `sectionRequired` rule with `orReason` (spec 0026, AC-5), saved or not:
+// such a move keeps a reason only while the section is missing.
+function movesOrReason(
+  def: CaseTypeDefinition,
+  move: { readonly from: string; readonly to: string },
+): boolean {
+  return def.sectionRequired.some(
+    (rule) =>
+      rule.from === move.from && rule.to === move.to && rule.orReason === true,
+  )
 }
 
 // `moveNeeds` for a move of this case to `to`, from its saved sections and, on a type with
@@ -540,7 +570,9 @@ export function changeStep(
     return err('invalid_transition')
   }
   const needs = stepMoveNeeds(def, state, input.to)
-  if (needs.missingSection) return err('section_required')
+  if (needs.missingSection && !needs.reasonForSection) {
+    return err('section_required')
+  }
   if (def.stepCheck) {
     // A move that skipped the facts would pass a check it never ran, so that is a bug.
     if (!input.facts) throw new Error(`${def.key} moves need their facts`)
@@ -550,8 +582,18 @@ export function changeStep(
     })
     if (refused) return err(refused)
   }
-  const reason = reasonOf(input.reason)
-  if (needs.reason && !reason) return err('reason_required')
+  const given = reasonOf(input.reason)
+  // A reason stands in for an `orReason` section only while it is missing (spec 0026, AC-5); once
+  // the section is saved, a reason on that move is dropped unless the move needs one anyway.
+  const reason =
+    needs.missingSection === undefined &&
+    !needs.reason &&
+    movesOrReason(def, { from: current.step, to: input.to })
+      ? undefined
+      : given
+  if ((needs.reason || needs.missingSection) && !reason) {
+    return err('reason_required')
+  }
 
   const stage = stageOf(def, input.to)
   const closing = stage === 'closed'

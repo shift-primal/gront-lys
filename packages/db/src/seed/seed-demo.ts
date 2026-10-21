@@ -9,7 +9,9 @@ import {
   changeFields,
   deviationReport,
   followUpCreate,
+  hospiteringCreate,
   moveWithNote,
+  saveHospiteringDocument,
   saveSection,
   saveTeaDocument,
   shareEntry,
@@ -28,7 +30,7 @@ import {
   updateCase,
 } from '../cases.ts'
 import { createDirectPool, createPooledDb, type Db } from '../client.ts'
-import { activeLeaderId } from '../people.ts'
+import { activeLeaderId, memberStatuses } from '../people.ts'
 import {
   addPlanExecutionRecord,
   addPlanLineRecord,
@@ -38,6 +40,7 @@ import { accessActor, type Tx, withSchool } from '../tenancy.ts'
 import {
   type DemoCase,
   type DemoFollowUp,
+  type DemoHospitering,
   type DemoPlan,
   type DemoTeaDeviation,
   demoAccounts,
@@ -46,6 +49,7 @@ import {
   demoCases,
   demoClasses,
   demoFollowUps,
+  demoHospiteringer,
   demoMembers,
   demoPlans,
   demoSchools,
@@ -128,6 +132,12 @@ export async function seedDemo(
       for (const demo of demoTeaDeviations) {
         const users = await caseUsers(client, demo)
         if (await writeTeaDeviation(app.db, users, demo, input.now)) {
+          count('cases', 1)
+        }
+      }
+      for (const demo of demoHospiteringer) {
+        const people = await hospiteringPeople(client, demo)
+        if (await writeHospitering(app.db, people, demo, input.now)) {
           count('cases', 1)
         }
       }
@@ -806,6 +816,125 @@ async function writeTeaDeviation(
         ),
     )
   }
+  return true
+}
+
+type HospiteringPeople = {
+  readonly leaderUser: string
+  readonly observedMemberId: string
+}
+
+async function hospiteringPeople(
+  client: pg.PoolClient,
+  demo: DemoHospitering,
+): Promise<HospiteringPeople> {
+  const { rows } = await client.query<{ observed: string; leader: string }>(
+    `select
+         (select m.id from member m join school s on s.id = m.school_id
+           join "user" u on u.id = m.user_id
+           where s.slug = $1 and lower(u.email) = lower($2)) as observed,
+         (select m.user_id from member m join school s on s.id = m.school_id
+           where s.slug = $1 and m.role = 'faglig_leder' and m.status = 'active') as leader`,
+    [demo.school, demo.observed],
+  )
+  const row = rows[0]
+  if (!row?.observed || !row.leader) {
+    throw new Error(`demo hospitering ${demo.key} has no observed or leader`)
+  }
+  return { leaderUser: row.leader, observedMemberId: row.observed }
+}
+
+// A demo hospitering as the faglig leder makes it on "Ny hospitering" (spec 0026, AC-2), then
+// moved to `observed` (its date has passed) with the observation written. Returns false when it
+// was there already.
+async function writeHospitering(
+  db: Db,
+  { leaderUser, observedMemberId }: HospiteringPeople,
+  demo: DemoHospitering,
+  now: Date,
+): Promise<boolean> {
+  const id = demoCaseId(demo.key)
+  const dueOn = addDays(osloDay(now), -demo.daysAgo)
+  const created = await withSchool(
+    db,
+    { userId: leaderUser, slug: demo.school },
+    async (tx, scope) => {
+      const actor = accessActor(scope)
+      const members = await memberStatuses(tx, [
+        observedMemberId,
+        scope.memberId,
+      ])
+      return createCaseRecord(tx, {
+        id,
+        type: 'hospitering',
+        actor,
+        build: () =>
+          hospiteringCreate(
+            {
+              id,
+              title: demo.title,
+              category: 'leader',
+              observedMemberId,
+              observerMemberIds: [scope.memberId],
+              activeLeaderId: scope.memberId,
+              members,
+              creatorMemberId: scope.memberId,
+              creator: { role: actor.role, deputyAreas: actor.deputyAreas },
+              audience: 'standard',
+              dueOn,
+              classCode: demo.classCode,
+              plan: {
+                arena: 'driving',
+                purpose: demo.purpose,
+                origin: 'planned',
+              },
+            },
+            { now, actor: timelineActor(actor) },
+          ),
+      })
+    },
+  )
+  if (unwrap(created, demo.key).replayed) return false
+
+  const asLeader = (
+    action: CaseActionInput,
+    act: (
+      tx: Tx,
+      ctx: CaseContext,
+    ) => (state: CaseState) => Promise<Result<CaseChange, CaseError>>,
+  ) =>
+    withSchool(db, { userId: leaderUser, slug: demo.school }, (tx, scope) => {
+      const actor = accessActor(scope)
+      return updateCase(tx, {
+        caseId: id,
+        actor,
+        action,
+        act: act(tx, { now, actor: timelineActor(actor) }),
+      })
+    }).then((r) => unwrap(r, demo.key))
+
+  await asLeader(
+    { key: 'changeStep' },
+    (tx, ctx) => async (state) =>
+      moveWithNote(
+        state,
+        {
+          target: { kind: 'step', to: 'observed' },
+          expectedVersion: state.case.version,
+          facts: await loadStepFacts(tx, state),
+        },
+        ctx,
+      ),
+  )
+  await asLeader(
+    { key: 'saveSection', section: 'observation' },
+    (_tx, ctx) => async (state) =>
+      saveHospiteringDocument(
+        state,
+        { key: 'observation', content: { text: demo.observation } },
+        ctx,
+      ),
+  )
   return true
 }
 

@@ -38,6 +38,14 @@ import {
   followUpControl,
   followUpDescriptionSchema,
   followUpSubtasksSchema,
+  type HospiteringJointClosing,
+  type HospiteringLeaderComment,
+  type HospiteringPlan,
+  type HospiteringText,
+  hospiteringJointClosingSchema,
+  hospiteringLeaderCommentSchema,
+  hospiteringPlanSchema,
+  hospiteringTextSchema,
   type MeetingAgenda,
   type MeetingLeaderNote,
   type MeetingMinutes,
@@ -63,6 +71,7 @@ import {
   type StepFacts,
   saveDeviationDocument,
   saveFollowUpDocument,
+  saveHospiteringDocument,
   saveMeetingDocument,
   saveTeaDocument,
   sectionPhase,
@@ -258,8 +267,12 @@ export type CaseMove = {
   readonly stage: CaseStage
   // A `sectionRequired` section with nothing saved yet: the dialog points to it instead of moving.
   readonly missingSection?: string
-  // The move is in `reasonRequired`, so the dialog asks why.
+  // The move is in `reasonRequired`, or its missing section may be skipped with a reason, so the
+  // dialog asks why.
   readonly needsReason: boolean
+  // The missing section's rule says `orReason` (spec 0026, AC-5): the dialog names the section and
+  // asks why the case moves without it, instead of refusing.
+  readonly reasonForSection?: boolean
   // What the type's `stepCheck` refuses the move for right now (spec 0020, AC-10): the dialog
   // says so in place of the move button.
   readonly blocked?: MoveBlock
@@ -269,6 +282,8 @@ export type CaseMove = {
 export const moveBlocks = [
   'decisions_open',
   'meeting_in_future',
+  // A hospitering's (spec 0026, AC-5).
+  'hospitering_in_future',
   // A TEA deviation's (spec 0021, AC-7).
   'triage_not_tea',
   'verification_failed',
@@ -348,6 +363,20 @@ export type CasePageData = {
   readonly teaVerification?: DocumentData<TeaVerification>
   // "Etterregistrering" in place of the red chip (AC-5), only for a reader of the report.
   readonly teaBackfill?: boolean
+  // A hospitering's "Planlegging", "Observasjon", "Refleksjon", "Felles avslutning" and "Leders
+  // kommentar" (spec 0026, AC-3), narrowed by `sectionSteps` as a TEA deviation's are: a section
+  // is sent as a form to its writers at its step, read only once its step is done and only when
+  // saved, and never before its step. "Faktiske rettelser" is one of `entrySections`.
+  readonly hospiteringPlan?: DocumentData<HospiteringPlan>
+  readonly observation?: DocumentData<HospiteringText>
+  readonly reflection?: DocumentData<HospiteringText>
+  readonly jointClosing?: DocumentData<HospiteringJointClosing>
+  readonly leaderComment?: DocumentData<HospiteringLeaderComment>
+  // A joint closing saved before the case last entered `observed`, which a close no longer counts
+  // (AC-3): the section says to save it again.
+  readonly jointClosingResave?: boolean
+  // A collegial hospitering's note that it never counts for the leader's duty (AC-7).
+  readonly hospiteringCollegial?: boolean
   // Who an agenda item may name as bringing it: the meeting's owner and people; only when the
   // viewer may save the agenda.
   readonly agendaOwnerOptions?: readonly MemberOption[]
@@ -544,11 +573,13 @@ function movesOf(
   if (!stage) throw new Error(`Unknown step ${to} in ${def.key}`)
   const refused = check?.(to)
   const blocked = moveBlocks.find((block) => block === refused)
+  const orReason = needs.missingSection !== undefined && needs.reasonForSection
   return {
     to,
     stage,
     missingSection: needs.missingSection,
-    needsReason: needs.reason,
+    needsReason: needs.reason || orReason,
+    ...(orReason ? { reasonForSection: true } : {}),
     ...(blocked ? { blocked } : {}),
   }
 }
@@ -774,6 +805,22 @@ export async function caseByReferenceAction({
   const teaVerification = isTea
     ? stepDocumentOf('verification', teaVerificationSchema)
     : undefined
+  const isHospitering = current.type === 'hospitering'
+  const hospiteringPlan = isHospitering
+    ? stepDocumentOf('plan', hospiteringPlanSchema)
+    : undefined
+  const observation = isHospitering
+    ? stepDocumentOf('observation', hospiteringTextSchema)
+    : undefined
+  const reflection = isHospitering
+    ? stepDocumentOf('reflection', hospiteringTextSchema)
+    : undefined
+  const jointClosing = isHospitering
+    ? stepDocumentOf('joint_closing', hospiteringJointClosingSchema)
+    : undefined
+  const leaderComment = isHospitering
+    ? stepDocumentOf('leader_comment', hospiteringLeaderCommentSchema)
+    : undefined
   const teaTeacherId = teaReport?.content?.teacherMemberId
   // The facts a meeting's `stepCheck` reads, for the moves' `blocked` and the decisions (AC-8,
   // AC-10). The entries go only to core; the page gets ids and states.
@@ -794,6 +841,14 @@ export async function caseByReferenceAction({
   const needsOf =
     fullState?.ok === true && def.sectionRequiredSinceEntry
       ? (to: string) => stepMoveNeeds(def, fullState.value, to)
+      : undefined
+  // Saved, but not since the case entered `observed` (AC-3): only a writer of it, at `observed`,
+  // needs to know.
+  const jointClosingResave =
+    jointClosing?.canSave === true &&
+    jointClosing.version !== undefined &&
+    needsOf?.('closed').missingSection === 'joint_closing'
+      ? true
       : undefined
   const decisions =
     isMeeting && facts && view.readsSections.includes('decisions')
@@ -910,6 +965,14 @@ export async function caseByReferenceAction({
     teaBackfill: teaReport
       ? teaReport.content?.registrationType === 'backfill'
       : undefined,
+    hospiteringPlan,
+    observation,
+    reflection,
+    jointClosing,
+    leaderComment,
+    jointClosingResave,
+    hospiteringCollegial:
+      isHospitering && current.category === 'collegial' ? true : undefined,
     agendaOwnerOptions,
     decisions,
     receipts,
@@ -1213,7 +1276,21 @@ export async function saveDeviationSectionAction({
         )
       }
       if (state.case.type === 'meeting') {
+        // "Tid og sted" moves only with "Flytt møtet" (spec 0020, AC-7), with the date.
+        if (data.key === 'plan') return err('unknown_section')
         return saveMeetingDocument(
+          state,
+          {
+            key: data.key,
+            content: data.content,
+            expectedVersion: data.expectedSectionVersion,
+          },
+          ctx,
+        )
+      }
+      // A hospitering's sections (spec 0026, AC-3), the plan with its spot check rule.
+      if (state.case.type === 'hospitering') {
+        return saveHospiteringDocument(
           state,
           {
             key: data.key,

@@ -104,7 +104,9 @@ export function eventWords(
     case 'cancelled':
       return type === 'meeting'
         ? m.case_event_cancelled_meeting({ reason })
-        : m.case_event_cancelled({ reason })
+        : type === 'hospitering'
+          ? m.case_event_cancelled_hospitering({ reason })
+          : m.case_event_cancelled({ reason })
     case 'reopened':
       return m.case_event_reopened({ reason })
     case 'note_added':
@@ -252,6 +254,18 @@ export function nextStepLine(page: CasePageData): string {
   }
   if (page.type === 'meeting' && page.stage === 'cancelled') {
     return m.case_next_meeting_cancelled()
+  }
+  // A hospitering waits for its date, then for each voice's part (spec 0026, AC-3, AC-5).
+  if (page.type === 'hospitering' && page.stage === 'new') {
+    return page.offered.moves.length > 0
+      ? m.case_next_hospitering_planned()
+      : m.case_next_hospitering_planned_other()
+  }
+  if (page.type === 'hospitering' && page.stage === 'in_progress') {
+    return m.case_next_hospitering_observed()
+  }
+  if (page.type === 'hospitering' && page.stage === 'cancelled') {
+    return m.case_next_hospitering_cancelled()
   }
   switch (page.stage) {
     case 'closed':
@@ -408,6 +422,19 @@ export function caseErrorText(error: string): string {
       return m.case_error_triage_not_tea()
     case 'verification_failed':
       return m.case_error_verification_failed()
+    // A hospitering (spec 0026, AC-11).
+    case 'hospitering_in_future':
+      return m.case_error_hospitering_in_future()
+    case 'observer_required':
+      return m.case_error_observer_required()
+    case 'observed_required':
+      return m.case_error_observed_required()
+    case 'same_person':
+      return m.case_error_same_person()
+    case 'creator_not_involved':
+      return m.case_error_creator_not_involved()
+    case 'hospitering_counted':
+      return m.case_error_hospitering_counted()
     default:
       return m.case_error_failed()
   }

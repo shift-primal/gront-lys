@@ -42,6 +42,14 @@ export function fieldMessage(errors: readonly unknown[]): string | undefined {
     if (issue.message === 'meeting_in_future') {
       return m.case_error_meeting_in_future()
     }
+    // "Ny hospitering" (spec 0026, AC-2, AC-11).
+    if (issue.message === 'observer_required') {
+      return m.case_error_observer_required()
+    }
+    if (issue.message === 'observed_required') {
+      return m.case_error_observed_required()
+    }
+    if (issue.message === 'same_person') return m.case_error_same_person()
     if (issue.code === 'too_big' && typeof issue.maximum === 'number') {
       return m.form_error_too_long({ max: issue.maximum })
     }

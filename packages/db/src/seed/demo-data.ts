@@ -595,6 +595,35 @@ export const demoFollowUps: readonly DemoFollowUp[] = [
   },
 ]
 
+// A faglig leder's own hospitering (spec 0026), planned by the school's faglig leder for a teacher
+// `daysAgo` days before the run, moved to "Gjennomført, skrives" and with the observation written,
+// so the observed teacher has their reflection and the joint closing still to write.
+export type DemoHospitering = {
+  readonly key: string
+  readonly school: string
+  readonly observed: string
+  readonly title: string
+  readonly daysAgo: number
+  readonly classCode: string
+  readonly purpose: string
+  readonly observation: string
+}
+
+export const demoHospiteringer: readonly DemoHospitering[] = [
+  {
+    key: 'nord-hospitering-kjoretime',
+    school: 'trafikkskole-nord',
+    observed: 'maria@example.no',
+    title: 'Faglig leders hospitering',
+    daysAgo: 2,
+    classCode: 'B',
+    purpose:
+      'Se hvordan trafikalt grunnkurs følges opp i de første kjøretimene.',
+    observation:
+      'Timen hadde et tydelig mål, og eleven fikk prøve krysset tre ganger før oppsummeringen.',
+  },
+]
+
 // The annual plan of the current Oslo year (spec 0025), made by the school's faglig leder with
 // a line per teacher and one guidance recorded, so "Årsplan" shows a planned, a done and (from
 // July) an overdue line. Teachers are named as in `demoMembers`; a line `thisMonth` falls in the

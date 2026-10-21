@@ -96,7 +96,8 @@ export const updateCaseFields = createServerFn({ method: 'POST' })
 
 // Every document section of a deviation, the description first (spec 0018, AC-4), a follow up's
 // description and subtasks (spec 0019, AC-3, AC-4), and a meeting's agenda, minutes and leader
-// note (spec 0020, AC-4, AC-5). Core checks the content against the section's schema, so the
+// note (spec 0020, AC-4, AC-5), a TEA deviation's step sections (spec 0021, AC-4) and a
+// hospitering's sections (spec 0026, AC-3). Core checks the content against the section's schema, so the
 // validator only bounds its shape.
 export const saveDeviationSection = createServerFn({ method: 'POST' })
   .validator(
@@ -123,6 +124,13 @@ export const saveDeviationSection = createServerFn({ method: 'POST' })
           'correction',
           'notification',
           'verification',
+          // A hospitering's (spec 0026, AC-3), each only at its own steps. A meeting's plan has
+          // the same key and is refused here (`saveDeviationSectionAction`).
+          'plan',
+          'observation',
+          'reflection',
+          'joint_closing',
+          'leader_comment',
         ]),
         content: z.record(z.string(), z.unknown()),
         expectedSectionVersion: z.number().int().nonnegative().optional(),

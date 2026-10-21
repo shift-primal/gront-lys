@@ -1,6 +1,7 @@
-import type { CaseTypeDefinition } from './define.ts'
+import { type CaseTypeDefinition, stepRoles } from './define.ts'
 import { deviation } from './types/deviation.ts'
 import { followUp } from './types/follow-up.ts'
+import { hospitering } from './types/hospitering.ts'
 import { meeting } from './types/meeting.ts'
 import { teaDeviation } from './types/tea-deviation.ts'
 import { type CaseStage, caseAudiences, casePersonRoles } from './values.ts'
@@ -219,6 +220,29 @@ export function validateCaseType(
     def.categoryCheck !== undefined &&
       def.categories.length === 0 &&
       'categoryCheck is set, but there are no categories',
+    // Spec 0026, AC-12: the audiences a case may have, the roles only flows set, and the role
+    // that never leads its own case.
+    ...(def.allowedAudiences ?? [])
+      .filter((a) => !(caseAudiences as readonly string[]).includes(a))
+      .map((a) => `allowedAudiences names unknown audience ${a}`),
+    def.allowedAudiences !== undefined &&
+      def.allowedAudiences.length === 0 &&
+      'allowedAudiences allows no audience',
+    def.allowedAudiences !== undefined &&
+      !def.allowedAudiences.includes(def.defaultAudience) &&
+      `default audience ${def.defaultAudience} is not in allowedAudiences`,
+    ...(def.flowRoles ?? []).flatMap((role): string[] => [
+      ...(def.personRoles.includes(role)
+        ? []
+        : [`flowRoles names ${role}, which is not a person role`]),
+      ...(role === 'reporter' ? ['flowRoles names reporter'] : []),
+      ...(stepRoles(def).includes(role)
+        ? [`flowRoles names ${role}, which is a step role`]
+        : []),
+    ]),
+    def.observedNotLeader !== undefined &&
+      !def.personRoles.includes(def.observedNotLeader) &&
+      `observedNotLeader names ${def.observedNotLeader}, which is not a person role`,
     ...(def.spawns ?? []).flatMap((key): string[] => [
       ...(key === def.key ? [`spawns names the type itself`] : []),
       ...(key !== def.key && !others.some((o) => o.key === key)
@@ -260,7 +284,13 @@ export function registerCaseTypes(
 }
 
 // Add a new type here, then run `pnpm db:generate` for the CHECKs it changes.
-const registered = [deviation, followUp, meeting, teaDeviation] as const
+const registered = [
+  deviation,
+  followUp,
+  meeting,
+  teaDeviation,
+  hospitering,
+] as const
 
 export type CaseTypeKey = (typeof registered)[number]['key']
 

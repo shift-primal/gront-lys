@@ -90,6 +90,11 @@ export type CaseTypeDefinition<
     readonly from: NoInfer<Step>
     readonly to: NoInfer<Step>
     readonly section: NoInfer<Section>
+    // The move may also go ahead with a non blank reason instead of the section (spec 0026,
+    // AC-5): a hospitering closes without a joint closing when someone says why. The move then
+    // answers `reason_required` in place of `section_required`, and a reason sent while the
+    // section is saved is dropped.
+    readonly orReason?: boolean
   }[]
   // A rule's section that is written at the step being left must have a save made since the case
   // last entered that step (the latest `step_changed` or `reopened` into it, from the case's
@@ -170,6 +175,16 @@ export type CaseTypeDefinition<
   // since one may be recorded after it was held (spec 0020, AC-3).
   readonly refusePastDue?: boolean
   readonly defaultAudience: Audience
+  // The only audiences a case of this type may have (spec 0026, AC-12), on create and on
+  // `changeAudience`; every audience when left out. A hospitering is never `team`.
+  readonly allowedAudiences?: readonly Audience[]
+  // Person roles only the type's own flows set (spec 0026, AC-4): `addPerson` and `removePerson`
+  // refuse them as they refuse a step role. A hospitering's observer and observed.
+  readonly flowRoles?: readonly CasePersonRole[]
+  // A person in this role on a case is never a leader of it (spec 0026, AC-10), whatever their
+  // own role and areas: a deputy lead observed in their own area does not lead their own
+  // hospitering.
+  readonly observedNotLeader?: CasePersonRole
   readonly notesReaders: readonly CaseAudience[]
   // `notes`: the reasons on step, close, cancel and reopen events show only to `notesReaders`;
   // anyone else sees the event with its reason hidden (spec 0021, AC-13). Left out, every viewer

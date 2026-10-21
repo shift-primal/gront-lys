@@ -23,6 +23,11 @@ import {
   FollowUpDescriptionSection,
   SubtasksSection,
 } from './follow-up-sections'
+import {
+  HospiteringPlanSection,
+  HospiteringTextSection,
+  JointClosingSection,
+} from './hospitering-sections'
 import { typeLabel } from './labels'
 import { LinkedCases } from './linked-cases'
 import {
@@ -48,8 +53,10 @@ import {
 // "Deloppgaver" and "Fremdrift" (spec 0019, AC-3), a meeting "Tid og sted", "Dagsorden", "Vedtak",
 // "Referat" with "Lest av" (AC-11) and, for a leader of it, "Leders notat" (spec 0020, AC-4, AC-5).
 // A TEA deviation shows its step sections in order, "Meldingen" to "Kontroll i TEA", then
-// "Sluttrapport" among the entries sections (spec 0021, AC-4, AC-9). "Koblede saker" closes the
-// side column on every type (spec 0019, AC-11).
+// "Sluttrapport" among the entries sections (spec 0021, AC-4, AC-9). A hospitering shows
+// "Planlegging", "Observasjon", "Refleksjon", "Faktiske rettelser", "Felles avslutning" and "Leders
+// kommentar", each once its step has come (spec 0026, AC-3). "Koblede saker" closes the side
+// column on every type (spec 0019, AC-11).
 export function CasePage({
   page,
   schoolSlug,
@@ -161,6 +168,35 @@ export function CasePage({
               />
             </SectionAnchor>
           ) : null}
+          {page.hospiteringPlan ? (
+            <SectionAnchor sectionKey="plan">
+              <HospiteringPlanSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.hospiteringPlan}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.observation ? (
+            <SectionAnchor sectionKey="observation">
+              <HospiteringTextSection
+                page={page}
+                schoolSlug={schoolSlug}
+                sectionKey="observation"
+                doc={page.observation}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.reflection ? (
+            <SectionAnchor sectionKey="reflection">
+              <HospiteringTextSection
+                page={page}
+                schoolSlug={schoolSlug}
+                sectionKey="reflection"
+                doc={page.reflection}
+              />
+            </SectionAnchor>
+          ) : null}
           {page.followUpDescription ? (
             <SectionAnchor sectionKey="description">
               <FollowUpDescriptionSection
@@ -203,6 +239,25 @@ export function CasePage({
               schoolSlug={schoolSlug}
               receipts={page.receipts}
             />
+          ) : null}
+          {page.jointClosing ? (
+            <SectionAnchor sectionKey="joint_closing">
+              <JointClosingSection
+                page={page}
+                schoolSlug={schoolSlug}
+                doc={page.jointClosing}
+              />
+            </SectionAnchor>
+          ) : null}
+          {page.leaderComment ? (
+            <SectionAnchor sectionKey="leader_comment">
+              <HospiteringTextSection
+                page={page}
+                schoolSlug={schoolSlug}
+                sectionKey="leader_comment"
+                doc={page.leaderComment}
+              />
+            </SectionAnchor>
           ) : null}
           {page.leaderNote ? (
             <SectionAnchor sectionKey="leader_note">

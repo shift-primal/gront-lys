@@ -234,19 +234,35 @@ describe('moveNeeds (spec 0018, AC-11)', () => {
   it('names the missing section and whether the move needs a reason', () => {
     expect(
       moveNeeds(deviation, { from: 'handling', to: 'closed' }, []),
-    ).toEqual({ missingSection: 'conclusion', reason: false })
+    ).toEqual({
+      missingSection: 'conclusion',
+      reasonForSection: false,
+      reason: false,
+    })
     expect(
       moveNeeds(deviation, { from: 'handling', to: 'closed' }, [
         'description',
         'conclusion',
       ]),
-    ).toEqual({ missingSection: undefined, reason: false })
+    ).toEqual({
+      missingSection: undefined,
+      reasonForSection: false,
+      reason: false,
+    })
     expect(
       moveNeeds(deviation, { from: 'reported', to: 'closed' }, []),
-    ).toEqual({ missingSection: undefined, reason: true })
+    ).toEqual({
+      missingSection: undefined,
+      reasonForSection: false,
+      reason: true,
+    })
     expect(
       moveNeeds(deviation, { from: 'reported', to: 'handling' }, []),
-    ).toEqual({ missingSection: undefined, reason: false })
+    ).toEqual({
+      missingSection: undefined,
+      reasonForSection: false,
+      reason: false,
+    })
   })
 })
 
