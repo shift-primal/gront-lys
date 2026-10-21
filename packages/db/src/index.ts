@@ -14,6 +14,7 @@ export {
   auditPageFacts,
   auditPeople,
   listAuditEntries,
+  type OldestAuditEntries,
   oldestAuditAt,
   pruneAuditLog,
   recordAuditEvent,

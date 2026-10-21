@@ -56,7 +56,7 @@ export function authCleanupTask(deps: {
         now,
         keepDays: deliveryKeepDays,
       })
-      // The school logs' five years (spec 0016, AC-9), last: the database keeps its own cutoff.
+      // The school logs' retention (spec 0016, AC-9), last: the database keeps its own cutoffs.
       const pruned = await pruneAuditLog(deps.platform)
       counts = { ...cleaned, failedEmailsDeleted, deliveriesDeleted, ...pruned }
     } catch (error) {

@@ -99,6 +99,8 @@ type Branch = {
   readonly select: string
   // Columns that match the "Person" filter.
   readonly people: readonly string[]
+  // How far back the log shows it, as `prune_audit_log()` keeps it: reads one year, changes five.
+  readonly kept: '5 years' | '1 year'
 }
 
 // One branch per log (spec 0016, Feature design): each projects the same columns, and none
@@ -108,26 +110,31 @@ const branches: Readonly<Record<AuditSource, Branch>> = {
     table: 'member_event',
     select: `kind, 'member'::text as actor_kind, actor_member_id, member_id as subject_member_id, null::uuid as case_id, from_role, to_role`,
     people: ['actor_member_id', 'member_id'],
+    kept: '5 years',
   },
   s: {
     table: 'school_event',
     select: `kind, 'member'::text as actor_kind, actor_member_id, null::uuid as subject_member_id, null::uuid as case_id, null::text as from_role, null::text as to_role`,
     people: ['actor_member_id'],
+    kept: '5 years',
   },
   c: {
     table: 'case_event',
     select: `kind, actor_kind, actor_member_id, null::uuid as subject_member_id, case_id, null::text as from_role, null::text as to_role`,
     people: ['actor_member_id'],
+    kept: '5 years',
   },
   p: {
     table: 'platform_event',
     select: `kind, 'support'::text as actor_kind, null::uuid as actor_member_id, member_id as subject_member_id, null::uuid as case_id, null::text as from_role, null::text as to_role`,
     people: ['member_id'],
+    kept: '5 years',
   },
   a: {
     table: 'audit_event',
     select: `kind, 'member'::text as actor_kind, actor_member_id, subject_member_id, null::uuid as case_id, null::text as from_role, null::text as to_role`,
     people: ['actor_member_id', 'subject_member_id'],
+    kept: '1 year',
   },
 }
 
@@ -139,8 +146,8 @@ function branchSql(
   const b = branches[source]
   const where: SQL[] = [
     sql`school_id = ${input.schoolId}`,
-    // The last five years, on the database clock as the prune counts them (AC-2).
-    sql`created_at >= now() - interval '5 years'`,
+    // The log's own retention, on the database clock as the prune counts it (AC-2).
+    sql`created_at >= now() - ${sql.raw(`interval '${b.kept}'`)}`,
   ]
   if (input.fromAt) where.push(sql`created_at >= ${input.fromAt}`)
   if (input.toAt) where.push(sql`created_at < ${input.toAt}`)
@@ -364,22 +371,35 @@ export async function auditPeople(
   })
 }
 
-// When the school's oldest entry in the four pruned logs was written (spec 0016, AC-10), filters
-// ignored; undefined when there is none. `case_event` follows its case, so it is left out.
+export type OldestAuditEntries = {
+  // The oldest change (`member_event`, `school_event`, this school's `platform_event`), kept five years.
+  readonly changes?: Date
+  // The oldest read (`audit_event`), kept one year.
+  readonly reads?: Date
+}
+
+// When the school's oldest change and oldest read were written (spec 0016, AC-10), filters
+// ignored; each absent when there is none. `case_event` follows its case, so it is left out.
 export async function oldestAuditAt(
   tx: Tx,
   schoolId: string,
-): Promise<Date | undefined> {
-  const result = await tx.execute<{ at: Date | string | null }>(
+): Promise<OldestAuditEntries> {
+  const result = await tx.execute<{
+    changes: Date | string | null
+    reads: Date | string | null
+  }>(
     sql`select least(
-      (select min(created_at) from member_event where school_id = ${schoolId}),
-      (select min(created_at) from school_event where school_id = ${schoolId}),
-      (select min(created_at) from audit_event where school_id = ${schoolId}),
-      (select min(created_at) from platform_event where school_id = ${schoolId})
-    ) as at`,
+        (select min(created_at) from member_event where school_id = ${schoolId}),
+        (select min(created_at) from school_event where school_id = ${schoolId}),
+        (select min(created_at) from platform_event where school_id = ${schoolId})
+      ) as changes,
+      (select min(created_at) from audit_event where school_id = ${schoolId}) as reads`,
   )
-  const at = result.rows[0]?.at
-  return at ? new Date(at) : undefined
+  const row = result.rows[0]
+  return {
+    ...(row?.changes ? { changes: new Date(row.changes) } : {}),
+    ...(row?.reads ? { reads: new Date(row.reads) } : {}),
+  }
 }
 
 export type AuditPruneCounts = {
@@ -389,8 +409,9 @@ export type AuditPruneCounts = {
   readonly platformEventsDeleted: number
 }
 
-// Retention (spec 0016, AC-9): `prune_audit_log()` deletes every row older than five years from
-// the four logs, its cutoff from the database's own clock. Only the platform role may run it.
+// Retention (spec 0016, AC-9): `prune_audit_log()` deletes changes older than five years and reads
+// (`audit_event`) older than one year, its cutoffs from the database's own clock. Only the
+// platform role may run it.
 export async function pruneAuditLog(platform: Db): Promise<AuditPruneCounts> {
   const result = await platform.execute<{
     table_name: string

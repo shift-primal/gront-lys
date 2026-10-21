@@ -19,7 +19,7 @@ import { schoolTable } from './tenant.ts'
 // the school, the log or another member's teacher card, once per session. Ids, a kind, a session
 // id and a time only. The `audit_event_append_only` trigger refuses UPDATE and DELETE on every
 // role; only the owner deletes, with `app.purge` on (the closed school purge) or `retention` on a
-// row older than five years (`prune_audit_log`).
+// row older than one year (`prune_audit_log`, migration 0040).
 export const auditEvent = schoolTable(
   'audit_event',
   {

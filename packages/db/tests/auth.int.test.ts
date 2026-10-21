@@ -289,7 +289,7 @@ describe.skipIf(!testEnv)('auth persistence (spec 0006)', () => {
   })
 
   describe('cleanupAuth (AC-12)', () => {
-    it('deletes what expired, clears IP and browser after 90 days, deletes events after 5 years, and a second run changes nothing', async () => {
+    it('deletes what expired, clears IP and browser after 90 days, deletes events after a year, and a second run changes nothing', async () => {
       const userId = await fx.user()
       const now = new Date()
       const ago = (days: number) =>
@@ -310,9 +310,10 @@ describe.skipIf(!testEnv)('auth persistence (spec 0006)', () => {
         `insert into account_event (user_id, kind, ip_address, user_agent, at) values
            ($1, 'sign_in', '203.0.113.5', 'Firefox', $2),
            ($1, 'sign_in', '203.0.113.6', 'Firefox', $3),
-           ($1, 'sign_out', '203.0.113.7', 'Firefox', $4)
+           ($1, 'sign_in', '203.0.113.7', 'Firefox', $4),
+           ($1, 'sign_out', '203.0.113.8', 'Firefox', $5)
          returning id`,
-        [userId, ago(10), ago(100), ago(6 * 366)],
+        [userId, ago(10), ago(100), ago(360), ago(367)],
       )
 
       const first = await cleanupAuth({
@@ -344,6 +345,7 @@ describe.skipIf(!testEnv)('auth persistence (spec 0006)', () => {
       expect(left).toEqual([
         { id: events[0]?.id, ip_address: '203.0.113.5', user_agent: 'Firefox' },
         { id: events[1]?.id, ip_address: null, user_agent: null },
+        { id: events[2]?.id, ip_address: null, user_agent: null },
       ])
       await dbs.owner.query(
         "delete from verification where identifier like 'reset-password:test-%'",

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AuditFilter } from '@gront-lys/core/audit'
+import { addDays, addYears, osloDay, osloMidnight } from '@gront-lys/core/oslo'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   connectTestDbs,
@@ -18,6 +19,10 @@ import { signedInAs } from '../../support/signed-in'
 // Spec 0016 through the school handler: only the active faglig leder reads the log (AC-1), and each
 // entry carries its actor with the role at the time, and its object (AC-1, AC-3).
 describe.skipIf(!testEnv)('the school log action', () => {
+  // Days counted from a month ago, so every entry stays inside the year reads are kept (AC-2).
+  const start = addDays(osloDay(new Date()), -30)
+  const day = (n: number) => addDays(start, n)
+  const at = (n: number) => `${day(n)}T08:00:00Z`
   let dbs: TestDbs
   let fx: Fixture
   let school: { id: string; slug: string }
@@ -49,14 +54,14 @@ describe.skipIf(!testEnv)('the school log action', () => {
     // The deputy opened the school as a teacher, was made deputy, then opened it again.
     await q(
       `insert into audit_event (school_id, actor_member_id, kind, session_id, created_at)
-       values ($1, $2, 'school_opened', $3, '2026-10-01T08:00:00Z'),
-              ($1, $2, 'school_opened', $4, '2026-10-03T08:00:00Z')`,
+       values ($1, $2, 'school_opened', $3, '${at(1)}'),
+              ($1, $2, 'school_opened', $4, '${at(3)}')`,
       [school.id, deputy, randomUUID(), randomUUID()],
     )
     await q(
       `insert into member_event (school_id, actor_member_id, member_id, kind, from_role, to_role, created_at)
-       values ($1, $2, $3, 'role_changed', 'teacher', 'deputy_lead', '2026-10-02T08:00:00Z'),
-              ($1, $2, $4, 'member_deactivated', null, null, '2026-10-04T08:00:00Z')`,
+       values ($1, $2, $3, 'role_changed', 'teacher', 'deputy_lead', '${at(2)}'),
+              ($1, $2, $4, 'member_deactivated', null, null, '${at(4)}')`,
       [school.id, leader, deputy, gone],
     )
     const { rows } = await q(
@@ -71,12 +76,12 @@ describe.skipIf(!testEnv)('the school log action', () => {
     )
     await q(
       `insert into case_event (school_id, case_id, kind, actor_kind, created_at)
-       values ($1, $2, 'due_set', 'system', '2026-10-05T08:00:00Z')`,
+       values ($1, $2, 'due_set', 'system', '${at(5)}')`,
       [school.id, caseId],
     )
     await q(
       `insert into platform_event (actor_user_id, kind, school_id, created_at)
-       values ($1, 'dpa_recorded', $2, '2026-10-06T08:00:00Z')`,
+       values ($1, 'dpa_recorded', $2, '${at(6)}')`,
       [randomUUID(), school.id],
     )
   })
@@ -121,13 +126,13 @@ describe.skipIf(!testEnv)('the school log action', () => {
     }))
     expect(lines).toEqual([
       {
-        at: '2026-10-06T08:00:00.000000Z',
+        at: `${day(6)}T08:00:00.000000Z`,
         kind: 'dpa_recorded',
         actor: { kind: 'support' },
         object: { kind: 'school' },
       },
       {
-        at: '2026-10-05T08:00:00.000000Z',
+        at: `${day(5)}T08:00:00.000000Z`,
         kind: 'due_set',
         actor: { kind: 'system' },
         object: {
@@ -138,7 +143,7 @@ describe.skipIf(!testEnv)('the school log action', () => {
         },
       },
       {
-        at: '2026-10-04T08:00:00.000000Z',
+        at: `${day(4)}T08:00:00.000000Z`,
         kind: 'member_deactivated',
         actor: { kind: 'member', name: 'Test Testesen', role: 'faglig_leder' },
         object: {
@@ -149,13 +154,13 @@ describe.skipIf(!testEnv)('the school log action', () => {
         },
       },
       {
-        at: '2026-10-03T08:00:00.000000Z',
+        at: `${day(3)}T08:00:00.000000Z`,
         kind: 'school_opened',
         actor: { kind: 'member', name: 'Test Testesen', role: 'deputy_lead' },
         object: { kind: 'school' },
       },
       {
-        at: '2026-10-02T08:00:00.000000Z',
+        at: `${day(2)}T08:00:00.000000Z`,
         kind: 'role_changed',
         actor: { kind: 'member', name: 'Test Testesen', role: 'faglig_leder' },
         object: {
@@ -166,7 +171,7 @@ describe.skipIf(!testEnv)('the school log action', () => {
         },
       },
       {
-        at: '2026-10-01T08:00:00.000000Z',
+        at: `${day(1)}T08:00:00.000000Z`,
         kind: 'school_opened',
         actor: { kind: 'member', name: 'Test Testesen', role: 'teacher' },
         object: { kind: 'school' },
@@ -176,11 +181,14 @@ describe.skipIf(!testEnv)('the school log action', () => {
       fromRole: 'teacher',
       toRole: 'deputy_lead',
     })
-    // AC-10: the oldest of the four pruned logs is the first school_opened (case events follow
-    // their case).
+    // AC-10: the oldest change is the role change (case events follow their case), and the
+    // oldest read the first school_opened.
     expect(answer.value.retention).toEqual({
-      oldestDay: '2026-10-01',
-      deletesBy: '2031-10-02',
+      changes: {
+        oldestDay: day(2),
+        deletesBy: addDays(addYears(day(2), 5), 1),
+      },
+      reads: { oldestDay: day(1), deletesBy: addDays(addYears(day(1), 1), 1) },
     })
     expect(answer.value.newerCursor).toBeUndefined()
     expect(answer.value.olderCursor).toBeUndefined()
@@ -225,17 +233,17 @@ describe.skipIf(!testEnv)('the school log action', () => {
   })
 
   it('filters by Oslo days, both included', async () => {
-    expect(await kinds({ from: '2026-10-03', to: '2026-10-04' })).toEqual([
+    expect(await kinds({ from: day(3), to: day(4) })).toEqual([
       'm member_deactivated',
       'a school_opened',
     ])
-    expect(await kinds({ from: '2026-10-06' })).toEqual(['p dpa_recorded'])
+    expect(await kinds({ from: day(6) })).toEqual(['p dpa_recorded'])
   })
 
   it('answers "Til" before "Fra" with nothing listed', async () => {
     const answer = await list(leaderUser, {
-      from: '2026-10-04',
-      to: '2026-10-03',
+      from: day(4),
+      to: day(3),
     })
     if (!answer.ok) throw new Error(answer.error)
     expect(answer.value.rangeReversed).toBe(true)
@@ -246,13 +254,18 @@ describe.skipIf(!testEnv)('the school log action', () => {
   it('counts an entry late in the evening to its Oslo day', async () => {
     await dbs.owner.query(
       `insert into audit_event (school_id, actor_member_id, kind, session_id, created_at)
-       values ($1, $2, 'school_opened', $3, '2026-10-07T21:30:00Z')`,
-      [school.id, leader, randomUUID()],
+       values ($1, $2, 'school_opened', $3, $4)`,
+      [
+        school.id,
+        leader,
+        randomUUID(),
+        new Date(osloMidnight(day(8)).getTime() - 30 * 60_000).toISOString(),
+      ],
     )
-    expect(await kinds({ from: '2026-10-07', to: '2026-10-07' })).toEqual([
+    expect(await kinds({ from: day(7), to: day(7) })).toEqual([
       'a school_opened',
     ])
-    expect(await kinds({ from: '2026-10-08' })).toEqual([])
+    expect(await kinds({ from: day(8) })).toEqual([])
   })
 
   // AC-6: the first open records itself before the body reads, so the log lists its own opening.
