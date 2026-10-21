@@ -1,12 +1,23 @@
 import { can, timelineActor } from '@gront-lys/core/access'
 import {
+  caseListPageSize,
   caseReference,
+  filtersByTeacher,
+  type HospiteringListFilters,
+  type HospiteringListRow,
+  type HospiteringListStep,
   hospitering,
+  hospiteringCaseListFilters,
   hospiteringChangePeople,
   hospiteringCollegialObserverRoles,
   hospiteringCreate,
+  hospiteringListRow,
+  hospiteringListStatus,
+  hospiteringListStepsOf,
   hospiteringMove,
   hospiteringObservedRoles,
+  hospiteringPeopleIds,
+  type MeetingListCursor,
   type newHospiteringForm,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
@@ -16,17 +27,21 @@ import type { MemberRole } from '@gront-lys/core/tenancy'
 import {
   activeLeaderId,
   activeMembers,
+  anyCases,
   areaOf,
   type ClassOption,
   countHospiteringRecord,
   createCaseRecord,
   hospiteringCounted,
   licenceClasses,
+  listCases,
   listOfferedClasses,
   type MemberOption,
+  memberNames,
   memberStatus,
   memberStatuses,
   readAuthorisationsOf,
+  type Tx,
   updateCase,
 } from '@gront-lys/db'
 import type { z } from 'zod'
@@ -138,6 +153,16 @@ function withRoles(
     const role = roles[option.id]?.role
     return role !== undefined && allowed.includes(role)
   })
+}
+
+// The active teachers and deputy leads, whom a hospitering observes.
+async function observableMembers(tx: Tx): Promise<MemberOption[]> {
+  const members = await activeMembers(tx)
+  const roles = await memberStatuses(
+    tx,
+    members.map((option) => option.id),
+  )
+  return withRoles(members, roles, hospiteringObservedRoles)
 }
 
 // What "Ny hospitering" offers, only to a role that may create one: `case.create` admits every
@@ -344,4 +369,82 @@ export async function countHospiteringForPlanAction({
     actor,
     now: new Date(),
   })
+}
+
+export type HospiteringList = {
+  readonly rows: readonly HospiteringListRow[]
+  readonly next: MeetingListCursor | undefined
+  // The filters as applied: a status outside the tab reads as every step of it, and a "Lærer" the
+  // list does not offer (or any, for a viewer who is not a leader) as every hospitering.
+  readonly filters: HospiteringListFilters
+  readonly steps: readonly HospiteringListStep[]
+  readonly categories: readonly string[]
+  // "Lærer": the active teachers and deputy leads, only for the faglig leder and deputy leads.
+  readonly teachers: readonly MemberOption[] | undefined
+  readonly canCreate: boolean
+  // Whether the viewer sees any hospitering at all, for the empty state; only asked on page one.
+  readonly anyVisible: boolean | undefined
+  readonly today: string
+}
+
+export type HospiteringListData = HospiteringListFilters & {
+  readonly slug: string
+  readonly after?: MeetingListCursor | undefined
+}
+
+// "Hospitering" (AC-8): "Kommende", every planned or observed hospitering the viewer may see, the
+// earliest date first, or "Tidligere", every closed or cancelled one, the latest first, 50 a page
+// with a keyset on the date and the number, filtered by "Hva slags", "Status" and, for leaders,
+// "Lærer" in SQL. RLS decides every row: a teacher sees the hospiteringer they own or are on, a
+// deputy lead those in their area too. The names of the observed and the observers in one query
+// per page.
+export async function listHospiteringAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<HospiteringListData>) {
+  const now = new Date()
+  const leads = filtersByTeacher(actor.role)
+  const teachers = leads ? await observableMembers(tx) : undefined
+  const applied: HospiteringListFilters = {
+    tab: data.tab,
+    status: hospiteringListStatus(data),
+    category: data.category,
+    teacher: teachers?.some((o) => o.id === data.teacher)
+      ? data.teacher
+      : undefined,
+  }
+  const query = hospiteringCaseListFilters(applied, actor)
+  const page = await listCases(tx, {
+    type: 'hospitering',
+    filters: query.filters,
+    after: undefined,
+    limit: caseListPageSize,
+    dueOrder: { direction: query.direction, after: data.after },
+  })
+  const names = await memberNames(tx, hospiteringPeopleIds(page.cases))
+  const anyVisible =
+    page.cases.length === 0 && data.after === undefined
+      ? await anyCases(tx, { type: 'hospitering' })
+      : undefined
+  const value: HospiteringList = {
+    rows: page.cases.map((listed) =>
+      hospiteringListRow(actor, { listed, names }),
+    ),
+    next: page.nextDue,
+    filters: applied,
+    steps: hospiteringListStepsOf(applied.tab),
+    categories: hospitering.categories,
+    teachers,
+    canCreate: can(actor, {
+      kind: 'create',
+      type: 'hospitering',
+      audience: hospitering.defaultAudience,
+      area: undefined,
+      ownerIsDefault: true,
+    }).ok,
+    anyVisible,
+    today: osloDay(now),
+  }
+  return { ok: true as const, value }
 }

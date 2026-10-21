@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { MemberActor } from '../../../src/access/actor.ts'
-import { type CaseAction, can, canChange } from '../../../src/access/can.ts'
+import {
+  type CaseAction,
+  can,
+  canChange,
+  canSpawn,
+} from '../../../src/access/can.ts'
 import { caseTarget, isCaseLeader } from '../../../src/access/case.ts'
 import { allowedActions, caseView } from '../../../src/access/view.ts'
 import {
@@ -1047,5 +1052,29 @@ describe('"Endre deltakere" (AC-4)', () => {
         observerMemberId: '',
       }).success,
     ).toBe(true)
+  })
+})
+
+describe('"Opprett tiltak" and "Ta opp i møte" (AC-9)', () => {
+  it('lets a leader of the case make a follow up or a meeting from it, open or closed', () => {
+    for (const step of ['observed', 'closed'] as const) {
+      const target = caseTarget(stateOf(step))
+      expect(canSpawn(leader, target, 'follow_up').ok).toBe(true)
+      expect(canSpawn(leader, target, 'meeting').ok).toBe(true)
+      expect(canSpawn(deputy, target, 'follow_up').ok).toBe(true)
+    }
+  })
+
+  it('refuses the observed teacher, a deputy observed in their own area, and office', () => {
+    const target = caseTarget(stateOf('observed'))
+    expect(canSpawn(teacher, target, 'follow_up')).toEqual({
+      ok: false,
+      error: 'forbidden',
+    })
+    const own = caseTarget(
+      stateOf('observed', { overrides: { observedMemberId: deputyId } }),
+    )
+    expect(canSpawn(deputy, own, 'meeting').ok).toBe(false)
+    expect(canSpawn(office, target, 'meeting').ok).toBe(false)
   })
 })

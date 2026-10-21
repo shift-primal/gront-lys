@@ -7,6 +7,7 @@ import {
   timelineActor,
 } from '@gront-lys/core/access'
 import {
+  type CasePersonRole,
   type CaseState,
   caseListMe,
   caseListPageSize,
@@ -116,11 +117,13 @@ export async function createMeetingAction({
 }
 
 // What "Ta opp i møte" fills in from the deviation (AC-13): its class, and as participants its
-// `affected` people who are still active members (other than the organiser), read under the
+// `affected` people (a hospitering's `observed`, `participantRole`) who are still active members (other than the organiser), read under the
 // organiser's RLS and through `caseView`, so it names only people the organiser may see; and
 // whether it is `restricted`, which the meeting then is too.
 export type MeetingSource = {
   readonly caseId: string
+  // The source's type, for its words: a deviation or a hospitering (spec 0026, AC-9).
+  readonly type: string
   readonly reference: string
   readonly title: string
   readonly classCode?: string
@@ -138,6 +141,12 @@ export type MeetingOptions = {
   readonly classNeededForPedagogical: boolean
   readonly today: string
   readonly source?: MeetingSource
+}
+
+// Whose places on the source become the meeting's participants: a deviation's `affected`, a
+// hospitering's `observed` (spec 0026, AC-9).
+function participantRole(type: string): CasePersonRole {
+  return type === 'hospitering' ? 'observed' : 'affected'
 }
 
 async function escalationSource(
@@ -160,6 +169,7 @@ async function escalationSource(
   const active = new Set(members.map((member) => member.id))
   const value: MeetingSource = {
     caseId: state.case.id,
+    type: state.case.type,
     reference: caseReference(state.case.type, state.case.number),
     title: state.case.title,
     ...(state.case.classCode === undefined
@@ -168,7 +178,11 @@ async function escalationSource(
     participantMemberIds: [
       ...new Set(
         view.people
-          .filter((p) => p.role === 'affected' && active.has(p.memberId))
+          .filter(
+            (p) =>
+              p.role === participantRole(state.case.type) &&
+              active.has(p.memberId),
+          )
           .map((p) => p.memberId),
       ),
     ],

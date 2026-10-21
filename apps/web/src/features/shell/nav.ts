@@ -4,6 +4,7 @@ import {
   Calendar,
   CalendarRange,
   ClipboardList,
+  Eye,
   Flag,
   GraduationCap,
   History,
@@ -22,6 +23,8 @@ const everyone: readonly MemberRole[] = [
   'office',
 ]
 const leaderOnly: readonly MemberRole[] = ['faglig_leder']
+// Office is never on a hospitering, so never sees one (spec 0026, AC-10).
+const staff: readonly MemberRole[] = ['faglig_leder', 'deputy_lead', 'teacher']
 const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 
 // The one navigation list, in the order of the design. It holds only routes that exist, so no item leads to a dead
@@ -36,7 +39,7 @@ const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 // School pages live under /s/<slug>/ (spec 0006), so each item is a route path with `$schoolSlug`.
 // Avvik (spec 0018, AC-13) is the deviation list of "Avvik og oppfølging", for every role, and
 // Tiltak (spec 0019, AC-12) its follow up list, after it, then Møter (spec 0020, AC-14) and
-// TEA-avvik (spec 0021, AC-10).
+// TEA-avvik (spec 0021, AC-10), then Hospitering (spec 0026, AC-8) for all but office.
 // Oversikt waits for #29; until then the school opens on Innboks (spec 0007, AC-8).
 export const navItems = [
   {
@@ -79,6 +82,14 @@ export const navItems = [
     label: () => m.nav_tea_deviations(),
     icon: ClipboardList,
     roles: everyone,
+    counts: undefined,
+  },
+  {
+    // Every hospitering the member may see, the coming ones first (spec 0026, AC-8).
+    to: '/s/$schoolSlug/hospitering',
+    label: () => m.nav_hospitering(),
+    icon: Eye,
+    roles: staff,
     counts: undefined,
   },
   {

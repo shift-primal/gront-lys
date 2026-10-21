@@ -172,6 +172,9 @@ export const hospitering = defineCaseType({
   creatorCategories: { teacher: ['collegial'] },
   defaultAudience: 'standard',
   allowedAudiences: hospiteringAudiences,
+  // "Opprett tiltak" and "Ta opp i møte" for a leader of the case (AC-9), prefilled with the
+  // observed teacher.
+  spawns: ['follow_up', 'meeting'],
   notesReaders: ['leader'],
   peopleReaders: ['everyone'],
   sectionSteps: {

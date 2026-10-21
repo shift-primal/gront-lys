@@ -351,6 +351,34 @@ export function e2eData() {
       return `TIL-${counter.n}`
     },
 
+    // An annual plan for the year, made once, and a line for the member over the whole year
+    // (spec 0025), so "Tell for årsplanen" has a line to offer (spec 0026, AC-7).
+    async planLine(input: {
+      readonly schoolId: string
+      readonly year: number
+      readonly memberId: string
+      readonly topic: string
+    }): Promise<void> {
+      const plan = await one<{ id: string }>(
+        `insert into annual_plan (school_id, year, lock_on) values ($1, $2, $3)
+         on conflict (school_id, year) do update set year = excluded.year
+         returning id`,
+        [input.schoolId, input.year, `${input.year}-01-15`],
+      )
+      await pool.query(
+        `insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source)
+         values ($1, $2, $3, 'guidance', $4, $5, $6, 'routine', 'by_hand')`,
+        [
+          input.schoolId,
+          plan.id,
+          input.memberId,
+          input.topic,
+          `${input.year}-01-01`,
+          `${input.year}-12-31`,
+        ],
+      )
+    },
+
     async sessionCount(userId: string): Promise<number> {
       const row = await one<{ n: number }>(
         'select count(*)::int as n from session where user_id = $1',
