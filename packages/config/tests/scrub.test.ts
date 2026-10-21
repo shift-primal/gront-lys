@@ -45,6 +45,31 @@ describe('scrubText (spec 0006)', () => {
     })
   })
 
+  it('redacts secret fields at any depth, and survives a cycle (issue 164)', () => {
+    const loop: Record<string, unknown> = { name: 'loop' }
+    loop.self = loop
+    const shared = { id: 'same' }
+    expect(
+      scrubDeep({
+        a: { b: { c: { newPassword: 'x', sessionToken: 'y', id: 1 } } },
+        headers: { Authorization: 'Bearer z', Cookie: 'c=1' },
+        secret: undefined,
+        loop,
+        twice: [shared, shared],
+      }),
+    ).toEqual({
+      a: {
+        b: {
+          c: { newPassword: '[redacted]', sessionToken: '[redacted]', id: 1 },
+        },
+      },
+      headers: { Authorization: '[redacted]', Cookie: '[redacted]' },
+      secret: undefined,
+      loop: { name: 'loop', self: '[circular]' },
+      twice: [{ id: 'same' }, { id: 'same' }],
+    })
+  })
+
   it('scrubs a Sentry event and breadcrumb', () => {
     expect(
       scrubSentry({

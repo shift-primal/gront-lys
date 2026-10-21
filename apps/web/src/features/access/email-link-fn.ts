@@ -80,20 +80,13 @@ export async function runEmailLinkAction<D, T>(
   })
 }
 
-let configured: EmailLinkDeps | undefined
-
-// For tests. The app builds its deps from the server context on first use.
-export function configureEmailLinkFns(deps: EmailLinkDeps | undefined): void {
-  configured = deps
-}
-
 export function emailLinkHandler<D, T>(
   handler: (ctx: EmailLinkContext<D>) => Promise<T>,
 ) {
   return async ({ data }: { data: D }): Promise<T | EmailLinkRefusal> => {
-    const deps =
-      configured ??
-      (await import('#/features/auth/server')).serverContext().emailLink
+    // Built from the server context on first use; tests call the run function directly.
+    const deps = (await import('#/features/auth/server')).serverContext()
+      .emailLink
     return runEmailLinkAction(deps, { data, handler })
   }
 }

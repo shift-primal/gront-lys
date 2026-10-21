@@ -293,7 +293,6 @@ export {
 } from './teachers.ts'
 export {
   accessActor,
-  listMySchools,
   type MySchool,
   readLastSchoolId,
   readMySchools,

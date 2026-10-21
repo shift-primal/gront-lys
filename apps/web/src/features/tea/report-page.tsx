@@ -10,7 +10,7 @@ import { Card } from '@gront-lys/ui/card'
 import { cn } from '@gront-lys/ui/cn'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
-import { PageHeader } from '@gront-lys/ui/page-header'
+import { PAGE_TITLE_ID, PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { useForm } from '@tanstack/react-form'
 import { Link } from '@tanstack/react-router'
@@ -230,7 +230,8 @@ function TeaReceipt({
   return (
     <div className="flex flex-col gap-6">
       <Card className="flex max-w-text flex-col gap-4">
-        <h1 ref={heading} tabIndex={-1} className="text-2xl">
+        {/* `main` names itself by this id, as on every page (issue 164). */}
+        <h1 id={PAGE_TITLE_ID} ref={heading} tabIndex={-1} className="text-2xl">
           {m.tea_receipt_title()}
         </h1>
         <p className="font-semibold">

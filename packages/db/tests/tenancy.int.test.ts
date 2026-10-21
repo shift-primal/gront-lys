@@ -7,7 +7,7 @@ import type { Db } from '../src/client.ts'
 import * as schema from '../src/schema/index.ts'
 import { member, school, user } from '../src/schema/index.ts'
 import {
-  listMySchools,
+  readMySchools,
   rememberLastSchool,
   type Tx,
   withAccount,
@@ -22,6 +22,11 @@ import {
   type TestDbs,
   testEnv,
 } from './support/test-db.ts'
+
+// The schools an account can open, as `/velg-skole` reads them (`mySchools` in web).
+function listMySchools(db: Db, input: { userId: string }) {
+  return withAccount(db, input, (tx) => readMySchools(tx, input))
+}
 
 describe.skipIf(!testEnv)('tenancy helpers on the app role', () => {
   let dbs: TestDbs

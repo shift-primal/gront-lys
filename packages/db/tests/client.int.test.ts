@@ -25,6 +25,21 @@ describe.skipIf(!testEnv)('assertRlsBound on the real roles (AC-9)', () => {
     await expect(assertRlsBound(dbs.owner, 'app')).rejects.toThrow(EnvError)
   })
 
+  it('refuses a role that can become a role above RLS (issue 164)', async () => {
+    const power = 'gront_lys_test_power'
+    await dbs.owner.query(`drop role if exists ${power}`)
+    await dbs.owner.query(`create role ${power} nologin bypassrls`)
+    try {
+      await dbs.owner.query(`grant ${power} to gront_lys_app`)
+      await expect(assertRlsBound(dbs.app.pool, 'app')).rejects.toThrow(
+        `uses role gront_lys_app, which can become ${power}`,
+      )
+    } finally {
+      await dbs.owner.query(`drop role ${power}`)
+    }
+    await expect(assertRlsBound(dbs.app.pool, 'app')).resolves.toBeUndefined()
+  })
+
   it('refuses the app and platform connections in each other’s slot', async () => {
     await expect(assertRlsBound(dbs.platform.pool, 'app')).rejects.toThrow(
       'uses role gront_lys_platform, which is not gront_lys_app',

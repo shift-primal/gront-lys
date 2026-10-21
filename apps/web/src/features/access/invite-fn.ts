@@ -113,20 +113,12 @@ export async function runInviteAction<D extends { token: string }, T>(
   })
 }
 
-let configured: InviteDeps | undefined
-
-// For tests. The app builds its deps from the server context on first use.
-export function configureInviteFns(deps: InviteDeps | undefined): void {
-  configured = deps
-}
-
 export function inviteHandler<D extends { token: string }, T>(
   handler: (ctx: InviteHandlerContext<D>) => Promise<T>,
 ) {
   return async ({ data }: { data: D }): Promise<T | InviteRefusal> => {
-    const deps =
-      configured ??
-      (await import('#/features/auth/server')).serverContext().invite
+    // Built from the server context on first use; tests call the run function directly.
+    const deps = (await import('#/features/auth/server')).serverContext().invite
     return runInviteAction(deps, { data, handler })
   }
 }

@@ -76,7 +76,8 @@ export async function verifyConnection(
 }
 
 // The app and platform roles must stay under RLS: refuse to boot on a role that bypasses it,
-// owns the tables, or is the other one (the platform role reads every school and member).
+// owns the tables, or is the other one (the platform role reads every school and member), or that
+// is a member of a role that does any of that, since a member can `SET ROLE` to it (issue 164).
 export async function assertRlsBound(
   pool: Queryable,
   label: 'app' | 'platform',
@@ -87,10 +88,17 @@ export async function assertRlsBound(
     bypass: boolean
     superuser: boolean
     ownsSchool: boolean
+    memberOf: string | null
   }>(
     `select r.rolname as role, r.rolbypassrls as bypass, r.rolsuper as superuser,
        exists (select 1 from pg_tables t where t.schemaname = 'public'
-         and t.tablename = 'school' and t.tableowner = current_user) as "ownsSchool"
+         and t.tablename = 'school' and t.tableowner = current_user) as "ownsSchool",
+       (select string_agg(o.rolname, ', ' order by o.rolname) from pg_roles o
+         where o.oid <> r.oid and pg_has_role(r.oid, o.oid, 'MEMBER')
+           and (o.rolbypassrls or o.rolsuper
+             or o.rolname in ('gront_lys_app', 'gront_lys_platform')
+             or exists (select 1 from pg_tables t where t.schemaname = 'public'
+               and t.tablename = 'school' and t.tableowner = o.rolname))) as "memberOf"
      from pg_roles r where r.rolname = current_user`,
   )
   const role = rows[0]
@@ -100,6 +108,7 @@ export async function assertRlsBound(
     role.bypass && 'can bypass RLS',
     role.superuser && 'is a superuser',
     role.ownsSchool && 'owns the tables',
+    role.memberOf && `can become ${role.memberOf}`,
   ].filter((p): p is string => typeof p === 'string')
   if (problems.length > 0) {
     const which =

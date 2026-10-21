@@ -59,7 +59,12 @@ export function Layout(props: {
           },
         }}
       >
-        <Head />
+        <Head>
+          {/* One light design: mail apps that honour this leave it light in dark mode instead of
+              recolouring it (issue 164). */}
+          <meta name="color-scheme" content="light only" />
+          <meta name="supported-color-schemes" content="light" />
+        </Head>
         <Body lang="nb" className="m-0 bg-page py-6 font-sans">
           <Preview>{props.preview}</Preview>
           <Container className="mx-auto max-w-[560px] bg-card px-8 py-8">

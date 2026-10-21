@@ -178,6 +178,7 @@ export function AppShell({
 
         <TabBar
           school={school}
+          menuOpen={sheetOpen}
           onOpenMenu={() => {
             focusMainOnClose.current = false
             setSheetOpen(true)

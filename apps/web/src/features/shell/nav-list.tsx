@@ -31,7 +31,9 @@ export function NavList({
             <Link
               to={item.to}
               params={{ schoolSlug: school?.slug ?? '' }}
-              activeOptions={{ exact: true }}
+              // A page under the item's path (a teacher card under Lærere, "Nytt tiltak" under Tiltak)
+              // marks it current too (issue 164).
+              activeOptions={{ exact: false }}
               onClick={() => onNavigate?.(href)}
               className={cn(
                 'flex items-center gap-3 rounded-control px-3 text-nav font-medium text-text-muted no-underline visited:text-text-muted hover:bg-nav-current-bg hover:text-text aria-[current=page]:bg-nav-current-bg aria-[current=page]:font-semibold aria-[current=page]:text-text',

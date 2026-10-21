@@ -8,7 +8,7 @@ Grønt Lys talks to Postgres as three roles ([spec 0002](../specs/0002-data-mode
 | `gront_lys_platform` | `DATABASE_URL_PLATFORM` | the admin area and worker school lists; never reads names |
 | `gront_lys_owner` | `DATABASE_URL_UNPOOLED` | migrations, Graphile Worker, `db-setup`, the seed, `admin-create` |
 
-Web and worker refuse to boot if `DATABASE_URL` or `DATABASE_URL_PLATFORM` points at a role that can bypass row level security or owns the tables, or if the two strings are swapped.
+Web and worker refuse to boot if `DATABASE_URL` or `DATABASE_URL_PLATFORM` points at a role that can bypass row level security or owns the tables, or is a member of a role that can (or of the other app role), or if the two strings are swapped.
 
 ## Where the passwords live
 

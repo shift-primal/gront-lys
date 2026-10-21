@@ -72,10 +72,9 @@ In the `gront-lys` project, `production` environment only, add a service `backup
 
 The start command is the image's own (`varlock run -- /backup.sh`). Deploy it. A cron service has nothing to watch until its time comes, so for the first run set the schedule to a few minutes from now, watch the run, then set it back to `0 2 * * *`.
 
-This first run is also the first real upload to R2 (CI uses a stand in bucket), so watch it. A good run logs two lines and exits 0:
+This first run is also the first real upload to R2 (CI uses a stand in bucket), so watch it. A good run logs one line and exits 0 (the dump goes straight into `age`, so there is no plain size to log):
 
 ```
-backup dumped: 123456 bytes
 backup uploaded: production/2026/10/gront_lys-20261017T020000Z.dump.age, 98765 bytes
 ```
 

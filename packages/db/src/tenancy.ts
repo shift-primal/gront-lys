@@ -155,15 +155,8 @@ export type MySchool = {
   readonly access: SchoolAccess | 'paused'
 }
 
-// The schools the account can open, with how: in full, paused, or read only (a closed school).
-export function listMySchools(
-  db: Db,
-  input: { userId: string },
-): Promise<MySchool[]> {
-  return withAccount(db, input, (tx) => readMySchools(tx, input))
-}
-
-// The same, inside a transaction whose account context is already set (`withAccount`).
+// The schools the account can open, with how: in full, paused, or read only (a closed school),
+// inside a transaction whose account context is already set (`withAccount`).
 export async function readMySchools(
   tx: Tx,
   input: { userId: string },
