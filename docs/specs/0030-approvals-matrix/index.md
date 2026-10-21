@@ -15,7 +15,7 @@ The faglig leder gets a third tab on Lærere, "Godkjenninger": one row per perso
 - As a faglig leder, I want to sort the teacher list by when each approval period ends, so that I see who needs regodkjenning first.
 
 **Acceptance criteria** (the contract):
-- **AC-1** (who): `/s/<slug>/laerere/godkjenninger` and its "Godkjenninger" tab exist only for the active faglig leder (`teacher.list`); every other role gets the normal not found, on the page and on a direct `getApprovalsMatrix` call (`hideForbidden`). A closed school shows the matrix with no confirm buttons and a read only notice; a confirm answers `read_only`. A faglig medansvarlig sees none of it (Kasper's decision on issue 150, pending: see Open).
+- **AC-1** (who): `/s/<slug>/laerere/godkjenninger` and its "Godkjenninger" tab exist only for the active faglig leder (`teacher.list`); every other role gets the normal not found, on the page and on a direct `getApprovalsMatrix` call (`hideForbidden`). A closed school shows the matrix with no confirm buttons and a read only notice; a confirm answers `read_only`. A faglig medansvarlig sees none of it, nor the teacher list (Kasper's decision on issue 150, 2026-10-21: no rule needs it, and any deputy read needs an RLS migration).
 - **AC-2** (tabs): the Lærere tabs read "Lærere", "Godkjenninger", "Klasser" (with the "Klasser" count of spec 0022 AC-9), as links on all three routes. The route is static, so it wins over `$memberId`.
 - **AC-3** (rows): one row per member with role `faglig_leder`, `deputy_lead` or `teacher` who is still at the school (not `deactivated`, profile not `left`; spec 0015 AC-6), ordered by family name, then given name (`nb` collation), then id. The first cell is the name (a link to the card, at "Klassegodkjenninger") and the role in bokmål ("Faglig leder", "Faglig medansvarlig", "Lærer"). No one: "Ingen lærere ennå." with a link to Personer.
 - **AC-4** (columns): every class the school offers today (`class_offered.removed_on` null) except `B78`, then every other class in which a listed person holds a current authorisation (`ended_on` null), all in `licence_class.sort_order`. A class not offered has "(tilbys ikke)" in its header. `B78` gets no column: it is never authorised on its own and counts through B (spec 0015). After the classes, "Regodkjenning" (AC-6). No class at all: the rows still show, with the note "Skolen tilbyr ingen klasser ennå." and a link to Skolen.
@@ -114,7 +114,7 @@ One milestone, one PR, no migration.
 
 ## Open
 
-- Whether a faglig medansvarlig reads the matrix for their own area's classes ([issue 150](https://github.com/shift-primal/gront-lys-app/issues/150)); it needs an RLS migration, so it is not in this build.
+Nothing open. Deputy access was decided leader only (2026-10-21); own area access would need an RLS migration and a new decision.
 
 ## Rationale
 

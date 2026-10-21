@@ -12,7 +12,7 @@ Issue 150 also asks two smaller things: whether deputies read the teacher list, 
 - **Cells**: the recorded state with a separate "Uten undervisningsrett" line (chosen), the recorded state only (a green cell after a lost right misleads, tof § 6-6 (1) f), one merged verdict (hides what Statens vegvesen recorded, which the domain note asks the matrix to mirror).
 - **Columns**: offered classes plus any class someone holds (chosen), all 18 authorisable classes (mostly empty columns), offered only (hides a held class the school does not offer, which is still on the card).
 - **Write in the matrix**: the card's confirm dialog (chosen; the board already does this), read only (the scope says "read and confirm"), full add, end and remove (duplicates the card for no gain).
-- **Deputies**: leader only (recommended, pending Kasper's decision), own area names and valid only, whole school.
+- **Deputies**: leader only (chosen by Kasper, 2026-10-21), own area names and valid only (needs an RLS migration), whole school (fails data minimisation).
 
 ## Rationale
 
