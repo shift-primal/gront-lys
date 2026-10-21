@@ -39,6 +39,7 @@ The 2026-10-21 amendment ([#176](https://github.com/shift-primal/gront-lys-app/i
 - **AC-20** (on hold): after the end, when the general part is `missing`, each part covered by AC-19 gives a yellow `continuing_education_on_hold` ("<part> er satt på vent til den generelle delen er fullført", rule `svv_new_approval`, fix "Godkjenning og etterutdanning") beside the red general gap; the card shows it as "Satt på vent". SVV calls the new right "midlertidig satt på vent", not lost.
 - **AC-21** (record special education): on a current class row in "Klassegodkjenninger" the card shows "Spesialutdanning fullført <date>" when set. The leader gets "Spesialutdanning" on the row, a dialog with the optional date (not after today, within the card's bounds; empty clears it), saved with the row's `version` (`stale` on a mismatch). "Legg til klasser" also takes one optional "Spesialutdanning fullført" date for every class it adds, since one special education often covers several classes (A1, A2 and A, or BE and B96). Help text: "Fyll inn når spesialutdanningen for klassen ble fullført, hvis det var 1. januar 2025 eller senere. Da krever ikke Statens vegvesen etterutdanning for klassen i perioden."
 - **AC-22** (B96 without BE): only an active BE authorisation gives cover or a teacher for B96 (spec 0022 AC-4). A person with an active B96 authorisation and no active BE one gets a yellow `b96_without_be` ("B kode 96 uten BE gir ikke undervisningsrett i B kode 96", rule `tlf_9_1`, fix "Klassegodkjenninger"). Whether a B96 only approval from before 1 March 2026 still counts is open with SVV ([#119](https://github.com/shift-primal/gront-lys-app/issues/119)); the board takes the strict reading.
+- **AC-23** (lost right, [#179](https://github.com/shift-primal/gront-lys-app/issues/179)): after the end, a `missing` general part stops every one of the person's authorisations giving cover or counting as a teacher (spec 0022 AC-4), since the teacher has lost the right to teach in all classes (tlf § 19 (1)); a `missing` class group part does the same for that group's classes only (§ 19 (2)). The authorisation itself stays active on the card. A class left without cover gets the usual red `not_covered`, its fix pointing to "Godkjenning og etterutdanning". A missing leader part stays a red person gap (§ 19 (3)) and does not touch class cover.
 
 ## Decision
 
@@ -120,18 +121,17 @@ Migration lane: the 2026-10-21 amendment is migration `0038`, the next after #12
 
 - **M1. Data and core** (AC-2, AC-4, AC-6, AC-16, AC-17, AC-19, AC-20, AC-22): the core functions with unit tests (the date edges above); the migration; the Drizzle tables and policies; `packages/db` reads and writes with integration tests, including RLS for self and other.
 - **M2. Card** (AC-1, AC-3, AC-5, AC-14, AC-15, AC-21): the period start and end, the health line, the covered and on hold states, the special education field on the class rows and in "Legg til klasser"; the "Helseattest" section, its header line and list column removed; server functions with the guard test entry; Paraglide words.
-- **M3. Board** (AC-7 to AC-13, AC-20, AC-22): the new gap kinds and rules in `readiness`, B96 cover through BE only; the board words; the readiness words test.
+- **M3. Board** (AC-7 to AC-13, AC-20, AC-22, AC-23): the new gap kinds and rules in `readiness`, B96 cover through BE only, no cover or teacher from a lost right; the board words; the readiness words test.
 - **M4. Prove it** (AC-1 to AC-22): e2e for a leader recording a period and parts and the board turning yellow and then green, and for a teacher reading their own card; axe at 390 and 1280px; the demo seed shows a teacher due, one missing and one done.
 
 ## Consequences
 
 - Positive: the board reflects the two duties that lose an approval outright before group 1's first period ends on 31 December 2026, the stored start handles 2025 approvals, § 30 (2) extensions and returning teachers, and the product holds no health data about teachers at all.
 - Negative: every existing person shows a yellow `approval_period_missing` until the leader types their period, so the first visit after release is noisy by design. With no delivery date the board can never say a health certificate is missing, only remind; a missed certificate shows only as the yellow `health_unconfirmed` after the end. The new approval rule is SVV practice and the strict reading; if SVV confirms the wider one, a covered part shows as owed one period too early.
-- The board keeps cover (spec 0022 AC-4) for a teacher whose general part is missing after the end, although the teacher has lost the right to teach; the person row is red, so the board is red ([#179](https://github.com/shift-primal/gront-lys-app/issues/179)).
+- A missing part after the end now empties class cover too (AC-23), so one late course can turn several classes red at once; that is the law's consequence, not noise.
 
 ## Open
 
 Open work is tracked in GitHub Issues:
 - [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119): "neste godkjenningsperiode" (AC-19), and B96 only approvals from before 1 March 2026 (AC-22).
 - [Notifications and preferences](https://github.com/shift-primal/gront-lys-app/issues/142)
-- [Drop cover when the general part is missing after the end](https://github.com/shift-primal/gront-lys-app/issues/179)

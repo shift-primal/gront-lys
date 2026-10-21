@@ -1,8 +1,10 @@
 import {
+  type ApprovalStatus,
   approvalStatus,
   b96WithoutBe,
   type ContinuingEducationPart,
   type ContinuingEducationRow,
+  classGroupOf,
   leaderEducationOn,
 } from '../people/approval-period.ts'
 import {
@@ -185,18 +187,60 @@ type Held = {
   readonly row: ReadinessAuthorisation
   readonly state: AuthorisationState
   readonly active: boolean
+  // Active, and the right to teach the class not lost to a part missing after the period end
+  // (spec 0023 amended, AC-23): the only thing that gives cover or counts as a teacher.
+  readonly teaches: boolean
 }
 
 function heldBy(member: ReadinessMember, today: string): readonly Held[] {
-  return member.authorisations.map((row) => {
+  const rows = member.authorisations.map((row) => {
     const state = authorisationState(row, row.checks, today)
-    return {
-      member,
-      row,
-      state,
-      active: isActiveAuthorisation(state, member, member),
-    }
+    return { row, state, active: isActiveAuthorisation(state, member, member) }
   })
+  const status = statusOf(
+    member,
+    rows.filter((r) => r.active).map((r) => r.row),
+    today,
+  )
+  return rows.map((r) => ({
+    member,
+    ...r,
+    teaches: r.active && !rightLost(r.row.classCode, status),
+  }))
+}
+
+// Spec 0023: the member's approval status over their active classes, none without a period.
+function statusOf(
+  member: ReadinessMember,
+  activeRows: readonly ReadinessAuthorisation[],
+  today: string,
+): ApprovalStatus<ReadinessMember['continuingEducation'][number]> | undefined {
+  if (member.approvalPeriod === undefined) return undefined
+  return approvalStatus(
+    {
+      role: member.role,
+      period: member.approvalPeriod,
+      rows: member.continuingEducation,
+      activeClasses: activeRows.map((row) => ({
+        code: row.classCode,
+        specialEducationOn: row.specialEducationOn,
+      })),
+      leaderEducationOn: leaderEducationOn(member.competences),
+    },
+    today,
+  )
+}
+
+// AC-23: after the end, a missing general part loses every class (tlf § 19 (1)) and a missing
+// class group part that group's classes (§ 19 (2)). B78 counts through B, which owes no group.
+function rightLost(
+  code: string,
+  status: ApprovalStatus<ContinuingEducationRow> | undefined,
+): boolean {
+  const missing = (part: ContinuingEducationPart | undefined) =>
+    part !== undefined &&
+    status?.parts.some((p) => p.part === part && p.state === 'missing') === true
+  return missing('general') || missing(classGroupOf(code))
 }
 
 // Still at the school: not deactivated and not left (spec 0015, AC-6).
@@ -221,19 +265,22 @@ function activeIn(
   held: readonly Held[],
   codes: readonly string[],
 ): Held | undefined {
-  return held.find((h) => h.active && codes.includes(h.row.classCode))
+  return held.find((h) => h.teaches && codes.includes(h.row.classCode))
 }
 
-// A fix for a missing cover: confirm the person's current row in the class when one exists,
-// else their card at "Klassegodkjenninger" (AC-5).
+// A fix for a missing cover: the card at "Godkjenning og etterutdanning" when an active row lost
+// its right to a missing part (AC-23), else confirm the person's current row in the class when one
+// exists, else their card at "Klassegodkjenninger" (AC-5).
 function coverFix(
   held: readonly Held[],
   memberId: string,
   codes: readonly string[],
 ) {
-  const current = held.find(
-    (h) => h.row.endedOn === undefined && codes.includes(h.row.classCode),
-  )
+  const inClass = held.filter((h) => codes.includes(h.row.classCode))
+  if (inClass.some((h) => h.active)) {
+    return { kind: 'card', memberId, section: 'godkjenning' } as const
+  }
+  const current = inClass.find((h) => h.row.endedOn === undefined)
   return current
     ? ({ kind: 'confirm', authorisationId: current.row.id } as const)
     : ({ kind: 'card', memberId, section: 'klassegodkjenninger' } as const)
@@ -477,21 +524,12 @@ function approvalGaps(
     ]
   }
   const end = member.approvalPeriod.endsOn
-  const status = approvalStatus(
-    {
-      role: member.role,
-      period: member.approvalPeriod,
-      rows: member.continuingEducation,
-      activeClasses: held
-        .filter((h) => h.active)
-        .map((h) => ({
-          code: h.row.classCode,
-          specialEducationOn: h.row.specialEducationOn,
-        })),
-      leaderEducationOn: leaderEducationOn(member.competences),
-    },
+  const status = statusOf(
+    member,
+    held.filter((h) => h.active).map((h) => h.row),
     today,
   )
+  if (status === undefined) return []
   const gaps: ReadinessGap<PersonGapKind>[] = []
   if (status.health !== undefined) {
     const due = status.health === 'due'

@@ -541,3 +541,57 @@ describe('approval period (spec 0023, AC-7 to AC-10, AC-19 to AC-22)', () => {
     ])
   })
 })
+
+describe('cover after a lost right (spec 0023 amended, AC-23)', () => {
+  const ended = { startsOn: '2025-01-01', endsOn: '2025-12-31' }
+  const general = {
+    id: 'ce-general',
+    part: 'general',
+    completedOn: '2025-03-01',
+  } as const
+
+  it('drops every class when the general part is missing after the end', () => {
+    const lost = member('leader', {
+      role: 'faglig_leder',
+      competences: [course],
+      approvalPeriod: ended,
+      authorisations: [auth('B')],
+    })
+    const c = classOf(facts(['B'], [lost]), 'B')
+    expect(c?.cover).toEqual({ by: 'none' })
+    expect(c?.teacherCount).toBe(0)
+    expect(c?.gaps).toEqual([
+      expect.objectContaining({
+        kind: 'not_covered',
+        tone: 'danger',
+        fix: { kind: 'card', memberId: 'leader', section: 'godkjenning' },
+      }),
+    ])
+  })
+
+  it('drops only the group’s classes when a class group part is missing', () => {
+    const lost = member('leader', {
+      role: 'faglig_leder',
+      competences: [course],
+      approvalPeriod: ended,
+      continuingEducation: [
+        general,
+        { id: 'ce-leader', part: 'leader', completedOn: '2025-03-01' },
+      ],
+      authorisations: [auth('B'), auth('C')],
+    })
+    const f = facts(['B', 'C'], [lost])
+    expect(classOf(f, 'B')?.cover).toEqual({ by: 'leader', memberId: 'leader' })
+    expect(classOf(f, 'C')?.cover).toEqual({ by: 'none' })
+  })
+
+  it('stops counting a teacher who lost the right', () => {
+    const t = member('t', {
+      approvalPeriod: ended,
+      authorisations: [auth('B')],
+    })
+    const c = classOf(facts(['B'], [leader(auth('B')), t]), 'B')
+    expect(c?.cover).toEqual({ by: 'leader', memberId: 'leader' })
+    expect(c?.teacherCount).toBe(1)
+  })
+})

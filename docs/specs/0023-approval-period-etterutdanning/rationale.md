@@ -81,7 +81,7 @@ Research against Statens vegvesen's pages on 2026-10-21 ([#119](https://github.c
 - **The health certificate date is dropped.** It is probably art. 9 data with a weak basis, SVV holds the delivery anyway, and the product only needs to remind. The board reminds in the last six months (`health_due`) and, after the end, asks the leader to check that the person was approved again (`health_unconfirmed`). Rejected: keep the date with a stated art. 9 basis (a lawyer question for a fact SVV already has).
 - **The help text warns** that the certificate cannot be delivered before all five general days are registered, and that course providers may take up to 7 days to report them, so the general part should be done by the end of November.
 
-Recorded consequence: with no delivery date the board can never say a certificate is missing, so the red health gap is gone for good. The cover drop for a teacher whose general part is missing after the end waits for [#179](https://github.com/shift-primal/gront-lys-app/issues/179).
+Recorded consequence: with no delivery date the board can never say a certificate is missing, so the red health gap is gone for good. Kasper made the cover drop for a lost right a launch issue ([#179](https://github.com/shift-primal/gront-lys-app/issues/179)), built here as AC-23: a missing general part after the end ends cover in every class (tlf § 19 (1)), a missing class group part in that group (§ 19 (2)).
 
 ### Legal basis for the amendment
 
