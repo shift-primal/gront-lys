@@ -1,4 +1,13 @@
 // The compliance readiness board (spec 0022), exported as `@gront-lys/core/readiness`.
+
+export {
+  type ApprovalsMatrix,
+  approvalsMatrix,
+  type MatrixCell,
+  type MatrixColumn,
+  type MatrixNoRight,
+  type MatrixRow,
+} from './matrix.ts'
 export {
   type CardSection,
   type ClassCover,

@@ -182,7 +182,8 @@ export function coveringClasses(code: string): readonly string[] {
   return [code]
 }
 
-type Held = {
+// Shared with the approvals matrix (spec 0030), which must agree with the board on `teaches`.
+export type Held = {
   readonly member: ReadinessMember
   readonly row: ReadinessAuthorisation
   readonly state: AuthorisationState
@@ -190,9 +191,14 @@ type Held = {
   // Active, and the right to teach the class not lost to a part missing after the period end
   // (spec 0023 amended, AC-23): the only thing that gives cover or counts as a teacher.
   readonly teaches: boolean
+  // Which rule took the right, when an active row lost it (the matrix words it, spec 0030).
+  readonly lostTo: 'tlf_19_1' | 'tlf_19_2' | undefined
 }
 
-function heldBy(member: ReadinessMember, today: string): readonly Held[] {
+export function heldBy(
+  member: ReadinessMember,
+  today: string,
+): readonly Held[] {
   const rows = member.authorisations.map((row) => {
     const state = authorisationState(row, row.checks, today)
     return { row, state, active: isActiveAuthorisation(state, member, member) }
@@ -202,11 +208,10 @@ function heldBy(member: ReadinessMember, today: string): readonly Held[] {
     rows.filter((r) => r.active).map((r) => r.row),
     today,
   )
-  return rows.map((r) => ({
-    member,
-    ...r,
-    teaches: r.active && !rightLost(r.row.classCode, status),
-  }))
+  return rows.map((r) => {
+    const lostTo = r.active ? rightLost(r.row.classCode, status) : undefined
+    return { member, ...r, teaches: r.active && lostTo === undefined, lostTo }
+  })
 }
 
 // Spec 0023: the member's approval status over their active classes, none without a period.
@@ -236,19 +241,20 @@ function statusOf(
 function rightLost(
   code: string,
   status: ApprovalStatus<ContinuingEducationRow> | undefined,
-): boolean {
+): 'tlf_19_1' | 'tlf_19_2' | undefined {
   const missing = (part: ContinuingEducationPart | undefined) =>
     part !== undefined &&
     status?.parts.some((p) => p.part === part && p.state === 'missing') === true
-  return missing('general') || missing(classGroupOf(code))
+  if (missing('general')) return 'tlf_19_1'
+  return missing(classGroupOf(code)) ? 'tlf_19_2' : undefined
 }
 
 // Still at the school: not deactivated and not left (spec 0015, AC-6).
-function atSchool(member: ReadinessMember): boolean {
+export function atSchool(member: ReadinessMember): boolean {
   return member.status !== 'deactivated' && member.employmentStatus !== 'left'
 }
 
-const teachingRoles: readonly MemberRole[] = [
+export const teachingRoles: readonly MemberRole[] = [
   'faglig_leder',
   'deputy_lead',
   'teacher',

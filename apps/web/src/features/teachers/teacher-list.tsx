@@ -1,7 +1,9 @@
 import {
   type AuthorisableClassCode,
   authorisableClassCodes,
+  type TeacherListSort,
   type TeacherListStatus,
+  teacherListSorts,
   teacherListStatuses,
 } from '@gront-lys/core/people'
 import { m } from '@gront-lys/i18n/messages'
@@ -25,7 +27,7 @@ import { useState } from 'react'
 import { roleWord } from '#/features/people/words'
 import type { TeacherListRow } from './actions'
 import { TeachersTabs } from './teachers-tabs'
-import { statusWord } from './words'
+import { day, statusWord } from './words'
 
 const filterWords: Readonly<Record<TeacherListStatus, () => string>> = {
   current: m.teachers_filter_current,
@@ -33,6 +35,15 @@ const filterWords: Readonly<Record<TeacherListStatus, () => string>> = {
   substitute: m.teachers_filter_substitute,
   left: m.teachers_filter_left,
 }
+
+const sortWords: Readonly<Record<TeacherListSort, () => string>> = {
+  name: m.teachers_sort_name,
+  period: m.teachers_sort_period,
+}
+
+// The URL word for the order (spec 0030, AC-10); the name order is the default and has none.
+const sorterParam = (sort: TeacherListSort | undefined) =>
+  sort === 'period' ? ('regodkjenning' as const) : undefined
 
 // /s/<slug>/laerere (spec 0013, AC-2, AC-3): the school's teachers, deputies and leader, with a
 // search and a status filter kept in the URL. For the active faglig leder only.
@@ -44,6 +55,7 @@ export function TeacherListPage({
   q,
   status,
   classCode,
+  sort,
   classChoices,
   red,
 }: {
@@ -54,6 +66,7 @@ export function TeacherListPage({
   readonly q: string | undefined
   readonly status: TeacherListStatus
   readonly classCode: AuthorisableClassCode | undefined
+  readonly sort: TeacherListSort
   readonly classChoices: readonly {
     readonly code: string
     readonly label: string
@@ -66,6 +79,7 @@ export function TeacherListPage({
     sok?: string
     status?: TeacherListStatus
     klasse?: AuthorisableClassCode
+    sort?: TeacherListSort
   }) =>
     void navigate({
       to: '/s/$schoolSlug/laerere',
@@ -74,6 +88,7 @@ export function TeacherListPage({
         sok: search.sok || undefined,
         status: search.status === 'current' ? undefined : search.status,
         klasse: search.klasse,
+        sorter: sorterParam(search.sort),
       },
     })
   return (
@@ -86,7 +101,7 @@ export function TeacherListPage({
           className="flex flex-col gap-4 sm:flex-row sm:items-end"
           onSubmit={(event) => {
             event.preventDefault()
-            go({ sok: typed.trim(), status, klasse: classCode })
+            go({ sok: typed.trim(), status, klasse: classCode, sort })
           }}
         >
           <div className="sm:flex-1">
@@ -110,6 +125,7 @@ export function TeacherListPage({
                   sok: q,
                   status: e.target.value as TeacherListStatus,
                   klasse: classCode,
+                  sort,
                 })
               }
             >
@@ -131,6 +147,7 @@ export function TeacherListPage({
                   klasse: authorisableClassCodes.find(
                     (c) => c === e.target.value,
                   ),
+                  sort,
                 })
               }
             >
@@ -138,6 +155,26 @@ export function TeacherListPage({
               {classChoices.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={m.teachers_sort()}>
+            <Select
+              name="sorter"
+              value={sort}
+              onChange={(e) =>
+                go({
+                  sok: q,
+                  status,
+                  klasse: classCode,
+                  sort: teacherListSorts.find((s) => s === e.target.value),
+                })
+              }
+            >
+              {teacherListSorts.map((s) => (
+                <option key={s} value={s}>
+                  {sortWords[s]()}
                 </option>
               ))}
             </Select>
@@ -174,6 +211,7 @@ export function TeacherListPage({
               <TableHeaderCell>{m.teachers_col_status()}</TableHeaderCell>
               <TableHeaderCell>{m.teachers_col_teaching()}</TableHeaderCell>
               <TableHeaderCell>{m.teachers_col_classes()}</TableHeaderCell>
+              <TableHeaderCell>{m.teachers_col_period()}</TableHeaderCell>
             </tr>
           </TableHead>
           <TableBody>
@@ -191,6 +229,7 @@ export function TeacherListPage({
           q={q}
           status={status}
           classCode={classCode}
+          sort={sort}
         />
       ) : null}
     </div>
@@ -262,6 +301,9 @@ function TeacherRow({
           .filter(Boolean)
           .join(' ')}
       </TableCell>
+      <TableCell label={m.teachers_col_period()}>
+        {row.periodEndsOn ? day(row.periodEndsOn) : m.teachers_period_none()}
+      </TableCell>
     </TableRow>
   )
 }
@@ -273,6 +315,7 @@ function Pages({
   q,
   status,
   classCode,
+  sort,
 }: {
   readonly schoolSlug: string
   readonly page: number
@@ -280,12 +323,14 @@ function Pages({
   readonly q: string | undefined
   readonly status: TeacherListStatus
   readonly classCode: AuthorisableClassCode | undefined
+  readonly sort: TeacherListSort
 }) {
   const search = (side: number) => ({
     side,
     sok: q,
     status: status === 'current' ? undefined : status,
     klasse: classCode,
+    sorter: sorterParam(sort),
   })
   return (
     <nav

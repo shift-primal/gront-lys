@@ -10,24 +10,26 @@ import { pageHead } from '#/features/shell/page-head'
 import { listTeachers } from '#/features/teachers/server'
 import { TeacherListPage } from '#/features/teachers/teacher-list'
 
-// Search, filters and page live in the URL, so a reload or the back button keeps them (AC-3;
-// the class filter is spec 0015, AC-12).
+// Search, filters, order and page live in the URL, so a reload or the back button keeps them
+// (AC-3; the class filter is spec 0015, AC-12; the order spec 0030, AC-10).
 const search = z.object({
   sok: z.string().trim().max(100).optional().catch(undefined),
   status: teacherListStatusSchema.optional().catch(undefined),
   side: z.coerce.number().int().min(1).optional().catch(undefined),
   klasse: authorisableClassSchema.optional().catch(undefined),
+  sorter: z.literal('regodkjenning').optional().catch(undefined),
 })
 
 // The faglig leder's teacher list (spec 0013). Anyone else gets the not found page (AC-1).
 export const Route = createFileRoute('/s/$schoolSlug/laerere/')({
   head: () => pageHead(m.teachers_title()),
   validateSearch: search,
-  loaderDeps: ({ search: { sok, status, side, klasse } }) => ({
+  loaderDeps: ({ search: { sok, status, side, klasse, sorter } }) => ({
     q: sok || undefined,
     status: status ?? 'current',
     page: side ?? 1,
     classCode: klasse,
+    sort: sorter === 'regodkjenning' ? ('period' as const) : ('name' as const),
   }),
   loader: async ({ params, context, deps }) => {
     // A paused school shows its notice from the layout; there is nothing to load.
@@ -44,6 +46,7 @@ export const Route = createFileRoute('/s/$schoolSlug/laerere/')({
       q: deps.q,
       status: deps.status,
       classCode: deps.classCode,
+      sort: deps.sort,
     }
   },
   component: Teachers,
@@ -62,6 +65,7 @@ function Teachers() {
       q={data.q}
       status={data.status}
       classCode={data.classCode}
+      sort={data.sort}
       classChoices={data.classChoices}
       red={data.red}
     />
