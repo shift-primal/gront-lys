@@ -19,9 +19,11 @@ import {
   saveDeviationSectionAction,
   updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
-import { shareCaseEntryAction } from '../../../src/features/cases/entry-actions.ts'
 import {
-  addTeaEntryAction,
+  addCaseEntryAction,
+  shareCaseEntryAction,
+} from '../../../src/features/cases/entry-actions.ts'
+import {
   createTeaDeviationAction,
   type TeaReportData,
 } from '../../../src/features/tea/actions.ts'
@@ -188,7 +190,7 @@ describe.skipIf(!testEnv)(
           content: { text: 'Rettet i TSK og kontrollert i TEA.' },
           share,
         },
-        handler: addTeaEntryAction,
+        handler: addCaseEntryAction,
       })
     }
 

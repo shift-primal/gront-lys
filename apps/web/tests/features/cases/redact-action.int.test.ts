@@ -16,7 +16,7 @@ import {
   caseByReferenceAction,
   reportDeviationAction,
 } from '../../../src/features/cases/actions.ts'
-import { addDeviationEntryAction } from '../../../src/features/cases/entry-actions.ts'
+import { addCaseEntryAction } from '../../../src/features/cases/entry-actions.ts'
 import { redactCaseEventAction } from '../../../src/features/cases/redact-action.ts'
 import { signedInAs } from '../../support/signed-in'
 
@@ -100,7 +100,7 @@ describe.skipIf(!testEnv)('redacting a case event', () => {
         key: 'facts',
         content: { text: 'Ola Nordmann kjørte på rødt.' },
       },
-      handler: addDeviationEntryAction,
+      handler: addCaseEntryAction,
     })
     if (!added.ok) throw new Error('the leader adds a fact')
     return id

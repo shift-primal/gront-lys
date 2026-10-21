@@ -501,8 +501,14 @@ describe.skipIf(!testEnv)(
                 emailEnabled: true,
                 newDeliveryId: randomUUID,
                 facts: { ipAddress: '203.0.113.9', userAgent: 'vitest' },
+                // Only once the reset committed: another connection already sees the password
+                // gone (issue 164).
                 sendReset: async (email) => {
-                  sent.push(email)
+                  const { rows } = await dbs.owner.query(
+                    `select c.password from auth_credential c join "user" u on u.id = c.user_id where u.email = $1`,
+                    [email],
+                  )
+                  sent.push(rows[0]?.password === null ? email : 'too early')
                 },
               }),
           },

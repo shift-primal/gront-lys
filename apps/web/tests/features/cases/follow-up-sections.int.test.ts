@@ -18,7 +18,7 @@ import {
   saveDeviationSectionAction,
 } from '../../../src/features/cases/actions.ts'
 import {
-  addDeviationEntryAction,
+  addCaseEntryAction,
   changeCasePersonAction,
 } from '../../../src/features/cases/entry-actions.ts'
 import { createFollowUpAction } from '../../../src/features/cases/follow-up-actions.ts'
@@ -143,7 +143,7 @@ describe.skipIf(!testEnv)('the follow up sections on the app role', () => {
         key: 'progress',
         content: { text },
       },
-      handler: addDeviationEntryAction,
+      handler: addCaseEntryAction,
     })
   }
 

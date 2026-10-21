@@ -12,7 +12,11 @@ const search = z.object({ token: z.string().optional().catch(undefined) })
 // `Referrer-Policy: no-referrer`, and the token leaves the address bar as soon as it is read.
 export const Route = createFileRoute('/tilbakestill-passord')({
   validateSearch: search,
-  headers: () => ({ 'Referrer-Policy': 'no-referrer' }),
+  // No caching either: the token is in the address the page was served for (issue 164).
+  headers: () => ({
+    'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'no-store',
+  }),
   head: () =>
     pageHead(m.reset_title(), [{ name: 'referrer', content: 'no-referrer' }]),
   component: Reset,

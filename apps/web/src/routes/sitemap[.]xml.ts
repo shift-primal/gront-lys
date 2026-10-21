@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { indexablePaths, sitemapXml } from '#/features/public/pages'
 import { appOrigin } from '#/features/shell/client-config'
+import { publicEnv } from '#/features/shell/public-env'
 
 // `/sitemap.xml` (spec 0027, AC-8): the indexable public pages, nothing else.
 export const Route = createFileRoute('/sitemap.xml')({
@@ -8,10 +9,7 @@ export const Route = createFileRoute('/sitemap.xml')({
     handlers: {
       GET: () =>
         new Response(
-          sitemapXml(
-            appOrigin() ?? '',
-            indexablePaths(process.env.APP_ENV ?? 'development'),
-          ),
+          sitemapXml(appOrigin(), indexablePaths(publicEnv().APP_ENV)),
           {
             headers: {
               'content-type': 'application/xml; charset=utf-8',

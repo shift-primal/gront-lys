@@ -4,6 +4,7 @@ import {
   getGlobalStartContext,
 } from '@tanstack/react-start'
 import { contentSecurityPolicy } from '#/nitro/security-headers'
+import { publicEnv } from './public-env'
 
 // 16 random bytes, fresh for every page, so a script injected into the page cannot know it.
 function newNonce(): string {
@@ -26,7 +27,7 @@ export const cspMiddleware = createMiddleware().server(
       'Content-Security-Policy',
       contentSecurityPolicy({
         nonce: cspNonce,
-        sentryDsn: process.env.SENTRY_DSN,
+        sentryDsn: publicEnv().SENTRY_DSN,
       }),
     )
     return result

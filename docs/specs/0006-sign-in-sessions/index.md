@@ -42,7 +42,7 @@ Better Auth's email and password with database sessions behind an endpoint allow
 ### Value sourcing
 
 - `userId` for school functions: `auth.api.getSession({ headers })` → `session.userId`, wired into `configureSchoolFns({ resolveUserId })`; account functions get `userId` and `sessionId` from the same call.
-- Landing target: `landingTarget` (core) over `user.last_school_id` and `listMySchools`, plus `amISystemAdmin` (`apps/web/src/features/account/system-admin.ts`). Opening a school calls `rememberLastSchool`, writing only on change.
+- Landing target: `landingTarget` (core) over `user.last_school_id` and `readMySchools`, plus `amISystemAdmin` (`apps/web/src/features/account/system-admin.ts`). Opening a school calls `rememberLastSchool`, writing only on change.
 - `retryAfterSeconds`: the refusing key's window start + 15 minutes − now; for Better Auth's IP limit, its `X-Retry-After`.
 - **Throttle keys**: `HMAC-SHA256(key, lower(trim(email)))`, plus `:` and the IP for the email and IP key. The HMAC key comes from `BETTER_AUTH_SECRET` through HKDF (info `email-throttle`), so there is no new secret and no plain email is stored.
 - Session list: `browserLabel(userAgent)` (core, own regexes): browser tested in the order `edge`, `opera`, `samsung`, `firefox`, `chrome`, `safari`, `other` (`CriOS` is chrome, `FxiOS` is firefox); OS one of `windows`, `macos`, `ios`, `android`, `linux`, `other`; words from Paraglide. Current means `session.id` equals the `getSession` id.

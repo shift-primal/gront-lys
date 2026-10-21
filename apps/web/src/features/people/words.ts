@@ -1,7 +1,13 @@
 import type { MemberRole, PersonState } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import type { BadgeTone } from '@gront-lys/ui/badge'
+import {
+  type RefusalOf,
+  type RefusalWords,
+  refusalWords,
+} from '#/features/access/refusal-words'
 import { inviteEmailWords, whenText } from '#/features/invite/words'
+import type * as server from './server'
 
 // The people page's words (spec 0010, AC-1): roles and states in bokmål, never a code, and the
 // server's refusals. Dates show as nb-NO in Europe/Oslo.
@@ -53,7 +59,8 @@ export function stateWords(state: PersonState): {
   }
 }
 
-const refusals: Readonly<Record<string, () => string>> = {
+// Typed from the server functions, so a code without words fails to compile (issue 164).
+const refusals: RefusalWords<RefusalOf<typeof server>> = {
   already_member: m.people_error_already_member,
   member_deactivated: m.people_error_deactivated,
   read_only: m.people_error_read_only,
@@ -64,6 +71,7 @@ const refusals: Readonly<Record<string, () => string>> = {
   teacher_card_open: m.people_error_teacher_card_open,
   authorisations_open: m.people_error_authorisations_open,
   throttled: m.people_error_throttled,
+  too_many_invites: m.people_error_too_many_invites,
   email_disabled: m.people_error_email_disabled,
   account_protected: m.people_error_account_protected,
   not_enabled: m.people_error_not_enabled,
@@ -71,5 +79,5 @@ const refusals: Readonly<Record<string, () => string>> = {
 
 // A refusal the server answered, as words; anything unknown gets the plain retry line.
 export function refusalText(error: string): string {
-  return (refusals[error] ?? m.admin_failed)()
+  return (refusalWords<() => string>(refusals, error) ?? m.admin_failed)()
 }

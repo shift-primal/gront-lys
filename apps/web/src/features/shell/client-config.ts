@@ -1,4 +1,5 @@
 import { createIsomorphicFn } from '@tanstack/react-start'
+import { publicEnv } from './public-env'
 
 // What the browser needs from the server's environment, read at runtime so one image serves
 // every environment (spec 0012, AC-9). The root route renders it as a JSON script tag; the
@@ -50,24 +51,19 @@ export function readClientConfig(document: Document): ClientConfig {
   )
 }
 
-const nonEmpty = (value: string | undefined) => value || undefined
-
 export const getClientConfig = createIsomorphicFn()
-  .server(
-    (): ClientConfig => ({
-      sentryDsn: nonEmpty(process.env.SENTRY_DSN),
-      environment: process.env.APP_ENV ?? 'development',
-      release: nonEmpty(process.env.RAILWAY_GIT_COMMIT_SHA),
-      origin: appOrigin(),
-    }),
-  )
+  .server((): ClientConfig => {
+    const env = publicEnv()
+    return {
+      sentryDsn: env.SENTRY_DSN,
+      environment: env.APP_ENV,
+      release: env.RAILWAY_GIT_COMMIT_SHA,
+      origin: new URL(env.APP_URL).origin,
+    }
+  })
   .client((): ClientConfig => readClientConfig(document))
 
-// `APP_URL`'s origin on the server; the boot check has already validated it.
-export function appOrigin(): string | undefined {
-  try {
-    return new URL(process.env.APP_URL ?? '').origin
-  } catch {
-    return undefined
-  }
+// `APP_URL`'s origin on the server.
+export function appOrigin(): string {
+  return new URL(publicEnv().APP_URL).origin
 }

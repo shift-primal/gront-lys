@@ -21,7 +21,9 @@ async function post(path: string, body: unknown): Promise<AuthAnswer> {
   return answer.ok ? { ok: true } : answer
 }
 
-// The same, keeping the answer's body for the few endpoints whose body the page needs.
+// The same, keeping the answer's body for the few endpoints whose body the page needs. No answer
+// at all (offline, a dropped connection) is status 0, so the page shows its retry line instead of
+// a rejected promise nobody catches (issue 164).
 async function postFor(
   path: string,
   body: unknown,
@@ -31,7 +33,8 @@ async function postFor(
     headers: json,
     credentials: 'same-origin',
     body: JSON.stringify(body),
-  })
+  }).catch(() => undefined)
+  if (!response) return { ok: false, status: 0 }
   if (response.ok) {
     return { ok: true, body: await response.json().catch(() => undefined) }
   }

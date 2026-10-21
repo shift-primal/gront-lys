@@ -587,6 +587,28 @@ async function applyCaseChange(
   return ok({ case: patched, sections })
 }
 
+// `applyCaseChange` in a savepoint, so a refused change (a taken event id, a lost first save)
+// undoes what it wrote before the refusal: the caller answers with the refusal, and
+// `withSchool` would commit the rest (issue 164).
+async function applyWhole(
+  tx: Tx,
+  caseId: string,
+  change: CaseChange,
+): Promise<Result<Applied, 'stale' | 'id_taken'>> {
+  let refused: Result<Applied, 'stale' | 'id_taken'> | undefined
+  try {
+    return await tx.transaction(async (sp) => {
+      const applied = await applyCaseChange(sp, caseId, change)
+      if (applied.ok) return applied
+      refused = applied
+      throw new Error(`case change came back ${applied.error}`)
+    })
+  } catch (error) {
+    if (refused) return refused
+    throw error
+  }
+}
+
 type Created = { caseId: string; number: number; replayed: boolean }
 
 async function replayedCreate(
@@ -852,7 +874,7 @@ export async function updateCase<E>(
   }
   if (isStale(state.value, change.value)) return stale()
 
-  const applied = await applyCaseChange(tx, input.caseId, change.value)
+  const applied = await applyWhole(tx, input.caseId, change.value)
   if (!applied.ok) {
     if (applied.error === 'stale') return stale()
     // Only a note, entry or receipt has its own id, and nothing else was written with it.

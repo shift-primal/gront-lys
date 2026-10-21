@@ -3,7 +3,6 @@ export {
   type SchoolAccessError,
   schoolAccess,
 } from './access.ts'
-export { dpaComplete } from './dpa.ts'
 export {
   type CanInviteLeaderError,
   canInviteLeader,

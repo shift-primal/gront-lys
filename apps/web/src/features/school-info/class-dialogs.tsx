@@ -30,24 +30,32 @@ type Answer =
   | { readonly ok: false; readonly error: string }
 
 // Runs one save and answers whether it went through; a refusal's words land in `setFailure`.
+// `running` covers a save started outside the form's own submit ("Fjern datoen"), so it can't
+// be sent twice (issue 164).
 function useSubmit(onOpenChange: (open: boolean) => void) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
+  const [running, setRunning] = useState(false)
   async function run(send: () => Promise<Answer>) {
     setFailure(undefined)
-    const answer = await send().catch(() => undefined)
-    if (!answer) {
-      setFailure(m.admin_failed())
-      return
+    setRunning(true)
+    try {
+      const answer = await send().catch(() => undefined)
+      if (!answer) {
+        setFailure(m.admin_failed())
+        return
+      }
+      if (!answer.ok) {
+        setFailure(refusalText(answer.error))
+        return
+      }
+      await router.invalidate()
+      onOpenChange(false)
+    } finally {
+      setRunning(false)
     }
-    if (!answer.ok) {
-      setFailure(refusalText(answer.error))
-      return
-    }
-    await router.invalidate()
-    onOpenChange(false)
   }
-  return { failure, run }
+  return { failure, run, running }
 }
 
 function DialogForm({
@@ -172,7 +180,7 @@ export function TeaDialog({
   onOpenChange,
   row,
 }: DialogProps & { readonly row: OfferedClass }) {
-  const { failure, run } = useSubmit(onOpenChange)
+  const { failure, run, running } = useSubmit(onOpenChange)
   const form = useForm({
     defaultValues: { confirmedOn: row.teaConfirmedOn ?? today },
     validators: { onSubmit: z.object({ confirmedOn: z.string().min(1) }) },
@@ -219,13 +227,13 @@ export function TeaDialog({
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(submitting) => (
             <div className="flex flex-wrap gap-3">
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" disabled={submitting || running}>
                 {m.schoolinfo_tea_save()}
               </Button>
               {row.teaConfirmedOn ? (
                 <Button
                   variant="secondary"
-                  disabled={submitting}
+                  disabled={submitting || running}
                   onClick={() =>
                     void run(() =>
                       setClassTeaDate({
@@ -243,7 +251,7 @@ export function TeaDialog({
               ) : null}
               <Button
                 variant="secondary"
-                disabled={submitting}
+                disabled={submitting || running}
                 onClick={() => onOpenChange(false)}
               >
                 {m.schoolinfo_cancel()}

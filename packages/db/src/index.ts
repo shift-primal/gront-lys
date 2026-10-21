@@ -42,7 +42,6 @@ export {
   readThrottle,
   recordAccountEvents,
   replaceBackupCodes,
-  replacePassword,
   resetTwoFactor,
   sessionConfirmedAt,
   stepUpSecrets,
@@ -294,7 +293,6 @@ export {
 } from './teachers.ts'
 export {
   accessActor,
-  listMySchools,
   type MySchool,
   readLastSchoolId,
   readMySchools,

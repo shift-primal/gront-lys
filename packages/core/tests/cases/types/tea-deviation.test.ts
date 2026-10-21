@@ -4,6 +4,7 @@ import { can } from '../../../src/access/can.ts'
 import { caseTarget, inAudience } from '../../../src/access/case.ts'
 import { caseView, offeredActions } from '../../../src/access/view.ts'
 import {
+  addEntry,
   type CaseChange,
   type CaseContext,
   type CaseEvent,
@@ -11,6 +12,7 @@ import {
   cancel,
   changeFields,
   changeStep,
+  type DerivedTitleInput,
   reopen,
   reopenStepOf,
   saveSection,
@@ -24,11 +26,7 @@ import {
   parseReference,
   validateCaseType,
 } from '../../../src/cases/registry.ts'
-import {
-  addTeaEntry,
-  saveTeaDocument,
-  teaDeviationCreate,
-} from '../../../src/cases/tea.ts'
+import { saveTeaDocument, teaDeviationCreate } from '../../../src/cases/tea.ts'
 import type { CaseTrail } from '../../../src/cases/trail.ts'
 import {
   teaDeviation,
@@ -409,6 +407,81 @@ describe('the four day deadline (spec 0021, AC-5)', () => {
     )
     if (!same.ok) throw new Error(same.error)
     expect(same.value.events.map((e) => e.kind)).toEqual(['section_saved'])
+  })
+
+  // The edge builds the words; core hands it the case as the change leaves it (issue 164).
+  it('rebuilds the derived title after a category, class or training date change', () => {
+    const state = stateOf('investigating')
+    const derivedTitle = (input: DerivedTitleInput) =>
+      `${input.category}|${input.classCode}|${
+        (input.sections.report as { trainingOn?: string } | undefined)
+          ?.trainingOn
+      }`
+    const ctx = { ...ctxOf(leaderId), derivedTitle }
+
+    const category = changeFields(
+      state,
+      { expectedVersion: 1, category: 'duplicate' },
+      ctx,
+    )
+    if (!category.ok) throw new Error(category.error)
+    expect(category.value.patch?.values.title).toBe(
+      `duplicate|${state.case.classCode}|${report.trainingOn}`,
+    )
+    expect(category.value.events.some((e) => e.kind === 'title_changed')).toBe(
+      false,
+    )
+
+    const classCode = changeFields(
+      state,
+      { expectedVersion: 1, classCode: 'BE' },
+      ctx,
+    )
+    if (!classCode.ok) throw new Error(classCode.error)
+    expect(classCode.value.patch?.values.title).toBe(
+      `${state.case.category}|BE|${report.trainingOn}`,
+    )
+
+    const date = saveTeaDocument(
+      state,
+      {
+        key: 'report',
+        content: { ...report, trainingOn: '2026-09-30' },
+        expectedVersion: 1,
+      },
+      ctx,
+    )
+    if (!date.ok) throw new Error(date.error)
+    expect(date.value.patch).toEqual({
+      expectedVersion: state.case.version,
+      values: {
+        dueOn: '2026-10-04',
+        title: `${state.case.category}|${state.case.classCode}|2026-09-30`,
+      },
+    })
+  })
+
+  it('leaves the title alone when it stays the same, or without the edge’s words', () => {
+    const state = stateOf('investigating')
+    const text = saveTeaDocument(
+      state,
+      {
+        key: 'report',
+        content: { ...report, text: 'Mer om saken.' },
+        expectedVersion: 1,
+      },
+      { ...ctxOf(leaderId), derivedTitle: () => state.case.title },
+    )
+    if (!text.ok) throw new Error(text.error)
+    expect(text.value.patch).toBe(undefined)
+
+    const bare = changeFields(
+      state,
+      { expectedVersion: 1, category: 'duplicate' },
+      ctxOf(leaderId),
+    )
+    if (!bare.ok) throw new Error(bare.error)
+    expect(Object.hasOwn(bare.value.patch?.values ?? {}, 'title')).toBe(false)
   })
 })
 
@@ -915,7 +988,7 @@ describe('the final report (spec 0021, AC-9)', () => {
   const ctx = ctxOf(leaderId)
   const entryId = '0199a1b2-0000-7000-8000-000000000300'
   const add = (state: CaseState) =>
-    addTeaEntry(
+    addEntry(
       state,
       { id: entryId, key: 'final_report', content: { text: 'Rettet i TSK.' } },
       ctx,
@@ -933,12 +1006,12 @@ describe('the final report (spec 0021, AC-9)', () => {
       error: 'section_closed',
     })
     expect(
-      addTeaEntry(
+      addEntry(
         stateOf('verifying'),
         { id: entryId, key: 'verification', content: { text: 'Nei.' } },
         ctx,
       ),
-    ).toEqual({ ok: false, error: 'unknown_section' })
+    ).toEqual({ ok: false, error: 'wrong_section_kind' })
   })
 
   it('is still frozen for every other section on the closed case', () => {

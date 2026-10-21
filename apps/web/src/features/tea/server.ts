@@ -6,11 +6,7 @@ import {
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
-import {
-  addTeaEntryAction,
-  createTeaDeviationAction,
-  teaReportOptionsAction,
-} from './actions'
+import { createTeaDeviationAction, teaReportOptionsAction } from './actions'
 import { listTeaDeviationsAction } from './list-actions'
 
 // The TEA deviation server functions of spec 0021. The bodies live in `actions.ts`; the case page
@@ -31,23 +27,6 @@ export const teaReportOptions = createServerFn({ method: 'GET' })
     ),
   )
   .handler(schoolHandler('case.create', teaReportOptionsAction))
-
-// One "Sluttrapport" entry (AC-9), by the faglig leder, also on the closed case.
-export const addTeaEntry = createServerFn({ method: 'POST' })
-  .validator(
-    schoolInput(
-      z.object({
-        caseId: z.uuid(),
-        seenEventId: z.uuid().optional(),
-        id: z.uuid(),
-        key: z.string().min(1).max(40),
-        content: z.record(z.string(), z.unknown()),
-        share: z.boolean().optional(),
-        correctsEventId: z.uuid().optional(),
-      }),
-    ),
-  )
-  .handler(schoolHandler('case.update', addTeaEntryAction))
 
 // "TEA-avvik" (AC-10). A malformed `after` is page one and a bad filter value falls back to its
 // default, so this never fails validation. Its query string holds filters only, never an

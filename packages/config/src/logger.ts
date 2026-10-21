@@ -7,17 +7,24 @@ export type { Logger }
 // contains (...)") and `where`, and a Drizzle query error's `params` (#124).
 const rowValueFields = new Set(['detail', 'where', 'params'])
 
-// At any depth, so an error nested in another (`aggregateErrors`) loses them too.
-function withoutRowValues(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutRowValues)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([key]) => !rowValueFields.has(key))
-        .map(([key, v]) => [key, withoutRowValues(v)]),
-    )
-  }
-  return value
+// At any depth, so an error nested in another (`aggregateErrors`) loses them too; a cycle stops
+// at the object met again (issue 164).
+function withoutRowValues(
+  value: unknown,
+  seen: WeakSet<object> = new WeakSet(),
+): unknown {
+  if (!value || typeof value !== 'object') return value
+  if (seen.has(value)) return '[circular]'
+  seen.add(value)
+  const kept = Array.isArray(value)
+    ? value.map((v) => withoutRowValues(v, seen))
+    : Object.fromEntries(
+        Object.entries(value)
+          .filter(([key]) => !rowValueFields.has(key))
+          .map(([key, v]) => [key, withoutRowValues(v, seen)]),
+      )
+  seen.delete(value)
+  return kept
 }
 
 function serializeError(error: Error): Record<string, unknown> {
@@ -36,6 +43,7 @@ export function createLogger(options: {
     timestamp: pino.stdTimeFunctions.isoTime,
     // A `token` query value (a reset link) is scrubbed from every field, from the message, and
     // from a logged error's message and stack (spec 0006), and so are a failed query's row values.
+    // A password, token, secret, cookie or authorization field is redacted at any depth.
     formatters: { log: (fields) => scrubDeep(fields) },
     serializers: { err: serializeError },
     hooks: {

@@ -169,6 +169,10 @@ test('the reset page is served with Referrer-Policy: no-referrer, so the token n
 }) => {
   const response = await request.get('/tilbakestill-passord?token=finnes-ikke')
   expect(response.headers()['referrer-policy']).toBe('no-referrer')
+  // Nor in a cache, here or for an email change link (issue 164).
+  expect(response.headers()['cache-control']).toBe('no-store')
+  const confirm = await request.get('/bekreft-epost?token=finnes-ikke')
+  expect(confirm.headers()['cache-control']).toBe('no-store')
   // The app wide headers arrive too, without replacing the route's stricter referrer rule.
   expect(response.headers()['content-security-policy']).toContain(
     "frame-ancestors 'none'",

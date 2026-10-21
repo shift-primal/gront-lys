@@ -73,7 +73,7 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
     newcomer = await fx.member({ schoolId: school.id })
     for (const [id, family] of [
       [teacher, 'Berg'],
-      [deputy, 'Aas'],
+      [deputy, 'Andersen'],
       [newcomer, 'Cappelen'],
     ] as const) {
       await dbs.owner.query(
@@ -236,7 +236,7 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
         method: 'conversation',
         note: 'Gikk gjennom trinn 3.',
         performedBy: 'Test Testesen',
-        coPresent: 'Test Aas',
+        coPresent: 'Test Andersen',
         withdrawn: false,
       },
     ])

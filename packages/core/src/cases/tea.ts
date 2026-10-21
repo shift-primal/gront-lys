@@ -2,7 +2,6 @@ import { osloDay } from '../oslo.ts'
 import { err, ok, type Result } from '../result.ts'
 import { teachingRoles } from '../tenancy/values.ts'
 import {
-  addEntry,
   type CaseChange,
   type CaseContext,
   type CaseError,
@@ -202,25 +201,4 @@ export function saveTeaDocument(
     { key: input.key, content, expectedVersion: input.expectedVersion },
     ctx,
   )
-}
-
-// "Sluttrapport" (spec 0021, AC-9): one entry of a TEA deviation's entries section, by the faglig
-// leder (its writers, which `can` checks), at `verifying` or on the closed case (`sectionSteps`
-// with `writableWhenFrozen`; `section_closed` at any other step, `case_frozen` once cancelled),
-// shared with the reporter at once when `share` says so. A correction is a new entry pointing
-// back, as in every entries section.
-export function addTeaEntry(
-  state: CaseState,
-  input: Parameters<typeof addEntry>[1],
-  ctx: CaseContext,
-): Result<CaseChange, CaseError> {
-  const def = caseTypeOf(state.case.type, ctx.types)
-  if (def.key !== 'tea_deviation') return err('unknown_section')
-  const section = Object.hasOwn(def.sections, input.key)
-    ? def.sections[input.key]
-    : undefined
-  if (section?.kind !== 'entries') {
-    return err('unknown_section')
-  }
-  return addEntry(state, input, ctx)
 }

@@ -9,6 +9,7 @@ export const strings: UiStrings = {
   save: 'SAVE',
   cancel: 'CANCEL',
   saved: 'SAVED',
+  saveFailed: 'SAVE FAILED',
   seeChanges: 'SEE',
   keepMine: 'KEEP',
   conflict: 'CONFLICT',

@@ -104,7 +104,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -132,7 +132,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -171,7 +171,7 @@ jobs:
       E2E_PROD: '1'
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -251,8 +251,9 @@ jobs:
           docker logs web; exit 1
       - name: Start the worker until it is ready
         run: |
+          # Development's outbox, in a folder the image's node user may write (issue 164).
           docker run -d --name worker --network host --env-file .env.development \
-            -e APP_ENV=development -e NODE_ENV=development worker
+            -e APP_ENV=development -e NODE_ENV=development -e OUTBOX_DIR=/tmp/outbox worker
           for _ in $(seq 1 60); do
             docker logs worker 2>&1 | grep -q '"worker ready"' && exit 0
             sleep 1

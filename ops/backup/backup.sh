@@ -47,12 +47,10 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # Custom format: compressed, and pg_restore can pick what to restore. The owner role bypasses row
-# level security, so every school's rows are in it.
-pg_dump --format=custom --no-password --dbname="$DATABASE_URL_UNPOOLED" --file="$work/db.dump"
-echo "backup dumped: $(stat -c %s "$work/db.dump") bytes"
-
-age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$work/db.dump.age" "$work/db.dump"
-rm "$work/db.dump"
+# level security, so every school's rows are in it. Piped straight into age, so the plain dump
+# never touches the disk (issue 164); pipefail fails the run if pg_dump fails mid stream.
+pg_dump --format=custom --no-password --dbname="$DATABASE_URL_UNPOOLED" |
+  age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$work/db.dump.age"
 
 # One new object per night, never overwritten; rclone checks the upload against its MD5.
 rclone copyto --no-check-dest "$work/db.dump.age" "bucket:$BACKUP_BUCKET/$key"

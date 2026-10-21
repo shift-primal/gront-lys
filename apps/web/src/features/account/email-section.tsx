@@ -66,14 +66,19 @@ export function EmailSection({ state }: { readonly state: EmailState }) {
 
   async function cancel() {
     setCancelling(true)
-    const answer = await cancelEmailChange({ data: {} })
-    setOutcome(
-      answer.ok
-        ? { tone: 'ok', text: m.account_email_cancelled() }
-        : { tone: 'danger', text: m.admin_failed() },
-    )
-    await router.invalidate()
-    setCancelling(false)
+    try {
+      const answer = await cancelEmailChange({ data: {} })
+      setOutcome(
+        answer.ok
+          ? { tone: 'ok', text: m.account_email_cancelled() }
+          : { tone: 'danger', text: m.admin_failed() },
+      )
+      await router.invalidate()
+    } catch {
+      setOutcome({ tone: 'danger', text: m.admin_failed() })
+    } finally {
+      setCancelling(false)
+    }
   }
 
   return (

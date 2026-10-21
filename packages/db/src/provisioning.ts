@@ -216,7 +216,10 @@ export async function listSchoolsForAdmin(
   const rows = await tx
     .select(schoolColumns)
     .from(school)
-    .orderBy(asc(school.displayName), asc(school.id))
+    .orderBy(
+      asc(sql`${school.displayName} collate "nb-NO-x-icu"`),
+      asc(school.id),
+    )
     .limit(adminPageSize)
     .offset((page - 1) * adminPageSize)
   const leaders = await leaderRows(

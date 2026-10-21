@@ -28,6 +28,7 @@ type SectionLabels = Pick<
   | 'save'
   | 'cancel'
   | 'saved'
+  | 'saveFailed'
   | 'seeChanges'
   | 'keepMine'
   | 'conflict'
@@ -126,12 +127,12 @@ export function Section({
     busy.current = true
     setMode('saving')
     setError(undefined)
+    // A save that throws stays in edit with the failure line, so the person's input is kept and
+    // nothing rejects into the `void run(…)` callers (issue 164).
     try {
       finish(await action())
-    } catch (cause) {
-      busy.current = false
-      setMode('editing')
-      throw cause
+    } catch {
+      finish({ ok: false, kind: 'error', message: strings.saveFailed })
     }
   }
 

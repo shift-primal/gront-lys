@@ -22,7 +22,7 @@ import {
   saveMinutesAndCloseAction,
   updateCaseFieldsAction,
 } from '../../../src/features/cases/actions.ts'
-import { addDeviationEntryAction } from '../../../src/features/cases/entry-actions.ts'
+import { addCaseEntryAction } from '../../../src/features/cases/entry-actions.ts'
 import {
   createFollowUpAction,
   followUpOptionsAction,
@@ -202,7 +202,7 @@ describe.skipIf(!testEnv)('closing a meeting on the app role', () => {
         content,
         correctsEventId,
       },
-      handler: addDeviationEntryAction,
+      handler: addCaseEntryAction,
     })
     if (!added.ok) throw new Error(`${name} cannot decide: ${added.error}`)
     return id
@@ -580,7 +580,7 @@ describe.skipIf(!testEnv)('closing a meeting on the app role', () => {
           content: { text: 'Ingen tiltak', needsFollowUp: false },
           correctsEventId: first,
         },
-        handler: addDeviationEntryAction,
+        handler: addCaseEntryAction,
       }),
     ).toEqual({ ok: false, error: 'invalid_correction' })
     expect(

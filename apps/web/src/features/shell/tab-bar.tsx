@@ -16,9 +16,11 @@ const pillStyles =
 // The phone tab bar below 1024px: the first four nav items, then Meny, which opens the whole menu as a bottom sheet.
 export function TabBar({
   school,
+  menuOpen,
   onOpenMenu,
 }: {
   readonly school: ShellSchool | undefined
+  readonly menuOpen: boolean
   readonly onOpenMenu: () => void
 }) {
   const items = school ? navFor(school.role).slice(0, TABS) : []
@@ -35,7 +37,9 @@ export function TabBar({
               <Link
                 to={item.to}
                 params={{ schoolSlug: school?.slug ?? '' }}
-                activeOptions={{ exact: true }}
+                // A page under the item's path (a teacher card under Lærere, "Nytt tiltak" under Tiltak)
+                // marks it current too (issue 164).
+                activeOptions={{ exact: false }}
                 className={tabStyles}
               >
                 <span className={pillStyles}>
@@ -43,7 +47,8 @@ export function TabBar({
                   {count > 0 ? (
                     <span
                       aria-hidden
-                      className="absolute -top-1 right-1 flex size-5 items-center justify-center rounded-full bg-text text-xs font-semibold text-bg tabular-nums"
+                      // Grows to fit "99+" instead of spilling out of a fixed circle (issue 164).
+                      className="absolute -top-1 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-text px-1 text-xs font-semibold text-bg tabular-nums"
                     >
                       {navCountText(count)}
                     </span>
@@ -58,7 +63,14 @@ export function TabBar({
           )
         })}
         <li className="flex-1">
-          <button type="button" onClick={onOpenMenu} className={tabStyles}>
+          {/* Meny opens the menu as a dialog, and says so (issue 164). */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            onClick={onOpenMenu}
+            className={tabStyles}
+          >
             <span className={pillStyles}>
               <Icon icon={Menu} />
             </span>

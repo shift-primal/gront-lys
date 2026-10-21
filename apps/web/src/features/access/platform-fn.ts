@@ -49,6 +49,9 @@ export type PlatformHandlerContext<D> = {
   readonly data: D
   // Time comes from the edge, once per call.
   readonly now: Date
+  // Work that must wait for the commit, such as an email about what the transaction wrote: it
+  // runs once the transaction committed, and never after a rollback (issue 164).
+  readonly afterCommit: (work: () => Promise<void>) => void
 }
 
 // Validates with Zod, like `schoolInput`, without a school slug.
@@ -75,36 +78,49 @@ export async function runPlatformAction<D, T>(
   if (!signedIn) return notFound
   const { userId, sessionId } = signedIn
   const now = deps.now?.() ?? new Date()
-  return deps.db.transaction(async (tx): Promise<T | PlatformRefusal> => {
-    if (!(await isSystemAdmin(tx, { userId }))) {
-      deps.logger.warn(
-        {
-          event: 'permission_denied',
-          action: input.action,
-          answer: 'not_found',
+  const committed: (() => Promise<void>)[] = []
+  const result = await deps.db.transaction(
+    async (tx): Promise<T | PlatformRefusal> => {
+      if (!(await isSystemAdmin(tx, { userId }))) {
+        deps.logger.warn(
+          {
+            event: 'permission_denied',
+            action: input.action,
+            answer: 'not_found',
+          },
+          'permission_denied',
+        )
+        return notFound
+      }
+      // A system admin always needs two factor (spec 0014, AC-4).
+      if (!(await twoFactorEnabled(tx, { userId }))) {
+        deps.logger.warn(
+          {
+            event: 'permission_denied',
+            action: input.action,
+            answer: twoFactorSetupRefusal.error,
+          },
+          'permission_denied',
+        )
+        return twoFactorSetupRefusal
+      }
+      if (input.stepUp) {
+        const pending = await stepUpPending(tx, { sessionId, userId, now })
+        if (pending) return pending
+      }
+      return input.handler({
+        tx,
+        userId,
+        data: input.data,
+        now,
+        afterCommit: (work) => {
+          committed.push(work)
         },
-        'permission_denied',
-      )
-      return notFound
-    }
-    // A system admin always needs two factor (spec 0014, AC-4).
-    if (!(await twoFactorEnabled(tx, { userId }))) {
-      deps.logger.warn(
-        {
-          event: 'permission_denied',
-          action: input.action,
-          answer: twoFactorSetupRefusal.error,
-        },
-        'permission_denied',
-      )
-      return twoFactorSetupRefusal
-    }
-    if (input.stepUp) {
-      const pending = await stepUpPending(tx, { sessionId, userId, now })
-      if (pending) return pending
-    }
-    return input.handler({ tx, userId, data: input.data, now })
-  })
+      })
+    },
+  )
+  for (const work of committed) await work()
+  return result
 }
 
 let configured: PlatformDeps | undefined

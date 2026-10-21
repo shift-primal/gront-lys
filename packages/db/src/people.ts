@@ -3,7 +3,7 @@ import {
   type MemberStatus,
   teachingRoles,
 } from '@gront-lys/core/tenancy'
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { licenceClass, member } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
 
@@ -45,7 +45,11 @@ export async function activeMembers(tx: Tx): Promise<MemberOption[]> {
     })
     .from(member)
     .where(eq(member.status, 'active'))
-    .orderBy(asc(member.givenName), asc(member.familyName), asc(member.id))
+    .orderBy(
+      asc(sql`${member.givenName} collate "nb-NO-x-icu"`),
+      asc(sql`${member.familyName} collate "nb-NO-x-icu"`),
+      asc(member.id),
+    )
   return rows.flatMap((r) => {
     const name = fullName(r)
     return name ? [{ id: r.id, name }] : []
@@ -68,7 +72,11 @@ export async function activeTeachingMembers(tx: Tx): Promise<MemberOption[]> {
         inArray(member.role, [...teachingRoles]),
       ),
     )
-    .orderBy(asc(member.givenName), asc(member.familyName), asc(member.id))
+    .orderBy(
+      asc(sql`${member.givenName} collate "nb-NO-x-icu"`),
+      asc(sql`${member.familyName} collate "nb-NO-x-icu"`),
+      asc(member.id),
+    )
   return rows.flatMap((r) => {
     const name = fullName(r)
     return name ? [{ id: r.id, name }] : []

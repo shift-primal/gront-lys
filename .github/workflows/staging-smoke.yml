@@ -33,10 +33,10 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The Access token goes only on the two steps that send it, so actions and install scripts
+    # never see it.
     env:
       SMOKE_COMMIT: ${{ github.sha }}
-      CF_ACCESS_CLIENT_ID: ${{ secrets.STAGING_ACCESS_CLIENT_ID }}
-      CF_ACCESS_CLIENT_SECRET: ${{ secrets.STAGING_ACCESS_CLIENT_SECRET }}
     steps:
       - name: Deployment
         env:
@@ -51,7 +51,7 @@ jobs:
           url="$(sed -n 's/^APP_URL=//p' .env.staging)"
           [ -n "$url" ] || { echo "No APP_URL in .env.staging"; exit 1; }
           echo "SMOKE_URL=$url" >> "$GITHUB_ENV"
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -65,6 +65,9 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       # The worker's deploy can report before web's, and a manual run may race a deploy.
       - name: Wait until staging serves this commit
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.STAGING_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.STAGING_ACCESS_CLIENT_SECRET }}
         run: |
           for _ in $(seq 1 60); do
             code="$(curl -s -o health.json -w '%{http_code}' \
@@ -83,6 +86,9 @@ jobs:
           fi
           exit 1
       - run: pnpm --filter web e2e:staging
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.STAGING_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.STAGING_ACCESS_CLIENT_SECRET }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

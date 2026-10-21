@@ -20,6 +20,7 @@ export {
   changeFields,
   changeStep,
   createCase,
+  type DerivedTitleInput,
   defaultOwnerOf,
   isEmptyChange,
   linkCases,
@@ -291,7 +292,6 @@ export {
   validateCaseType,
 } from './registry.ts'
 export {
-  addTeaEntry,
   saveTeaDocument,
   type TeaReportError,
   teaDeviationCreate,

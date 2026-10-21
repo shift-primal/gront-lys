@@ -1,7 +1,14 @@
 import { type Severity, severities } from '@gront-lys/core/cases'
 import type { CaseBadge } from '@gront-lys/core/inbox'
 import { m } from '@gront-lys/i18n/messages'
+import {
+  type RefusalOf,
+  type RefusalWords,
+  refusalWords,
+} from '#/features/access/refusal-words'
 import { badgeWord } from '#/features/inbox/words'
+import type * as meetingsServer from '#/features/meetings/server'
+import type * as teaServer from '#/features/tea/server'
 import type { CaseMove, CasePageData, TimelineLine } from './actions'
 import {
   categoryLabel,
@@ -14,6 +21,7 @@ import {
   stepLabel,
   typeLabel,
 } from './labels'
+import type * as casesServer from './server'
 
 // The words of the case page (spec 0007, AC-9, AC-10): who did what on the timeline, the status
 // badge, "Neste steg", and the label of each move.
@@ -352,97 +360,76 @@ export function movesTo(move: CaseMove): 'closed' | 'other' {
   return move.stage === 'closed' ? 'closed' : 'other'
 }
 
+// Every refusal a case, TEA or meeting write can answer, typed from their server functions so a
+// new code without words fails to compile (issue 164). The forms never send what makes the codes
+// at the end; they read as "try again".
+const caseRefusals: RefusalWords<
+  | RefusalOf<typeof casesServer>
+  | RefusalOf<typeof teaServer>
+  | RefusalOf<typeof meetingsServer>
+> & { readonly owner_category_mismatch_owner: () => string } = {
+  stale: m.case_error_stale,
+  forbidden: m.case_error_forbidden,
+  // The viewer no longer sees the case (moved out of their area, or off it as a person).
+  not_found: m.case_error_not_found,
+  owner_not_active: m.case_error_owner_not_active,
+  reason_required: m.case_error_reason_required,
+  section_required: m.case_error_section_required,
+  case_frozen: m.case_error_moved_on,
+  invalid_transition: m.case_error_moved_on,
+  read_only: m.case_error_read_only,
+  already_redacted: m.case_error_already_redacted,
+  not_redactable: m.case_error_not_redactable,
+  invalid_category: m.case_error_invalid_category,
+  date_in_future: m.case_error_date_in_future,
+  due_in_past: m.case_error_due_in_past,
+  controller_is_owner: m.case_error_controller_is_owner,
+  cannot_spawn: m.case_error_cannot_spawn,
+  field_required: m.case_error_field_required,
+  participant_required: m.case_error_participant_required,
+  member_not_found: m.case_error_member_not_found,
+  not_shareable: m.case_error_not_shareable,
+  invalid_share: m.case_error_not_shareable,
+  person_not_found: m.case_error_person_not_found,
+  invalid_correction: m.case_error_invalid_correction,
+  invalid_content: m.case_error_invalid_content,
+  meeting_in_future: m.case_error_meeting_in_future,
+  invalid_source: m.case_error_invalid_source,
+  owner_category_mismatch: m.case_error_owner_category_mismatch,
+  // The same refusal on a new owner alone (`FactsSection` names it so).
+  owner_category_mismatch_owner: m.case_error_owner_category_mismatch_owner,
+  field_not_allowed: m.case_error_field_not_allowed,
+  // A refused write knows no count; the reloaded page shows it (`CasePageData.decisions`).
+  decisions_open: m.case_error_decisions_open_any,
+  // A TEA deviation (spec 0021, AC-14).
+  student_reference_invalid: m.case_error_student_reference_invalid,
+  date_before_training: m.case_error_date_before_training,
+  tsk_date_not_allowed: m.case_error_tsk_date_not_allowed,
+  section_closed: m.case_error_section_closed,
+  triage_not_tea: m.case_error_triage_not_tea,
+  verification_failed: m.case_error_verification_failed,
+  // A hospitering (spec 0026, AC-11).
+  hospitering_in_future: m.case_error_hospitering_in_future,
+  observer_required: m.case_error_observer_required,
+  observed_required: m.case_error_observed_required,
+  same_person: m.case_error_same_person,
+  creator_not_involved: m.case_error_creator_not_involved,
+  hospitering_counted: m.case_error_hospitering_counted,
+  invalid_class: m.case_error_invalid_class,
+  // TEA and hospitering word a missing faglig leder themselves.
+  no_owner: m.case_error_failed,
+  role_not_allowed: m.case_error_failed,
+  reporter_fixed: m.case_error_failed,
+  unknown_section: m.case_error_failed,
+  wrong_section_kind: m.case_error_failed,
+  invalid_link: m.case_error_failed,
+  actor_required: m.case_error_failed,
+  id_conflict: m.case_error_failed,
+}
+
 // The words for a refused case write; anything unexpected reads as "try again".
 export function caseErrorText(error: string): string {
-  switch (error) {
-    case 'stale':
-      return m.case_error_stale()
-    case 'forbidden':
-      return m.case_error_forbidden()
-    // The viewer no longer sees the case (moved out of their area, or off it as a person).
-    case 'not_found':
-      return m.case_error_not_found()
-    case 'owner_not_active':
-      return m.case_error_owner_not_active()
-    case 'reason_required':
-      return m.case_error_reason_required()
-    case 'section_required':
-      return m.case_error_section_required()
-    case 'case_frozen':
-    case 'invalid_transition':
-      return m.case_error_moved_on()
-    case 'read_only':
-      return m.case_error_read_only()
-    case 'already_redacted':
-      return m.case_error_already_redacted()
-    case 'not_redactable':
-      return m.case_error_not_redactable()
-    case 'invalid_category':
-      return m.case_error_invalid_category()
-    case 'date_in_future':
-      return m.case_error_date_in_future()
-    case 'due_in_past':
-      return m.case_error_due_in_past()
-    case 'controller_is_owner':
-      return m.case_error_controller_is_owner()
-    case 'cannot_spawn':
-      return m.case_error_cannot_spawn()
-    case 'field_required':
-      return m.case_error_field_required()
-    case 'participant_required':
-      return m.case_error_participant_required()
-    case 'member_not_found':
-      return m.case_error_member_not_found()
-    case 'not_shareable':
-    case 'invalid_share':
-      return m.case_error_not_shareable()
-    case 'person_not_found':
-      return m.case_error_person_not_found()
-    case 'invalid_correction':
-      return m.case_error_invalid_correction()
-    case 'invalid_content':
-      return m.case_error_invalid_content()
-    case 'meeting_in_future':
-      return m.case_error_meeting_in_future()
-    case 'invalid_source':
-      return m.case_error_invalid_source()
-    case 'owner_category_mismatch':
-      return m.case_error_owner_category_mismatch()
-    // The same refusal on a new owner alone (`FactsSection` names it so).
-    case 'owner_category_mismatch_owner':
-      return m.case_error_owner_category_mismatch_owner()
-    case 'field_not_allowed':
-      return m.case_error_field_not_allowed()
-    // A refused write knows no count; the reloaded page shows it (`CasePageData.decisions`).
-    case 'decisions_open':
-      return m.case_error_decisions_open_any()
-    // A TEA deviation (spec 0021, AC-14).
-    case 'student_reference_invalid':
-      return m.case_error_student_reference_invalid()
-    case 'date_before_training':
-      return m.case_error_date_before_training()
-    case 'tsk_date_not_allowed':
-      return m.case_error_tsk_date_not_allowed()
-    case 'section_closed':
-      return m.case_error_section_closed()
-    case 'triage_not_tea':
-      return m.case_error_triage_not_tea()
-    case 'verification_failed':
-      return m.case_error_verification_failed()
-    // A hospitering (spec 0026, AC-11).
-    case 'hospitering_in_future':
-      return m.case_error_hospitering_in_future()
-    case 'observer_required':
-      return m.case_error_observer_required()
-    case 'observed_required':
-      return m.case_error_observed_required()
-    case 'same_person':
-      return m.case_error_same_person()
-    case 'creator_not_involved':
-      return m.case_error_creator_not_involved()
-    case 'hospitering_counted':
-      return m.case_error_hospitering_counted()
-    default:
-      return m.case_error_failed()
-  }
+  return (
+    refusalWords<() => string>(caseRefusals, error) ?? m.case_error_failed
+  )()
 }

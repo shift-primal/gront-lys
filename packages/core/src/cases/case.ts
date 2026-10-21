@@ -34,6 +34,17 @@ export type CaseContext = {
   readonly actor: Actor
   // Defaults to `caseTypes`; a test passes its own registry.
   readonly types?: CaseTypeRegistry
+  // The title of a type whose title is derived (spec 0021, AC-2), built by the edge, since the
+  // words live there: the case as a change leaves it in, its title out (issue 164). Without it a
+  // derived title stays as it was made.
+  readonly derivedTitle?: (input: DerivedTitleInput) => string | undefined
+}
+
+export type DerivedTitleInput = {
+  readonly type: string
+  readonly category: string | undefined
+  readonly classCode: string | undefined
+  readonly sections: SectionContents
 }
 
 export type CaseRow = {
@@ -320,6 +331,51 @@ function withDerivedDue(
     },
     events: [...change.events, event],
   }
+}
+
+// Rebuilds a derived title in the same change (spec 0021, AC-2; issue 164): after a section save
+// or a field change, the title of the case as the change leaves it, and when that differs a
+// `title` patch. No event of its own: the category, class or section event that moved it is the
+// record. A change that already patches keeps its expected version.
+function withDerivedTitle(
+  def: CaseTypeDefinition,
+  state: CaseState,
+  change: CaseChange,
+  ctx: CaseContext,
+): CaseChange {
+  if (def.fields.title !== 'derived' || change.insert || !ctx.derivedTitle) {
+    return change
+  }
+  const values = change.patch?.values ?? {}
+  const title = ctx.derivedTitle({
+    type: def.key,
+    category: 'category' in values ? values.category : state.case.category,
+    classCode: 'classCode' in values ? values.classCode : state.case.classCode,
+    sections: contentsOf(state.sections, change.sections),
+  })
+  if (title === undefined || title === state.case.title) return change
+  return {
+    ...change,
+    patch: {
+      expectedVersion: change.patch?.expectedVersion ?? state.case.version,
+      values: { ...values, title },
+    },
+  }
+}
+
+// The fields a type derives, due date and title, re-derived for one change.
+function withDerived(
+  def: CaseTypeDefinition,
+  state: CaseState,
+  change: CaseChange,
+  ctx: CaseContext,
+): CaseChange {
+  return withDerivedTitle(
+    def,
+    state,
+    withDerivedDue(def, state, change, ctx),
+    ctx,
+  )
 }
 
 export type CreateCaseInput = {
@@ -893,7 +949,7 @@ export function changeFields(
   if (events.length === 0) return ok({ events: [] })
 
   return ok(
-    withDerivedDue(
+    withDerived(
       def,
       state,
       {
@@ -1098,7 +1154,7 @@ export function saveSection(
     return ok({ events: [] })
   }
   return ok(
-    withDerivedDue(
+    withDerived(
       typeOf(state.case.type, ctx),
       state,
       {

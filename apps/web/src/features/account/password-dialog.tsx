@@ -58,16 +58,20 @@ export function PasswordDialog<T extends { readonly ok: true }>({
     },
   })
 
+  // Closing by "Avbryt", Escape or the close button alike clears the password and the refusal
+  // (issue 164).
+  function change(next: boolean) {
+    if (!next) {
+      form.reset()
+      setFailure(undefined)
+    }
+    onOpenChange(next)
+  }
+
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          form.reset()
-          setFailure(undefined)
-        }
-        onOpenChange(next)
-      }}
+      onOpenChange={change}
       title={title}
       description={text}
       holdsUnsavedInput
@@ -104,7 +108,7 @@ export function PasswordDialog<T extends { readonly ok: true }>({
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => onOpenChange(false)}
+                onClick={() => change(false)}
               >
                 {m.ui_cancel()}
               </Button>

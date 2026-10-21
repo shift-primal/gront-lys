@@ -211,9 +211,11 @@ export type LeaderResetDeps = {
 }
 
 // "Tilbakestill to-trinns" on the school's active faglig leder (spec 0014, AC-12), after support
-// checked who the person is by phone. The admin never sees the address the reset goes to.
+// checked who the person is by phone. The admin never sees the address the reset goes to. The
+// reset email waits for the commit, so it never goes out for a reset that rolled back, nor
+// before the password it replaces is gone (issue 164).
 export async function resetLeaderTwoFactorAction(
-  { tx, userId, data, now }: Ctx<{ schoolId: string }>,
+  { tx, userId, data, now, afterCommit }: Ctx<{ schoolId: string }>,
   deps: LeaderResetDeps,
 ) {
   const reset = await resetLeaderTwoFactor(tx, {
@@ -224,6 +226,7 @@ export async function resetLeaderTwoFactorAction(
     facts: deps.facts,
   })
   if (!reset.ok) return reset
-  await deps.sendReset(reset.value.email)
+  const { email } = reset.value
+  afterCommit(() => deps.sendReset(email))
   return ok()
 }

@@ -26,7 +26,7 @@ import {
   updateCaseFieldsAction,
 } from './actions'
 import {
-  addDeviationEntryAction,
+  addCaseEntryAction,
   changeCasePersonAction,
   shareCaseEntryAction,
 } from './entry-actions'
@@ -196,7 +196,7 @@ export const reportOptions = createServerFn({ method: 'GET' })
 // "Fakta" and "Uttalelser" (spec 0018, AC-7), a follow up's "Fremdrift" (spec 0019, AC-3) and a
 // meeting's "Vedtak" (spec 0020, AC-4): one new entry, shared at once when asked. Core checks the
 // content against the section's schema.
-export const addDeviationEntry = createServerFn({ method: 'POST' })
+export const addCaseEntry = createServerFn({ method: 'POST' })
   .validator(
     schoolInput(
       z.object({
@@ -210,7 +210,7 @@ export const addDeviationEntry = createServerFn({ method: 'POST' })
       }),
     ),
   )
-  .handler(schoolHandler('case.update', addDeviationEntryAction))
+  .handler(schoolHandler('case.update', addCaseEntryAction))
 
 // Share one entry with the affected teacher, or stop sharing it (spec 0018, AC-7).
 export const shareCaseEntry = createServerFn({ method: 'POST' })

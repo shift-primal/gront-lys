@@ -15,7 +15,7 @@ import {
   reopen,
   saveSection,
 } from '@gront-lys/core/cases'
-import type { Result } from '@gront-lys/core/result'
+import { ok, type Result } from '@gront-lys/core/result'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -682,6 +682,35 @@ describe.skipIf(!testEnv)('case spine on the app role', () => {
       value: { ok: false, error: 'id_conflict' },
     })
     expect(await kinds(id)).toEqual(['created', 'note_added', 'closed'])
+  })
+
+  it('writes nothing of a change whose event id is taken, not even the section saved before it (issue 164)', async () => {
+    const taken = randomUUID()
+    const first = await newCase('Første med id')
+    await update(leaderUser, first, (s, c) =>
+      addNote(s, { id: taken, text: 'Tok id-en' }, c),
+    )
+    const caseId = await newCase('Halv endring')
+    const half = await update(leaderUser, caseId, (s, c) => {
+      const saved = saveSection(
+        s,
+        { key: 'description', content: { text: 'Skal ikke bli' } },
+        c,
+      )
+      const note = addNote(s, { id: taken, text: 'Samme id' }, c)
+      if (!saved.ok || !note.ok) throw new Error('core refused')
+      return ok({
+        sections: saved.value.sections,
+        events: [...saved.value.events, ...note.value.events],
+      })
+    })
+    expect(half).toMatchObject({ value: { ok: false, error: 'id_conflict' } })
+    const { rows } = await dbs.owner.query(
+      'select 1 from case_section where case_id = $1',
+      [caseId],
+    )
+    expect(rows).toEqual([])
+    expect(await kinds(caseId)).toEqual(['created'])
   })
 
   it('gives id_conflict for an id already used in another school (AC-11)', async () => {
