@@ -71,12 +71,19 @@ export function ApprovalsMatrix({
         <InlineStatus tone="info">{m.matrix_read_only()}</InlineStatus>
       ) : null}
       {view.columns.length === 0 ? (
-        <p>
-          {m.readiness_no_classes()}{' '}
-          <Link to="/s/$schoolSlug/skole" params={{ schoolSlug }}>
+        <div className="flex flex-col items-start gap-3">
+          <p>{m.readiness_no_classes()}</p>
+          <Link
+            to="/s/$schoolSlug/skole"
+            params={{ schoolSlug }}
+            className={cn(
+              buttonStyles({ variant: 'secondary' }),
+              'no-underline',
+            )}
+          >
             {m.readiness_no_classes_link()}
           </Link>
-        </p>
+        </div>
       ) : null}
       {/* A wide school scrolls sideways from 768px; below that each row is a card (AC-9). */}
       <div className="md:overflow-x-auto">

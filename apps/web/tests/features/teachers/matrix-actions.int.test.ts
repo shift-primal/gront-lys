@@ -50,11 +50,17 @@ describe.skipIf(!testEnv)('the approvals matrix action', () => {
     teacherUser = await fx.user()
     teacher = await fx.member({ schoolId: school.id, userId: teacherUser })
     deputyUser = await fx.user()
-    await fx.member({
+    const deputy = await fx.member({
       schoolId: school.id,
       userId: deputyUser,
       role: 'deputy_lead',
     })
+    // Family names in bokmål order: Andersen, Berg, Øye (Ø last, not with O).
+    await dbs.owner.query(
+      `update member set family_name = case id when $1 then 'Øye' when $2 then 'Andersen'
+         else 'Berg' end where id in ($1, $2, $3)`,
+      [teacher, deputy, leader],
+    )
     officeUser = await fx.user()
     await fx.member({
       schoolId: school.id,
@@ -127,11 +133,12 @@ describe.skipIf(!testEnv)('the approvals matrix action', () => {
       { code: 'BE', label: 'Klasse BE', offered: false },
       { code: 'C', label: 'Klasse C', offered: false },
     ])
-    // The leader, the teacher and the deputy; never office or the deactivated member.
-    expect(view.rows.map((r) => r.role).sort()).toEqual([
-      'deputy_lead',
-      'faglig_leder',
-      'teacher',
+    // The deputy, the leader and the teacher by family name in bokmål order (AC-3); never
+    // office or the deactivated member.
+    expect(view.rows.map((r) => [r.role, r.name])).toEqual([
+      ['deputy_lead', 'Test Andersen'],
+      ['faglig_leder', 'Test Berg'],
+      ['teacher', 'Test Øye'],
     ])
     expect(view.rows.map((r) => r.memberId)).not.toContain(gone)
     const mine = view.rows.find((r) => r.memberId === teacher)

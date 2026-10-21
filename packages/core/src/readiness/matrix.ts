@@ -52,11 +52,14 @@ export function approvalsMatrix(
     (m) => atSchool(m) && teachingRoles.includes(m.role),
   )
   const rows = people.map((member): MatrixRow => {
-    const held = heldBy(member, today).filter(
-      (h) => h.row.endedOn === undefined,
+    // B78 is never authorised on its own (spec 0015), so it has no column and no cell.
+    const current = heldBy(member, today).filter(
+      (h) => h.row.endedOn === undefined && h.row.classCode !== 'B78',
     )
-    const activeCodes = held.filter((h) => h.active).map((h) => h.row.classCode)
-    const cells = held.flatMap((h): MatrixCell[] => {
+    const activeCodes = current
+      .filter((h) => h.active)
+      .map((h) => h.row.classCode)
+    const cells = current.flatMap((h): MatrixCell[] => {
       // Current rows are never `ended`; the guard narrows the type.
       if (h.state === 'ended') return []
       const b96 = h.row.classCode === 'B96' && b96WithoutBe(activeCodes)
@@ -82,9 +85,11 @@ export function approvalsMatrix(
   })
   // AC-4: offered classes but B78, then any other class a listed person holds.
   const offered = new Set(facts.offered.map((c) => c.code))
-  const held = new Set(rows.flatMap((r) => r.cells.map((c) => c.classCode)))
+  const heldCodes = new Set(
+    rows.flatMap((r) => r.cells.map((c) => c.classCode)),
+  )
   const order = new Map(facts.licenceClasses.map((c) => [c.code, c.sortOrder]))
-  const columns = [...new Set([...offered, ...held])]
+  const columns = [...new Set([...offered, ...heldCodes])]
     .filter((code) => code !== 'B78')
     .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
     .map((code) => ({ code, offered: offered.has(code) }))
