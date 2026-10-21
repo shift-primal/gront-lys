@@ -40,6 +40,7 @@ export function PrivacyPage() {
             m.privacy_data_events(),
             m.privacy_data_email(),
             m.privacy_data_last_school(),
+            m.privacy_data_problem_report(),
           ]}
         />
       </LegalSection>
@@ -49,6 +50,7 @@ export function PrivacyPage() {
             m.privacy_purpose_sign_in(),
             m.privacy_purpose_email(),
             m.privacy_purpose_abuse(),
+            m.privacy_purpose_support(),
           ]}
         />
         <p>{m.privacy_basis_text()}</p>

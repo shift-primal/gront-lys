@@ -109,6 +109,7 @@ describe('school actions (AC-2)', () => {
       error: 'read_only',
     })
     expect(can(closed, { kind: 'school', key: 'auditLog.read' }).ok).toBe(true)
+    expect(can(closed, { kind: 'school', key: 'support.report' }).ok).toBe(true)
   })
 
   it('never runs a school action for the system', () => {

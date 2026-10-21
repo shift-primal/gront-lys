@@ -1,6 +1,12 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Icon } from '@gront-lys/ui/icon'
-import { CircleUser, LogOut, ShieldCheck, User } from '@gront-lys/ui/icons'
+import {
+  CircleUser,
+  LogOut,
+  MessageSquareWarning,
+  ShieldCheck,
+  User,
+} from '@gront-lys/ui/icons'
 import {
   Menu,
   MenuContent,
@@ -21,6 +27,7 @@ import {
 } from '#/features/account/school-picker'
 import { amISystemAdmin } from '#/features/account/system-admin'
 import { signOut } from '#/features/auth/client'
+import { ReportDialog } from '#/features/support/report-dialog'
 
 // Asked once per page load: every sign in and sign out loads the page in full, so the answer
 // never outlives the account it was asked for.
@@ -49,7 +56,8 @@ async function switchableSchools(): Promise<readonly PickerSchool[]> {
 }
 
 // The signed in person's menu in the top bar: Konto and Logg ut (spec 0006, AC-6),
-// Administrasjon for a system admin only (spec 0008, AC-16), and for a person in two or more
+// Administrasjon for a system admin only (spec 0008, AC-16), "Meld fra om et problem" for
+// everyone (spec 0031, AC-1), and for a person in two or more
 // schools the school switcher, with the open school checked (scope #14); outside a school the
 // same list as plain links. Switching opens the
 // other school's inbox in the same session, so there is no new sign in.
@@ -65,6 +73,7 @@ export function AccountMenu({
   const router = useRouter()
   const [admin, setAdmin] = useState(false)
   const [schools, setSchools] = useState<readonly PickerSchool[]>([])
+  const [reporting, setReporting] = useState(false)
 
   const live = useRef(true)
 
@@ -109,60 +118,71 @@ export function AccountMenu({
   )
 
   return (
-    <Menu onOpenChange={(open) => open && loadSchools()}>
-      <MenuTrigger variant="ghost" iconOnly aria-label={m.account_menu()}>
-        <Icon icon={CircleUser} />
-      </MenuTrigger>
-      <MenuContent side={side} align={align}>
-        {schools.length > 1 && schoolSlug ? (
-          <>
-            <MenuRadioGroup value={schoolSlug} onValueChange={switchTo}>
-              <MenuGroupLabel>{m.account_menu_schools()}</MenuGroupLabel>
-              {schools.map((school) => (
-                <MenuRadioItem
-                  key={school.slug}
-                  value={school.slug}
-                  closeOnClick
-                >
-                  {schoolLabel(school)}
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-            <MenuSeparator />
-          </>
-        ) : null}
-        {schools.length > 1 && !schoolSlug ? (
-          // Outside a school (Konto, Velg skole) nothing is open, so these are plain links.
-          <>
-            <MenuGroup>
-              <MenuGroupLabel>{m.account_menu_schools()}</MenuGroupLabel>
-              {schools.map((school) => (
-                <MenuItem
-                  key={school.slug}
-                  onClick={() => switchTo(school.slug)}
-                >
-                  {schoolLabel(school)}
-                </MenuItem>
-              ))}
-            </MenuGroup>
-            <MenuSeparator />
-          </>
-        ) : null}
-        <MenuItem onClick={() => void router.navigate({ to: '/konto' })}>
-          <Icon icon={User} />
-          {m.account_menu_account()}
-        </MenuItem>
-        {admin ? (
-          <MenuItem onClick={() => void router.navigate({ to: '/admin' })}>
-            <Icon icon={ShieldCheck} />
-            {m.account_menu_admin()}
+    <>
+      <Menu onOpenChange={(open) => open && loadSchools()}>
+        <MenuTrigger variant="ghost" iconOnly aria-label={m.account_menu()}>
+          <Icon icon={CircleUser} />
+        </MenuTrigger>
+        <MenuContent side={side} align={align}>
+          {schools.length > 1 && schoolSlug ? (
+            <>
+              <MenuRadioGroup value={schoolSlug} onValueChange={switchTo}>
+                <MenuGroupLabel>{m.account_menu_schools()}</MenuGroupLabel>
+                {schools.map((school) => (
+                  <MenuRadioItem
+                    key={school.slug}
+                    value={school.slug}
+                    closeOnClick
+                  >
+                    {schoolLabel(school)}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+              <MenuSeparator />
+            </>
+          ) : null}
+          {schools.length > 1 && !schoolSlug ? (
+            // Outside a school (Konto, Velg skole) nothing is open, so these are plain links.
+            <>
+              <MenuGroup>
+                <MenuGroupLabel>{m.account_menu_schools()}</MenuGroupLabel>
+                {schools.map((school) => (
+                  <MenuItem
+                    key={school.slug}
+                    onClick={() => switchTo(school.slug)}
+                  >
+                    {schoolLabel(school)}
+                  </MenuItem>
+                ))}
+              </MenuGroup>
+              <MenuSeparator />
+            </>
+          ) : null}
+          <MenuItem onClick={() => void router.navigate({ to: '/konto' })}>
+            <Icon icon={User} />
+            {m.account_menu_account()}
           </MenuItem>
-        ) : null}
-        <MenuItem onClick={() => void signOut()}>
-          <Icon icon={LogOut} />
-          {m.sign_out()}
-        </MenuItem>
-      </MenuContent>
-    </Menu>
+          {admin ? (
+            <MenuItem onClick={() => void router.navigate({ to: '/admin' })}>
+              <Icon icon={ShieldCheck} />
+              {m.account_menu_admin()}
+            </MenuItem>
+          ) : null}
+          <MenuItem onClick={() => setReporting(true)}>
+            <Icon icon={MessageSquareWarning} />
+            {m.support_report_open()}
+          </MenuItem>
+          <MenuItem onClick={() => void signOut()}>
+            <Icon icon={LogOut} />
+            {m.sign_out()}
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+      <ReportDialog
+        open={reporting}
+        onOpenChange={setReporting}
+        schoolSlug={schoolSlug}
+      />
+    </>
   )
 }
