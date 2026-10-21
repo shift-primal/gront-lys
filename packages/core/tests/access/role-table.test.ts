@@ -738,6 +738,12 @@ describe('the role table (AC-17)', () => {
     }
   })
 
+  it('Report a problem: every role, also in a closed school (spec 0031, AC-5)', () => {
+    for (const a of [fl, deputy, teacher, office]) {
+      expect(school(a, { kind: 'school', key: 'support.report' })).toBe(true)
+    }
+  })
+
   it('Generate reports: the faglig leder and the deputy', () => {
     expect(school(fl, { kind: 'school', key: 'report.generate' })).toBe(true)
     expect(school(deputy, { kind: 'school', key: 'report.generate' })).toBe(

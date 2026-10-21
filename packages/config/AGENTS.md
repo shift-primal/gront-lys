@@ -17,6 +17,6 @@ Shared setup every process uses: the env schema, the logger, the Sentry privacy 
 ## Conventions
 
 - A new env var goes into `serverEnvSchema` (or `authEnvSchema` or `emailEnvSchema` when one process alone reads it) and the root `.env.schema` in the same change (secrets marked `@sensitive`, read from Bitwarden Secrets Manager with `bitwarden()`); see spec 0012 and `docs/runbooks/secrets-manager.md`.
-- Loosening the logger redaction or the Sentry data settings needs a stated reason; both protect personal data.
+- Loosening the logger redaction or the Sentry data settings needs a stated reason; both protect personal data. Sentry feedback events skip `beforeSend`, so the one sender of them (the problem report, spec 0031) scrubs its text with `scrubText` itself.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

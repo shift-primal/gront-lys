@@ -34,6 +34,7 @@ Who may see a case is decided by the database itself: one SQL function behind ro
 | Key | Roles |
 |---|---|
 | `case.list`, `case.read`, `case.create`, `case.update` | all four (RLS and the case helpers decide the rest) |
+| `support.report` (spec 0031) | all four, not a write |
 | `report.generate` | `faglig_leder`, `deputy_lead` |
 | `authorisation.confirm`, `deputyArea.assign`, `member.invite`, `member.resetAccess`, `member.changeRole`, `member.deactivate`, `member.reactivate`, `member.handover`, `member.withdrawInvite`, `school.editInfo`, `personalData.manage`, `auditLog.read`, `feedback.read` | `faglig_leder` |
 | `teacher.viewCard` | `faglig_leder`; self for `teacher`, `deputy_lead` |

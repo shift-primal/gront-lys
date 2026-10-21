@@ -196,6 +196,7 @@ export function AccountRetention() {
         m.legal_keep_sign_in_limit(),
         m.legal_keep_reset_link(),
         m.legal_keep_invite(),
+        m.legal_keep_problem_report(),
         m.legal_keep_backup(),
         m.legal_keep_restore_history(),
       ]}

@@ -61,6 +61,9 @@ export const schoolActions = {
   'personalData.manage': { roles: leaderOnly, write: true },
   'auditLog.read': { roles: leaderOnly },
   'feedback.read': { roles: leaderOnly },
+  // "Meld fra om et problem" (spec 0031, AC-5): everyone, and not a write, so a closed school's
+  // last faglig leder can still report.
+  'support.report': { roles: everyRole },
 } as const satisfies Readonly<Record<string, SchoolRule>>
 
 export type SchoolActionKey = keyof typeof schoolActions

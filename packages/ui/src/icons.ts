@@ -31,6 +31,7 @@ export {
   LogOut,
   Menu,
   MessageSquare,
+  MessageSquareWarning,
   Monitor,
   Moon,
   PanelLeft,
