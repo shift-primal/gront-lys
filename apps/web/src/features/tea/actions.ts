@@ -20,31 +20,16 @@ import {
   memberStatus,
   updateCase,
 } from '@gront-lys/db'
-import { m } from '@gront-lys/i18n/messages'
 import type { z } from 'zod'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
 import { staleOf } from '#/features/cases/actions'
-import { categoryLabel, numericDayText } from '#/features/cases/labels'
+import { teaTitle } from './title'
 
 // The bodies of the TEA deviation server functions (spec 0021), each run by `schoolHandler`
 // inside the school's transaction after the school action's check.
 
 export type TeaReportData = z.output<typeof teaReportForm> & {
   readonly slug: string
-}
-
-// The title (AC-2): "<feiltype>, <klasse>, <opplæringsdato>", built here with Paraglide and never
-// with the elevnummer, so the student never shows in a list, the inbox, a log or an email.
-export function teaTitle(input: {
-  readonly category: string
-  readonly classCode: string
-  readonly trainingOn: string
-}): string {
-  return m.tea_title({
-    error: categoryLabel('tea_deviation', input.category),
-    classCode: input.classCode,
-    date: numericDayText(input.trainingOn),
-  })
 }
 
 // "Meld TEA-avvik" (AC-2): the case, its reporter and "Meldingen" in one change, owned by the

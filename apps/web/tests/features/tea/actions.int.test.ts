@@ -179,6 +179,24 @@ describe.skipIf(!testEnv)('TEA deviations through the server functions', () => {
     expect(leader.category).toBe('not_registered')
   })
 
+  it('rebuilds the title when "Meldingen" gets another training date (AC-2, issue 164)', async () => {
+    const reference = await reported()
+    const before = await page('leader', reference)
+    const earlier = addDays(trainingOn, -2)
+    const saved = await save(
+      'leader',
+      before,
+      'report',
+      { ...before.teaReport?.content, trainingOn: earlier },
+      before.teaReport?.version,
+    )
+    expect(saved.ok).toBe(true)
+    const after = await page('leader', reference)
+    const [year, month, day] = earlier.split('-')
+    expect(after.title).toBe(`Ikke meldt inn, B, ${day}.${month}.${year}`)
+    expect(after.dueOn).toBe(addDays(earlier, 4))
+  })
+
   it('derives the due date four calendar days after the training (AC-5)', async () => {
     const leader = await page('leader', await reported())
     expect(leader.dueOn).toBe(addDays(trainingOn, 4))

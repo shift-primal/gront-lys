@@ -121,6 +121,7 @@ import {
 } from '@gront-lys/db'
 import { z } from 'zod'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
+import { derivedTitle } from '#/features/tea/title'
 
 // The bodies of the case server functions (spec 0007), each run by `schoolHandler` inside the
 // school's transaction after the school action's check. Kept apart from `createServerFn` so the
@@ -1314,7 +1315,8 @@ export async function updateCaseFieldsAction({
   if (keys.length === 0) {
     return { ok: true as const, value: { version: data.expectedVersion } }
   }
-  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  // A TEA deviation's title follows its error type and class (issue 164).
+  const ctx = { now: new Date(), actor: timelineActor(actor), derivedTitle }
   const { ownerMemberId } = fields
   const result = await updateCase(tx, {
     caseId: data.caseId,
@@ -1393,7 +1395,8 @@ export async function saveDeviationSectionAction({
   actor,
   data,
 }: SchoolHandlerContext<SectionData>) {
-  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  // A TEA deviation's title follows the training date in "Meldingen" (issue 164).
+  const ctx = { now: new Date(), actor: timelineActor(actor), derivedTitle }
   const suggestion = uuid.safeParse(data.content.suggestedAffectedMemberId)
   const result = await updateCase(tx, {
     caseId: data.caseId,

@@ -20,6 +20,7 @@ export {
   changeFields,
   changeStep,
   createCase,
+  type DerivedTitleInput,
   defaultOwnerOf,
   isEmptyChange,
   linkCases,
