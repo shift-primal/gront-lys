@@ -366,13 +366,14 @@ describe.skipIf(!testEnv)('permission model on the app role', () => {
     const tables = ['case_file', 'case_event', 'case_person', 'case_section']
     const counts = await dbs.app.db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.school_id', ${a.id}, true)`)
-      return Promise.all(
-        tables.map((t) =>
-          tx
-            .execute<{ n: number }>(sql.raw(`select count(*) as n from ${t}`))
-            .then((r) => Number(r.rows[0]?.n)),
-        ),
-      )
+      const found: number[] = []
+      for (const t of tables) {
+        const r = await tx.execute<{ n: number }>(
+          sql.raw(`select count(*) as n from ${t}`),
+        )
+        found.push(Number(r.rows[0]?.n))
+      }
+      return found
     })
     expect(counts).toEqual([0, 0, 0, 0])
 

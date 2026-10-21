@@ -53,7 +53,8 @@ describe.skipIf(!testEnv)('readReadinessFacts', () => {
       { userId: leaderUser, slug: school.slug },
       (tx) => readReadinessFacts(tx),
     )
-    expect(read.ok && read.value.facts.members.map((m) => m.id)).toEqual([
+    if (!read.ok) throw new Error(read.error)
+    expect(read.value.facts.members.map((m) => m.id)).toEqual([
       ids.leader,
       ids.zahl,
       ids.oen,

@@ -366,7 +366,7 @@ function classReadiness(
     }
   }
   // Yellow: offering a class breaks no rule, only teaching it without a qualified teacher does
-  // (tof § 6-6 (1) f, issue 164).
+  // (tof § 6-6 (1) f, issue 164). Left out beside a red gap, which the leader fixes first.
   if (teacherCount === 0 && !gaps.some((g) => g.tone === 'danger')) {
     gaps.push({
       kind: 'no_teacher',
