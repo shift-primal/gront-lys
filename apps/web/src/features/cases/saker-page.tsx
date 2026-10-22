@@ -31,7 +31,7 @@ import { badgeCode, CaseCountdown, dateText, kindOf } from './case-row'
 import { stepLabel } from './labels'
 import type { SakerList } from './saker-actions'
 import { listSaker } from './server'
-import { type SplitSearch, sakerSearch } from './split-search'
+import { type SplitSearch, sakerSearch, sakerTarget } from './split-search'
 
 const kindWords: Readonly<Record<SakerKind, () => string>> = {
   avv: m.saker_kind_avv,
@@ -109,11 +109,13 @@ export function SakerPage({
           current={filters.type}
           schoolSlug={schoolSlug}
           filters={filters}
+          selected={selected}
         />
         <FilterSheet
           filters={filters}
           classes={list.classes}
           schoolSlug={schoolSlug}
+          selected={selected}
         />
       </div>
       {rows.length === 0 ? (
@@ -132,7 +134,7 @@ export function SakerPage({
             heading={m.saker_empty_filtered_title()}
             text={m.saker_empty_filtered_text()}
             action={
-              <Link to="/s/$schoolSlug/saker" params={{ schoolSlug }}>
+              <Link {...sakerTarget(schoolSlug, selected, {})}>
                 {m.saker_empty_filtered_reset()}
               </Link>
             }
@@ -197,19 +199,20 @@ function KindChips({
   current,
   schoolSlug,
   filters,
+  selected,
 }: {
   readonly kinds: readonly SakerKind[]
   readonly current: SakerKind | undefined
   readonly schoolSlug: string
   readonly filters: SakerFilters
+  readonly selected: string | undefined
 }) {
   const navigate = useNavigate()
+  // Beside an open record the record stays open (spec 0032, AC-16).
   const choose = (type: SakerKind | undefined) =>
-    void navigate({
-      to: '/s/$schoolSlug/saker',
-      params: { schoolSlug },
-      search: sakerSearch({ ...filters, type }),
-    })
+    void navigate(
+      sakerTarget(schoolSlug, selected, sakerSearch({ ...filters, type })),
+    )
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a fieldset of inputs
     <div
@@ -248,10 +251,12 @@ function FilterSheet({
   filters,
   classes,
   schoolSlug,
+  selected,
 }: {
   readonly filters: SakerFilters
   readonly classes: readonly ClassOption[]
   readonly schoolSlug: string
+  readonly selected: string | undefined
 }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -285,11 +290,7 @@ function FilterSheet({
           onSubmit={(event) => {
             event.preventDefault()
             setOpen(false)
-            void navigate({
-              to: '/s/$schoolSlug/saker',
-              params: { schoolSlug },
-              search: sakerSearch(draft),
-            })
+            void navigate(sakerTarget(schoolSlug, selected, sakerSearch(draft)))
           }}
         >
           <Field label={m.saker_filter_status()} layout="group">

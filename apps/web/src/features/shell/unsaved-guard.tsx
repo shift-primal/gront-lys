@@ -5,10 +5,18 @@ import { useBlocker } from '@tanstack/react-router'
 
 // Leaving the page with unsaved input asks first (spec 0005, AC-8): the router's blocker drives our Dialog,
 // and the browser's own prompt covers closing the tab. A click outside does not close it, so a stray click
-// cannot answer for the person.
-export function UnsavedGuard({ when }: { readonly when: boolean }) {
+// cannot answer for the person. `allowSearchChange` lets a change of the search alone through, for a
+// page that stays mounted across it (a record beside its list, whose filters change).
+export function UnsavedGuard({
+  when,
+  allowSearchChange = false,
+}: {
+  readonly when: boolean
+  readonly allowSearchChange?: boolean
+}) {
   const blocker = useBlocker({
-    shouldBlockFn: () => when,
+    shouldBlockFn: ({ current, next }) =>
+      when && !(allowSearchChange && current.pathname === next.pathname),
     enableBeforeUnload: () => when,
     withResolver: true,
   })

@@ -15,6 +15,7 @@ const ScopeContext = createContext<Report | undefined>(undefined)
 
 // One leave check for a whole record (spec 0032, AC-16): every section inside reports whether it
 // holds unsaved input, and one blocker asks once before another row, another page or a reload.
+// A filter change on the list beside it only changes the search, and the record stays as it is.
 export function UnsavedScope({ children }: { readonly children: ReactNode }) {
   const [dirty, setDirty] = useState<ReadonlySet<string>>(() => new Set())
   // Stable, so a section's report runs only when its own dirty state changes.
@@ -32,7 +33,7 @@ export function UnsavedScope({ children }: { readonly children: ReactNode }) {
   return (
     <ScopeContext value={report}>
       {children}
-      <UnsavedGuard when={dirty.size > 0} />
+      <UnsavedGuard when={dirty.size > 0} allowSearchChange />
     </ScopeContext>
   )
 }

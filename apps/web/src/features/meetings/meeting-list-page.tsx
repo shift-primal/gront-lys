@@ -26,9 +26,9 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { badgeCode, CaseCountdown } from '#/features/cases/case-row'
 import { categoryLabel, dayText, stepLabel } from '#/features/cases/labels'
+import { moterTarget } from '#/features/cases/split-search'
 import type { MeetingList } from './actions'
 import {
-  meetingFiltersOf,
   meetingFiltersPlain,
   meetingSearchOf,
   meetingTabWords,
@@ -147,16 +147,24 @@ export function MeetingListPage({
         actions={create('secondary')}
         level={selected ? 2 : 1}
       />
-      <Tabs schoolSlug={schoolSlug} />
+      <Tabs schoolSlug={schoolSlug} list={list} selected={selected} />
       <section aria-labelledby="moter-fane" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <h2 id="moter-fane" className="text-xl">
             {meetingTabWords[tab]()}
           </h2>
-          <FilterSheet schoolSlug={schoolSlug} list={list} />
+          <FilterSheet
+            schoolSlug={schoolSlug}
+            list={list}
+            selected={selected}
+          />
         </div>
         {rows.length === 0 ? (
-          <Empty schoolSlug={schoolSlug} filters={list.filters} />
+          <Empty
+            schoolSlug={schoolSlug}
+            filters={list.filters}
+            selected={selected}
+          />
         ) : (
           <ListRows>
             {rows.map((row) => (
@@ -263,23 +271,31 @@ function Row({
 
 // "Kommende" and "Tidligere" as links in a `TabNav`, each a whole URL, marked as the current page
 // when the list shows that tab. The filters carry over to the other tab, all but "Status", whose
-// steps belong to one tab only. Built on the URL as it is now, like the filters.
-function Tabs({ schoolSlug }: { readonly schoolSlug: string }) {
+// steps belong to one tab only. Beside an open record the record stays open.
+function Tabs({
+  schoolSlug,
+  list,
+  selected,
+}: {
+  readonly schoolSlug: string
+  readonly list: MeetingList
+  readonly selected: string | undefined
+}) {
+  const { filters } = list
   return (
     <TabNav label={m.meetings_tabs()}>
       {meetingListTabs.map((key) => (
         <Link
           key={key}
-          to="/s/$schoolSlug/moter"
-          params={{ schoolSlug }}
-          search={(current) => {
-            const filters = meetingFiltersOf(current)
-            return meetingSearchOf(
+          {...moterTarget(
+            schoolSlug,
+            selected,
+            meetingSearchOf(
               filters.tab === key
                 ? filters
                 : { ...filters, tab: key, status: undefined },
-            )
-          }}
+            ),
+          )}
           activeOptions={{ exact: true, includeSearch: true }}
           className={tabLinkStyles}
         >
@@ -298,9 +314,11 @@ const stepWords = (step: MeetingListStep) => stepLabel('meeting', step)
 function FilterSheet({
   schoolSlug,
   list,
+  selected,
 }: {
   readonly schoolSlug: string
   readonly list: MeetingList
+  readonly selected: string | undefined
 }) {
   const navigate = useNavigate()
   const { filters } = list
@@ -337,11 +355,9 @@ function FilterSheet({
           onSubmit={(event) => {
             event.preventDefault()
             setOpen(false)
-            void navigate({
-              to: '/s/$schoolSlug/moter',
-              params: { schoolSlug },
-              search: meetingSearchOf(draft),
-            })
+            void navigate(
+              moterTarget(schoolSlug, selected, meetingSearchOf(draft)),
+            )
           }}
         >
           <Field label={m.meetings_filter_kind()}>
@@ -429,9 +445,11 @@ function FilterSheet({
 function Empty({
   schoolSlug,
   filters,
+  selected,
 }: {
   readonly schoolSlug: string
   readonly filters: MeetingListFilters
+  readonly selected: string | undefined
 }) {
   if (!meetingFiltersPlain(filters)) {
     return (
@@ -440,14 +458,16 @@ function Empty({
         text={m.meetings_filter_empty()}
         action={
           <Link
-            to="/s/$schoolSlug/moter"
-            params={{ schoolSlug }}
-            search={meetingSearchOf({
-              tab: filters.tab,
-              status: undefined,
-              participant: undefined,
-              category: undefined,
-            })}
+            {...moterTarget(
+              schoolSlug,
+              selected,
+              meetingSearchOf({
+                tab: filters.tab,
+                status: undefined,
+                participant: undefined,
+                category: undefined,
+              }),
+            )}
             className={cn(
               buttonStyles({ variant: 'secondary' }),
               'no-underline',
@@ -475,9 +495,11 @@ function Empty({
       }
       action={
         <Link
-          to="/s/$schoolSlug/moter"
-          params={{ schoolSlug }}
-          search={meetingSearchOf({ ...filters, tab: other })}
+          {...moterTarget(
+            schoolSlug,
+            selected,
+            meetingSearchOf({ ...filters, tab: other }),
+          )}
           className={cn(buttonStyles({ variant: 'secondary' }), 'no-underline')}
         >
           {other === 'kommende'

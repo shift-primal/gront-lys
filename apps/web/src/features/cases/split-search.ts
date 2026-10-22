@@ -51,3 +51,33 @@ function dropUndefined<T extends object>(value: T): T {
     Object.entries(value).filter(([, v]) => v !== undefined),
   ) as T
 }
+
+// Where a list's own filter, tab and reset links go (spec 0032, AC-16): its page, or, beside an
+// open record, that record's address with the list's search, so the record stays open.
+export function sakerTarget(
+  schoolSlug: string,
+  selected: string | undefined,
+  search: SplitSearch,
+) {
+  return selected === undefined
+    ? ({ to: '/s/$schoolSlug/saker', params: { schoolSlug }, search } as const)
+    : ({
+        to: '/s/$schoolSlug/saker/$reference',
+        params: { schoolSlug, reference: selected },
+        search,
+      } as const)
+}
+
+export function moterTarget(
+  schoolSlug: string,
+  selected: string | undefined,
+  search: MeetingListSearch,
+) {
+  return selected === undefined
+    ? ({ to: '/s/$schoolSlug/moter', params: { schoolSlug }, search } as const)
+    : ({
+        to: '/s/$schoolSlug/saker/$reference',
+        params: { schoolSlug, reference: selected },
+        search: { fra: 'moter', ...search },
+      } as const)
+}
