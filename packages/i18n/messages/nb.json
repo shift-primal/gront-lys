@@ -2812,7 +2812,7 @@
   "meld_lead": "Velg det som passer best. Du svarer på ett eller to spørsmål, resten kan vente.",
   "meld_choices": "Hva vil du melde",
   "meld_avvik": "Noe gikk galt",
-  "meld_avvik_meta": "En hendelse, eller en rutine som ikke ble fulgt",
+  "meld_avvik_meta": "En hendelse eller en brutt rutine",
   "meld_tea": "Feil i TSK",
   "meld_tea_meta": "Opplæring registrert feil eller for sent",
   "meld_tiltak": "Et tiltak",
