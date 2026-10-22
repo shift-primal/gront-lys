@@ -254,9 +254,9 @@ Tracer Bullet: each milestone is one pull request that shows the new look workin
 
 ## Follow-up
 
-- [ ] Open an issue: a "Klar for tilsyn" view (out of scope here, chosen 2026-10-22).
-- [ ] Open an issue: remove the redirect routes once no email older than a set age can point at them.
-- [ ] Open an issue: search across Saker (scope Slice 6, "find anything"), now that one list exists.
+- A "Klar for tilsyn" view: out of scope here, noted on [#147](https://github.com/shift-primal/gront-lys-app/issues/147).
+- Remove the redirect routes: [#202](https://github.com/shift-primal/gront-lys-app/issues/202).
+- Search across Saker, now that one list exists: [#138](https://github.com/shift-primal/gront-lys-app/issues/138).
 
 ## Rationale
 
