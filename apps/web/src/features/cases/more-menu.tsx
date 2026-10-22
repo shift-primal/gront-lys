@@ -49,7 +49,7 @@ export function MoreMenu({
   return (
     <>
       <Menu>
-        <MenuTrigger variant="ghost">{m.case_more()}</MenuTrigger>
+        <MenuTrigger variant="secondary">{m.case_more()}</MenuTrigger>
         <MenuContent align="end">
           {page.canSpawn ? (
             <MenuItem

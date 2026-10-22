@@ -12,9 +12,10 @@ const sides = {
   left: 'inset-y-0 left-0 w-72 border-r border-border data-ending-style:-translate-x-full data-starting-style:-translate-x-full',
   right:
     'inset-y-0 right-0 w-72 border-l border-border data-ending-style:translate-x-full data-starting-style:translate-x-full',
-  // A bottom sheet on a phone: rounded at the top, never taller than most of the screen.
+  // A bottom sheet on a phone: rounded at the top, never taller than most of the screen. From
+  // 1024px a centred dialog that fades like Dialog (spec 0032).
   bottom:
-    'inset-x-0 bottom-0 max-h-sheet rounded-t-sheet border-t border-border data-ending-style:translate-y-full data-starting-style:translate-y-full',
+    'inset-x-0 bottom-0 max-h-sheet rounded-t-overlay border-t border-border data-ending-style:translate-y-full data-starting-style:translate-y-full lg:inset-auto lg:top-1/2 lg:left-1/2 lg:w-full lg:max-w-text lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-overlay lg:border lg:p-6 lg:transition-opacity lg:data-ending-style:-translate-y-1/2 lg:data-ending-style:opacity-0 lg:data-starting-style:-translate-y-1/2 lg:data-starting-style:opacity-0',
 } as const
 
 // An edge anchored panel (left, right, or a bottom sheet) on Base UI Dialog: modal, traps focus, closes on Escape and on a click outside,

@@ -95,7 +95,13 @@ export function SectionBlock({
         </h2>
         {action && shown ? <div className="shrink-0">{action}</div> : null}
       </div>
-      <div id={bodyId} hidden={!shown} className="flex flex-col gap-4 pb-5">
+      {/* An empty child (a live region waiting for its message) takes back its gap, so the
+          block's foot matches its head. */}
+      <div
+        id={bodyId}
+        hidden={!shown}
+        className="flex flex-col gap-4 pb-5 *:empty:-mt-4"
+      >
         {children}
       </div>
     </section>

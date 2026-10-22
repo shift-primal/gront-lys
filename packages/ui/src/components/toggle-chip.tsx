@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 
-// A pill that filters a list (Alle, Forfalt, …). It is a toggle button with `aria-pressed`. Pressed shows a check
-// icon, a border and weight 600 as well as the tint, so the state never rests on colour alone.
+// A square chip that filters a list (Alle, Avvik, …). It is a toggle button with `aria-pressed`. Pressed is a
+// fill and weight 600 against the outlined rest state, so the state never rests on colour alone. It keeps its
+// words on one line and never shrinks; a strip of chips scrolls instead.
 export function ToggleChip({
   pressed,
   onPressedChange,
@@ -20,7 +21,7 @@ export function ToggleChip({
       aria-pressed={pressed}
       onClick={() => onPressedChange(!pressed)}
       className={cn(
-        'inline-flex min-h-control cursor-pointer items-center gap-2 rounded-control border px-4 text-sm transition-colors duration-(--motion-fast) ease-ui',
+        'inline-flex min-h-control shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-control border px-4 text-sm transition-colors duration-(--motion-fast) ease-ui',
         pressed
           ? 'border-primary bg-primary font-semibold text-on-primary'
           : 'border-border-control bg-surface font-medium text-text hover:bg-hover',
