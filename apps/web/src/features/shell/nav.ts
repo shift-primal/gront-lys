@@ -168,6 +168,24 @@ export function tabsFor(role: MemberRole): readonly TabItem[] {
   ]
 }
 
+// A record opened from I dag or Møter lives at Saker's address (`/saker/<ref>?fra=…`), but the list
+// beside it, and so the current place, is the one `fra` names (spec 0032, AC-16).
+const listOwners: Readonly<Record<string, NavItem['to']>> = {
+  'i-dag': today.to,
+  moter: meetings.to,
+}
+
+export function listOwnerOf(location: {
+  readonly pathname: string
+  readonly search: { readonly fra?: unknown }
+}): NavItem['to'] | undefined {
+  const { fra } = location.search
+  if (typeof fra !== 'string' || !/\/saker\/[^/]+$/.test(location.pathname)) {
+    return undefined
+  }
+  return Object.hasOwn(listOwners, fra) ? listOwners[fra] : undefined
+}
+
 // The count an item shows, if any: the cases in Neste for I dag.
 export function navCount(
   item: NavItem,

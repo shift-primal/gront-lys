@@ -13,6 +13,7 @@ import {
   navCountText,
   navFor,
 } from './nav'
+import { NavItemLink } from './nav-link'
 import { useReportProblem } from './report-problem'
 
 // The current item: bold text and a thin outline in the primary colour at the control radius; no
@@ -34,13 +35,7 @@ function NavLink({
 }) {
   const count = navCount(item, school)
   return (
-    <Link
-      to={item.to}
-      params={{ schoolSlug: school.slug }}
-      // A page under the item's path (a teacher card under Lærere) marks it current too (issue 164).
-      activeOptions={{ exact: false }}
-      className={navLinkStyles}
-    >
+    <NavItemLink item={item} schoolSlug={school.slug} className={navLinkStyles}>
       {item.label(school.role)}
       {count > 0 ? (
         <>
@@ -53,7 +48,7 @@ function NavLink({
           <VisuallyHidden>, {navCountLabel(count)}</VisuallyHidden>
         </>
       ) : null}
-    </Link>
+    </NavItemLink>
   )
 }
 

@@ -5,6 +5,7 @@ import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link } from '@tanstack/react-router'
 import type { ShellSchool } from './app-shell'
 import { navCount, navCountLabel, navCountText, tabsFor } from './nav'
+import { NavItemLink } from './nav-link'
 
 // The current tab: bold text in the primary colour and a 3px line above it (spec 0032, AC-8).
 const tabStyles =
@@ -55,12 +56,9 @@ export function TabBar({ school }: { readonly school: ShellSchool }) {
           const count = navCount(item, school)
           return (
             <li key={item.to}>
-              <Link
-                to={item.to}
-                params={params}
-                // A page under the item's path (a teacher card under Lærere) marks it current too
-                // (issue 164).
-                activeOptions={{ exact: false }}
+              <NavItemLink
+                item={item}
+                schoolSlug={school.slug}
                 className={tabStyles}
               >
                 <span className="relative flex">
@@ -79,7 +77,7 @@ export function TabBar({ school }: { readonly school: ShellSchool }) {
                 {count > 0 ? (
                   <VisuallyHidden>, {navCountLabel(count)}</VisuallyHidden>
                 ) : null}
-              </Link>
+              </NavItemLink>
             </li>
           )
         })}

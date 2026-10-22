@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { describe, expect, it } from 'vitest'
 import {
+  listOwnerOf,
   type NavItem,
   navCount,
   navCountLabel,
@@ -149,5 +150,30 @@ describe('navGroups', () => {
   it('caps the count text at 99+', () => {
     expect(navCountText(99)).toBe('99')
     expect(navCountText(100)).toBe('99+')
+  })
+
+  // Spec 0032, AC-16: a record opened from I dag or Møter marks that list, not Saker.
+  it('marks the list a record was opened from as the current place', () => {
+    const record = '/s/skole/saker/AVV-2'
+    expect(listOwnerOf({ pathname: record, search: { fra: 'i-dag' } })).toBe(
+      '/s/$schoolSlug/i-dag',
+    )
+    expect(listOwnerOf({ pathname: record, search: { fra: 'moter' } })).toBe(
+      '/s/$schoolSlug/moter',
+    )
+    expect(listOwnerOf({ pathname: record, search: {} })).toBeUndefined()
+    expect(
+      listOwnerOf({ pathname: record, search: { fra: 'toString' } }),
+    ).toBeUndefined()
+    // Only a record: a form's `fra` is the case it starts from.
+    expect(
+      listOwnerOf({
+        pathname: '/s/skole/meld/tiltak',
+        search: { fra: 'i-dag' },
+      }),
+    ).toBeUndefined()
+    expect(
+      listOwnerOf({ pathname: '/s/skole/saker', search: { fra: 'i-dag' } }),
+    ).toBeUndefined()
   })
 })
