@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Sanntid prototype v9 (2026-10-22), the target look for spec 0032. Example data only. Open it in a browser. -->
+</head>
+<body style="margin:0">
+<title>Grønt Lys Sanntid</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* v9: v8's light, square look on the spec 0032 tokens. Rows run edge to edge with hairlines; one list pattern everywhere. */
+:root{
+  --ground:#F5F6F8;--panel:#FFFFFF;--ink:#141B2D;--muted:#566074;--line:#E3E6EC;--line-control:#7E879A;--hover:#F0F2F6;--note:#EEF1F6;
+  --primary:#141B2D;--primary-hover:#232C42;--on-primary:#FFFFFF;--focus:#2F6BC4;--link:#2559A8;
+  --head:#E9EDF4;--head-ink:#141B2D;--head-muted:#566074;--head-line:#CDD4E0;--head-hover:#DDE2EB;--head-tile:#141B2D;--meld:#4B5D85;--on-meld:#FFFFFF;--lens:#3BD17F;--lens-glow:rgba(59,209,127,.45);
+  --ok:#1F6E43;--ok-bg:#DDF1E5;--ok-bd:#9ED3B3;
+  --warn:#8A5A00;--warn-bg:#FBE7B6;--warn-bd:#E8C567;
+  --danger:#B3261E;--danger-bg:#FBE3E0;--danger-bd:#EFA59C;
+  --info:#35527A;--info-bg:#E3EAF4;--info-bd:#A9BCD8;
+  --k-avv:#2F63B8;--k-tea:#A12F6C;--k-til:#4A4EB0;--k-hos:#7243A8;--k-mot:#0E6678;--k-plan:#4A5873;--on-kind:#FFFFFF;
+  --font:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fs-12:.75rem;--fs-14:.875rem;--fs-16:1rem;--fs-18:1.125rem;--fs-22:1.375rem;--fs-26:1.625rem;--fs-32:2rem;--fs-label:.8125rem;
+  --r-badge:4px;--r-ctl:6px;--r-overlay:8px;
+  --e-raised:0 1px 2px rgba(20,27,45,.06),0 2px 8px rgba(20,27,45,.08);
+  --e-bar:0 -1px 2px rgba(20,27,45,.04),0 -4px 16px rgba(20,27,45,.06);
+  --e-overlay:0 2px 6px rgba(20,27,45,.08),0 12px 32px rgba(20,27,45,.16);
+  --m-fast:120ms;--m-base:200ms;--m-slow:320ms;--ease:cubic-bezier(.2,.7,.2,1);
+  --control-h:48px;
+  --gl:max(16px,env(safe-area-inset-left,0px));--gr:max(16px,env(safe-area-inset-right,0px));
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0E1320;--panel:#161D2C;--ink:#E9EDF5;--muted:#A3ADC1;--line:#283247;--line-control:#69748B;--hover:#1C2436;--note:#1A2233;
+  --primary:#E9EDF5;--primary-hover:#FFFFFF;--on-primary:#0E1320;--focus:#7FA9EE;--link:#8CB4F2;
+  --head:#1A2232;--head-ink:#E9EDF5;--head-muted:#A3ADC1;--head-line:#2E3950;--head-hover:#232C40;--head-tile:#0E1320;--meld:#E9EDF5;--on-meld:#0E1320;
+  --ok:#7FD6A2;--ok-bg:#163526;--ok-bd:#2C5C40;--warn:#F2C76B;--warn-bg:#3A2D0E;--warn-bd:#6B5520;
+  --danger:#F2A097;--danger-bg:#3D1A17;--danger-bd:#7A3A33;--info:#A9C2E8;--info-bg:#1B2940;--info-bd:#3A5378;
+  --k-avv:#2B5CAD;--k-tea:#97295F;--k-til:#4448A5;--k-hos:#683C9E;--k-mot:#0C5E6F;--k-plan:#455270;
+  --e-raised:0 1px 2px rgba(0,0,0,.4),0 2px 8px rgba(0,0,0,.3);--e-bar:0 -1px 2px rgba(0,0,0,.3),0 -4px 16px rgba(0,0,0,.3);
+  --e-overlay:0 2px 6px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ground:#0E1320;--panel:#161D2C;--ink:#E9EDF5;--muted:#A3ADC1;--line:#283247;--line-control:#69748B;--hover:#1C2436;--note:#1A2233;
+  --primary:#E9EDF5;--primary-hover:#FFFFFF;--on-primary:#0E1320;--focus:#7FA9EE;--link:#8CB4F2;
+  --head:#1A2232;--head-ink:#E9EDF5;--head-muted:#A3ADC1;--head-line:#2E3950;--head-hover:#232C40;--head-tile:#0E1320;--meld:#E9EDF5;--on-meld:#0E1320;
+  --ok:#7FD6A2;--ok-bg:#163526;--ok-bd:#2C5C40;--warn:#F2C76B;--warn-bg:#3A2D0E;--warn-bd:#6B5520;
+  --danger:#F2A097;--danger-bg:#3D1A17;--danger-bd:#7A3A33;--info:#A9C2E8;--info-bg:#1B2940;--info-bd:#3A5378;
+  --k-avv:#2B5CAD;--k-tea:#97295F;--k-til:#4448A5;--k-hos:#683C9E;--k-mot:#0C5E6F;--k-plan:#455270;
+  --e-raised:0 1px 2px rgba(0,0,0,.4),0 2px 8px rgba(0,0,0,.3);--e-bar:0 -1px 2px rgba(0,0,0,.3),0 -4px 16px rgba(0,0,0,.3);
+  --e-overlay:0 2px 6px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}
+/* Trial: green #007450 as the main colour, neutrals tinted toward it. Status colours stay as they are. */
+:root[data-brand="green"]{
+  --ground:#F4F7F5;--panel:#FFFFFF;--ink:#132019;--muted:#52615A;--line:#E1E8E4;--line-control:#7A8A82;--hover:#EDF3F0;--note:#E6EFEA;
+  --primary:#007450;--primary-hover:#005E41;--on-primary:#FFFFFF;--link:#007450;
+  --head:#E6F2EC;--head-ink:#132019;--head-muted:#52615A;--head-line:#CFE2D8;--head-hover:#D6EADF;--head-tile:#132019;--meld:#007450;--on-meld:#FFFFFF}
+/* Dark: neutral charcoal ground and surfaces; green only on accents. */
+@media (prefers-color-scheme:dark){:root[data-brand="green"]:not([data-theme="light"]){
+  --ground:#0F1214;--panel:#171B1E;--ink:#E8ECEE;--muted:#A5ADB3;--line:#272D31;--line-control:#6A737A;--hover:#1D2226;--note:#1A1F22;
+  --primary:#4CC99A;--primary-hover:#5AD3A3;--on-primary:#0B1511;--link:#4CC99A;
+  --head:#1A1F23;--head-ink:#E8ECEE;--head-muted:#A5ADB3;--head-line:#2B3237;--head-hover:#22282C;--head-tile:#0F1214;--meld:#4CC99A;--on-meld:#0B1511}}
+:root[data-brand="green"][data-theme="dark"]{
+  --ground:#0F1214;--panel:#171B1E;--ink:#E8ECEE;--muted:#A5ADB3;--line:#272D31;--line-control:#6A737A;--hover:#1D2226;--note:#1A1F22;
+  --primary:#4CC99A;--primary-hover:#5AD3A3;--on-primary:#0B1511;--link:#4CC99A;
+  --head:#1A1F23;--head-ink:#E8ECEE;--head-muted:#A5ADB3;--head-line:#2B3237;--head-hover:#22282C;--head-tile:#0F1214;--meld:#4CC99A;--on-meld:#0B1511}
+*{box-sizing:border-box}
+html,body{background:var(--ground)}
+body{color:var(--ink);font:400 var(--fs-16)/1.5 var(--font);-webkit-font-smoothing:antialiased;caret-color:var(--focus)}
+a,button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+/* Check 4: the ring follows the control's own radius (no radius override here). */
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+main:focus,[tabindex="-1"]:focus{outline:none}
+svg{flex:none}
+p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Prototype controls, outside the design */
+.proto{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 16px;padding:6px var(--gr) 6px var(--gl);font-size:var(--fs-14);color:var(--muted);background:var(--note)}
+.proto label{display:inline-flex;align-items:center;gap:6px}
+.proto select{min-height:32px;padding:0 6px;border:1px solid var(--line-control);border-radius:var(--r-ctl);background:var(--panel);font-size:var(--fs-14)}
+
+.app{max-width:480px;margin:0 auto;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.app.has-action{padding-bottom:calc(176px + env(safe-area-inset-bottom,0px))}
+
+/* Header: navy bar with the green light (check 1) */
+.top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px var(--gr) 10px var(--gl);background:var(--head);color:var(--head-ink);border-bottom:1px solid var(--head-line)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:32px;height:32px;border-radius:7px;background:var(--head-tile);border:1px solid var(--head-line);display:grid;place-items:center;flex:none}
+.mark i{width:12px;height:12px;border-radius:50%;background:var(--lens);box-shadow:0 0 0 3px rgba(59,209,127,.18),0 0 10px var(--lens-glow)}
+.brand-txt{min-width:0}
+.brand-txt strong{display:block;font-size:var(--fs-18);font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.brand-txt span{display:block;font-size:var(--fs-14);color:var(--head-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct{width:44px;height:44px;border-radius:var(--r-ctl);border:1px solid var(--head-line);background:transparent;color:var(--head-ink);font-weight:600;font-size:var(--fs-14);cursor:pointer;flex:none}
+.acct:hover{background:var(--head-hover)}
+.acct-menu{position:absolute;right:var(--gr);top:calc(100% - 4px);z-index:20;width:min(280px,calc(100vw - 32px));padding:6px 0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-overlay);box-shadow:var(--e-overlay)}
+.acct-menu .who{padding:8px 16px 10px;border-bottom:1px solid var(--line)}
+.acct-menu .who strong{display:block;font-weight:600}
+.acct-menu .who span{font-size:var(--fs-14);color:var(--muted)}
+.acct-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 16px;background:none;border:0;text-align:left;cursor:pointer;font-weight:500}
+.acct-menu button:hover{background:var(--hover)}
+.acct-menu .lbl{padding:10px 16px 2px;font-size:var(--fs-12);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:1px solid var(--line);margin-top:6px}
+.acct-menu .themes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 16px 10px}
+.acct-menu .themes button{justify-content:center;min-height:40px;padding:0;border:1px solid var(--line);border-radius:var(--r-ctl);font-size:var(--fs-14)}
+.acct-menu .themes button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:600}
+.acct-menu .sep{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+
+main,.pane{padding:20px var(--gr) 0 var(--gl)}
+.bleed{margin-left:calc(-1 * var(--gl));margin-right:calc(-1 * var(--gr));padding-left:var(--gl);padding-right:var(--gr)}
+h1{margin:0;font-size:var(--fs-26);line-height:1.25;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h2{margin:28px 0 10px;font-size:var(--fs-label);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h2 span{text-transform:none;letter-spacing:0;font-weight:500;font-size:var(--fs-14)}
+
+/* Status band: worst of readiness and deadlines (check 2: text keeps the gutter inside the fill) */
+.melding{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:4px;margin-top:-20px;padding-top:16px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.melding.warn{background:var(--warn-bg);border-bottom-color:var(--warn-bd)}
+.melding.ok{background:var(--ok-bg);border-bottom-color:var(--ok-bd)}
+.melding.danger{background:var(--danger-bg);border-bottom-color:var(--danger-bd)}
+.melding svg{grid-row:1/3;margin-top:2px}
+.melding.warn svg,.melding.warn .state{color:var(--warn)}
+.melding.ok svg,.melding.ok .state{color:var(--ok)}
+.melding.danger svg,.melding.danger .state{color:var(--danger)}
+.melding .state{font-size:var(--fs-label);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.melding .say{font-size:var(--fs-22);font-weight:600;line-height:1.25;letter-spacing:-.01em;text-wrap:balance}
+.counts{grid-column:2;margin-top:6px;font-size:var(--fs-14);color:var(--muted);font-variant-numeric:tabular-nums}
+.counts b{color:var(--ink);font-weight:600}
+.gapline{grid-column:2;font-size:var(--fs-14)}
+.gapline a{color:var(--link);font-weight:600;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:32px}
+
+/* Rows: the one list pattern */
+.board{margin:0 calc(-1 * var(--gr)) 0 calc(-1 * var(--gl));padding:0;list-style:none;background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.board li{overflow:hidden}
+.board li+li{border-top:1px solid var(--line)}
+.dep{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;column-gap:12px;min-height:72px;padding:12px var(--gr) 12px var(--gl);text-decoration:none;width:100%;background:none;border:0;text-align:left;cursor:pointer;position:relative}
+a.dep:hover,button.dep:hover,.dep.sel{background:var(--hover)}
+a.dep:active,button.dep:active{background:var(--hover);box-shadow:var(--e-raised);z-index:1}
+.dep.sel{box-shadow:inset 0 0 0 2px var(--primary)}
+.kb{min-width:52px;height:30px;padding:0 6px;border-radius:var(--r-badge);display:grid;place-items:center;color:var(--on-kind);font-size:var(--fs-label);font-weight:700;letter-spacing:.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kb.avv{background:var(--k-avv)}.kb.tea{background:var(--k-tea)}.kb.til{background:var(--k-til)}.kb.hos{background:var(--k-hos)}.kb.mot{background:var(--k-mot)}.kb.plan{background:var(--k-plan)}
+.kb.person{width:36px;min-width:36px;height:36px;padding:0;border-radius:50%;justify-self:center;background:transparent;border:1.5px solid var(--ink);color:var(--ink)}
+.dest{min-width:0}
+.dest strong{display:block;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dest small{display:block;margin-top:2px;font-size:var(--fs-14);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.when{text-align:right;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
+.when small{display:block;font-size:var(--fs-12);color:var(--muted);margin-bottom:4px}
+.when b{font-size:var(--fs-26);font-weight:600;letter-spacing:-.02em}
+.when i{font-style:normal;font-size:var(--fs-14);font-weight:600;margin-left:3px}
+.when .word{font-size:var(--fs-18);font-weight:600}
+.when .none{font-size:var(--fs-14);font-weight:500;color:var(--muted)}
+.when.warn b,.when.warn i,.when.warn .word{color:var(--warn)}
+.when.danger b,.when.danger i,.when.danger .word{color:var(--danger)}
+.tstat{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-weight:600;font-size:var(--fs-14);white-space:nowrap}
+.empty-row{padding:20px var(--gr) 20px var(--gl);color:var(--muted)}
+/* A row that leaves: folds away in --m-slow */
+.board li.leaving{transition:max-height var(--m-slow) var(--ease),opacity var(--m-slow) var(--ease);max-height:0!important;opacity:0}
+
+/* Folds */
+details.fold{margin-top:24px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel)}
+details.fold summary{display:flex;align-items:center;gap:10px;min-height:56px;cursor:pointer;list-style:none}
+details.fold summary::-webkit-details-marker{display:none}
+details.fold .ft{font-weight:600}
+details.fold .fm{flex:1;min-width:0;font-size:var(--fs-14);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.fold .chev{transform:rotate(-90deg);color:var(--muted)}
+details.fold[open] .chev{transform:rotate(90deg)}
+details.fold .board{border-bottom:0}
+details.fold + details.fold{margin-top:0;border-top:0}
+.foldbody{padding-bottom:16px}
+
+/* Saker */
+.filterbar{display:flex;align-items:center;gap:8px;margin:16px 0 12px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:3px;margin:-3px;flex:1;min-width:0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip-btn{flex:none;min-height:40px;padding:0 14px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--panel);font-size:var(--fs-14);font-weight:500;cursor:pointer;white-space:nowrap}
+.chip-btn[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:600}
+.filt-btn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:var(--r-ctl);border:1px solid var(--line-control);background:var(--panel);font-size:var(--fs-14);font-weight:600;cursor:pointer}
+.listmeta{margin:0 0 8px;font-size:var(--fs-14);color:var(--muted)}
+
+/* Sheet (Filtrer) */
+dialog.sheet{margin:auto auto 0;width:100%;max-width:480px;max-height:85vh;padding:0;border:0;border-radius:var(--r-overlay) var(--r-overlay) 0 0;background:var(--panel);color:var(--ink);box-shadow:var(--e-overlay)}
+dialog.sheet::backdrop{background:rgba(14,19,32,.45)}
+.sheet-in{padding:16px var(--gr) calc(16px + env(safe-area-inset-bottom,0px)) var(--gl)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sheet-head h2{margin:0;font-size:var(--fs-18);letter-spacing:0;text-transform:none;color:var(--ink);font-weight:600}
+.iconbtn{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;border-radius:var(--r-ctl);cursor:pointer;color:var(--muted)}
+.sheet-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:24px}
+
+/* Record */
+.back{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-10px 0 4px -6px;padding:0 6px;color:var(--muted);text-decoration:none;font-weight:500;border-radius:var(--r-ctl);background:none;border:0;cursor:pointer}
+.head{display:flex;flex-direction:column;gap:10px}
+.head .kb{align-self:flex-start}
+.chip{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;min-height:28px;padding:0 10px 0 8px;border-radius:var(--r-badge);font-size:var(--fs-14);font-weight:600}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.danger{background:var(--danger-bg);color:var(--danger)}
+/* Facts strip: a filled band, so every cell keeps padding off the fill edge (check 2) */
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px calc(-1 * var(--gr)) 0 calc(-1 * var(--gl));background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.facts div{padding:12px 12px 14px;min-width:0}
+.facts div:first-child{padding-left:var(--gl)}
+.facts div:last-child{padding-right:var(--gr)}
+.facts div+div{border-left:1px solid var(--line)}
+.facts small{display:block;font-size:var(--fs-12);color:var(--muted);margin-bottom:4px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.facts small.sub{letter-spacing:0;text-transform:none;font-weight:500;margin:4px 0 0}
+.facts b{display:block;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.facts b.big{font-size:var(--fs-22);line-height:1.1}
+.facts b.warn{color:var(--warn)}.facts b.ok{color:var(--ok)}
+/* Route line: first and last stops sit on the content edges (check 3) */
+.route{--n:5;--p:0.5;position:relative;margin:24px 0 0;padding:0;list-style:none;height:62px}
+.route::before,.route::after{content:"";position:absolute;top:7px;left:9px;height:4px;background:var(--line)}
+.route::before{right:9px}
+.route::after{width:calc((100% - 18px) * var(--p));background:var(--ink);transition:width var(--m-slow) var(--ease)}
+.route li{position:absolute;top:0;z-index:1;font-size:var(--fs-12);line-height:1.25;color:var(--muted);text-align:center;transform:translateX(-50%);width:calc((100% - 18px) / (var(--n) - 1) - 4px)}
+.route li::before{content:"";display:block;width:18px;height:18px;margin:0 auto 6px;border-radius:50%;border:4px solid var(--line);background:var(--ground);transition:border-color var(--m-slow) var(--ease),background-color var(--m-slow) var(--ease)}
+.route li:first-child{transform:none;text-align:left}
+.route li:first-child::before{margin-left:0}
+.route li:last-child{transform:none;text-align:right}
+.route li:last-child::before{margin-right:0}
+.route li.done::before{border-color:var(--ink);background:var(--ink)}
+.route li.now{color:var(--ink);font-weight:700}
+.route li.now::before{border-color:var(--ink);background:var(--panel);box-shadow:0 0 0 3px var(--ground),0 0 0 5px var(--ink)}
+.desc{margin-top:20px;display:flex;flex-direction:column;gap:6px;max-width:60ch}
+.meta{font-size:var(--fs-14);color:var(--muted)}
+.link{background:none;border:0;padding:0;min-height:44px;color:var(--link);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-align:left;border-radius:var(--r-badge)}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:var(--fs-14)}
+.dl dt{color:var(--muted)}.dl dd{margin:0;font-weight:500}
+.timeline{margin:0;padding:0;list-style:none}
+.timeline li{display:grid;grid-template-columns:84px 1fr;gap:12px;padding:10px 0;font-size:var(--fs-14)}
+.timeline li+li{border-top:1px solid var(--line)}
+.timeline time{color:var(--muted);font-variant-numeric:tabular-nums}
+.why summary{display:inline-flex;min-height:44px;align-items:center;color:var(--link);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px;border-radius:var(--r-badge)}
+.why p{margin-top:4px;color:var(--muted);font-size:var(--fs-14);max-width:60ch}
+.paneHint{display:none}
+
+/* Buttons and controls */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:var(--control-h);padding:0 16px;border-radius:var(--r-ctl);border:1px solid var(--primary);background:var(--primary);color:var(--on-primary);font-weight:600;font-size:var(--fs-16);cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--primary-hover)}
+.btn.ghost{background:var(--panel);color:var(--ink);border-color:var(--line-control)}
+.btn.ghost:hover{background:var(--hover)}
+.small-btn{min-height:40px;padding:0 16px;border-radius:var(--r-ctl);border:1px solid var(--primary);background:var(--primary);color:var(--on-primary);font-weight:600;font-size:var(--fs-14);cursor:pointer}
+.actionbar{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--panel);box-shadow:var(--e-bar)}
+.actionbar div{max-width:480px;margin:0 auto;padding:10px var(--gr) 10px var(--gl)}
+/* Forms: label, hint, control; 24px before the next field (check 4) */
+.field{display:flex;flex-direction:column;gap:6px;margin-top:24px}
+.field label,fieldset legend{font-weight:600}
+.hint{font-size:var(--fs-14);color:var(--muted)}
+.err{display:flex;align-items:center;gap:6px;font-size:var(--fs-14);color:var(--danger);font-weight:600}
+input[type=text],input[type=date],select.ctl,textarea{width:100%;min-height:var(--control-h);padding:10px 12px;border:1px solid var(--line-control);border-radius:var(--r-ctl);background:var(--panel);font-size:var(--fs-16)}
+textarea{min-height:112px;resize:vertical}
+[aria-invalid="true"]{border-color:var(--danger)!important;box-shadow:inset 0 0 0 1px var(--danger)}
+fieldset{border:0;margin:24px 0 0;padding:0}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.seg label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:var(--control-h);border:1px solid var(--line-control);border-radius:var(--r-ctl);background:var(--panel);font-weight:500;cursor:pointer}
+.seg label:has(input:checked){border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary);font-weight:600}
+.seg input{accent-color:var(--primary);width:18px;height:18px;margin:0}
+details.more{margin-top:20px;border-top:1px solid var(--line)}
+details.more summary{display:flex;align-items:center;gap:8px;min-height:48px;color:var(--ink);font-weight:600;cursor:pointer;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary .chev{transform:rotate(-90deg);color:var(--muted)}
+details.more[open] summary .chev{transform:rotate(90deg)}
+details.more summary small{font-weight:500;color:var(--muted);font-size:var(--fs-14)}
+details.more .field:first-of-type{margin-top:4px}
+.submit-row{margin-top:32px}
+.receipt{display:flex;flex-direction:column;gap:12px;margin-top:16px;padding-top:20px;padding-bottom:20px;background:var(--ok-bg);border-top:1px solid var(--ok-bd);border-bottom:1px solid var(--ok-bd)}
+.receipt .kb{align-self:flex-start}
+.lead{margin:8px 0 16px;color:var(--muted)}
+
+/* Årsplan */
+.sum{margin-top:6px;color:var(--muted);font-size:var(--fs-14);font-variant-numeric:tabular-nums}
+.sum b{color:var(--ink);font-weight:600}
+.year{margin:18px 0 0}
+.year .track{position:relative;height:4px;background:var(--line);border-radius:2px}
+.year .track span{position:absolute;top:0;bottom:0;left:0;width:80%;background:var(--ink);border-radius:2px}
+.year .track i{position:absolute;top:-5px;left:80%;width:3px;height:14px;border-radius:2px;background:var(--ink);transform:translateX(-50%)}
+.year ol{display:grid;grid-template-columns:repeat(12,1fr);margin:8px 0 0;padding:0;list-style:none;font-size:var(--fs-12);color:var(--muted);text-align:center}
+.year ol li:first-child{text-align:left}.year ol li:last-child{text-align:right}
+.year ol li.now{color:var(--ink);font-weight:700}
+.stops{display:inline-flex;gap:4px;margin-right:8px;vertical-align:-1px}
+.stops b{width:9px;height:9px;border-radius:50%;border:2px solid var(--muted)}
+.stops b.on{background:var(--ink);border-color:var(--ink)}
+
+/* Meny */
+.mrow{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;padding:0 var(--gr) 0 var(--gl);background:none;border:0;font-weight:500;text-decoration:none;cursor:pointer;text-align:left}
+.mrow:hover{background:var(--hover)}
+.mrow svg{transform:scaleX(-1);color:var(--muted)}
+
+/* Tab bar: raised; Meld rises out of it */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);box-shadow:var(--e-bar);padding:6px max(6px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+nav.tabs ul{max-width:480px;margin:0 auto;padding:0;list-style:none;display:grid;grid-template-columns:repeat(5,1fr)}
+nav.tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;font-size:var(--fs-12);font-weight:500;color:var(--muted);text-decoration:none;border-radius:var(--r-ctl)}
+nav.tabs a[aria-current="page"]{color:var(--primary);font-weight:700}
+nav.tabs a[aria-current="page"]::before{content:"";position:absolute;top:-6px;width:28px;height:3px;background:var(--primary)}
+nav.tabs .meld{color:var(--ink);font-weight:600}
+nav.tabs .meld::before{display:none}
+nav.tabs .dot{width:48px;height:48px;margin-top:-22px;border-radius:50%;background:var(--meld);color:var(--on-meld);display:grid;place-items:center;border:4px solid var(--panel);box-shadow:var(--e-raised)}
+nav.tabs .meld:focus-visible{outline:none}
+nav.tabs .meld:focus-visible .dot{outline:3px solid var(--focus);outline-offset:2px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(148px + env(safe-area-inset-bottom,0px));z-index:30;width:min(448px,calc(100% - 32px));padding:12px 16px;border-radius:var(--r-ctl);background:var(--primary);color:var(--on-primary);font-weight:500;box-shadow:var(--e-overlay)}
+@media (prefers-reduced-motion:no-preference){
+  .dep,.chip-btn,.btn,.mrow,.acct,.small-btn{transition:background-color var(--m-fast) var(--ease),box-shadow var(--m-fast) var(--ease)}
+  details.fold .chev,details.more .chev{transition:transform var(--m-base) var(--ease)}
+  .toast:not([hidden]){animation:rise var(--m-base) var(--ease)}
+  @keyframes rise{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+}
+@media (prefers-reduced-motion:reduce){.route::after,.route li::before{transition:none}}
+
+/* Desktop: grouped side menu; a list on the left, the open record (or a quiet hint) on the right. */
+.side,.inline-action{display:none}
+@media (min-width:1024px){
+  :root{--gl:32px;--gr:32px;--control-h:40px}
+  .app,.app.has-action{max-width:1400px;padding-bottom:0}
+  nav.tabs,.actionbar{display:none!important}
+  .top{padding-left:24px;padding-right:24px}
+  .acct-menu{right:24px}
+  .body{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:calc(100vh - 100px)}
+  .side{display:flex;flex-direction:column;padding:20px 16px;border-right:1px solid var(--line);background:var(--panel)}
+  .side ul{margin:0;padding:0;list-style:none}
+  .side a:not(.btn){display:flex;align-items:center;justify-content:space-between;min-height:40px;padding:0 12px;border-radius:var(--r-ctl);text-decoration:none;font-weight:500}
+  .side a:not(.btn):hover{background:var(--hover)}
+  .side a[aria-current]{font-weight:700;color:var(--primary);box-shadow:inset 0 0 0 1.5px var(--primary)}
+  .side .cnt{min-width:24px;padding:0 6px;border-radius:var(--r-badge);background:var(--primary);color:var(--on-primary);font-size:var(--fs-label);font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+  .side-meld{margin-bottom:20px;background:var(--meld);border-color:var(--meld);color:var(--on-meld)}
+  .side-meld:hover{background:var(--meld);filter:brightness(1.08)}
+  .sidelabel{margin:20px 12px 6px;font-size:var(--fs-12);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .side .konto{margin-top:auto;padding-top:20px}
+  .stage{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;min-width:0}
+  .stage.split{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:stretch}
+  .stage.split > main,.stage.split > .pane{padding-bottom:32px}
+  .stage.split .right{border-left:1px solid var(--line)}
+  .stage.split .back{display:none}
+  .paneHint{display:grid;place-items:center;min-height:60vh;color:var(--muted);text-align:center}
+  .paneHint[hidden]{display:none}
+  #v-saker,#v-plan,#v-meny,#v-moter{max-width:880px}
+  .stage.split #v-saker,.stage.split #v-moter{max-width:none}
+  #v-meld{max-width:640px}
+  .inline-action{display:block;margin-top:20px;max-width:360px}
+  dialog.sheet{margin:auto;border-radius:var(--r-overlay);max-width:440px}
+  .toast{left:auto;right:24px;transform:none;bottom:24px;width:auto;max-width:420px}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="11" r="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M15 10h3M15 13h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c.8-3.4 3.2-5 6-5s5.2 1.6 6 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c1.6.7 2.6 2.4 3 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8 12.5l2.5 2.5L16 9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.5v.1" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app">
+  <div class="proto">
+    <span>Prototype v9 med eksempeldata. Ingenting lagres.</span>
+    <label for="p-role">Vis som <select id="p-role"><option value="leder">Faglig leder</option><option value="laerer">Lærer</option><option value="kontor">Kontor</option></select></label>
+    <label for="p-case">Eksempel <select id="p-case"><option value="snart">Snart frist</option><option value="forfalt">Forfalt</option><option value="orden">I orden</option></select></label>
+    <label for="p-brand">Hovedfarge <select id="p-brand"><option value="green">Grønn</option><option value="navy">Navy</option></select></label>
+  </div>
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><i></i></span>
+      <span class="brand-txt"><strong>Grønt Lys</strong><span id="who-line">Trafikkskole Nord · Faglig leder</span></span>
+    </div>
+    <button class="acct" type="button" id="acct" aria-expanded="false" aria-controls="acct-menu">SH<span class="sr" id="acct-name"> Konto og innstillinger for Silje Hauge</span></button>
+    <div class="acct-menu" id="acct-menu" hidden>
+      <div class="who"><strong id="menu-name">Silje Hauge</strong><span id="menu-role">Faglig leder, Trafikkskole Nord</span></div>
+      <button type="button" data-na>Konto</button>
+      <p class="lbl" id="tema-lbl">Tema</p>
+      <div class="themes" role="group" aria-labelledby="tema-lbl">
+        <button type="button" data-theme-set="light" aria-pressed="false">Lys</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">Mørk</button>
+        <button type="button" data-theme-set="system" aria-pressed="true">System</button>
+      </div>
+      <div class="sep">
+        <button type="button" data-na>Bytt skole</button>
+        <button type="button" data-na>Logg ut</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="body">
+  <aside class="side" id="side"></aside>
+  <div class="stage" id="stage">
+
+  <main id="v-idag" data-view="idag" tabindex="-1" aria-labelledby="h-idag">
+    <h1 class="sr" id="h-idag">I dag</h1>
+    <section class="melding bleed" id="melding" aria-label="Status">
+      <svg width="22" height="22" aria-hidden="true"><use id="mel-icon" href="#i-clock"/></svg>
+      <p class="state" id="today-state"></p>
+      <p class="say" id="today-lead"></p>
+      <p class="counts" id="today-counts"></p>
+      <p class="gapline" id="gapline" hidden></p>
+    </section>
+    <h2>Neste <span id="neste-count"></span></h2>
+    <ul class="board" id="neste"></ul>
+    <details class="fold bleed" id="senere-fold">
+      <summary><span class="ft">Senere</span><span class="fm" id="senere-meta"></span><svg class="chev" width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg></summary>
+      <ul class="board" id="senere"></ul>
+    </details>
+  </main>
+
+  <main id="v-saker" data-view="saker" tabindex="-1" hidden>
+    <h1>Saker</h1>
+    <div class="filterbar">
+      <div class="chips" role="group" aria-label="Vis sakstype" id="chips"></div>
+      <button class="filt-btn" type="button" id="filt-open"><svg width="18" height="18" aria-hidden="true"><use href="#i-filter"/></svg><span id="filt-label">Filtrer</span></button>
+    </div>
+    <p class="listmeta" id="saker-meta"></p>
+    <ul class="board" id="saker"></ul>
+  </main>
+
+  <main id="v-moter" data-view="moter" tabindex="-1" hidden>
+    <h1>Møter</h1>
+    <p class="sum">Kommende møter først. Møter finnes også under Saker.</p>
+    <ul class="board" id="moter" style="margin-top:16px"></ul>
+  </main>
+
+  <main id="v-sak" class="right" data-view="sak" tabindex="-1" hidden>
+    <a class="back" href="#idag" id="sak-back"><svg width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg><span>I dag</span></a>
+    <div class="head">
+      <span class="kb tea">TEA 3</span>
+      <h1>Feil klasse registrert i TSK</h1>
+      <span class="chip warn" id="sak-chip"><svg width="16" height="16" aria-hidden="true"><use href="#i-clock"/></svg>Snart frist</span>
+    </div>
+    <div class="facts">
+      <div><small>Frist</small><b class="big warn" id="sak-frist">om 2 dager</b><small class="sub">24.10.2026</small></div>
+      <div><small>Ansvarlig</small><b>Silje Hauge</b></div>
+      <div><small>Steg</small><b id="sak-steg">Rettes i TSK</b></div>
+    </div>
+    <ol class="route" id="route" aria-label="Steg i saken"></ol>
+    <div class="inline-action"><button class="btn" type="button" id="primary-action-d">Marker som rettet i TSK</button></div>
+    <div class="desc">
+      <p>Trinn 2 ble registrert på klasse BE i stedet for B. Det må rettes i TSK og kontrolleres.</p>
+      <div id="fremdrift"><button class="link" type="button" id="write-btn">Skriv fremdrift</button></div>
+    </div>
+    <details class="fold bleed" open>
+      <summary><span class="ft">Rettingen i TSK</span><span class="fm">Steget du er på</span><svg class="chev" width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg></summary>
+      <div class="foldbody"><dl class="dl"><dt>Elev</dt><dd>E-4821</dd><dt>Lærer</dt><dd>Anders Lie</dd><dt>Hva er feil</dt><dd>Registrert på feil klasse</dd><dt>Gjennomført</dt><dd>20.10.2026</dd></dl></div>
+    </details>
+    <details class="fold bleed">
+      <summary><span class="ft">Melding til Statens vegvesen</span><span class="fm">Sendes når rettingen er kontrollert</span><svg class="chev" width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg></summary>
+      <div class="foldbody"><p class="meta">Når rettingen er kontrollert, lager Grønt Lys teksten du sender. Du kan lese den før den går.</p></div>
+    </details>
+    <details class="fold bleed">
+      <summary><span class="ft">Historikk</span><span class="fm" id="hist-count"></span><svg class="chev" width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg></summary>
+      <div class="foldbody"><ol class="timeline" id="timeline"></ol><p class="meta" style="margin-top:8px">Historikken kan ikke endres.</p></div>
+    </details>
+  </main>
+
+  <main id="v-case" class="right" data-view="case" tabindex="-1" hidden>
+    <a class="back" href="#saker" id="case-back"><svg width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg><span>Saker</span></a>
+    <div id="case-body"></div>
+  </main>
+
+  <main id="v-meld" data-view="meld" tabindex="-1" hidden>
+    <h1 id="meld-h">Hva har skjedd?</h1>
+    <div id="meld-body"></div>
+  </main>
+
+  <main id="v-plan" data-view="plan" tabindex="-1" hidden>
+    <h1>Årsplan 2026</h1>
+    <p class="sum" id="plan-sum"></p>
+    <div class="year" aria-hidden="true">
+      <div class="track"><span></span><i></i></div>
+      <ol><li>J</li><li>F</li><li>M</li><li>A</li><li>M</li><li>J</li><li>J</li><li>A</li><li>S</li><li class="now">O</li><li>N</li><li>D</li></ol>
+    </div>
+    <h2 id="h-confirm">Å bekrefte <span id="confirm-n"></span></h2>
+    <ul class="board" id="confirm"></ul>
+    <h2>Lærerne i planen <span>gjort av planlagt</span></h2>
+    <ul class="board" id="plan-rows"></ul>
+  </main>
+
+  <main id="v-laerere" data-view="laerere" tabindex="-1" hidden>
+    <h1>Lærere</h1>
+    <p class="sum" id="t-sum"></p>
+    <ul class="board" id="t-rows" style="margin-top:16px"></ul>
+  </main>
+
+  <main id="v-laerer" class="right" data-view="laerer" tabindex="-1" hidden>
+    <div id="t-head"></div>
+    <div id="t-body"></div>
+  </main>
+
+  <main id="v-meny" data-view="meny" tabindex="-1" hidden>
+    <h1>Meny</h1>
+    <div id="meny-body"></div>
+  </main>
+
+  <div class="pane right paneHint" id="v-hint" hidden><p id="hint-text">Velg en sak for å se den her.</p></div>
+  </div>
+  </div>
+</div>
+
+<div class="actionbar" id="actionbar" hidden><div><button class="btn" type="button" id="primary-action">Marker som rettet i TSK</button></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog class="sheet" id="filt-sheet" aria-labelledby="filt-h">
+  <form method="dialog" class="sheet-in" id="filt-form">
+    <div class="sheet-head"><h2 id="filt-h">Filtrer saker</h2><button class="iconbtn" type="submit" value="cancel" aria-label="Lukk"><svg width="22" height="22" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <fieldset><legend>Status</legend><div class="seg"><label><input type="radio" name="st" value="open" id="st-open">Åpne</label><label><input type="radio" name="st" value="closed" id="st-closed">Lukket</label><label><input type="radio" name="st" value="all" id="st-all">Alle</label></div></fieldset>
+    <div class="field"><label for="f-owner">Ansvarlig</label><select class="ctl" id="f-owner"><option value="alle">Alle</option><option value="meg">Gjelder meg</option></select></div>
+    <div class="field"><label for="f-cls">Klasse</label><select class="ctl" id="f-cls"><option value="alle">Alle klasser</option><option>B</option><option>BE</option><option>B96</option></select></div>
+    <div class="sheet-actions"><button class="btn ghost" type="button" id="filt-reset">Nullstill</button><button class="btn" type="submit" value="apply">Vis saker</button></div>
+  </form>
+</dialog>
+
+<nav class="tabs" aria-label="Hovedmeny"><ul id="tabs"></ul></nav>
+
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
+  var esc=function(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Time: the prototype's today is Thursday 22.10.2026, counted in Oslo days.
+  var TODAY=Date.UTC(2026,9,22);
+  var MON=['jan.','feb.','mars','apr.','mai','juni','juli','aug.','sep.','okt.','nov.','des.'];
+  function days(due){var p=due.split('-');return Math.round((Date.UTC(+p[0],p[1]-1,+p[2])-TODAY)/864e5)}
+  function shortDate(due){var p=due.split('-');return (+p[2])+'. '+MON[p[1]-1]}
+  function longDate(due){var p=due.split('-');return p[2]+'.'+p[1]+'.'+p[0]}
+  // The countdown rule: words near, a number in the middle, the date far out.
+  function cd(x){
+    if(x.closed)return{html:'<span class="when"><span class="none">lukket</span></span>',text:'lukket',tone:''};
+    if(!x.due)return{html:'<span class="when"><span class="none">ingen frist</span></span>',text:'ingen frist',tone:''};
+    var d=days(x.due);
+    if(d<0){var n=-d,u=n===1?'dag':'dager';return{html:'<span class="when danger"><small>frist</small><b>'+n+'</b><i>'+u+' over</i></span>',text:'frist '+n+' '+u+' over',tone:'danger',plain:n+' '+u+' over'}}
+    var tone=d<=7?'warn':'',cls=tone?' '+tone:'';
+    if(d===0)return{html:'<span class="when'+cls+'"><small>frist</small><b class="word">i dag</b></span>',text:'frist i dag',tone:tone,plain:'i dag'};
+    if(d===1)return{html:'<span class="when'+cls+'"><small>frist</small><b class="word">i morgen</b></span>',text:'frist i morgen',tone:tone,plain:'i morgen'};
+    if(d<=13)return{html:'<span class="when'+cls+'"><small>om</small><b>'+d+'</b><i>dager</i></span>',text:'frist om '+d+' dager',tone:tone,plain:'om '+d+' dager'};
+    return{html:'<span class="when"><small>frist</small><b class="word">'+shortDate(x.due)+'</b></span>',text:'frist '+shortDate(x.due),tone:'',plain:shortDate(x.due)};
+  }
+  var KIND={avv:'Avvik',tea:'TEA-avvik',til:'Tiltak',hos:'Hospitering',mot:'Møte',plan:'Årsplan',laer:'Lærer'};
+  function badge(x){return '<span class="kb '+(x.k==='laer'?'person':x.k)+'" aria-hidden="true">'+esc(x.code)+'</span>'}
+
+  // Data per role and example. Items in I dag come from the inbox; Neste asks something of you now.
+  var TEA={id:'tea3',k:'tea',code:'TEA 3',t:'Feil klasse registrert i TSK',r:'Må rettes og meldes',due:'2026-10-24',owner:'meg',cls:'B',go:'sak'};
+  var AVV4={id:'avv4',k:'avv',code:'AVV 4',t:'Bil sto uten varseltrekant',r:'Venter på vurderingen din',due:'2026-10-23',owner:'meg',cls:'B'};
+  var AVV2={id:'avv2',k:'avv',code:'AVV 2',t:'Kjørelogg ikke signert etter time',r:'Venter på vurderingen din',due:'2026-10-19',owner:'meg',cls:'BE'};
+  var PLANC={id:'planc',k:'plan',code:'PLAN',t:'2 gjennomføringer å bekrefte',r:'Anders Lie og Maria Bakke',go:'plan'};
+  var HOSP={id:'hos2',k:'hos',code:'HOS 2',t:'Hospitering hos Ida Larsen',r:'Planlagt i årsplanen',due:'2026-11-03',owner:'meg',cls:'B'};
+  var TIL2={id:'til2',k:'til',code:'TIL 2',t:'Ny rutine for varseltrekant i bilene',r:'Ansvarlig: Maria Bakke',due:'2026-11-10',owner:'andre',cls:'B'};
+  var LAER={id:'laer1',k:'laer',code:'LÆR',t:'Etterutdanning for Maria Bakke',r:'Må være tatt før 14.11.2026',due:'2026-11-14',go:'laerer',who:'Maria Bakke'};
+  var AVV3={id:'avv3',k:'avv',code:'AVV 3',t:'Elev ble hentet for sent til kjøretime',r:'Under arbeid · Anders Lie',due:'2026-11-02',owner:'andre',cls:'B'};
+  var HOS1={id:'hos1',k:'hos',code:'HOS 1',t:'Hospitering hos Anders Lie, trinn 3',r:'Venter på refleksjon',due:'2026-10-27',owner:'andre',cls:'B'};
+  var MOT5={id:'mot5',k:'mot',code:'MØT 5',t:'Personalmøte, november',r:'Du er invitert',due:'2026-11-05',owner:'meg'};
+  var MOT4={id:'mot4',k:'mot',code:'MØT 4',t:'Fagmøte om trinn 2',r:'Referatet venter på bekreftelse',owner:'andre'};
+  var TEA2={id:'tea2',k:'tea',code:'TEA 2',t:'Trinnvurdering registrert for sent',r:'Lukket 14.10.2026',closed:true,owner:'meg',cls:'B'};
+  var AVV1={id:'avv1',k:'avv',code:'AVV 1',t:'Feil bil satt opp på timeplanen',r:'Lukket 02.10.2026',closed:true,owner:'andre',cls:'B96'};
+  var GAP={who:'Jonas Moe',text:'Jonas Moe mangler godkjenning',tone:'warn'};
+
+  var role='leder',scenario='snart';
+  var ROLES={
+    leder:{name:'Silje Hauge',ini:'SH',title:'Faglig leder',
+      tabs:[['idag','I dag','i-home'],['saker','Saker','i-list'],['meld','Meld',''],['plan','Årsplan','i-cal'],['meny','Meny','i-menu']],
+      groups:[['Plan og folk',[['plan','Årsplan'],['laerere','Lærere'],['moter','Møter'],['na','Personer']]],['Skolen',[['na','Skoleinformasjon'],['na','Logg']]]],
+      meld:['avv','tea','til','hos','mot'],readiness:true},
+    laerer:{name:'Anders Lie',ini:'AL',title:'Lærer',
+      tabs:[['idag','I dag','i-home'],['saker','Saker','i-list'],['meld','Meld',''],['laerer','Mitt kort','i-card'],['meny','Meny','i-menu']],
+      groups:[['Plan og folk',[['plan','Min plan'],['laerer','Mitt kort'],['moter','Møter']]]],
+      meld:['avv','tea'],readiness:false},
+    kontor:{name:'Kari Nilsen',ini:'KN',title:'Kontor',
+      tabs:[['idag','I dag','i-home'],['saker','Saker','i-list'],['meld','Meld',''],['moter','Møter','i-users'],['meny','Meny','i-menu']],
+      groups:[['Plan og folk',[['moter','Møter']]]],
+      meld:['avv','tea'],readiness:false}
+  };
+  var closedIds={};
+  var confirms=[{n:'Anders Lie',i:'AL',what:'Veiledning trinn 2 · 15.10.2026'},{n:'Maria Bakke',i:'MB',what:'Kontroll B96 · 17.10.2026'}];
+  function todayLists(){
+    var n,s,gaps=[];
+    if(role==='leder'){
+      n=scenario==='orden'?[]:[TEA,AVV4];
+      if(scenario==='forfalt')n=[AVV2].concat(n);
+      if(confirms.length)n=n.concat([PLANC]);
+      s=[HOSP,TIL2,LAER];
+      if(scenario!=='orden')gaps=[GAP];
+    }else if(role==='laerer'){
+      n=scenario==='orden'?[]:[HOS1];
+      if(scenario==='forfalt')n=[AVV2].concat(n);
+      s=[AVV3,MOT5];
+    }else{
+      n=scenario==='orden'?[]:[MOT4];
+      if(scenario==='forfalt')n=[AVV2].concat(n);
+      s=[MOT5];
+    }
+    n=n.filter(function(x){return !closedIds[x.id]});
+    return{neste:sortUrgent(n),senere:sortUrgent(s),gaps:gaps};
+  }
+  function sortUrgent(list){
+    return list.slice().sort(function(a,b){
+      var da=a.closed?1e6:(a.due?days(a.due):1e5),db=b.closed?1e6:(b.due?days(b.due):1e5);return da-db});
+  }
+  function allCases(){
+    var list=[TEA,AVV4,AVV2,AVV3,TIL2,HOS1,HOSP,MOT5,MOT4,TEA2,AVV1];
+    if(scenario!=='forfalt')list=list.filter(function(x){return x!==AVV2});
+    if(role==='kontor')list=list.filter(function(x){return x.k!=='hos'});
+    return list.map(function(x){return closedIds[x.id]?Object.assign({},x,{closed:true,r:'Lukket 22.10.2026'}):x});
+  }
+
+  var byId={};
+  function href(x){return x.go==='sak'?'#sak':x.go==='plan'?'#plan':x.go==='laerer'?'#laerer':'#case'}
+  function row(x){
+    byId[x.id]=x;var c=cd(x);
+    return '<li data-id="'+x.id+'"><a class="dep" href="'+href(x)+'" data-key="'+x.id+'" aria-label="'+esc(x.code+': '+x.t+'. '+x.r+'. '+c.text+'.')+'">'+badge(x)+'<span class="dest"><strong>'+esc(x.t)+'</strong><small>'+esc(x.r)+'</small></span>'+c.html+'</a></li>';
+  }
+  var WORD=['ingen','én','to','tre','fire','fem','seks'];
+  function w(n){return WORD[n]||String(n)}
+  function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+
+  // I dag: the band is the worst of readiness gaps and the viewer's own deadlines.
+  function renderToday(){
+    var L=todayLists(),neste=L.neste,all=L.neste.concat(L.senere);
+    var over=all.filter(function(x){return cd(x).tone==='danger'}).length;
+    var soon=all.filter(function(x){return cd(x).tone==='warn'}).length;
+    var red=L.gaps.filter(function(g){return g.tone==='danger'}).length,yellow=L.gaps.length-red;
+    var state=(over||red)?'danger':(soon||yellow)?'warn':'ok';
+    var m=$('#melding');m.className='melding bleed '+state;
+    $('#mel-icon').setAttribute('href',state==='ok'?'#i-check':state==='danger'?'#i-alert':'#i-clock');
+    $('#today-state').textContent=state==='ok'?'I orden':state==='danger'?'Forfalt':'Snart frist';
+    var lead;
+    if(state==='danger')lead=cap(w(over))+' frist er passert. Ta den først.';
+    else if(state==='warn'){
+      var parts=[];
+      if(soon)parts.push(w(soon)+(soon===1?' frist nærmer seg':' frister nærmer seg'));
+      if(yellow)parts.push(w(yellow)+' lærer mangler noe');
+      lead=cap(parts.join(', og '))+'.';
+    }else lead='Alt går som planlagt. Ingen frister haster.';
+    $('#today-lead').textContent=lead;
+    $('#today-counts').innerHTML='Forfalt <b>'+over+'</b> · Snart frist <b>'+soon+'</b> · Venter på deg <b>'+neste.length+'</b>';
+    var gl=$('#gapline');
+    if(L.gaps.length){gl.hidden=false;gl.innerHTML='<a href="#laerere">'+esc(L.gaps[0].text)+'</a>'}else gl.hidden=true;
+    $('#neste').innerHTML=neste.length?neste.map(row).join(''):'<li class="empty-row">Ingenting venter på deg nå.</li>';
+    $('#neste-count').textContent=neste.length?neste.length+' venter på deg':'';
+    $('#senere').innerHTML=L.senere.map(row).join('');
+    $('#senere-meta').textContent=L.senere.length+' de neste 30 dagene';
+    var sc=$('#side-count');if(sc){sc.textContent=neste.length;sc.hidden=!neste.length}
+  }
+
+  // Saker: kind chips, the rest behind Filtrer (n). Default: open, overdue first.
+  var kindF='alle',F={st:'open',owner:'alle',cls:'alle'};
+  function renderSaker(){
+    var kinds=[['alle','Alle'],['avv','Avvik'],['tea','TEA-avvik'],['til','Tiltak'],['hos','Hospitering'],['mot','Møter']];
+    if(role==='kontor')kinds=kinds.filter(function(k){return k[0]!=='hos'});
+    $('#chips').innerHTML=kinds.map(function(k){return '<button type="button" class="chip-btn" data-f="'+k[0]+'" aria-pressed="'+(kindF===k[0])+'">'+k[1]+'</button>'}).join('');
+    var n=(F.st!=='open'?1:0)+(F.owner!=='alle'?1:0)+(F.cls!=='alle'?1:0);
+    $('#filt-label').textContent=n?'Filtrer ('+n+')':'Filtrer';
+    $('#filt-open').setAttribute('aria-label',n?'Filtrer, '+n+' filter på':'Filtrer');
+    var list=sortUrgent(allCases()).filter(function(x){
+      if(kindF!=='alle'&&x.k!==kindF)return false;
+      if(F.st==='open'&&x.closed)return false;
+      if(F.st==='closed'&&!x.closed)return false;
+      if(F.owner==='meg'&&x.owner!=='meg')return false;
+      if(F.cls!=='alle'&&x.cls!==F.cls)return false;
+      return true});
+    $('#saker-meta').textContent=list.length+(list.length===1?' sak':' saker')+(F.st==='open'?', åpne':F.st==='closed'?', lukket':'')+', den mest haster først';
+    $('#saker').innerHTML=list.length?list.map(row).join(''):'<li class="empty-row">Ingen saker passer filteret. Prøv Alle, eller nullstill filteret.</li>';
+  }
+  $('#chips').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;kindF=b.dataset.f;renderSaker();show('saker');var nb=$('#chips [data-f="'+kindF+'"]');if(nb)nb.focus()});
+  var sheet=$('#filt-sheet');
+  $('#filt-open').addEventListener('click',function(){
+    $('#st-'+F.st).checked=true;$('#f-owner').value=F.owner;$('#f-cls').value=F.cls;
+    if(sheet.showModal)sheet.showModal();
+  });
+  $('#filt-reset').addEventListener('click',function(){$('#st-open').checked=true;$('#f-owner').value='alle';$('#f-cls').value='alle'});
+  sheet.addEventListener('close',function(){
+    if(sheet.returnValue==='apply'){var st=$('#filt-form input[name=st]:checked');F={st:st?st.value:'open',owner:$('#f-owner').value,cls:$('#f-cls').value};renderSaker();show('saker')}
+    $('#filt-open').focus();
+  });
+
+  function renderMoter(){
+    var list=[MOT5,MOT4,{id:'mot3',k:'mot',code:'MØT 3',t:'Personalmøte, oktober',r:'Holdt 01.10.2026 · referat bekreftet',closed:true}];
+    $('#moter').innerHTML=list.map(row).join('');
+  }
+
+  // The record: TEA 3 in full.
+  var STAGES=['Meldt','Vurdert','Rettes i TSK','Kontrolleres','Lukket'];
+  var stage=2;
+  var history=[['21.10. 15:40','Anders Lie meldte avviket'],['22.10. 08:14','Silje Hauge vurderte det og startet arbeidet'],['22.10. 08:15','Fristen ble satt til 24.10.2026']];
+  var ACTIONS={2:'Marker som rettet i TSK',3:'Bekreft at rettingen er kontrollert',4:''};
+  function renderSak(){
+    var r=$('#route');r.style.setProperty('--n',STAGES.length);r.style.setProperty('--p',stage/(STAGES.length-1));
+    r.innerHTML=STAGES.map(function(s,i){var left=i===0||i===STAGES.length-1?'':' style="left:calc(9px + (100% - 18px) * '+(i/(STAGES.length-1))+')"';return '<li class="'+(i<stage?'done':i===stage?'now':'')+'"'+(i===stage?' aria-current="step"':'')+(i===0?' style="left:0"':i===STAGES.length-1?' style="right:0"':left)+'>'+s+'</li>'}).join('');
+    $('#timeline').innerHTML=history.slice().reverse().map(function(h){return '<li><time>'+esc(h[0])+'</time><span>'+esc(h[1])+'</span></li>'}).join('');
+    $('#hist-count').textContent=history.length+' hendelser · sist: '+history[history.length-1][1];
+    $('#sak-steg').textContent=STAGES[stage];
+    if(stage>=4){var c=$('#sak-chip');c.className='chip ok';c.innerHTML='<svg width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg>Lukket';var f=$('#sak-frist');f.textContent='overholdt';f.className='big ok'}
+    $('#primary-action').textContent=ACTIONS[stage]||'';
+    $('#primary-action-d').textContent=ACTIONS[stage]||'';
+    $('#primary-action-d').hidden=stage>=4;
+  }
+  var sel='avv4';
+  function renderCase(){
+    var x=byId[sel]||AVV4,c=cd(x);
+    var chip=x.closed?'<span class="chip ok"><svg width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg>Lukket</span>':c.tone==='danger'?'<span class="chip danger"><svg width="16" height="16" aria-hidden="true"><use href="#i-alert"/></svg>Forfalt</span>':c.tone==='warn'?'<span class="chip warn"><svg width="16" height="16" aria-hidden="true"><use href="#i-clock"/></svg>Snart frist</span>':'';
+    $('#case-body').innerHTML='<div class="head">'+badge(x).replace(' aria-hidden="true"','')+'<h1>'+esc(x.t)+'</h1>'+chip+'</div>'+
+      '<div class="facts"><div><small>Frist</small><b class="big'+(c.tone?' '+c.tone:'')+'">'+esc(x.closed?'lukket':x.due?c.plain:'ingen')+'</b>'+(x.due&&!x.closed?'<small class="sub">'+longDate(x.due)+'</small>':'')+'</div><div><small>Ansvarlig</small><b>'+(x.owner==='meg'?esc(ROLES[role].name):'Maria Bakke')+'</b></div><div><small>Type</small><b>'+esc(KIND[x.k])+'</b></div></div>'+
+      '<div class="desc"><p>'+esc(x.r)+'.</p><p class="meta">Resten av denne saken er ikke med i prototypen. Åpne TEA 3 for en hel sak.</p></div>';
+  }
+  function toast(msg){var t=$('#toast');t.hidden=true;void t.offsetWidth;t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){t.hidden=true},6000)}
+  function stamp(){var d=new Date();return '22.10. '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+  // A row leaves by folding away; then the list renders again.
+  function leave(id,then){
+    var li=document.querySelector('#neste li[data-id="'+id+'"]');
+    if(!li||reduce.matches){then();return}
+    li.style.maxHeight=li.offsetHeight+'px';void li.offsetHeight;li.classList.add('leaving');
+    setTimeout(then,320);
+  }
+  $('#primary-action').addEventListener('click',function(){
+    if(stage===2){stage=3;history.push([stamp(),'Silje Hauge rettet opplæringen i TSK']);toast('Markert som rettet. Neste steg er å kontrollere rettingen.');renderSak()}
+    else if(stage===3){
+      stage=4;history.push([stamp(),'Silje Hauge kontrollerte rettingen og lukket saken']);renderSak();
+      toast('Saken er lukket. Den er tatt ut av Neste.');
+      leave('tea3',function(){closedIds.tea3=true;renderToday();renderSaker()});
+    }
+  });
+  $('#primary-action-d').addEventListener('click',function(){$('#primary-action').click()});
+  $('#write-btn').addEventListener('click',function openWrite(){
+    $('#fremdrift').innerHTML='<div class="field" style="margin-top:4px"><label for="fremdrift-txt">Fremdrift</label><span class="hint" id="fremdrift-hint">Ikke skriv helseopplysninger, sykefravær eller straffbare forhold. Skriv elev-ID, ikke navn.</span><textarea id="fremdrift-txt" aria-describedby="fremdrift-hint"></textarea><div style="margin-top:16px"><button class="btn" type="button" id="save-fremdrift">Lagre fremdrift</button></div></div>';
+    $('#fremdrift-txt').focus();
+    $('#save-fremdrift').addEventListener('click',function(){var v=$('#fremdrift-txt').value.trim();if(!v){$('#fremdrift-txt').focus();return}history.push([stamp(),'Silje Hauge: '+v]);renderSak();$('#fremdrift').innerHTML='<button class="link" type="button" id="write-btn2">Skriv fremdrift</button>';toast('Fremdriften er lagret i historikken.');$('#write-btn2').addEventListener('click',openWrite);$('#write-btn2').focus()});
+  });
+
+  // Meld: one entry, choices by role, then a short form. Required fields first, the rest under Flere detaljer.
+  var CHOICES={
+    avv:{code:'AVV',t:'Noe gikk galt',r:'En hendelse, eller en rutine som ikke ble fulgt'},
+    tea:{code:'TEA',t:'Feil i TSK',r:'Opplæring registrert feil eller for sent'},
+    til:{code:'TIL',t:'Et tiltak',r:'Noe skolen skal gjøre, med ansvarlig og frist'},
+    hos:{code:'HOS',t:'Hospitering',r:'Planlegg å observere en kjøretime'},
+    mot:{code:'MØT',t:'Et møte',r:'Personalmøte eller fagmøte, med referat'}
+  };
+  var counter={avv:5,tea:4,til:3,hos:3,mot:6};
+  var todayIso='2026-10-22';
+  var HINT='Ikke skriv helseopplysninger, sykefravær eller straffbare forhold. Skriv elev-ID, ikke navn.';
+  var classes='<option>B</option><option>BE</option><option>B96</option><option>A</option><option>A2</option><option>AM146</option>';
+  var people='<option>Anders Lie</option><option>Maria Bakke</option><option>Ida Larsen</option>';
+  function more(h){return '<details class="more" id="more"><summary><svg class="chev" width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg>Flere detaljer <small>valgfritt</small></summary>'+h+'</details>'}
+  function req(id,label,hint,ctl,errText){return '<div class="field"><label for="'+id+'">'+label+'</label>'+(hint?'<span class="hint" id="'+id+'-hint">'+hint+'</span>':'')+ctl.replace('$D','aria-describedby="'+(hint?id+'-hint ':'')+id+'-err" required')+'<span class="err" id="'+id+'-err" hidden><svg width="16" height="16" aria-hidden="true"><use href="#i-alert"/></svg>'+errText+'</span></div>'}
+  var FORMS={
+    avv:{h:'Noe gikk galt',submit:'Meld avvik',fields:
+      req('f-what','Hva skjedde?',HINT,'<textarea id="f-what" $D></textarea>','Skriv hva som skjedde.')+
+      more('<div class="field"><label for="f-date">Når skjedde det?</label><input type="date" id="f-date" value="'+todayIso+'" max="'+todayIso+'"></div>'+
+      '<div class="field"><label for="f-class">Klasse</label><select class="ctl" id="f-class"><option>Gjelder ikke en klasse</option>'+classes+'</select></div>'+
+      '<fieldset><legend>Hvor alvorlig er det?</legend><span class="hint" style="display:block;margin-top:4px">Ditt forslag. Faglig leder vurderer det.</span><div class="seg"><label><input type="radio" name="sev" id="sev-1">Lav</label><label><input type="radio" name="sev" id="sev-2">Middels</label><label><input type="radio" name="sev" id="sev-3">Høy</label></div></fieldset>')},
+    tea:{h:'Feil i TSK',submit:'Meld TEA-avvik',fields:
+      '<p class="meta" style="margin-top:8px">Fristen på fire dager regnes ut for deg.</p>'+
+      req('f-what','Elev-ID','For eksempel E-4821. Ikke navn.','<input type="text" id="f-what" autocomplete="off" $D>','Skriv elev-ID-en.')+
+      '<div class="field"><label for="f-err">Hva er feil?</label><select class="ctl" id="f-err"><option>Registrert på feil klasse</option><option>Feil dato</option><option>Ikke registrert</option><option>Registrert for sent</option></select></div>'+
+      more('<div class="field"><label for="f-date">Når ble opplæringen gjennomført?</label><input type="date" id="f-date" value="'+todayIso+'" max="'+todayIso+'"></div>')},
+    til:{h:'Et tiltak',submit:'Lag tiltak',fields:
+      req('f-what','Hva skal gjøres?',HINT,'<textarea id="f-what" $D></textarea>','Skriv hva som skal gjøres.')+
+      '<div class="field"><label for="f-owner2">Ansvarlig</label><select class="ctl" id="f-owner2"><option>Silje Hauge</option>'+people+'</select></div>'+
+      more('<div class="field"><label for="f-due">Frist</label><input type="date" id="f-due" min="'+todayIso+'"></div><div class="field"><label for="f-link">Knytt til en sak</label><select class="ctl" id="f-link"><option>Ingen</option><option>AVV 4 Bil sto uten varseltrekant</option><option>AVV 3 Elev ble hentet for sent</option></select></div>')},
+    hos:{h:'Hospitering',submit:'Planlegg hospitering',fields:
+      '<div class="field"><label for="f-what">Hvem skal du observere?</label><select class="ctl" id="f-what">'+people+'</select></div>'+
+      '<div class="field"><label for="f-date">Når?</label><input type="date" id="f-date" value="'+todayIso+'" min="'+todayIso+'"></div>'+
+      more('<div class="field"><label for="f-purpose">Hva vil du se etter?</label><span class="hint" id="f-purpose-hint">'+HINT+'</span><textarea id="f-purpose" aria-describedby="f-purpose-hint"></textarea></div>')},
+    mot:{h:'Et møte',submit:'Planlegg møtet',fields:
+      req('f-what','Tema','For eksempel Personalmøte, november.','<input type="text" id="f-what" $D>','Skriv et tema.')+
+      '<div class="field"><label for="f-date">Dato</label><input type="date" id="f-date" min="'+todayIso+'" value="2026-11-05"></div>'+
+      more('<div class="field"><label for="f-agenda">Saksliste</label><span class="hint" id="f-agenda-hint">'+HINT+'</span><textarea id="f-agenda" aria-describedby="f-agenda-hint"></textarea></div>')}
+  };
+  function meldStart(){
+    $('#meld-h').textContent='Hva har skjedd?';
+    var ks=ROLES[role].meld;
+    $('#meld-body').innerHTML='<p class="lead">Velg det som passer best. Du kan endre det senere.</p><ul class="board">'+ks.map(function(k){var c=CHOICES[k];return '<li><button class="dep" type="button" data-k="'+k+'"><span class="kb '+k+'" aria-hidden="true">'+c.code+'</span><span class="dest"><strong>'+c.t+'</strong><small>'+c.r+'</small></span><svg width="20" height="20" aria-hidden="true" style="transform:scaleX(-1);color:var(--muted)"><use href="#i-back"/></svg></button></li>'}).join('')+'</ul>';
+  }
+  function meldForm(k){
+    var f=FORMS[k];
+    $('#meld-h').textContent=f.h;
+    $('#meld-body').innerHTML='<button class="back" type="button" id="meld-back" style="margin-top:4px"><svg width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg>Velg noe annet</button><form id="meld-form" novalidate>'+f.fields+'<div class="submit-row"><button class="btn" type="submit">'+f.submit+'</button></div></form>';
+    $('#meld-back').addEventListener('click',function(){meldStart();var b=$('#meld-body button[data-k="'+k+'"]');if(b)b.focus()});
+    $('#meld-form').addEventListener('submit',function(e){
+      e.preventDefault();
+      var wq=$('#f-what');
+      if(wq.required&&!wq.value.trim()){wq.setAttribute('aria-invalid','true');$('#f-what-err').hidden=false;wq.focus();return}
+      var code=CHOICES[k].code+' '+counter[k]++;
+      var msg=k==='hos'?'Hospiteringen er planlagt. Læreren får beskjed.':k==='mot'?'Møtet er planlagt. De inviterte får beskjed.':'Takk. Saken ligger nå i Saker.';
+      $('#meld-h').textContent=k==='hos'||k==='mot'?'Planlagt':'Meldt';
+      $('#meld-body').innerHTML='<div class="receipt bleed"><span class="kb '+k+'">'+esc(code)+'</span><p>'+msg+'</p><a class="btn ghost" href="#saker">Se Saker</a><button class="btn ghost" type="button" id="meld-again">Meld noe annet</button></div>';
+      $('#meld-again').addEventListener('click',meldStart);
+      $('#v-meld').focus();
+    });
+    // The fold opens by itself once one of its fields holds a value.
+    var mo=$('#more');if(mo)mo.addEventListener('change',function(){mo.open=true});
+    var first=$('#meld-form textarea, #meld-form input, #meld-form select');if(first)first.focus();
+  }
+  $('#meld-body').addEventListener('click',function(e){var b=e.target.closest('button[data-k]');if(b)meldForm(b.dataset.k)});
+
+  // Årsplan
+  var planT=[
+    {n:'Anders Lie',i:'AL',what:'Veiledning B, trinn 2 og 3',done:2,of:4,due:'2026-10-31'},
+    {n:'Maria Bakke',i:'MB',what:'Kontroll B96 og veiledning B',done:1,of:4,due:'2026-11-03'},
+    {n:'Ida Larsen',i:'IL',what:'Hospitering trinn 3',done:1,of:3,due:'2026-11-03'},
+    {n:'Jonas Moe',i:'JM',what:'Ny lærer, oppstart',done:0,of:2,due:'2026-12-01'}
+  ];
+  function stops(t){var s='';for(var j=0;j<t.of;j++)s+='<b class="'+(j<t.done?'on':'')+'"></b>';return '<span class="stops" aria-hidden="true">'+s+'</span>'}
+  function renderPlan(){
+    var rows=role==='leder'?planT:planT.filter(function(t){return t.n==='Anders Lie'});
+    var done=rows.reduce(function(a,t){return a+t.done},0),of=rows.reduce(function(a,t){return a+t.of},0);
+    var showConfirm=role==='leder'&&confirms.length;
+    $('#plan-sum').innerHTML='<b>'+done+'</b> av <b>'+of+'</b> gjennomført'+(role==='leder'?' · <b>'+confirms.length+'</b> å bekrefte':'')+' · <b>0</b> forfalt';
+    $('#h-confirm').hidden=!showConfirm;$('#confirm').hidden=!showConfirm;
+    $('#confirm-n').textContent=confirms.length+' venter';
+    $('#confirm').innerHTML=confirms.map(function(c,idx){return '<li><div class="dep" style="cursor:default"><span class="kb person" aria-hidden="true">'+c.i+'</span><span class="dest"><strong>'+esc(c.n)+'</strong><small>'+esc(c.what)+'</small></span><button class="small-btn" type="button" data-c="'+idx+'" aria-label="Bekreft: '+esc(c.n)+', '+esc(c.what)+'">Bekreft</button></div></li>'}).join('');
+    $('#plan-rows').innerHTML=rows.map(function(t){return '<li><div class="dep" style="cursor:default"><span class="kb person" aria-hidden="true">'+t.i+'</span><span class="dest"><strong>'+esc(t.n)+'</strong><small>'+stops(t)+t.done+' av '+t.of+' · '+esc(t.what)+'</small></span>'+cd(t).html.replace('<small>frist</small>','<small>neste</small>').replace('<small>om</small>','<small>neste om</small>')+'</div></li>'}).join('');
+  }
+  $('#confirm').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-c]');if(!b)return;
+    var c=confirms.splice(+b.dataset.c,1)[0];
+    planT.forEach(function(t){if(t.n===c.n&&t.done<t.of)t.done++});
+    PLANC.t=confirms.length===1?'1 gjennomføring å bekrefte':confirms.length+' gjennomføringer å bekrefte';
+    PLANC.r=confirms.map(function(x){return x.n}).join(' og ');
+    renderPlan();renderToday();
+    toast('Bekreftet. Gjennomføringen er telt i årsplanen.');
+    var nb=$('#confirm button');if(nb)nb.focus();else $('#v-plan').focus();
+  });
+
+  // Lærere and a teacher's card
+  var teachers=[
+    {n:'Silje Hauge',i:'SH',role:'Faglig leder',cls:'A, B, BE',appr:'03.2029',ok:true},
+    {n:'Anders Lie',i:'AL',role:'Lærer',cls:'B, BE',appr:'06.2028',ok:true},
+    {n:'Maria Bakke',i:'MB',role:'Lærer',cls:'B, B96',appr:'11.2027',ok:false,due:'2026-11-14',sub:'Etterutdanning må tas før 14.11.2026',note:'Etterutdanningen må være tatt før 14.11.2026, ellers går godkjenningen ut.'},
+    {n:'Ida Larsen',i:'IL',role:'Vikar',cls:'B',appr:'02.2030',ok:true},
+    {n:'Jonas Moe',i:'JM',role:'Lærer, invitert',cls:'Ikke registrert',appr:'Ikke registrert',ok:false,word:'mangler',sub:'Godkjenningen er ikke registrert',note:'Godkjenningen må registreres før Jonas kan undervise.'}
+  ];
+  var selT='Maria Bakke';
+  function tStatus(t){
+    if(t.ok)return '<span class="tstat"><svg width="18" height="18" aria-hidden="true"><use href="#i-check"/></svg>I orden</span>';
+    if(t.word)return '<span class="when warn"><small>godkjenning</small><b class="word">'+t.word+'</b></span>';
+    return cd(t).html.replace('<small>frist</small>','<small>etterutdanning</small>');
+  }
+  function renderTeachers(){
+    var need=teachers.filter(function(t){return !t.ok}).length;
+    $('#t-sum').innerHTML='<b>'+teachers.length+'</b> på skolen · <b>'+need+'</b> trenger noe';
+    $('#t-rows').innerHTML=teachers.map(function(t){
+      return '<li><a class="dep" href="#laerer" data-key="T|'+esc(t.n)+'" aria-label="'+esc(t.n+', '+t.role+'. '+(t.ok?'I orden.':t.note))+'"><span class="kb person" aria-hidden="true">'+t.i+'</span><span class="dest"><strong>'+esc(t.n)+'</strong><small>'+esc(t.sub||t.role+' · '+t.cls)+'</small></span>'+tStatus(t)+'</a></li>';
+    }).join('');
+  }
+  function renderTeacher(){
+    var name=role==='laerer'?'Anders Lie':selT;
+    var t=teachers.filter(function(x){return x.n===name})[0]||teachers[2];
+    var own=role==='laerer';
+    $('#t-head').innerHTML=(own?'':'<a class="back" href="#laerere"><svg width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg>Lærere</a>')+'<div class="head"><span class="kb person">'+t.i+'</span><h1>'+(own?'Mitt kort':esc(t.n))+'</h1>'+(t.ok?'<span class="chip ok"><svg width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg>I orden</span>':'<span class="chip warn"><svg width="16" height="16" aria-hidden="true"><use href="#i-clock"/></svg>Trenger noe</span>')+'</div>'+
+      '<div class="facts"><div><small>Rolle</small><b>'+esc(t.role)+'</b></div><div><small>Klasser</small><b>'+esc(t.cls)+'</b></div><div><small>Godkjent til</small><b>'+esc(t.appr)+'</b></div></div>';
+    $('#t-body').innerHTML='<div class="desc"><p>'+esc(t.ok?'Alt som trengs for å undervise er på plass.':t.note)+'</p>'+
+      '<details class="why"><summary>Hvorfor?</summary><p>Faglig leder skal sørge for at bare kvalifiserte lærere underviser (trafikkopplæringsforskriften § 6-6 første ledd bokstav f).</p></details>'+
+      '<p class="meta">Resten av lærerkortet er ikke med i prototypen.</p></div>';
+  }
+
+  // Shell per role: header line, sidebar, tab bar, Meny
+  function navLink(v,label){return v==='na'?'<a href="#'+'meny'+'" data-na-link>'+label+'</a>':'<a href="#'+v+'" data-tab="'+v+'">'+label+'</a>'}
+  function renderShell(){
+    var R=ROLES[role];
+    $('#who-line').textContent='Trafikkskole Nord · '+R.title;
+    $('#acct').firstChild.nodeValue=R.ini;
+    $('#acct-name').textContent=' Konto og innstillinger for '+R.name;
+    $('#menu-name').textContent=R.name;$('#menu-role').textContent=R.title+', Trafikkskole Nord';
+    var s='<a class="btn side-meld" href="#meld"><svg width="18" height="18" aria-hidden="true"><use href="#i-plus"/></svg>Meld</a><nav aria-label="Sidemeny"><ul><li><a href="#idag" data-tab="idag">I dag<span class="cnt" id="side-count" aria-hidden="true"></span></a></li><li><a href="#saker" data-tab="saker">Saker</a></li></ul>';
+    R.groups.forEach(function(g){s+='<p class="sidelabel">'+g[0]+'</p><ul>'+g[1].map(function(it){return '<li>'+navLink(it[0],it[1])+'</li>'}).join('')+'</ul>'});
+    s+='</nav><nav class="konto" aria-label="Konto"><p class="sidelabel">Konto</p><ul><li><a href="#meny" data-na-link>Innstillinger</a></li><li><a href="#meny" data-na-link>Meld fra om et problem</a></li></ul></nav>';
+    $('#side').innerHTML=s;
+    $('#tabs').innerHTML=R.tabs.map(function(t){
+      if(t[0]==='meld')return '<li><a href="#meld" data-tab="meld" class="meld"><span class="dot"><svg width="22" height="22" aria-hidden="true"><use href="#i-plus"/></svg></span>Meld</a></li>';
+      return '<li><a href="#'+t[0]+'" data-tab="'+t[0]+'"><svg width="24" height="24" aria-hidden="true"><use href="#'+t[2]+'"/></svg>'+t[1]+'</a></li>'}).join('');
+    var m='';
+    R.groups.forEach(function(g){m+='<h2>'+g[0]+'</h2><ul class="board">'+g[1].map(function(it){return it[0]==='na'?'<li><button class="mrow" type="button" data-na>'+it[1]+'<svg width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg></button></li>':'<li><a class="mrow" href="#'+it[0]+'">'+it[1]+'<svg width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg></a></li>'}).join('')+'</ul>'});
+    m+='<h2>Konto</h2><ul class="board"><li><button class="mrow" type="button" data-na>Innstillinger<svg width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg></button></li><li><button class="mrow" type="button" data-na>Meld fra om et problem<svg width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg></button></li></ul>';
+    $('#meny-body').innerHTML=m;
+  }
+  document.addEventListener('click',function(e){
+    var na=e.target.closest('[data-na],[data-na-link]');
+    if(na){e.preventDefault();closeAcct(false);toast(na.textContent.trim()+' er ikke med i prototypen.')}
+  });
+
+  // Account menu: Konto, Tema, Bytt skole, Logg ut
+  var acct=$('#acct'),menu=$('#acct-menu');
+  function closeAcct(focus){if(menu.hidden)return;menu.hidden=true;acct.setAttribute('aria-expanded','false');if(focus)acct.focus()}
+  acct.addEventListener('click',function(){var open=menu.hidden;menu.hidden=!open;acct.setAttribute('aria-expanded',String(open));if(open)menu.querySelector('button').focus()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAcct(true)});
+  document.addEventListener('click',function(e){if(!menu.hidden&&!e.target.closest('#acct-menu')&&!e.target.closest('#acct'))closeAcct(false)});
+  function setTheme(v){
+    try{if(v==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',v)}catch(err){}
+    $$('[data-theme-set]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.themeSet===v))});
+  }
+  $$('[data-theme-set]').forEach(function(b){b.addEventListener('click',function(){setTheme(b.dataset.themeSet)})});
+
+  // Views and the desktop split
+  var VIEWS=['idag','saker','moter','sak','case','meld','plan','laerere','laerer','meny','hint'];
+  var desk=window.matchMedia('(min-width:1024px)');
+  var leftView='idag',LISTS=['idag','saker','laerere','moter'],DETAILS=['sak','case','laerer'];
+  document.addEventListener('click',function(e){
+    var a=e.target.closest('a[data-key]');if(!a)return;
+    if(a.dataset.key.indexOf('T|')===0)selT=a.dataset.key.slice(2);else sel=a.dataset.key;
+    var from=a.closest('main');
+    if(from&&LISTS.indexOf(from.dataset.view)>=0)leftView=from.dataset.view;
+    setTimeout(function(){if(location.hash===a.getAttribute('href'))show(location.hash.slice(1))},0);
+  },true);
+  var openKey='';
+  function show(v){
+    if(VIEWS.indexOf(v)<0||v==='hint')v='idag';
+    if(v==='laerer'&&role==='laerer'){leftView='';}
+    if(LISTS.indexOf(v)>=0){leftView=v;openKey=''}
+    if(v==='laerer'&&role!=='laerer')leftView='laerere';
+    if((v==='sak'||v==='case')&&(leftView==='laerere'||!leftView))leftView='idag';
+    var split=desk.matches&&leftView&&(LISTS.indexOf(v)>=0||DETAILS.indexOf(v)>=0);
+    var right=DETAILS.indexOf(v)>=0?v:'hint';
+    if(DETAILS.indexOf(v)>=0)openKey=v==='laerer'?'T|'+selT:(v==='sak'?'tea3':sel);
+    var visible=split?[leftView,right]:[v];
+    VIEWS.forEach(function(x){$('#v-'+x).hidden=visible.indexOf(x)<0});
+    $('#hint-text').textContent=leftView==='laerere'?'Velg en lærer for å se kortet her.':leftView==='moter'?'Velg et møte for å se det her.':'Velg en sak for å se den her.';
+    $('#stage').classList.toggle('split',!!split);
+    var back=leftView==='saker'?['#saker','Saker']:leftView==='moter'?['#moter','Møter']:['#idag','I dag'];
+    $('#case-back').setAttribute('href',back[0]);$('#case-back span').textContent=back[1];
+    $('#sak-back').setAttribute('href',back[0]);$('#sak-back span').textContent=back[1];
+    $$('.dep[data-key]').forEach(function(a){var on=split&&a.dataset.key===openKey;a.classList.toggle('sel',on);if(on)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
+    if(visible.indexOf('case')>=0)renderCase();
+    if(visible.indexOf('laerer')>=0)renderTeacher();
+    var tab=DETAILS.indexOf(v)>=0?(leftView||v):v;
+    $$('.side a[data-tab]').forEach(function(a){if(a.dataset.tab===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    var tabs=ROLES[role].tabs.map(function(t){return t[0]});
+    var ptab=tabs.indexOf(tab)>=0?tab:'meny';
+    $$('nav.tabs a').forEach(function(a){if(a.dataset.tab===ptab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    var action=!desk.matches&&v==='sak'&&stage<4;
+    $('#actionbar').hidden=!action;
+    $('#app').classList.toggle('has-action',action);
+  }
+  function route(focus){
+    var v=(location.hash||'#idag').slice(1);
+    show(v);
+    window.scrollTo(0,0);
+    if(focus){var m=$('#v-'+(VIEWS.indexOf(v)<0?'idag':v));if(m)m.focus({preventScroll:true})}
+  }
+  function renderAll(){renderShell();renderToday();renderSaker();renderMoter();renderSak();renderPlan();renderTeachers();meldStart()}
+  $('#p-role').addEventListener('change',function(e){role=e.target.value;closedIds={};kindF='alle';renderAll();route(false)});
+  $('#p-case').addEventListener('change',function(e){scenario=e.target.value;renderAll();route(false)});
+  function setBrand(v){if(v==='green')document.documentElement.setAttribute('data-brand','green');else document.documentElement.removeAttribute('data-brand')}
+  $('#p-brand').addEventListener('change',function(e){setBrand(e.target.value)});
+  setBrand($('#p-brand').value);
+  window.addEventListener('hashchange',function(){if(location.hash==='#meld')meldStart();route(true)});
+  desk.addEventListener('change',function(){route(false)});
+  renderAll();
+  route(false);
+})();
+</script>
+
+</body>
+</html>

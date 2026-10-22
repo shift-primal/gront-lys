@@ -1,0 +1,57 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [".impeccable/mocks/decision/canon.html"],
+        "createdAt": "2026-10-22T07:00:00.581Z",
+        "reason": "assistant decided: canon card deliberately shows the category-standard SaaS look (Inter) as the decision page's standing exit"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/assigned.html"],
+        "createdAt": "2026-10-22T07:00:58.977Z",
+        "reason": "assistant decided: false positive, every row cell has 8-10px padding; the row link meets only the hairline divider"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/grounded-forecast.html"],
+        "createdAt": "2026-10-22T07:00:58.986Z",
+        "reason": "assistant decided: false positive, 22px count pills with 13px text are standard badge sizing"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [".impeccable/mocks/decision/canon-r1.html"],
+        "createdAt": "2026-10-22T07:03:30.572Z",
+        "reason": "assistant decided: canon card deliberately shows the category-standard SaaS look (Inter) as the standing exit"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/model-pick-r1.html"],
+        "createdAt": "2026-10-22T07:04:49.488Z",
+        "reason": "assistant decided: false positive, full-bleed licence band and vertically centred header strip, all text inset"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/assigned-r1.html"],
+        "createdAt": "2026-10-22T07:04:54.974Z",
+        "reason": "assistant decided: domain-literal, the single lit signal lamp's halo is the direction's signature and the only glow on screen"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/assigned-r1.html"],
+        "createdAt": "2026-10-22T07:14:36.168Z",
+        "reason": "assistant decided: unchosen decision sketch (Signalet), kept only as the round's spent hand, not built"
+      }
+    ]
+  }
+}
