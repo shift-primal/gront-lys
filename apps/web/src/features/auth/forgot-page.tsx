@@ -1,10 +1,10 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { Panel } from '@gront-lys/ui/panel'
 import { useForm } from '@tanstack/react-form'
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
@@ -50,7 +50,7 @@ export function ForgotPage() {
   return (
     <>
       <PageHeader title={m.forgot_title()} lead={m.forgot_lead()} />
-      <Card>
+      <Panel>
         <form
           // POST, so a submit before hydration never puts a password in the address bar.
           method="post"
@@ -90,7 +90,7 @@ export function ForgotPage() {
             )}
           </form.Subscribe>
         </form>
-      </Card>
+      </Panel>
       <p>
         <Link to="/logg-inn">{m.forgot_back()}</Link>
       </p>

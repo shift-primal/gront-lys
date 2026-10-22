@@ -14,22 +14,11 @@ import {
   type SchoolDeps,
 } from '../../../src/features/access/school-fn.ts'
 import { reportDeviationAction } from '../../../src/features/cases/actions.ts'
-import {
-  createFollowUpAction,
-  listFollowUpsAction,
-} from '../../../src/features/cases/follow-up-actions.ts'
-import { listDeviationsAction } from '../../../src/features/cases/list-actions.ts'
+import { createFollowUpAction } from '../../../src/features/cases/follow-up-actions.ts'
 import { listSakerAction } from '../../../src/features/cases/saker-actions.ts'
-import {
-  createHospiteringAction,
-  listHospiteringAction,
-} from '../../../src/features/hospitering/actions.ts'
-import {
-  createMeetingAction,
-  listMeetingsAction,
-} from '../../../src/features/meetings/actions.ts'
+import { createHospiteringAction } from '../../../src/features/hospitering/actions.ts'
+import { createMeetingAction } from '../../../src/features/meetings/actions.ts'
 import { createTeaDeviationAction } from '../../../src/features/tea/actions.ts'
-import { listTeaDeviationsAction } from '../../../src/features/tea/list-actions.ts'
 import { signedInAs } from '../../support/signed-in'
 
 // Spec 0032, build plan task 8 (AC-14) on the app role, under RLS: Saker shows each role exactly
@@ -108,53 +97,9 @@ describe.skipIf(!testEnv)('Saker (spec 0032, AC-14)', () => {
     filters: Partial<SakerFilters> & { readonly after?: SakerCursor } = {},
   ) => (await saker(name, filters)).rows.map((r) => r.reference)
 
-  // Every reference the five old lists showed this member, at their widest filters.
-  async function oldLists(name: string): Promise<string[]> {
-    const run = async <T extends { rows: readonly { reference: string }[] }>(
-      action: string,
-      data: object,
-      handler: (ctx: never) => Promise<{ ok: boolean; value?: T }>,
-    ): Promise<string[]> => {
-      const answer = (await runSchoolAction(deps(name), {
-        action: action as 'case.list',
-        data: { slug: school.slug, ...data },
-        handler: handler as never,
-      })) as { ok: boolean; value?: T }
-      return answer.ok && answer.value
-        ? answer.value.rows.map((r) => r.reference)
-        : []
-    }
-    return [
-      ...(await run(
-        'case.list',
-        { status: 'all', severity: [] },
-        listDeviationsAction,
-      )),
-      ...(await run(
-        'case.list',
-        { status: 'all', due: 'all', involving: 'alle' },
-        listFollowUpsAction,
-      )),
-      ...(await run('case.list', { status: 'all' }, listTeaDeviationsAction)),
-      ...(await run('case.list', { tab: 'kommende' }, listMeetingsAction)),
-      ...(await run('case.list', { tab: 'tidligere' }, listMeetingsAction)),
-      ...(name === 'office'
-        ? []
-        : [
-            ...(await run(
-              'case.list',
-              { tab: 'kommende' },
-              listHospiteringAction,
-            )),
-            ...(await run(
-              'case.list',
-              { tab: 'tidligere' },
-              listHospiteringAction,
-            )),
-          ]),
-    ]
-  }
-
+  let tea: string
+  let staffMeeting: string
+  let visit: string
   let overdue: string
   let soon: string
   let undated: string
@@ -187,7 +132,7 @@ describe.skipIf(!testEnv)('Saker (spec 0032, AC-14)', () => {
         handler: reportDeviationAction,
       }),
     )
-    await created(
+    tea = await created(
       runSchoolAction(deps('colleague'), {
         action: 'case.create',
         data: {
@@ -222,7 +167,7 @@ describe.skipIf(!testEnv)('Saker (spec 0032, AC-14)', () => {
         [school.id, Number(reference.split('-')[1]), at],
       )
     }
-    await created(
+    staffMeeting = await created(
       runSchoolAction(deps('leader'), {
         action: 'case.create',
         data: {
@@ -240,7 +185,7 @@ describe.skipIf(!testEnv)('Saker (spec 0032, AC-14)', () => {
         handler: createMeetingAction,
       }),
     )
-    await created(
+    visit = await created(
       runSchoolAction(deps('leader'), {
         action: 'case.create',
         data: {
@@ -271,12 +216,31 @@ describe.skipIf(!testEnv)('Saker (spec 0032, AC-14)', () => {
     await dbs?.end()
   })
 
+  // The five old lists showed each role these, and Saker matched them before they went (spec
+  // 0032, AC-14): the leader every case; the reporter their deviation, the follow up they own and
+  // the hospitering they are observed on; the colleague their TEA report and the follow up they
+  // own; office the meeting they take part in; the deputy, with no area, nothing.
   it('shows each role exactly the cases the five old lists showed it', async () => {
-    for (const name of Object.keys(roles)) {
-      const all = await refs(name, { status: 'all' })
-      expect([...all].sort(), name).toEqual([...(await oldLists(name))].sort())
+    const expected: Record<keyof typeof roles, readonly string[]> = {
+      leader: [
+        undated,
+        visit,
+        staffMeeting,
+        tea,
+        overdue,
+        soon,
+        closedEarly,
+        closedLate,
+      ],
+      deputy: [],
+      teacher: [undated, visit, overdue],
+      colleague: [tea, closedEarly],
+      office: [staffMeeting],
     }
-    expect((await refs('leader', { status: 'all' })).length).toBe(8)
+    for (const [name, want] of Object.entries(expected)) {
+      const all = await refs(name, { status: 'all' })
+      expect([...all].sort(), name).toEqual([...want].sort())
+    }
     // Office never sees a hospitering, and gets no chip for it.
     const office = await saker('office', { status: 'all' })
     expect(office.kinds).not.toContain('hos')

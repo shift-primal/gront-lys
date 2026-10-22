@@ -2,12 +2,11 @@
 /** @jsxImportSource react */
 import { m } from '@gront-lys/i18n/messages'
 import { Layout, paragraphsOf } from '../layout.tsx'
-import { previewAppUrl, previewData } from '../preview-data.ts'
+import { previewData } from '../preview-data.ts'
 
 const locale = { locale: 'nb' } as const
 
 export type CodeStepLockedProps = {
-  readonly appUrl: string
   // The reset page, /glemt-passord.
   readonly link: string
 }
@@ -17,7 +16,6 @@ export type CodeStepLockedProps = {
 export function CodeStepLockedEmail(props: CodeStepLockedProps) {
   return (
     <Layout
-      appUrl={props.appUrl}
       preview={m.email_code_step_locked_preview({}, locale)}
       paragraphs={paragraphsOf(m.email_code_step_locked_body({}, locale))}
       button={m.email_code_step_locked_button({}, locale)}
@@ -28,7 +26,6 @@ export function CodeStepLockedEmail(props: CodeStepLockedProps) {
 }
 
 CodeStepLockedEmail.PreviewProps = {
-  appUrl: previewAppUrl,
   ...previewData.code_step_locked,
 } satisfies CodeStepLockedProps
 

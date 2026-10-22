@@ -30,7 +30,7 @@ export function LegalPage({
 }) {
   return (
     <PageFrame>
-      <PageHeader title={title} lead={lead} />
+      <PageHeader size="public" title={title} lead={lead} />
       <p className="text-sm text-text-muted">
         {m.legal_updated({ date: legalUpdatedOn ?? m.legal_not_dated() })}
         {showVersion

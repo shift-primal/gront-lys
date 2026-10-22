@@ -79,7 +79,7 @@ Every component lives in `packages/ui` and holds no text of its own: words come 
 
 ### BrandMark
 
-The Grønt Lys mark: a dark tile (`--c-mark-tile`, `--r-mark`, `--size-mark`) with one lit green lens and its glow. Decorative, so it is hidden from screen readers; the wordmark beside it carries the name. `favicon.svg` and `social-card.png` are drawn from it.
+The Grønt Lys mark: a dark tile (`--c-mark-tile`, `--r-mark`, `--size-mark`) with one lit green lens and its glow. Decorative, so it is hidden from screen readers; the wordmark beside it carries the name. `favicon.svg` and `social-card.png` are drawn from it, and the emails draw it in markup (a table cell and a round block), since an email loads no image.
 
 ### ListRow and ListRows
 
@@ -105,7 +105,7 @@ What can wait (Senere, Historikk, a record's sections), folded: a native `detail
 
 ### Panel and SectionLabel
 
-`Panel` is a square group on `bg-surface` with hairlines, edge to edge from the gutter, with an optional label heading. It replaces Card. A caller may arrange its content (layout, `gap-*`, `max-w-*`). `SectionLabel` is the `h2` over a group: `--fs-label` bold in capitals, muted, with an optional count or note at its right ("3 venter på deg").
+`Panel` is a square group on `bg-surface` with hairlines, edge to edge from the gutter, with an optional label heading (the retired Card, stat tile, icon tile and TEA day segments are gone: the status band, the kind badge and the countdown carry what they did). A caller may arrange its content (layout, `gap-*`, `max-w-*`). `SectionLabel` is the `h2` over a group: `--fs-label` bold in capitals, muted, with an optional count or note at its right ("3 venter på deg").
 
 ### PaneHint
 
@@ -140,11 +140,11 @@ What a Meld form shows after a save: a band in the ok fill, edge to edge, with t
 
 When: any action the person takes. One primary button per section.
 Variants: `primary`, `secondary`, `ghost`, `danger`, `nav` (a sidebar entry that is a button), `meld` (the round Meld button, `--size-meld`, raised) and `avatar` (the round account button). States: rest, hover, active, focus, disabled.
-Keyboard: Tab to reach, Enter or Space to press. A button with only an icon needs an `aria-label`; the type refuses it otherwise.
+Keyboard: Tab to reach, Enter or Space to press. A button with only an icon needs an `aria-label`; the type refuses it otherwise. A link that looks like a button takes `buttonStyles`, which drops the link underline.
 
 ### PageHeader
 
-When: the top of every page. It holds the one `h1` (with the id the `main` landmark points at), an optional lead sentence, and optional actions.
+When: the top of every page. It holds the one `h1` (with the id the `main` landmark points at), an optional lead sentence, and optional actions. `size="public"` gives the public pages their larger title (`--fs-3xl`) and lead (`--fs-lg`); `level={2}` makes it the `h2` of a list beside an open record.
 
 ### Icon
 
@@ -213,10 +213,6 @@ Keyboard: Space toggles a checkbox or switch. In a radio group Tab reaches the g
 When: a short status next to a name, a row or a record's title: the square status chip. The caller maps its own status to a tone (`ok`, `warning`, `danger`, `info`, `neutral`); Badge knows nothing about statuses.
 It always shows an icon and words on the tone's fill, never colour alone, because green is both the main colour and the "ok" status.
 
-### Card
-
-Retiring (spec 0032): new pages use `Panel`; Card goes once no page imports it. Square now, with a hairline border and no shadow.
-
 ### Table
 
 When: rows of the same kind of thing that people compare, in a grid: only the Klasser and Godkjenninger matrices (and tables of fact on the legal pages). A list is rows, not a table. Square, with hairlines; the column headers use the capital label style. From 768px it is a normal table. Below 768px every row becomes a stacked block edge to edge from the gutter, hairlines between, with a label beside each value, so nothing scrolls sideways.
@@ -242,10 +238,6 @@ Leaving the page with unsaved input asks first. In `apps/web` use `EditableSecti
 ### ToggleChip
 
 When: narrowing a list (the kind chips in Saker, a status). A square toggle button with `aria-pressed` and an optional count. Pressed is filled with `--c-primary` in weight 600 against the outlined rest state, a difference of shape and contrast, never colour alone. Hide a chip whose count is 0, except Alle.
-
-### StatTile, IconTile and Segments
-
-Retiring (spec 0032): the status band replaces the stat tiles, the kind badge the icon tiles, and the countdown the TEA day segments. Do not use them on a new page; they go once no page imports them.
 
 ### ProgressBar
 
@@ -309,6 +301,18 @@ The school opens on I dag (`/s/<slug>/i-dag`). The status band comes first, flus
 **Lærere** (`/s/<slug>/laerere`) is a list of rows (initials, name, role, classes and what they teach; on the right the status when it is not plain Aktiv, else when the approval period ends) with a search and a Filtrer sheet (status, class, order), all in the URL. A teacher's card opens at `/laerere/<id>` beside the list from 1024px, as a record opens beside Saker: the open row outlined, the list's search kept, a quiet line when nothing is open, "Fant ikke lærerkortet" in the pane. Klasser and Godkjenninger are full pages, their matrices a `Table`. **The teacher card** (also Mitt kort) has the record shape: initials, name as `h1`, the status chip, a facts strip (Rolle, Klasser, Regodkjenning), the shortcuts to Meld, then every section as a closed fold; a link to a section (`#kompetanse` from the readiness board) opens it.
 
 **Årsplan** puts the plan's lock date and method in a `Panel`, the counts as chips that filter the lines, and each teacher's lines as hairline rows under their name. **Personer** and **Logg** are rows (a person's actions behind one menu button; a log entry says what, when and who, and what it concerns). **Skoleinformasjon** and **Konto** are `SectionBlock`s, one after another.
+
+## Outside a school
+
+Pages outside a school sit in the `PageFrame`: the same header band with the mark and the wordmark (the account button when signed in, the theme menu when not), one `main`, and a footer with the legal links. There is no tab bar and no sidebar. Text and forms keep to `--width-text`; the admin area uses the page width.
+
+- **The public pages** (landing, Personvern, Vilkår, Databehandleravtale) use `PageHeader size="public"`. The landing page lists what Grønt Lys covers as static rows, each with its icon, then "For hvem", "Skolens data" and "Ta kontakt" as `SectionBlock`s. The legal pages are prose under their own headings, with tables of fact and a "Mangler" `Callout` where a text or fact is still missing.
+- **Sign in, the two step code, forgot and new password, and the invite** put their form in a `Panel`, with the way on ("Glemt passordet?") as a plain link under it. **Velg skole** is rows, one per school, with the role and its access as a status chip.
+- **Administrasjon** lists the schools as rows (name, address and org number, the leader's state, the status chip and a missing agreement on the right), 50 a page. **A school** has the record shape: a back link, the name as `h1` with its status chip, a facts strip (address, org number), then Navn, Databehandleravtale, Faglig leder and Drift as `SectionBlock`s. **Ny skole** asks the required fields and puts the agreement behind `FieldMore`.
+
+## Emails
+
+Every email has one frame, light only, its colours generated from the light tokens (`pnpm email:colors`): a band in `--c-head` with a hairline, the mark and "Grønt Lys" in `--c-head-text`; the text on `--c-surface` over the `--c-bg` ground; one button in `--c-primary`; the link written out under it; a hairline and the footer. Figtree when the reader has it, else the system font. The words are the template's own; the frame never adds any.
 
 ## Styleguide
 

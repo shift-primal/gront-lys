@@ -42,8 +42,8 @@ test('happy path: sign in, land in the school, see this session on Konto, sign o
   await page.getByRole('button', { name: 'Konto' }).click()
   await page.getByRole('menuitem', { name: 'Konto' }).click()
   await expect(page).toHaveURL(/\/konto$/)
-  const rows = page.getByRole('table', { name: 'Steder kontoen er logget inn' })
-  await expect(rows.getByRole('row')).toHaveCount(2)
+  const rows = page.getByRole('list', { name: 'Steder kontoen er logget inn' })
+  await expect(rows.getByRole('listitem')).toHaveCount(1)
   await expect(rows).toContainText('Denne økten')
   await expect(rows).toContainText('Chrome på Windows')
 
@@ -193,10 +193,10 @@ test('ending another session from Konto signs that browser out on its next reque
   const third = await signedInContext(browser, baseURL ?? '', account)
 
   await open(mine.page, '/konto')
-  const table = mine.page.getByRole('table', {
+  const table = mine.page.getByRole('list', {
     name: 'Steder kontoen er logget inn',
   })
-  await expect(table.getByRole('row')).toHaveCount(4)
+  await expect(table.getByRole('listitem')).toHaveCount(3)
   await table
     .getByRole('button', { name: /^Logg ut økten i/ })
     .first()
@@ -204,7 +204,7 @@ test('ending another session from Konto signs that browser out on its next reque
   await expect(
     mine.page.getByRole('status').filter({ hasText: 'Økten er logget ut.' }),
   ).toBeVisible()
-  await expect(table.getByRole('row')).toHaveCount(3)
+  await expect(table.getByRole('listitem')).toHaveCount(2)
 
   await mine.page
     .getByRole('button', { name: 'Logg ut av alle andre økter' })
@@ -216,7 +216,7 @@ test('ending another session from Konto signs that browser out on its next reque
   await expect(
     mine.page.getByRole('status').filter({ hasText: 'Økten er logget ut.' }),
   ).toBeVisible()
-  await expect(table.getByRole('row')).toHaveCount(2)
+  await expect(table.getByRole('listitem')).toHaveCount(1)
   await expect(
     mine.page.getByText('Kontoen er bare logget inn her.'),
   ).toBeVisible()
@@ -250,7 +250,7 @@ test('two schools land on the picker, none on Ingen skole, a paused school says 
   await data.member({ schoolId: closed.id, userId: many.userId })
   const picker = await signedInContext(browser, baseURL ?? '', many)
   await expect(picker.page).toHaveURL(/\/velg-skole$/)
-  const list = picker.page.getByRole('table', { name: 'Skolene dine' })
+  const list = picker.page.getByRole('list', { name: 'Skolene dine' })
   await expect(list).toContainText(first.name)
   await expect(list).toContainText('Trafikklærer')
   await expect(list).toContainText('Satt på pause')

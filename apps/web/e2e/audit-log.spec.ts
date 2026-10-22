@@ -27,8 +27,9 @@ async function fitsTheWidth(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
+// The log is rows (spec 0032, AC-11), one list item per entry.
 const logTable = (page: Page) =>
-  page.getByRole('table', { name: 'Hendelser i skolen' })
+  page.getByRole('list', { name: 'Hendelser i skolen' })
 
 // Spec 0016, the happy path (AC-1, AC-4 to AC-6, AC-14): the leader opens the school and a
 // teacher's card, then "Logg" shows both reads and its own opening with the leader's name and
@@ -87,7 +88,7 @@ test('the faglig leder reads and filters the school log', async ({
     ),
   ).toBeVisible()
 
-  const rows = logTable(page).getByRole('row')
+  const rows = logTable(page).getByRole('listitem')
   const viewed = rows.filter({ hasText: 'Åpnet loggen' })
   await expect(viewed).toHaveCount(1)
   await expect(viewed).toContainText('Liv Leder, faglig leder')
@@ -235,17 +236,17 @@ test('a person sees their own sign ins on /konto', async ({
   await page.waitForURL((url) => !url.pathname.startsWith('/logg-inn'))
 
   await open(page, '/konto')
-  const events = page.getByRole('table', { name: 'Hendelser på kontoen din' })
+  const events = page.getByRole('list', { name: 'Hendelser på kontoen din' })
   await expect(
     page.getByRole('heading', { name: 'Hendelser på kontoen' }),
   ).toBeVisible()
-  const rows = events.getByRole('row')
+  const rows = events.getByRole('listitem')
   await expect(rows.filter({ hasText: 'Logget inn' })).toHaveCount(1)
   const failed = rows.filter({ hasText: 'Mislykket innlogging: feil passord' })
   await expect(failed).toHaveCount(1)
   await expect(failed).toContainText(ip)
-  // Two rows of events plus the header row: nothing of the other account.
-  await expect(rows).toHaveCount(3)
+  // Two rows of events: nothing of the other account.
+  await expect(rows).toHaveCount(2)
   await noAxeViolations(page)
 
   await page.setViewportSize({ width: 390, height: 844 })

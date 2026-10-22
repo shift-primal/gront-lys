@@ -34,36 +34,3 @@ export function ProgressBar({
     </div>
   )
 }
-
-const fills = {
-  warning: 'bg-warning-bd',
-  danger: 'bg-danger-bd',
-  ok: 'bg-ok-bd',
-} as const
-
-// Equal steps, some used (the four days to report a TEA deviation). The words next to it say the same thing, so the
-// steps are hidden from screen readers.
-export function Segments({
-  total,
-  filled,
-  tone = 'warning',
-}: {
-  readonly total: number
-  readonly filled: number
-  readonly tone?: keyof typeof fills
-}) {
-  return (
-    <div aria-hidden className="flex gap-1">
-      {Array.from({ length: total }, (_, i) => (
-        <span
-          // biome-ignore lint/suspicious/noArrayIndexKey: the steps are positions, they never move
-          key={i}
-          className={cn(
-            'h-2 flex-1 rounded-full',
-            i < filled ? fills[tone] : 'bg-border',
-          )}
-        />
-      ))}
-    </div>
-  )
-}

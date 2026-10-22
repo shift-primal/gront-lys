@@ -3,17 +3,10 @@ import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { buttonStyles } from '@gront-lys/ui/button'
 import { EmptyState } from '@gront-lys/ui/empty-state'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '@gront-lys/ui/table'
 import { Link } from '@tanstack/react-router'
-import { dateText, leaderWords, schoolStatusWord } from './words'
+import { leaderWords, schoolStatusWord } from './words'
 
 // /admin (spec 0008, AC-4): every school, 50 per page, ordered by name. Emails, ids, statuses
 // and school fields only; the platform role never reads a person's name.
@@ -45,60 +38,53 @@ export function SchoolList({
           action={newSchool}
         />
       ) : (
-        <Table caption={m.admin_schools_caption()}>
-          <TableHead>
-            <tr>
-              <TableHeaderCell>{m.admin_col_school()}</TableHeaderCell>
-              <TableHeaderCell>{m.admin_col_slug()}</TableHeaderCell>
-              <TableHeaderCell>{m.admin_col_org_number()}</TableHeaderCell>
-              <TableHeaderCell>{m.admin_col_status()}</TableHeaderCell>
-              <TableHeaderCell>{m.admin_col_dpa()}</TableHeaderCell>
-              <TableHeaderCell>{m.admin_col_leader()}</TableHeaderCell>
-            </tr>
-          </TableHead>
-          <TableBody>
-            {schools.map((school) => (
-              <SchoolRow key={school.id} school={school} />
-            ))}
-          </TableBody>
-        </Table>
+        <ListRows aria-label={m.admin_schools_caption()}>
+          {schools.map((school) => (
+            <SchoolRow key={school.id} school={school} />
+          ))}
+        </ListRows>
       )}
       {pageCount > 1 ? <Pages page={page} pageCount={pageCount} /> : null}
     </>
   )
 }
 
+// One school as a row (spec 0032, AC-11): the name, its address and org number, the leader's
+// state, and on the right the status, with the missing agreement under it.
 function SchoolRow({ school }: { readonly school: AdminSchool }) {
   const status = schoolStatusWord(school.status)
-  const leader = leaderWords(school.leader)
   return (
-    <TableRow>
-      <TableCell label={m.admin_col_school()} header>
-        <Link
-          to="/admin/skoler/$schoolId"
-          params={{ schoolId: school.id }}
-          className="font-semibold"
-        >
-          {school.displayName}
-        </Link>
-      </TableCell>
-      <TableCell label={m.admin_col_slug()}>{school.slug}</TableCell>
-      <TableCell label={m.admin_col_org_number()}>{school.orgNumber}</TableCell>
-      <TableCell label={m.admin_col_status()}>
-        <Badge tone={status.tone}>{status.text}</Badge>
-      </TableCell>
-      <TableCell label={m.admin_col_dpa()}>
-        {school.dpa ? (
-          dateText(school.dpa.signedOn)
-        ) : (
-          <Badge tone="warning">{m.admin_dpa_missing()}</Badge>
-        )}
-      </TableCell>
-      <TableCell label={m.admin_col_leader()}>
-        <LeaderLine words={leader} />
-      </TableCell>
-    </TableRow>
+    <ListRow
+      render={
+        <Link to="/admin/skoler/$schoolId" params={{ schoolId: school.id }} />
+      }
+      title={school.displayName}
+      meta={`${school.slug} · ${school.orgNumber}`}
+      detail={leaderRowText(school.leader)}
+      trail={
+        <span className="flex flex-col items-end gap-1">
+          <Badge tone={status.tone}>{status.text}</Badge>
+          {school.dpa ? null : (
+            <Badge tone="warning">{m.admin_dpa_missing()}</Badge>
+          )}
+        </span>
+      }
+    />
   )
+}
+
+// The leader's state on one wrapping line, named, since the row has no column heading.
+function leaderRowText(leader: AdminSchool['leader']): string {
+  const words = leaderWords(leader)
+  if (leader.kind === 'none') return words.label
+  return [
+    `${m.admin_col_leader()}: ${words.label}`,
+    words.email,
+    words.detail,
+    words.emailStatus,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function LeaderLine({

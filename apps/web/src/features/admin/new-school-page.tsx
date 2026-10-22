@@ -1,14 +1,15 @@
 import { suggestSlug } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Field } from '@gront-lys/ui/field'
+import { FieldMore } from '@gront-lys/ui/field-more'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { toast } from '@gront-lys/ui/toast'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useState } from 'react'
+import { AdminBackLink } from './back-link'
 import { DpaInputs } from './dpa-fields'
 import {
   checkDisplayName,
@@ -103,12 +104,10 @@ export function NewSchoolPage() {
   }
 
   return (
-    <>
-      <p>
-        <Link to="/admin">{m.admin_back()}</Link>
-      </p>
+    <div className="flex flex-col gap-5">
+      <AdminBackLink />
       <PageHeader title={m.school_new_title()} lead={m.school_new_lead()} />
-      <Card className="max-w-text">
+      <div className="max-w-text">
         <form
           method="post"
           noValidate
@@ -174,12 +173,25 @@ export function NewSchoolPage() {
               ? m.school_warning_shared_org_number()
               : undefined}
           </InlineStatus>
-          <fieldset className="flex flex-col gap-6">
-            <legend className="mb-3 font-semibold">
-              {m.school_dpa_optional()}
-            </legend>
-            <DpaInputs values={dpa} errors={dpaFieldErrors} onChange={setDpa} />
-          </fieldset>
+          <FieldMore
+            label={m.meld_more()}
+            note={m.meld_more_optional()}
+            forceOpen={
+              Object.values(dpa).some((value) => value !== '') ||
+              Object.values(dpaFieldErrors).some(Boolean)
+            }
+          >
+            <fieldset className="flex flex-col gap-6">
+              <legend className="mb-3 font-semibold">
+                {m.school_dpa_optional()}
+              </legend>
+              <DpaInputs
+                values={dpa}
+                errors={dpaFieldErrors}
+                onChange={setDpa}
+              />
+            </fieldset>
+          </FieldMore>
           <InlineStatus tone="danger">{failure}</InlineStatus>
           <div>
             <Button type="submit" disabled={busy}>
@@ -187,7 +199,7 @@ export function NewSchoolPage() {
             </Button>
           </div>
         </form>
-      </Card>
-    </>
+      </div>
+    </div>
   )
 }

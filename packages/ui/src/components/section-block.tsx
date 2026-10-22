@@ -75,6 +75,7 @@ export function SectionBlock({
           {fold ? (
             <button
               type="button"
+              data-fold-toggle
               aria-expanded={open}
               aria-controls={bodyId}
               onClick={() => setOpen(!open)}

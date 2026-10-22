@@ -168,6 +168,10 @@ test('a faglig leder records the approval period and etterutdanning', async ({
   await own.page.setViewportSize({ width: 1280, height: 900 })
   await open(own.page, `/s/${school.slug}/mitt-laererkort`)
   const mine = section(own.page, 'Godkjenning og etterutdanning')
+  // Every section of the card opens folded (spec 0032, AC-17).
+  await mine
+    .getByRole('button', { name: 'Godkjenning og etterutdanning' })
+    .click()
   await expect(mine.getByText(period)).toBeVisible()
   await expect(mine.getByText('Generell del (5 dager)')).toBeVisible()
   await expect(
@@ -219,6 +223,9 @@ test('a faglig leder sees an ended period in red and removes it', async ({
 
   await open(page, `/s/${school.slug}/laerere/${teacherId}`)
   const approval = section(page, 'Godkjenning og etterutdanning')
+  await approval
+    .getByRole('button', { name: 'Godkjenning og etterutdanning' })
+    .click()
   await approval.getByRole('button', { name: 'Registrer fullført del' }).click()
   const add = page.getByRole('dialog', { name: 'Registrer fullført del' })
   await add.getByLabel('Fullført dato').fill(`${ended.slice(0, 4)}-06-01`)

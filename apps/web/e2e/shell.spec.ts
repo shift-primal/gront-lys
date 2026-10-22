@@ -107,7 +107,7 @@ test.describe('on a phone', () => {
     expect(await axeViolations(page), 'axe on Meny').toEqual([])
   })
 
-  test('Meld rises out of the tab bar and opens the report form', async ({
+  test('Meld rises out of the tab bar and opens "Hva har skjedd?"', async ({
     page,
     leader,
   }) => {
@@ -121,7 +121,9 @@ test.describe('on a phone', () => {
     ])
     expect(meldBox?.y ?? 0).toBeLessThan(barBox?.y ?? 0)
     await meld.click()
-    await expect(page.getByLabel('Kort tittel')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Hva har skjedd?' }),
+    ).toBeVisible()
   })
 
   test('the controls are at least 44px high', async ({ page, leader }) => {
@@ -276,7 +278,9 @@ test.describe('on a desktop', () => {
     expect(await axeViolations(page), 'axe on the error page').toEqual([])
     await page.context().setOffline(false)
     await page.getByRole('button', { name: 'Prøv igjen' }).click()
-    await expect(page.getByLabel('Kort tittel')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Hva har skjedd?' }),
+    ).toBeVisible()
   })
 })
 
@@ -335,7 +339,9 @@ test.describe('under the strict Content Security Policy', () => {
       ;(window as { stayed?: boolean }).stayed = true
     })
     await nav.getByRole('link', { name: 'Meld', exact: true }).click()
-    await expect(page.getByLabel('Kort tittel')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Hva har skjedd?' }),
+    ).toBeVisible()
     expect(
       await page.evaluate(() => (window as { stayed?: boolean }).stayed),
     ).toBe(true)

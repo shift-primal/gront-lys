@@ -25,12 +25,14 @@ test('a report goes through the inbox to closed, and another school sees nothing
   const base = `/s/${school.slug}`
   const title = 'Glemte speilkontroll i rundkjøring'
 
-  // The teacher reports and lands on the new case.
+  // The teacher reports, gets the receipt and opens the new case from it (spec 0032, AC-19).
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
-  await open(asTeacher.page, `${base}/meld-avvik`)
-  // The vehicle is asked only for a vehicle incident (spec 0018, AC-3).
+  await open(asTeacher.page, `${base}/meld/avvik`)
+  // The vehicle is asked only for a vehicle incident (spec 0018, AC-3), behind "Flere detaljer"
+  // with the other optional fields (spec 0032, AC-20).
   const kind = asTeacher.page.getByLabel('Hva slags avvik?')
   await kind.selectOption({ label: 'Hendelse med kjøretøy' })
+  await asTeacher.page.getByRole('button', { name: /Flere detaljer/ }).click()
   await asTeacher.page.getByLabel('Kjøretøy').fill('Bil 3')
   await kind.selectOption({ label: 'Nestenulykke' })
   await expect(asTeacher.page.getByLabel('Kjøretøy')).toHaveCount(0)
@@ -45,11 +47,14 @@ test('a report goes through the inbox to closed, and another school sees nothing
     .getByLabel('Hvor alvorlig er det?')
     .selectOption({ label: 'Høy' })
   await asTeacher.page.getByRole('button', { name: 'Meld avvik' }).click()
-  await asTeacher.page.waitForURL(`**${base}/sak/AVV-1`)
+  await expect(
+    asTeacher.page.getByRole('heading', { name: 'Avvik AVV-1 er meldt' }),
+  ).toBeFocused()
+  await asTeacher.page.getByRole('link', { name: 'Åpne saken' }).click()
+  await asTeacher.page.waitForURL(`**${base}/saker/AVV-1`)
   await expect(
     asTeacher.page.getByRole('heading', { level: 1, name: title }),
   ).toBeVisible()
-  await expect(asTeacher.page.getByText('Avvik AVV-1 er meldt')).toBeVisible()
   const what = asTeacher.page.getByRole('region', { name: 'Hva det gjelder' })
   await expect(what).toContainText('Egen observasjon')
   await expect(what).not.toContainText('Bil 3')
@@ -80,8 +85,10 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await waiting
     .getByRole('link', { name: new RegExp(`^AVV-1: ${title}`) })
     .click()
-  await page.waitForURL(`**${base}/sak/AVV-1`)
+  await page.waitForURL(`**${base}/saker/AVV-1?fra=i-dag`)
   await expect(page).toHaveTitle('Sak AVV-1 – Grønt Lys')
+  // The severity sits in "Ansvar og frist", folded under the step's sections (spec 0032, AC-17).
+  await page.getByRole('button', { name: 'Ansvar og frist' }).click()
   await expect(page.getByText('Høy', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Start behandling' }).click()
@@ -89,6 +96,8 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await start.getByLabel('Notat').fill('Tar det opp med læreren i morgen.')
   await start.getByRole('button', { name: 'Start behandling' }).click()
   await expect(start).toBeHidden()
+  // Historikk is folded, last (spec 0032, AC-17).
+  await page.getByRole('button', { name: 'Historikk' }).click()
   const history = page.getByRole('list').filter({ hasText: 'Meldte avviket' })
   await expect(history).toContainText('Flyttet saken til Under behandling')
   await expect(history).toContainText(
@@ -103,7 +112,7 @@ test('a report goes through the inbox to closed, and another school sees nothing
 
   // Closing from handling needs the conclusion first (spec 0018, AC-11): the dialog says so and
   // links to the section in place of the close button.
-  await open(page, `${base}/sak/AVV-1`)
+  await open(page, `${base}/saker/AVV-1`)
   await page.getByRole('button', { name: 'Lukk saken' }).click()
   const close = page.getByRole('dialog', { name: 'Lukk saken' })
   await expect(close).toContainText('Skriv konklusjonen før du lukker saken.')
@@ -126,28 +135,32 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await expect(
     page.getByText('Saken er lukket.', { exact: true }),
   ).toBeVisible()
+  await page.getByRole('button', { name: 'Historikk' }).click()
   await expect(page.getByText('Lukket saken')).toBeVisible()
   await open(page, `${base}/i-dag`)
   await expect(page.getByText('Ingenting venter på deg nå.')).toBeVisible()
   await expect(page.getByText('Senere', { exact: true })).toHaveCount(0)
   await asLeader.context.close()
 
-  // Another school's faglig leder: an empty inbox, and not found on the case.
+  // Another school's faglig leder: an empty inbox, not found on the school, and in their own
+  // school the case pane says it found nothing (spec 0032, AC-16).
   const asStranger = await signedInContext(browser, baseURL ?? '', stranger)
   await open(asStranger.page, `/s/${other.slug}/i-dag`)
   await expect(
     asStranger.page.getByText('Ingenting venter på deg nå.'),
   ).toBeVisible()
-  for (const url of [`${base}/sak/AVV-1`, `/s/${other.slug}/sak/AVV-1`]) {
-    await open(asStranger.page, url)
-    await expect(
-      asStranger.page.getByRole('heading', { name: 'Fant ikke siden' }),
-    ).toBeVisible()
-  }
+  await open(asStranger.page, `${base}/saker/AVV-1`)
+  await expect(
+    asStranger.page.getByRole('heading', { name: 'Fant ikke siden' }),
+  ).toBeVisible()
+  await open(asStranger.page, `/s/${other.slug}/saker/AVV-1`)
+  await expect(
+    asStranger.page.getByRole('heading', { name: 'Fant ikke saken' }),
+  ).toBeVisible()
   await asStranger.context.close()
 })
 
-// Spec 0007, AC-6: going back to Innboks in the app after closing a case never shows the cached
+// Spec 0007, AC-6: going back to I dag in the app after closing a case never shows the cached
 // list with the closed case in it. The server is slowed down so a stale list would show.
 test('the inbox never shows a case you just closed', async ({
   browser,
@@ -168,14 +181,16 @@ test('the inbox never shows a case you just closed', async ({
   const title = 'Kjørte på rødt lys'
 
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
-  await open(asTeacher.page, `${base}/meld-avvik`)
+  await open(asTeacher.page, `${base}/meld/avvik`)
   await asTeacher.page
     .getByLabel('Hva slags avvik?')
     .selectOption({ label: 'Brutt rutine' })
   await asTeacher.page.getByLabel('Kort tittel').fill(title)
   await asTeacher.page.getByLabel('Hva skjedde?').fill('Elev E-1002.')
   await asTeacher.page.getByRole('button', { name: 'Meld avvik' }).click()
-  await asTeacher.page.waitForURL(`**${base}/sak/AVV-1`)
+  await expect(
+    asTeacher.page.getByRole('link', { name: 'Åpne saken' }),
+  ).toBeVisible()
   await asTeacher.context.close()
 
   // Into the case from the inbox, so the inbox stays in the router's cache.
@@ -186,7 +201,7 @@ test('the inbox never shows a case you just closed', async ({
     name: new RegExp(`^AVV-1: ${title}`),
   })
   await waiting.click()
-  await page.waitForURL(`**${base}/sak/AVV-1`)
+  await page.waitForURL(`**${base}/saker/AVV-1?fra=i-dag`)
   await page.getByRole('button', { name: 'Lukk uten behandling' }).click()
   const close = page.getByRole('dialog', { name: 'Lukk uten behandling' })
   // A close straight from "Meldt" says why (spec 0018, AC-11).
@@ -197,6 +212,7 @@ test('the inbox never shows a case you just closed', async ({
     .fill('Meldt to ganger')
   await close.getByRole('button', { name: 'Lukk uten behandling' }).click()
   await expect(close).toBeHidden()
+  await page.getByRole('button', { name: 'Historikk' }).click()
   await expect(page.getByText('Lukket saken')).toBeVisible()
 
   await page.route('**/_serverFn/**', async (route) => {
@@ -204,8 +220,8 @@ test('the inbox never shows a case you just closed', async ({
     await route.continue()
   })
   await page
-    .getByRole('navigation', { name: 'Brødsmulesti' })
-    .getByRole('link', { name: 'I dag' })
+    .getByRole('navigation', { name: 'Hovedmeny' })
+    .getByRole('link', { name: /^I dag/ })
     .click()
   const empty = page.getByText('Ingenting venter på deg nå.')
   // The first inbox that renders must already be the fresh one; a retrying check would let a

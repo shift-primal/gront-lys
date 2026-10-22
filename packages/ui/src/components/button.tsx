@@ -5,7 +5,7 @@ import { cn } from '../lib/cn'
 
 export const buttonStyles = cva(
   [
-    'inline-flex min-h-control items-center justify-center gap-2',
+    'inline-flex min-h-control items-center justify-center gap-2 no-underline',
     'rounded-control border border-transparent px-4 text-base font-semibold',
     'cursor-pointer select-none transition-colors duration-(--motion-fast) ease-ui',
     'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled-bg disabled:text-disabled-text',

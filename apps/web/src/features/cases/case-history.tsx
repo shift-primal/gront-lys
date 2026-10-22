@@ -17,8 +17,27 @@ type Older = {
 }
 
 // "Historikk" (spec 0007, AC-9): newest first, 50 lines at a time, with "Vis eldre" for the rest.
-// The page keys this by its newest line, so a reload starts again from the top.
+// The lines are keyed by the newest one, so a reload starts again from the top; the block around
+// them is not, so a fold opened stays open after a save (spec 0032, AC-17).
 export function CaseHistory({
+  page,
+  schoolSlug,
+}: {
+  readonly page: CasePageData
+  readonly schoolSlug: string
+}) {
+  return (
+    <SectionBlock title={m.case_history_heading()}>
+      <HistoryLines
+        key={page.seenEventId ?? 'none'}
+        page={page}
+        schoolSlug={schoolSlug}
+      />
+    </SectionBlock>
+  )
+}
+
+function HistoryLines({
   page,
   schoolSlug,
 }: {
@@ -65,7 +84,7 @@ export function CaseHistory({
   }
 
   return (
-    <SectionBlock title={m.case_history_heading()}>
+    <>
       <Timeline
         items={[...page.events, ...older.lines].map((line) => ({
           id: line.id,
@@ -120,6 +139,6 @@ export function CaseHistory({
           schoolSlug={schoolSlug}
         />
       ) : null}
-    </SectionBlock>
+    </>
   )
 }

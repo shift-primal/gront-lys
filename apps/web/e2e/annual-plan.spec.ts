@@ -300,7 +300,7 @@ test('after the lock date each change asks why, and a history entry can be remov
   await expect(page.getByText('Innholdet er fjernet')).toBeVisible()
   await expect(page.getByText('Samtale med Ola om eleven hans.')).toHaveCount(0)
   await expect(page.getByText('[Fjernet]', { exact: true })).toBeVisible()
-  await expect(page.getByText('Innhold fjernet')).toBeVisible()
+  await expect(page.getByText('Innhold fjernet', { exact: true })).toBeVisible()
   await noAxeViolations(page)
   await fitsTheWidth(page)
   await context.close()

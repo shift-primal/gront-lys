@@ -51,11 +51,11 @@ Schools run this work today on paper, Word and Excel, and some lean on a thin mo
 
 ## Brand Commitments
 
-- Name: Grønt Lys ("green light"). The brand colour and the status colours are open in the 2026-10 rework (all colour may change); what stays is that a status always carries an icon and a word, never colour alone. Current values and rules live in [design.md](design.md).
+- Name: Grønt Lys ("green light"). The mark is one lit green lens on a dark tile (`BrandMark`), beside the wordmark in a pale header band; the main colour is green, accents only, and the status colours are their own, so a status always carries an icon and a word, never colour alone ([spec 0032](docs/specs/0032-ui-rework-sanntid/index.md)). Values and rules live in [design.md](design.md).
 - Voice: plain bokmål, short sentences, calm and respectful. Say what the person can do, not what the system is. No role codes, spec ids or internal names in the UI.
 - Calm beats clever: a tool opened between lessons. Distinct comes from colour, type and one signature idea, not from effects. No `/impeccable overdrive`; motion and delight stay light.
 - One system, not page by page: the look is settled once in tokens, type and components, so pages change with it. The `no-restyle` lint holds each component to its contract.
-- Assets on hand: `apps/web/public/favicon.svg` and `apps/web/public/social-card.png`.
+- Assets on hand: `apps/web/public/favicon.svg` and `apps/web/public/social-card.png`, both made from the mark; the emails draw the mark in markup.
 
 ## Evidence on Hand
 

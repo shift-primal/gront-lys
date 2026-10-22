@@ -9,13 +9,16 @@ import {
   test,
 } from './support/fixtures'
 import { emailTo } from './support/outbox'
-import { settled } from './support/settled'
+import { holdToasts, settled } from './support/settled'
 
 async function noAxeViolations(page: Page) {
+  // Contrast is read from the settled page, not a toast mid fade.
+  const release = await holdToasts(page)
   await settled(page)
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
+  await release()
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 }
 
@@ -44,7 +47,9 @@ test('an admin creates a school, invites its leader, and the leader lands in it'
     `fjordbyen-trafikkskole-${run}`,
   )
   await page.getByLabel('Organisasjonsnummer').fill('910000004')
-  // Leaving the field checks the number; the warning shows before the school is made.
+  // Leaving the field checks the number; the warning shows before the school is made. The
+  // agreement is optional, so it waits behind "Flere detaljer" (spec 0032, AC-20).
+  await page.getByRole('button', { name: /Flere detaljer/ }).click()
   await page.getByLabel('Dato signert').fill('2026-09-01')
   await expect(
     page.getByText('En annen skole har samme organisasjonsnummer'),

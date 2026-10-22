@@ -54,3 +54,16 @@ Steps added by `/develop` for M3 (2026-10-22):
 - `pnpm email:preview`: every template in the new layout, light, the button in the primary colour (AC-25).
 - No import of `Card`, `StatTile` or `IconTile` remains; `design.md`, the handoff README, `screens.md` and `PRODUCT.md` updated (AC-28).
 - A manual `Check` run passes before the promote.
+
+Steps added by `/develop` for M4 (2026-10-22):
+
+- [ ] Signed out, `/` at 390px and 1280px, light and dark: the header band with the mark, a public size title, what Grønt Lys covers as rows with icons, then "For hvem", "Skolens data" and "Ta kontakt" as hairline blocks; no tab bar. → AC-24
+- [ ] `/personvern`, `/vilkar`, `/databehandleravtale`: the public title, the text as sections, the processor table stacked at 390px with no sideways scroll. → AC-24, AC-27
+- [ ] `/logg-inn`, the two step code, `/glemt-passord`, `/tilbakestill-passord`, `/invitasjon`: the form in a `Panel`, "Glemt passordet?" as a link under it, a link styled as a button with no underline. → AC-24
+- [ ] `/velg-skole` with two schools: one row per school with the role and the access chip, each opening that school's I dag. → AC-11
+- [ ] `/admin` as a system admin: school rows with address, org number, the leader's state named ("Faglig leder: Invitert · …"), the status chip, and "Avtale mangler" where the agreement is missing; 50 a page. → AC-11
+- [ ] `/admin/skoler/<id>`: a back link, the name as `h1` with the status chip, a facts strip (Adresse, Organisasjonsnummer), then Navn, Databehandleravtale, Faglig leder and Drift as blocks. `/admin/skoler/ny`: the agreement behind "Flere detaljer", which opens by itself on a value or an error. → AC-17, AC-20, AC-24
+- [ ] `pnpm email:preview`: every template has the pale header band with the mark and "Grønt Lys", white body, one green button, the link written out, light only; the HTML loads no image. → AC-25, AC-4
+- [ ] On a record, open Historikk, then save any section: Historikk stays open. → AC-17
+- [ ] `grep -r "ui/card\|stat-tile\|icon-tile" apps packages` finds nothing. → AC-1, AC-11
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm e2e` pass; a manual `Check` run passes before the promote. → AC-27

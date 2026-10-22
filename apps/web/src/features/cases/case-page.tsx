@@ -408,11 +408,7 @@ export function CasePage({
           <FactsSection page={page} schoolSlug={schoolSlug} />
           <PeopleSection page={page} schoolSlug={schoolSlug} />
           <LinkedCases page={page} schoolSlug={schoolSlug} />
-          <CaseHistory
-            key={page.seenEventId ?? 'none'}
-            page={page}
-            schoolSlug={schoolSlug}
-          />
+          <CaseHistory page={page} schoolSlug={schoolSlug} />
         </SectionFold>
       </div>
     </div>

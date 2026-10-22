@@ -1,8 +1,7 @@
 import { m } from '@gront-lys/i18n/messages'
 import { buttonStyles } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { cn } from '@gront-lys/ui/cn'
-import { IconTile } from '@gront-lys/ui/icon-tile'
+import { Icon } from '@gront-lys/ui/icon'
 import {
   Calendar,
   ClipboardList,
@@ -11,7 +10,10 @@ import {
   History,
   ShieldCheck,
 } from '@gront-lys/ui/icons'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { SectionLabel } from '@gront-lys/ui/panel'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Link } from '@tanstack/react-router'
 import { PageFrame } from '#/features/shell/page-frame'
 import { ContactEmail } from './legal'
@@ -54,11 +56,13 @@ const covers: readonly {
 ]
 
 // `/` for a signed out visitor (spec 0027, AC-1): what Grønt Lys is, who it is for, how the
-// data is handled and how to get in touch. Server rendered, with no data of its own.
+// data is handled and how to get in touch. Server rendered, with no data of its own. In the
+// Sanntid shape (spec 0032, AC-24): what it covers as rows, the rest as hairline blocks.
 export function LandingPage() {
   return (
     <PageFrame wide>
       <PageHeader
+        size="public"
         title={m.public_landing_heading()}
         lead={m.public_landing_lead()}
         actions={
@@ -67,68 +71,47 @@ export function LandingPage() {
           </Link>
         }
       />
-      <section aria-labelledby="landing-covers" className="flex flex-col gap-4">
-        <h2 id="landing-covers" className="text-xl font-semibold">
+      <section aria-labelledby="landing-covers">
+        <SectionLabel id="landing-covers">
           {m.public_covers_title()}
-        </h2>
-        <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        </SectionLabel>
+        <ListRows>
           {covers.map((cover) => (
-            <li key={cover.title()} className="flex">
-              <Card className="flex w-full flex-col gap-3">
-                <IconTile icon={cover.icon} />
-                <h3 className="font-semibold">{cover.title()}</h3>
-                <p className="text-text-muted">{cover.text()}</p>
-              </Card>
-            </li>
+            <ListRow
+              key={cover.title()}
+              lead={
+                <span className="text-text-muted">
+                  <Icon icon={cover.icon} size="lg" />
+                </span>
+              }
+              title={cover.title()}
+              detail={cover.text()}
+            />
           ))}
-        </ul>
+        </ListRows>
       </section>
-      <section
-        aria-labelledby="landing-who"
-        className="flex max-w-text flex-col gap-2"
-      >
-        <h2 id="landing-who" className="text-xl font-semibold">
-          {m.public_who_title()}
-        </h2>
-        <p>{m.public_who_text()}</p>
-      </section>
-      <section
-        aria-labelledby="landing-data"
-        className="flex max-w-text flex-col gap-2"
-      >
-        <h2 id="landing-data" className="text-xl font-semibold">
-          {m.public_data_title()}
-        </h2>
-        <p>{m.public_data_text()}</p>
-        <p>
-          {m.public_data_read()}{' '}
-          <Link to="/personvern" className="underline underline-offset-2">
-            {m.privacy_nav()}
-          </Link>
-          {', '}
-          <Link to="/vilkar" className="underline underline-offset-2">
-            {m.terms_nav()}
-          </Link>
-          {` ${m.public_and()} `}
-          <Link
-            to="/databehandleravtale"
-            className="underline underline-offset-2"
-          >
-            {m.processing_nav()}
-          </Link>
-          .
-        </p>
-      </section>
-      <section
-        aria-labelledby="landing-contact"
-        className="flex max-w-text flex-col gap-2"
-      >
-        <h2 id="landing-contact" className="text-xl font-semibold">
-          {m.public_contact_title()}
-        </h2>
-        <p>{m.public_contact_text()}</p>
-        <ContactEmail />
-      </section>
+      <div className="flex flex-col">
+        <SectionBlock title={m.public_who_title()}>
+          <p className="max-w-text">{m.public_who_text()}</p>
+        </SectionBlock>
+        <SectionBlock title={m.public_data_title()}>
+          <p className="max-w-text">{m.public_data_text()}</p>
+          <p className="max-w-text">
+            {m.public_data_read()}{' '}
+            <Link to="/personvern">{m.privacy_nav()}</Link>
+            {', '}
+            <Link to="/vilkar">{m.terms_nav()}</Link>
+            {` ${m.public_and()} `}
+            <Link to="/databehandleravtale">{m.processing_nav()}</Link>.
+          </p>
+        </SectionBlock>
+        <SectionBlock title={m.public_contact_title()}>
+          <p className="max-w-text">{m.public_contact_text()}</p>
+          <div className="max-w-text">
+            <ContactEmail />
+          </div>
+        </SectionBlock>
+      </div>
     </PageFrame>
   )
 }

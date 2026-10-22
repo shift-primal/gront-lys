@@ -2,12 +2,11 @@
 /** @jsxImportSource react */
 import { m } from '@gront-lys/i18n/messages'
 import { Layout, paragraphsOf } from '../layout.tsx'
-import { previewAppUrl, previewData } from '../preview-data.ts'
+import { previewData } from '../preview-data.ts'
 
 const locale = { locale: 'nb' } as const
 
 export type EmailChangeApproveProps = {
-  readonly appUrl: string
   readonly link: string
 }
 
@@ -16,7 +15,6 @@ export type EmailChangeApproveProps = {
 export function EmailChangeApproveEmail(props: EmailChangeApproveProps) {
   return (
     <Layout
-      appUrl={props.appUrl}
       preview={m.email_change_approve_preview({}, locale)}
       paragraphs={paragraphsOf(m.email_change_approve_body({}, locale))}
       button={m.email_change_approve_button({}, locale)}
@@ -27,7 +25,6 @@ export function EmailChangeApproveEmail(props: EmailChangeApproveProps) {
 }
 
 EmailChangeApproveEmail.PreviewProps = {
-  appUrl: previewAppUrl,
   ...previewData.email_change_approve,
 } satisfies EmailChangeApproveProps
 

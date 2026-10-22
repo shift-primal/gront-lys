@@ -1,6 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, open, signedInContext, test } from './support/fixtures'
+import {
+  expect,
+  open,
+  openReceiptCase,
+  signedInContext,
+  test,
+  unfold,
+} from './support/fixtures'
 import { holdToasts, settled } from './support/settled'
 
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
@@ -69,8 +76,8 @@ test('a teacher reports a TEA deviation, and the faglig leder sees it at triage'
     viewport: phone,
   })
   const page = asTeacher.page
-  // The form opens on its own address (the Meld chooser leads to it from spec 0032's M2).
-  await open(page, `${base}/tea-avvik/ny`)
+  // The form opens from Meld, on its own address (spec 0032, AC-19).
+  await open(page, `${base}/meld/tea`)
   await expect(
     page.getByRole('heading', { level: 1, name: 'Meld TEA-avvik' }),
   ).toBeVisible()
@@ -101,21 +108,18 @@ test('a teacher reports a TEA deviation, and the faglig leder sees it at triage'
   await page.getByRole('button', { name: 'Meld TEA-avvik' }).focus()
   await page.keyboard.press('Enter')
 
-  // The receipt, with focus on its heading.
+  // The receipt band, with focus on its heading (spec 0032, AC-19).
   const receipt = page.getByRole('heading', {
-    level: 1,
-    name: 'Takk, TEA-avviket er meldt.',
+    name: 'TEA-avvik TEA-1 er meldt',
   })
   await expect(receipt).toBeVisible()
   await expect(receipt).toBeFocused()
-  await expect(page.getByText('Referanse: TEA-1')).toBeVisible()
   await expect(page.getByText('Faglig leder følger det opp.')).toBeVisible()
   expect(await axeViolations(page), 'axe on the receipt').toEqual([])
   expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
 
   // The reporter's case page: their report with the elevnummer, nothing of the handling.
-  await page.getByRole('link', { name: 'Åpne TEA-1' }).click()
-  await page.waitForURL(`**${base}/sak/TEA-1`)
+  await openReceiptCase(page)
   const main = page.getByRole('main')
   await expect(
     main.getByRole('heading', { level: 1, name: title }),
@@ -138,9 +142,14 @@ test('a teacher reports a TEA deviation, and the faglig leder sees it at triage'
   await open(lp, `${base}/i-dag`)
   await expect(lp.getByText(title)).toBeVisible()
   await expect(lp.getByText('40213')).toHaveCount(0)
-  await open(lp, `${base}/sak/TEA-1`)
+  await open(lp, `${base}/saker/TEA-1`)
   const lm = lp.getByRole('main')
-  await expect(lm.getByText('3 dager igjen')).toBeVisible()
+  // The facts strip counts the days (spec 0032, AC-13); how it was worked out is under
+  // "Ansvar og frist".
+  await expect(
+    lm.getByText('om 3 dager').filter({ visible: true }).first(),
+  ).toBeVisible()
+  await unfold(lp, 'Ansvar og frist')
   await expect(lm.getByText('Beregnet fra opplæringsdatoen')).toBeVisible()
   await expect(
     lm.getByText('Det er en tidlig lesning av forskriften', { exact: false }),
@@ -190,7 +199,7 @@ test('the faglig leder works a TEA deviation to its final report', async ({
     viewport: phone,
   })
   const tp = asTeacher.page
-  await open(tp, `${base}/tea-avvik/ny`)
+  await open(tp, `${base}/meld/tea`)
   await tp.getByLabel('Elevnummer').fill('40213')
   await tp.getByLabel('Klasse').selectOption({ label: 'Klasse B' })
   await tp.getByLabel('Hva er feil?').selectOption({ label: 'Ikke meldt inn' })
@@ -199,13 +208,15 @@ test('the faglig leder works a TEA deviation to its final report', async ({
     .getByLabel('Hvor ble feilen oppdaget?')
     .selectOption({ label: 'Ved innmelding' })
   await tp.getByRole('button', { name: 'Meld TEA-avvik' }).click()
-  await expect(tp.getByText('Referanse: TEA-1')).toBeVisible()
+  await expect(
+    tp.getByRole('heading', { name: 'TEA-avvik TEA-1 er meldt' }),
+  ).toBeVisible()
 
   const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
     viewport: phone,
   })
   const page = asLeader.page
-  await open(page, `${base}/sak/TEA-1`)
+  await open(page, `${base}/saker/TEA-1`)
   const main = page.getByRole('main')
   const move = async (name: string) => {
     await main.getByRole('button', { name }).click()
@@ -213,7 +224,9 @@ test('the faglig leder works a TEA deviation to its final report', async ({
     await dialog.getByRole('button', { name }).click()
     await expect(dialog).toBeHidden()
   }
+  // A step's section opens on load; one reached by a move may still be folded.
   const edit = async (name: string) => {
+    await unfold(page, name)
     const region = main.getByRole('region', { name })
     await region.getByRole('button', { name: 'Rediger' }).click()
     return region
@@ -276,6 +289,7 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   await move('Lukk saken')
 
   // The final report on the closed case, shared with the reporter.
+  await unfold(page, 'Sluttrapport')
   const report = main.getByRole('region', { name: 'Sluttrapport' })
   await report
     .getByLabel(/^Sluttrapport/)
@@ -289,7 +303,7 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   await asLeader.context.close()
 
   // The reporter reads the shared final report, never the handling.
-  await open(tp, `${base}/sak/TEA-1`)
+  await open(tp, `${base}/saker/TEA-1`)
   const theirs = tp.getByRole('main')
   await expect(
     theirs.getByRole('region', { name: 'Sluttrapport' }),
@@ -315,11 +329,10 @@ function daysBefore(day: string, days: number): string {
   return date.toISOString().slice(0, 10)
 }
 
-// Spec 0021, AC-10 to AC-12 at 390px: a teacher reports a historic registration and finds it in
-// "TEA-avvik" with their own elevnummer and none of the leader filters; the faglig leder sees
-// "Etterregistrering" in the inbox and on the list, filters by teacher and by the found date with
-// no elevnummer in the URL, and makes a follow up from the case.
-test('"TEA-avvik" lists TEA deviations, with the leader filters for the faglig leder only', async ({
+// Spec 0021, AC-10 to AC-12 at 390px, on Saker (spec 0032, AC-14): a teacher reports a historic
+// registration and finds it under the TEA chip; the faglig leder sees it "etterregistrert",
+// never red and never with the elevnummer, in I dag and in Saker, and makes a follow up from it.
+test('Saker lists a backfilled TEA deviation as etterregistrert, and a follow up is made from it', async ({
   browser,
   baseURL,
   data,
@@ -342,7 +355,7 @@ test('"TEA-avvik" lists TEA deviations, with the leader filters for the faglig l
     givenName: 'Rita',
     familyName: 'Melder',
   })
-  const teacherId = await data.member({
+  await data.member({
     schoolId: school.id,
     userId: teacher.userId,
     role: 'teacher',
@@ -357,13 +370,15 @@ test('"TEA-avvik" lists TEA deviations, with the leader filters for the faglig l
     viewport: phone,
   })
   const rp = asReporter.page
-  await open(rp, `${base}/tea-avvik/ny`)
+  await open(rp, `${base}/meld/tea`)
   await rp.getByLabel('Elevnummer').fill('40213')
   await rp.getByLabel('Klasse').selectOption({ label: 'Klasse B' })
   await rp.getByLabel('Hva er feil?').selectOption({ label: 'Ikke meldt inn' })
   await rp
     .getByLabel('Når ble opplæringen gjennomført?')
     .fill(daysBefore(today, 10))
+  // Who had the training is optional, behind "Flere detaljer" (spec 0032, AC-20).
+  await rp.getByRole('button', { name: /Flere detaljer/ }).click()
   await rp
     .getByLabel('Lærer som hadde opplæringen')
     .selectOption({ label: 'Tor Lærer' })
@@ -374,24 +389,22 @@ test('"TEA-avvik" lists TEA deviations, with the leader filters for the faglig l
     .getByLabel('Registreringstype')
     .selectOption({ label: 'Historisk etterregistrering' })
   await rp.getByRole('button', { name: 'Meld TEA-avvik' }).click()
-  await expect(rp.getByText('Referanse: TEA-1')).toBeVisible()
+  await expect(
+    rp.getByRole('heading', { name: 'TEA-avvik TEA-1 er meldt' }),
+  ).toBeVisible()
 
-  // The reporter's list: their own report with its elevnummer, no leader filters.
-  await open(rp, `${base}/tea-avvik`)
+  // The reporter finds it in Saker under the TEA chip, with no filter beyond Saker's own.
+  await open(rp, `${base}/saker?type=tea`)
   const theirs = rp.getByRole('main')
   await expect(
-    theirs.getByRole('heading', { level: 1, name: 'TEA-avvik' }),
+    theirs.getByRole('link', { name: /^TEA-1: .*etterregistrert/ }),
   ).toBeVisible()
-  await expect(theirs.getByRole('link', { name: 'TEA-1' })).toBeVisible()
-  await expect(theirs.getByText('40213')).toBeVisible()
-  await expect(theirs.getByText('Etterregistrering')).toBeVisible()
   await expect(theirs.getByLabel('Lærer', { exact: true })).toHaveCount(0)
-  await expect(theirs.getByLabel('Oppdaget fra')).toHaveCount(0)
   expect(await axeViolations(rp), 'axe on the reporter’s list').toEqual([])
   expect(await sideways(rp), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await asReporter.context.close()
 
-  // The faglig leder: "Etterregistrering" in the inbox, never the elevnummer.
+  // The faglig leder: "etterregistrert" in I dag, never the elevnummer.
   const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
     viewport: phone,
   })
@@ -407,37 +420,28 @@ test('"TEA-avvik" lists TEA deviations, with the leader filters for the faglig l
   ).toBeVisible()
   await expect(inbox.getByText('40213')).toHaveCount(0)
 
-  // The list, with the leader filters.
+  // Saker shows it the same way, and the old list's address lands there (AC-23).
   await open(page, `${base}/tea-avvik`)
+  await expect(page).toHaveURL(new RegExp(`${base}/saker\\?type=tea$`))
   const main = page.getByRole('main')
-  await expect(main.getByRole('link', { name: 'TEA-1' })).toBeVisible()
-  await expect(main.getByText('40213')).toBeVisible()
-  await expect(main.getByText('Etterregistrering')).toBeVisible()
+  await expect(
+    main.getByRole('link', { name: /^TEA-1: .*etterregistrert/ }),
+  ).toBeVisible()
+  await expect(main.getByText('40213')).toHaveCount(0)
+  expect(page.url()).not.toContain('40213')
   expect(await axeViolations(page), 'axe on the leader’s list').toEqual([])
   expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
 
-  await main
-    .getByLabel('Lærer', { exact: true })
-    .selectOption({ label: 'Tor Lærer' })
-  await page.waitForURL(new RegExp(`laerer=${teacherId}`))
-  await expect(main.getByRole('link', { name: 'TEA-1' })).toBeVisible()
-
-  // Found no later than yesterday: nothing, since it was found today.
-  await main.getByLabel('Oppdaget til').fill(daysBefore(today, 1))
-  await page.waitForURL(/oppdaget_til=/)
-  await expect(main.getByText('Ingen TEA-avvik passer filteret.')).toBeVisible()
-  expect(page.url()).not.toContain('40213')
-  expect(await axeViolations(page), 'axe on the empty filter').toEqual([])
-
   // "Opprett tiltak" from the case (AC-12), linked back to it.
-  await open(page, `${base}/sak/TEA-1`)
+  await open(page, `${base}/saker/TEA-1`)
   await page.getByRole('button', { name: 'Flere valg' }).click()
   await page.getByRole('menuitem', { name: 'Opprett tiltak' }).click()
-  await page.waitForURL(/\/tiltak\/ny\?fra=/)
+  await page.waitForURL(/\/meld\/tiltak\?fra=/)
   await page.getByLabel('Tittel').fill('Gå gjennom TSK-rutinen')
   await page.getByLabel('Frist').fill('2099-06-01')
   await page.getByRole('button', { name: 'Opprett tiltak' }).click()
-  await page.waitForURL(/\/sak\/TIL-1$/)
+  await openReceiptCase(page)
+  await unfold(page, 'Koblede saker')
   await expect(
     page.getByRole('main').getByRole('link', { name: /TEA-1/ }),
   ).toBeVisible()

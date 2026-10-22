@@ -83,8 +83,12 @@ test('a faglig leder invites a teacher by email, and the teacher lands in the sc
   ).toBeVisible()
   await data.adoptUserByEmail(email)
   await dialog.getByRole('button', { name: 'Ferdig' }).click()
-  const row = page.getByRole('row', { name: /Kari Nordmann/ })
-  await expect(row.getByText('Invitert')).toBeVisible()
+  // People are rows (spec 0032, AC-11): the role and state on the second line.
+  const row = page
+    .getByRole('list', { name: 'Personer i skolen' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Kari Nordmann' })
+  await expect(row).toContainText('Invitert')
   await expect(row).not.toContainText(email)
 
   await expect.poll(() => emailTo(email), { timeout: 15_000 }).toBeTruthy()
@@ -219,7 +223,8 @@ test('a faglig leder changes a role, sends a reset, deactivates and activates ag
   await codeField.fill(appCode(leader) ?? '')
   await stepUp.getByRole('button', { name: 'Bekreft' }).click()
   await expect(page.getByText('Rollen er endret')).toBeVisible()
-  await expect(page.getByRole('cell', { name: 'Kontor' })).toBeVisible()
+  const people = page.getByRole('list', { name: 'Personer i skolen' })
+  await expect(people.getByText(/^Kontor · /)).toBeVisible()
 
   await menu.click()
   await page
@@ -247,7 +252,7 @@ test('a faglig leder changes a role, sends a reset, deactivates and activates ag
   await expect(menu).toHaveCount(0)
 
   await page.getByLabel('Vis deaktiverte').click()
-  await expect(page.getByRole('cell', { name: 'Deaktivert' })).toBeVisible()
+  await expect(people.getByText(/ · Deaktivert/)).toBeVisible()
   await menu.click()
   await page.getByRole('menuitem', { name: 'Aktiver igjen' }).click()
   await page
@@ -256,6 +261,6 @@ test('a faglig leder changes a role, sends a reset, deactivates and activates ag
     .click()
   await expect(page.getByText('Personen er aktivert igjen')).toBeVisible()
   // Both rows are active again, so no row says Deaktivert.
-  await expect(page.getByRole('cell', { name: 'Deaktivert' })).toHaveCount(0)
+  await expect(people.getByText(/ · Deaktivert/)).toHaveCount(0)
   await context.close()
 })

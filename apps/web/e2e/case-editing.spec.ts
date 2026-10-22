@@ -1,24 +1,34 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, open, signedInContext, test } from './support/fixtures'
+import {
+  expect,
+  open,
+  openReceiptCase,
+  signedInContext,
+  test,
+  unfold,
+} from './support/fixtures'
 
 async function report(page: Page, base: string, title: string) {
-  await open(page, `${base}/meld-avvik`)
+  await open(page, `${base}/meld/avvik`)
   await page
     .getByLabel('Hva slags avvik?')
     .selectOption({ label: 'Nestenulykke' })
   await page.getByLabel('Kort tittel').fill(title)
   await page.getByLabel('Hva skjedde?').fill('Elev E-4821 glemte speilet.')
   await page.getByRole('button', { name: 'Meld avvik' }).click()
-  await page.waitForURL(`**${base}/sak/AVV-*`)
+  await openReceiptCase(page)
 }
 
 function facts(page: Page) {
   return page.getByRole('region', { name: 'Ansvar og frist' })
 }
 
+// Historikk is folded last on the record; its text counts while folded.
 function history(page: Page) {
-  return page.getByRole('list').filter({ hasText: 'Meldte avviket' })
+  return page
+    .getByRole('list', { includeHidden: true })
+    .filter({ hasText: 'Meldte avviket' })
 }
 
 // Spec 0007, AC-9, AC-11, AC-12, AC-14: the faglig leder edits "Ansvar og frist" (a moved due
@@ -58,13 +68,18 @@ test('the case page edits its fields and description, and cancels and reopens', 
   await expect(description).toContainText('kjørte på rødt i krysset')
   await expect(description).toContainText('Under hospitering')
   await expect(history(tp)).toContainText('Oppdaterte beskrivelsen')
-  await expect(facts(tp)).toHaveCount(0)
+  // "Ansvar og frist" reads, but does not edit, for the reporter.
+  await unfold(tp, 'Ansvar og frist')
+  await expect(facts(tp).getByRole('button', { name: 'Rediger' })).toHaveCount(
+    0,
+  )
   await expect(tp.getByRole('button', { name: 'Flere valg' })).toHaveCount(0)
   await asTeacher.context.close()
 
   const asLeader = await signedInContext(browser, baseURL ?? '', leader)
   const page = asLeader.page
-  await open(page, `${base}/sak/AVV-1`)
+  await open(page, `${base}/saker/AVV-1`)
+  await unfold(page, 'Ansvar og frist')
 
   // Severity and a first due date: no reason asked.
   await facts(page).getByRole('button', { name: 'Rediger' }).click()
@@ -156,8 +171,10 @@ test('a stale save keeps the input and goes through the second time', async ({
 
   const one = await signedInContext(browser, baseURL ?? '', leader)
   await report(one.page, base, 'Feil skilt')
+  await unfold(one.page, 'Ansvar og frist')
   const two = await signedInContext(browser, baseURL ?? '', leader)
-  await open(two.page, `${base}/sak/AVV-1`)
+  await open(two.page, `${base}/saker/AVV-1`)
+  await unfold(two.page, 'Ansvar og frist')
 
   // The second tab starts editing the severity first.
   await facts(two.page).getByRole('button', { name: 'Rediger' }).click()
@@ -239,17 +256,18 @@ test('the leader builds the record, and the affected teacher sees only what is s
 
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
   const tp = asTeacher.page
-  await open(tp, `${base}/meld-avvik`)
+  await open(tp, `${base}/meld/avvik`)
   await tp
     .getByLabel('Hva slags avvik?')
     .selectOption({ label: 'Nestenulykke' })
   await tp.getByLabel('Kort tittel').fill('Bremset sent')
+  await tp.getByRole('button', { name: /Flere detaljer/ }).click()
   await tp
     .getByLabel('Gjelder det en lærer?')
     .selectOption({ label: 'Kari Kollega' })
   await tp.getByLabel('Hva skjedde?').fill('Elev E-4821 bremset for sent.')
   await tp.getByRole('button', { name: 'Meld avvik' }).click()
-  await tp.waitForURL(`**${base}/sak/AVV-*`)
+  await openReceiptCase(tp)
   // The reporter writes none of the leader's sections, and adds nobody.
   await expect(tp.getByRole('region', { name: 'Uttalelser' })).toHaveCount(0)
   await expect(tp.getByText('Foreslått berørt lærer')).toHaveCount(0)
@@ -257,9 +275,10 @@ test('the leader builds the record, and the affected teacher sees only what is s
 
   const asLeader = await signedInContext(browser, baseURL ?? '', leader)
   const page = asLeader.page
-  await open(page, `${base}/sak/AVV-1`)
+  await open(page, `${base}/saker/AVV-1`)
 
   // The suggestion, with the confirm line.
+  await unfold(page, 'Personer')
   const people = page.getByRole('region', { name: 'Personer' })
   await expect(people).toContainText('Foreslått berørt lærer: Kari Kollega')
   await people.getByRole('button', { name: 'Legg til som berørt' }).click()
@@ -360,7 +379,7 @@ test('the leader builds the record, and the affected teacher sees only what is s
   // The colleague sees the spine and the shared fact, nothing else of the record.
   const asColleague = await signedInContext(browser, baseURL ?? '', colleague)
   const cp = asColleague.page
-  await open(cp, `${base}/sak/AVV-1`)
+  await open(cp, `${base}/saker/AVV-1`)
   await expect(
     cp.getByRole('heading', { level: 1, name: 'Bremset sent' }),
   ).toBeVisible()

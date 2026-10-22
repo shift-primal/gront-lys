@@ -1,7 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
-import { addDays, osloDay } from '@gront-lys/core/oslo'
 import type { Page } from '@playwright/test'
-import { expect, open, signedInContext, test } from './support/fixtures'
+import {
+  expect,
+  open,
+  openReceiptCase,
+  signedInContext,
+  test,
+  unfold,
+} from './support/fixtures'
 import { holdToasts, settled } from './support/settled'
 
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
@@ -24,9 +30,9 @@ async function sideways(page: Page) {
 }
 
 // Spec 0019, AC-1, AC-2, AC-5 and AC-12: the leader makes a follow up for a teacher from
-// "Nytt tiltak", the case page shows it with its deadline, and the teacher's "Tiltak" page lists it
-// under "Gjelder meg", at 390px and by keyboard.
-test('a leader creates a follow up for a teacher, who finds it on the Tiltak page', async ({
+// "Nytt tiltak", the case page shows it with its deadline, and the teacher finds it in Saker
+// (spec 0032, AC-14), at 390px and by keyboard.
+test('a leader creates a follow up for a teacher, who finds it in Saker', async ({
   browser,
   baseURL,
   data,
@@ -63,8 +69,8 @@ test('a leader creates a follow up for a teacher, who finds it on the Tiltak pag
   })
   const page = asLeader.page
 
-  // "Nytt tiltak" opens on its own address (the Meld chooser leads to it from spec 0032's M2).
-  await open(page, `${base}/tiltak/ny`)
+  // "Nytt tiltak" opens from Meld, on its own address (spec 0032, AC-19).
+  await open(page, `${base}/meld/tiltak`)
   await expect(
     page.getByRole('heading', { level: 1, name: 'Nytt tiltak' }),
   ).toBeVisible()
@@ -93,45 +99,51 @@ test('a leader creates a follow up for a teacher, who finds it on the Tiltak pag
   await page.getByLabel('Frist').fill('2099-06-01')
   await page.getByRole('button', { name: 'Opprett tiltak' }).focus()
   await page.keyboard.press('Enter')
-  await page.waitForURL(/\/sak\/TIL-1$/)
+  await openReceiptCase(page)
 
   // The case page reuses the deviation page's shell: type, step, owner and deadline.
   await expect(
     page.getByRole('heading', { level: 1, name: 'Øv på speilrutinen' }),
   ).toBeVisible()
   const main = page.getByRole('main')
-  await expect(main.getByText('Tiltak', { exact: true })).toBeVisible()
-  await expect(main.getByText('Tor Lærer').first()).toBeVisible()
-  await expect(main.getByText('1. juni').first()).toBeVisible()
+  await expect(
+    main.getByText('Tiltak', { exact: true }).filter({ visible: true }),
+  ).toBeVisible()
+  await expect(
+    main.getByText('Tor Lærer').filter({ visible: true }).first(),
+  ).toBeVisible()
+  await expect(
+    main.getByText('1. juni').filter({ visible: true }).first(),
+  ).toBeVisible()
   expect(await axeViolations(page), 'axe on the case page').toEqual([])
   expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
 
-  // The leader's list shows every follow up by default.
+  // Saker under the Tiltak chip lists it for the leader; the old list lands there (AC-23).
   await page.setViewportSize(desktop)
   await open(page, `${base}/tiltak`)
-  const table = page.getByRole('table', { name: 'Tiltak, de nyeste først' })
-  await expect(table.getByRole('row')).toHaveCount(2)
-  await expect(page.getByLabel('Gjelder')).toHaveValue('alle')
+  await expect(page).toHaveURL(new RegExp(`${base}/saker\\?type=til$`))
+  await expect(page.locator('[data-list-row]')).toHaveCount(1)
   expect(await axeViolations(page), 'axe on the leader list').toEqual([])
   await asLeader.context.close()
 
-  // The teacher finds it in the menu, under "Gjelder meg", as a card at 390px.
+  // The teacher finds it in Saker, as a row at 390px, and Meld offers no follow up.
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher, {
     viewport: phone,
   })
   const tp = asTeacher.page
-  await open(tp, `${base}/tiltak`)
+  await open(tp, `${base}/saker`)
   await expect(
-    tp.getByRole('heading', { level: 1, name: 'Tiltak' }),
+    tp.getByRole('heading', { level: 1, name: 'Saker' }),
   ).toBeVisible()
-  await expect(tp.getByLabel('Gjelder')).toHaveValue('meg')
-  await expect(tp.getByRole('link', { name: 'Nytt tiltak' })).toHaveCount(0)
-  await expect(tp.getByRole('link', { name: 'TIL-1' })).toBeVisible()
-  await expect(tp.getByRole('main').getByText('Åpen')).toBeVisible()
+  await expect(
+    tp.getByRole('link', { name: /^TIL-1: Øv på speilrutinen/ }),
+  ).toBeVisible()
   expect(await axeViolations(tp), 'axe on the teacher list').toEqual([])
   expect(await sideways(tp), 'horizontal page scroll').toBeLessThanOrEqual(0)
+  await open(tp, `${base}/meld`)
+  await expect(tp.getByRole('link', { name: /Et tiltak/ })).toHaveCount(0)
   // A teacher cannot open "Nytt tiltak".
-  await tp.goto(`${base}/tiltak/ny`)
+  await tp.goto(`${base}/meld/tiltak`)
   await expect(
     tp.getByRole('heading', { level: 1, name: 'Nytt tiltak' }),
   ).toHaveCount(0)
@@ -141,9 +153,9 @@ test('a leader creates a follow up for a teacher, who finds it on the Tiltak pag
   const asOther = await signedInContext(browser, baseURL ?? '', other, {
     viewport: phone,
   })
-  await open(asOther.page, `${base}/tiltak`)
+  await open(asOther.page, `${base}/saker`)
   await expect(
-    asOther.page.getByRole('heading', { name: 'Ingen tiltak ennå' }),
+    asOther.page.getByRole('heading', { name: 'Ingen åpne saker' }),
   ).toBeVisible()
   expect(await axeViolations(asOther.page), 'axe on the empty state').toEqual(
     [],
@@ -189,21 +201,21 @@ test('the owner works a follow up through its sections, and the controller only 
   const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
     viewport: desktop,
   })
-  await open(asLeader.page, `${base}/tiltak/ny`)
+  await open(asLeader.page, `${base}/meld/tiltak`)
   await asLeader.page.getByLabel('Tittel').fill('Øv på speilrutinen')
   await asLeader.page
     .getByLabel('Ansvarlig')
     .selectOption({ label: 'Tor Lærer' })
   await asLeader.page.getByLabel('Frist').fill('2099-06-01')
   await asLeader.page.getByRole('button', { name: 'Opprett tiltak' }).click()
-  await asLeader.page.waitForURL(/\/sak\/TIL-1$/)
+  await openReceiptCase(asLeader.page)
   await asLeader.context.close()
 
   const asOwner = await signedInContext(browser, baseURL ?? '', owner, {
     viewport: phone,
   })
   const page = asOwner.page
-  await open(page, `${base}/sak/TIL-1`)
+  await open(page, `${base}/saker/TIL-1`)
 
   // "Beskrivelse": what must be done, with the health hint.
   const description = page.getByRole('region', { name: 'Beskrivelse' })
@@ -269,6 +281,7 @@ test('the owner works a follow up through its sections, and the controller only 
   await progress.getByRole('button', { name: 'Legg til' }).click()
   await expect(progress).toContainText('Første økt holdt.')
   await expect(progress.getByRole('button', { name: 'Legg til' })).toBeEnabled()
+  await unfold(page, 'Historikk')
   await expect(
     page.getByRole('main').getByText('Oppdaterte deloppgavene').first(),
   ).toBeVisible()
@@ -289,15 +302,16 @@ test('the owner works a follow up through its sections, and the controller only 
     { viewport: desktop },
   )
   const cp = asController.page
-  await open(cp, `${base}/sak/TIL-1`)
+  await open(cp, `${base}/saker/TIL-1`)
   const theirSubtasks = cp.getByRole('region', { name: 'Deloppgaver' })
   await expect(theirSubtasks).toContainText('Øv i bilen')
   await expect(theirSubtasks).toContainText('Les rutinen')
   await expect(theirSubtasks.getByRole('checkbox')).toHaveCount(0)
-  await expect(theirSubtasks.getByRole('button')).toHaveCount(0)
+  // Only the fold's own toggle: nothing to edit or move.
+  await expect(theirSubtasks.getByRole('button')).toHaveCount(1)
   await expect(
     cp.getByRole('region', { name: 'Beskrivelse' }).getByRole('button'),
-  ).toHaveCount(0)
+  ).toHaveCount(1)
   const theirProgress = cp.getByRole('region', { name: 'Fremdrift' })
   await theirProgress.getByLabel(/^Hva er gjort/).fill('Sett økt to.')
   await theirProgress.getByRole('button', { name: 'Legg til' }).click()
@@ -342,10 +356,11 @@ test('a leader adds more details to a new follow up, and the teacher it concerns
     viewport: phone,
   })
   const page = asLeader.page
-  await open(page, `${base}/tiltak/ny`)
+  await open(page, `${base}/meld/tiltak`)
   const more = page.getByRole('button', { name: 'Flere detaljer' })
   await expect(more).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByLabel('Beskrivelse')).toHaveCount(0)
+  // The fold keeps its fields mounted, only hidden, so nothing typed is lost (spec 0032, AC-20).
+  await expect(page.getByLabel('Beskrivelse')).toBeHidden()
   await more.focus()
   await page.keyboard.press('Enter')
   await expect(more).toHaveAttribute('aria-expanded', 'true')
@@ -369,24 +384,28 @@ test('a leader adds more details to a new follow up, and the teacher it concerns
 
   await page.getByLabel('Når ble behovet oppdaget?').fill('2020-01-01')
   await page.getByRole('button', { name: 'Opprett tiltak' }).click()
-  await page.waitForURL(/\/sak\/TIL-1$/)
+  await openReceiptCase(page)
   const main = page.getByRole('main')
   await expect(page.getByRole('region', { name: 'Beskrivelse' })).toContainText(
     'Tre økter med speil.',
   )
+  await unfold(page, 'Ansvar og frist')
   await expect(main.getByText('Endring i rutine').first()).toBeVisible()
   await expect(main.getByText('Høy').first()).toBeVisible()
-  await expect(main.getByText('Tor Lærer').first()).toBeVisible()
+  await unfold(page, 'Personer')
+  await expect(
+    page.getByRole('region', { name: 'Personer' }).getByText('Tor Lærer'),
+  ).toBeVisible()
   await asLeader.context.close()
 
-  // The teacher finds it under "Gjelder meg" and reads its description.
+  // The teacher finds it in Saker and reads its description.
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher, {
     viewport: phone,
   })
   const tp = asTeacher.page
-  await open(tp, `${base}/tiltak`)
-  await tp.getByRole('link', { name: 'TIL-1' }).click()
-  await tp.waitForURL(/\/sak\/TIL-1$/)
+  await open(tp, `${base}/saker`)
+  await tp.getByRole('link', { name: /^TIL-1: / }).click()
+  await tp.waitForURL(/\/saker\/TIL-1$/)
   await expect(tp.getByRole('region', { name: 'Beskrivelse' })).toContainText(
     'Tre økter med speil.',
   )
@@ -432,14 +451,14 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
     viewport: desktop,
   })
-  await open(asLeader.page, `${base}/tiltak/ny`)
+  await open(asLeader.page, `${base}/meld/tiltak`)
   await asLeader.page.getByLabel('Tittel').fill('Øv på speilrutinen')
   await asLeader.page
     .getByLabel('Ansvarlig')
     .selectOption({ label: 'Tor Lærer' })
   await asLeader.page.getByLabel('Frist').fill('2099-06-01')
   await asLeader.page.getByRole('button', { name: 'Opprett tiltak' }).click()
-  await asLeader.page.waitForURL(/\/sak\/TIL-1$/)
+  await openReceiptCase(asLeader.page)
   await asLeader.context.close()
 
   // The owner starts the work, then sends it to control by keyboard at 390px.
@@ -447,7 +466,7 @@ test('the owner sends a follow up to control, and the controller sends it back, 
     viewport: phone,
   })
   const op = asOwner.page
-  await open(op, `${base}/sak/TIL-1`)
+  await open(op, `${base}/saker/TIL-1`)
   await op.getByRole('button', { name: 'Start arbeidet' }).click()
   await op
     .getByRole('dialog')
@@ -486,6 +505,7 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   await expect(
     main.getByText('Tiltaket er sendt til kontroll og venter på kontrolløren.'),
   ).toBeVisible()
+  await unfold(op, 'Historikk')
   await expect(
     main.getByText('Satte Kari Kontroll som kontrollør'),
   ).toBeVisible()
@@ -511,7 +531,7 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   await expect(group).toContainText('Sendt til deg for kontroll')
   expect(await axeViolations(cp), 'axe on the inbox').toEqual([])
   await group.getByRole('link', { name: /^TIL-1: Øv på speilrutinen/ }).click()
-  await cp.waitForURL(/\/sak\/TIL-1$/)
+  await cp.waitForURL(/\/saker\/TIL-1\?fra=i-dag$/)
   await expect(
     cp
       .getByRole('main')
@@ -536,7 +556,8 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   ).toHaveCount(0)
 
   // The owner reads why, and sends it to control again.
-  await open(op, `${base}/sak/TIL-1`)
+  await open(op, `${base}/saker/TIL-1`)
+  await unfold(op, 'Historikk')
   await expect(
     main.getByText('Legg ved referatet fra veiledningen.').first(),
   ).toBeVisible()
@@ -554,7 +575,7 @@ test('the owner sends a follow up to control, and the controller sends it back, 
 
   // At 390px the controller approves and closes it, with a note.
   await cp.setViewportSize(phone)
-  await open(cp, `${base}/sak/TIL-1`)
+  await open(cp, `${base}/saker/TIL-1`)
   await cp.getByRole('button', { name: 'Godkjenn og lukk' }).click()
   const approve = cp.getByRole('dialog', { name: 'Godkjenn og lukk' })
   await expect(approve).toContainText('kontrolløren fjernes fra det')
@@ -562,7 +583,7 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   expect(await axeViolations(cp), 'axe on approve').toEqual([])
   expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
   // The first answer is lost after the server took the move. Sent again, the repeat answers
-  // `not_found` now the controller is off the case, and they still land in the inbox.
+  // `not_found` now the controller is off the case, and they still land on the list.
   let lost = false
   await cp.route('**/_serverFn/**', async (route) => {
     const sent = route.request().postData() ?? ''
@@ -578,7 +599,8 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   await cp.keyboard.press('Enter')
   await expect(approve.getByText('Kunne ikke lagre. Prøv igjen.')).toBeVisible()
   await approve.getByRole('button', { name: 'Godkjenn og lukk' }).click()
-  await cp.waitForURL(`**${base}/i-dag`)
+  // Opened straight, not from a list, so it returns to Saker (spec 0032, AC-16).
+  await cp.waitForURL(`**${base}/saker`)
   await cp.unrouteAll({ behavior: 'wait' })
   await expect(
     cp.getByText('Tiltaket er godkjent og lukket').first(),
@@ -587,8 +609,9 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   await asController.context.close()
 
   // The owner sees it closed, with the controller's note.
-  await open(op, `${base}/sak/TIL-1`)
+  await open(op, `${base}/saker/TIL-1`)
   await expect(main.getByText('Saken er lukket.')).toBeVisible()
+  await unfold(op, 'Historikk')
   await expect(main.getByText('Godt dokumentert.').first()).toBeVisible()
   expect(await axeViolations(op), 'axe on the closed follow up').toEqual([])
   expect(await sideways(op), 'horizontal page scroll').toBeLessThanOrEqual(0)
@@ -635,17 +658,18 @@ test('a leader creates a follow up from a deviation, and both cases show the lin
     viewport: phone,
   })
   const rp = asReporter.page
-  await open(rp, `${base}/meld-avvik`)
+  await open(rp, `${base}/meld/avvik`)
   await rp
     .getByLabel('Hva slags avvik?')
     .selectOption({ label: 'Nestenulykke' })
   await rp.getByLabel('Kort tittel').fill('Bremset sent')
+  await rp.getByRole('button', { name: /Flere detaljer/ }).click()
   await rp
     .getByLabel('Gjelder det en lærer?')
     .selectOption({ label: 'Kari Kollega' })
   await rp.getByLabel('Hva skjedde?').fill('Elev E-4821 bremset for sent.')
   await rp.getByRole('button', { name: 'Meld avvik' }).click()
-  await rp.waitForURL(`**${base}/sak/AVV-1`)
+  await openReceiptCase(rp)
   // The reporter leads nothing, so is offered no follow up.
   await expect(rp.getByRole('link', { name: 'Opprett tiltak' })).toHaveCount(0)
 
@@ -653,7 +677,9 @@ test('a leader creates a follow up from a deviation, and both cases show the lin
     viewport: phone,
   })
   const page = asLeader.page
-  await open(page, `${base}/sak/AVV-1`)
+  await open(page, `${base}/saker/AVV-1`)
+  await unfold(page, 'Personer')
+  await unfold(page, 'Koblede saker')
   const people = page.getByRole('region', { name: 'Personer' })
   await people.getByRole('button', { name: 'Legg til som berørt' }).click()
   const confirm = page.getByRole('dialog', { name: 'Legg til som berørt' })
@@ -667,7 +693,7 @@ test('a leader creates a follow up from a deviation, and both cases show the lin
   const spawn = page.getByRole('link', { name: 'Opprett tiltak' }).first()
   await spawn.focus()
   await page.keyboard.press('Enter')
-  await page.waitForURL(`**${base}/tiltak/ny?fra=*`)
+  await page.waitForURL(`**${base}/meld/tiltak?fra=*`)
   await expect(
     page.getByRole('heading', { level: 1, name: 'Nytt tiltak' }),
   ).toBeVisible()
@@ -687,14 +713,16 @@ test('a leader creates a follow up from a deviation, and both cases show the lin
   await page.getByLabel('Frist').fill('2099-06-01')
   await page.getByRole('button', { name: 'Opprett tiltak' }).focus()
   await page.keyboard.press('Enter')
-  await page.waitForURL(/\/sak\/TIL-1$/)
+  await openReceiptCase(page)
+  await unfold(page, 'Koblede saker')
   const fromRegion = page.getByRole('region', { name: 'Koblede saker' })
   await expect(fromRegion).toContainText('Laget fra')
   await expect(fromRegion.getByRole('link', { name: 'AVV-1' })).toBeVisible()
   await expect(fromRegion).toContainText('Bremset sent')
   await expect(page.getByRole('main')).toContainText('Laget fra AVV-1')
+  await unfold(page, 'Personer')
   await expect(
-    page.getByRole('main').getByText('Kari Kollega').first(),
+    page.getByRole('region', { name: 'Personer' }).getByText('Kari Kollega'),
   ).toBeVisible()
   expect(await axeViolations(page), 'axe on the follow up').toEqual([])
   expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
@@ -702,7 +730,12 @@ test('a leader creates a follow up from a deviation, and both cases show the lin
   // On a desktop the deviation lists the follow up made from it, and its line.
   await page.setViewportSize(desktop)
   await fromRegion.getByRole('link', { name: 'AVV-1' }).click()
-  await page.waitForURL(`**${base}/sak/AVV-1`)
+  await expect(page).toHaveURL(new RegExp(`${base}/saker/AVV-1$`))
+  // The old record stays until the new one has loaded, so wait for its title first.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Bremset sent' }),
+  ).toBeVisible()
+  await unfold(page, 'Koblede saker')
   const madeHere = page.getByRole('region', { name: 'Koblede saker' })
   await expect(madeHere.getByRole('heading', { name: 'Tiltak' })).toBeVisible()
   await expect(madeHere).toContainText('Laget herfra')
@@ -722,6 +755,7 @@ test('a leader creates a follow up from a deviation, and both cases show the lin
 
   // The reporter cannot see the follow up, so sees no link and no line about it.
   await rp.reload()
+  await unfold(rp, 'Koblede saker')
   await expect(rp.getByRole('region', { name: 'Koblede saker' })).toContainText(
     'Ingen koblede saker.',
   )
@@ -729,312 +763,4 @@ test('a leader creates a follow up from a deviation, and both cases show the lin
   expect(await axeViolations(rp), 'axe for the reporter').toEqual([])
   expect(await sideways(rp), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await asReporter.context.close()
-})
-
-// Spec 0019, AC-12: the full "Tiltak" list. The leader uses the presets and every filter in the
-// URL on a desktop; the controller, a teacher, gets their own "Til kontroll" preset and cards at
-// 390px; a teacher no follow up concerns gets the empty state. axe on each.
-test('the Tiltak list filters in the URL, with presets per role, cards at 390px and empty states', async ({
-  browser,
-  baseURL,
-  data,
-}) => {
-  test.slow()
-  const school = await data.school()
-  const leader = await data.account()
-  const owner = await data.account()
-  const controller = await data.account()
-  const bystander = await data.account()
-  const leaderId = await data.member({
-    schoolId: school.id,
-    userId: leader.userId,
-    givenName: 'Liv',
-    familyName: 'Leder',
-  })
-  const ownerId = await data.member({
-    schoolId: school.id,
-    userId: owner.userId,
-    role: 'teacher',
-    givenName: 'Tor',
-    familyName: 'Lærer',
-  })
-  const controllerId = await data.member({
-    schoolId: school.id,
-    userId: controller.userId,
-    role: 'teacher',
-    givenName: 'Kari',
-    familyName: 'Kontroll',
-  })
-  await data.member({
-    schoolId: school.id,
-    userId: bystander.userId,
-    role: 'teacher',
-    givenName: 'Åse',
-    familyName: 'Annen',
-  })
-  const today = osloDay(new Date())
-  const followUp = (
-    input: Omit<
-      Parameters<typeof data.followUp>[0],
-      'schoolId' | 'reporterMemberId'
-    >,
-  ) =>
-    data.followUp({ schoolId: school.id, reporterMemberId: leaderId, ...input })
-  // TIL-1 to TIL-5.
-  await followUp({
-    title: 'Øv på rygging',
-    ownerMemberId: ownerId,
-    dueOn: addDays(today, -5),
-    severity: 'high',
-    category: 'training_guidance',
-  })
-  await followUp({
-    title: 'Bytt speil i bil 3',
-    ownerMemberId: ownerId,
-    dueOn: addDays(today, 3),
-    step: 'in_progress',
-    category: 'equipment',
-  })
-  await followUp({
-    title: 'Oppdater rutinen',
-    ownerMemberId: ownerId,
-    dueOn: addDays(today, -2),
-    step: 'for_control',
-    controllerMemberId: controllerId,
-  })
-  await followUp({
-    title: 'Gammel og lukket',
-    ownerMemberId: leaderId,
-    dueOn: addDays(today, -30),
-    step: 'closed',
-  })
-  await followUp({
-    title: 'Planlegg fagmøtet',
-    ownerMemberId: leaderId,
-    dueOn: addDays(today, 40),
-  })
-  const base = `/s/${school.slug}`
-
-  const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
-    viewport: desktop,
-  })
-  const page = asLeader.page
-  await open(page, `${base}/tiltak`)
-  const table = page.getByRole('table', { name: 'Tiltak, de nyeste først' })
-  const rows = table.getByRole('row')
-  // Each row's reference link, which the assertions wait on until the new rows are in.
-  const references = table.getByRole('rowheader').getByRole('link')
-  // The header row, then the four open follow ups, newest first.
-  await expect(rows).toHaveCount(5)
-  await expect(references).toHaveText(['TIL-5', 'TIL-3', 'TIL-2', 'TIL-1'])
-  const first = rows.filter({ hasText: 'TIL-1' })
-  await expect(first).toContainText('Øv på rygging')
-  await expect(first).toContainText('Høy')
-  await expect(first).toContainText('Tor Lærer')
-  await expect(first).toContainText('Uten klasse')
-  await expect(first.getByText('Forfalt')).toBeVisible()
-  await expect(rows.filter({ hasText: 'TIL-3' })).toContainText('Til kontroll')
-  await expect(
-    rows.filter({ hasText: 'TIL-2' }).getByText('Forfalt'),
-  ).toHaveCount(0)
-  expect(await axeViolations(page), 'axe on the leader’s list').toEqual([])
-  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
-
-  // The presets are whole URLs, the current one marked as the page.
-  const presets = page.getByRole('navigation', { name: 'Snarveier' })
-  await presets.getByRole('link', { name: 'Forfalt' }).click()
-  await expect(page).toHaveURL(new RegExp(`${base}/tiltak\\?frist=overdue$`))
-  await expect(rows).toHaveCount(3)
-  await expect(references).toHaveText(['TIL-3', 'TIL-1'])
-  await expect(presets.getByRole('link', { name: 'Forfalt' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  )
-  await expect(page.getByLabel('Frist')).toHaveValue('overdue')
-  await presets.getByRole('link', { name: 'Til kontroll' }).click()
-  // A leader sees every follow up in control.
-  await expect(page).toHaveURL(
-    new RegExp(`${base}/tiltak\\?status=for_control$`),
-  )
-  await expect(rows).toHaveCount(2)
-  await expect(references).toHaveText(['TIL-3'])
-  await expect(
-    presets.getByRole('link', { name: 'Forfalt' }),
-  ).not.toHaveAttribute('aria-current', 'page')
-  await presets.getByRole('link', { name: 'Mine' }).click()
-  await expect(page).toHaveURL(new RegExp(`${base}/tiltak\\?ansvarlig=meg$`))
-  await expect(rows).toHaveCount(2)
-  await expect(references).toHaveText(['TIL-5'])
-  await expect(page.getByLabel('Ansvarlig')).toHaveValue('meg')
-
-  // Every filter lives in the URL and combines with the others.
-  await page.getByLabel('Ansvarlig').selectOption({ label: 'Tor Lærer' })
-  await expect(page).toHaveURL(new RegExp(`ansvarlig=${ownerId}`))
-  await expect(rows).toHaveCount(4)
-  await page.getByLabel('Frist').selectOption({ label: 'Neste 7 dager' })
-  await expect(page).toHaveURL(/frist=week/)
-  await expect(rows).toHaveCount(2)
-  await expect(references).toHaveText(['TIL-2'])
-  await page.getByLabel('Frist').selectOption({ label: 'Alle' })
-  await page.getByLabel('Status').selectOption({ label: 'Alle' })
-  await page.getByLabel('Ansvarlig').selectOption({ label: 'Alle' })
-  await expect(page).toHaveURL(new RegExp(`${base}/tiltak\\?status=all$`))
-  await expect(rows).toHaveCount(6)
-  await page
-    .getByLabel('Hva slags')
-    .selectOption({ label: 'Teknisk eller utstyr' })
-  await expect(page).toHaveURL(/category=equipment/)
-  await expect(rows).toHaveCount(2)
-  await expect(references).toHaveText(['TIL-2'])
-  // A reload keeps the filters.
-  await page.reload()
-  await page.waitForFunction(() => !('$_TSR' in window))
-  await expect(rows).toHaveCount(2)
-  await expect(page.getByLabel('Hva slags')).toHaveValue('equipment')
-  await expect(page.getByLabel('Status')).toHaveValue('all')
-  // One that matches nothing says so, and the reset brings the plain list back.
-  await page.getByLabel('Hva slags').selectOption({ label: 'Dokumentasjon' })
-  await expect(page.getByText('Ingen tiltak passer filteret.')).toBeVisible()
-  expect(await axeViolations(page), 'axe on the filter empty state').toEqual([])
-  await page.getByRole('link', { name: 'Nullstill filter' }).click()
-  await expect(page).toHaveURL(new RegExp(`${base}/tiltak$`))
-  await expect(rows).toHaveCount(5)
-
-  // Values the list does not know fall back to their defaults, never an error page.
-  await open(
-    page,
-    `${base}/tiltak?status=gammel&frist=igaar&ansvarlig=noen&kontroll=deg&category=near_miss`,
-  )
-  await expect(rows).toHaveCount(5)
-  await expect(page.getByLabel('Status')).toHaveValue('open')
-  await expect(page.getByLabel('Frist')).toHaveValue('all')
-  await expect(page.getByLabel('Ansvarlig')).toHaveValue('')
-  await asLeader.context.close()
-
-  // The controller, a teacher, at 390px: theirs by default, as cards, and "Til kontroll" adds
-  // `kontroll=meg`. No roster in "Ansvarlig".
-  const asController = await signedInContext(
-    browser,
-    baseURL ?? '',
-    controller,
-    {
-      viewport: phone,
-    },
-  )
-  const cp = asController.page
-  await open(cp, `${base}/tiltak`)
-  const cards = cp.getByRole('table', { name: 'Tiltak, de nyeste først' })
-  // The header row is hidden on a phone, so the one card is the only row.
-  await expect(cards.getByRole('row')).toHaveCount(1)
-  const card = cards.getByRole('row').first()
-  await expect(card.getByRole('link', { name: 'TIL-3' })).toBeVisible()
-  await expect(card.getByText('Oppdater rutinen')).toBeVisible()
-  await expect(card.getByText('Tor Lærer')).toBeVisible()
-  await expect(card.getByText('Forfalt')).toBeVisible()
-  await expect(card.getByText('Til kontroll')).toBeVisible()
-  // The columns the card leaves out.
-  await expect(card.getByText('Uten klasse')).toBeHidden()
-  await expect(cp.getByLabel('Gjelder')).toHaveValue('meg')
-  await expect(cp.getByLabel('Ansvarlig').locator('option')).toHaveCount(2)
-  expect(await axeViolations(cp), 'axe on the phone list').toEqual([])
-  expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
-  await cp
-    .getByRole('navigation', { name: 'Snarveier' })
-    .getByRole('link', { name: 'Til kontroll' })
-    .click()
-  await expect(cp).toHaveURL(
-    new RegExp(`${base}/tiltak\\?status=for_control&kontroll=meg$`),
-  )
-  await expect(cards.getByRole('row')).toHaveCount(1)
-  await expect(cp.getByLabel('Status')).toHaveValue('for_control')
-  expect(await axeViolations(cp), 'axe on the phone preset').toEqual([])
-  expect(await sideways(cp), 'horizontal page scroll').toBeLessThanOrEqual(0)
-  // No filter shows `kontroll=meg`, so it goes once the status leaves "Til kontroll".
-  await cp.getByLabel('Status').selectOption({ label: 'Alle' })
-  await expect(cp).toHaveURL(new RegExp(`${base}/tiltak\\?status=all$`))
-  await expect(cards.getByRole('row')).toHaveCount(1)
-  await asController.context.close()
-
-  // The owner's "Til kontroll" lists nothing: they own TIL-3 but do not control it.
-  const asOwner = await signedInContext(browser, baseURL ?? '', owner, {
-    viewport: phone,
-  })
-  await open(asOwner.page, `${base}/tiltak?status=for_control&kontroll=meg`)
-  await expect(
-    asOwner.page.getByText('Ingen tiltak passer filteret.'),
-  ).toBeVisible()
-  await open(asOwner.page, `${base}/tiltak?frist=overdue`)
-  await expect(
-    asOwner.page
-      .getByRole('table', { name: 'Tiltak, de nyeste først' })
-      .getByRole('row'),
-  ).toHaveCount(2)
-  await asOwner.context.close()
-
-  // A teacher no follow up concerns: the empty state, never a count of the others.
-  const asBystander = await signedInContext(browser, baseURL ?? '', bystander, {
-    viewport: phone,
-  })
-  const bp = asBystander.page
-  await open(bp, `${base}/tiltak`)
-  await expect(bp.getByText('Ingen tiltak gjelder deg ennå.')).toBeVisible()
-  await expect(bp.getByRole('link', { name: 'Nytt tiltak' })).toHaveCount(0)
-  await expect(bp.getByRole('main')).not.toContainText('TIL-')
-  expect(await axeViolations(bp), 'axe on the empty list').toEqual([])
-  expect(await sideways(bp), 'horizontal page scroll').toBeLessThanOrEqual(0)
-  await asBystander.context.close()
-})
-
-// "Vis flere" on a filtered list (spec 0019, AC-12, issue 161): the next page keeps the filter,
-// so the rows it adds match it too, and focus moves to the first of them.
-test('"Vis flere" on a filtered Tiltak list adds the next page with the same filter', async ({
-  browser,
-  baseURL,
-  data,
-}) => {
-  test.slow()
-  const school = await data.school()
-  const leader = await data.account()
-  const leaderId = await data.member({
-    schoolId: school.id,
-    userId: leader.userId,
-    givenName: 'Liv',
-    familyName: 'Leder',
-  })
-  const dueOn = addDays(osloDay(new Date()), 10)
-  const followUp = (title: string, category: string) =>
-    data.followUp({
-      schoolId: school.id,
-      reporterMemberId: leaderId,
-      ownerMemberId: leaderId,
-      title,
-      dueOn,
-      category,
-    })
-  // TIL-1 to TIL-52 about equipment, with a documentation one in between (TIL-26) that the
-  // filter leaves out on both pages.
-  for (let n = 1; n <= 53; n++) {
-    await (n === 26
-      ? followUp('Oppdater rutinen', 'documentation')
-      : followUp(`Utstyr ${n}`, 'equipment'))
-  }
-
-  const { page, context } = await signedInContext(
-    browser,
-    baseURL ?? '',
-    leader,
-    { viewport: desktop },
-  )
-  await open(page, `/s/${school.slug}/tiltak?category=equipment`)
-  const table = page.getByRole('table', { name: 'Tiltak, de nyeste først' })
-  const references = table.getByRole('rowheader').getByRole('link')
-  await expect(references).toHaveCount(50)
-  await expect(references.first()).toHaveText('TIL-53')
-  await page.getByRole('button', { name: 'Vis flere' }).click()
-  await expect(references).toHaveCount(52)
-  await expect(references.last()).toHaveText('TIL-1')
-  await expect(table).not.toContainText('Oppdater rutinen')
-  await expect(references.nth(50)).toBeFocused()
-  await expect(page.getByRole('button', { name: 'Vis flere' })).toHaveCount(0)
-  await context.close()
 })

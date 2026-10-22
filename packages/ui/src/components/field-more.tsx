@@ -28,6 +28,7 @@ export function FieldMore({
     <div className="border-t border-border">
       <button
         type="button"
+        data-fold-toggle
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => setOpen(!open)}

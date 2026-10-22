@@ -169,8 +169,9 @@ test('Figtree is served from our own origin and covers æ, ø and å (spec 0032,
 
 test('body text is 16px with line height 1.5', async ({ page }) => {
   await page.goto('/')
+  // A paragraph of running text, not the public page's larger lead (spec 0032, AC-24).
   const style = await page.evaluate(() => {
-    const p = document.querySelector('main p')
+    const p = document.querySelector('main section p')
     if (!p) return undefined
     const css = getComputedStyle(p)
     return { size: css.fontSize, line: css.lineHeight }

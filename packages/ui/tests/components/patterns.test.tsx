@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Badge } from '../../src/components/badge'
-import { Card } from '../../src/components/card'
 import { EmptyState } from '../../src/components/empty-state'
 import { Section } from '../../src/components/section'
 import { Skeleton } from '../../src/components/skeleton'
@@ -33,12 +32,6 @@ describe('Badge', () => {
       expect(out).toContain('Words')
     },
   )
-})
-
-describe('Card', () => {
-  it('has no shadow', () => {
-    expect(html(<Card>Inside</Card>)).not.toContain('shadow')
-  })
 })
 
 describe('EmptyState', () => {

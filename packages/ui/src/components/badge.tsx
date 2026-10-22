@@ -13,7 +13,7 @@ const tones = {
   neutral: { icon: Circle, className: 'bg-note text-text' },
 } as const
 
-// The icon for each tone, for anything else that shows a status (a stat tile, a group heading, an icon tile).
+// The icon for each tone, for anything else that shows a status (the status band, a group heading).
 export const toneIcons = {
   ok: Check,
   warning: TriangleAlert,

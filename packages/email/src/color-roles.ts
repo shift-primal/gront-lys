@@ -8,8 +8,12 @@ export const emailColorRoles = {
   card: 'surface',
   text: 'text',
   muted: 'text-muted',
-  // Teal text: the bright brand teal is a fill only, too light for text on white (design.md).
-  wordmark: 'ok',
+  // The header band, as the app's header (spec 0032, AC-25), with the mark's tile and lens.
+  head: 'head',
+  headText: 'head-text',
+  headBorder: 'head-border',
+  markTile: 'mark-tile',
+  lens: 'lens',
   button: 'primary',
   buttonText: 'on-primary',
   link: 'link',
@@ -25,7 +29,7 @@ export const emailContrastPairs: readonly {
   readonly use: string
 }[] = [
   { fg: 'text', bg: 'card', use: 'body text' },
-  { fg: 'wordmark', bg: 'card', use: 'the wordmark' },
+  { fg: 'headText', bg: 'head', use: 'the wordmark' },
   { fg: 'buttonText', bg: 'button', use: 'button text' },
   { fg: 'muted', bg: 'card', use: 'link hint and footer' },
   { fg: 'link', bg: 'card', use: 'the link written out' },
