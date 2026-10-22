@@ -154,7 +154,7 @@ export const rateLimit = pgTable('rate_limit', {
 
 // Sign ins, failures, sign outs, ended sessions and resets (AC-11). Append only for the app;
 // only `auth_cleanup` on the platform role clears IP and browser after 90 days and deletes
-// rows after 5 years (AC-12).
+// rows after one year (AC-12, issue 194).
 export const accountEvent = pgTable(
   'account_event',
   {

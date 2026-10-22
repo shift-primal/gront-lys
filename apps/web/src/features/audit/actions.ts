@@ -3,6 +3,7 @@ import {
   type AuditSource,
   auditPageSize,
   auditRange,
+  auditRetentionYears,
   decodeAuditCursor,
   encodeAuditCursor,
   nextDeletionDay,
@@ -71,12 +72,26 @@ export type AuditLogPage = {
   readonly entries: readonly AuditLine[]
   readonly newerCursor?: string
   readonly olderCursor?: string
-  // The oldest entry of the four pruned logs and the day it is deleted by (AC-10), as YYYY-MM-DD
-  // Oslo days; absent when there is none.
-  readonly retention?: {
-    readonly oldestDay: string
-    readonly deletesBy: string
+  // The oldest change and the oldest read, and the day each is deleted by (AC-10), as YYYY-MM-DD
+  // Oslo days; each absent when there is none.
+  readonly retention: {
+    readonly changes?: RetentionDays
+    readonly reads?: RetentionDays
   }
+}
+
+export type RetentionDays = {
+  readonly oldestDay: string
+  readonly deletesBy: string
+}
+
+function retentionDays(
+  oldest: Date | undefined,
+  years: number,
+): RetentionDays | undefined {
+  return oldest
+    ? { oldestDay: osloDay(oldest), deletesBy: nextDeletionDay(oldest, years) }
+    : undefined
 }
 
 const cardRoles: readonly MemberRole[] = [
@@ -145,9 +160,12 @@ export async function listAuditLogAction(
       : undefined,
   }
   const oldest = await oldestAuditAt(ctx.tx, ctx.scope.schoolId)
-  const retention = oldest
-    ? { oldestDay: osloDay(oldest), deletesBy: nextDeletionDay(oldest) }
-    : undefined
+  const changes = retentionDays(oldest.changes, auditRetentionYears.changes)
+  const reads = retentionDays(oldest.reads, auditRetentionYears.reads)
+  const retention = {
+    ...(changes ? { changes } : {}),
+    ...(reads ? { reads } : {}),
+  }
   const range = auditRange(filter)
   if (!range.ok) {
     return {

@@ -235,19 +235,21 @@ export function e2eData() {
       )
     },
 
-    // Older "Åpnet skolen" entries in the school log (spec 0016), one a day back from 1 October
-    // 2026, so the log has more than a page.
+    // Older "Åpnet skolen" entries in the school log (spec 0016), one a day back from the Oslo
+    // day `from` at 10:00, so the log has more than a page. Keep them inside the year reads are
+    // shown.
     async auditEntries(input: {
       readonly schoolId: string
       readonly memberId: string
       readonly count: number
+      readonly from: string
     }): Promise<void> {
       await pool.query(
         `insert into audit_event (school_id, actor_member_id, kind, session_id, created_at)
          select $1, $2, 'school_opened', gen_random_uuid(),
-           timestamptz '2026-10-01 10:00 Europe/Oslo' - make_interval(days => g)
+           ($4::date + time '10:00') at time zone 'Europe/Oslo' - make_interval(days => g)
          from generate_series(0, $3 - 1) g`,
-        [input.schoolId, input.memberId, input.count],
+        [input.schoolId, input.memberId, input.count, input.from],
       )
     },
 

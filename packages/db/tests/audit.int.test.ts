@@ -324,18 +324,22 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
         userId: pagedAccount,
         role: 'faglig_leder',
       })
-      // 120 entries across two logs, some on the same instant.
+      // 120 entries across two logs, some on the same instant, a month ago (inside the year
+      // reads are shown) and one microsecond past a whole second.
+      const base = new Date(
+        Math.floor(Date.now() / 1000) * 1000 - 30 * 24 * 60 * 60 * 1000,
+      ).toISOString()
       await dbs.owner.query(
         `insert into school_event (school_id, actor_member_id, kind, created_at)
-         select $1, $2, 'legal_name_changed', timestamptz '2026-01-01 00:00:00.000001+00' + (g / 2) * interval '1 second'
+         select $1, $2, 'legal_name_changed', $3::timestamptz + interval '1 microsecond' + (g / 2) * interval '1 second'
          from generate_series(1, 60) g`,
-        [paged.id, lead],
+        [paged.id, lead, base],
       )
       await dbs.owner.query(
         `insert into audit_event (school_id, actor_member_id, kind, session_id, created_at)
-         select $1, $2, 'school_opened', gen_random_uuid(), timestamptz '2026-01-01 00:00:00.000001+00' + (g / 2) * interval '1 second'
+         select $1, $2, 'school_opened', gen_random_uuid(), $3::timestamptz + interval '1 microsecond' + (g / 2) * interval '1 second'
          from generate_series(1, 60) g`,
-        [paged.id, lead],
+        [paged.id, lead, base],
       )
     })
 
@@ -421,17 +425,35 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
       expect(codes).toEqual(['23514', '23514'])
     })
 
-    it('refuses a retention delete of a row younger than five years', async () => {
+    it('refuses a retention delete of a read younger than one year', async () => {
       const code = await asOwner(async (q) => {
         await q(
           `insert into audit_event (school_id, actor_member_id, kind, session_id, created_at)
-           values ($1, $2, 'school_opened', gen_random_uuid(), now() - interval '4 years')`,
+           values ($1, $2, 'school_opened', gen_random_uuid(), now() - interval '11 months')`,
           [s.id, leader],
         )
         await q("select set_config('app.purge', 'retention', true)")
         return failsWith(
           q(
-            `delete from audit_event where school_id = $1 and created_at < now() - interval '3 years'`,
+            `delete from audit_event where school_id = $1 and created_at < now() - interval '10 months'`,
+            [s.id],
+          ),
+        )
+      })
+      expect(code).toBe('23514')
+    })
+
+    it('refuses a retention delete of a change younger than five years', async () => {
+      const code = await asOwner(async (q) => {
+        await q(
+          `insert into member_event (school_id, actor_member_id, member_id, kind, created_at)
+           values ($1, $2, $3, 'invite_resent', now() - interval '4 years')`,
+          [s.id, leader, teacher],
+        )
+        await q("select set_config('app.purge', 'retention', true)")
+        return failsWith(
+          q(
+            `delete from member_event where school_id = $1 and created_at < now() - interval '3 years'`,
             [s.id],
           ),
         )
@@ -449,15 +471,23 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
       expect(code).toBe('23514')
     })
 
-    it('lets only the platform role prune, and prunes only rows over five years', async () => {
+    it('lets only the platform role prune, and prunes only changes over five years and reads over one', async () => {
       const appCode = await failsWith(
         dbs.app.pool.query('select * from prune_audit_log()'),
       )
       expect(appCode).toBe('42501')
 
-      const old = `now() - interval '6 years'`
-      const young = `now() - interval '4 years'`
-      for (const at of [old, young]) {
+      const ages = [
+        {
+          change: `now() - interval '6 years'`,
+          read: `now() - interval '13 months'`,
+        },
+        {
+          change: `now() - interval '4 years'`,
+          read: `now() - interval '11 months'`,
+        },
+      ]
+      for (const { change: at, read } of ages) {
         await dbs.owner.query(
           `insert into member_event (school_id, actor_member_id, member_id, kind, created_at)
            values ($1, $2, $3, 'invite_resent', ${at})`,
@@ -470,7 +500,7 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
         )
         await dbs.owner.query(
           `insert into audit_event (school_id, actor_member_id, kind, session_id, created_at)
-           values ($1, $2, 'audit_log_viewed', gen_random_uuid(), ${at})`,
+           values ($1, $2, 'audit_log_viewed', gen_random_uuid(), ${read})`,
           [s.id, leader],
         )
         await dbs.owner.query(
@@ -479,22 +509,43 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
           [randomUUID(), s.id],
         )
       }
-      // AC-10: the oldest entry of the four pruned logs, as the leader reads it.
+      // AC-10: the oldest change and the oldest read, as the leader reads them.
       const oldestIn = async () => {
-        const { rows } = await dbs.owner.query<{ at: Date }>(
+        const { rows } = await dbs.owner.query<{ changes: Date; reads: Date }>(
           `select least(
              (select min(created_at) from member_event where school_id = $1),
              (select min(created_at) from school_event where school_id = $1),
-             (select min(created_at) from audit_event where school_id = $1),
-             (select min(created_at) from platform_event where school_id = $1)) as at`,
+             (select min(created_at) from platform_event where school_id = $1)) as changes,
+             (select min(created_at) from audit_event where school_id = $1) as reads`,
           [s.id],
         )
-        return rows[0]?.at
+        return rows[0]
       }
       const before = await oldestIn()
       expect(
         await value(as(leaderAccount, (tx) => oldestAuditAt(tx, s.id))),
       ).toEqual(before)
+      // AC-2: the log shows a change for five years and a read for one, before the prune runs.
+      const shown = await value(
+        as(leaderAccount, (tx) =>
+          listAuditEntries(tx, {
+            schoolId: s.id,
+            sources: ['m', 'a'],
+            limit: 500,
+          }),
+        ),
+      )
+      const oldestShown = (source: string) =>
+        Math.min(
+          ...shown.entries
+            .filter((e) => e.source === source)
+            .map((e) => new Date(e.at).getTime()),
+        )
+      const day = 24 * 60 * 60 * 1000
+      expect(Date.now() - oldestShown('m')).toBeLessThan(5 * 366 * day)
+      expect(Date.now() - oldestShown('m')).toBeGreaterThan(4 * 365 * day)
+      expect(Date.now() - oldestShown('a')).toBeLessThan(366 * day)
+      expect(Date.now() - oldestShown('a')).toBeGreaterThan(300 * day)
       expect(await pruneAuditLog(dbs.platform.db)).toEqual({
         memberEventsDeleted: 1,
         schoolEventsDeleted: 1,
@@ -502,14 +553,19 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
         platformEventsDeleted: 1,
       })
       const after = await oldestIn()
-      expect(after?.getTime()).toBeGreaterThan(before?.getTime() ?? 0)
+      expect(after?.changes.getTime()).toBeGreaterThan(
+        before?.changes.getTime() ?? 0,
+      )
+      expect(after?.reads.getTime()).toBeGreaterThan(
+        before?.reads.getTime() ?? 0,
+      )
       expect(
         await value(as(leaderAccount, (tx) => oldestAuditAt(tx, s.id))),
       ).toEqual(after)
       const left = await dbs.owner.query<{ n: number }>(
         `select (select count(*) from member_event where school_id = $1 and created_at < now() - interval '3 years')
           + (select count(*) from school_event where school_id = $1 and created_at < now() - interval '3 years')
-          + (select count(*) from audit_event where school_id = $1 and created_at < now() - interval '3 years')
+          + (select count(*) from audit_event where school_id = $1 and created_at < now() - interval '10 months')
           + (select count(*) from platform_event where school_id = $1 and created_at < now() - interval '3 years') as n`,
         [s.id],
       )

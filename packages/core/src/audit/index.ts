@@ -15,7 +15,7 @@ export {
   isFiltered,
   isFirstOpen,
 } from './filter.ts'
-export { nextDeletionDay } from './retention.ts'
+export { auditRetentionYears, nextDeletionDay } from './retention.ts'
 export {
   type AuditArea,
   type AuditEventKind,

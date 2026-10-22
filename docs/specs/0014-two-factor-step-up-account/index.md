@@ -76,7 +76,7 @@ Every account can turn on two factor sign in (a six digit code from an authentic
 - A secret or recovery code is never stored, logged or sent in plain text, except the one time setup answers.
 - Every step up protected function refuses before it writes.
 - Each account manages only its own two factor, password and email; `/konto` functions take no user id.
-- Security events follow spec 0006's retention (IP and browser cleared after 90 days, rows deleted after 5 years).
+- Security events follow spec 0006's retention (IP and browser cleared after 90 days, rows deleted after one year since [#194](https://github.com/shift-primal/gront-lys-app/issues/194)).
 
 ## Gotchas
 

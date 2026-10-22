@@ -12,7 +12,12 @@ import type {
 } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import { numericDayText } from '#/features/cases/labels'
-import type { AuditActor, AuditLine, AuditLogPage } from './actions'
+import type {
+  AuditActor,
+  AuditLine,
+  AuditLogPage,
+  RetentionDays,
+} from './actions'
 
 // The school log's words (spec 0016, AC-1, AC-3, AC-12): the time, who did it, and what was done in
 // plain bokmål, one message per kind of each of the five logs, never a code.
@@ -178,11 +183,23 @@ export function actionText(
   })
 }
 
-// AC-10: the five year rule, and when the oldest entry goes, as dd.mm.yyyy.
+// AC-10: changes go at five years and reads at one, each with when its oldest entry goes, as
+// dd.mm.yyyy.
 export function retentionText(retention: AuditLogPage['retention']): string {
-  if (!retention) return m.audit_retention_rule()
-  return `${m.audit_retention_rule()} ${m.audit_retention_oldest({
-    oldest: numericDayText(retention.oldestDay),
-    deletesBy: numericDayText(retention.deletesBy),
-  })}`
+  const oldest = (days: RetentionDays | undefined) =>
+    days
+      ? [
+          m.audit_retention_oldest({
+            oldest: numericDayText(days.oldestDay),
+            deletesBy: numericDayText(days.deletesBy),
+          }),
+        ]
+      : []
+  return [
+    m.audit_retention_changes(),
+    ...oldest(retention.changes),
+    m.audit_retention_reads(),
+    ...oldest(retention.reads),
+    m.audit_retention_cases(),
+  ].join(' ')
 }

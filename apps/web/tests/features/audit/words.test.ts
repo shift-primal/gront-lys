@@ -97,14 +97,24 @@ describe('audit words', () => {
   })
 
   // AC-10.
-  it('says when the oldest entry is deleted, or only the rule when there is none', () => {
+  it('says when the oldest change and the oldest read are deleted, or only the rules', () => {
     expect(
-      retentionText({ oldestDay: '2026-03-01', deletesBy: '2031-03-02' }),
+      retentionText({
+        changes: { oldestDay: '2026-03-01', deletesBy: '2031-03-02' },
+        reads: { oldestDay: '2026-04-01', deletesBy: '2027-04-02' },
+      }),
     ).toBe(
-      'Oppføringer slettes når de er fem år gamle. Den eldste oppføringen er fra 01.03.2026 og slettes senest 02.03.2031. Hendelser i saker følger saken.',
+      'Endringer slettes når de er fem år gamle. Den eldste er fra 01.03.2026 og slettes senest 02.03.2031. Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Den eldste er fra 01.04.2026 og slettes senest 02.04.2027. Hendelser i saker følger saken.',
     )
-    expect(retentionText(undefined)).toBe(
-      'Oppføringer slettes når de er fem år gamle.',
+    expect(
+      retentionText({
+        reads: { oldestDay: '2026-04-01', deletesBy: '2027-04-02' },
+      }),
+    ).toBe(
+      'Endringer slettes når de er fem år gamle. Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Den eldste er fra 01.04.2026 og slettes senest 02.04.2027. Hendelser i saker følger saken.',
+    )
+    expect(retentionText({})).toBe(
+      'Endringer slettes når de er fem år gamle. Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Hendelser i saker følger saken.',
     )
   })
 })
