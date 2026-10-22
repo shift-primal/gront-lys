@@ -64,7 +64,7 @@ describe('the readiness words', () => {
   // Spec 0023, AC-11 and AC-12: the new rules cite their paragraph, and the scope note names
   // what the board now checks.
   it('words the approval period rules and lists them in the scope note', () => {
-    expect(ruleWords.tlf_20()).toContain('trafikklærerforskriften § 20')
+    expect(ruleWords.tlf_21()).toContain('§ 18 (6), § 20 og § 21 (1)')
     expect(ruleWords.tlf_19_1()).toContain('§ 19 (1) og § 23')
     expect(ruleWords.tlf_19_2()).toContain('§ 19 (2) og § 24')
     expect(ruleWords.tlf_19_3()).toContain('§ 19 (3) og § 25')

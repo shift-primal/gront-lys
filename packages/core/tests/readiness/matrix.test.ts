@@ -191,9 +191,29 @@ describe('no right to teach (AC-7, AC-11)', () => {
     expect(cellsOf(f, 't', after).map((c) => [c.classCode, c.noRight])).toEqual(
       [
         ['A2', 'tlf_19_2'],
-        ['B', undefined],
+        ['B', 'tlf_21'],
       ],
     )
+  })
+
+  it('marks every class once the period has ended with no new one typed, as the board does', () => {
+    const f = facts(
+      ['B'],
+      [
+        member('t', {
+          approvalPeriod: ended,
+          continuingEducation: [
+            { id: 'p1', part: 'general', completedOn: '2025-05-01' },
+          ],
+          authorisations: [auth('B', '2031-12-31')],
+        }),
+      ],
+    )
+    expect(cellsOf(f, 't', ended.endsOn).map((c) => c.noRight)).toEqual([
+      undefined,
+    ])
+    expect(cellsOf(f, 't', after).map((c) => c.noRight)).toEqual(['tlf_21'])
+    expect(readiness(f, after).classes[0]?.teacherCount).toBe(0)
   })
 
   it('marks B96 without an active BE, and not with one', () => {

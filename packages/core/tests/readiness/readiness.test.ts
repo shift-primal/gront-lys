@@ -402,7 +402,7 @@ describe('approval period (spec 0023, AC-7 to AC-10, AC-19 to AC-22)', () => {
     ])
   })
 
-  it('reminds about the health certificate from the window start, and stays yellow after the end', () => {
+  it('reminds about the health certificate from the window start, and turns red after the end', () => {
     const t = member('t', {
       approvalPeriod: group1,
       continuingEducation: [done('general')],
@@ -423,7 +423,7 @@ describe('approval period (spec 0023, AC-7 to AC-10, AC-19 to AC-22)', () => {
     }
     const late = peopleOn('2027-01-01', [t]).find((x) => x.memberId === 't')
     expect(late?.gaps.map((g) => [g.kind, g.tone, g.rule])).toEqual([
-      ['health_unconfirmed', 'warning', 'tlf_20'],
+      ['health_unconfirmed', 'danger', 'tlf_21'],
     ])
   })
 
@@ -447,8 +447,8 @@ describe('approval period (spec 0023, AC-7 to AC-10, AC-19 to AC-22)', () => {
       }),
     ])[0]
     expect(missing?.gaps.map((g) => [g.kind, g.part, g.tone])).toEqual([
+      ['health_unconfirmed', undefined, 'danger'],
       ['continuing_education_missing', 'mc', 'danger'],
-      ['health_unconfirmed', undefined, 'warning'],
     ])
   })
 
@@ -499,8 +499,8 @@ describe('approval period (spec 0023, AC-7 to AC-10, AC-19 to AC-22)', () => {
     ).toEqual([['continuing_education_due', 'general']])
     const after = peopleOn('2027-01-01', [t([])])[0]
     expect(after?.gaps.map((g) => [g.kind, g.part, g.tone, g.rule])).toEqual([
+      ['health_unconfirmed', undefined, 'danger', 'tlf_21'],
       ['continuing_education_missing', 'general', 'danger', 'tlf_19_1'],
-      ['health_unconfirmed', undefined, 'warning', 'tlf_20'],
       ['continuing_education_on_hold', 'be', 'warning', 'svv_new_approval'],
     ])
     expect(
@@ -562,7 +562,7 @@ describe('approval period (spec 0023, AC-7 to AC-10, AC-19 to AC-22)', () => {
   })
 })
 
-describe('cover after a lost right (spec 0023 amended, AC-23)', () => {
+describe('cover after a lost right (spec 0023 amended, AC-23 and AC-24)', () => {
   const ended = { startsOn: '2025-01-01', endsOn: '2025-12-31' }
   const general = {
     id: 'ce-general',
@@ -589,8 +589,8 @@ describe('cover after a lost right (spec 0023 amended, AC-23)', () => {
     ])
   })
 
-  it('drops only the group’s classes when a class group part is missing', () => {
-    const lost = member('leader', {
+  it('drops every class once the period has ended, even with every part done (AC-24)', () => {
+    const done = member('leader', {
       role: 'faglig_leder',
       competences: [course],
       approvalPeriod: ended,
@@ -598,11 +598,36 @@ describe('cover after a lost right (spec 0023 amended, AC-23)', () => {
         general,
         { id: 'ce-leader', part: 'leader', completedOn: '2025-03-01' },
       ],
-      authorisations: [auth('B'), auth('C')],
+      authorisations: [auth('B')],
     })
-    const f = facts(['B', 'C'], [lost])
-    expect(classOf(f, 'B')?.cover).toEqual({ by: 'leader', memberId: 'leader' })
-    expect(classOf(f, 'C')?.cover).toEqual({ by: 'none' })
+    const f = facts(['B'], [done])
+    expect(classOf(f, 'B')?.cover).toEqual({ by: 'none' })
+    expect(classOf(f, 'B')?.teacherCount).toBe(0)
+    expect(classOf(f, 'B')?.gaps).toEqual([
+      expect.objectContaining({
+        kind: 'not_covered',
+        fix: { kind: 'card', memberId: 'leader', section: 'godkjenning' },
+      }),
+    ])
+    expect(
+      readiness(f, today)
+        .people.find((p) => p.memberId === 'leader')
+        ?.gaps.map((g) => [g.kind, g.tone, g.rule]),
+    ).toEqual([['health_unconfirmed', 'danger', 'tlf_21']])
+  })
+
+  it('gives the cover back once the leader types the new period (AC-10)', () => {
+    const renewed = member('leader', {
+      role: 'faglig_leder',
+      competences: [course],
+      approvalPeriod: { startsOn: '2026-01-01', endsOn: '2030-12-31' },
+      continuingEducation: [general],
+      authorisations: [auth('B')],
+    })
+    expect(classOf(facts(['B'], [renewed]), 'B')?.cover).toEqual({
+      by: 'leader',
+      memberId: 'leader',
+    })
   })
 
   it('stops counting a teacher who lost the right', () => {

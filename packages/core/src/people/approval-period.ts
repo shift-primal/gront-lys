@@ -217,7 +217,8 @@ function requirementState(
 }
 
 // AC-8: the health certificate reminder: due in the last six months, unconfirmed after the end
-// until a new period is typed. Nothing about the certificate is stored, so it never turns red.
+// until a new period is typed. Nothing about the certificate is stored; the board turns
+// `unconfirmed` red because the period has ended (AC-24), not because a certificate is missing.
 export type HealthReminder = 'due' | 'unconfirmed'
 
 export function healthReminder(
