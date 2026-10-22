@@ -92,7 +92,7 @@ Weights 400, 500, 600, 700. Body line height 1.5, headings 1.25, `h1` letter spa
 - `--control-h`: 48px below 1024px, 40px from 1024px (was 44 and 36 at 768px).
 - `--row-h` (new): 72px, the minimum height of a list row.
 - `--size-meld` (new): 48px, the round Meld button; `--size-mark` (new): 32px in the header.
-- Sidebar `--size-sidebar`: 240px. Split view columns: list 5fr, record 6fr.
+- Sidebar `--size-sidebar`: 240px, and `--size-sidebar-h` high: the window less the header, which stays in view from 1024px (added in the M1 polish, so the sidebar's Konto foot is never below the fold). Split view columns: list 5fr, record 6fr.
 - Radius: rows, panels, bands and folds are square (0). `--r-badge` (new) 4px for kind badges and status chips; `--r-control` 6px for buttons, inputs, chips, menus items; `--r-overlay` (replaces `--r-card`) 8px for menus, dialogs and the top corners of a sheet; `--r-mark` (new) 7px for the mark's tile; avatars and the Meld button are round. Retired: `--r-card`, `--r-tile`.
 
 ## Elevation

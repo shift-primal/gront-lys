@@ -35,10 +35,11 @@ export function useInAppShell(): boolean {
 }
 
 // The header band every signed in page carries (spec 0032, AC-5): the brand mark, the wordmark
-// and "<school> · <role>", and the account button on the right. The brand leads to I dag.
+// and "<school> · <role>", and the account button on the right. The brand leads to I dag. From
+// 1024px it stays in view, with the sidebar under it; on a phone it scrolls away.
 export function ShellHeader({ school }: { readonly school: ShellSchool }) {
   return (
-    <header className="flex min-h-topbar items-center justify-between gap-3 border-b border-head-border bg-head px-gutter py-2.5 text-head-text">
+    <header className="flex min-h-topbar items-center justify-between gap-3 border-b border-head-border bg-head px-gutter py-2.5 text-head-text lg:sticky lg:top-0 lg:z-30">
       <Link
         to="/s/$schoolSlug/i-dag"
         params={{ schoolSlug: school.slug }}

@@ -64,7 +64,7 @@ export function Sidebar({ school }: { readonly school: ShellSchool }) {
   return (
     <nav
       aria-label={m.nav_label()}
-      className="hidden border-r border-border bg-surface px-4 py-5 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-sidebar lg:shrink-0 lg:flex-col lg:overflow-y-auto"
+      className="hidden border-r border-border bg-surface px-4 py-5 lg:sticky lg:top-topbar lg:flex lg:h-sidebar-h lg:w-sidebar lg:shrink-0 lg:flex-col lg:overflow-y-auto"
     >
       <Link
         to="/s/$schoolSlug/meld-avvik"

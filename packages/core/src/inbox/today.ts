@@ -31,9 +31,13 @@ export function inNeste(item: Pick<InboxItem, 'group'>): boolean {
   return nesteGroups.has(item.group)
 }
 
-// The number beside I dag in the nav: the cases in Neste, on the same rule as the page.
-export function nesteCount(items: readonly Pick<InboxItem, 'group'>[]): number {
-  return items.filter(inNeste).length
+// The number beside I dag in the nav: the rows in Neste, on the same rule as the page, so the plan's
+// one row counts too when it has lines (`splitToday`).
+export function nesteCount(
+  items: readonly Pick<InboxItem, 'group'>[],
+  plan?: Pick<TodayPlan, 'count'>,
+): number {
+  return items.filter(inNeste).length + (plan && plan.count > 0 ? 1 : 0)
 }
 
 // Splits the inbox into I dag's two lists (spec 0032, AC-10). Neste keeps `inboxItems`' order

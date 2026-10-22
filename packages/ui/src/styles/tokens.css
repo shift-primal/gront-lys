@@ -97,6 +97,8 @@
   --size-sidebar: 15rem;
   /* The header band: a 44px account button with 10px above and below, and its hairline. */
   --size-topbar: 4.0625rem;
+  /* The sidebar under the header, which stays in view from 1024px, so its Konto foot is never below the fold. */
+  --size-sidebar-h: calc(100dvh - var(--size-topbar));
   --size-sheet-max: 85dvh;
   /* The phone tab bar; pages and toasts keep clear of it below 1024px. */
   --size-tabbar: 4.25rem;

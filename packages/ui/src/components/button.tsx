@@ -35,6 +35,8 @@ export const buttonStyles = cva(
     },
     compoundVariants: [
       { variant: 'nav', iconOnly: true, class: 'justify-center px-0' },
+      // The account button stays 44px wide like its avatar, not the 48px of a phone's controls.
+      { variant: 'avatar', iconOnly: true, class: 'min-w-11' },
     ],
     defaultVariants: { variant: 'primary', iconOnly: false },
   },

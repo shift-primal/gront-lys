@@ -82,6 +82,7 @@
   --spacing-mark: var(--size-mark);
   --spacing-sidebar: var(--size-sidebar);
   --spacing-topbar: var(--size-topbar);
+  --spacing-sidebar-h: var(--size-sidebar-h);
   --spacing-tabbar: var(--size-tabbar);
   --spacing-sheet: var(--size-sheet-max);
   --spacing-toast: var(--toast-offset);
@@ -180,6 +181,18 @@
   :focus-visible {
     outline: var(--focus-width) solid var(--c-focus);
     outline-offset: var(--focus-gap);
+  }
+
+  /* The parts the browser draws itself take the main colour: selected text, the caret and native
+     checked controls, in both themes. */
+  ::selection {
+    background-color: var(--c-primary);
+    color: var(--c-on-primary);
+  }
+
+  :root {
+    caret-color: var(--c-primary);
+    accent-color: var(--c-checked);
   }
 
   /* main is a programmatic focus target, not a control. */

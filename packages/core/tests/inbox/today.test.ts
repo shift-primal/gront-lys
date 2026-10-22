@@ -119,6 +119,18 @@ describe('splitToday', () => {
     const { neste } = splitToday(items, undefined, now)
     expect(nesteCount(items)).toBe(neste.length)
   })
+
+  it('counts the plan row for the nav as Neste lists it, and not at zero', () => {
+    const items = [item('forfalt'), item('planlagt')]
+    for (const plan of [
+      { kind: 'overdue', count: 2, year: 2026 },
+      { kind: 'confirm', count: 1, year: 2026 },
+      { kind: 'overdue', count: 0, year: undefined },
+    ] as const satisfies readonly TodayPlan[]) {
+      const { neste } = splitToday(items, plan, now)
+      expect(nesteCount(items, plan)).toBe(neste.length)
+    }
+  })
 })
 
 describe('todayStatus', () => {
