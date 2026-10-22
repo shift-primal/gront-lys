@@ -55,7 +55,7 @@ export function MoreMenu({
             <MenuItem
               onClick={() =>
                 void navigate({
-                  to: '/s/$schoolSlug/tiltak/ny',
+                  to: '/s/$schoolSlug/meld/tiltak',
                   params: { schoolSlug },
                   search: { fra: page.caseId },
                 })
@@ -68,7 +68,7 @@ export function MoreMenu({
             <MenuItem
               onClick={() =>
                 void navigate({
-                  to: '/s/$schoolSlug/moter/ny',
+                  to: '/s/$schoolSlug/meld/mote',
                   params: { schoolSlug },
                   search: { fra: page.caseId },
                 })

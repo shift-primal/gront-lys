@@ -1,7 +1,5 @@
 import {
-  hospiteringListFilters,
   hospiteringPeopleForm,
-  meetingListCursor,
   moveHospiteringForm,
   newHospiteringForm,
 } from '@gront-lys/core/cases'
@@ -14,7 +12,6 @@ import {
   countHospiteringForPlanAction,
   createHospiteringAction,
   hospiteringOptionsAction,
-  listHospiteringAction,
   moveHospiteringAction,
 } from './actions'
 
@@ -63,10 +60,3 @@ export const countHospiteringForPlan = createServerFn({ method: 'POST' })
       hideForbidden: true,
     }),
   )
-
-// "Hospitering" (AC-8): the list, 50 a page.
-export const listHospitering = createServerFn({ method: 'GET' })
-  .validator(
-    schoolInput(hospiteringListFilters.extend({ after: meetingListCursor })),
-  )
-  .handler(schoolHandler('case.list', listHospiteringAction))

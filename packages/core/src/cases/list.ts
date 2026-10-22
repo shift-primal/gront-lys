@@ -177,6 +177,7 @@ export function isDefaultCaseList(filters: CaseListFilters): boolean {
 // so each row has its full `CaseTarget`, and the names it may show. A member with no name
 // (anonymised) has none.
 export type ListedCase = {
+  readonly id: string
   readonly type: string
   readonly number: number
   readonly title: string
@@ -190,6 +191,8 @@ export type ListedCase = {
   readonly ownerMemberId: string
   readonly ownerName: string | undefined
   readonly dueOn: string | undefined
+  // When it closed or was cancelled; none while open.
+  readonly closedAt: Date | undefined
   readonly createdAt: Date
   readonly people: readonly CasePerson[]
   readonly reporterName: string | undefined

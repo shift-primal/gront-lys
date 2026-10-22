@@ -13,7 +13,7 @@ import { Fold } from '@gront-lys/ui/fold'
 import { Icon } from '@gront-lys/ui/icon'
 import { ChevronRight } from '@gront-lys/ui/icons'
 import { KindBadge } from '@gront-lys/ui/kind-badge'
-import { ListRow, ListRows } from '@gront-lys/ui/list-row'
+import { ListRow, ListRows, useLeavingRows } from '@gront-lys/ui/list-row'
 import { PAGE_TITLE_ID } from '@gront-lys/ui/page-header'
 import { SectionLabel } from '@gront-lys/ui/panel'
 import { StatusBand } from '@gront-lys/ui/status-band'
@@ -30,6 +30,7 @@ export function TodayPage({
   plan,
   readiness,
   now,
+  selected,
 }: {
   readonly schoolSlug: string
   readonly items: readonly InboxItem[]
@@ -37,16 +38,24 @@ export function TodayPage({
   // Only for the roles that get it; undefined when it failed, so the band uses the items alone.
   readonly readiness: ReadinessCounts | undefined
   readonly now: Date
+  // The record open beside I dag (spec 0032, AC-16): its row is marked, and the record holds the
+  // page's `h1`.
+  readonly selected?: string | undefined
 }) {
   const { neste, senere, laterCount } = splitToday(items, plan, now)
+  const shown = useLeavingRows(neste, rowKey)
   const status = todayStatus({ neste, readiness })
   const band = bandWords(status)
   const nesteId = 'today-neste'
   return (
     <div>
-      <h1 id={PAGE_TITLE_ID} className="sr-only">
-        {m.today_title()}
-      </h1>
+      {selected === undefined ? (
+        <h1 id={PAGE_TITLE_ID} className="sr-only">
+          {m.today_title()}
+        </h1>
+      ) : (
+        <h2 className="sr-only">{m.today_title()}</h2>
+      )}
       <div className="-mt-5">
         <StatusBand
           tone={status.tone}
@@ -92,12 +101,14 @@ export function TodayPage({
           {neste.length === 0 ? (
             <ListRow title={m.today_neste_empty()} />
           ) : (
-            neste.map((row) => (
+            shown.map(({ row, key, leaving }) => (
               <TodayListRow
-                key={row.kind === 'case' ? row.item.caseId : 'plan'}
+                key={key}
                 row={row}
                 schoolSlug={schoolSlug}
                 now={now}
+                selected={selected}
+                leaving={leaving}
               />
             ))
           )}
@@ -124,6 +135,7 @@ export function TodayPage({
                     row={{ kind: 'case', item }}
                     schoolSlug={schoolSlug}
                     now={now}
+                    selected={selected}
                   />
                 ))}
               </ListRows>
@@ -146,14 +158,21 @@ export function TodayPage({
   )
 }
 
+const rowKey = (row: TodayRow) =>
+  row.kind === 'case' ? row.item.caseId : 'plan'
+
 function TodayListRow({
   row,
   schoolSlug,
   now,
+  selected,
+  leaving = false,
 }: {
   readonly row: TodayRow
   readonly schoolSlug: string
   readonly now: Date
+  readonly selected: string | undefined
+  readonly leaving?: boolean
 }) {
   if (row.kind === 'plan')
     return <PlanRow plan={row.plan} schoolSlug={schoolSlug} />
@@ -175,8 +194,9 @@ function TodayListRow({
     <ListRow
       render={
         <Link
-          to="/s/$schoolSlug/sak/$reference"
+          to="/s/$schoolSlug/saker/$reference"
           params={{ schoolSlug, reference: item.reference }}
+          search={{ fra: 'i-dag' }}
         />
       }
       reference={item.reference}
@@ -186,6 +206,8 @@ function TodayListRow({
       title={item.title}
       meta={meta}
       trail={<CaseCountdown view={view} type={item.kind} />}
+      selected={item.reference === selected}
+      leaving={leaving}
     />
   )
 }

@@ -890,7 +890,7 @@ export function ExecutionBody({
         </span>
         {e.hospitering ? (
           <Link
-            to="/s/$schoolSlug/sak/$reference"
+            to="/s/$schoolSlug/saker/$reference"
             params={{ schoolSlug, reference: e.hospitering }}
           >
             {e.hospitering}

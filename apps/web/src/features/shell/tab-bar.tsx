@@ -25,7 +25,7 @@ export function TabBar({ school }: { readonly school: ShellSchool }) {
             return (
               <li key="meld">
                 <Link
-                  to="/s/$schoolSlug/meld-avvik"
+                  to="/s/$schoolSlug/meld"
                   params={params}
                   className="group flex min-h-13 flex-col items-center justify-end gap-0.5 text-xs font-semibold text-text no-underline visited:text-text focus-visible:outline-none"
                 >

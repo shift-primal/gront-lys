@@ -39,6 +39,7 @@ export {
   School,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sun,
   SunMoon,
   TriangleAlert,

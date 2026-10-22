@@ -40,6 +40,7 @@ import {
   TypeGroup,
 } from './design-groups'
 import { Group } from './group'
+import { RecordGroup } from './record-group'
 import { SanntidGroup } from './sanntid-group'
 
 function Overlays() {
@@ -220,6 +221,7 @@ export function Styleguide() {
       <TypeGroup />
       <SurfacesGroup />
       <SanntidGroup />
+      <RecordGroup />
       <Group title={m.styleguide_buttons()}>
         <div className="flex flex-wrap gap-3">
           <Button>{m.styleguide_button_primary()}</Button>

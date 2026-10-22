@@ -6,11 +6,11 @@ import {
   vehicleCategory,
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
-import { Card } from '@gront-lys/ui/card'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Field } from '@gront-lys/ui/field'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Select } from '@gront-lys/ui/select'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
@@ -144,10 +144,9 @@ export function DescriptionSection({
 
   if (!page.offered.description) {
     return (
-      <Card className="flex flex-col gap-3">
-        <h2 className="text-xl">{m.case_section_deviation_description()}</h2>
+      <SectionBlock title={m.case_section_deviation_description()}>
         {read()}
-      </Card>
+      </SectionBlock>
     )
   }
 

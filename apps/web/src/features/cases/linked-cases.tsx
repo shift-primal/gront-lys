@@ -2,10 +2,10 @@ import { caseTypeKeys } from '@gront-lys/core/cases'
 import type { CaseLinkRow } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { buttonStyles } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { cn } from '@gront-lys/ui/cn'
 import { Icon } from '@gront-lys/ui/icon'
 import { Calendar, Plus } from '@gront-lys/ui/icons'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Link } from '@tanstack/react-router'
 import { useId } from 'react'
 import type { CasePageData } from './actions'
@@ -49,14 +49,7 @@ export function LinkedCases({
   const titleId = useId()
   const shown = groupsOf(page.links)
   return (
-    <Card
-      role="region"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4"
-    >
-      <h2 id={titleId} className="text-xl">
-        {m.case_links_heading()}
-      </h2>
+    <SectionBlock title={m.case_links_heading()} titleId={titleId}>
       {shown.length === 0 ? <p>{m.case_links_none()}</p> : null}
       {shown.map(({ type, links }) => (
         <section
@@ -72,7 +65,7 @@ export function LinkedCases({
               <li key={link.caseId} className="flex min-w-0 flex-col gap-0.5">
                 <span>
                   <Link
-                    to="/s/$schoolSlug/sak/$reference"
+                    to="/s/$schoolSlug/saker/$reference"
                     params={{ schoolSlug, reference: link.reference }}
                     className="font-medium"
                   >
@@ -94,7 +87,7 @@ export function LinkedCases({
           </ul>
         </section>
       ))}
-    </Card>
+    </SectionBlock>
   )
 }
 
@@ -112,7 +105,7 @@ export function SpawnFollowUpLink({
   if (!page.canSpawn) return null
   return (
     <Link
-      to="/s/$schoolSlug/tiltak/ny"
+      to="/s/$schoolSlug/meld/tiltak"
       params={{ schoolSlug }}
       search={{ fra: page.caseId }}
       className={cn(buttonStyles({ variant }), 'no-underline')}
@@ -135,7 +128,7 @@ export function EscalateMeetingLink({
   if (!page.canEscalate) return null
   return (
     <Link
-      to="/s/$schoolSlug/moter/ny"
+      to="/s/$schoolSlug/meld/mote"
       params={{ schoolSlug }}
       search={{ fra: page.caseId }}
       className={cn(buttonStyles({ variant: 'secondary' }), 'no-underline')}

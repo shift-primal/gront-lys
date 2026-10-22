@@ -607,6 +607,11 @@ describe('parseReference (spec 0007, AC-9)', () => {
   it('reads a reference in any letter case', () => {
     expect(parseReference('AVV-17')).toEqual({ type: 'deviation', number: 17 })
     expect(parseReference('avv-17')).toEqual({ type: 'deviation', number: 17 })
+    // The kind badge's form, from a link typed by hand (spec 0032, AC-12).
+    expect(parseReference('TEA 3')).toEqual({
+      type: 'tea_deviation',
+      number: 3,
+    })
     expect(parseReference('AVV-999999999')).toEqual({
       type: 'deviation',
       number: 999999999,
@@ -621,7 +626,8 @@ describe('parseReference (spec 0007, AC-9)', () => {
       'AVV-99999999999',
       'AVV-1000000000',
       'XYZ-1',
-      'AVV 17',
+      'AVV  17',
+      'AVV_17',
       'AVV-',
       '-17',
       ' AVV-17',

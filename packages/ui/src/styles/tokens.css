@@ -102,11 +102,16 @@
   --size-sheet-max: 85dvh;
   /* The phone tab bar; pages and toasts keep clear of it below 1024px. */
   --size-tabbar: 4.25rem;
+  /* The sticky action bar on a record below 1024px: a control and its padding */
+  --size-actionbar: 4.25rem;
   --toast-offset: calc(var(--size-tabbar) + 1rem);
   /* The minimum height of a list row. */
   --row-h: 4.5rem;
   --size-meld: 3rem;
   --size-mark: 2rem;
+  /* A stop on a case's route line, and the line between the stops */
+  --size-stop: 1.125rem;
+  --w-route: 0.25rem;
 
   /* Controls: 48px high on a phone, 40px from 1024px */
   --control-h: 3rem;
@@ -153,6 +158,7 @@
     --gutter: 2rem;
     --control-h: 2.5rem;
     --size-tabbar: 0rem;
+    --size-actionbar: 0rem;
     --toast-offset: 1.5rem;
   }
 }

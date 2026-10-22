@@ -7,7 +7,7 @@ import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Textarea } from '@gront-lys/ui/input'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
-import { useNavigate, useRouter } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import type { z } from 'zod'
 import type { CaseMove, CasePageData, MoveBlock } from './actions'
@@ -20,6 +20,7 @@ import {
 } from './case-words'
 import { fieldMessage } from './form-errors'
 import { movedOpenLabel, sectionRequiredText } from './labels'
+import { useReturnToList } from './return-to-list'
 import { moveCase } from './server'
 
 // The id of a section on the case page, so the move dialog can point to it (spec 0018, AC-11).
@@ -76,7 +77,7 @@ export function MoveButton({
   readonly primary: boolean
 }) {
   const router = useRouter()
-  const navigate = useNavigate()
+  const returnToList = useReturnToList(schoolSlug)
   const [open, setOpen] = useState(false)
   const [noteId, setNoteId] = useState('')
   const [failure, setFailure] = useState<string | undefined>()
@@ -178,7 +179,7 @@ export function MoveButton({
       // A controller's move takes them off the case, which they may then no longer see; a repeat
       // of it answers `not_found` for that reason (`leftCase`).
       if (!answer.ok || !answer.value.visible) {
-        await navigate({ to: '/s/$schoolSlug/i-dag', params: { schoolSlug } })
+        await returnToList()
         return
       }
       await router.invalidate()

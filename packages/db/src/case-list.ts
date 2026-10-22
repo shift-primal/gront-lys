@@ -9,7 +9,9 @@ import {
   caseListNone,
   caseListStages,
   type ListedCase,
+  type SakerKey,
   type Severity,
+  sakerNoDue,
   severities,
 } from '@gront-lys/core/cases'
 import {
@@ -49,10 +51,14 @@ export type CaseListQuery = {
   // and key: only these keys of each section's content leave the database, as text. Core masks
   // them per row by the section's readers.
   readonly sectionKeys?: Readonly<Record<string, readonly string[]>>
-  // Most urgent first (spec 0032, AC-14: Saker): overdue against `today` (Europe/Oslo, passed in,
-  // never the database clock), then by due date with undated last, then newest. One page only
-  // for now: `after` is ignored, and `next` only says that more rows exist.
-  readonly urgency?: { readonly today: string }
+  // Saker's order (spec 0032, AC-14): core's `caseUrgencyKey` as SQL, open cases first (overdue
+  // against `today`, Europe/Oslo, passed in, never the database clock; then by due date with
+  // undated last), then closed ones, the latest closed first; then newest, then id. `after` is
+  // the last row's key and id, as one row value; the number `after` is ignored then.
+  readonly urgency?: {
+    readonly today: string
+    readonly after?: { readonly key: SakerKey; readonly id: string }
+  }
 }
 
 // One row's place in a date ordered list.
@@ -111,10 +117,29 @@ function filtered(query: CaseListQuery): SQL | undefined {
     filters.due === undefined ? undefined : dueWithin(filters.due),
     filters.section === undefined ? undefined : sectionMatches(filters.section),
     query.dueOrder ? dueKeyset(query.dueOrder) : undefined,
+    query.urgency?.after
+      ? sql`(${sql.join(urgencyKey(query.urgency.today), sql`, `)}, ${caseFile.id}) > (${sql.join(
+          query.urgency.after.key.map((part) => sql`${part}::bigint`),
+          sql`, `,
+        )}, ${query.urgency.after.id}::uuid)`
+      : undefined,
     query.after === undefined || query.dueOrder || query.urgency
       ? undefined
       : lt(caseFile.number, query.after),
   )
+}
+
+// Core's `caseUrgencyKey` (spec 0032, AC-14) as four SQL values, all sorted ascending. The closing
+// time is cut to whole milliseconds, as the driver reads it into a Date, so a cursor made from a
+// row in the browser compares equal to that row here.
+function urgencyKey(today: string): SQL[] {
+  const open = sql`${caseFile.stage} in ('new', 'in_progress')`
+  return [
+    sql`(case when ${open} then 0 else 1 end)::bigint`,
+    sql`(case when ${open} and ${caseFile.dueOn} < ${today}::date then 0 when ${open} then 1 else 0 end)::bigint`,
+    sql`(case when ${open} then coalesce(${caseFile.dueOn} - date '1970-01-01', ${sakerNoDue}) else -floor(extract(epoch from ${caseFile.closedAt}) * 1000) end)::bigint`,
+    sql`(-${caseFile.number})::bigint`,
+  ]
 }
 
 // The rows after the last one shown, by `(due_on, number)` as one row value, so the index serves it.
@@ -277,6 +302,7 @@ export async function listCases(
       category: caseFile.category,
       ownerMemberId: caseFile.ownerMemberId,
       dueOn: caseFile.dueOn,
+      closedAt: caseFile.closedAt,
       createdAt: caseFile.createdAt,
       classLabel: licenceClass.label,
       area: licenceClass.deputyArea,
@@ -287,11 +313,7 @@ export async function listCases(
     .where(filtered(query))
     .orderBy(
       ...(query.urgency
-        ? [
-            sql`coalesce(${caseFile.dueOn} < ${query.urgency.today}::date, false) desc`,
-            sql`${caseFile.dueOn} asc nulls last`,
-            desc(caseFile.number),
-          ]
+        ? [...urgencyKey(query.urgency.today), asc(caseFile.id)]
         : query.dueOrder
           ? query.dueOrder.direction === 'asc'
             ? [asc(caseFile.dueOn), asc(caseFile.number)]
@@ -332,6 +354,7 @@ export async function listCases(
     cases: page.map((r) => {
       const reporter = reporterOf(r.id)
       return {
+        id: r.id,
         type: r.type,
         number: r.number,
         title: r.title,
@@ -345,6 +368,7 @@ export async function listCases(
         ownerMemberId: r.ownerMemberId,
         ownerName: names.get(r.ownerMemberId),
         dueOn: r.dueOn ?? undefined,
+        closedAt: r.closedAt ?? undefined,
         createdAt: r.createdAt,
         people: peopleOf(r.id),
         reporterName: reporter ? names.get(reporter) : undefined,

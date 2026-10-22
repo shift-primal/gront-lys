@@ -1,14 +1,12 @@
 import {
   caseFieldsChange,
-  caseListCursor,
-  caseListFiltersFor,
-  deviation,
-  followUpListFilters,
   meetingPlanSchema,
   moveCaseForm,
   newFollowUpForm,
   reasonForm,
   reportDeviationForm,
+  sakerCursor,
+  sakerFilters,
 } from '@gront-lys/core/cases'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
@@ -33,10 +31,8 @@ import {
 import {
   createFollowUpAction,
   followUpOptionsAction,
-  listFollowUpsAction,
   sendFollowUpToControlAction,
 } from './follow-up-actions'
-import { listDeviationsAction } from './list-actions'
 import { redactCaseEventAction } from './redact-action'
 import { listSakerAction } from './saker-actions'
 
@@ -244,18 +240,6 @@ export const changeCasePerson = createServerFn({ method: 'POST' })
   )
   .handler(schoolHandler('case.update', changeCasePersonAction))
 
-// The deviation list (spec 0018, AC-13, AC-14). Every filter falls back to its default on a
-// value it does not know, and a malformed `after` is page one, so this never fails validation.
-export const listDeviations = createServerFn({ method: 'GET' })
-  .validator(
-    schoolInput(
-      caseListFiltersFor(deviation.categories).extend({
-        after: caseListCursor,
-      }),
-    ),
-  )
-  .handler(schoolHandler('case.list', listDeviationsAction))
-
 // "Nytt tiltak" (spec 0019, AC-2). The form's id makes a repeat land on the first case.
 // Made from a case ("Opprett tiltak", AC-10), it names the source.
 export const createFollowUp = createServerFn({ method: 'POST' })
@@ -282,11 +266,6 @@ export const followUpOptions = createServerFn({ method: 'GET' })
   )
   .handler(schoolHandler('case.create', followUpOptionsAction))
 
-// "Tiltak" (spec 0019, AC-12). Like the deviation list, a bad value falls back to its default.
-export const listFollowUps = createServerFn({ method: 'GET' })
-  .validator(schoolInput(followUpListFilters.extend({ after: caseListCursor })))
-  .handler(schoolHandler('case.list', listFollowUpsAction))
-
 // "Send til kontroll" (spec 0019, AC-6): the one way into control, naming its controller.
 export const sendFollowUpToControl = createServerFn({ method: 'POST' })
   .validator(
@@ -312,6 +291,8 @@ export const redactCaseEvent = createServerFn({ method: 'POST' })
   )
 
 // Saker (spec 0032, AC-14): every open case the member may see, of every kind.
+// Saker (spec 0032, AC-14): the filters fall back to their defaults, and a cursor made for
+// another filter set starts on page one.
 export const listSaker = createServerFn({ method: 'GET' })
-  .validator(schoolInput(z.object({})))
+  .validator(schoolInput(sakerFilters.extend({ after: sakerCursor })))
   .handler(schoolHandler('case.list', listSakerAction))

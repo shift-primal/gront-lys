@@ -7,17 +7,16 @@ import {
 import type { ClassOption, MemberOption } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Field } from '@gront-lys/ui/field'
+import { FieldMore } from '@gront-lys/ui/field-more'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
-import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
-import { useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
+import { MeldReceipt } from '#/features/meld/meld-receipt'
 import { caseErrorText } from './case-words'
 import type { FollowUpSource } from './follow-up-actions'
 import { fieldMessage } from './form-errors'
@@ -40,7 +39,8 @@ function createFailure(error: string): string {
   return explained.includes(error) ? caseErrorText(error) : m.follow_up_failed()
 }
 
-// The fields under "Flere detaljer", so a refused submit opens it when one of them is wrong.
+// The fields under "Flere detaljer" (spec 0032, AC-20): it opens by itself when one has a value or
+// an error, so a prefill from a case or a refused submit shows it.
 const detailFields = [
   'text',
   'foundOn',
@@ -52,7 +52,7 @@ const detailFields = [
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
-// /s/<slug>/tiltak/ny (spec 0019, AC-2): "Tittel", "Ansvarlig" (the creator unless they pick
+// /s/<slug>/meld/tiltak (spec 0019, AC-2): "Tittel", "Ansvarlig" (the creator unless they pick
 // another) and "Frist" (not before today), then, collapsed under "Flere detaljer": "Beskrivelse",
 // "Når ble behovet oppdaget?" (not after today), "Hva slags", "Prioritet", "Klasse" and "Gjelder
 // lærere" (any number of active teaching members, each with "<Navn> får se saken"). The browser
@@ -78,17 +78,15 @@ export function FollowUpPage({
   readonly today: string
   readonly source?: FollowUpSource
 }) {
-  const navigate = useNavigate()
-  const detailsId = useId()
   const affectedId = useId()
   const [id, setId] = useState(() => crypto.randomUUID())
   const [failure, setFailure] = useState<string | undefined>()
+  const [receipt, setReceipt] = useState<string>()
   const prefilled =
     source !== undefined &&
     (source.classCode !== undefined ||
       source.affectedMemberIds.length > 0 ||
       source.text !== undefined)
-  const [detailsOpen, setDetailsOpen] = useState(prefilled)
 
   const defaultValues: NewFollowUpForm = {
     id,
@@ -105,15 +103,6 @@ export function FollowUpPage({
   const form = useForm({
     defaultValues,
     validators: { onSubmit: newFollowUpFormFor(today) },
-    onSubmitInvalid: ({ formApi }) => {
-      if (
-        detailFields.some(
-          (name) => (formApi.getFieldMeta(name)?.errors.length ?? 0) > 0,
-        )
-      ) {
-        setDetailsOpen(true)
-      }
-    },
     onSubmit: async ({ value }) => {
       setFailure(undefined)
       const parsed = newFollowUpFormFor(today).parse(value)
@@ -134,16 +123,27 @@ export function FollowUpPage({
         )
         return
       }
-      const { reference } = answer.value
+      // The next one from this page is a new case (spec 0032, AC-19: the receipt, then a new id).
       setId(crypto.randomUUID())
       form.reset()
-      toast({ title: m.follow_up_done({ reference }) })
-      await navigate({
-        to: '/s/$schoolSlug/sak/$reference',
-        params: { schoolSlug, reference },
-      })
+      setReceipt(answer.value.reference)
     },
   })
+
+  if (receipt) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title={m.follow_up_new_title()} />
+        <MeldReceipt
+          schoolSlug={schoolSlug}
+          type="follow_up"
+          reference={receipt}
+          heading={m.follow_up_done({ reference: receipt })}
+          text={m.meld_receipt_saved()}
+        />
+      </div>
+    )
+  }
 
   const nameOf = (memberId: string) =>
     teachers.find((t) => t.id === memberId)?.name ?? ''
@@ -154,7 +154,7 @@ export function FollowUpPage({
         title={m.follow_up_new_title()}
         lead={m.follow_up_new_lead()}
       />
-      <Card className="flex max-w-text flex-col gap-5">
+      <div className="flex max-w-text flex-col gap-5">
         {source ? (
           <div className="flex flex-col gap-1">
             <p className="font-medium break-words">
@@ -241,178 +241,177 @@ export function FollowUpPage({
             )}
           </form.Field>
 
-          <div className="flex flex-col gap-5 border-t border-border pt-4">
-            <div>
-              <Button
-                variant="secondary"
-                aria-expanded={detailsOpen}
-                aria-controls={detailsId}
-                onClick={() => setDetailsOpen((open) => !open)}
+          <form.Subscribe
+            selector={(state) =>
+              detailFields.some((name) => {
+                const value = state.values[name]
+                const filled = Array.isArray(value)
+                  ? value.length > 0
+                  : String(value ?? '') !== ''
+                return filled || (state.fieldMeta[name]?.errors.length ?? 0) > 0
+              })
+            }
+          >
+            {(forceOpen) => (
+              <FieldMore
+                label={m.meld_more()}
+                note={m.meld_more_optional()}
+                forceOpen={forceOpen}
               >
-                {m.follow_up_more_details()}
-              </Button>
-            </div>
-            <div id={detailsId} hidden={!detailsOpen}>
-              {detailsOpen ? (
-                <div className="flex flex-col gap-6">
-                  <form.Field name="text">
-                    {(field) => (
-                      <Field
-                        label={m.follow_up_field_text()}
-                        hint={m.case_hint_health()}
-                        error={fieldMessage(field.state.meta.errors)}
+                <form.Field name="text">
+                  {(field) => (
+                    <Field
+                      label={m.follow_up_field_text()}
+                      hint={m.case_hint_health()}
+                      error={fieldMessage(field.state.meta.errors)}
+                    >
+                      <Textarea
+                        name={field.name}
+                        rows={5}
+                        value={text(field.state.value)}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="foundOn">
+                  {(field) => (
+                    <Field
+                      label={m.follow_up_field_found_on()}
+                      hint={m.follow_up_hint_found_on_create()}
+                      error={fieldMessage(field.state.meta.errors)}
+                    >
+                      <Input
+                        type="date"
+                        name={field.name}
+                        max={today}
+                        value={text(field.state.value)}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="category">
+                  {(field) => (
+                    <Field
+                      label={m.follow_up_field_kind()}
+                      error={fieldMessage(field.state.meta.errors)}
+                    >
+                      <Select
+                        name={field.name}
+                        value={text(field.state.value)}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
                       >
-                        <Textarea
-                          name={field.name}
-                          rows={5}
-                          value={text(field.state.value)}
-                          onBlur={field.handleBlur}
-                          onChange={(e) => field.handleChange(e.target.value)}
-                        />
-                      </Field>
-                    )}
-                  </form.Field>
-                  <form.Field name="foundOn">
-                    {(field) => (
-                      <Field
-                        label={m.follow_up_field_found_on()}
-                        hint={m.follow_up_hint_found_on_create()}
-                        error={fieldMessage(field.state.meta.errors)}
+                        <option value="">{m.case_category_none()}</option>
+                        {followUpCategories.map((category) => (
+                          <option key={category} value={category}>
+                            {categoryLabel('follow_up', category)}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="severity">
+                  {(field) => (
+                    <Field
+                      label={m.follow_up_field_priority()}
+                      error={fieldMessage(field.state.meta.errors)}
+                    >
+                      <Select
+                        name={field.name}
+                        value={text(field.state.value)}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
                       >
-                        <Input
-                          type="date"
-                          name={field.name}
-                          max={today}
-                          value={text(field.state.value)}
-                          onBlur={field.handleBlur}
-                          onChange={(e) => field.handleChange(e.target.value)}
-                        />
-                      </Field>
-                    )}
-                  </form.Field>
-                  <form.Field name="category">
-                    {(field) => (
-                      <Field
-                        label={m.follow_up_field_kind()}
-                        error={fieldMessage(field.state.meta.errors)}
+                        <option value="">{severityLabel(undefined)}</option>
+                        {severities.map((severity) => (
+                          <option key={severity} value={severity}>
+                            {severityLabel(severity)}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="classCode">
+                  {(field) => (
+                    <Field
+                      label={m.follow_up_field_class()}
+                      error={fieldMessage(field.state.meta.errors)}
+                    >
+                      <Select
+                        name={field.name}
+                        value={text(field.state.value)}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
                       >
-                        <Select
-                          name={field.name}
-                          value={text(field.state.value)}
-                          onBlur={field.handleBlur}
-                          onChange={(e) => field.handleChange(e.target.value)}
+                        <option value="">{m.follow_up_class_none()}</option>
+                        {classes.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="affectedMemberIds">
+                  {(field) => {
+                    const chosen = field.state.value ?? []
+                    return (
+                      <fieldset
+                        aria-describedby={`${affectedId}-hint`}
+                        className="flex min-w-0 flex-col gap-2"
+                      >
+                        <legend className="mb-1 font-medium">
+                          {m.follow_up_field_affected()}
+                        </legend>
+                        <p
+                          id={`${affectedId}-hint`}
+                          className="text-sm text-text-muted"
                         >
-                          <option value="">{m.case_category_none()}</option>
-                          {followUpCategories.map((category) => (
-                            <option key={category} value={category}>
-                              {categoryLabel('follow_up', category)}
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
-                    )}
-                  </form.Field>
-                  <form.Field name="severity">
-                    {(field) => (
-                      <Field
-                        label={m.follow_up_field_priority()}
-                        error={fieldMessage(field.state.meta.errors)}
-                      >
-                        <Select
-                          name={field.name}
-                          value={text(field.state.value)}
-                          onBlur={field.handleBlur}
-                          onChange={(e) => field.handleChange(e.target.value)}
-                        >
-                          <option value="">{severityLabel(undefined)}</option>
-                          {severities.map((severity) => (
-                            <option key={severity} value={severity}>
-                              {severityLabel(severity)}
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
-                    )}
-                  </form.Field>
-                  <form.Field name="classCode">
-                    {(field) => (
-                      <Field
-                        label={m.follow_up_field_class()}
-                        error={fieldMessage(field.state.meta.errors)}
-                      >
-                        <Select
-                          name={field.name}
-                          value={text(field.state.value)}
-                          onBlur={field.handleBlur}
-                          onChange={(e) => field.handleChange(e.target.value)}
-                        >
-                          <option value="">{m.follow_up_class_none()}</option>
-                          {classes.map((c) => (
-                            <option key={c.code} value={c.code}>
-                              {c.label}
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
-                    )}
-                  </form.Field>
-                  <form.Field name="affectedMemberIds">
-                    {(field) => {
-                      const chosen = field.state.value ?? []
-                      return (
-                        <fieldset
-                          aria-describedby={`${affectedId}-hint`}
-                          className="flex min-w-0 flex-col gap-2"
-                        >
-                          <legend className="mb-1 font-medium">
-                            {m.follow_up_field_affected()}
-                          </legend>
-                          <p
-                            id={`${affectedId}-hint`}
-                            className="text-sm text-text-muted"
+                          {m.follow_up_hint_affected()}
+                        </p>
+                        {teachers.map((teacher) => (
+                          <Field
+                            key={teacher.id}
+                            label={teacher.name}
+                            layout="inline"
                           >
-                            {m.follow_up_hint_affected()}
-                          </p>
-                          {teachers.map((teacher) => (
-                            <Field
-                              key={teacher.id}
-                              label={teacher.name}
-                              layout="inline"
-                            >
-                              <Checkbox
-                                name={`${field.name}-${teacher.id}`}
-                                checked={chosen.includes(teacher.id)}
-                                onBlur={field.handleBlur}
-                                onChange={(e) =>
-                                  field.handleChange(
-                                    e.target.checked
-                                      ? [...chosen, teacher.id]
-                                      : chosen.filter((x) => x !== teacher.id),
-                                  )
-                                }
-                              />
-                            </Field>
+                            <Checkbox
+                              name={`${field.name}-${teacher.id}`}
+                              checked={chosen.includes(teacher.id)}
+                              onBlur={field.handleBlur}
+                              onChange={(e) =>
+                                field.handleChange(
+                                  e.target.checked
+                                    ? [...chosen, teacher.id]
+                                    : chosen.filter((x) => x !== teacher.id),
+                                )
+                              }
+                            />
+                          </Field>
+                        ))}
+                        <div aria-live="polite" className="flex flex-col gap-1">
+                          {chosen.map((memberId) => (
+                            <p key={memberId} className="text-sm">
+                              {m.follow_up_affected_confirm({
+                                name: nameOf(memberId),
+                              })}
+                            </p>
                           ))}
-                          <div
-                            aria-live="polite"
-                            className="flex flex-col gap-1"
-                          >
-                            {chosen.map((memberId) => (
-                              <p key={memberId} className="text-sm">
-                                {m.follow_up_affected_confirm({
-                                  name: nameOf(memberId),
-                                })}
-                              </p>
-                            ))}
-                          </div>
-                        </fieldset>
-                      )
-                    }}
-                  </form.Field>
-                </div>
-              ) : null}
-            </div>
-          </div>
+                        </div>
+                      </fieldset>
+                    )
+                  }}
+                </form.Field>
+              </FieldMore>
+            )}
+          </form.Subscribe>
 
           <InlineStatus tone="danger">{failure}</InlineStatus>
           <form.Subscribe selector={(s) => s.isSubmitting}>
@@ -425,7 +424,7 @@ export function FollowUpPage({
             )}
           </form.Subscribe>
         </form>
-      </Card>
+      </div>
     </div>
   )
 }

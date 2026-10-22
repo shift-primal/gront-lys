@@ -1,7 +1,7 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Timeline } from '@gront-lys/ui/timeline'
 import { useState } from 'react'
 import type { CasePageData, TimelineLine } from './actions'
@@ -65,8 +65,7 @@ export function CaseHistory({
   }
 
   return (
-    <Card className="flex flex-col gap-4">
-      <h2 className="text-xl">{m.case_history_heading()}</h2>
+    <SectionBlock title={m.case_history_heading()}>
       <Timeline
         items={[...page.events, ...older.lines].map((line) => ({
           id: line.id,
@@ -121,6 +120,6 @@ export function CaseHistory({
           schoolSlug={schoolSlug}
         />
       ) : null}
-    </Card>
+    </SectionBlock>
   )
 }

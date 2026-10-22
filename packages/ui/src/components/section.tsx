@@ -8,8 +8,8 @@ import {
 } from 'react'
 import { type UiStrings, useUiStrings } from '../strings'
 import { Button } from './button'
-import { Card } from './card'
 import { InlineStatus } from './inline-status'
+import { SectionBlock } from './section-block'
 
 // What a save answers. The feature turns its server function's result into one of these, so Section never
 // sees a server function: `stale` carries the other person's version (spec 0003) to show beside the input.
@@ -156,30 +156,25 @@ export function Section({
   const alertText = conflict ? strings.conflict : error
 
   return (
-    <Card
+    <SectionBlock
       id={id}
-      role="region"
-      aria-labelledby={titleId}
+      title={title}
+      titleId={titleId}
       data-mode={mode}
       data-dirty={isDirty || undefined}
-      className="flex flex-col gap-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="text-xl">
-          {title}
-        </h2>
-        {reading ? (
+      action={
+        reading ? (
           <Button
             ref={editButtonRef}
-            variant="secondary"
+            variant="ghost"
             aria-describedby={titleId}
             onClick={startEditing}
           >
             {strings.edit}
           </Button>
-        ) : null}
-      </div>
-
+        ) : undefined
+      }
+    >
       {reading ? (
         renderRead()
       ) : (
@@ -243,6 +238,6 @@ export function Section({
             : undefined}
       </InlineStatus>
       <InlineStatus tone="danger">{alertText}</InlineStatus>
-    </Card>
+    </SectionBlock>
   )
 }

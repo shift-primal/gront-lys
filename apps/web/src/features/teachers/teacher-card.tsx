@@ -53,7 +53,7 @@ export function TeacherCardPage({
             <>
               {card.plansHospitering ? (
                 <Link
-                  to="/s/$schoolSlug/hospitering/ny"
+                  to="/s/$schoolSlug/meld/hospitering"
                   params={{ schoolSlug }}
                   search={{ laerer: card.memberId }}
                   className={cn(
@@ -65,7 +65,7 @@ export function TeacherCardPage({
                 </Link>
               ) : null}
               <Link
-                to="/s/$schoolSlug/tea-avvik/ny"
+                to="/s/$schoolSlug/meld/tea"
                 params={{ schoolSlug }}
                 search={{ laerer: card.memberId }}
                 className={cn(

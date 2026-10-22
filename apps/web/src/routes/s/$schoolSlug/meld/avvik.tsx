@@ -4,7 +4,7 @@ import { ReportPage } from '#/features/cases/report-page'
 import { reportOptions } from '#/features/cases/server'
 import { pageHead } from '#/features/shell/page-head'
 
-export const Route = createFileRoute('/s/$schoolSlug/meld-avvik')({
+export const Route = createFileRoute('/s/$schoolSlug/meld/avvik')({
   head: () => pageHead(m.report_title()),
   loader: async ({ params, context }) => {
     // A paused school shows its notice from the layout; there is nothing to load.

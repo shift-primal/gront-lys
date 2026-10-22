@@ -6,22 +6,21 @@ import {
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Field } from '@gront-lys/ui/field'
+import { FieldMore } from '@gront-lys/ui/field-more'
 import { Icon } from '@gront-lys/ui/icon'
 import { CircleAlert } from '@gront-lys/ui/icons'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
-import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
-import { useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { caseErrorText } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { categoryLabel, numericDayText } from '#/features/cases/labels'
+import { MeldReceipt } from '#/features/meld/meld-receipt'
 import { moveButtonId, useMoveFocus } from '#/features/shell/move-focus'
 import type { MeetingOptions } from './actions'
 import { agendaFromTemplate } from './agenda-template'
@@ -54,7 +53,11 @@ function defaultTitle(category: string, dueOn: string): string {
   })
 }
 
-// /s/<slug>/moter/ny (spec 0020, AC-3): "Hva slags møte?" (office sees only its two kinds),
+// The fields "Flere detaljer" holds (spec 0032, AC-20): place, purpose, the agenda (its template
+// prefill does not open the fold, an error in it does) and the class, unless a deputy needs it.
+const optionalFields = ['place', 'purpose', 'agenda', 'classCode'] as const
+
+// /s/<slug>/meld/mote (spec 0020, AC-3): "Hva slags møte?" (office sees only its two kinds),
 // "Deltakere" (one or more active members, each with "<Navn> får se møtet"), "Dato" (may be in
 // the past, for a meeting recorded afterwards), "Klokkeslett", "Varighet" (60 minutes unless
 // changed), "Sted eller lenke", "Formål", "Dagsorden" (filled in from the kind's template until
@@ -73,7 +76,7 @@ export function NewMeetingPage({
   readonly schoolSlug: string
   readonly options: MeetingOptions
 }) {
-  const navigate = useNavigate()
+  const [receipt, setReceipt] = useState<string>()
   const participantsId = useId()
   const [id, setId] = useState(() => crypto.randomUUID())
   const [failure, setFailure] = useState<string | undefined>()
@@ -125,16 +128,12 @@ export function NewMeetingPage({
         )
         return
       }
-      const { reference } = answer.value
+      // The next one from this page is a new case (spec 0032, AC-19: the receipt, then a new id).
       setId(crypto.randomUUID())
       titleEdited.current = false
       agendaEdited.current = false
       form.reset()
-      toast({ title: m.meeting_done({ reference }) })
-      await navigate({
-        to: '/s/$schoolSlug/sak/$reference',
-        params: { schoolSlug, reference },
-      })
+      setReceipt(answer.value.reference)
     },
   })
 
@@ -162,10 +161,25 @@ export function NewMeetingPage({
   const nameOf = (memberId: string) =>
     options.members.find((member) => member.id === memberId)?.name ?? ''
 
+  if (receipt) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title={m.meeting_new_title()} />
+        <MeldReceipt
+          schoolSlug={schoolSlug}
+          type="meeting"
+          reference={receipt}
+          heading={m.meeting_done({ reference: receipt })}
+          text={m.meld_receipt_saved()}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={m.meeting_new_title()} lead={m.meeting_new_lead()} />
-      <Card className="flex max-w-text flex-col gap-5">
+      <div className="flex max-w-text flex-col gap-5">
         {from ? (
           <div className="flex flex-col gap-1">
             <p className="font-medium break-words">
@@ -350,191 +364,35 @@ export function NewMeetingPage({
               )}
             </form.Field>
           </div>
-          <form.Field name="place">
-            {(field) => (
-              <Field
-                label={m.meeting_field_place()}
-                hint={m.case_hint_health()}
-                error={fieldMessage(field.state.meta.errors)}
-              >
-                <Input
-                  name={field.name}
-                  autoComplete="off"
-                  maxLength={200}
-                  value={text(field.state.value)}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="purpose">
-            {(field) => (
-              <Field
-                label={m.meeting_field_purpose()}
-                hint={m.case_hint_health()}
-                error={fieldMessage(field.state.meta.errors)}
-              >
-                <Textarea
-                  name={field.name}
-                  rows={3}
-                  maxLength={500}
-                  value={text(field.state.value)}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="agenda" mode="array">
-            {(list) => {
-              const rows = list.state.value ?? []
-              const edited = () => {
-                agendaEdited.current = true
-              }
-              return (
-                <fieldset
-                  aria-describedby={`${agendaId}-hint ${agendaId}-health`}
-                  className="flex min-w-0 flex-col gap-3"
+          {options.classNeededForPedagogical ? (
+            <form.Field name="classCode">
+              {(field) => (
+                <Field
+                  label={m.meeting_field_class()}
+                  hint={
+                    options.classNeededForPedagogical
+                      ? m.meeting_hint_class_deputy()
+                      : undefined
+                  }
+                  error={fieldMessage(field.state.meta.errors)}
                 >
-                  <legend className="mb-1 font-medium">
-                    {m.meeting_field_agenda()}
-                  </legend>
-                  <p
-                    id={`${agendaId}-hint`}
-                    className="text-sm text-text-muted"
+                  <Select
+                    name={field.name}
+                    value={text(field.state.value)}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
                   >
-                    {rows.length === 0 && !text(form.getFieldValue('category'))
-                      ? m.meeting_agenda_choose_kind()
-                      : m.meeting_hint_agenda()}
-                  </p>
-                  <p
-                    id={`${agendaId}-health`}
-                    className="text-sm text-text-muted"
-                  >
-                    {m.case_hint_health()}
-                  </p>
-                  {rows.map((row, index) => {
-                    const number = index + 1
-                    const last = rows.length - 1
-                    return (
-                      <div
-                        key={row.id}
-                        className="flex flex-col gap-2 rounded-control border border-border-control p-3"
-                      >
-                        <form.Field name={`agenda[${index}].text`}>
-                          {(field) => (
-                            <Field
-                              label={m.meeting_agenda_item_heading({ number })}
-                              error={fieldMessage(field.state.meta.errors)}
-                              required
-                            >
-                              <Input
-                                name={field.name}
-                                autoComplete="off"
-                                maxLength={500}
-                                value={text(field.state.value)}
-                                onBlur={field.handleBlur}
-                                onChange={(e) => {
-                                  edited()
-                                  field.handleChange(e.target.value)
-                                }}
-                              />
-                            </Field>
-                          )}
-                        </form.Field>
-                        <div className="flex flex-wrap gap-2">
-                          {index > 0 ? (
-                            <Button
-                              id={moveButtonId(row.id, 'up')}
-                              variant="ghost"
-                              onClick={() => {
-                                edited()
-                                list.moveValue(index, index - 1)
-                                focusMoved(row.id, 'up')
-                              }}
-                            >
-                              {m.meeting_agenda_move_up({ number })}
-                            </Button>
-                          ) : null}
-                          {index < last ? (
-                            <Button
-                              id={moveButtonId(row.id, 'down')}
-                              variant="ghost"
-                              onClick={() => {
-                                edited()
-                                list.moveValue(index, index + 1)
-                                focusMoved(row.id, 'down')
-                              }}
-                            >
-                              {m.meeting_agenda_move_down({ number })}
-                            </Button>
-                          ) : null}
-                          <Button
-                            variant="ghost"
-                            onClick={() => {
-                              edited()
-                              list.removeValue(index)
-                            }}
-                          >
-                            {m.meeting_agenda_remove({ number })}
-                          </Button>
-                        </div>
-                      </div>
-                    )
-                  })}
-                  {rows.length < maxMeetingAgendaItems ? (
-                    <div>
-                      <Button
-                        variant="secondary"
-                        onClick={() => {
-                          edited()
-                          list.pushValue({
-                            id: crypto.randomUUID(),
-                            text: '',
-                            ownerMemberId: '',
-                          })
-                        }}
-                      >
-                        {m.meeting_agenda_add()}
-                      </Button>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-text-muted">
-                      {m.meeting_agenda_max({ max: maxMeetingAgendaItems })}
-                    </p>
-                  )}
-                </fieldset>
-              )
-            }}
-          </form.Field>
-          <form.Field name="classCode">
-            {(field) => (
-              <Field
-                label={m.meeting_field_class()}
-                hint={
-                  options.classNeededForPedagogical
-                    ? m.meeting_hint_class_deputy()
-                    : undefined
-                }
-                error={fieldMessage(field.state.meta.errors)}
-              >
-                <Select
-                  name={field.name}
-                  value={text(field.state.value)}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                >
-                  <option value="">{m.meeting_class_none()}</option>
-                  {options.classes.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-          </form.Field>
+                    <option value="">{m.meeting_class_none()}</option>
+                    {options.classes.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+            </form.Field>
+          ) : null}
           <form.Field name="title">
             {(field) => (
               <Field
@@ -558,6 +416,218 @@ export function NewMeetingPage({
             )}
           </form.Field>
 
+          <form.Subscribe
+            selector={(state) =>
+              optionalFields.some(
+                (name) =>
+                  (name !== 'agenda' && text(state.values[name]) !== '') ||
+                  (state.fieldMeta[name]?.errors.length ?? 0) > 0,
+              )
+            }
+          >
+            {(forceOpen) => (
+              <FieldMore
+                label={m.meld_more()}
+                note={m.meld_more_optional()}
+                forceOpen={forceOpen}
+              >
+                <form.Field name="place">
+                  {(field) => (
+                    <Field
+                      label={m.meeting_field_place()}
+                      hint={m.case_hint_health()}
+                      error={fieldMessage(field.state.meta.errors)}
+                    >
+                      <Input
+                        name={field.name}
+                        autoComplete="off"
+                        maxLength={200}
+                        value={text(field.state.value)}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="purpose">
+                  {(field) => (
+                    <Field
+                      label={m.meeting_field_purpose()}
+                      hint={m.case_hint_health()}
+                      error={fieldMessage(field.state.meta.errors)}
+                    >
+                      <Textarea
+                        name={field.name}
+                        rows={3}
+                        maxLength={500}
+                        value={text(field.state.value)}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="agenda" mode="array">
+                  {(list) => {
+                    const rows = list.state.value ?? []
+                    const edited = () => {
+                      agendaEdited.current = true
+                    }
+                    return (
+                      <fieldset
+                        aria-describedby={`${agendaId}-hint ${agendaId}-health`}
+                        className="flex min-w-0 flex-col gap-3"
+                      >
+                        <legend className="mb-1 font-medium">
+                          {m.meeting_field_agenda()}
+                        </legend>
+                        <p
+                          id={`${agendaId}-hint`}
+                          className="text-sm text-text-muted"
+                        >
+                          {rows.length === 0 &&
+                          !text(form.getFieldValue('category'))
+                            ? m.meeting_agenda_choose_kind()
+                            : m.meeting_hint_agenda()}
+                        </p>
+                        <p
+                          id={`${agendaId}-health`}
+                          className="text-sm text-text-muted"
+                        >
+                          {m.case_hint_health()}
+                        </p>
+                        {rows.map((row, index) => {
+                          const number = index + 1
+                          const last = rows.length - 1
+                          return (
+                            <div
+                              key={row.id}
+                              className="flex flex-col gap-2 rounded-control border border-border-control p-3"
+                            >
+                              <form.Field name={`agenda[${index}].text`}>
+                                {(field) => (
+                                  <Field
+                                    label={m.meeting_agenda_item_heading({
+                                      number,
+                                    })}
+                                    error={fieldMessage(
+                                      field.state.meta.errors,
+                                    )}
+                                    required
+                                  >
+                                    <Input
+                                      name={field.name}
+                                      autoComplete="off"
+                                      maxLength={500}
+                                      value={text(field.state.value)}
+                                      onBlur={field.handleBlur}
+                                      onChange={(e) => {
+                                        edited()
+                                        field.handleChange(e.target.value)
+                                      }}
+                                    />
+                                  </Field>
+                                )}
+                              </form.Field>
+                              <div className="flex flex-wrap gap-2">
+                                {index > 0 ? (
+                                  <Button
+                                    id={moveButtonId(row.id, 'up')}
+                                    variant="ghost"
+                                    onClick={() => {
+                                      edited()
+                                      list.moveValue(index, index - 1)
+                                      focusMoved(row.id, 'up')
+                                    }}
+                                  >
+                                    {m.meeting_agenda_move_up({ number })}
+                                  </Button>
+                                ) : null}
+                                {index < last ? (
+                                  <Button
+                                    id={moveButtonId(row.id, 'down')}
+                                    variant="ghost"
+                                    onClick={() => {
+                                      edited()
+                                      list.moveValue(index, index + 1)
+                                      focusMoved(row.id, 'down')
+                                    }}
+                                  >
+                                    {m.meeting_agenda_move_down({ number })}
+                                  </Button>
+                                ) : null}
+                                <Button
+                                  variant="ghost"
+                                  onClick={() => {
+                                    edited()
+                                    list.removeValue(index)
+                                  }}
+                                >
+                                  {m.meeting_agenda_remove({ number })}
+                                </Button>
+                              </div>
+                            </div>
+                          )
+                        })}
+                        {rows.length < maxMeetingAgendaItems ? (
+                          <div>
+                            <Button
+                              variant="secondary"
+                              onClick={() => {
+                                edited()
+                                list.pushValue({
+                                  id: crypto.randomUUID(),
+                                  text: '',
+                                  ownerMemberId: '',
+                                })
+                              }}
+                            >
+                              {m.meeting_agenda_add()}
+                            </Button>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-text-muted">
+                            {m.meeting_agenda_max({
+                              max: maxMeetingAgendaItems,
+                            })}
+                          </p>
+                        )}
+                      </fieldset>
+                    )
+                  }}
+                </form.Field>
+                {options.classNeededForPedagogical ? null : (
+                  <form.Field name="classCode">
+                    {(field) => (
+                      <Field
+                        label={m.meeting_field_class()}
+                        hint={
+                          options.classNeededForPedagogical
+                            ? m.meeting_hint_class_deputy()
+                            : undefined
+                        }
+                        error={fieldMessage(field.state.meta.errors)}
+                      >
+                        <Select
+                          name={field.name}
+                          value={text(field.state.value)}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                        >
+                          <option value="">{m.meeting_class_none()}</option>
+                          {options.classes.map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                    )}
+                  </form.Field>
+                )}
+              </FieldMore>
+            )}
+          </form.Subscribe>
           <InlineStatus tone="danger">{failure}</InlineStatus>
           <form.Subscribe selector={(s) => s.isSubmitting}>
             {(submitting) => (
@@ -569,7 +639,7 @@ export function NewMeetingPage({
             )}
           </form.Subscribe>
         </form>
-      </Card>
+      </div>
     </div>
   )
 }

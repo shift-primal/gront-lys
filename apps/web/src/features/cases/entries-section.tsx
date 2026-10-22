@@ -8,7 +8,6 @@ import {
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { cn } from '@gront-lys/ui/cn'
 import { Field } from '@gront-lys/ui/field'
@@ -16,6 +15,7 @@ import { Icon } from '@gront-lys/ui/icon'
 import { Plus } from '@gront-lys/ui/icons'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Textarea } from '@gront-lys/ui/input'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Select } from '@gront-lys/ui/select'
 import { Timeline } from '@gront-lys/ui/timeline'
 import { toast } from '@gront-lys/ui/toast'
@@ -131,7 +131,7 @@ function DecisionStatus({
           <>
             {m.meeting_decision_follow_up_made()}{' '}
             <Link
-              to="/s/$schoolSlug/sak/$reference"
+              to="/s/$schoolSlug/saker/$reference"
               params={{ schoolSlug, reference: decision.followUpReference }}
             >
               {decision.followUpReference}
@@ -154,7 +154,7 @@ function DecisionStatus({
   return (
     <div>
       <Link
-        to="/s/$schoolSlug/tiltak/ny"
+        to="/s/$schoolSlug/meld/tiltak"
         params={{ schoolSlug }}
         search={{ fra: page.caseId, vedtak: decision.rootId }}
         className={cn(buttonStyles({ variant: 'secondary' }), 'no-underline')}
@@ -290,14 +290,7 @@ export function EntriesSection({
     : m.case_entries_shared_empty()
 
   return (
-    <Card
-      role="region"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4"
-    >
-      <h2 id={titleId} className="text-xl">
-        {title}
-      </h2>
+    <SectionBlock title={title} titleId={titleId}>
       {section.readsAll ? null : (
         <p className="text-text-muted">{m.case_entries_shared_lead()}</p>
       )}
@@ -520,6 +513,6 @@ export function EntriesSection({
           schoolSlug={schoolSlug}
         />
       ) : null}
-    </Card>
+    </SectionBlock>
   )
 }

@@ -38,10 +38,10 @@ import { Route as SSchoolSlugAvvikRouteImport } from './routes/s/$schoolSlug/avv
 import { Route as SSchoolSlugIDagRouteImport } from './routes/s/$schoolSlug/i-dag'
 import { Route as SSchoolSlugInnboksRouteImport } from './routes/s/$schoolSlug/innboks'
 import { Route as SSchoolSlugLoggRouteImport } from './routes/s/$schoolSlug/logg'
-import { Route as SSchoolSlugMeldAvvikRouteImport } from './routes/s/$schoolSlug/meld-avvik'
 import { Route as SSchoolSlugMenyRouteImport } from './routes/s/$schoolSlug/meny'
 import { Route as SSchoolSlugMittLaererkortRouteImport } from './routes/s/$schoolSlug/mitt-laererkort'
 import { Route as SSchoolSlugPersonerRouteImport } from './routes/s/$schoolSlug/personer'
+import { Route as SSchoolSlugSakerRouteRouteImport } from './routes/s/$schoolSlug/saker/route'
 import { Route as SSchoolSlugSkoleRouteImport } from './routes/s/$schoolSlug/skole'
 import { Route as SSchoolSlugArsplanIndexRouteImport } from './routes/s/$schoolSlug/arsplan/index'
 import { Route as SSchoolSlugHospiteringIndexRouteImport } from './routes/s/$schoolSlug/hospitering/index'
@@ -50,10 +50,18 @@ import { Route as SSchoolSlugLaerereIndexRouteImport } from './routes/s/$schoolS
 import { Route as SSchoolSlugLaerereMemberIdRouteImport } from './routes/s/$schoolSlug/laerere/$memberId'
 import { Route as SSchoolSlugLaerereGodkjenningerRouteImport } from './routes/s/$schoolSlug/laerere/godkjenninger'
 import { Route as SSchoolSlugLaerereKlasserRouteImport } from './routes/s/$schoolSlug/laerere/klasser'
+import { Route as SSchoolSlugMeldAvvikIndexRouteImport } from './routes/s/$schoolSlug/meld-avvik/index'
+import { Route as SSchoolSlugMeldIndexRouteImport } from './routes/s/$schoolSlug/meld/index'
+import { Route as SSchoolSlugMeldAvvikRouteImport } from './routes/s/$schoolSlug/meld/avvik'
+import { Route as SSchoolSlugMeldHospiteringRouteImport } from './routes/s/$schoolSlug/meld/hospitering'
+import { Route as SSchoolSlugMeldMoteRouteImport } from './routes/s/$schoolSlug/meld/mote'
+import { Route as SSchoolSlugMeldTeaRouteImport } from './routes/s/$schoolSlug/meld/tea'
+import { Route as SSchoolSlugMeldTiltakRouteImport } from './routes/s/$schoolSlug/meld/tiltak'
 import { Route as SSchoolSlugMoterIndexRouteImport } from './routes/s/$schoolSlug/moter/index'
 import { Route as SSchoolSlugMoterNyRouteImport } from './routes/s/$schoolSlug/moter/ny'
 import { Route as SSchoolSlugSakReferenceRouteImport } from './routes/s/$schoolSlug/sak/$reference'
 import { Route as SSchoolSlugSakerIndexRouteImport } from './routes/s/$schoolSlug/saker/index'
+import { Route as SSchoolSlugSakerReferenceRouteImport } from './routes/s/$schoolSlug/saker/$reference'
 import { Route as SSchoolSlugTeaAvvikIndexRouteImport } from './routes/s/$schoolSlug/tea-avvik/index'
 import { Route as SSchoolSlugTeaAvvikNyRouteImport } from './routes/s/$schoolSlug/tea-avvik/ny'
 import { Route as SSchoolSlugTiltakIndexRouteImport } from './routes/s/$schoolSlug/tiltak/index'
@@ -204,11 +212,6 @@ const SSchoolSlugLoggRoute = SSchoolSlugLoggRouteImport.update({
   path: '/logg',
   getParentRoute: () => SSchoolSlugRouteRoute,
 } as any)
-const SSchoolSlugMeldAvvikRoute = SSchoolSlugMeldAvvikRouteImport.update({
-  id: '/meld-avvik',
-  path: '/meld-avvik',
-  getParentRoute: () => SSchoolSlugRouteRoute,
-} as any)
 const SSchoolSlugMenyRoute = SSchoolSlugMenyRouteImport.update({
   id: '/meny',
   path: '/meny',
@@ -223,6 +226,11 @@ const SSchoolSlugMittLaererkortRoute =
 const SSchoolSlugPersonerRoute = SSchoolSlugPersonerRouteImport.update({
   id: '/personer',
   path: '/personer',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
+const SSchoolSlugSakerRouteRoute = SSchoolSlugSakerRouteRouteImport.update({
+  id: '/saker',
+  path: '/saker',
   getParentRoute: () => SSchoolSlugRouteRoute,
 } as any)
 const SSchoolSlugSkoleRoute = SSchoolSlugSkoleRouteImport.update({
@@ -270,6 +278,43 @@ const SSchoolSlugLaerereKlasserRoute =
     path: '/laerere/klasser',
     getParentRoute: () => SSchoolSlugRouteRoute,
   } as any)
+const SSchoolSlugMeldAvvikIndexRoute =
+  SSchoolSlugMeldAvvikIndexRouteImport.update({
+    id: '/meld-avvik/',
+    path: '/meld-avvik/',
+    getParentRoute: () => SSchoolSlugRouteRoute,
+  } as any)
+const SSchoolSlugMeldIndexRoute = SSchoolSlugMeldIndexRouteImport.update({
+  id: '/meld/',
+  path: '/meld/',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
+const SSchoolSlugMeldAvvikRoute = SSchoolSlugMeldAvvikRouteImport.update({
+  id: '/meld/avvik',
+  path: '/meld/avvik',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
+const SSchoolSlugMeldHospiteringRoute =
+  SSchoolSlugMeldHospiteringRouteImport.update({
+    id: '/meld/hospitering',
+    path: '/meld/hospitering',
+    getParentRoute: () => SSchoolSlugRouteRoute,
+  } as any)
+const SSchoolSlugMeldMoteRoute = SSchoolSlugMeldMoteRouteImport.update({
+  id: '/meld/mote',
+  path: '/meld/mote',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
+const SSchoolSlugMeldTeaRoute = SSchoolSlugMeldTeaRouteImport.update({
+  id: '/meld/tea',
+  path: '/meld/tea',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
+const SSchoolSlugMeldTiltakRoute = SSchoolSlugMeldTiltakRouteImport.update({
+  id: '/meld/tiltak',
+  path: '/meld/tiltak',
+  getParentRoute: () => SSchoolSlugRouteRoute,
+} as any)
 const SSchoolSlugMoterIndexRoute = SSchoolSlugMoterIndexRouteImport.update({
   id: '/moter/',
   path: '/moter/',
@@ -286,10 +331,16 @@ const SSchoolSlugSakReferenceRoute = SSchoolSlugSakReferenceRouteImport.update({
   getParentRoute: () => SSchoolSlugRouteRoute,
 } as any)
 const SSchoolSlugSakerIndexRoute = SSchoolSlugSakerIndexRouteImport.update({
-  id: '/saker/',
-  path: '/saker/',
-  getParentRoute: () => SSchoolSlugRouteRoute,
+  id: '/',
+  path: '/',
+  getParentRoute: () => SSchoolSlugSakerRouteRoute,
 } as any)
+const SSchoolSlugSakerReferenceRoute =
+  SSchoolSlugSakerReferenceRouteImport.update({
+    id: '/$reference',
+    path: '/$reference',
+    getParentRoute: () => SSchoolSlugSakerRouteRoute,
+  } as any)
 const SSchoolSlugTeaAvvikIndexRoute =
   SSchoolSlugTeaAvvikIndexRouteImport.update({
     id: '/tea-avvik/',
@@ -333,6 +384,7 @@ export interface FileRoutesByFullPath {
   '/konto/to-trinn': typeof KontoToTrinnRoute
   '/admin/': typeof AdminIndexRoute
   '/konto/': typeof KontoIndexRoute
+  '/s/$schoolSlug/saker': typeof SSchoolSlugSakerRouteRouteWithChildren
   '/admin/skoler/$schoolId': typeof AdminSkolerSchoolIdRoute
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -341,7 +393,6 @@ export interface FileRoutesByFullPath {
   '/s/$schoolSlug/i-dag': typeof SSchoolSlugIDagRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/logg': typeof SSchoolSlugLoggRoute
-  '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/meny': typeof SSchoolSlugMenyRoute
   '/s/$schoolSlug/mitt-laererkort': typeof SSchoolSlugMittLaererkortRoute
   '/s/$schoolSlug/personer': typeof SSchoolSlugPersonerRoute
@@ -351,13 +402,21 @@ export interface FileRoutesByFullPath {
   '/s/$schoolSlug/laerere/$memberId': typeof SSchoolSlugLaerereMemberIdRoute
   '/s/$schoolSlug/laerere/godkjenninger': typeof SSchoolSlugLaerereGodkjenningerRoute
   '/s/$schoolSlug/laerere/klasser': typeof SSchoolSlugLaerereKlasserRoute
+  '/s/$schoolSlug/meld/avvik': typeof SSchoolSlugMeldAvvikRoute
+  '/s/$schoolSlug/meld/hospitering': typeof SSchoolSlugMeldHospiteringRoute
+  '/s/$schoolSlug/meld/mote': typeof SSchoolSlugMeldMoteRoute
+  '/s/$schoolSlug/meld/tea': typeof SSchoolSlugMeldTeaRoute
+  '/s/$schoolSlug/meld/tiltak': typeof SSchoolSlugMeldTiltakRoute
   '/s/$schoolSlug/moter/ny': typeof SSchoolSlugMoterNyRoute
   '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
+  '/s/$schoolSlug/saker/$reference': typeof SSchoolSlugSakerReferenceRoute
   '/s/$schoolSlug/tea-avvik/ny': typeof SSchoolSlugTeaAvvikNyRoute
   '/s/$schoolSlug/tiltak/ny': typeof SSchoolSlugTiltakNyRoute
   '/s/$schoolSlug/arsplan/': typeof SSchoolSlugArsplanIndexRoute
   '/s/$schoolSlug/hospitering/': typeof SSchoolSlugHospiteringIndexRoute
   '/s/$schoolSlug/laerere/': typeof SSchoolSlugLaerereIndexRoute
+  '/s/$schoolSlug/meld-avvik/': typeof SSchoolSlugMeldAvvikIndexRoute
+  '/s/$schoolSlug/meld/': typeof SSchoolSlugMeldIndexRoute
   '/s/$schoolSlug/moter/': typeof SSchoolSlugMoterIndexRoute
   '/s/$schoolSlug/saker/': typeof SSchoolSlugSakerIndexRoute
   '/s/$schoolSlug/tea-avvik/': typeof SSchoolSlugTeaAvvikIndexRoute
@@ -390,7 +449,6 @@ export interface FileRoutesByTo {
   '/s/$schoolSlug/i-dag': typeof SSchoolSlugIDagRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/logg': typeof SSchoolSlugLoggRoute
-  '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/meny': typeof SSchoolSlugMenyRoute
   '/s/$schoolSlug/mitt-laererkort': typeof SSchoolSlugMittLaererkortRoute
   '/s/$schoolSlug/personer': typeof SSchoolSlugPersonerRoute
@@ -400,13 +458,21 @@ export interface FileRoutesByTo {
   '/s/$schoolSlug/laerere/$memberId': typeof SSchoolSlugLaerereMemberIdRoute
   '/s/$schoolSlug/laerere/godkjenninger': typeof SSchoolSlugLaerereGodkjenningerRoute
   '/s/$schoolSlug/laerere/klasser': typeof SSchoolSlugLaerereKlasserRoute
+  '/s/$schoolSlug/meld/avvik': typeof SSchoolSlugMeldAvvikRoute
+  '/s/$schoolSlug/meld/hospitering': typeof SSchoolSlugMeldHospiteringRoute
+  '/s/$schoolSlug/meld/mote': typeof SSchoolSlugMeldMoteRoute
+  '/s/$schoolSlug/meld/tea': typeof SSchoolSlugMeldTeaRoute
+  '/s/$schoolSlug/meld/tiltak': typeof SSchoolSlugMeldTiltakRoute
   '/s/$schoolSlug/moter/ny': typeof SSchoolSlugMoterNyRoute
   '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
+  '/s/$schoolSlug/saker/$reference': typeof SSchoolSlugSakerReferenceRoute
   '/s/$schoolSlug/tea-avvik/ny': typeof SSchoolSlugTeaAvvikNyRoute
   '/s/$schoolSlug/tiltak/ny': typeof SSchoolSlugTiltakNyRoute
   '/s/$schoolSlug/arsplan': typeof SSchoolSlugArsplanIndexRoute
   '/s/$schoolSlug/hospitering': typeof SSchoolSlugHospiteringIndexRoute
   '/s/$schoolSlug/laerere': typeof SSchoolSlugLaerereIndexRoute
+  '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikIndexRoute
+  '/s/$schoolSlug/meld': typeof SSchoolSlugMeldIndexRoute
   '/s/$schoolSlug/moter': typeof SSchoolSlugMoterIndexRoute
   '/s/$schoolSlug/saker': typeof SSchoolSlugSakerIndexRoute
   '/s/$schoolSlug/tea-avvik': typeof SSchoolSlugTeaAvvikIndexRoute
@@ -434,6 +500,7 @@ export interface FileRoutesById {
   '/konto/to-trinn': typeof KontoToTrinnRoute
   '/admin/': typeof AdminIndexRoute
   '/konto/': typeof KontoIndexRoute
+  '/s/$schoolSlug/saker': typeof SSchoolSlugSakerRouteRouteWithChildren
   '/admin/skoler/$schoolId': typeof AdminSkolerSchoolIdRoute
   '/admin/skoler/ny': typeof AdminSkolerNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -442,7 +509,6 @@ export interface FileRoutesById {
   '/s/$schoolSlug/i-dag': typeof SSchoolSlugIDagRoute
   '/s/$schoolSlug/innboks': typeof SSchoolSlugInnboksRoute
   '/s/$schoolSlug/logg': typeof SSchoolSlugLoggRoute
-  '/s/$schoolSlug/meld-avvik': typeof SSchoolSlugMeldAvvikRoute
   '/s/$schoolSlug/meny': typeof SSchoolSlugMenyRoute
   '/s/$schoolSlug/mitt-laererkort': typeof SSchoolSlugMittLaererkortRoute
   '/s/$schoolSlug/personer': typeof SSchoolSlugPersonerRoute
@@ -452,13 +518,21 @@ export interface FileRoutesById {
   '/s/$schoolSlug/laerere/$memberId': typeof SSchoolSlugLaerereMemberIdRoute
   '/s/$schoolSlug/laerere/godkjenninger': typeof SSchoolSlugLaerereGodkjenningerRoute
   '/s/$schoolSlug/laerere/klasser': typeof SSchoolSlugLaerereKlasserRoute
+  '/s/$schoolSlug/meld/avvik': typeof SSchoolSlugMeldAvvikRoute
+  '/s/$schoolSlug/meld/hospitering': typeof SSchoolSlugMeldHospiteringRoute
+  '/s/$schoolSlug/meld/mote': typeof SSchoolSlugMeldMoteRoute
+  '/s/$schoolSlug/meld/tea': typeof SSchoolSlugMeldTeaRoute
+  '/s/$schoolSlug/meld/tiltak': typeof SSchoolSlugMeldTiltakRoute
   '/s/$schoolSlug/moter/ny': typeof SSchoolSlugMoterNyRoute
   '/s/$schoolSlug/sak/$reference': typeof SSchoolSlugSakReferenceRoute
+  '/s/$schoolSlug/saker/$reference': typeof SSchoolSlugSakerReferenceRoute
   '/s/$schoolSlug/tea-avvik/ny': typeof SSchoolSlugTeaAvvikNyRoute
   '/s/$schoolSlug/tiltak/ny': typeof SSchoolSlugTiltakNyRoute
   '/s/$schoolSlug/arsplan/': typeof SSchoolSlugArsplanIndexRoute
   '/s/$schoolSlug/hospitering/': typeof SSchoolSlugHospiteringIndexRoute
   '/s/$schoolSlug/laerere/': typeof SSchoolSlugLaerereIndexRoute
+  '/s/$schoolSlug/meld-avvik/': typeof SSchoolSlugMeldAvvikIndexRoute
+  '/s/$schoolSlug/meld/': typeof SSchoolSlugMeldIndexRoute
   '/s/$schoolSlug/moter/': typeof SSchoolSlugMoterIndexRoute
   '/s/$schoolSlug/saker/': typeof SSchoolSlugSakerIndexRoute
   '/s/$schoolSlug/tea-avvik/': typeof SSchoolSlugTeaAvvikIndexRoute
@@ -487,6 +561,7 @@ export interface FileRouteTypes {
     | '/konto/to-trinn'
     | '/admin/'
     | '/konto/'
+    | '/s/$schoolSlug/saker'
     | '/admin/skoler/$schoolId'
     | '/admin/skoler/ny'
     | '/api/auth/$'
@@ -495,7 +570,6 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/i-dag'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/logg'
-    | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/meny'
     | '/s/$schoolSlug/mitt-laererkort'
     | '/s/$schoolSlug/personer'
@@ -505,13 +579,21 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/laerere/$memberId'
     | '/s/$schoolSlug/laerere/godkjenninger'
     | '/s/$schoolSlug/laerere/klasser'
+    | '/s/$schoolSlug/meld/avvik'
+    | '/s/$schoolSlug/meld/hospitering'
+    | '/s/$schoolSlug/meld/mote'
+    | '/s/$schoolSlug/meld/tea'
+    | '/s/$schoolSlug/meld/tiltak'
     | '/s/$schoolSlug/moter/ny'
     | '/s/$schoolSlug/sak/$reference'
+    | '/s/$schoolSlug/saker/$reference'
     | '/s/$schoolSlug/tea-avvik/ny'
     | '/s/$schoolSlug/tiltak/ny'
     | '/s/$schoolSlug/arsplan/'
     | '/s/$schoolSlug/hospitering/'
     | '/s/$schoolSlug/laerere/'
+    | '/s/$schoolSlug/meld-avvik/'
+    | '/s/$schoolSlug/meld/'
     | '/s/$schoolSlug/moter/'
     | '/s/$schoolSlug/saker/'
     | '/s/$schoolSlug/tea-avvik/'
@@ -544,7 +626,6 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/i-dag'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/logg'
-    | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/meny'
     | '/s/$schoolSlug/mitt-laererkort'
     | '/s/$schoolSlug/personer'
@@ -554,13 +635,21 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/laerere/$memberId'
     | '/s/$schoolSlug/laerere/godkjenninger'
     | '/s/$schoolSlug/laerere/klasser'
+    | '/s/$schoolSlug/meld/avvik'
+    | '/s/$schoolSlug/meld/hospitering'
+    | '/s/$schoolSlug/meld/mote'
+    | '/s/$schoolSlug/meld/tea'
+    | '/s/$schoolSlug/meld/tiltak'
     | '/s/$schoolSlug/moter/ny'
     | '/s/$schoolSlug/sak/$reference'
+    | '/s/$schoolSlug/saker/$reference'
     | '/s/$schoolSlug/tea-avvik/ny'
     | '/s/$schoolSlug/tiltak/ny'
     | '/s/$schoolSlug/arsplan'
     | '/s/$schoolSlug/hospitering'
     | '/s/$schoolSlug/laerere'
+    | '/s/$schoolSlug/meld-avvik'
+    | '/s/$schoolSlug/meld'
     | '/s/$schoolSlug/moter'
     | '/s/$schoolSlug/saker'
     | '/s/$schoolSlug/tea-avvik'
@@ -587,6 +676,7 @@ export interface FileRouteTypes {
     | '/konto/to-trinn'
     | '/admin/'
     | '/konto/'
+    | '/s/$schoolSlug/saker'
     | '/admin/skoler/$schoolId'
     | '/admin/skoler/ny'
     | '/api/auth/$'
@@ -595,7 +685,6 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/i-dag'
     | '/s/$schoolSlug/innboks'
     | '/s/$schoolSlug/logg'
-    | '/s/$schoolSlug/meld-avvik'
     | '/s/$schoolSlug/meny'
     | '/s/$schoolSlug/mitt-laererkort'
     | '/s/$schoolSlug/personer'
@@ -605,13 +694,21 @@ export interface FileRouteTypes {
     | '/s/$schoolSlug/laerere/$memberId'
     | '/s/$schoolSlug/laerere/godkjenninger'
     | '/s/$schoolSlug/laerere/klasser'
+    | '/s/$schoolSlug/meld/avvik'
+    | '/s/$schoolSlug/meld/hospitering'
+    | '/s/$schoolSlug/meld/mote'
+    | '/s/$schoolSlug/meld/tea'
+    | '/s/$schoolSlug/meld/tiltak'
     | '/s/$schoolSlug/moter/ny'
     | '/s/$schoolSlug/sak/$reference'
+    | '/s/$schoolSlug/saker/$reference'
     | '/s/$schoolSlug/tea-avvik/ny'
     | '/s/$schoolSlug/tiltak/ny'
     | '/s/$schoolSlug/arsplan/'
     | '/s/$schoolSlug/hospitering/'
     | '/s/$schoolSlug/laerere/'
+    | '/s/$schoolSlug/meld-avvik/'
+    | '/s/$schoolSlug/meld/'
     | '/s/$schoolSlug/moter/'
     | '/s/$schoolSlug/saker/'
     | '/s/$schoolSlug/tea-avvik/'
@@ -847,13 +944,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSchoolSlugLoggRouteImport
       parentRoute: typeof SSchoolSlugRouteRoute
     }
-    '/s/$schoolSlug/meld-avvik': {
-      id: '/s/$schoolSlug/meld-avvik'
-      path: '/meld-avvik'
-      fullPath: '/s/$schoolSlug/meld-avvik'
-      preLoaderRoute: typeof SSchoolSlugMeldAvvikRouteImport
-      parentRoute: typeof SSchoolSlugRouteRoute
-    }
     '/s/$schoolSlug/meny': {
       id: '/s/$schoolSlug/meny'
       path: '/meny'
@@ -873,6 +963,13 @@ declare module '@tanstack/react-router' {
       path: '/personer'
       fullPath: '/s/$schoolSlug/personer'
       preLoaderRoute: typeof SSchoolSlugPersonerRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/saker': {
+      id: '/s/$schoolSlug/saker'
+      path: '/saker'
+      fullPath: '/s/$schoolSlug/saker'
+      preLoaderRoute: typeof SSchoolSlugSakerRouteRouteImport
       parentRoute: typeof SSchoolSlugRouteRoute
     }
     '/s/$schoolSlug/skole': {
@@ -931,6 +1028,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SSchoolSlugLaerereKlasserRouteImport
       parentRoute: typeof SSchoolSlugRouteRoute
     }
+    '/s/$schoolSlug/meld-avvik/': {
+      id: '/s/$schoolSlug/meld-avvik/'
+      path: '/meld-avvik'
+      fullPath: '/s/$schoolSlug/meld-avvik/'
+      preLoaderRoute: typeof SSchoolSlugMeldAvvikIndexRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/meld/': {
+      id: '/s/$schoolSlug/meld/'
+      path: '/meld'
+      fullPath: '/s/$schoolSlug/meld/'
+      preLoaderRoute: typeof SSchoolSlugMeldIndexRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/meld/avvik': {
+      id: '/s/$schoolSlug/meld/avvik'
+      path: '/meld/avvik'
+      fullPath: '/s/$schoolSlug/meld/avvik'
+      preLoaderRoute: typeof SSchoolSlugMeldAvvikRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/meld/hospitering': {
+      id: '/s/$schoolSlug/meld/hospitering'
+      path: '/meld/hospitering'
+      fullPath: '/s/$schoolSlug/meld/hospitering'
+      preLoaderRoute: typeof SSchoolSlugMeldHospiteringRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/meld/mote': {
+      id: '/s/$schoolSlug/meld/mote'
+      path: '/meld/mote'
+      fullPath: '/s/$schoolSlug/meld/mote'
+      preLoaderRoute: typeof SSchoolSlugMeldMoteRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/meld/tea': {
+      id: '/s/$schoolSlug/meld/tea'
+      path: '/meld/tea'
+      fullPath: '/s/$schoolSlug/meld/tea'
+      preLoaderRoute: typeof SSchoolSlugMeldTeaRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
+    '/s/$schoolSlug/meld/tiltak': {
+      id: '/s/$schoolSlug/meld/tiltak'
+      path: '/meld/tiltak'
+      fullPath: '/s/$schoolSlug/meld/tiltak'
+      preLoaderRoute: typeof SSchoolSlugMeldTiltakRouteImport
+      parentRoute: typeof SSchoolSlugRouteRoute
+    }
     '/s/$schoolSlug/moter/': {
       id: '/s/$schoolSlug/moter/'
       path: '/moter'
@@ -954,10 +1100,17 @@ declare module '@tanstack/react-router' {
     }
     '/s/$schoolSlug/saker/': {
       id: '/s/$schoolSlug/saker/'
-      path: '/saker'
+      path: '/'
       fullPath: '/s/$schoolSlug/saker/'
       preLoaderRoute: typeof SSchoolSlugSakerIndexRouteImport
-      parentRoute: typeof SSchoolSlugRouteRoute
+      parentRoute: typeof SSchoolSlugSakerRouteRoute
+    }
+    '/s/$schoolSlug/saker/$reference': {
+      id: '/s/$schoolSlug/saker/$reference'
+      path: '/$reference'
+      fullPath: '/s/$schoolSlug/saker/$reference'
+      preLoaderRoute: typeof SSchoolSlugSakerReferenceRouteImport
+      parentRoute: typeof SSchoolSlugSakerRouteRoute
     }
     '/s/$schoolSlug/tea-avvik/': {
       id: '/s/$schoolSlug/tea-avvik/'
@@ -1006,12 +1159,27 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
   AdminRouteRouteChildren,
 )
 
+interface SSchoolSlugSakerRouteRouteChildren {
+  SSchoolSlugSakerReferenceRoute: typeof SSchoolSlugSakerReferenceRoute
+  SSchoolSlugSakerIndexRoute: typeof SSchoolSlugSakerIndexRoute
+}
+
+const SSchoolSlugSakerRouteRouteChildren: SSchoolSlugSakerRouteRouteChildren = {
+  SSchoolSlugSakerReferenceRoute: SSchoolSlugSakerReferenceRoute,
+  SSchoolSlugSakerIndexRoute: SSchoolSlugSakerIndexRoute,
+}
+
+const SSchoolSlugSakerRouteRouteWithChildren =
+  SSchoolSlugSakerRouteRoute._addFileChildren(
+    SSchoolSlugSakerRouteRouteChildren,
+  )
+
 interface SSchoolSlugRouteRouteChildren {
+  SSchoolSlugSakerRouteRoute: typeof SSchoolSlugSakerRouteRouteWithChildren
   SSchoolSlugAvvikRoute: typeof SSchoolSlugAvvikRoute
   SSchoolSlugIDagRoute: typeof SSchoolSlugIDagRoute
   SSchoolSlugInnboksRoute: typeof SSchoolSlugInnboksRoute
   SSchoolSlugLoggRoute: typeof SSchoolSlugLoggRoute
-  SSchoolSlugMeldAvvikRoute: typeof SSchoolSlugMeldAvvikRoute
   SSchoolSlugMenyRoute: typeof SSchoolSlugMenyRoute
   SSchoolSlugMittLaererkortRoute: typeof SSchoolSlugMittLaererkortRoute
   SSchoolSlugPersonerRoute: typeof SSchoolSlugPersonerRoute
@@ -1021,6 +1189,11 @@ interface SSchoolSlugRouteRouteChildren {
   SSchoolSlugLaerereMemberIdRoute: typeof SSchoolSlugLaerereMemberIdRoute
   SSchoolSlugLaerereGodkjenningerRoute: typeof SSchoolSlugLaerereGodkjenningerRoute
   SSchoolSlugLaerereKlasserRoute: typeof SSchoolSlugLaerereKlasserRoute
+  SSchoolSlugMeldAvvikRoute: typeof SSchoolSlugMeldAvvikRoute
+  SSchoolSlugMeldHospiteringRoute: typeof SSchoolSlugMeldHospiteringRoute
+  SSchoolSlugMeldMoteRoute: typeof SSchoolSlugMeldMoteRoute
+  SSchoolSlugMeldTeaRoute: typeof SSchoolSlugMeldTeaRoute
+  SSchoolSlugMeldTiltakRoute: typeof SSchoolSlugMeldTiltakRoute
   SSchoolSlugMoterNyRoute: typeof SSchoolSlugMoterNyRoute
   SSchoolSlugSakReferenceRoute: typeof SSchoolSlugSakReferenceRoute
   SSchoolSlugTeaAvvikNyRoute: typeof SSchoolSlugTeaAvvikNyRoute
@@ -1028,18 +1201,19 @@ interface SSchoolSlugRouteRouteChildren {
   SSchoolSlugArsplanIndexRoute: typeof SSchoolSlugArsplanIndexRoute
   SSchoolSlugHospiteringIndexRoute: typeof SSchoolSlugHospiteringIndexRoute
   SSchoolSlugLaerereIndexRoute: typeof SSchoolSlugLaerereIndexRoute
+  SSchoolSlugMeldAvvikIndexRoute: typeof SSchoolSlugMeldAvvikIndexRoute
+  SSchoolSlugMeldIndexRoute: typeof SSchoolSlugMeldIndexRoute
   SSchoolSlugMoterIndexRoute: typeof SSchoolSlugMoterIndexRoute
-  SSchoolSlugSakerIndexRoute: typeof SSchoolSlugSakerIndexRoute
   SSchoolSlugTeaAvvikIndexRoute: typeof SSchoolSlugTeaAvvikIndexRoute
   SSchoolSlugTiltakIndexRoute: typeof SSchoolSlugTiltakIndexRoute
 }
 
 const SSchoolSlugRouteRouteChildren: SSchoolSlugRouteRouteChildren = {
+  SSchoolSlugSakerRouteRoute: SSchoolSlugSakerRouteRouteWithChildren,
   SSchoolSlugAvvikRoute: SSchoolSlugAvvikRoute,
   SSchoolSlugIDagRoute: SSchoolSlugIDagRoute,
   SSchoolSlugInnboksRoute: SSchoolSlugInnboksRoute,
   SSchoolSlugLoggRoute: SSchoolSlugLoggRoute,
-  SSchoolSlugMeldAvvikRoute: SSchoolSlugMeldAvvikRoute,
   SSchoolSlugMenyRoute: SSchoolSlugMenyRoute,
   SSchoolSlugMittLaererkortRoute: SSchoolSlugMittLaererkortRoute,
   SSchoolSlugPersonerRoute: SSchoolSlugPersonerRoute,
@@ -1049,6 +1223,11 @@ const SSchoolSlugRouteRouteChildren: SSchoolSlugRouteRouteChildren = {
   SSchoolSlugLaerereMemberIdRoute: SSchoolSlugLaerereMemberIdRoute,
   SSchoolSlugLaerereGodkjenningerRoute: SSchoolSlugLaerereGodkjenningerRoute,
   SSchoolSlugLaerereKlasserRoute: SSchoolSlugLaerereKlasserRoute,
+  SSchoolSlugMeldAvvikRoute: SSchoolSlugMeldAvvikRoute,
+  SSchoolSlugMeldHospiteringRoute: SSchoolSlugMeldHospiteringRoute,
+  SSchoolSlugMeldMoteRoute: SSchoolSlugMeldMoteRoute,
+  SSchoolSlugMeldTeaRoute: SSchoolSlugMeldTeaRoute,
+  SSchoolSlugMeldTiltakRoute: SSchoolSlugMeldTiltakRoute,
   SSchoolSlugMoterNyRoute: SSchoolSlugMoterNyRoute,
   SSchoolSlugSakReferenceRoute: SSchoolSlugSakReferenceRoute,
   SSchoolSlugTeaAvvikNyRoute: SSchoolSlugTeaAvvikNyRoute,
@@ -1056,8 +1235,9 @@ const SSchoolSlugRouteRouteChildren: SSchoolSlugRouteRouteChildren = {
   SSchoolSlugArsplanIndexRoute: SSchoolSlugArsplanIndexRoute,
   SSchoolSlugHospiteringIndexRoute: SSchoolSlugHospiteringIndexRoute,
   SSchoolSlugLaerereIndexRoute: SSchoolSlugLaerereIndexRoute,
+  SSchoolSlugMeldAvvikIndexRoute: SSchoolSlugMeldAvvikIndexRoute,
+  SSchoolSlugMeldIndexRoute: SSchoolSlugMeldIndexRoute,
   SSchoolSlugMoterIndexRoute: SSchoolSlugMoterIndexRoute,
-  SSchoolSlugSakerIndexRoute: SSchoolSlugSakerIndexRoute,
   SSchoolSlugTeaAvvikIndexRoute: SSchoolSlugTeaAvvikIndexRoute,
   SSchoolSlugTiltakIndexRoute: SSchoolSlugTiltakIndexRoute,
 }

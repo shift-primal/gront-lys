@@ -266,7 +266,7 @@ function ObjectLink({
   if (object.kind === 'case') {
     return (
       <Link
-        to="/s/$schoolSlug/sak/$reference"
+        to="/s/$schoolSlug/saker/$reference"
         params={{ schoolSlug, reference: object.reference }}
         className={linkStyle}
       >

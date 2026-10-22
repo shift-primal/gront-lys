@@ -111,6 +111,30 @@ What can wait (Senere, Historikk, a record's sections), folded: a native `detail
 
 The right pane of the split view with nothing open: one quiet muted line, centred ("Velg en sak for å se den her.").
 
+### FactsStrip
+
+A record's two or three facts (Frist or Dato, Ansvarlig, Steg) in a band edge to edge, hairlines between the cells, each label in the capital label style and the first value large. A tone (`warning`, `danger`, `ok`, `muted`) colours a value, never alone: the words say it too. Its text keeps the gutter from the band's edges (`data-band`).
+
+### RouteLine
+
+A case's steps from the case registry as a line of stops: the first on the content's left edge, the last on its right edge, the rest evenly between (`route-line` and `route-stop` in `base.css`, sized by `--size-stop` and `--w-route`). Passed stops are filled in `--c-text`, the current one ringed, bold and `aria-current="step"`; the line fills up to it and advances in `--motion-slow`. A cancelled case marks no stop (its status chip says Avbrutt). A named ordered list, read as such.
+
+### ActionBar
+
+The record's one main action. Below 1024px it is fixed above the tab bar, raised with `--sh-bar`, and the record keeps clear of it with `pb-actionbar`; from 1024px it sits inline under the route line. The other moves sit under it as secondary buttons.
+
+### SectionBlock and SectionFold
+
+`SectionBlock` is one group on a record or card: a hairline block edge to edge, its title as the capital label, one action (Rediger) as a quiet button on the title line. Two blocks in a row share one line. Inside a `SectionFold` the title is a disclosure button (`aria-expanded`) and the body hides, never unmounts, so input being typed survives a fold; `defaultOpen` is the record's call (the sections of the current step). `Section` is built on it.
+
+### FieldMore
+
+"Flere detaljer valgfritt": the one fold in a create form that holds every optional field, closed on load. It opens by itself when one of its fields has a value or an error, and the person may close it again. A disclosure button, the fields stay mounted.
+
+### ReceiptBand
+
+What a Meld form shows after a save: a band in the ok fill, edge to edge, with the new case's kind badge, a heading that takes focus, one sentence and the links on ("Åpne saken", "Se Saker", "Meld noe annet").
+
 
 ### Button
 
@@ -134,7 +158,7 @@ States: closed, open. Keyboard: Tab stays inside while it is open, Escape closes
 
 ### Drawer
 
-When: a side panel for navigation on a phone, or a filter. Built on the same base as Dialog, anchored to the left or right edge.
+When: a side panel, or the Filtrer sheet. Built on the same base as Dialog, anchored to the left or right edge, or `side="bottom"`: a sheet from the bottom on a phone, a centred dialog from 1024px.
 Keyboard: the same as Dialog. A click outside closes it. After a link inside it, focus goes to `main` instead.
 
 ### Menu
@@ -210,10 +234,10 @@ When: content is on its way and the shape is known. It tells screen readers "Las
 ### Section
 
 When: a group of facts the person can change, with its own save. This is how pages are built instead of one giant form.
-It shows a read view and a "Rediger" button. Editing happens in place with "Lagre" and "Avbryt" inside the section, and only that section is saved.
+A `SectionBlock`: it shows a read view and "Rediger" on its title line. Editing happens in place with "Lagre" and "Avbryt" inside the section, and only that section is saved.
 States: reading, editing, saving, saved ("Lagret", stays until the next edit begins), error, and conflict. An error shows inline in an alert and the input stays. On a conflict the input also stays, and the person chooses "Se endringene" (shows the other version beside the input) or "Behold mine" (saves again against the other version). "Avbryt" after a conflict shows the current data.
 Focus: Rediger moves focus to the first field; Lagre and Avbryt move it back to Rediger.
-Leaving the page with unsaved input asks first. In `apps/web` use `EditableSection`, which is `Section` plus that check, so a feature cannot forget it. The edit view must not hold its own `form`; Section wraps it in one, so Enter in a field saves.
+Leaving the page with unsaved input asks first. In `apps/web` use `EditableSection`, which is `Section` plus that check, so a feature cannot forget it; inside a record's `UnsavedScope` every section reports to one check, asked once. The edit view must not hold its own `form`; Section wraps it in one, so Enter in a field saves.
 
 ### ToggleChip
 
@@ -267,6 +291,18 @@ The `AppShell` in `apps/web/src/features/shell` holds the skip link ("Hopp til i
 ## I dag
 
 The school opens on I dag (`/s/<slug>/i-dag`). The status band comes first, flush under the header. Then "Neste": what asks something of the viewer now, most urgent first, as rows with a kind badge, the title, the reason as the second line and the countdown. The annual plan sits there as one PLAN row. Then "Senere", folded and closed on load: what is planned or the viewer is invited to within the next 30 days. With nothing in Neste the list says so in one row.
+
+## Saker, the record and Meld
+
+**Saker** (`/s/<slug>/saker`) is one list of every case the member may see. Kind chips narrow it (a chip is hidden for a kind the role never sees); "Filtrer (n)" opens the sheet with Status, Ansvarlig and Klasse; everything lives in the URL (`type`, `status`, `owner`, `class`). Open cases come most urgent first. 50 rows load, "Vis flere" loads the next 50 and moves focus to the first new row. An empty filter offers to reset it.
+
+**One address per case**, `/saker/<ref>`. Rows on I dag and Møter add `?fra=i-dag` or `?fra=moter`, which picks the list beside the record from 1024px (5 parts list, 6 parts record, a hairline between) and the back link on a phone, where the record replaces the list. The open row has the inset outline and `aria-current`; the list's heading becomes an `h2`. With nothing open the right pane shows the `PaneHint`; a missing or hidden case reads "Fant ikke saken" in the pane.
+
+**The record** is a head (kind badge, type, `h1`, status chip), the `FactsStrip`, the `RouteLine`, one sentence on what happens next, the `ActionBar` with the other moves under it, then the sections as folds (the ones for the current step open), then Ansvar og frist, Personer, Koblede saker and Historikk, folded.
+
+**Meld** (`/s/<slug>/meld`) asks "Hva har skjedd?" and lists, as rows, the kinds the member may create; each opens its form at `/meld/<kind>`. A form shows the fields the server requires, 24px apart, and puts every optional one behind `FieldMore`. After a save the page shows the `ReceiptBand`.
+
+**Old addresses** only redirect, on the server, mapping their search params (spec 0032, AC-23).
 
 ## Styleguide
 

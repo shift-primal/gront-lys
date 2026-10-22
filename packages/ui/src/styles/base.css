@@ -84,6 +84,7 @@
   --spacing-topbar: var(--size-topbar);
   --spacing-sidebar-h: var(--size-sidebar-h);
   --spacing-tabbar: var(--size-tabbar);
+  --spacing-actionbar: var(--size-actionbar);
   --spacing-sheet: var(--size-sheet-max);
   --spacing-toast: var(--toast-offset);
   --container-page: var(--width-page);
@@ -105,6 +106,75 @@
     0 0 0 calc(var(--space-unit) * 0.75)
     color-mix(in srgb, var(--c-lens-glow) 40%, transparent),
     0 0 calc(var(--space-unit) * 2.5) var(--c-lens-glow);
+}
+
+/* A case's route line (spec 0032, AC-18): `--route-n` stops spread evenly, the first on the content's
+   left edge and the last on its right edge, the line filled up to the current stop (`--route-p`, 0 to
+   1) and advancing in --motion-slow. Each stop sets `--route-i`, its place from 0. */
+@utility route-line {
+  position: relative;
+  min-height: calc(var(--size-stop) + 3.25rem);
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: calc((var(--size-stop) - var(--w-route)) / 2);
+    left: calc(var(--size-stop) / 2);
+    height: var(--w-route);
+    background: var(--c-border);
+  }
+
+  &::before {
+    right: calc(var(--size-stop) / 2);
+  }
+
+  &::after {
+    width: calc((100% - var(--size-stop)) * var(--route-p));
+    background: var(--c-text);
+    transition: width var(--motion-slow) var(--motion-ease);
+  }
+}
+
+@utility route-stop {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--space-unit) * 1.5);
+  width: calc((100% - var(--size-stop)) / max(var(--route-n) - 1, 1));
+  left: calc(
+    (100% - var(--size-stop)) *
+    var(--route-i) /
+    max(var(--route-n) - 1, 1) +
+    var(--size-stop) /
+    2
+  );
+  transform: translateX(-50%);
+  text-align: center;
+
+  &:first-child {
+    left: 0;
+    transform: none;
+    align-items: flex-start;
+    text-align: start;
+  }
+
+  &:last-child {
+    left: auto;
+    right: 0;
+    transform: none;
+    align-items: flex-end;
+    text-align: end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-line::after {
+    transition: none;
+  }
 }
 
 /* A list row that leaves after an action folds away in --motion-slow (spec 0032, AC-21). */

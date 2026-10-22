@@ -1,5 +1,12 @@
 import { useRender } from '@base-ui/react/use-render'
-import type { ComponentProps, ReactElement, ReactNode } from 'react'
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { cn } from '../lib/cn'
 
 // The one list pattern (spec 0032, AC-11): rows edge to edge with hairlines between them. The list
@@ -100,4 +107,66 @@ export function ListRow({
       </div>
     </li>
   )
+}
+
+// How long a leaving row takes to fold: `--motion-slow`, or nothing under reduced motion.
+function foldMs(): number {
+  if (typeof window === 'undefined') return 0
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue('--motion-slow')
+    .trim()
+  const ms = Number.parseFloat(value)
+  return Number.isFinite(ms)
+    ? value.endsWith('s') && !value.endsWith('ms')
+      ? ms * 1000
+      : ms
+    : 0
+}
+
+// A row that leaves the list after an action folds away (spec 0032, AC-21): when a key drops out of
+// `rows` (after `router.invalidate()`), the list keeps its last row, marked `leaving`, for
+// `--motion-slow` in its old place, then drops it.
+export function useLeavingRows<T>(
+  rows: readonly T[],
+  keyOf: (row: T) => string,
+): readonly {
+  readonly row: T
+  readonly key: string
+  readonly leaving: boolean
+}[] {
+  const [gone, setGone] = useState<
+    ReadonlyMap<string, { row: T; index: number }>
+  >(() => new Map())
+  const previous = useRef(rows)
+  useEffect(() => {
+    const before = previous.current
+    previous.current = rows
+    const now = new Set(rows.map(keyOf))
+    const left = before
+      .map((row, index) => ({ row, index, key: keyOf(row) }))
+      .filter((r) => !now.has(r.key))
+    if (left.length === 0) return
+    const ms = foldMs()
+    if (ms === 0) return
+    setGone((current) => {
+      const next = new Map(current)
+      for (const r of left) next.set(r.key, { row: r.row, index: r.index })
+      return next
+    })
+    // Not cleared when the rows change again: each leaving row still drops after its fold.
+    setTimeout(() => {
+      setGone((current) => {
+        const next = new Map(current)
+        for (const r of left) next.delete(r.key)
+        return next
+      })
+    }, ms)
+  }, [rows, keyOf])
+  const shown = rows.map((row) => ({ row, key: keyOf(row), leaving: false }))
+  for (const [key, { row, index }] of gone) {
+    if (shown.some((s) => s.key === key)) continue
+    shown.splice(Math.min(index, shown.length), 0, { row, key, leaving: true })
+  }
+  return shown
 }

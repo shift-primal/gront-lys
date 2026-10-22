@@ -29,14 +29,14 @@ function prefixOf(type: string): string {
     : m.countdown_deadline()
 }
 
-// "14. nov.": the short date a countdown shows from 14 days out, read as UTC so the day never shifts.
+// "14. nov.": the short date a countdown shows from 14 days out (and a closed row its closing day), read as UTC so the day never shifts.
 const shortDate = new Intl.DateTimeFormat('nb-NO', {
   day: 'numeric',
   month: 'short',
   timeZone: 'UTC',
 })
 
-function dateText(day: string): string {
+export function dateText(day: string): string {
   return shortDate.format(new Date(`${day}T00:00:00Z`))
 }
 
@@ -107,4 +107,20 @@ export function CaseCountdown({
       text={countdownText(view, type)}
     />
   )
+}
+
+// The countdown's words without the prefix ("om 2 dager", "3 dager over", "i dag", "14. nov."),
+// for the record's Frist cell, whose label already says "Frist" or "Dato" (spec 0032, AC-17).
+export function countdownValue(view: CountdownView): string {
+  const p = parts(view, '')
+  return [view.kind === 'days' ? p.prefix : undefined, p.value, p.unit]
+    .filter(Boolean)
+    .join(' ')
+}
+
+// "Frist" or "Dato" for a kind, as the facts strip labels its first cell.
+export function dateLabel(type: string): string {
+  return caseTypeOf(type).dateKind === 'date'
+    ? m.case_fact_date()
+    : m.case_fact_due()
 }
