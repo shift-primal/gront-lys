@@ -26,7 +26,8 @@ const rowStyles =
 const actionStyles =
   'cursor-pointer transition-colors duration-(--motion-fast) ease-ui hover:bg-hover active:relative active:z-1 active:bg-hover active:shadow-raised focus-visible:-outline-offset-4'
 
-// One row: a leading slot (kind badge or avatar), a title on one line, a muted second line, and a
+// One row: a leading slot (kind badge or avatar), a title on one line (two below 768px, where the
+// countdown leaves it little room), a muted second line, and a
 // trailing slot (countdown, status, chevron or one button). A row that opens something is one link:
 // pass the link element as `render` (the router's `Link`) or `onClick` for a button. Its name comes
 // from its content, so it always holds the visible text (WCAG 2.5.3): `reference` read before the
@@ -61,7 +62,7 @@ export function ListRow({
         <span className="flex w-13 shrink-0 justify-center">{lead}</span>
       ) : null}
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold leading-tight">
+        <span className="line-clamp-2 font-semibold leading-tight md:line-clamp-1">
           {reference ? (
             <span className="sr-only">{`${reference}: `}</span>
           ) : null}

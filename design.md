@@ -83,7 +83,7 @@ The Grønt Lys mark: a dark tile (`--c-mark-tile`, `--r-mark`, `--size-mark`) wi
 
 ### ListRow and ListRows
 
-The one list pattern. `ListRows` is the list: hairlines between rows, edge to edge from the gutter (`nested` inside something that already runs edge to edge, like a Fold). `ListRow` is one row, at least `--row-h` high: a leading slot (a `KindBadge` or an `Avatar`), a title on one line, a muted second line, and a trailing slot (a `Countdown`, a status, a chevron or one button).
+The one list pattern. `ListRows` is the list: hairlines between rows, edge to edge from the gutter (`nested` inside something that already runs edge to edge, like a Fold). `ListRow` is one row, at least `--row-h` high: a leading slot (a `KindBadge` or an `Avatar`), a title on one line (two below 768px, so a phone still shows enough of it), a muted second line, and a trailing slot (a `Countdown`, a status, a chevron or one button).
 A row that opens something is one link: pass the router's `Link` as `render` (or `onClick` for a button) and `label`, its accessible name holding the reference, title, second line and countdown text. `selected` marks the record open beside the list (an inset outline in `--c-primary`, `aria-current`). `leaving` folds the row away in `--motion-slow`; the list keeps the removed row that long before it drops it.
 States: rest, hover, pressed (raised), focus (ring drawn inside), selected, leaving. Keyboard: Tab reaches each row, Enter opens it.
 
