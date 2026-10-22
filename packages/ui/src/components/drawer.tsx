@@ -38,11 +38,11 @@ export function Drawer({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-backdrop transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-backdrop transition-opacity duration-(--motion-fast) data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
           finalFocus={finalFocus}
           className={cn(
-            'fixed z-50 flex max-w-full flex-col gap-4 overflow-y-auto bg-surface p-4 shadow-dialog transition-transform duration-150 focus-visible:outline-none',
+            'fixed z-50 flex max-w-full flex-col gap-4 overflow-y-auto bg-surface p-4 shadow-overlay transition-transform duration-(--motion-fast) focus-visible:outline-none',
             sides[side],
           )}
         >

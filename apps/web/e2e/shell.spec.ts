@@ -26,24 +26,31 @@ async function axeViolations(page: Page) {
 test.describe('on a phone', () => {
   test.use({ viewport: phone })
 
-  test('the top bar has the page title and the theme menu; a tab bar holds the first items and Meny', async ({
+  // Spec 0032, AC-5 and AC-8.
+  test('the header carries the brand, the school and role, and the account button; five tabs by role sit below', async ({
     page,
     leader,
   }) => {
     await open(page, schoolHome(leader))
     const banner = page.getByRole('banner')
     await expect(banner).toBeVisible()
-    await expect(banner).toContainText('Innboks')
-    await expect(page.getByRole('button', { name: 'Utseende' })).toBeVisible()
+    await expect(banner).toContainText('Grønt Lys')
+    await expect(banner).toContainText(leader.schools[0]?.name ?? '')
+    await expect(banner).toContainText('Faglig leder')
+    await expect(banner.getByRole('button', { name: /Konto$/ })).toBeVisible()
     const tabs = page.getByRole('navigation', { name: 'Snarveier' })
     await expect(tabs).toBeVisible()
-    await expect(tabs.getByRole('link', { name: 'Innboks' })).toHaveAttribute(
+    await expect(tabs.getByRole('link')).toHaveText([
+      /I dag/,
+      'Saker',
+      'Meld',
+      'Årsplan',
+      'Meny',
+    ])
+    await expect(tabs.getByRole('link', { name: /^I dag/ })).toHaveAttribute(
       'aria-current',
       'page',
     )
-    await expect(
-      tabs.getByRole('button', { name: 'Meny', exact: true }),
-    ).toBeVisible()
     await expect(
       page.getByRole('navigation', { name: 'Hovedmeny' }),
     ).toHaveCount(0)
@@ -65,78 +72,66 @@ test.describe('on a phone', () => {
     expect(mainBottom).toBeLessThanOrEqual(tabsTop + 1)
   })
 
-  test('Meny opens the whole menu as a sheet by keyboard; it traps focus, and Escape closes it and returns focus', async ({
+  test("Meny is a page with the role's groups as rows, Konto and the line about tracking", async ({
     page,
     leader,
   }) => {
     await open(page, schoolHome(leader))
-    const opener = page.getByRole('button', { name: 'Meny', exact: true })
-    await opener.focus()
-    await page.keyboard.press('Enter')
-    const sheet = page.getByRole('dialog', { name: 'Meny', exact: true })
-    await expect(sheet).toBeVisible()
-    await expect(
-      sheet.getByRole('navigation', { name: 'Hovedmeny' }),
-    ).toBeVisible()
-    await expect(sheet).toContainText('Grønt Lys bruker ingen sporingskapsler')
-    const row = await sheet.getByRole('link', { name: 'Innboks' }).boundingBox()
-    expect(row?.height ?? 0).toBeGreaterThanOrEqual(48)
-    expect(await axeViolations(page), 'axe with the sheet open').toEqual([])
-    for (let i = 0; i < 6; i++) {
-      await page.keyboard.press('Tab')
-      // A focus guard may hold focus for a moment before it sends focus back in.
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() =>
-              Boolean(document.activeElement?.closest('[role="dialog"]')),
-            ),
-          { message: 'focus stays in the sheet' },
-        )
-        .toBe(true)
-    }
-    await page.keyboard.press('Escape')
-    await expect(sheet).toBeHidden()
-    await expect(opener).toBeFocused()
-  })
-
-  test('a click outside closes the sheet and returns focus to Meny', async ({
-    page,
-    leader,
-  }) => {
-    await open(page, schoolHome(leader))
-    const opener = page.getByRole('button', { name: 'Meny', exact: true })
-    await opener.click()
-    const sheet = page.getByRole('dialog', { name: 'Meny', exact: true })
-    await expect(sheet).toBeVisible()
-    await page.mouse.click(phone.width / 2, 20)
-    await expect(sheet).toBeHidden()
-    await expect(opener).toBeFocused()
-  })
-
-  test('the current page link closes the sheet and returns focus to Meny', async ({
-    page,
-    leader,
-  }) => {
-    // The school opens on Innboks (spec 0007, AC-8); a link to another page sends focus to
-    // main instead (handleNavigate in app-shell.tsx).
-    await open(page, schoolHome(leader))
-    const opener = page.getByRole('button', { name: 'Meny', exact: true })
-    await opener.click()
     await page
-      .getByRole('dialog', { name: 'Meny', exact: true })
-      .getByRole('link', { name: 'Innboks' })
+      .getByRole('navigation', { name: 'Snarveier' })
+      .getByRole('link', { name: 'Meny' })
       .click()
-    await expect(page.getByRole('dialog')).toBeHidden()
-    await expect(page).toHaveURL(new RegExp(`${schoolHome(leader)}/innboks$`))
-    await expect(opener).toBeFocused()
+    await expect(page).toHaveURL(new RegExp(`${schoolHome(leader)}/meny$`))
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Meny' }),
+    ).toBeVisible()
+    for (const label of ['Plan og folk', 'Skolen', 'Konto']) {
+      await expect(
+        page.getByRole('heading', { level: 2, name: label }),
+      ).toBeVisible()
+    }
+    const row = await page.getByRole('link', { name: 'Lærere' }).boundingBox()
+    expect(row?.height ?? 0).toBeGreaterThanOrEqual(72)
+    // I dag and Saker have their own tabs, so Meny does not repeat them.
+    await expect(
+      page.getByRole('main').getByRole('link', { name: 'Saker' }),
+    ).toHaveCount(0)
+    await expect(page.getByRole('main')).toContainText(
+      'Grønt Lys bruker ingen sporingskapsler',
+    )
+    await page.getByRole('button', { name: 'Meld fra om et problem' }).click()
+    await expect(
+      page.getByRole('dialog', { name: 'Meld fra om et problem' }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+    expect(await axeViolations(page), 'axe on Meny').toEqual([])
+  })
+
+  test('Meld rises out of the tab bar and opens the report form', async ({
+    page,
+    leader,
+  }) => {
+    await open(page, schoolHome(leader))
+    const tabs = page.getByRole('navigation', { name: 'Snarveier' })
+    const meld = tabs.getByRole('link', { name: 'Meld' })
+    // The round button inside the link rises above the bar's top edge.
+    const [meldBox, barBox] = await Promise.all([
+      meld.locator('span').first().boundingBox(),
+      tabs.boundingBox(),
+    ])
+    expect(meldBox?.y ?? 0).toBeLessThan(barBox?.y ?? 0)
+    await meld.click()
+    await expect(page.getByLabel('Kort tittel')).toBeVisible()
   })
 
   test('the controls are at least 44px high', async ({ page, leader }) => {
     await open(page, schoolHome(leader))
-    for (const name of ['Meny', 'Utseende']) {
-      const box = await page.getByRole('button', { name }).boundingBox()
-      expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44)
+    const box = await page.getByRole('button', { name: /Konto$/ }).boundingBox()
+    expect(box?.height ?? 0, 'account button').toBeGreaterThanOrEqual(44)
+    const tabs = page.getByRole('navigation', { name: 'Snarveier' })
+    for (const name of ['Saker', 'Meny']) {
+      const tab = await tabs.getByRole('link', { name }).boundingBox()
+      expect(tab?.height ?? 0, name).toBeGreaterThanOrEqual(44)
     }
   })
 })
@@ -144,7 +139,8 @@ test.describe('on a phone', () => {
 test.describe('on a desktop', () => {
   test.use({ viewport: desktop })
 
-  test('the sidebar holds the brand and the navigation; the top bar holds the theme menu on the right', async ({
+  // Spec 0032, AC-6 and AC-7.
+  test('the sidebar holds Meld, the groups and Konto; the current item is an outline, never a fill', async ({
     page,
     leader,
   }) => {
@@ -154,49 +150,31 @@ test.describe('on a desktop', () => {
     await expect(page.getByRole('navigation')).toHaveCount(1)
     await expect(page.getByRole('banner')).toHaveCount(1)
     await expect(
-      page.getByRole('button', { name: 'Meny', exact: true }),
-    ).toBeHidden()
-    const link = nav.getByRole('link', { name: 'Innboks' })
+      nav.getByRole('link', { name: 'Meld', exact: true }),
+    ).toBeVisible()
+    for (const label of ['Plan og folk', 'Skolen', 'Konto']) {
+      await expect(nav.getByText(label, { exact: true })).toBeVisible()
+    }
+    const link = nav.getByRole('link', { name: /^I dag/ })
     await expect(link).toHaveAttribute('aria-current', 'page')
     const linkBox = await link.boundingBox()
     expect(linkBox?.height ?? 0).toBeGreaterThanOrEqual(40)
-    const theme = await page
-      .getByRole('button', { name: 'Utseende' })
+    const look = await link.evaluate((el) => {
+      const css = getComputedStyle(el)
+      return {
+        bg: css.backgroundColor,
+        border: css.borderTopColor,
+        weight: css.fontWeight,
+      }
+    })
+    expect(look.bg).toBe('rgba(0, 0, 0, 0)')
+    expect(look.border).not.toBe('rgba(0, 0, 0, 0)')
+    expect(Number(look.weight)).toBeGreaterThanOrEqual(700)
+    const account = await page
+      .getByRole('button', { name: /Konto$/ })
       .boundingBox()
-    expect(theme?.x ?? 0).toBeGreaterThan(desktop.width / 2)
-    expect(theme?.y ?? 9999).toBeLessThan(56)
-  })
-
-  test('the sidebar collapses to icons, keeps the names, shows a tooltip on focus, and remembers the choice', async ({
-    page,
-    leader,
-  }) => {
-    await open(page, schoolHome(leader))
-    await page.getByRole('button', { name: 'Skjul menyen' }).click()
-    const nav = page.getByRole('navigation', { name: 'Hovedmeny' })
-    const navBox = await nav.boundingBox()
-    expect(navBox?.width ?? 999).toBeLessThan(72)
-    const link = nav.getByRole('link', { name: 'Innboks' })
-    await expect(link).toBeVisible()
-    // Tab from the skip link, so the focus is keyboard focus.
-    await page.getByRole('link', { name: 'Hopp til innhold' }).focus()
-    await page.keyboard.press('Tab')
-    await expect(link).toBeFocused()
-    await expect(
-      page.locator('[aria-hidden="true"]', { hasText: /^Innboks$/ }),
-    ).toBeVisible()
-    expect(await axeViolations(page), 'axe with the sidebar collapsed').toEqual(
-      [],
-    )
-
-    await page.reload()
-    await page.waitForFunction(() => !('$_TSR' in window))
-    const expand = page.getByRole('button', { name: 'Vis hele menyen' })
-    await expect(expand).toBeVisible()
-    await expand.click()
-    await expect(
-      page.getByRole('button', { name: 'Skjul menyen' }),
-    ).toBeVisible()
+    expect(account?.x ?? 0).toBeGreaterThan(desktop.width / 2)
+    expect(account?.y ?? 9999).toBeLessThan(64)
   })
 
   test('the skip link is first and moves focus to main', async ({
@@ -221,14 +199,14 @@ test.describe('on a desktop', () => {
     expect(active).toBe('BODY')
   })
 
-  test('the theme menu sets, keeps and clears the choice', async ({
+  test('Tema in the account menu sets, keeps and clears the choice', async ({
     page,
     leader,
   }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await open(page, schoolHome(leader))
     const html = page.locator('html')
-    const trigger = page.getByRole('button', { name: 'Utseende' })
+    const trigger = page.getByRole('button', { name: /Konto$/ })
     await expect(html).not.toHaveAttribute('data-theme', /.*/)
 
     await trigger.click()
@@ -255,28 +233,29 @@ test.describe('on a desktop', () => {
     expect(cookies.find((c) => c.name === 'theme')).toBeUndefined()
   })
 
-  test('the theme menu works by keyboard, closes on Escape and returns focus', async ({
+  test('the account menu works by keyboard, closes on Escape and returns focus', async ({
     page,
     leader,
   }) => {
     await open(page, schoolHome(leader))
-    const trigger = page.getByRole('button', { name: 'Utseende' })
+    const trigger = page.getByRole('button', { name: /Konto$/ })
     await trigger.focus()
     await page.keyboard.press('Enter')
     const menu = page.getByRole('menu')
     await expect(menu).toBeVisible()
+    await expect(menu).toContainText('Faglig leder')
     expect(await axeViolations(page), 'axe with the menu open').toEqual([])
     await page.keyboard.press('Escape')
     await expect(menu).toBeHidden()
     await expect(trigger).toBeFocused()
   })
 
-  test('a click outside closes the theme menu', async ({ page, leader }) => {
+  test('a click outside closes the account menu', async ({ page, leader }) => {
     await open(page, schoolHome(leader))
-    await page.getByRole('button', { name: 'Utseende' }).click()
+    await page.getByRole('button', { name: /Konto$/ }).click()
     const menu = page.getByRole('menu')
     await expect(menu).toBeVisible()
-    await page.mouse.click(900, 300)
+    await page.mouse.click(900, 400)
     await expect(menu).toBeHidden()
   })
 
@@ -288,7 +267,7 @@ test.describe('on a desktop', () => {
     await page.context().setOffline(true)
     await page
       .getByRole('navigation', { name: 'Hovedmeny' })
-      .getByRole('link', { name: 'Meld avvik' })
+      .getByRole('link', { name: 'Meld', exact: true })
       .click()
     await expect(
       page.getByRole('heading', { level: 1, name: 'Siden kunne ikke lastes' }),
@@ -311,7 +290,7 @@ test.describe('under the strict Content Security Policy', () => {
     request,
     leader,
   }) => {
-    const path = `${schoolHome(leader)}/innboks`
+    const path = `${schoolHome(leader)}/i-dag`
     const first = await request.get(path)
     const second = await request.get(path)
     const policy = first.headers()['content-security-policy']
@@ -327,7 +306,7 @@ test.describe('under the strict Content Security Policy', () => {
     page,
     leader,
   }) => {
-    const response = await page.goto(`${schoolHome(leader)}/innboks`)
+    const response = await page.goto(`${schoolHome(leader)}/i-dag`)
     const nonce = nonceOf(response?.headers()['content-security-policy'])
     const scripts = await page.evaluate(() =>
       [...document.querySelectorAll('script')]
@@ -346,7 +325,7 @@ test.describe('under the strict Content Security Policy', () => {
     const nav = page.getByRole('navigation', { name: 'Hovedmeny' })
     expect(
       await nav
-        .getByRole('link', { name: 'Innboks' })
+        .getByRole('link', { name: /^I dag/ })
         .first()
         .evaluate((el) =>
           Object.keys(el).some((key) => key.startsWith('__reactFiber$')),
@@ -355,7 +334,7 @@ test.describe('under the strict Content Security Policy', () => {
     await page.evaluate(() => {
       ;(window as { stayed?: boolean }).stayed = true
     })
-    await nav.getByRole('link', { name: 'Meld avvik' }).first().click()
+    await nav.getByRole('link', { name: 'Meld', exact: true }).click()
     await expect(page.getByLabel('Kort tittel')).toBeVisible()
     expect(
       await page.evaluate(() => (window as { stayed?: boolean }).stayed),

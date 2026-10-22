@@ -365,7 +365,7 @@ test('the teacher confirms on "Min plan" and the faglig leder withdraws', async 
   const mine = await signedInContext(browser, baseURL ?? '', teacher, {
     viewport: { width: 390, height: 844 },
   })
-  await open(mine.page, `/s/${school.slug}/innboks`)
+  await open(mine.page, `/s/${school.slug}/i-dag`)
   await expect(
     mine.page.getByText('Du har 1 gjennomføring å bekrefte'),
   ).toBeVisible()
@@ -441,9 +441,9 @@ test('the teacher confirms on "Min plan" and the faglig leder withdraws', async 
 
   // Office has no "Årsplan" in the menu and gets the not found page.
   const desk = await signedInContext(browser, baseURL ?? '', office)
-  await open(desk.page, `/s/${school.slug}/innboks`)
+  await open(desk.page, `/s/${school.slug}/i-dag`)
   await expect(
-    desk.page.getByRole('heading', { name: 'Innboks', level: 1 }),
+    desk.page.getByRole('heading', { name: 'I dag', level: 1 }),
   ).toBeVisible()
   await expect(desk.page.getByRole('link', { name: 'Årsplan' })).toHaveCount(0)
   await open(desk.page, `/s/${school.slug}/arsplan`)

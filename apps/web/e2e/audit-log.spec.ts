@@ -183,7 +183,7 @@ test('a teacher gets not found on the school log', async ({
     baseURL ?? '',
     account,
   )
-  await open(page, `/s/${school.slug}/innboks`)
+  await open(page, `/s/${school.slug}/i-dag`)
   await expect(
     page.getByRole('link', { name: 'Logg', exact: true }),
   ).toHaveCount(0)

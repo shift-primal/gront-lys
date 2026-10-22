@@ -75,8 +75,8 @@ export function CasePage({
       <nav aria-label={m.case_breadcrumb_label()}>
         <ol className="flex flex-wrap gap-2 text-sm text-text-muted">
           <li>
-            <Link to="/s/$schoolSlug/innboks" params={{ schoolSlug }}>
-              {m.nav_inbox()}
+            <Link to="/s/$schoolSlug/i-dag" params={{ schoolSlug }}>
+              {m.nav_today()}
             </Link>
           </li>
           <li aria-hidden>/</li>

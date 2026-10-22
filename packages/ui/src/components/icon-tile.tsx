@@ -28,7 +28,7 @@ export function IconTile({
       aria-hidden
       className={cn(
         'inline-flex shrink-0 items-center justify-center border',
-        size === 'md' ? 'size-9 rounded-icon' : 'size-14 rounded-tile',
+        size === 'md' ? 'size-9 rounded-control' : 'size-14 rounded-control',
         tones[tone],
       )}
     >

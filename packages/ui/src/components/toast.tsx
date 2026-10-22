@@ -34,13 +34,13 @@ function ToastList() {
   return (
     <BaseToast.Viewport
       aria-label={notifications}
-      className="fixed inset-x-4 bottom-toast z-50 mx-auto flex flex-col gap-2 md:w-96"
+      className="fixed inset-x-4 bottom-toast z-50 mx-auto flex flex-col gap-2 md:w-112 lg:inset-x-auto lg:right-6"
     >
       {toasts.map((item) => (
         <BaseToast.Root
           key={item.id}
           toast={item}
-          className="flex items-start gap-3 rounded-card border border-border bg-surface p-4 text-text shadow-popover transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
+          className="flex items-start gap-3 rounded-overlay border border-border bg-surface py-3 ps-4 pe-2 text-text shadow-overlay transition duration-(--motion-base) ease-ui data-ending-style:opacity-0 data-starting-style:translate-y-2 data-starting-style:opacity-0"
         >
           <BaseToast.Content className="min-w-0 flex-1">
             <BaseToast.Title className="font-medium" />

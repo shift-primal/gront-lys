@@ -362,7 +362,7 @@ test('a faglig leder assigns and ends a deputy area with step up', async ({
   await context.close()
 })
 
-// The self path (AC-1, AC-4, AC-6): the teacher sees their own card through "Mitt lærerkort",
+// The self path (AC-1, AC-4, AC-6): the teacher sees their own card through "Mitt kort",
 // with no "Endre" until the leader allows the contact, then changes their mobile. The list is not
 // theirs to open.
 test('a teacher opens their own card and changes their mobile once allowed', async ({
@@ -382,8 +382,8 @@ test('a teacher opens their own card and changes their mobile once allowed', asy
     familyName: 'Lærer',
   })
   const own = await signedInContext(browser, baseURL ?? '', teacher)
-  await open(own.page, `/s/${school.slug}/innboks`)
-  await own.page.getByRole('link', { name: 'Mitt lærerkort' }).first().click()
+  await open(own.page, `/s/${school.slug}/i-dag`)
+  await own.page.getByRole('link', { name: 'Mitt kort' }).first().click()
   await expect(
     own.page.getByRole('heading', { name: 'Ola Lærer', level: 1 }),
   ).toBeVisible()

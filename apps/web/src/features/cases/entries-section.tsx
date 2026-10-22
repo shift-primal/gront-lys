@@ -408,7 +408,7 @@ export function EntriesSection({
       {section.canAdd ? (
         <form
           aria-label={words?.add() ?? title}
-          className="flex flex-col gap-4 border-t border-border pt-4"
+          className="flex flex-col gap-6 border-t border-border pt-4"
           onSubmit={(event) => {
             event.preventDefault()
             void form.handleSubmit()

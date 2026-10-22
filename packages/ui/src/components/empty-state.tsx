@@ -20,7 +20,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-start gap-3 rounded-card border border-dashed border-border-control bg-surface p-6 text-text',
+        'flex flex-col items-start gap-3 border border-dashed border-border-control bg-surface p-6 text-text',
         className,
       )}
     >

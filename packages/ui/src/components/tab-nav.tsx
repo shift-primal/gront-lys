@@ -7,7 +7,7 @@ import { cn } from '../lib/cn'
 // page, use `Tabs`. The row scrolls sideways, which clips anything drawn outside it, so the focus
 // ring is drawn inside the tab.
 export const tabLinkStyles =
-  'inline-flex min-h-control shrink-0 items-center gap-2 border-b-4 border-transparent px-4 text-base font-medium text-text-muted no-underline transition-colors duration-150 ease-ui hover:bg-nav-current-bg focus-visible:-outline-offset-4 aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-text'
+  'inline-flex min-h-control shrink-0 items-center gap-2 border-b-4 border-transparent px-4 text-base font-medium text-text-muted no-underline transition-colors duration-(--motion-fast) ease-ui hover:bg-hover focus-visible:-outline-offset-4 aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-text'
 
 // The nav needs an accessible name, so TypeScript asks for one.
 export function TabNav({

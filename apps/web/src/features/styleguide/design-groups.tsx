@@ -36,10 +36,16 @@ const swatches = [
   'text-muted',
   'border',
   'border-control',
+  'hover',
+  'note',
   'primary',
   'on-primary',
+  'meld',
   'focus',
-  'nav-current-bg',
+  'head',
+  'head-text',
+  'mark-tile',
+  'lens',
   'ok',
   'ok-bg',
   'ok-bd',
@@ -52,6 +58,12 @@ const swatches = [
   'info',
   'info-bg',
   'info-bd',
+  'kind-avv',
+  'kind-tea',
+  'kind-til',
+  'kind-hos',
+  'kind-mot',
+  'kind-plan',
 ] as const
 
 // Each swatch reads its value from the page, so it shows the colour of the current theme.
@@ -105,13 +117,14 @@ export function StatusGroup() {
 }
 
 const typeScale = [
-  ['text-xs', '13 px'],
+  ['text-xs', '12 px'],
+  ['text-label', '13 px'],
   ['text-sm', '14 px'],
   ['text-base', '16 px'],
   ['text-lg', '18 px'],
-  ['text-xl', '20 px'],
-  ['text-2xl', '24 px'],
-  ['text-3xl', '30 px'],
+  ['text-xl', '22 px'],
+  ['text-2xl', '26 px'],
+  ['text-3xl', '32 px'],
 ] as const
 
 export function TypeGroup() {
@@ -132,7 +145,7 @@ export function TypeGroup() {
         <span
           className={cn(
             buttonStyles({ variant: 'primary' }),
-            'cursor-default outline-2 outline-offset-2 outline-focus outline-solid',
+            'cursor-default outline-3 outline-offset-2 outline-focus outline-solid',
           )}
         >
           {m.styleguide_focus_sample()}
@@ -140,7 +153,7 @@ export function TypeGroup() {
         <span
           className={cn(
             buttonStyles({ variant: 'secondary' }),
-            'cursor-default outline-2 outline-offset-2 outline-focus outline-solid',
+            'cursor-default outline-3 outline-offset-2 outline-focus outline-solid',
           )}
         >
           {m.styleguide_focus_sample()}
@@ -153,7 +166,7 @@ export function TypeGroup() {
 export function SurfacesGroup() {
   return (
     <Group title={m.styleguide_surfaces()}>
-      <div className="flex flex-col gap-4 rounded-card bg-bg p-4">
+      <div className="flex flex-col gap-4 bg-bg p-4">
         <span className="text-sm text-text-muted">
           {m.styleguide_surface_page()}
         </span>
@@ -161,7 +174,7 @@ export function SurfacesGroup() {
           <span className="text-sm text-text-muted">
             {m.styleguide_surface_card()}
           </span>
-          <div className="mt-3 rounded-card border border-border bg-surface p-4 shadow-popover">
+          <div className="mt-3 border border-border bg-surface p-4 shadow-overlay">
             <span className="text-sm text-text-muted">
               {m.styleguide_surface_raised()}
             </span>
@@ -259,7 +272,7 @@ export function ScreenPatternsGroup() {
           {m.styleguide_progress()}
         </span>
       </div>
-      <div className="flex max-w-text flex-col gap-2 rounded-card border border-warning-bd bg-warning-bg p-4">
+      <div className="flex max-w-text flex-col gap-2 border border-warning-bd bg-warning-bg p-4">
         <span className="inline-flex items-center gap-2 font-semibold text-warning">
           <Icon icon={Clock} />
           {m.styleguide_tea_line()}

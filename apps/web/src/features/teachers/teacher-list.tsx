@@ -98,7 +98,7 @@ export function TeacherListPage({
       <search>
         <form
           noValidate
-          className="flex flex-col gap-4 sm:flex-row sm:items-end"
+          className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-4"
           onSubmit={(event) => {
             event.preventDefault()
             go({ sok: typed.trim(), status, klasse: classCode, sort })

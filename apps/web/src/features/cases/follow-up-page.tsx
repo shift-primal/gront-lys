@@ -173,7 +173,7 @@ export function FollowUpPage({
         <form
           method="post"
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault()
             void form.handleSubmit()
@@ -254,7 +254,7 @@ export function FollowUpPage({
             </div>
             <div id={detailsId} hidden={!detailsOpen}>
               {detailsOpen ? (
-                <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-6">
                   <form.Field name="text">
                     {(field) => (
                       <Field

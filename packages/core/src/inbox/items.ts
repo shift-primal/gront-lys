@@ -124,6 +124,10 @@ export type InboxItem = {
   readonly kind: string
   readonly classLabel?: string
   readonly title: string
+  // The case's stage and due date, for the row's countdown and the I dag window (spec 0032,
+  // AC-10, AC-13).
+  readonly stage: CaseStage
+  readonly dueOn?: string
   readonly group: InboxGroup
   readonly badge: InboxBadge
   readonly reason: InboxReason
@@ -536,6 +540,8 @@ export function inboxItems(
           kind: c.type,
           classLabel: c.classLabel,
           title: c.title,
+          stage: c.stage,
+          dueOn: c.dueOn,
           group: groupOf(shown.badge, c.stage),
           ...shown,
         },

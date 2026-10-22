@@ -69,9 +69,8 @@ test('a teacher reports a TEA deviation, and the faglig leder sees it at triage'
     viewport: phone,
   })
   const page = asTeacher.page
-  await open(page, `${base}/innboks`)
-  await page.getByRole('link', { name: 'Meld TEA-avvik' }).click()
-  await page.waitForURL(`**${base}/tea-avvik/ny`)
+  // The form opens on its own address (the Meld chooser leads to it from spec 0032's M2).
+  await open(page, `${base}/tea-avvik/ny`)
   await expect(
     page.getByRole('heading', { level: 1, name: 'Meld TEA-avvik' }),
   ).toBeVisible()
@@ -136,7 +135,7 @@ test('a teacher reports a TEA deviation, and the faglig leder sees it at triage'
     viewport: phone,
   })
   const lp = asLeader.page
-  await open(lp, `${base}/innboks`)
+  await open(lp, `${base}/i-dag`)
   await expect(lp.getByText(title)).toBeVisible()
   await expect(lp.getByText('40213')).toHaveCount(0)
   await open(lp, `${base}/sak/TEA-1`)
@@ -397,9 +396,15 @@ test('"TEA-avvik" lists TEA deviations, with the leader filters for the faglig l
     viewport: phone,
   })
   const page = asLeader.page
-  await open(page, `${base}/innboks`)
+  await open(page, `${base}/i-dag`)
   const inbox = page.getByRole('main')
-  await expect(inbox.getByText('Etterregistrering')).toBeVisible()
+  // Under Senere or Neste by its stage, the countdown says so, never red (spec 0032, AC-13).
+  if (await inbox.getByText('Senere', { exact: true }).count()) {
+    await inbox.getByText('Senere', { exact: true }).click()
+  }
+  await expect(
+    inbox.getByText('etterregistrert', { exact: true }).first(),
+  ).toBeVisible()
   await expect(inbox.getByText('40213')).toHaveCount(0)
 
   // The list, with the leader filters.

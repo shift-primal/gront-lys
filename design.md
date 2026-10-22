@@ -1,77 +1,121 @@
 # Design system
 
-source: spec 0005 (`docs/specs/0005-design-system-ui-foundation/index.md`)
-character: calm, plain, trustworthy. A tool a faglig leder opens between lessons, on a phone or a desk, and trusts at a glance.
+source: spec 0032 (`docs/specs/0032-ui-rework-sanntid/index.md`), on the behaviour rules of spec 0005 (`docs/specs/0005-design-system-ui-foundation/index.md`)
+character: Sanntid. Light, calm and plain, like a well kept timetable: square rows that run edge to edge, a countdown on each, a soft status band that says whether the school is in order. A tool a faglig leder opens between lessons, on a phone or a desk, and trusts at a glance.
 
-The token values live in `packages/ui/src/styles/tokens.css`. This file holds the art direction and the rules. It never repeats a value; it names the token.
+The token values live in `packages/ui/src/styles/tokens.css` (the table they came from is spec 0032's `0032-tokens.md`). This file holds the art direction and the rules. It never repeats a value; it names the token.
 
 ## Build mandate
 
 - Build a page by composing the parts in `packages/ui`. Never style from scratch.
 - Use tokens only. No hex, rgb or hsl value and no arbitrary Tailwind value such as `w-[37px]` outside `tokens.css`. A test scans for them.
 - Light and dark are both first class. Check every page in both.
-- A status is never told by colour alone. Pair it with an icon and a word.
-- Every control works with the keyboard, shows a visible focus ring, and is at least 44px high on a phone.
+- A status is never told by colour alone. Pair it with an icon and a word. A kind colour never stands for a status.
+- Every control works with the keyboard, shows a visible focus ring that follows its own shape, and is `--control-h` high.
 - Every page works at 390px wide with no sideways scroll.
+- Lists are rows, not cards. Records are a head, a facts strip, the route line, one action, then folds.
 
-The target design for the screens is the 2026-10 handoff in [docs/design/handoff](docs/design/handoff/README.md). [docs/design/screens.md](docs/design/screens.md) maps each screen to its route, its components and the scope feature it waits on.
+The visual target is the Sanntid prototype in [docs/design/sanntid/prototype.html](docs/design/sanntid/prototype.html); where it and spec 0032 differ, the spec wins. [docs/design/screens.md](docs/design/screens.md) maps each screen to its route. The 2026-10 handoff in `docs/design/handoff` is history: its copy, screen inventory and GDPR rules still hold, its look does not.
 
 ## Voice
 
-Plain bokmål. Short sentences. Say what the person can do, not what the system is. No role codes, no spec IDs, no internal names in the UI. Every UI string is a Paraglide message in `packages/i18n/messages/nb.json`; components in `packages/ui` hold no text of their own and take it from props or from the `UiStrings` context.
+Plain bokmål. Short sentences. Say what the person can do, not what the system is. No role codes, no spec IDs, no internal names in the UI. Numbers up to six are words in a sentence ("To frister nærmer seg"), digits in counts. Every UI string is a Paraglide message in `packages/i18n/messages/nb.json`; components in `packages/ui` hold no text of their own and take it from props or from the `UiStrings` context.
 
 ## Colour
 
-Colours come in pairs for light and dark, set on `:root`. The brand is teal green (`#4cbc9a`), with warm yellow (`#fec64f`) for warning and coral (`#fb6c58`) for danger. In light mode those three bright shades are fills and borders only (the `-bd` tokens); text and icons use darker shades (`--c-ok`, `--c-warning`, `--c-danger`) so they pass AA. Buttons on `--c-primary` use dark text (`--c-on-primary`) in both themes. Green is also the "ok" status, so a status always carries an icon and a label.
+Colours come in pairs for light and dark, set on `:root`. Green (`--c-primary`) is the main colour and marks actions and the current place only: main buttons, pressed chips, the current nav item, links and the Meld button (`--c-meld`). In light mode the neutrals lean faintly toward the green; in dark mode no surface carries green at all: the ground, panels, lines and header are a neutral charcoal, and green appears only on accents.
+
+Red, amber and green fills belong to status (`--c-danger-bg`, `--c-warning-bg`, `--c-ok-bg`). The status green is a different, yellower shade than the main green, and a status always carries its icon and word, so the two never get mixed up. Kinds (`--c-kind-avv`, `--c-kind-tea`, `--c-kind-til`, `--c-kind-hos`, `--c-kind-mot`, `--c-kind-plan`) use hues that are never a status: TEA is berry, not the danger red, and PLAN is slate, not the ok green. Badge text on every kind is `--c-on-kind`.
 
 | Role | Tokens |
 |---|---|
-| Page and card | `--c-bg`, `--c-surface` |
+| Page, panel, hover, note | `--c-bg`, `--c-surface`, `--c-hover`, `--c-note` |
 | Text | `--c-text`, `--c-text-muted` |
-| Lines | `--c-border` for decoration, `--c-border-control` for inputs and anything that must be seen (3 to 1) |
-| Brand | `--c-primary`, `--c-primary-hover`, `--c-primary-active`, `--c-on-primary` |
-| Checked controls | `--c-checked`, `--c-on-checked`: a checked checkbox, switch and radio (the brand teal is under 3 to 1 on white) |
-| Focus | `--c-focus`, `--c-focus-offset` |
-| Status | text `--c-ok`, `--c-warning`, `--c-danger`, `--c-info`; fill `--c-ok-bg` and the rest; border, bar and segment `--c-ok-bd`, `--c-warning-bd`, `--c-danger-bd`, `--c-info-bd` |
+| Lines | `--c-border` for hairlines, `--c-border-control` for inputs and anything that must be seen (3 to 1) |
+| Main colour | `--c-primary`, `--c-primary-hover`, `--c-primary-active`, `--c-on-primary`; the Meld button `--c-meld`, `--c-on-meld` |
+| Checked controls | `--c-checked`, `--c-on-checked` |
+| Focus | `--c-focus` (blue, so it never blends into a green button), `--c-focus-offset` |
+| Header band | `--c-head`, `--c-head-text`, `--c-head-text-muted`, `--c-head-border`, `--c-head-hover` |
+| Brand mark | `--c-mark-tile`, `--c-lens`, `--c-lens-glow` (decoration, never text) |
+| Status | text `--c-ok`, `--c-warning`, `--c-danger`, `--c-info`; fill `--c-ok-bg` and the rest; hairline `--c-ok-bd`, `--c-warning-bd`, `--c-danger-bd`, `--c-info-bd` |
+| Kinds | `--c-kind-avv` and the rest, with `--c-on-kind` |
 | Danger button | `--c-danger`, `--c-danger-hover`, `--c-on-danger` |
 | Disabled | `--c-disabled-bg`, `--c-disabled-text` (exempt from contrast, still readable) |
-| Links | `--c-link`, `--c-link-visited` |
-| Overlay and navigation | `--c-backdrop`, `--c-nav-current-bg` |
+| Links and overlay | `--c-link`, `--c-link-visited`, `--c-backdrop` |
 
 Text pairs reach 4.5 to 1. Borders of controls, focus rings and meaningful icons reach 3 to 1. The pairs are listed in `packages/ui/src/styles/contrast-pairs.ts` and a test checks them in both modes. Tune a colour only through that test.
 
-In Tailwind the roles are classes: `bg-bg`, `bg-surface`, `text-text`, `text-text-muted`, `border-border`, `bg-primary`, `text-on-primary`, and so on. The default Tailwind palette is switched off, so `text-white` does not compile.
+In Tailwind the roles are classes: `bg-bg`, `bg-surface`, `bg-hover`, `text-text`, `text-text-muted`, `border-border`, `bg-primary`, `text-on-primary`, `bg-kind-tea`, and so on. The default Tailwind palette is switched off, so `text-white` does not compile.
 
 ## Type
 
-Public Sans, a variable font, served from our own origin (`--font-body`). It covers æ, ø and å. Body text is 16px with line height `--leading-body`. Headings use `--fw-semibold` and `--leading-heading`.
+Figtree, a variable font, served from our own origin (`--font-body`). It covers æ, ø and å. Body text is `--fs-base` with line height `--leading-body`; headings use `--fw-semibold` and `--leading-heading`, and the page `h1` is `--fs-2xl` with `--ls-heading`.
 
-Sizes, and only these: `--fs-xs`, `--fs-sm`, `--fs-base`, `--fs-lg`, `--fs-xl`, `--fs-2xl`, `--fs-3xl`. Weights: `--fw-normal`, `--fw-medium`, `--fw-semibold`, `--fw-bold`. Inputs stay at 16px or more so phones do not zoom in. Long Norwegian compound words wrap instead of overflowing.
+Seven sizes, and only these: `--fs-xs` (countdown prefixes, tab labels, stop labels), `--fs-sm` (second lines, hints, counts), `--fs-base` (body, row titles, inputs), `--fs-lg` (the wordmark, sheet titles, a countdown that is a word), `--fs-xl` (the status band's lead sentence, the big Frist in a facts strip), `--fs-2xl` (page `h1`, the countdown number), `--fs-3xl` (public page titles only). One label style, `--fs-label` at `--fw-bold`: section labels in capitals with `--ls-label`, and kind badges. Counts and countdowns use tabular figures (`tabular-nums`). Inputs stay at 16px or more so phones do not zoom in. Long Norwegian compound words wrap instead of overflowing.
 
-## Spacing and layout
+## Space and layout
 
-Spacing uses Tailwind's 4px step (`--space-unit`). The page gutter is `--gutter`: 16px on a phone, 24px from 768px, 32px from 1024px. Page content is at most `--width-page` wide; text and forms at most `--width-text`. The sidebar from 1024px is `--size-sidebar` wide. Controls are `--control-h` high: 44px below 768px, 36px above.
+Spacing uses Tailwind's 4px step (`--space-unit`) as one rhythm: 4, 8, 12, 16, 20, 24, 32, 40, 48. Fields sit 24px apart (`gap-6`), a form's submit row 32px below the last field. The page gutter is `--gutter`. Rows, bands, folds and panels run edge to edge: they pull out of the gutter (`-mx-gutter`) and keep their text the gutter in from their edges (`px-gutter`), so they must sit straight in a column padded by it. A list row is at least `--row-h` high. Controls are `--control-h` high. Page content is at most `--width-page` wide; text and forms at most `--width-text`. The sidebar from 1024px is `--size-sidebar` wide.
 
-## Radius, shadow and motion
+## Shape, elevation and motion
 
-Controls use `--r-control`, cards and dialogs use `--r-card`. Shadows (`--sh-popover`, `--sh-dialog`) appear only on popovers, drawers and dialogs, and on nothing else. State changes take `--motion-duration` with `--motion-ease`. All motion is off under `prefers-reduced-motion: reduce`.
+Rows, panels, bands and folds are square. Kind badges and status chips use `--r-badge`; buttons, inputs, chips and menu items `--r-control`; menus, dialogs and a sheet's top corners `--r-overlay`; the mark's tile `--r-mark`. Avatars and the Meld button are round.
+
+Flat is the default: rows, panels and bands use hairlines and no shadow. Three shadows, and only these: `--sh-raised` for the Meld button and a pressed row, `--sh-bar` (cast upward) for the tab bar and the sticky action bar, `--sh-overlay` for menus, sheets, dialogs and toasts.
+
+Motion is calm and light, one ease out curve (`--motion-ease`) in three durations: `--motion-fast` for hover, press and colour, `--motion-base` for a fold's chevron, chips and a toast arriving, `--motion-slow` for the route line advancing and a row folding away when it leaves a list. All motion is off under `prefers-reduced-motion: reduce`.
 
 ## Focus and keyboard
 
-Focus is a ring of `--focus-width` with a gap of `--focus-gap`, drawn with `outline` so it also shows in forced colors mode. The ring is never clipped. `main` is the only element exempt, because it is a programmatic target after a route change, not a control. The first focusable element on every page is the skip link.
+Focus is a ring of `--focus-width` in `--c-focus` with a gap of `--focus-gap`, drawn with `outline`, so it follows the element's own radius and also shows in forced colors mode. No rule changes a radius on focus. The ring is never clipped: inside a row or a scrolling strip it is drawn inside the element. `main` is the only element exempt, because it is a programmatic target after a route change, not a control. The first focusable element on every page is the skip link.
 
 ## Themes
 
-The user picks Lys, Mørk or System. System follows the device. The choice is the `theme` cookie (`light` or `dark`, no personal data), read on the server so the first paint has the right theme. With no cookie and no JavaScript the page still follows the device through `prefers-color-scheme`.
+The person picks Lys, Mørk or System under Tema in the account menu (outside an account, the theme menu in the header). System follows the device. The choice is the `theme` cookie (`light` or `dark`, no personal data), read on the server so the first paint has the right theme. With no cookie and no JavaScript the page still follows the device through `prefers-color-scheme`.
 
 ## Components
 
 Every component lives in `packages/ui` and holds no text of its own: words come from props or from the `UiStrings` context that `apps/web` fills from the Paraglide messages. Build a page by composing these, never by styling from scratch.
 
+### BrandMark
+
+The Grønt Lys mark: a dark tile (`--c-mark-tile`, `--r-mark`, `--size-mark`) with one lit green lens and its glow. Decorative, so it is hidden from screen readers; the wordmark beside it carries the name. `favicon.svg` and `social-card.png` are drawn from it.
+
+### ListRow and ListRows
+
+The one list pattern. `ListRows` is the list: hairlines between rows, edge to edge from the gutter (`nested` inside something that already runs edge to edge, like a Fold). `ListRow` is one row, at least `--row-h` high: a leading slot (a `KindBadge` or an `Avatar`), a title on one line, a muted second line, and a trailing slot (a `Countdown`, a status, a chevron or one button).
+A row that opens something is one link: pass the router's `Link` as `render` (or `onClick` for a button) and `label`, its accessible name holding the reference, title, second line and countdown text. `selected` marks the record open beside the list (an inset outline in `--c-primary`, `aria-current`). `leaving` folds the row away in `--motion-slow`; the list keeps the removed row that long before it drops it.
+States: rest, hover, pressed (raised), focus (ring drawn inside), selected, leaving. Keyboard: Tab reaches each row, Enter opens it.
+
+### KindBadge
+
+The kind's code and number, like a line number ("TEA 3", "AVV 4", or "PLAN" alone), white on the kind colour, `--r-badge`, `--fs-label` bold. Hidden from screen readers: the row's name says the reference in its stored form ("TEA-3"). The badge is the only place the reference has a space.
+
+### Countdown
+
+A due date on a row, from core's `countdownView`, counted in Oslo days: "frist" over "N dager over" in danger once it has passed, "i dag", "i morgen", "om" over the number and "dager" for 2 to 13, the short date from 14, "ingen frist" muted. Within a week it takes the warning colour. A meeting or a hospitering says "dato", not "frist". Closed, cancelled and a backfilled TEA case read as words, muted, never red. The visual parts are hidden; `text` says the same on one line.
+
+### StatusBand
+
+The band at the top of I dag: the state's icon and word in capitals (I orden, Snart frist, Forfalt), one lead sentence in `--fs-xl`, a counts line, and a link to the fix when the school's setup has gaps. It runs edge to edge in the status fill with its hairline under it, and its text keeps the gutter from the fill's edges. Never told by colour alone.
+
+### Fold
+
+What can wait (Senere, Historikk, a record's sections), folded: a native `details`, so Enter or Space opens it with no script. The summary holds a title and a muted meta line; the chevron turns in `--motion-base`. Edge to edge, hairlines above and below; two folds in a row share one line.
+
+### Panel and SectionLabel
+
+`Panel` is a square group on `bg-surface` with hairlines, edge to edge from the gutter, with an optional label heading. It replaces Card. A caller may arrange its content (layout, `gap-*`, `max-w-*`). `SectionLabel` is the `h2` over a group: `--fs-label` bold in capitals, muted, with an optional count or note at its right ("3 venter på deg").
+
+### PaneHint
+
+The right pane of the split view with nothing open: one quiet muted line, centred ("Velg en sak for å se den her.").
+
+
 ### Button
 
 When: any action the person takes. One primary button per section.
-Variants: `primary`, `secondary`, `ghost`, `danger`. States: rest, hover, active, focus, disabled.
+Variants: `primary`, `secondary`, `ghost`, `danger`, `nav` (a sidebar entry that is a button), `meld` (the round Meld button, `--size-meld`, raised) and `avatar` (the round account button). States: rest, hover, active, focus, disabled.
 Keyboard: Tab to reach, Enter or Space to press. A button with only an icon needs an `aria-label`; the type refuses it otherwise.
 
 ### PageHeader
@@ -95,7 +139,7 @@ Keyboard: the same as Dialog. A click outside closes it. After a link inside it,
 
 ### Menu
 
-When: a short list of actions behind one button, or a choice between a few options (the theme menu).
+When: a short list of actions behind one button, or a choice between a few options. `MenuHeading` names whose menu it is (not an item); `MenuChoices` with `MenuChoice` shows a few choices side by side as pressed buttons (Tema: Lys, Mørk, System), each a radio item, so the arrows still move and it says which is chosen.
 Keyboard: Enter or the arrow keys open it, the arrows move between items, Escape or a click outside closes it, and focus returns to the button.
 
 ### Tabs
@@ -142,12 +186,12 @@ Keyboard: Space toggles a checkbox or switch. In a radio group Tab reaches the g
 
 ### Badge
 
-When: a short status next to a name or a row. The caller maps its own status to a tone (`ok`, `warning`, `danger`, `info`, `neutral`); Badge knows nothing about statuses.
-It always shows an icon and words, never colour alone, because green is both the brand and the "ok" status.
+When: a short status next to a name, a row or a record's title: the square status chip. The caller maps its own status to a tone (`ok`, `warning`, `danger`, `info`, `neutral`); Badge knows nothing about statuses.
+It always shows an icon and words on the tone's fill, never colour alone, because green is both the main colour and the "ok" status.
 
 ### Card
 
-When: one group of things that belong together. A plain surface with a thin border. No shadow: shadows are only for popovers, drawers and dialogs.
+Retiring (spec 0032): new pages use `Panel`; Card goes once no page imports it. Square now, with a hairline border and no shadow.
 
 ### Table
 
@@ -161,7 +205,7 @@ When: a list, a table or a page with nothing in it yet. It needs a heading, one 
 
 ### Skeleton
 
-When: content is on its way and the shape is known. It tells screen readers "Laster" once and moves only if the person allows motion.
+When: content is on its way and the shape is known. It tells screen readers "Laster" once and moves only if the person allows motion. `SkeletonRows` draws three rows shaped like real list rows; the router shows them when a route takes more than 300ms (`PagePending`), and keeps them 300ms, so they never flash.
 
 ### Section
 
@@ -173,23 +217,19 @@ Leaving the page with unsaved input asks first. In `apps/web` use `EditableSecti
 
 ### ToggleChip
 
-When: filtering a list by status (Alle, Forfalt, Snart frist, …). A pill shaped toggle button with `aria-pressed` and an optional count. Pressed shows a check icon, `border-primary`, weight 600 and the nav tint, so the state is never colour alone. Hide a chip whose count is 0, except Alle.
+When: narrowing a list (the kind chips in Saker, a status). A square toggle button with `aria-pressed` and an optional count. Pressed is filled with `--c-primary` in weight 600 against the outlined rest state, a difference of shape and contrast, never colour alone. Hide a chip whose count is 0, except Alle.
 
-### StatTile
+### StatTile, IconTile and Segments
 
-When: a count that opens the list behind it (Oversikt). One button card: the tone icon and label in the tone's text colour, the number (36px bold, tabular), and a sub line. Grid them with `repeat(auto-fit, minmax(150px, 1fr))`, two columns on a phone.
+Retiring (spec 0032): the status band replaces the stat tiles, the kind badge the icon tiles, and the countdown the TEA day segments. Do not use them on a new page; they go once no page imports them.
 
-### IconTile
+### ProgressBar
 
-When: a square behind an icon. 36px plain (`bg-bg`, radius 8) for the kind of a case in a list; 56px in the tone's fill, bright border and text shade (radius 12) for the overall status. Decorative; the words beside it carry the meaning.
-
-### ProgressBar and Segments
-
-`ProgressBar`: how much is done (the årsplan, a quarter). A named `progressbar` with its numbers; an 8px or 10px track in `bg-border`, filled with `bg-primary`. `Segments`: equal steps, some used (the four days to report a TEA deviation), filled with the tone's bright shade. Segments are hidden from screen readers, so the words next to them must say the same.
+How much is done (the årsplan). A named `progressbar` with its numbers; a track in `bg-border`, filled with `bg-primary`.
 
 ### Avatar
 
-Initials in a circle on `bg-nav-current-bg`: 32px in tables, 34px in the top bar, 56px on a person's page. Decorative; the name always sits next to it. `initialsOf(name)` takes the first letters of the first and last word.
+Initials in a circle outlined in the text colour (`--w-outline`): `sm` in rows, `md` as the account button, `lg` on a person's card. Decorative; the name always sits next to it (the account button carries "Konto" as its name). `initialsOf(name)` takes the first letters of the first and last word.
 
 ### Timeline
 
@@ -201,7 +241,7 @@ Facts as label and value pairs (Ansvarlig, Frist, Sak, Type), stacked so they fi
 
 ### RadioGroup cards
 
-`RadioGroup variant="cards"` with `Radio description`: each choice is a bordered card with a title and a line under it, two side by side from 768px. The chosen card gets `border-primary` and the nav tint as well as the filled radio.
+`RadioGroup variant="cards"` with `Radio description`: each choice is a bordered box with a title and a line under it, two side by side from 768px. The chosen one gets the checked border, a thin inset line and `bg-hover` as well as the filled radio.
 
 ### StatusBadge (apps/web)
 
@@ -209,7 +249,7 @@ Facts as label and value pairs (Ansvarlig, Frist, Sak, Type), stacked so they fi
 
 ### Tooltip
 
-A short label on hover and on keyboard focus, for icon only controls such as the collapsed sidebar. The control keeps its own accessible name; the tooltip repeats it for sighted users and is hidden from screen readers. Never put information only in a tooltip.
+A short label on hover and on keyboard focus, for icon only controls. The control keeps its own accessible name; the tooltip repeats it for sighted users and is hidden from screen readers. Never put information only in a tooltip.
 
 ### VisuallyHidden
 
@@ -217,12 +257,17 @@ When: text for screen readers that has no place on screen. Use it rarely; most t
 
 ## Shell
 
-The `AppShell` in `apps/web/src/features/shell` holds the skip link ("Hopp til innhold"), the header, and `main` with `tabIndex={-1}` so focus can land there after a route change. Every page has one `h1`, one `header`, one `main`.
+The `AppShell` in `apps/web/src/features/shell` holds the skip link ("Hopp til innhold"), the header band, and `main` with `tabIndex={-1}` so focus can land there after a route change. Every page has one `h1`, one `header`, one `main`, and one `nav` named Hovedmeny in view at a time.
 
-- **Desktop (from 1024px):** a left sidebar (`w-sidebar`, 256px) with the brand row (the teal mark and "Grønt Lys"), the nav (40px rows, 15px text, the current item on `bg-nav-current-bg` in weight 600), and "Skjul menyen" at the bottom. Collapsed it is 72px, icons only; each link keeps its name for screen readers and shows a tooltip on hover and keyboard focus. The choice is kept in `localStorage`. The top bar (56px, the one `header`) holds the theme menu on the right.
-- **Phone (below 1024px):** the top bar shows the mark and the page title. A bottom tab bar ("Snarveier") holds the first four nav items and "Meny", which opens the whole menu as a bottom sheet with 48px rows and the line about tracking cookies. Pages keep clear of the tab bar (`pb-tabbar`), and toasts sit above it (`bottom-toast`).
-- **Nav:** `nav.ts` is the one list, with the roles that see each item. An item is added only when its route exists. Until sign in exists the shell shows the faglig leder's menu (`shellRole`).
+- **Header:** a band in `--c-head` with a hairline (`--c-head-border`) under it, on every page. Left: the `BrandMark`, the wordmark "Grønt Lys" (`--fs-lg`, bold) and a muted line "<school> · <role>"; the brand leads to I dag. Right: the account button, the member's initials in a round avatar, which opens their menu: name and role, Konto, Tema, Bytt skole (two or more schools), Administrasjon (system admins), Meld fra om et problem, Logg ut. Pages outside a school (`PageFrame`) carry the same band with the mark and wordmark.
+- **Navigation:** `nav.ts` holds `navGroups` (top: I dag with its count, Saker; "Plan og folk"; "Skolen") and `tabsFor(role)`. Each item lists the roles that see it and only routes that exist; a group with nothing for the role is hidden. "Konto" (Innstillinger, Meld fra om et problem) sits apart. The count beside I dag is the number of cases in Neste.
+- **Desktop (from 1024px):** a sidebar (`w-sidebar`) on `bg-surface` with the Meld button on top, then the groups under their capital labels, and Konto at the foot. The current item is bold in `--c-primary` with a thin inset outline (`--w-outline`) at the control radius: never a fill, never a bar on its edge.
+- **Phone (below 1024px):** a tab bar of five tabs chosen by role (faglig leder: I dag, Saker, Meld, Årsplan, Meny; deputy lead: Min plan in Årsplan's place; teacher: Mitt kort; office: Møter), raised with `--sh-bar`. The current tab is bold in `--c-primary` with a short line above it. Meld is a round button in `--c-meld` that rises out of the bar, ringed in the bar's colour and raised, its label under it. Meny is its own page listing the role's groups as rows, plus Konto and the line about tracking cookies. Pages keep clear of the tab bar (`pb-tabbar`), and toasts sit above it (`bottom-toast`).
+
+## I dag
+
+The school opens on I dag (`/s/<slug>/i-dag`). The status band comes first, flush under the header. Then "Neste": what asks something of the viewer now, most urgent first, as rows with a kind badge, the title, the reason as the second line and the countdown. The annual plan sits there as one PLAN row. Then "Senere", folded and closed on load: what is planned or the viewer is invited to within the next 30 days. With nothing in Neste the list says so in one row.
 
 ## Styleguide
 
-`/styleguide` shows every component in every state, in the current mode. It exists only in development and is not part of a production build. Playwright with axe checks it, and every route listed in `apps/web/e2e/routes.ts`, at 390px and 1280px in light and dark.
+`/styleguide` shows every component in every state, in the current mode, the Sanntid parts in their own group. It exists only in development and is not part of a production build. Playwright with axe checks it, and every route listed in `apps/web/e2e/routes.ts`, at 390px and 1280px in light and dark; `sanntid.spec.ts` runs the four named checks (brand in the header, text clear of a band's edges, route stops on the content edges, focus keeps the radius and fields stay 24px apart) on the same routes.

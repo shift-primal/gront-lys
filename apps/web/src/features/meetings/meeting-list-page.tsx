@@ -126,14 +126,14 @@ export function MeetingListPage({
           action={
             create('primary') ?? (
               <Link
-                to="/s/$schoolSlug/innboks"
+                to="/s/$schoolSlug/i-dag"
                 params={{ schoolSlug }}
                 className={cn(
                   buttonStyles({ variant: 'secondary' }),
                   'no-underline',
                 )}
               >
-                {m.nav_inbox()}
+                {m.nav_today()}
               </Link>
             )
           }

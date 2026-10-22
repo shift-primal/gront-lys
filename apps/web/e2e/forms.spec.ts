@@ -82,7 +82,7 @@ test('a select is chosen by keyboard', async ({ page }) => {
   await expect(select).toHaveValue('bergen')
 })
 
-test('focus is a 2px ring with a 2px gap on every kind of control', async ({
+test('focus is a 3px ring with a 2px gap on every kind of control (spec 0032, AC-20)', async ({
   page,
 }) => {
   await open(page)
@@ -111,7 +111,7 @@ test('focus is a 2px ring with a 2px gap on every kind of control', async ({
       const css = getComputedStyle(track)
       return { width: css.outlineWidth, offset: css.outlineOffset }
     })
-    expect(ring).toEqual({ width: '2px', offset: '2px' })
+    expect(ring).toEqual({ width: '3px', offset: '2px' })
   }
 })
 

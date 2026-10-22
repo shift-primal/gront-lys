@@ -78,13 +78,8 @@ test('the deviation list filters in the URL, shows a teacher only theirs, and ha
   const page = asLeader.page
   await report(page, base, { kind: 'Utstyr i stykker', title: 'Speil løst' })
 
-  // Avvik is in the main menu, and lists both, newest first, with who reported.
-  await open(page, `${base}/innboks`)
-  await page
-    .getByRole('navigation', { name: 'Hovedmeny' })
-    .getByRole('link', { name: 'Avvik', exact: true })
-    .click()
-  await page.waitForURL(`**${base}/avvik`)
+  // Avvik lists both, newest first, with who reported (Saker takes its place in spec 0032's M2).
+  await open(page, `${base}/avvik`)
   await expect(
     page.getByRole('heading', { level: 1, name: 'Avvik' }),
   ).toBeVisible()

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { nesteCount } from '@gront-lys/core/inbox'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -396,7 +397,7 @@ describe.skipIf(!testEnv)('hospitering through the server functions', () => {
       handler: myInboxCountAction,
     })
     if (!list.ok || !count.ok) throw new Error('inbox refused')
-    expect(count.value.count).toBe(list.value.items.length)
+    expect(count.value.count).toBe(nesteCount(list.value.items))
     return list.value.items.find((i) => i.caseId === caseId)?.reason.kind
   }
 

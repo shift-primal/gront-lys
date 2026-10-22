@@ -8,8 +8,8 @@ import { accountLanding } from '#/features/account/landing'
 const parseBase = 'https://gront-lys.invalid'
 
 export function landingHref(target: LandingTarget): string {
-  // Straight to Innboks, the school's first page (spec 0007, AC-8), so landing skips a redirect.
-  if (target.kind === 'school') return `/s/${target.slug}/innboks`
+  // Straight to I dag, the school's first page (spec 0032, AC-23), so landing skips a redirect.
+  if (target.kind === 'school') return `/s/${target.slug}/i-dag`
   if (target.kind === 'admin') return '/admin'
   if (target.kind === 'two_factor_setup') return '/konto/to-trinn'
   return target.kind === 'picker' ? '/velg-skole' : '/ingen-skole'

@@ -124,7 +124,7 @@ function DpaSection({ school }: { readonly school: AdminSchool }) {
           <form
             method="post"
             noValidate
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-6"
             onSubmit={(event) => void submit(event)}
           >
             <DpaInputs values={values} errors={errors} onChange={setValues} />
@@ -239,7 +239,7 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
           <form
             method="post"
             noValidate
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-6"
             onSubmit={(event) => {
               event.preventDefault()
               void invite('email')

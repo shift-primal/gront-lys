@@ -30,7 +30,7 @@ export function StatTile({
     <button
       type="button"
       className={cn(
-        'flex min-w-0 cursor-pointer flex-col items-start gap-1 rounded-card border border-border bg-surface px-5 py-4 text-left text-text transition-colors duration-150 ease-ui hover:border-border-control',
+        'flex min-w-0 cursor-pointer flex-col items-start gap-1 border border-border bg-surface px-5 py-4 text-left text-text transition-colors duration-(--motion-fast) ease-ui hover:border-border-control',
         className,
       )}
       {...props}
@@ -44,7 +44,7 @@ export function StatTile({
         <Icon icon={toneIcons[tone]} size="sm" />
         {label}
       </span>
-      <span className="text-stat leading-tight font-bold tabular-nums">
+      <span className="text-2xl leading-tight font-bold tabular-nums">
         {value}
       </span>
       <span className="text-sm text-text-muted">{sub}</span>

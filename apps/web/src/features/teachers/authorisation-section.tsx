@@ -544,7 +544,7 @@ function AddDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={submit}
       >
         <fieldset
@@ -703,7 +703,7 @@ function SpecialEducationDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={submit}
       >
         <SpecialEducationInput
@@ -764,7 +764,7 @@ export function ConfirmDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={submit}
       >
         <CheckInputs
@@ -835,7 +835,7 @@ function EndDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={submit}
       >
         {row.endWarnings.map((area) => (

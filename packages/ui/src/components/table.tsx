@@ -46,7 +46,7 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
       className={cn(
-        'mb-3 block rounded-card border border-border bg-surface p-3 md:mb-0 md:table-row md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0',
+        'mb-3 block border border-border bg-surface p-3 md:mb-0 md:table-row md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0',
         className,
       )}
       {...props}

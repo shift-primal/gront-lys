@@ -257,15 +257,3 @@ export async function listInboxCases(
     ...(r.savedSections === null ? {} : { savedSections: r.savedSections }),
   }))
 }
-
-// The count for the nav pill, without reading the rows (AC-7).
-export async function countInboxCases(
-  tx: Tx,
-  input: InboxQuery,
-): Promise<number> {
-  const [row] = await tx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(caseFile)
-    .where(picked(input))
-  return row?.n ?? 0
-}

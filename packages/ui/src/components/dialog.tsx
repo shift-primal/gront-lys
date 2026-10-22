@@ -39,9 +39,9 @@ export function Dialog({
       }}
     >
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-backdrop transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-backdrop transition-opacity duration-(--motion-fast) data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <BaseDialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4">
-          <BaseDialog.Popup className="flex max-h-full w-full max-w-text flex-col gap-4 overflow-y-auto rounded-card border border-border bg-surface p-6 text-text shadow-dialog transition-opacity duration-150 focus-visible:outline-none data-ending-style:opacity-0 data-starting-style:opacity-0">
+          <BaseDialog.Popup className="flex max-h-full w-full max-w-text flex-col gap-4 overflow-y-auto rounded-overlay border border-border bg-surface p-6 text-text shadow-overlay transition-opacity duration-(--motion-fast) focus-visible:outline-none data-ending-style:opacity-0 data-starting-style:opacity-0">
             <div className="flex items-start justify-between gap-2">
               <BaseDialog.Title className="text-xl font-semibold">
                 {title}

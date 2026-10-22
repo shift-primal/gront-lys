@@ -112,7 +112,7 @@ test.describe('Section', () => {
     const box = section(page)
     await box.getByRole('button', { name: 'Rediger' }).click()
     await box.getByLabel('Navn på skolen').fill('Ikke lagret')
-    await page.getByRole('link', { name: 'Innboks' }).click()
+    await page.getByRole('link', { name: 'I dag' }).click()
     const dialog = page.getByRole('dialog', { name: 'Forlate siden?' })
     await expect(dialog).toBeVisible()
     await page.mouse.click(2, 2)
@@ -122,7 +122,7 @@ test.describe('Section', () => {
     await expect(page).toHaveURL(/\/styleguide$/)
     await expect(box.getByLabel('Navn på skolen')).toHaveValue('Ikke lagret')
 
-    await page.getByRole('link', { name: 'Innboks' }).click()
+    await page.getByRole('link', { name: 'I dag' }).click()
     await dialog.getByRole('button', { name: 'Forlat siden' }).click()
     await expect(page).not.toHaveURL(/\/styleguide$/)
   })
@@ -130,7 +130,7 @@ test.describe('Section', () => {
   test('without unsaved input the page is left at once', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page)
-    await page.getByRole('link', { name: 'Innboks' }).click()
+    await page.getByRole('link', { name: 'I dag' }).click()
     await expect(page).not.toHaveURL(/\/styleguide$/)
   })
 })

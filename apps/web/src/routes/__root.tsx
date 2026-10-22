@@ -14,12 +14,14 @@ import {
   serializeClientConfig,
 } from '#/features/shell/client-config'
 import { NotFound } from '#/features/shell/not-found'
+import { NoPending } from '#/features/shell/page-pending'
 import { getTheme } from '#/features/shell/theme'
 import { UiStringsFromMessages } from '#/features/shell/ui-strings'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
   beforeLoad: () => ({ theme: getTheme(), clientConfig: getClientConfig() }),
+  pendingComponent: NoPending,
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

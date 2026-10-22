@@ -178,7 +178,7 @@ export function MoveButton({
       // A controller's move takes them off the case, which they may then no longer see; a repeat
       // of it answers `not_found` for that reason (`leftCase`).
       if (!answer.ok || !answer.value.visible) {
-        await navigate({ to: '/s/$schoolSlug/innboks', params: { schoolSlug } })
+        await navigate({ to: '/s/$schoolSlug/i-dag', params: { schoolSlug } })
         return
       }
       await router.invalidate()

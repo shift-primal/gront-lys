@@ -25,7 +25,7 @@ test('a report from a school page asks for the text, sends, and confirms with a 
   leader,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await open(page, `${schoolHome(leader)}/innboks`)
+  await open(page, `${schoolHome(leader)}/i-dag`)
   const dialog = await openReport(page)
   await expect(dialog).toContainText(
     'Vi sender med hvilken side du er på og hvilken skole du har åpen.',
@@ -72,7 +72,7 @@ test('Avbryt forgets the text, so the next report starts empty', async ({
   page,
   leader,
 }) => {
-  await open(page, `${schoolHome(leader)}/innboks`)
+  await open(page, `${schoolHome(leader)}/i-dag`)
   let dialog = await openReport(page)
   await dialog.getByRole('textbox', { name: 'Hva skjedde?' }).fill('Halvferdig')
   await dialog.getByRole('button', { name: 'Avbryt' }).click()

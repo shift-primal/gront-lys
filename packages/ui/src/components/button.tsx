@@ -6,8 +6,8 @@ import { cn } from '../lib/cn'
 export const buttonStyles = cva(
   [
     'inline-flex min-h-control items-center justify-center gap-2',
-    'rounded-control border-2 border-transparent px-4 text-base font-medium',
-    'cursor-pointer select-none transition-colors duration-150 ease-ui',
+    'rounded-control border border-transparent px-4 text-base font-semibold',
+    'cursor-pointer select-none transition-colors duration-(--motion-fast) ease-ui',
     'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled-bg disabled:text-disabled-text',
   ],
   {
@@ -16,12 +16,17 @@ export const buttonStyles = cva(
         primary:
           'bg-primary text-on-primary enabled:hover:bg-primary-hover enabled:active:bg-primary-active',
         secondary:
-          'border-border-control bg-surface text-text enabled:hover:bg-nav-current-bg',
-        ghost: 'bg-transparent text-text enabled:hover:bg-nav-current-bg',
+          'border-border-control bg-surface text-text enabled:hover:bg-hover',
+        ghost: 'bg-transparent text-text enabled:hover:bg-hover',
         // A ghost button that lines up with the menu links in the sidebar, full width and left aligned.
-        nav: 'w-full justify-start bg-transparent px-3 text-text enabled:hover:bg-nav-current-bg',
+        nav: 'w-full justify-start bg-transparent px-3 font-medium text-text enabled:hover:bg-hover',
         danger:
           'bg-danger text-on-danger enabled:hover:bg-danger-hover enabled:active:bg-danger-hover',
+        // The account button in the header: a round avatar (spec 0032, AC-5).
+        avatar:
+          'size-11 min-h-11 rounded-full px-0 text-head-text enabled:hover:bg-head-hover',
+        // The round Meld button that rises out of the phone tab bar (spec 0032, AC-8).
+        meld: 'size-meld min-h-meld rounded-full bg-meld px-0 text-on-meld shadow-raised',
       },
       iconOnly: {
         true: 'min-w-control px-0',

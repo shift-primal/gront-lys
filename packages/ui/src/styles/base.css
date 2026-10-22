@@ -1,6 +1,6 @@
 /* biome-ignore-all lint/complexity/noImportantStyles: the reduced motion reset must beat every utility class */
 @import 'tailwindcss';
-@import '@fontsource-variable/public-sans/index.css';
+@import '@fontsource-variable/figtree/index.css';
 @import './tokens.css';
 
 /* The default palette is off: only the token colours compile (spec 0005, AC-1). */
@@ -12,14 +12,26 @@
   --color-text-muted: var(--c-text-muted);
   --color-border: var(--c-border);
   --color-border-control: var(--c-border-control);
+  --color-hover: var(--c-hover);
+  --color-note: var(--c-note);
   --color-primary: var(--c-primary);
   --color-primary-hover: var(--c-primary-hover);
   --color-primary-active: var(--c-primary-active);
   --color-on-primary: var(--c-on-primary);
   --color-checked: var(--c-checked);
   --color-on-checked: var(--c-on-checked);
+  --color-meld: var(--c-meld);
+  --color-on-meld: var(--c-on-meld);
   --color-focus: var(--c-focus);
   --color-focus-offset: var(--c-focus-offset);
+  --color-head: var(--c-head);
+  --color-head-text: var(--c-head-text);
+  --color-head-text-muted: var(--c-head-text-muted);
+  --color-head-border: var(--c-head-border);
+  --color-head-hover: var(--c-head-hover);
+  --color-mark-tile: var(--c-mark-tile);
+  --color-lens: var(--c-lens);
+  --color-lens-glow: var(--c-lens-glow);
   --color-ok: var(--c-ok);
   --color-ok-bg: var(--c-ok-bg);
   --color-ok-bd: var(--c-ok-bd);
@@ -34,13 +46,18 @@
   --color-info: var(--c-info);
   --color-info-bg: var(--c-info-bg);
   --color-info-bd: var(--c-info-bd);
+  --color-kind-avv: var(--c-kind-avv);
+  --color-kind-tea: var(--c-kind-tea);
+  --color-kind-til: var(--c-kind-til);
+  --color-kind-hos: var(--c-kind-hos);
+  --color-kind-mot: var(--c-kind-mot);
+  --color-kind-plan: var(--c-kind-plan);
+  --color-on-kind: var(--c-on-kind);
   --color-disabled-bg: var(--c-disabled-bg);
   --color-disabled-text: var(--c-disabled-text);
   --color-link: var(--c-link);
   --color-link-visited: var(--c-link-visited);
   --color-backdrop: var(--c-backdrop);
-  --color-nav-current-bg: var(--c-nav-current-bg);
-  --color-mark: var(--c-mark);
   --color-qr-ink: var(--c-qr-ink);
   --color-qr-paper: var(--c-qr-paper);
 
@@ -53,32 +70,54 @@
   --text-xl: var(--fs-xl);
   --text-2xl: var(--fs-2xl);
   --text-3xl: var(--fs-3xl);
-  --text-nav: var(--fs-nav);
-  --text-topbar: var(--fs-topbar);
-  --text-h1: var(--fs-h1);
-  --text-stat: var(--fs-stat);
+  --text-label: var(--fs-label);
   --tracking-heading: var(--ls-heading);
+  --tracking-label: var(--ls-label);
 
   --spacing: var(--space-unit);
   --spacing-gutter: var(--gutter);
   --spacing-control: var(--control-h);
+  --spacing-row: var(--row-h);
+  --spacing-meld: var(--size-meld);
+  --spacing-mark: var(--size-mark);
   --spacing-sidebar: var(--size-sidebar);
   --spacing-topbar: var(--size-topbar);
-  --spacing-sidebar-collapsed: var(--size-sidebar-collapsed);
   --spacing-tabbar: var(--size-tabbar);
   --spacing-sheet: var(--size-sheet-max);
   --spacing-toast: var(--toast-offset);
   --container-page: var(--width-page);
   --container-text: var(--width-text);
 
+  --radius-badge: var(--r-badge);
   --radius-control: var(--r-control);
-  --radius-card: var(--r-card);
-  --radius-icon: var(--r-icon);
-  --radius-tile: var(--r-tile);
-  --radius-sheet: var(--r-sheet);
-  --shadow-popover: var(--sh-popover);
-  --shadow-dialog: var(--sh-dialog);
+  --radius-overlay: var(--r-overlay);
+  --radius-mark: var(--r-mark);
+  --shadow-raised: var(--sh-raised);
+  --shadow-bar: var(--sh-bar);
+  --shadow-overlay: var(--sh-overlay);
   --ease-ui: var(--motion-ease);
+}
+
+/* The lit lens of the brand mark: a soft ring and a glow (spec 0032, AC-4). */
+@utility lens-glow {
+  box-shadow:
+    0 0 0 calc(var(--space-unit) * 0.75)
+    color-mix(in srgb, var(--c-lens-glow) 40%, transparent),
+    0 0 calc(var(--space-unit) * 2.5) var(--c-lens-glow);
+}
+
+/* A list row that leaves after an action folds away in --motion-slow (spec 0032, AC-21). */
+@utility row-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--motion-slow) var(--motion-ease),
+    opacity var(--motion-slow) var(--motion-ease);
+
+  &[data-leaving] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
 }
 
 /* Dark follows the chosen theme, or the device when no theme is chosen. */
@@ -122,8 +161,14 @@
     text-wrap: balance;
   }
 
+  h1 {
+    letter-spacing: var(--ls-heading);
+  }
+
+  /* Links in text are underlined: the link green is too close to the text to tell by colour alone. */
   a {
     color: var(--c-link);
+    text-decoration-line: underline;
     text-underline-offset: 0.2em;
   }
 

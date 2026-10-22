@@ -64,10 +64,8 @@ test('a leader plans a meeting with a teacher, who finds it on the Møter page',
   })
   const page = asLeader.page
 
-  // "Nytt møte" sits in the inbox header for a leader.
-  await open(page, `${base}/innboks`)
-  await page.getByRole('link', { name: 'Nytt møte' }).click()
-  await page.waitForURL(`**${base}/moter/ny`)
+  // "Nytt møte" opens on its own address (the Meld chooser leads to it from spec 0032's M2).
+  await open(page, `${base}/moter/ny`)
   await expect(
     page.getByRole('heading', { level: 1, name: 'Nytt møte' }),
   ).toBeVisible()
@@ -445,21 +443,20 @@ test('a participant is invited, then confirms reading the minutes of the closed 
   await expect(leaderReceipts).toContainText('Ikke lest')
   await expect(leaderReceipts.getByRole('button')).toHaveCount(0)
 
-  // The organiser's own planned meeting is theirs to open, never to "Vurder"; dated in the
-  // past, it waits as "Referat mangler".
-  await open(page, `${base}/innboks`)
-  await expect(page.getByRole('link', { name: /^Åpne:/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^Vurder:/ })).toHaveCount(0)
-  await expect(page.getByText('Du har planlagt møtet 4. mai')).toBeVisible()
+  // The organiser's own planned meeting is theirs, never to assess; dated in the past, it waits
+  // in Neste as "referat mangler" (spec 0032, AC-13).
+  await open(page, `${base}/i-dag`)
+  const own = page.getByRole('region', { name: 'Neste' })
+  await expect(own.getByText('Du har planlagt møtet 4. mai')).toBeVisible()
+  await expect(own.getByText('referat mangler').first()).toBeVisible()
+  await expect(page.getByText(/Venter på din vurdering/)).toHaveCount(0)
 
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher, {
     viewport: phone,
   })
   const tp = asTeacher.page
-  await open(tp, `${base}/innboks`)
-  await expect(
-    tp.getByRole('heading', { level: 2, name: /^Invitert til møte/ }),
-  ).toBeVisible()
+  await open(tp, `${base}/i-dag`)
+  await tp.getByText('Senere', { exact: true }).click()
   await expect(tp.getByText('Du er invitert til møtet 4. mai')).toBeVisible()
   expect(await axeViolations(tp), 'axe on the invited inbox').toEqual([])
   expect(await sideways(tp), 'horizontal page scroll').toBeLessThanOrEqual(0)
@@ -475,13 +472,11 @@ test('a participant is invited, then confirms reading the minutes of the closed 
   await asLeader.context.close()
 
   // The participant is asked to confirm, and confirms on the closed meeting.
-  await open(tp, `${base}/innboks`)
-  await expect(
-    tp.getByRole('heading', { level: 2, name: /^Bekreft referat/ }),
-  ).toBeVisible()
-  await expect(tp.getByText('Bekreft at du har lest referatet.')).toBeVisible()
+  await open(tp, `${base}/i-dag`)
+  const neste = tp.getByRole('region', { name: 'Neste' })
+  await expect(neste).toContainText('Bekreft at du har lest referatet.')
   expect(await axeViolations(tp), 'axe on the receipt inbox').toEqual([])
-  await tp.getByRole('link', { name: /^Bekreft:/ }).click()
+  await neste.getByRole('link', { name: /^MØT-1:/ }).click()
   await tp.waitForURL(meetingUrl(1))
   const receipts = tp.getByRole('region', { name: 'Lest av' })
   await expect(receipts).toContainText('Ikke lest')
@@ -503,10 +498,8 @@ test('a participant is invited, then confirms reading the minutes of the closed 
   await expect(
     tp.getByText('Bekreftet at referatet er lest (versjon 1).').first(),
   ).toBeVisible()
-  await open(tp, `${base}/innboks`)
-  await expect(
-    tp.getByRole('heading', { level: 2, name: /^Bekreft referat/ }),
-  ).toHaveCount(0)
+  await open(tp, `${base}/i-dag`)
+  await expect(tp.getByText('Bekreft at du har lest referatet.')).toHaveCount(0)
   await asTeacher.context.close()
 })
 

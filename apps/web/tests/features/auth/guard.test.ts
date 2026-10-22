@@ -8,9 +8,9 @@ const { landingHref, refusedRedirect, requireAccount, returnPath } =
   await import('../../../src/features/auth/guard.ts')
 
 describe('landingHref (spec 0006, AC-1)', () => {
-  it('sends one school to its inbox', () => {
+  it('sends one school to its I dag (spec 0032, AC-23)', () => {
     expect(landingHref({ kind: 'school', slug: 'trafikkskole-sor' })).toBe(
-      '/s/trafikkskole-sor/innboks',
+      '/s/trafikkskole-sor/i-dag',
     )
   })
 

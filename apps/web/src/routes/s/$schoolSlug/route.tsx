@@ -10,6 +10,7 @@ import { myInboxCount } from '#/features/inbox/server'
 import { openSchool } from '#/features/school/open-school'
 import { SchoolPaused } from '#/features/school/school-paused'
 import { AppShell } from '#/features/shell/app-shell'
+import { NoPending } from '#/features/shell/page-pending'
 
 // Every school page sits under /s/<slug>/ and opens the school through `withSchool` first
 // (spec 0006, AC-13): not_found shows the not found page, paused the paused notice, and a
@@ -45,6 +46,7 @@ export const Route = createFileRoute('/s/$schoolSlug')({
     await requireAccount(location)
     throw notFound()
   },
+  pendingComponent: NoPending,
   component: SchoolLayout,
 })
 

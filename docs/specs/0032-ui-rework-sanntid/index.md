@@ -1,7 +1,7 @@
 # 0032. UI rework (Sanntid): new tokens, shell, information architecture and page patterns on every page
 
 **Date**: 2026-10-22
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

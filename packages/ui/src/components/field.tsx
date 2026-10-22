@@ -92,6 +92,7 @@ export function Field({
     return (
       <FieldContext value={state}>
         <div
+          data-field
           role="radiogroup"
           aria-labelledby={labelId}
           aria-describedby={describedBy}
@@ -114,7 +115,7 @@ export function Field({
 
   return (
     <FieldContext value={state}>
-      <div className={cn('flex min-w-0 flex-col gap-2', className)}>
+      <div data-field className={cn('flex min-w-0 flex-col gap-2', className)}>
         {layout === 'stacked' ? (
           <label htmlFor={id} className={labelClass}>
             {labelContent}

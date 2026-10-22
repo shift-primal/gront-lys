@@ -112,7 +112,7 @@ export function NewSchoolPage() {
         <form
           method="post"
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(event) => void submit(event)}
         >
           <Field
@@ -174,7 +174,7 @@ export function NewSchoolPage() {
               ? m.school_warning_shared_org_number()
               : undefined}
           </InlineStatus>
-          <fieldset className="flex flex-col gap-5">
+          <fieldset className="flex flex-col gap-6">
             <legend className="mb-3 font-semibold">
               {m.school_dpa_optional()}
             </legend>

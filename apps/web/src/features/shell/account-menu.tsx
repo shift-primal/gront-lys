@@ -1,4 +1,6 @@
+import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
+import { Avatar, initialsOf } from '@gront-lys/ui/avatar'
 import { Icon } from '@gront-lys/ui/icon'
 import {
   CircleUser,
@@ -9,9 +11,12 @@ import {
 } from '@gront-lys/ui/icons'
 import {
   Menu,
+  MenuChoice,
+  MenuChoices,
   MenuContent,
   MenuGroup,
   MenuGroupLabel,
+  MenuHeading,
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
@@ -20,6 +25,7 @@ import {
 } from '@gront-lys/ui/menu'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
+import { roleLabel } from '#/features/account/labels'
 import { mySchools } from '#/features/account/landing'
 import {
   accessLabel,
@@ -27,7 +33,8 @@ import {
 } from '#/features/account/school-picker'
 import { amISystemAdmin } from '#/features/account/system-admin'
 import { signOut } from '#/features/auth/client'
-import { ReportDialog } from '#/features/support/report-dialog'
+import { useReportProblem } from './report-problem'
+import { useThemeChoice } from './theme-menu'
 
 // Asked once per page load: every sign in and sign out loads the page in full, so the answer
 // never outlives the account it was asked for.
@@ -55,25 +62,32 @@ async function switchableSchools(): Promise<readonly PickerSchool[]> {
   }
 }
 
-// The signed in person's menu in the top bar: Konto and Logg ut (spec 0006, AC-6),
-// Administrasjon for a system admin only (spec 0008, AC-16), "Meld fra om et problem" for
-// everyone (spec 0031, AC-1), and for a person in two or more
-// schools the school switcher, with the open school checked (scope #14); outside a school the
-// same list as plain links. Switching opens the
-// other school's inbox in the same session, so there is no new sign in.
+// The signed in person's menu behind the account button in the header (spec 0032, AC-5): their
+// name and role in the open school, Konto, Tema (Lys, Mørk, System), and for a person in two or
+// more schools "Bytt skole" with the open school checked (scope #14; outside a school the same
+// list as plain links), then Administrasjon for a system admin only (spec 0008, AC-16), "Meld fra
+// om et problem" for everyone (spec 0031, AC-1) and Logg ut (spec 0006, AC-6). Switching opens
+// the other school's I dag in the same session, so there is no new sign in. The button shows the
+// member's initials in a school, else a person icon.
 export function AccountMenu({
   schoolSlug,
+  person,
   side = 'bottom',
   align = 'end',
 }: {
   readonly schoolSlug?: string
+  readonly person?: {
+    readonly name: string | undefined
+    readonly role: MemberRole
+  }
   readonly side?: 'top' | 'bottom'
   readonly align?: 'start' | 'end'
 }) {
+  const [theme, chooseTheme] = useThemeChoice()
   const router = useRouter()
   const [admin, setAdmin] = useState(false)
   const [schools, setSchools] = useState<readonly PickerSchool[]>([])
-  const [reporting, setReporting] = useState(false)
+  const openReport = useReportProblem()
 
   const live = useRef(true)
 
@@ -95,13 +109,13 @@ export function AccountMenu({
     }
   }, [])
 
-  // The school's inbox, as the picker links; the school layout shows the paused notice or the
+  // The school's I dag, as the picker links; the school layout shows the paused notice or the
   // read only banner itself.
   function switchTo(slug: unknown) {
     if (typeof slug !== 'string' || slug === schoolSlug) return
     if (!schools.some((school) => school.slug === slug)) return
     void router.navigate({
-      to: '/s/$schoolSlug/innboks',
+      to: '/s/$schoolSlug/i-dag',
       params: { schoolSlug: slug },
     })
   }
@@ -118,71 +132,95 @@ export function AccountMenu({
   )
 
   return (
-    <>
-      <Menu onOpenChange={(open) => open && loadSchools()}>
-        <MenuTrigger variant="ghost" iconOnly aria-label={m.account_menu()}>
+    <Menu onOpenChange={(open) => open && loadSchools()}>
+      <MenuTrigger
+        variant={person ? 'avatar' : 'ghost'}
+        iconOnly
+        // The initials are the button's visible text, so its name holds them (WCAG 2.5.3).
+        aria-label={
+          person
+            ? m.account_menu_initials({
+                initials: initialsOf(person.name ?? ''),
+              })
+            : m.account_menu()
+        }
+      >
+        {person ? (
+          <Avatar initials={initialsOf(person.name ?? '')} />
+        ) : (
           <Icon icon={CircleUser} />
-        </MenuTrigger>
-        <MenuContent side={side} align={align}>
-          {schools.length > 1 && schoolSlug ? (
-            <>
-              <MenuRadioGroup value={schoolSlug} onValueChange={switchTo}>
-                <MenuGroupLabel>{m.account_menu_schools()}</MenuGroupLabel>
-                {schools.map((school) => (
-                  <MenuRadioItem
-                    key={school.slug}
-                    value={school.slug}
-                    closeOnClick
-                  >
-                    {schoolLabel(school)}
-                  </MenuRadioItem>
-                ))}
-              </MenuRadioGroup>
-              <MenuSeparator />
-            </>
-          ) : null}
-          {schools.length > 1 && !schoolSlug ? (
-            // Outside a school (Konto, Velg skole) nothing is open, so these are plain links.
-            <>
-              <MenuGroup>
-                <MenuGroupLabel>{m.account_menu_schools()}</MenuGroupLabel>
-                {schools.map((school) => (
-                  <MenuItem
-                    key={school.slug}
-                    onClick={() => switchTo(school.slug)}
-                  >
-                    {schoolLabel(school)}
-                  </MenuItem>
-                ))}
-              </MenuGroup>
-              <MenuSeparator />
-            </>
-          ) : null}
-          <MenuItem onClick={() => void router.navigate({ to: '/konto' })}>
-            <Icon icon={User} />
-            {m.account_menu_account()}
+        )}
+      </MenuTrigger>
+      <MenuContent side={side} align={align}>
+        {person ? (
+          <MenuHeading
+            title={person.name ?? m.account_menu_unnamed()}
+            meta={roleLabel(person.role)}
+          />
+        ) : null}
+        <MenuItem onClick={() => void router.navigate({ to: '/konto' })}>
+          <Icon icon={User} />
+          {m.account_menu_account()}
+        </MenuItem>
+        <MenuChoices
+          label={m.theme_menu_section()}
+          value={theme}
+          onValueChange={chooseTheme}
+        >
+          <MenuChoice value="light">{m.theme_light()}</MenuChoice>
+          <MenuChoice value="dark">{m.theme_dark()}</MenuChoice>
+          <MenuChoice value="system">{m.theme_system()}</MenuChoice>
+        </MenuChoices>
+        <MenuSeparator />
+        {schools.length > 1 && schoolSlug ? (
+          <>
+            <MenuRadioGroup value={schoolSlug} onValueChange={switchTo}>
+              <MenuGroupLabel>{m.account_menu_schools()}</MenuGroupLabel>
+              {schools.map((school) => (
+                <MenuRadioItem
+                  key={school.slug}
+                  value={school.slug}
+                  closeOnClick
+                >
+                  {schoolLabel(school)}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+            <MenuSeparator />
+          </>
+        ) : null}
+        {schools.length > 1 && !schoolSlug ? (
+          // Outside a school (Konto, Velg skole) nothing is open, so these are plain links.
+          <>
+            <MenuGroup>
+              <MenuGroupLabel>{m.account_menu_schools()}</MenuGroupLabel>
+              {schools.map((school) => (
+                <MenuItem
+                  key={school.slug}
+                  onClick={() => switchTo(school.slug)}
+                >
+                  {schoolLabel(school)}
+                </MenuItem>
+              ))}
+            </MenuGroup>
+            <MenuSeparator />
+          </>
+        ) : null}
+        {admin ? (
+          <MenuItem onClick={() => void router.navigate({ to: '/admin' })}>
+            <Icon icon={ShieldCheck} />
+            {m.account_menu_admin()}
           </MenuItem>
-          {admin ? (
-            <MenuItem onClick={() => void router.navigate({ to: '/admin' })}>
-              <Icon icon={ShieldCheck} />
-              {m.account_menu_admin()}
-            </MenuItem>
-          ) : null}
-          <MenuItem onClick={() => setReporting(true)}>
-            <Icon icon={MessageSquareWarning} />
-            {m.support_report_open()}
-          </MenuItem>
-          <MenuItem onClick={() => void signOut()}>
-            <Icon icon={LogOut} />
-            {m.sign_out()}
-          </MenuItem>
-        </MenuContent>
-      </Menu>
-      <ReportDialog
-        open={reporting}
-        onOpenChange={setReporting}
-        schoolSlug={schoolSlug}
-      />
-    </>
+        ) : null}
+        <MenuItem onClick={openReport}>
+          <Icon icon={MessageSquareWarning} />
+          {m.support_report_open()}
+        </MenuItem>
+        <MenuItem onClick={() => void signOut()}>
+          <Icon icon={LogOut} />
+          {m.sign_out()}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   )
 }

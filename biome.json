@@ -13,7 +13,9 @@
       "!packages/i18n/project.inlang",
       "!packages/db/migrations/meta",
       "!.claude",
-      "!docs/design/handoff"
+      "!docs/design/handoff",
+      "!docs/design/sanntid",
+      "!.impeccable"
     ]
   },
   "formatter": {

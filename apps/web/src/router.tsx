@@ -4,6 +4,7 @@ import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { readClientConfig } from '#/features/shell/client-config'
 import { getCspNonce } from '#/features/shell/csp'
 import { PageError } from '#/features/shell/page-error'
+import { PagePending } from '#/features/shell/page-pending'
 import { stringifySearch } from '#/features/shell/search-params'
 import { routeTree } from './routeTree.gen'
 
@@ -15,6 +16,10 @@ export function getRouter() {
     defaultPreloadStaleTime: 0,
     // Without it a failed load shows TanStack's English error box.
     defaultErrorComponent: PageError,
+    // Row skeletons after 300ms, held for 300ms so they never flash (spec 0032, AC-22).
+    defaultPendingComponent: PagePending,
+    defaultPendingMs: 300,
+    defaultPendingMinMs: 300,
     // Lists go in the URL as repeated params (spec 0018, AC-14).
     stringifySearch,
     // This request's nonce on every inline script and style tag (spec 0001).

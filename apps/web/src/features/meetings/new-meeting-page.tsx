@@ -184,7 +184,7 @@ export function NewMeetingPage({
         <form
           method="post"
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault()
             void form.handleSubmit()
@@ -308,7 +308,7 @@ export function NewMeetingPage({
               </Field>
             )}
           </form.Field>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-6 sm:grid-cols-2">
             <form.Field name="startsAt">
               {(field) => (
                 <Field

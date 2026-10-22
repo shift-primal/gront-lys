@@ -1,4 +1,4 @@
-import { readSchoolName, rememberLastSchool } from '@gront-lys/db'
+import { memberNames, readSchoolName, rememberLastSchool } from '@gront-lys/db'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
@@ -17,6 +17,8 @@ export const openSchool = createServerFn({ method: 'GET' })
         const displayName = await readSchoolName(tx, {
           schoolId: scope.schoolId,
         })
+        // The member's own name, for the account button's initials and its menu (spec 0032, AC-5).
+        const names = await memberNames(tx, [scope.memberId])
         // Writes only on a change. Through this transaction, so the layout never holds one
         // connection while it waits for a second; only a closed school's read only transaction
         // needs its own connection for the write.
@@ -31,6 +33,7 @@ export const openSchool = createServerFn({ method: 'GET' })
           ok: true as const,
           value: {
             displayName: displayName ?? '',
+            memberName: names.get(scope.memberId),
             role: scope.role,
             access: scope.access,
           },

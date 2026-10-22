@@ -32,7 +32,8 @@ import { caseFile, casePerson, licenceClass } from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
 
 export type CaseListQuery = {
-  readonly type: CaseTypeKey
+  // None lists every kind (spec 0032, AC-14: Saker).
+  readonly type: CaseTypeKey | undefined
   readonly filters: CaseListFilters
   // The last row's number on the page before; none for the first page.
   readonly after: number | undefined
@@ -48,6 +49,10 @@ export type CaseListQuery = {
   // and key: only these keys of each section's content leave the database, as text. Core masks
   // them per row by the section's readers.
   readonly sectionKeys?: Readonly<Record<string, readonly string[]>>
+  // Most urgent first (spec 0032, AC-14: Saker): overdue against `today` (Europe/Oslo, passed in,
+  // never the database clock), then by due date with undated last, then newest. One page only
+  // for now: `after` is ignored, and `next` only says that more rows exist.
+  readonly urgency?: { readonly today: string }
 }
 
 // One row's place in a date ordered list.
@@ -78,7 +83,7 @@ function filtered(query: CaseListQuery): SQL | undefined {
             : undefined,
         )
   return and(
-    eq(caseFile.type, query.type),
+    query.type === undefined ? undefined : eq(caseFile.type, query.type),
     stages ? inArray(caseFile.stage, [...stages]) : undefined,
     severity,
     filters.classCode === undefined
@@ -106,7 +111,7 @@ function filtered(query: CaseListQuery): SQL | undefined {
     filters.due === undefined ? undefined : dueWithin(filters.due),
     filters.section === undefined ? undefined : sectionMatches(filters.section),
     query.dueOrder ? dueKeyset(query.dueOrder) : undefined,
-    query.after === undefined || query.dueOrder
+    query.after === undefined || query.dueOrder || query.urgency
       ? undefined
       : lt(caseFile.number, query.after),
   )
@@ -281,11 +286,17 @@ export async function listCases(
     .leftJoin(licenceClass, eq(licenceClass.code, caseFile.classCode))
     .where(filtered(query))
     .orderBy(
-      ...(query.dueOrder
-        ? query.dueOrder.direction === 'asc'
-          ? [asc(caseFile.dueOn), asc(caseFile.number)]
-          : [desc(caseFile.dueOn), desc(caseFile.number)]
-        : [desc(caseFile.number)]),
+      ...(query.urgency
+        ? [
+            sql`coalesce(${caseFile.dueOn} < ${query.urgency.today}::date, false) desc`,
+            sql`${caseFile.dueOn} asc nulls last`,
+            desc(caseFile.number),
+          ]
+        : query.dueOrder
+          ? query.dueOrder.direction === 'asc'
+            ? [asc(caseFile.dueOn), asc(caseFile.number)]
+            : [desc(caseFile.dueOn), desc(caseFile.number)]
+          : [desc(caseFile.number)]),
     )
     .limit(query.limit + 1)
   const page = rows.slice(0, query.limit)

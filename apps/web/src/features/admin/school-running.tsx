@@ -62,7 +62,7 @@ export function RenameSection({ school }: { readonly school: AdminSchool }) {
         <form
           method="post"
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(event) => void submit(event)}
         >
           <Field label={m.school_field_name()} error={error} required>

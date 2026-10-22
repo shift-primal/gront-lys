@@ -146,7 +146,7 @@ export function MoveHospiteringButton({ page, schoolSlug }: Props) {
             <form
               noValidate
               aria-label={m.hospitering_move()}
-              className="flex flex-col gap-5"
+              className="flex flex-col gap-6"
               onSubmit={(event) => {
                 event.preventDefault()
                 void form.handleSubmit()
@@ -300,7 +300,7 @@ export function ChangeHospiteringPeopleButton({ page, schoolSlug }: Props) {
             <form
               noValidate
               aria-label={m.hospitering_people_change()}
-              className="flex flex-col gap-5"
+              className="flex flex-col gap-6"
               onSubmit={(event) => {
                 event.preventDefault()
                 void form.handleSubmit()
@@ -497,7 +497,7 @@ function CountDialog({
             <form
               noValidate
               aria-label={m.hospitering_count()}
-              className="flex flex-col gap-5"
+              className="flex flex-col gap-6"
               onSubmit={(event) => {
                 event.preventDefault()
                 void form.handleSubmit()

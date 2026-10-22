@@ -38,6 +38,7 @@ import {
 } from './follow-up-actions'
 import { listDeviationsAction } from './list-actions'
 import { redactCaseEventAction } from './redact-action'
+import { listSakerAction } from './saker-actions'
 
 // The case server functions of spec 0007. The bodies live in `actions.ts`.
 
@@ -309,3 +310,8 @@ export const redactCaseEvent = createServerFn({ method: 'POST' })
   .handler(
     schoolHandler('case.update', redactCaseEventAction, { stepUp: true }),
   )
+
+// Saker (spec 0032, AC-14): every open case the member may see, of every kind.
+export const listSaker = createServerFn({ method: 'GET' })
+  .validator(schoolInput(z.object({})))
+  .handler(schoolHandler('case.list', listSakerAction))

@@ -66,20 +66,20 @@ test('a report goes through the inbox to closed, and another school sees nothing
   const asLeader = await signedInContext(browser, baseURL ?? '', leader)
   const page = asLeader.page
   await open(page, base)
-  await page.waitForURL(`**${base}/innboks`)
-  // The pill counts the one waiting item (AC-7).
+  await page.waitForURL(`**${base}/i-dag`)
+  // The count beside I dag is the one case in Neste (AC-7; spec 0032, AC-10).
   await expect(
     page
       .getByRole('navigation', { name: 'Hovedmeny' })
       // The hidden count is its own span, so Chrome joins the name with a space.
-      .getByRole('link', { name: /^Innboks ?, 1 sak$/ }),
+      .getByRole('link', { name: /^I dag ?, 1 venter på deg$/ }),
   ).toBeVisible()
-  const waiting = page.getByRole('region', { name: /Venter på deg/ })
-  await expect(
-    waiting.getByRole('link', { name: title, exact: true }),
-  ).toBeVisible()
+  const waiting = page.getByRole('region', { name: 'Neste' })
   await expect(waiting).toContainText('Venter på din vurdering.')
-  await waiting.getByRole('link', { name: `Vurder: ${title}` }).click()
+  // The row is one link named by its reference, title, reason and countdown.
+  await waiting
+    .getByRole('link', { name: new RegExp(`^AVV-1: ${title}`) })
+    .click()
   await page.waitForURL(`**${base}/sak/AVV-1`)
   await expect(page).toHaveTitle('Sak AVV-1 – Grønt Lys')
   await expect(page.getByText('Høy', { exact: true })).toBeVisible()
@@ -95,10 +95,11 @@ test('a report goes through the inbox to closed, and another school sees nothing
     'Notat: Tar det opp med læreren i morgen.',
   )
 
-  // The item now reads as in handling.
-  await open(page, `${base}/innboks`)
-  const planned = page.getByRole('region', { name: /Planlagt/ })
-  await expect(planned).toContainText('Under behandling siden')
+  // The item now reads as in handling, under Senere: nothing asks of the leader now.
+  await open(page, `${base}/i-dag`)
+  await expect(page.getByText('Ingenting venter på deg nå.')).toBeVisible()
+  await page.getByText('Senere', { exact: true }).click()
+  await expect(page.getByRole('main')).toContainText('Under behandling siden')
 
   // Closing from handling needs the conclusion first (spec 0018, AC-11): the dialog says so and
   // links to the section in place of the close button.
@@ -126,20 +127,16 @@ test('a report goes through the inbox to closed, and another school sees nothing
     page.getByText('Saken er lukket.', { exact: true }),
   ).toBeVisible()
   await expect(page.getByText('Lukket saken')).toBeVisible()
-  await open(page, `${base}/innboks`)
-  await expect(
-    page.getByRole('heading', { name: 'Ingen saker her' }),
-  ).toBeVisible()
-  await expect(
-    page.getByRole('main').getByRole('link', { name: 'Meld avvik' }),
-  ).toHaveCount(2)
+  await open(page, `${base}/i-dag`)
+  await expect(page.getByText('Ingenting venter på deg nå.')).toBeVisible()
+  await expect(page.getByText('Senere', { exact: true })).toHaveCount(0)
   await asLeader.context.close()
 
   // Another school's faglig leder: an empty inbox, and not found on the case.
   const asStranger = await signedInContext(browser, baseURL ?? '', stranger)
-  await open(asStranger.page, `/s/${other.slug}/innboks`)
+  await open(asStranger.page, `/s/${other.slug}/i-dag`)
   await expect(
-    asStranger.page.getByRole('heading', { name: 'Ingen saker her' }),
+    asStranger.page.getByText('Ingenting venter på deg nå.'),
   ).toBeVisible()
   for (const url of [`${base}/sak/AVV-1`, `/s/${other.slug}/sak/AVV-1`]) {
     await open(asStranger.page, url)
@@ -184,9 +181,11 @@ test('the inbox never shows a case you just closed', async ({
   // Into the case from the inbox, so the inbox stays in the router's cache.
   const asLeader = await signedInContext(browser, baseURL ?? '', leader)
   const page = asLeader.page
-  await open(page, `${base}/innboks`)
-  const waiting = page.getByRole('region', { name: /Venter på deg/ })
-  await waiting.getByRole('link', { name: title, exact: true }).click()
+  await open(page, `${base}/i-dag`)
+  const waiting = page.getByRole('link', {
+    name: new RegExp(`^AVV-1: ${title}`),
+  })
+  await waiting.click()
   await page.waitForURL(`**${base}/sak/AVV-1`)
   await page.getByRole('button', { name: 'Lukk uten behandling' }).click()
   const close = page.getByRole('dialog', { name: 'Lukk uten behandling' })
@@ -206,9 +205,9 @@ test('the inbox never shows a case you just closed', async ({
   })
   await page
     .getByRole('navigation', { name: 'Brødsmulesti' })
-    .getByRole('link', { name: 'Innboks' })
+    .getByRole('link', { name: 'I dag' })
     .click()
-  const empty = page.getByRole('heading', { name: 'Ingen saker her' })
+  const empty = page.getByText('Ingenting venter på deg nå.')
   // The first inbox that renders must already be the fresh one; a retrying check would let a
   // stale list pass once the reload lands. The wait covers two slowed calls in a row (the
   // layout's, then the inbox's), each slower again from a CI runner far from the database.

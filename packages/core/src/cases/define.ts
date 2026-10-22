@@ -60,6 +60,10 @@ export type CaseTypeDefinition<
 > = {
   readonly key: string
   readonly prefix: string
+  // What `dueOn` means (spec 0032, AC-13): a `deadline` to meet, or the `date` the case happens
+  // on (a meeting, a hospitering). A countdown words a date as "dato", never "frist". Default
+  // `deadline`.
+  readonly dateKind?: 'deadline' | 'date'
   // Step keys are inferred from `steps` alone, so a typo elsewhere is a type error.
   readonly steps: { readonly [K in Step]: StepDefinition<NoInfer<Step>> }
   readonly initialStep: NoInfer<Step>

@@ -125,6 +125,7 @@ test('controls are 44px high below 768px and 36px from 768px', async ({
   expect(Math.min(...(await heights()))).toBeGreaterThanOrEqual(36)
 })
 
+// A list row is no button to the eye: the hairlines between rows bound it (spec 0032, AC-11).
 test('forced colors keep the focus outline, and buttons and inputs keep a border', async ({
   page,
 }) => {
@@ -142,7 +143,7 @@ test('forced colors keep the focus outline, and buttons and inputs keep a border
   const borders = await page.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
-        'main button:not([disabled]):not([role="tab"]), main input[type="text"], main input[type="email"], main textarea, main select',
+        'main button:not([disabled]):not([role="tab"]):not([data-list-row]), main input[type="text"], main input[type="email"], main textarea, main select',
       ),
     ].map((el) => {
       const css = getComputedStyle(el)

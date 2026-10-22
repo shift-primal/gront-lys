@@ -38,7 +38,7 @@ export function TabsTab({
   return (
     <BaseTabs.Tab
       className={cn(
-        'inline-flex min-h-control shrink-0 cursor-pointer items-center border-b-4 border-transparent px-4 text-base font-medium text-text-muted transition-colors duration-150 ease-ui enabled:hover:bg-nav-current-bg focus-visible:-outline-offset-4 data-active:border-primary data-active:font-semibold data-active:text-text',
+        'inline-flex min-h-control shrink-0 cursor-pointer items-center border-b-4 border-transparent px-4 text-base font-medium text-text-muted transition-colors duration-(--motion-fast) ease-ui enabled:hover:bg-hover focus-visible:-outline-offset-4 data-active:border-primary data-active:font-semibold data-active:text-text',
         className,
       )}
       {...props}

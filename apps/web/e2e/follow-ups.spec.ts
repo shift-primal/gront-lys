@@ -63,10 +63,8 @@ test('a leader creates a follow up for a teacher, who finds it on the Tiltak pag
   })
   const page = asLeader.page
 
-  // "Nytt tiltak" sits in the inbox header for a leader.
-  await open(page, `${base}/innboks`)
-  await page.getByRole('link', { name: 'Nytt tiltak' }).click()
-  await page.waitForURL(`**${base}/tiltak/ny`)
+  // "Nytt tiltak" opens on its own address (the Meld chooser leads to it from spec 0032's M2).
+  await open(page, `${base}/tiltak/ny`)
   await expect(
     page.getByRole('heading', { level: 1, name: 'Nytt tiltak' }),
   ).toBeVisible()
@@ -507,14 +505,12 @@ test('the owner sends a follow up to control, and the controller sends it back, 
     { viewport: desktop },
   )
   const cp = asController.page
-  await open(cp, `${base}/innboks`)
-  const group = cp.getByRole('region', { name: /^Til kontroll/ })
+  await open(cp, `${base}/i-dag`)
+  const group = cp.getByRole('region', { name: 'Neste' })
   await expect(group).toContainText('Øv på speilrutinen')
   await expect(group).toContainText('Sendt til deg for kontroll')
   expect(await axeViolations(cp), 'axe on the inbox').toEqual([])
-  await group
-    .getByRole('link', { name: 'Kontroller: Øv på speilrutinen' })
-    .click()
+  await group.getByRole('link', { name: /^TIL-1: Øv på speilrutinen/ }).click()
   await cp.waitForURL(/\/sak\/TIL-1$/)
   await expect(
     cp
@@ -533,7 +529,7 @@ test('the owner sends a follow up to control, and the controller sends it back, 
     .fill('Legg ved referatet fra veiledningen.')
   await back.getByRole('button', { name: 'Send tilbake' }).click()
   // Off the case now, the controller lands in the inbox, where it is gone.
-  await cp.waitForURL(`**${base}/innboks`)
+  await cp.waitForURL(`**${base}/i-dag`)
   await expect(cp.getByText('Tiltaket er sendt tilbake').first()).toBeVisible()
   await expect(
     cp.getByRole('main').getByText('Øv på speilrutinen'),
@@ -582,7 +578,7 @@ test('the owner sends a follow up to control, and the controller sends it back, 
   await cp.keyboard.press('Enter')
   await expect(approve.getByText('Kunne ikke lagre. Prøv igjen.')).toBeVisible()
   await approve.getByRole('button', { name: 'Godkjenn og lukk' }).click()
-  await cp.waitForURL(`**${base}/innboks`)
+  await cp.waitForURL(`**${base}/i-dag`)
   await cp.unrouteAll({ behavior: 'wait' })
   await expect(
     cp.getByText('Tiltaket er godkjent og lukket').first(),

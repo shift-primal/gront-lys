@@ -32,15 +32,15 @@ describe('ToggleChip', () => {
     expect(off).not.toContain('<svg')
   })
 
-  it('shows a check icon, a border and weight 600 when pressed, so it is not colour alone', () => {
+  it('fills with the primary colour and weight 600 when pressed, so it is not colour alone (spec 0032)', () => {
     const on = html(
       <ToggleChip pressed onPressedChange={() => {}} count={3}>
         Forfalt
       </ToggleChip>,
     )
     expect(on).toContain('aria-pressed="true"')
-    expect(on).toContain('<svg')
-    expect(on).toContain('border-primary')
+    expect(on).toContain('bg-primary')
+    expect(on).toContain('text-on-primary')
     expect(on).toContain('font-semibold')
     expect(on).toContain('>3<')
   })
@@ -80,7 +80,7 @@ describe('IconTile', () => {
     expect(out).toContain('bg-danger-bg')
     expect(out).toContain('border-danger-bd')
     expect(out).toContain('text-danger')
-    expect(out).toContain('rounded-tile')
+    expect(out).toContain('rounded-control')
     expect(out).toContain('aria-hidden="true"')
   })
 

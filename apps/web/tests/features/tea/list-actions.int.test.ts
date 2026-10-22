@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { TeaListFilters } from '@gront-lys/core/cases'
+import { nesteCount } from '@gront-lys/core/inbox'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -415,10 +416,10 @@ describe.skipIf(!testEnv)(
         data: { slug: school.slug },
         handler: myInboxCountAction,
       })
-      // The nav count is the same rule as the list, in SQL.
+      // The nav count is Neste's length, on the same rule as the list (spec 0032, AC-10).
       expect(count).toEqual({
         ok: true,
-        value: { count: answer.value.items.length },
+        value: { count: nesteCount(answer.value.items) },
       })
       return answer.value.items.filter((i) => i.kind === 'tea_deviation')
     }

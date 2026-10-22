@@ -455,7 +455,7 @@ function AddPartDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault()
           void form.handleSubmit()
