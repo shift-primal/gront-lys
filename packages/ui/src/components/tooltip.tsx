@@ -19,7 +19,7 @@ export function Tooltip({
         <BaseTooltip.Positioner side={side} sideOffset={8} className="z-50">
           <BaseTooltip.Popup
             aria-hidden
-            className="rounded-control border border-border bg-surface px-2 py-1 text-sm text-text shadow-overlay"
+            className="rounded-badge border border-border bg-surface px-2 py-1 text-sm text-text shadow-overlay transition-opacity duration-(--motion-fast) ease-ui data-ending-style:opacity-0 data-starting-style:opacity-0"
           >
             {label}
           </BaseTooltip.Popup>

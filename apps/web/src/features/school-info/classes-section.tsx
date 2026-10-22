@@ -2,10 +2,10 @@ import type { OfferedClass } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Field } from '@gront-lys/ui/field'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Switch } from '@gront-lys/ui/switch'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { dayText } from '#/features/cases/labels'
 import { AddClassDialog, RemoveDialog, TeaDialog } from './class-dialogs'
 
@@ -30,7 +30,6 @@ export function ClassesSection({
   readonly today: string
   readonly readOnly: boolean
 }) {
-  const titleId = useId()
   const [showEarlier, setShowEarlier] = useState(false)
   // A new key per opening, so a dialog starts fresh without a flash while it closes.
   const [dialog, setDialog] = useState<Dialogs | undefined>()
@@ -44,32 +43,27 @@ export function ClassesSection({
   }
 
   return (
-    <Card
-      role="region"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="text-xl">
-          {m.schoolinfo_classes_heading()}
-        </h2>
-        {readOnly ? null : (
-          <Button variant="secondary" onClick={() => show({ kind: 'add' })}>
+    <SectionBlock
+      title={m.schoolinfo_classes_heading()}
+      action={
+        readOnly ? undefined : (
+          <Button variant="ghost" onClick={() => show({ kind: 'add' })}>
             {m.schoolinfo_classes_add()}
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       {current.length === 0 ? (
         <p>{m.schoolinfo_classes_empty()}</p>
       ) : (
         <ul
           aria-label={m.schoolinfo_classes_list()}
-          className="flex flex-col gap-4"
+          className="flex flex-col divide-y divide-border border-y border-border"
         >
           {current.map((row) => (
             <li
               key={row.id}
-              className="flex flex-wrap items-center justify-between gap-3"
+              className="flex flex-wrap items-center justify-between gap-3 py-3"
             >
               <div className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">{row.label}</span>
@@ -128,10 +122,10 @@ export function ClassesSection({
       {showEarlier ? (
         <ul
           aria-label={m.schoolinfo_classes_earlier_list()}
-          className="flex flex-col gap-4"
+          className="flex flex-col divide-y divide-border border-y border-border"
         >
           {earlier.map((row) => (
-            <li key={row.id} className="flex flex-col gap-1">
+            <li key={row.id} className="flex flex-col gap-1 py-3">
               <span className="font-medium">{row.label}</span>
               <span className="text-sm text-text-muted">
                 {m.schoolinfo_class_period({
@@ -174,6 +168,6 @@ export function ClassesSection({
           row={dialog.row}
         />
       )}
-    </Card>
+    </SectionBlock>
   )
 }

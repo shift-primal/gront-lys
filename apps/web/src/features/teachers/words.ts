@@ -28,6 +28,17 @@ export function day(value: string): string {
   return dayText(value, true)
 }
 
+// "nov. 2029": when an approval period ends, short enough for a row's right side.
+const monthYearFormat = new Intl.DateTimeFormat('nb-NO', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+export function monthYear(value: string): string {
+  return monthYearFormat.format(new Date(`${value}T00:00:00Z`))
+}
+
 const statusWords: Readonly<Record<EmploymentStatus, () => string>> = {
   active: m.teachers_status_active,
   substitute: m.teachers_status_substitute,

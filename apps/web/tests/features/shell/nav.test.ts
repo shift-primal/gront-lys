@@ -16,13 +16,16 @@ import {
 const routesDir = fileURLToPath(new URL('../../../src/routes', import.meta.url))
 
 // Route files by path: index.tsx is '/', styleguide.tsx is '/styleguide', and both
-// s/$schoolSlug/route.tsx and s/$schoolSlug/index.tsx are '/s/$schoolSlug'.
+// s/$schoolSlug/route.tsx and s/$schoolSlug/index.tsx are '/s/$schoolSlug'. A pathless layout
+// folder (`_liste`) adds nothing to the path.
 const routePaths = new Set(
   readdirSync(routesDir, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.tsx'))
     .map(
       (file) =>
-        `/${file.replace(/\.tsx$/, '')}`.replace(/\/(index|route)$/, '') || '/',
+        `/${file.replace(/\.tsx$/, '')}`
+          .replace(/\/_[^/]+/g, '')
+          .replace(/\/(index|route)$/, '') || '/',
     ),
 )
 

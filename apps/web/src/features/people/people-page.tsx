@@ -5,24 +5,19 @@ import {
   inviteMemberForm,
 } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
-import { Badge } from '@gront-lys/ui/badge'
+import { Avatar, initialsOf } from '@gront-lys/ui/avatar'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
+import { Icon } from '@gront-lys/ui/icon'
+import { Ellipsis } from '@gront-lys/ui/icons'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@gront-lys/ui/menu'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { Switch } from '@gront-lys/ui/switch'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '@gront-lys/ui/table'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
@@ -44,7 +39,8 @@ import {
 import { refusalText, roleWord, stateWords } from './words'
 
 // /s/<slug>/personer (spec 0010, AC-1 to AC-5): the school's people by name, with their role and
-// status, for the active faglig leder only. No email and no role code on any row.
+// status, for the active faglig leder only, as rows (spec 0032, AC-11), each with its actions behind
+// one button. No email and no role code on any row.
 export function PeoplePage({
   schoolSlug,
   people,
@@ -98,27 +94,17 @@ export function PeoplePage({
           }
         />
       </Field>
-      <Table caption={m.people_caption()}>
-        <TableHead>
-          <tr>
-            <TableHeaderCell>{m.people_col_name()}</TableHeaderCell>
-            <TableHeaderCell>{m.people_col_role()}</TableHeaderCell>
-            <TableHeaderCell>{m.people_col_status()}</TableHeaderCell>
-            <TableHeaderCell>{m.people_col_actions()}</TableHeaderCell>
-          </tr>
-        </TableHead>
-        <TableBody>
-          {people.map((person) => (
-            <PersonRow
-              key={person.id}
-              person={person}
-              busy={actions.busy}
-              emailEnabled={emailEnabled}
-              onAction={(action) => actions.start({ person, action })}
-            />
-          ))}
-        </TableBody>
-      </Table>
+      <ListRows aria-label={m.people_caption()}>
+        {people.map((person) => (
+          <PersonRow
+            key={person.id}
+            person={person}
+            busy={actions.busy}
+            emailEnabled={emailEnabled}
+            onAction={(action) => actions.start({ person, action })}
+          />
+        ))}
+      </ListRows>
       {pageCount > 1 ? (
         <Pages
           schoolSlug={schoolSlug}
@@ -153,36 +139,31 @@ function PersonRow({
 }) {
   const state = stateWords(person.state)
   const offered = rowActions.filter((action) => person.actions.includes(action))
+  // The status is a word in the second line, beside the role; what an invite still waits for
+  // (its expiry, the email's state) wraps under it.
+  const meta = [
+    roleWord(person.role),
+    state.text,
+    person.twoFactorEnabled ? m.people_two_factor_on() : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
-    <TableRow>
-      <TableCell label={m.people_col_name()} header>
-        {person.name}
-      </TableCell>
-      <TableCell label={m.people_col_role()}>{roleWord(person.role)}</TableCell>
-      <TableCell label={m.people_col_status()}>
-        <span className="flex flex-col items-start gap-1">
-          <Badge tone={state.tone}>{state.text}</Badge>
-          {person.twoFactorEnabled ? (
-            <span className="text-sm text-text-muted">
-              {m.people_two_factor_on()}
-            </span>
-          ) : null}
-          {state.details.map((detail) => (
-            <span key={detail} className="text-sm text-text-muted">
-              {detail}
-            </span>
-          ))}
-        </span>
-      </TableCell>
-      <TableCell label={m.people_col_actions()}>
-        {offered.length > 0 ? (
+    <ListRow
+      lead={<Avatar initials={initialsOf(person.name)} size="sm" />}
+      title={person.name}
+      meta={meta}
+      detail={state.details.length > 0 ? state.details.join(' · ') : undefined}
+      trail={
+        offered.length > 0 ? (
           <Menu>
             <MenuTrigger
-              variant="secondary"
+              variant="ghost"
+              iconOnly
               disabled={busy}
               aria-label={m.people_actions_for({ name: person.name })}
             >
-              {m.people_actions()}
+              <Icon icon={Ellipsis} />
             </MenuTrigger>
             <MenuContent align="end">
               {offered.map((action) => {
@@ -203,9 +184,9 @@ function PersonRow({
               })}
             </MenuContent>
           </Menu>
-        ) : null}
-      </TableCell>
-    </TableRow>
+        ) : undefined
+      }
+    />
   )
 }
 
@@ -557,7 +538,9 @@ function Pages({
           {m.admin_page_previous()}
         </Link>
       ) : null}
-      <span>{m.admin_page_of({ page, count: pageCount })}</span>
+      <span className="tabular-nums">
+        {m.admin_page_of({ page, count: pageCount })}
+      </span>
       {page < pageCount ? (
         <Link
           to="/s/$schoolSlug/personer"

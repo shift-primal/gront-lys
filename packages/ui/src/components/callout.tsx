@@ -13,7 +13,7 @@ export function Callout({
   readonly children: ReactNode
 }) {
   return (
-    <span className="flex items-start gap-2 rounded-control border border-warning-bd bg-warning-bg px-3 py-2 text-sm text-warning">
+    <span className="flex items-start gap-2 rounded-badge border border-warning-bd bg-warning-bg px-3 py-2 text-sm text-warning">
       <span className="mt-0.5 flex">
         <Icon icon={CircleAlert} size="sm" />
       </span>

@@ -5,12 +5,15 @@ import { Link } from '@tanstack/react-router'
 
 // "Lærere", "Godkjenninger" (spec 0030) and "Klasser" (spec 0022): three pages behind one header,
 // as links so a reload and the back button keep the tab. `red` is the board's "må fikses" count (AC-9).
+// Beside an open card (`onCard`) the "Lærere" tab is still the current one (spec 0032, AC-16).
 export function TeachersTabs({
   schoolSlug,
   red,
+  onCard = false,
 }: {
   readonly schoolSlug: string
   readonly red: number
+  readonly onCard?: boolean
 }) {
   const exact = { exact: true, includeSearch: false } as const
   return (
@@ -19,7 +22,7 @@ export function TeachersTabs({
         to="/s/$schoolSlug/laerere"
         params={{ schoolSlug }}
         search={{}}
-        activeOptions={exact}
+        activeOptions={{ ...exact, exact: !onCard }}
         className={tabLinkStyles}
       >
         {m.teachers_tab_teachers()}

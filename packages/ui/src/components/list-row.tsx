@@ -34,7 +34,8 @@ const actionStyles =
   'cursor-pointer transition-colors duration-(--motion-fast) ease-ui hover:bg-hover active:relative active:z-1 active:bg-hover active:shadow-raised focus-visible:-outline-offset-4'
 
 // One row: a leading slot (kind badge or avatar), a title on one line (two below 768px, where the
-// countdown leaves it little room), a muted second line, and a
+// countdown leaves it little room), a muted second line, an optional `detail` that wraps for a
+// fact too long for that one line (an invite's expiry), and a
 // trailing slot (countdown, status, chevron or one button). A row that opens something is one link:
 // pass the link element as `render` (the router's `Link`) or `onClick` for a button. Its name comes
 // from its content, so it always holds the visible text (WCAG 2.5.3): `reference` read before the
@@ -49,6 +50,7 @@ export function ListRow({
   lead,
   title,
   meta,
+  detail,
   trail,
   selected = false,
   leaving = false,
@@ -59,6 +61,7 @@ export function ListRow({
   readonly lead?: ReactNode
   readonly title: ReactNode
   readonly meta?: ReactNode
+  readonly detail?: ReactNode
   readonly trail?: ReactNode
   readonly selected?: boolean
   readonly leaving?: boolean
@@ -79,6 +82,9 @@ export function ListRow({
           <span className="mt-0.5 block truncate text-sm text-text-muted">
             {meta}
           </span>
+        ) : null}
+        {detail ? (
+          <span className="mt-0.5 block text-sm text-text-muted">{detail}</span>
         ) : null}
       </span>
       {trail ? <span className="shrink-0">{trail}</span> : null}

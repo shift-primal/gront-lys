@@ -2,10 +2,10 @@ import type { ClassGapKind, PersonGapKind } from '@gront-lys/core/readiness'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { cn } from '@gront-lys/ui/cn'
 import { EmptyState } from '@gront-lys/ui/empty-state'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { SectionLabel } from '@gront-lys/ui/panel'
 import {
   Table,
   TableBody,
@@ -60,9 +60,9 @@ export function ReadinessBoard({
         aria-labelledby="readiness-classes"
         className="flex flex-col gap-3"
       >
-        <h2 id="readiness-classes" className="text-xl">
+        <SectionLabel id="readiness-classes">
           {m.readiness_classes_heading()}
-        </h2>
+        </SectionLabel>
         {view.classes.length === 0 ? (
           <EmptyState
             heading={m.readiness_no_classes_heading()}
@@ -104,18 +104,18 @@ export function ReadinessBoard({
         aria-labelledby="readiness-people"
         className="flex flex-col gap-3"
       >
-        <h2 id="readiness-people" className="text-xl">
+        <SectionLabel id="readiness-people">
           {m.readiness_people_heading()}
-        </h2>
+        </SectionLabel>
         {view.people.length === 0 ? (
           <p>{m.readiness_people_none()}</p>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="-mx-gutter divide-y divide-border border-y border-border bg-surface">
             {view.people.map((person) => (
               <li key={person.memberId}>
-                <Card className="flex flex-col gap-3">
+                <div className="flex flex-col gap-3 px-gutter py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-lg">
+                    <h3 className="font-semibold">
                       <Link
                         to="/s/$schoolSlug/laerere/$memberId"
                         params={{ schoolSlug, memberId: person.memberId }}
@@ -133,7 +133,7 @@ export function ReadinessBoard({
                     <p className="text-text-muted">{roleWord(person.role)}</p>
                   ) : null}
                   <GapList gaps={person.gaps} {...gapProps} />
-                </Card>
+                </div>
               </li>
             ))}
           </ul>

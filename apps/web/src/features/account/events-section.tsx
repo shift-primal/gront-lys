@@ -1,14 +1,7 @@
 import { m } from '@gront-lys/i18n/messages'
 import { buttonStyles } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '@gront-lys/ui/table'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Link } from '@tanstack/react-router'
 import { accountEventText } from './event-words'
 import type { AccountEventLine, AccountEventPage } from './events'
@@ -40,44 +33,28 @@ export function EventsSection({
   readonly paged: boolean
 }) {
   return (
-    <Card className="flex flex-col gap-4">
-      <div id="hendelser">
-        <h2 className="text-xl font-semibold">{m.account_events_title()}</h2>
-        <p className="mt-1 text-text-muted">{m.account_events_lead()}</p>
-      </div>
+    <SectionBlock id="hendelser" title={m.account_events_title()}>
+      <p className="text-text-muted">{m.account_events_lead()}</p>
       {page.events.length === 0 ? (
         <p>{m.account_events_empty()}</p>
       ) : (
-        <Table caption={m.account_events_caption()}>
-          <TableHead>
-            <TableRow>
-              <TableHeaderCell>{m.account_events_col_time()}</TableHeaderCell>
-              <TableHeaderCell>{m.account_events_col_event()}</TableHeaderCell>
-              <TableHeaderCell>{m.account_events_col_ip()}</TableHeaderCell>
-              <TableHeaderCell>{m.account_events_col_device()}</TableHeaderCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {page.events.map((line) => (
-              <TableRow key={line.id}>
-                <TableCell label={m.account_events_col_time()} header>
-                  <time dateTime={line.at} className="whitespace-nowrap">
+        <ListRows aria-label={m.account_events_caption()}>
+          {page.events.map((line) => (
+            <ListRow
+              key={line.id}
+              title={accountEventText(line)}
+              meta={
+                <>
+                  <time dateTime={line.at} className="tabular-nums">
                     {when.format(new Date(line.at))}
                   </time>
-                </TableCell>
-                <TableCell label={m.account_events_col_event()}>
-                  {accountEventText(line)}
-                </TableCell>
-                <TableCell label={m.account_events_col_ip()}>
-                  {line.ipAddress ?? m.account_events_unknown()}
-                </TableCell>
-                <TableCell label={m.account_events_col_device()}>
-                  {deviceText(line)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                  {` · ${line.ipAddress ?? m.account_events_unknown()}`}
+                </>
+              }
+              detail={deviceText(line)}
+            />
+          ))}
+        </ListRows>
       )}
       {page.olderCursor || paged ? (
         <nav
@@ -106,6 +83,6 @@ export function EventsSection({
           ) : null}
         </nav>
       ) : null}
-    </Card>
+    </SectionBlock>
   )
 }

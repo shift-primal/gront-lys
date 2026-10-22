@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 
 // An empty list always leads somewhere (spec 0005, AC-9): a heading, one sentence and one action are all
-// required, so the type refuses an empty state with nothing to do next.
+// required, so the type refuses an empty state with nothing to do next. It sits where the rows would
+// (spec 0032): a quiet block edge to edge from the gutter, hairlines above and below.
 export function EmptyState({
   heading,
   text,
@@ -20,13 +21,13 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-start gap-3 border border-dashed border-border-control bg-surface p-6 text-text',
+        '-mx-gutter flex flex-col items-start gap-2 border-y border-border bg-surface px-gutter py-6 text-text',
         className,
       )}
     >
-      <Heading className="text-xl">{heading}</Heading>
+      <Heading className="text-lg font-semibold">{heading}</Heading>
       <p className="max-w-text text-text-muted">{text}</p>
-      <div>{action}</div>
+      <div className="mt-2">{action}</div>
     </div>
   )
 }

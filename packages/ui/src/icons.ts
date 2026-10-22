@@ -14,6 +14,7 @@ export {
   ClipboardList,
   Clock,
   Download,
+  Ellipsis,
   Eye,
   EyeOff,
   FileText,

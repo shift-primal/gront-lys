@@ -10,16 +10,9 @@ import { cn } from '@gront-lys/ui/cn'
 import { EmptyState } from '@gront-lys/ui/empty-state'
 import { Field } from '@gront-lys/ui/field'
 import { Input } from '@gront-lys/ui/input'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '@gront-lys/ui/table'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { typeLabel } from '#/features/cases/labels'
 import type { AuditLine, AuditLogPage, AuditObject } from './actions'
@@ -36,7 +29,8 @@ const linkStyle =
   'text-text underline underline-offset-2 visited:text-text break-words'
 
 // /s/<slug>/logg (spec 0016, AC-1, AC-4): the school log, newest first, 50 a page with "Nyere" and
-// "Eldre", filtered by person, area and dates. For the active faglig leder only.
+// "Eldre", filtered by person, area and dates, one row per entry (spec 0032, AC-11). For the active
+// faglig leder only.
 export function AuditLogView({
   schoolSlug,
   page,
@@ -51,21 +45,11 @@ export function AuditLogView({
       <p>{retentionText(page.retention)}</p>
       <Filters schoolSlug={schoolSlug} page={page} />
       {page.rangeReversed ? null : page.entries.length > 0 ? (
-        <Table caption={m.audit_caption()}>
-          <TableHead>
-            <tr>
-              <TableHeaderCell>{m.audit_col_time()}</TableHeaderCell>
-              <TableHeaderCell>{m.audit_col_actor()}</TableHeaderCell>
-              <TableHeaderCell>{m.audit_col_action()}</TableHeaderCell>
-              <TableHeaderCell>{m.audit_col_object()}</TableHeaderCell>
-            </tr>
-          </TableHead>
-          <TableBody>
-            {page.entries.map((line) => (
-              <AuditRow key={line.key} schoolSlug={schoolSlug} line={line} />
-            ))}
-          </TableBody>
-        </Table>
+        <ListRows aria-label={m.audit_caption()}>
+          {page.entries.map((line) => (
+            <AuditRow key={line.key} schoolSlug={schoolSlug} line={line} />
+          ))}
+        </ListRows>
       ) : filtered ? (
         <EmptyState
           heading={m.deviations_filter_empty_heading()}
@@ -228,19 +212,25 @@ function AuditRow({
   readonly schoolSlug: string
   readonly line: AuditLine
 }) {
+  // What happened, then when and who; what it happened to, linked where it has a page.
   return (
-    <TableRow>
-      <TableCell label={m.audit_col_time()} header>
-        <time dateTime={line.at} className="whitespace-nowrap">
-          {auditTime(line.at)}
-        </time>
-      </TableCell>
-      <TableCell label={m.audit_col_actor()}>{actorText(line.actor)}</TableCell>
-      <TableCell label={m.audit_col_action()}>{actionText(line)}</TableCell>
-      <TableCell label={m.audit_col_object()}>
-        <ObjectLink schoolSlug={schoolSlug} object={line.object} />
-      </TableCell>
-    </TableRow>
+    <ListRow
+      title={actionText(line)}
+      meta={
+        <>
+          <time dateTime={line.at} className="tabular-nums">
+            {auditTime(line.at)}
+          </time>
+          {` · ${actorText(line.actor)}`}
+        </>
+      }
+      detail={
+        <>
+          {`${m.audit_col_object()}: `}
+          <ObjectLink schoolSlug={schoolSlug} object={line.object} />
+        </>
+      }
+    />
   )
 }
 

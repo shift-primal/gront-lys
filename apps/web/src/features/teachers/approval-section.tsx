@@ -262,7 +262,7 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
 function Health({ approval }: { readonly approval: ApprovalView }) {
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-lg">{m.teachers_health_heading()}</h3>
+      <h3 className="font-semibold">{m.teachers_health_heading()}</h3>
       {approval.period ? (
         <p>
           {m.teachers_health_window({
@@ -327,7 +327,7 @@ function ContinuingEducation({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-lg">{m.teachers_ce_heading()}</h3>
+        <h3 className="font-semibold">{m.teachers_ce_heading()}</h3>
         {editable ? (
           <Button variant="secondary" onClick={onAdd}>
             {m.teachers_ce_add()}
@@ -337,14 +337,14 @@ function ContinuingEducation({
       {approval.period ? null : (
         <p className="text-sm text-text-muted">{m.teachers_ce_no_period()}</p>
       )}
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col divide-y divide-border border-y border-border">
         {approval.parts.map(({ part, row, state }) => {
           const badge = stateBadge(state, end)
           const newApproval = state === 'covered' || state === 'on_hold'
           return (
             <li
               key={part}
-              className="flex flex-col gap-2 rounded-control border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="font-medium">{partWord(part)}</p>
@@ -365,11 +365,11 @@ function ContinuingEducation({
       {approval.otherRows.length > 0 ? (
         <div className="flex flex-col gap-3">
           <h4 className="font-semibold">{m.teachers_ce_other()}</h4>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col divide-y divide-border border-y border-border">
             {approval.otherRows.map((row) => (
               <li
                 key={row.id}
-                className="flex flex-col gap-2 rounded-control border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 flex-col gap-1">
                   <p className="font-medium">{partWord(row.part)}</p>

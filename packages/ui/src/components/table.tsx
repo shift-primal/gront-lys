@@ -1,9 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../lib/cn'
 
-// A data table. From 768px it is a normal table. Below that each row becomes a stacked card with a label per
-// value instead of scrolling sideways (spec 0005, AC-9). The labels are real elements inside each cell, hidden
-// from view (and from screen readers) from 768px where the column header says the same, never CSS generated text.
+// A data table (spec 0032: square, hairlines, no fill on a row). From 768px it is a normal table. Below
+// that each row becomes a stacked block, edge to edge from the gutter like a list row, with a label per
+// value instead of scrolling sideways (spec 0005, AC-9). The labels are real elements inside each cell,
+// hidden from view (and from screen readers) from 768px where the column header says the same, never
+// CSS generated text.
 export function Table({
   caption,
   className,
@@ -38,7 +40,13 @@ export function TableHead({ className, ...props }: ComponentProps<'thead'>) {
 
 export function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
   return (
-    <tbody className={cn('block md:table-row-group', className)} {...props} />
+    <tbody
+      className={cn(
+        '-mx-gutter block divide-y divide-border border-y border-border bg-surface md:mx-0 md:table-row-group md:divide-y-0 md:border-0 md:bg-transparent',
+        className,
+      )}
+      {...props}
+    />
   )
 }
 
@@ -46,7 +54,7 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
       className={cn(
-        'mb-3 block border border-border bg-surface p-3 md:mb-0 md:table-row md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0',
+        'block px-gutter py-3 md:table-row md:border-b md:border-border md:p-0',
         className,
       )}
       {...props}
@@ -59,7 +67,7 @@ export function TableHeaderCell({ className, ...props }: ComponentProps<'th'>) {
     <th
       scope="col"
       className={cn(
-        'border-b border-border-control px-3 py-2 font-semibold',
+        'border-b border-border-control px-3 py-2.5 align-bottom text-label font-bold uppercase tracking-label text-text-muted first:pl-0 last:pr-0',
         className,
       )}
       {...props}
@@ -86,14 +94,16 @@ export function TableCell({
     <Cell
       scope={header ? 'row' : undefined}
       className={cn(
-        'flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-left font-normal md:table-cell md:px-3 md:py-2',
+        'flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-left font-normal md:table-cell md:px-3 md:py-3 md:align-top md:first:pl-0 md:last:pr-0',
         header && 'font-semibold',
         wideOnly && 'hidden',
         className,
       )}
       {...props}
     >
-      <span className="font-medium text-text-muted md:hidden">{label}</span>
+      <span className="text-sm font-medium text-text-muted md:hidden">
+        {label}
+      </span>
       <span className="min-w-0">{children}</span>
     </Cell>
   )

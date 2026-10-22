@@ -40,7 +40,8 @@ function defaultTitle(category: string, dueOn: string): string {
 }
 
 // The fields "Flere detaljer" holds (spec 0032, AC-20): the time, the class (unless a deputy's own
-// hospitering needs it), what kind of driving and the place.
+// hospitering needs it), what kind of driving and the place; on the faglig leder's own also the
+// deputy who comes along.
 const optionalFields = [
   'startsAt',
   'classCode',
@@ -258,36 +259,9 @@ export function NewHospiteringPage({
             )}
           </form.Field>
           {category === 'leader' && options.leader ? (
-            <>
-              <p>
-                {m.hospitering_observer_leader({ name: options.leader.name })}
-              </p>
-              <form.Field name="observerMemberId">
-                {(field) => (
-                  <Field
-                    label={m.hospitering_field_deputy()}
-                    hint={m.hospitering_hint_deputy()}
-                    error={fieldMessage(field.state.meta.errors)}
-                  >
-                    <Select
-                      name={field.name}
-                      value={text(field.state.value)}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                    >
-                      <option value="">{m.hospitering_deputy_none()}</option>
-                      {options.deputies
-                        .filter((o) => o.id !== observed)
-                        .map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name}
-                          </option>
-                        ))}
-                    </Select>
-                  </Field>
-                )}
-              </form.Field>
-            </>
+            <p>
+              {m.hospitering_observer_leader({ name: options.leader.name })}
+            </p>
           ) : null}
           {category === 'collegial' ? (
             <form.Field name="observerMemberId">
@@ -524,7 +498,13 @@ export function NewHospiteringPage({
 
           <form.Subscribe
             selector={(state) =>
-              optionalFields.some(
+              [
+                ...optionalFields,
+                // The faglig leder's own: the deputy who comes along is optional too.
+                ...(state.values.category === 'leader'
+                  ? (['observerMemberId'] as const)
+                  : []),
+              ].some(
                 (name) =>
                   text(state.values[name]) !== '' ||
                   (state.fieldMeta[name]?.errors.length ?? 0) > 0,
@@ -537,6 +517,35 @@ export function NewHospiteringPage({
                 note={m.meld_more_optional()}
                 forceOpen={forceOpen}
               >
+                {category === 'leader' && options.leader ? (
+                  <form.Field name="observerMemberId">
+                    {(field) => (
+                      <Field
+                        label={m.hospitering_field_deputy()}
+                        hint={m.hospitering_hint_deputy()}
+                        error={fieldMessage(field.state.meta.errors)}
+                      >
+                        <Select
+                          name={field.name}
+                          value={text(field.state.value)}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                        >
+                          <option value="">
+                            {m.hospitering_deputy_none()}
+                          </option>
+                          {options.deputies
+                            .filter((o) => o.id !== observed)
+                            .map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.name}
+                              </option>
+                            ))}
+                        </Select>
+                      </Field>
+                    )}
+                  </form.Field>
+                ) : null}
                 <form.Field name="startsAt">
                   {(field) => (
                     <Field

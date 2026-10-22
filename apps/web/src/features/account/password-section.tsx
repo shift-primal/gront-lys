@@ -1,10 +1,10 @@
 import { maxPasswordLength, minPasswordLength } from '@gront-lys/core/auth'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus, type StatusTone } from '@gront-lys/ui/inline-status'
 import { PasswordInput } from '@gront-lys/ui/input'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
@@ -65,11 +65,8 @@ export function PasswordSection() {
   })
 
   return (
-    <Card className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-xl font-semibold">{m.password_title()}</h2>
-        <p className="mt-1 text-text-muted">{m.password_lead()}</p>
-      </div>
+    <SectionBlock title={m.password_title()}>
+      <p className="text-text-muted">{m.password_lead()}</p>
       <form
         method="post"
         noValidate
@@ -142,6 +139,6 @@ export function PasswordSection() {
         </form.Subscribe>
       </form>
       {dialog}
-    </Card>
+    </SectionBlock>
   )
 }

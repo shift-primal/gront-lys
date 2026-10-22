@@ -81,10 +81,10 @@ describe('Table', () => {
 
   it('puts a real label element in every cell, hidden from 768px', () => {
     expect(out).toContain(
-      '<span class="font-medium text-text-muted md:hidden">Navn</span>',
+      '<span class="text-sm font-medium text-text-muted md:hidden">Navn</span>',
     )
     expect(out).toContain(
-      '<span class="font-medium text-text-muted md:hidden">Status</span>',
+      '<span class="text-sm font-medium text-text-muted md:hidden">Status</span>',
     )
   })
 
@@ -122,8 +122,8 @@ describe('Section', () => {
     expect(out).toContain('data-mode="reading"')
     expect(out).toContain('Leseverdi')
     expect(out).toContain('EDIT')
-    expect(out).toContain('role="region"')
-    expect(out).toMatch(/aria-labelledby="([^"]+)"/)
+    // A `section` named by its heading is a region on its own.
+    expect(out).toMatch(/<section aria-labelledby="([^"]+)"/)
     expect(out).not.toContain('<form')
   })
 

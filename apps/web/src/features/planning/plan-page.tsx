@@ -5,9 +5,9 @@ import {
   planStatusFilters,
 } from '@gront-lys/core/planning'
 import { m } from '@gront-lys/i18n/messages'
+import { Avatar, initialsOf } from '@gront-lys/ui/avatar'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { cn } from '@gront-lys/ui/cn'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { EmptyState } from '@gront-lys/ui/empty-state'
@@ -15,11 +15,13 @@ import { Field } from '@gront-lys/ui/field'
 import { Icon } from '@gront-lys/ui/icon'
 import { Plus } from '@gront-lys/ui/icons'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { Panel, SectionLabel } from '@gront-lys/ui/panel'
 import { Select } from '@gront-lys/ui/select'
-import { StatTile } from '@gront-lys/ui/stat-tile'
 import { TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
 import { Timeline } from '@gront-lys/ui/timeline'
+import { ToggleChip } from '@gront-lys/ui/toggle-chip'
 import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -205,7 +207,7 @@ export function PlanPage({
             onReopen={() => start({ kind: 'reopen', plan })}
             onRedact={setRedacting}
           />
-          <Counts schoolSlug={schoolSlug} view={view} />
+          <Counts schoolSlug={schoolSlug} view={view} search={search} />
           <Lines
             schoolSlug={schoolSlug}
             view={view}
@@ -379,7 +381,7 @@ function PlanHeader({
   const plan = view.plan
   if (!plan) return null
   return (
-    <Card className="flex flex-col gap-4">
+    <Panel className="flex flex-col gap-4">
       <DescriptionList
         items={[
           {
@@ -447,7 +449,7 @@ function PlanHeader({
         summary={m.plan_history_plan()}
         onRedact={onRedact}
       />
-    </Card>
+    </Panel>
   )
 }
 
@@ -542,38 +544,55 @@ function useFilter(schoolSlug: string) {
     })
 }
 
-// "<n> linjer", "<n> gjennomført", "<n> forsinket" (AC-13); each opens the lines it counts.
+// "Linjer <n>", "Gjennomført <n>", "Forsinket <n>" (AC-13) as chips: each shows the lines it
+// counts, pressed while its filter is on, and a pressed one shows every line again. What each
+// count leaves out is said once under them.
 function Counts({
   schoolSlug,
   view,
+  search,
 }: {
   readonly schoolSlug: string
   readonly view: PlanPageView
+  readonly search: PlanSearch
 }) {
   const go = useFilter(schoolSlug)
+  const status = search.status
+  const chips = [
+    { key: undefined, label: m.plan_count_lines(), value: view.counts.lines },
+    {
+      key: 'gjennomfort' as const,
+      label: m.plan_count_done(),
+      value: view.counts.done,
+    },
+    {
+      key: 'forsinket' as const,
+      label: m.plan_count_overdue(),
+      value: view.counts.overdue,
+    },
+  ]
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
-      <StatTile
-        tone="neutral"
-        label={m.plan_count_lines()}
-        value={view.counts.lines}
-        sub={m.plan_count_lines_sub()}
-        onClick={() => go({ status: undefined })}
-      />
-      <StatTile
-        tone="ok"
-        label={m.plan_count_done()}
-        value={view.counts.done}
-        sub={m.plan_count_done_sub()}
-        onClick={() => go({ status: 'gjennomfort' })}
-      />
-      <StatTile
-        tone={view.counts.overdue > 0 ? 'danger' : 'neutral'}
-        label={m.plan_count_overdue()}
-        value={view.counts.overdue}
-        sub={m.plan_count_overdue_sub()}
-        onClick={() => go({ status: 'forsinket' })}
-      />
+    <div className="flex flex-col gap-2">
+      {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a fieldset of inputs */}
+      <div
+        role="group"
+        aria-label={m.plan_counts_label()}
+        className="-m-1 flex gap-1.5 overflow-x-auto p-1"
+      >
+        {chips.map((chip) => (
+          <ToggleChip
+            key={chip.label}
+            pressed={status === chip.key}
+            count={chip.value}
+            onPressedChange={() =>
+              go({ status: status === chip.key ? undefined : chip.key })
+            }
+          >
+            {chip.label}
+          </ToggleChip>
+        ))}
+      </div>
+      <p className="text-sm text-text-muted">{m.plan_counts_note()}</p>
     </div>
   )
 }
@@ -605,9 +624,7 @@ function Lines({
   const shown = groups.reduce((n, g) => n + g.lines.length, 0)
   return (
     <section aria-labelledby="arsplan-linjer" className="flex flex-col gap-4">
-      <h2 id="arsplan-linjer" className="text-xl">
-        {m.plan_lines_heading()}
-      </h2>
+      <SectionLabel id="arsplan-linjer">{m.plan_lines_heading()}</SectionLabel>
       <search className="grid gap-4 sm:grid-cols-2">
         <Field label={m.plan_filter_teacher()}>
           <Select
@@ -669,11 +686,11 @@ function Lines({
       ) : (
         // A heading per teacher, not a landmark per teacher (issue 167).
         groups.map((group) => (
-          <div key={group.memberId} className="flex flex-col gap-3">
-            <h3 className="text-lg">{group.name}</h3>
+          <div key={group.memberId} className="flex flex-col gap-2">
+            <TeacherHeading name={group.name} />
             <ul
               aria-label={m.plan_teacher_lines({ name: group.name })}
-              className="flex flex-col gap-3"
+              className="-mx-gutter divide-y divide-border border-y border-border bg-surface"
             >
               {group.lines.map((line) => (
                 <Line
@@ -712,7 +729,7 @@ function Line({
   const recordable = live && line.status !== 'left'
   const teacher = view.names[line.memberId] ?? m.plan_someone()
   return (
-    <li className="flex flex-col gap-3 rounded-control border border-border p-4">
+    <li className="flex flex-col gap-3 px-gutter py-4">
       <LineHead line={line} />
       <Executions
         schoolSlug={schoolSlug}
@@ -783,6 +800,16 @@ function Line({
         onRedact={actions.onRedact}
       />
     </li>
+  )
+}
+
+// A teacher's name over their lines, with their initials.
+function TeacherHeading({ name }: { readonly name: string }) {
+  return (
+    <h3 className="mt-3 flex items-center gap-2.5 font-semibold">
+      <Avatar initials={initialsOf(name)} size="sm" />
+      {name}
+    </h3>
   )
 }
 
@@ -944,15 +971,15 @@ function Removed({
   if (groups.length === 0) return null
   return (
     <section aria-labelledby="arsplan-fjernet" className="flex flex-col gap-4">
-      <h2 id="arsplan-fjernet" className="text-xl">
+      <SectionLabel id="arsplan-fjernet">
         {m.plan_removed_heading()}
-      </h2>
+      </SectionLabel>
       {groups.map((group) => (
-        <div key={group.memberId} className="flex flex-col gap-3">
-          <h3 className="text-lg">{group.name}</h3>
+        <div key={group.memberId} className="flex flex-col gap-2">
+          <TeacherHeading name={group.name} />
           <ul
             aria-label={m.plan_teacher_lines({ name: group.name })}
-            className="flex flex-col gap-3"
+            className="-mx-gutter divide-y divide-border border-y border-border bg-surface"
           >
             {group.lines.map((line) => (
               <Line
@@ -983,29 +1010,28 @@ function WithoutLine({
 }) {
   return (
     <section aria-labelledby="arsplan-uten" className="flex flex-col gap-3">
-      <h2 id="arsplan-uten" className="text-xl">
-        {m.plan_without_heading()}
-      </h2>
+      <SectionLabel id="arsplan-uten">{m.plan_without_heading()}</SectionLabel>
       <p className="text-text-muted">{m.plan_without_lead()}</p>
-      <ul className="flex flex-col gap-3">
+      <ListRows>
         {view.withoutLine.map((p) => (
-          <li
+          <ListRow
             key={p.memberId}
-            className="flex flex-col gap-2 rounded-control border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <span className="font-medium">{p.name}</span>
-            {writable ? (
-              <Button
-                variant="secondary"
-                aria-label={m.plan_add_line_for({ name: p.name })}
-                onClick={() => onAdd(p.memberId)}
-              >
-                {m.plan_add_line()}
-              </Button>
-            ) : null}
-          </li>
+            lead={<Avatar initials={initialsOf(p.name)} size="sm" />}
+            title={p.name}
+            trail={
+              writable ? (
+                <Button
+                  variant="secondary"
+                  aria-label={m.plan_add_line_for({ name: p.name })}
+                  onClick={() => onAdd(p.memberId)}
+                >
+                  {m.plan_add_line()}
+                </Button>
+              ) : undefined
+            }
+          />
         ))}
-      </ul>
+      </ListRows>
     </section>
   )
 }
