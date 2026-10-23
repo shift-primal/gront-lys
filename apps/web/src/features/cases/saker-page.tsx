@@ -8,6 +8,7 @@ import {
   type SakerRow,
   type SakerStatus,
   sakerFilterCount,
+  sakerFilters,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import type { ClassOption } from '@gront-lys/db'
@@ -25,7 +26,7 @@ import { PageHeader } from '@gront-lys/ui/page-header'
 import { Radio, RadioGroup } from '@gront-lys/ui/radio-group'
 import { Select } from '@gront-lys/ui/select'
 import { ToggleChip } from '@gront-lys/ui/toggle-chip'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import {
   badgeCode,
@@ -267,6 +268,7 @@ function FilterSheet({
   readonly selected: string | undefined
 }) {
   const navigate = useNavigate()
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(filters)
   const count = sakerFilterCount(filters)
@@ -279,7 +281,10 @@ function FilterSheet({
             count > 0 ? m.saker_filter_count_label({ count }) : undefined
           }
           onClick={() => {
-            setDraft(filters)
+            // Seeded from the address, not the loaded list: right after a reset link
+            // the old list is still on screen until its reload ends, and would bring
+            // the old filters back.
+            setDraft(sakerFilters.parse(router.latestLocation.search))
             setOpen(true)
           }}
         >

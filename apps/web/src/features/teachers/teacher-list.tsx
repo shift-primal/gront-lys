@@ -21,7 +21,7 @@ import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Radio, RadioGroup } from '@gront-lys/ui/radio-group'
 import { Select } from '@gront-lys/ui/select'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { roleWord } from '#/features/people/words'
 import type { TeacherListRow } from './actions'
@@ -30,6 +30,8 @@ import {
   type TeacherListFilters,
   type TeacherListSearch,
   teacherFilterCount,
+  teacherFiltersOf,
+  teacherListSearch,
   teacherSearchOf,
 } from './search'
 import type { TeacherList } from './split-view'
@@ -257,6 +259,7 @@ function FilterSheet({
   readonly selected: string | undefined
 }) {
   const navigate = useNavigate()
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(filters)
   const count = teacherFilterCount(filters)
@@ -269,7 +272,14 @@ function FilterSheet({
             count > 0 ? m.saker_filter_count_label({ count }) : undefined
           }
           onClick={() => {
-            setDraft(filters)
+            // Seeded from the address, not the loaded list: right after a reset link
+            // the old list is still on screen until its reload ends, and would bring
+            // the old filters back.
+            setDraft(
+              teacherFiltersOf(
+                teacherListSearch.parse(router.latestLocation.search),
+              ),
+            )
             setOpen(true)
           }}
         >
