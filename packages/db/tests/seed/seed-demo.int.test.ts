@@ -43,14 +43,14 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     await dbs?.end()
   })
 
-  function seed() {
+  function seed(at = now) {
     if (!testEnv) throw new Error('no test database')
     return seedDemo({
       ownerUrl: testEnv.TEST_DATABASE_URL_UNPOOLED,
       appUrl: testEnv.TEST_DATABASE_URL,
       demoPassword,
       authSecret: 'en-hemmelighet-bare-for-tester-0123456789',
-      now,
+      now: at,
     })
   }
 
@@ -116,6 +116,22 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     if (!second.ok) throw new Error(second.error)
     expect(Object.values(second.value.added).every((n) => n === 0)).toBe(true)
     expect(await counts()).toEqual(after)
+  })
+
+  it('runs again on another day of the year, adding nothing (AC-2)', async () => {
+    // The plan's lock date comes from the day it was made, so a rerun the next day once failed
+    // with id_conflict. The next day, or the day before on 31 December, keeps the plan's year.
+    const day = 24 * 60 * 60 * 1000
+    const next = new Date(now.getTime() + day)
+    const other =
+      osloDay(next).slice(0, 4) === osloDay(now).slice(0, 4)
+        ? next
+        : new Date(now.getTime() - day)
+    const before = await counts()
+    const again = await seed(other)
+    if (!again.ok) throw new Error(again.error)
+    expect(again.value.added['plan lines'] ?? 0).toBe(0)
+    expect(await counts()).toEqual(before)
   })
 
   it('gives Nord a faglig leder’s hospitering with the observation written (spec 0026)', async () => {
