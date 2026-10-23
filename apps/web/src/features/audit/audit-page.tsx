@@ -17,7 +17,7 @@ import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { Switch } from '@gront-lys/ui/switch'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { typeLabel } from '#/features/cases/labels'
 import type { AuditLine, AuditLogPage, AuditObject } from './actions'
@@ -195,6 +195,7 @@ function FilterSheet({
   readonly onApply: (change: Partial<AuditFilter>) => void
 }) {
   const { filter } = page
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(filter)
   const count = [filter.person, filter.area, filter.from, filter.to].filter(
@@ -211,7 +212,10 @@ function FilterSheet({
             count > 0 ? m.saker_filter_count_label({ count }) : undefined
           }
           onClick={() => {
-            setDraft(filter)
+            // Seeded from the address, not the loaded log: right after a reset link
+            // the old log is still on screen until its reload ends, and would bring
+            // the old filters back.
+            setDraft(auditFilterOf(router.latestLocation.search))
             setOpen(true)
           }}
         >

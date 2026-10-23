@@ -22,13 +22,14 @@ import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { badgeCode, CaseCountdown, heldEvent } from '#/features/cases/case-row'
 import { categoryLabel, dayText, stepLabel } from '#/features/cases/labels'
 import { moterTarget } from '#/features/cases/split-search'
 import type { MeetingList } from './actions'
 import {
+  meetingFiltersOf,
   meetingFiltersPlain,
   meetingSearchOf,
   meetingTabWords,
@@ -315,6 +316,7 @@ function FilterSheet({
   readonly selected: string | undefined
 }) {
   const navigate = useNavigate()
+  const router = useRouter()
   const { filters } = list
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(filters)
@@ -330,7 +332,10 @@ function FilterSheet({
             count > 0 ? m.saker_filter_count_label({ count }) : undefined
           }
           onClick={() => {
-            setDraft(filters)
+            // Seeded from the address, not the loaded list: right after a reset link
+            // the old list is still on screen until its reload ends, and would bring
+            // the old filters back.
+            setDraft(meetingFiltersOf(router.latestLocation.search))
             setOpen(true)
           }}
         >
