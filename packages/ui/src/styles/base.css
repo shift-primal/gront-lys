@@ -220,6 +220,14 @@
     block-size: auto;
     opacity: 1;
   }
+
+  /* The global reduced motion rule matches only ::before and ::after, so this pseudo element needs
+     its own. Not added there: a browser without ::details-content would drop that whole list. */
+  @media (prefers-reduced-motion: reduce) {
+    &::details-content {
+      transition: none;
+    }
+  }
 }
 
 /* The same for a body hidden by its fold's button (`hidden`, so it stays mounted). Set it only once

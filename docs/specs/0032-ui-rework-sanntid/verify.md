@@ -70,7 +70,7 @@ Steps added by `/develop` for M4 (2026-10-22):
 
 ## After the critique of 2026-10-23
 
-- [ ] A TEA case at Meldt with no assessment: the primary action is "Skriv vurderingen"; it opens "Vurdering av meldingen" first among the folds with focus in its first field; "Start undersøkelsen" sits among the secondary buttons, and after the save it is the primary action again. → AC-17
-- [ ] The record's chip says the step state (Nytt, Under behandling, Til kontroll, Lukket), never Forfalt or Snart frist; a hospitering at "Gjennomført, skrives" reads its date in the facts strip and on its row, never late. → AC-17, AC-13
-- [ ] I dag with nothing overdue or soon: the counts line reads "Venter på deg n", equal to the Neste heading; with a deadline it reads "… · Andre n"; zero counts are left out. → AC-9
-- [ ] At 1280px with a short list and record open: the hairline between the panes runs to the bottom of the screen, and the open row sits on the page's ground with the green outline. → AC-16
+- [x] A TEA case at Meldt with no assessment: the primary action is "Skriv vurderingen"; it opens "Vurdering av meldingen" first among the folds with focus in its first field; "Start undersøkelsen" sits among the secondary buttons, and after the save it is the primary action again. → AC-17
+- [x] The record's chip says the step state (Nytt, Under behandling, Til kontroll, Lukket), never Forfalt or Snart frist; a hospitering at "Gjennomført, skrives" reads its date in the facts strip and on its row, never late. → AC-17, AC-13
+- [x] I dag with nothing overdue or soon: the counts line reads "Venter på deg n", equal to the Neste heading; with a deadline it reads "… · Andre n"; zero counts are left out. → AC-9
+- [x] At 1280px with a short list and record open: the hairline between the panes runs to the bottom of the screen, and the open row sits on the page's ground with the green outline. → AC-16

@@ -160,13 +160,16 @@ test('every animation is off under reduced motion', async ({ page }) => {
   await open(page, '/styleguide')
   const slow = await page.evaluate(
     () =>
-      [...document.querySelectorAll<HTMLElement>('main *')].filter((el) => {
-        const css = getComputedStyle(el)
-        return (
-          Number.parseFloat(css.animationDuration) > 0.001 ||
-          Number.parseFloat(css.transitionDuration) > 0.001
-        )
-      }).length,
+      [...document.querySelectorAll<HTMLElement>('main *')].filter((el) =>
+        // A fold's body is the ::details-content pseudo element, which `main *` does not reach.
+        [undefined, '::details-content'].some((pseudo) => {
+          const css = getComputedStyle(el, pseudo)
+          return (
+            Number.parseFloat(css.animationDuration) > 0.001 ||
+            Number.parseFloat(css.transitionDuration) > 0.001
+          )
+        }),
+      ).length,
   )
   expect(slow).toBe(0)
 })
