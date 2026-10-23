@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Badge } from '../../src/components/badge'
 import { EmptyState } from '../../src/components/empty-state'
+import { SectionLabel } from '../../src/components/panel'
 import { Section } from '../../src/components/section'
 import { Skeleton } from '../../src/components/skeleton'
 import {
@@ -130,5 +131,34 @@ describe('Section', () => {
     const out = html(<Section {...props} labels={{ edit: 'Endre' }} />)
     expect(out).toContain('Endre')
     expect(out).not.toContain('EDIT')
+  })
+})
+
+// Spec 0032 (design.md, SectionLabel): in flow the label keeps 28px above and 10px below; a
+// `stacked` label sits in a gap column, so it drops both and keeps only a small lift.
+describe('SectionLabel', () => {
+  const classOf = (out: string) =>
+    /<h2[^>]*class="([^"]*)"/.exec(out)?.[1]?.split(' ') ?? []
+
+  it('keeps its own margins in flow', () => {
+    const out = html(<SectionLabel id="linjer">Dine linjer</SectionLabel>)
+    expect(classOf(out)).toEqual(expect.arrayContaining(['mt-7', 'mb-2.5']))
+    expect(out).toContain('id="linjer"')
+    expect(out).toContain('<span>Dine linjer</span>')
+  })
+
+  it('drops the margins a gap column would add to when stacked', () => {
+    const out = html(
+      <SectionLabel id="linjer" stacked>
+        Dine linjer
+      </SectionLabel>,
+    )
+    const names = classOf(out)
+    expect(names).toContain('mt-1')
+    expect(names).not.toContain('mt-7')
+    expect(names.some((name) => name.startsWith('mb-'))).toBe(false)
+    // Still the same heading, with the same name.
+    expect(out).toMatch(/^<h2 id="linjer"/)
+    expect(out).toContain('<span>Dine linjer</span>')
   })
 })

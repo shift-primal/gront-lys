@@ -159,6 +159,15 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await expect(
     asStranger.page.getByRole('heading', { name: 'Fant ikke siden' }),
   ).toBeVisible()
+  // A school that did not open has no shell to keep: the plain page, back to the front page
+  // (spec 0032, AC-5), and nothing of the school's name or nav.
+  await expect(
+    asStranger.page.getByRole('link', { name: 'Til forsiden' }),
+  ).toBeVisible()
+  await expect(
+    asStranger.page.getByRole('link', { name: 'Til I dag' }),
+  ).toHaveCount(0)
+  await expect(asStranger.page.getByRole('main')).not.toContainText(school.name)
   await open(asStranger.page, `/s/${other.slug}/saker/AVV-1`)
   await expect(
     asStranger.page.getByRole('heading', { name: 'Fant ikke saken' }),

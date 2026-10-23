@@ -122,15 +122,8 @@ export function MeetingListPage({
           text={list.canCreate ? m.meetings_empty() : m.meetings_empty_member()}
           action={
             create('primary') ?? (
-              <Link
-                to="/s/$schoolSlug/i-dag"
-                params={{ schoolSlug }}
-                className={cn(
-                  buttonStyles({ variant: 'secondary' }),
-                  'no-underline',
-                )}
-              >
-                {m.nav_today()}
+              <Link to="/s/$schoolSlug/i-dag" params={{ schoolSlug }}>
+                {m.nav_go_today()}
               </Link>
             )
           }

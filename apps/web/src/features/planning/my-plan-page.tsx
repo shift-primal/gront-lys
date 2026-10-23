@@ -96,7 +96,7 @@ export function MyPlanPage({
           aria-labelledby="min-plan-linjer"
           className="flex flex-col gap-3"
         >
-          <SectionLabel id="min-plan-linjer">
+          <SectionLabel id="min-plan-linjer" stacked>
             {m.plan_mine_lines_heading()}
           </SectionLabel>
           <ul className="-mx-gutter divide-y divide-border border-y border-border bg-surface">
@@ -114,7 +114,7 @@ export function MyPlanPage({
       )}
       {view.present.length > 0 ? (
         <section aria-labelledby="min-plan-med" className="flex flex-col gap-3">
-          <SectionLabel id="min-plan-med">
+          <SectionLabel id="min-plan-med" stacked>
             {m.plan_present_heading()}
           </SectionLabel>
           <p className="text-text-muted">{m.plan_present_lead()}</p>

@@ -111,13 +111,16 @@ test('an admin creates a school, invites its leader, and the leader lands in it'
   await invitee.waitForURL('**/konto/to-trinn')
   await data.adoptUserByEmail(email)
 
-  // The used link is not valid any more.
+  // The used link is not valid any more, and the page offers a way on (AC-10).
   await invitee.goto(link)
   await expect(
     invitee.getByText(
       'Lenken er ikke gyldig lenger. Be den som inviterte deg om en ny.',
     ),
   ).toBeVisible()
+  await expect(
+    invitee.getByRole('link', { name: 'Til forsiden' }),
+  ).toHaveAttribute('href', '/')
   await fresh.close()
 })
 

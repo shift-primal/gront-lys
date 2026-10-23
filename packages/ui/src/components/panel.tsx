@@ -30,20 +30,27 @@ export function Panel({
   )
 }
 
-// The 13px capital label over a group, with an optional count or note at its right.
+// The 13px capital label over a group, with an optional count or note at its right. In flow it
+// keeps 28px above and 10px below; `stacked` is for a label whose section sits in a 24px gap
+// column and spaces its own children by gap, where those margins would add to the gaps.
 export function SectionLabel({
   id,
   aside,
+  stacked = false,
   children,
 }: {
   readonly id?: string
   readonly aside?: ReactNode
+  readonly stacked?: boolean
   readonly children: ReactNode
 }) {
   return (
     <h2
       id={id}
-      className="mt-7 mb-2.5 flex items-baseline justify-between gap-2 text-label font-bold uppercase tracking-label text-text-muted"
+      className={cn(
+        'flex items-baseline justify-between gap-2 text-label font-bold uppercase tracking-label text-text-muted',
+        stacked ? 'mt-1' : 'mt-7 mb-2.5',
+      )}
     >
       <span>{children}</span>
       {aside ? (

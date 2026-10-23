@@ -630,7 +630,9 @@ function Lines({
   const shown = groups.reduce((n, g) => n + g.lines.length, 0)
   return (
     <section aria-labelledby="arsplan-linjer" className="flex flex-col gap-4">
-      <SectionLabel id="arsplan-linjer">{m.plan_lines_heading()}</SectionLabel>
+      <SectionLabel id="arsplan-linjer" stacked>
+        {m.plan_lines_heading()}
+      </SectionLabel>
       <search className="grid gap-4 sm:grid-cols-2">
         <Field label={m.plan_filter_teacher()}>
           <Select
@@ -964,7 +966,7 @@ function Removed({
   if (groups.length === 0) return null
   return (
     <section aria-labelledby="arsplan-fjernet" className="flex flex-col gap-4">
-      <SectionLabel id="arsplan-fjernet">
+      <SectionLabel id="arsplan-fjernet" stacked>
         {m.plan_removed_heading()}
       </SectionLabel>
       {groups.map((group) => (
@@ -1003,7 +1005,9 @@ function WithoutLine({
 }) {
   return (
     <section aria-labelledby="arsplan-uten" className="flex flex-col gap-3">
-      <SectionLabel id="arsplan-uten">{m.plan_without_heading()}</SectionLabel>
+      <SectionLabel id="arsplan-uten" stacked>
+        {m.plan_without_heading()}
+      </SectionLabel>
       <p className="text-text-muted">{m.plan_without_lead()}</p>
       <ListRows>
         {view.withoutLine.map((p) => (

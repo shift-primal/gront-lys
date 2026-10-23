@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import type { MemberRole } from '@gront-lys/core/tenancy'
+import { type MemberRole, memberRoles } from '@gront-lys/core/tenancy'
 import { describe, expect, it } from 'vitest'
 import {
   listOwnerOf,
@@ -79,7 +79,7 @@ describe('navGroups', () => {
   })
 
   // Spec 0032, AC-6: each role sees only its items, and a group with none for the role is hidden.
-  it('groups the menu by role: the faglig leder all but Mitt kort, the others their own', () => {
+  it('groups the menu by role: the faglig leder all but Mitt kort, the others their own, office in one group', () => {
     expect(labels('faglig_leder')).toEqual([
       { group: undefined, items: ['I dag', 'Saker'] },
       {
@@ -94,9 +94,38 @@ describe('navGroups', () => {
         { group: 'Plan og folk', items: ['Min plan', 'Møter', 'Mitt kort'] },
       ])
     }
+    // A group with one item for the role joins the top group, so no heading names a lone entry.
     expect(labels('office')).toEqual([
-      { group: undefined, items: ['I dag', 'Saker'] },
-      { group: 'Plan og folk', items: ['Møter'] },
+      { group: undefined, items: ['I dag', 'Saker', 'Møter'] },
+    ])
+  })
+
+  // Spec 0032, AC-6: for any role, a labelled group holds at least two items, and folding a lone
+  // item into the top group neither drops nor repeats an item the role sees.
+  it.each(memberRoles)(
+    'gives %s no labelled group of one item, and every item once',
+    (role) => {
+      const groups = navFor(role)
+      for (const group of groups.filter((g) => g.key !== 'top')) {
+        expect(group.items.length, group.key).toBeGreaterThan(1)
+      }
+      const shown = groups.flatMap((group) => group.items)
+      const seen = allItems.filter((item) => item.roles.includes(role))
+      expect(new Set(shown).size).toBe(shown.length)
+      expect([...shown].sort((a, b) => a.to.localeCompare(b.to))).toEqual(
+        [...seen].sort((a, b) => a.to.localeCompare(b.to)),
+      )
+    },
+  )
+
+  // The top group keeps its own items first; a joined item comes after them.
+  it("puts a joined item after the top group's own items", () => {
+    const [top] = navFor('office')
+    expect(top?.key).toBe('top')
+    expect(top?.items.map((item) => item.label('office'))).toEqual([
+      'I dag',
+      'Saker',
+      'Møter',
     ])
   })
 

@@ -2575,6 +2575,7 @@
   "plan_error_too_early": "Året kan avsluttes fra 1. desember.",
   "plan_error_gap_reason_required": "Planen er endret siden du åpnet dette, og en linje mangler en grunn. Lukk og åpne «Avslutt året» igjen.",
   "nav_today": "I dag",
+  "nav_go_today": "Til I dag",
   "nav_cases": "Saker",
   "nav_my_plan": "Min plan",
   "nav_group_plan": "Plan og folk",

@@ -61,7 +61,7 @@ export function ReadinessBoard({
         aria-labelledby="readiness-classes"
         className="flex flex-col gap-3"
       >
-        <SectionLabel id="readiness-classes">
+        <SectionLabel id="readiness-classes" stacked>
           {m.readiness_classes_heading()}
         </SectionLabel>
         {view.classes.length === 0 ? (
@@ -105,7 +105,7 @@ export function ReadinessBoard({
         aria-labelledby="readiness-people"
         className="flex flex-col gap-3"
       >
-        <SectionLabel id="readiness-people">
+        <SectionLabel id="readiness-people" stacked>
           {m.readiness_people_heading()}
         </SectionLabel>
         {view.people.length === 0 ? (

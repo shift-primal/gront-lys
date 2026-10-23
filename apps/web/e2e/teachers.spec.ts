@@ -440,9 +440,22 @@ test('a teacher opens their own card and changes their mobile once allowed', asy
   await contact.getByRole('button', { name: 'Lagre' }).click()
   await expect(contact.getByText('+4790000000')).toBeVisible()
 
+  // A page not for the role keeps the school's shell, and offers I dag (spec 0032, AC-5).
   await open(own.page, `/s/${school.slug}/laerere`)
   await expect(
     own.page.getByRole('heading', { name: 'Fant ikke siden' }),
+  ).toBeVisible()
+  await expect(own.page.getByRole('banner')).toContainText(school.name)
+  await expect(
+    own.page.getByRole('link', { name: 'Mitt kort' }).first(),
+  ).toBeVisible()
+  await expect(
+    own.page.getByRole('link', { name: 'Til forsiden' }),
+  ).toHaveCount(0)
+  await own.page.getByRole('link', { name: 'Til I dag' }).click()
+  await expect(own.page).toHaveURL(new RegExp(`/s/${school.slug}/i-dag$`))
+  await expect(
+    own.page.getByRole('heading', { name: 'I dag', level: 1 }),
   ).toBeVisible()
   await own.context.close()
 })

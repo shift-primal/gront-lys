@@ -110,7 +110,14 @@ export function InvitePage() {
     return <PageHeader title={m.invite_title()} lead={m.invite_loading()} />
   }
   if (phase.kind === 'refused') {
-    return <PageHeader title={m.invite_title()} lead={phase.text} />
+    return (
+      <>
+        <PageHeader title={m.invite_title()} lead={phase.text} />
+        <p>
+          <Link to="/">{m.not_found_home()}</Link>
+        </p>
+      </>
+    )
   }
   const { invite, token } = phase
   if (invite.signedInAs === 'other') {

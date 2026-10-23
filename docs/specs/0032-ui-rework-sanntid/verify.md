@@ -74,3 +74,9 @@ Steps added by `/develop` for M4 (2026-10-22):
 - [x] The record's chip says the step state (Nytt, Under behandling, Til kontroll, Lukket), never Forfalt or Snart frist; a hospitering at "Gjennomført, skrives" reads its date in the facts strip and on its row, never late. → AC-17, AC-13
 - [x] I dag with nothing overdue or soon: the counts line reads "Venter på deg n", equal to the Neste heading; with a deadline it reads "… · Andre n"; zero counts are left out. → AC-9
 - [x] At 1280px with a short list and record open: the hairline between the panes runs to the bottom of the screen, and the open row sits on the page's ground with the green outline. → AC-16
+
+## After the polish of the other roles (2026-10-23)
+
+- [x] At 390px, Mitt kort and an admin school's facts strip put the first fact on its own row with the rest under it, no word broken; a TEA record's Frist, Ansvarlig, Steg stays one row. → AC-17
+- [x] As office, the sidebar and Meny show Møter under Saker with no "Plan og folk" label (`nav.test.ts`). → AC-6
+- [x] As a teacher, `/s/<slug>/laerere` shows "Fant ikke siden" inside the school's header and nav, with "Til I dag"; an unknown school shows the plain not found page. → AC-5

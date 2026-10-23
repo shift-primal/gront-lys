@@ -74,3 +74,9 @@ One `/saker` with the kind as a filter (old lists redirect); Møter both a Saker
 - **Held events read their date.** A hospitering or meeting is moved to its writing step only after its date, so a past date there is normal; red "Forfalt" on a finished observation blamed a person for nothing.
 - **Band counts.** Zero counts are left out; "Andre" only beside the deadlines, so the band and the Neste heading never show two numbers for one thing.
 - **Split view and full width.** The user's call: rows and panels never stop short of the column's edges, so `--width-page` is retired, the split fills the screen height, and the open row sinks to the record's level.
+
+## Changes after the polish of the other roles (2026-10-23)
+
+- **Facts strip rows on a phone.** At 390px a three cell strip broke "Faglig medansvarlig", "Trafikklærer" and "Organisasjonsnummer" mid word. Rows only when a word does not fit keep the short strips (most records) on one row. Rejected: smaller type in the cells (the first value is the point of the strip).
+- **No group label over one entry.** Office saw "Plan og folk" over Møter alone. The rule folds any such group into the top group, so a new role or item cannot bring it back.
+- **Not found inside the school.** A page outside the viewer's role showed the bare public shell, with the theme toggle where the avatar was, which read as being signed out.

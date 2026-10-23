@@ -31,7 +31,7 @@ const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 //   Faglig leder:        I dag, Saker · Årsplan, Lærere, Møter, Personer · Skoleinformasjon, Logg
 //   Faglig medansvarlig: I dag, Saker · Min plan, Møter, Mitt kort
 //   Trafikklærer:        I dag, Saker · Min plan, Møter, Mitt kort
-//   Kontor:              I dag, Saker · Møter
+//   Kontor:              I dag, Saker, Møter
 //
 // "Konto" (Innstillinger, Meld fra om et problem) sits apart, at the foot of the sidebar and on Meny.
 const today = {
@@ -128,21 +128,33 @@ export const navGroups = [
 export type NavGroup = (typeof navGroups)[number]
 export type NavItem = NavGroup['items'][number]
 
-// The groups the role sees, each with only its items, empty groups left out (AC-6).
-export function navFor(role: MemberRole): readonly {
+type RoleGroup = {
   readonly key: NavGroup['key']
   readonly label: (() => string) | undefined
   readonly items: readonly NavItem[]
-}[] {
-  return navGroups
-    .map((group) => ({
-      key: group.key,
-      label: group.label,
-      items: (group.items as readonly NavItem[]).filter((item) =>
-        item.roles.includes(role),
-      ),
-    }))
-    .filter((group) => group.items.length > 0)
+}
+
+// The groups the role sees, each with only its items, empty groups left out (AC-6). A group
+// left with one item for the role (office's Møter) joins the top group, since a heading over a
+// single entry names a group that is not there.
+export function navFor(role: MemberRole): readonly RoleGroup[] {
+  const groups: readonly RoleGroup[] = navGroups.map((group) => ({
+    key: group.key,
+    label: group.label,
+    items: (group.items as readonly NavItem[]).filter((item) =>
+      item.roles.includes(role),
+    ),
+  }))
+  const single = (group: RoleGroup) =>
+    group.key !== 'top' && group.items.length === 1
+  const joined = groups.filter(single).flatMap((group) => group.items)
+  return groups
+    .map((group) =>
+      group.key === 'top'
+        ? { ...group, items: [...group.items, ...joined] }
+        : group,
+    )
+    .filter((group) => group.items.length > 0 && !single(group))
 }
 
 // The phone tab bar (spec 0032, AC-8): five tabs chosen by role, Meld in the middle, Meny last.

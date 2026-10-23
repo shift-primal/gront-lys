@@ -199,3 +199,82 @@ test('"Vis flere" adds the next page of Saker and moves focus to its first row',
   await expect(page.getByRole('button', { name: 'Vis flere' })).toHaveCount(0)
   await context.close()
 })
+
+// Spec 0032, AC-21 and AC-14: a row that leaves because the filter changed goes at once; only a
+// row that leaves after an action folds. A follow up and a meeting, then the "Møter" chip: the
+// follow up must never show as a folding row beside the meeting.
+test('a Saker filter change drops the old rows at once instead of folding them', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  const school = await data.school()
+  const leader = await data.account()
+  const leaderId = await data.member({
+    schoolId: school.id,
+    userId: leader.userId,
+  })
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Oslo',
+  }).format(new Date())
+  const soon = new Date(`${today}T12:00:00Z`)
+  soon.setUTCDate(soon.getUTCDate() + 7)
+  const dueOn = soon.toISOString().slice(0, 10)
+  await data.followUp({
+    schoolId: school.id,
+    title: 'Nytt speil i bil 2',
+    reporterMemberId: leaderId,
+    ownerMemberId: leaderId,
+    dueOn,
+  })
+  await data.meeting({
+    schoolId: school.id,
+    title: 'Personalmøte høst',
+    ownerMemberId: leaderId,
+    dueOn,
+    category: 'all_staff',
+  })
+  const { page, context } = await signedInContext(
+    browser,
+    baseURL ?? '',
+    leader,
+    { viewport: desktop },
+  )
+  await open(page, `/s/${school.slug}/saker`)
+  const rows = page.locator('[data-list-row]')
+  await expect(rows).toHaveCount(2)
+
+  // Notes any row marked leaving from here on, however briefly it shows.
+  await page.evaluate(() => {
+    const seen = window as unknown as { sawLeaving?: boolean }
+    seen.sawLeaving = false
+    new MutationObserver(() => {
+      if (document.querySelector('[data-leaving]')) seen.sawLeaving = true
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-leaving'],
+    })
+  })
+  await page
+    .getByRole('group', { name: 'Hva slags saker' })
+    .getByRole('button', { name: 'Møter', exact: true })
+    .click()
+  await expect(page).toHaveURL(/type=mot/)
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Personalmøte høst')
+
+  // Give a fold its whole `--motion-slow` and a little more, then ask whether one ever showed.
+  const sawLeaving = await page.evaluate(async () => {
+    const value = getComputedStyle(document.documentElement)
+      .getPropertyValue('--motion-slow')
+      .trim()
+    const ms = Number.parseFloat(value) * (value.endsWith('ms') ? 1 : 1000)
+    await new Promise((resolve) => setTimeout(resolve, ms + 200))
+    return (window as unknown as { sawLeaving?: boolean }).sawLeaving
+  })
+  expect(sawLeaving, 'a row folded after a filter change').toBe(false)
+  await expect(page.locator('[data-leaving]')).toHaveCount(0)
+  await context.close()
+})

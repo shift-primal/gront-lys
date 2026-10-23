@@ -751,6 +751,13 @@ test('a leader takes a deviation up in a meeting and finds it under "Tidligere"'
     rp.getByRole('heading', { name: 'Ingen møter ennå' }),
   ).toBeVisible()
   await expect(rp.getByText('Du er ikke med på noen møter ennå.')).toBeVisible()
+  // One who may not plan a meeting gets a way on, as a link, not a second button (spec 0005,
+  // AC-9; polish of 2026-10-23).
+  const onward = rp.getByRole('main').getByRole('link', { name: 'Til I dag' })
+  await expect(onward).toHaveAttribute('href', `${base}/i-dag`)
+  await expect(
+    rp.getByRole('main').getByRole('button', { name: 'Nytt møte' }),
+  ).toHaveCount(0)
   await open(rp, `${base}/saker/AVV-1`)
   await unfold(rp, 'Koblede saker')
   await expect(rp.getByRole('region', { name: 'Koblede saker' })).toContainText(

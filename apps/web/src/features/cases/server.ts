@@ -290,9 +290,8 @@ export const redactCaseEvent = createServerFn({ method: 'POST' })
     schoolHandler('case.update', redactCaseEventAction, { stepUp: true }),
   )
 
-// Saker (spec 0032, AC-14): every open case the member may see, of every kind.
-// Saker (spec 0032, AC-14): the filters fall back to their defaults, and a cursor made for
-// another filter set starts on page one.
+// Saker (spec 0032, AC-14): every open case the member may see, of every kind. The filters fall
+// back to their defaults, and a cursor made for another filter set starts on page one.
 export const listSaker = createServerFn({ method: 'GET' })
   .validator(schoolInput(sakerFilters.extend({ after: sakerCursor })))
   .handler(schoolHandler('case.list', listSakerAction))
