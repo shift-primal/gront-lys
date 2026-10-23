@@ -15,15 +15,18 @@ import { ThemeMenu } from './theme-menu'
 // One header band with the brand and the theme menu (the account menu, which holds Tema, when
 // signed in; spec 0032, AC-24), one
 // `main` that names itself after the page's h1, text width content (spec 0005 shell rules).
-// `wide` gives a page with a table (the admin area) the full page width instead. The brand links
-// home and the footer links privacy, terms and the agreement (spec 0027, AC-10).
+// `wide` gives a page with a table (the admin area) the full page width instead, and `bare` hands
+// `main` to the landing page, which lays out its own bands. The brand links home and the footer
+// links privacy, terms and the agreement (spec 0027, AC-10).
 export function PageFrame({
   signedIn = false,
   wide = false,
+  bare = false,
   children,
 }: {
   readonly signedIn?: boolean
   readonly wide?: boolean
+  readonly bare?: boolean
   readonly children: ReactNode
 }) {
   return (
@@ -51,16 +54,20 @@ export function PageFrame({
           id={MAIN_ID}
           tabIndex={-1}
           aria-labelledby={PAGE_TITLE_ID}
-          className="min-w-0 flex-1 px-gutter py-8"
+          className={bare ? 'min-w-0 flex-1' : 'min-w-0 flex-1 px-gutter py-8'}
         >
-          {/* `data-framed`: the text column is narrower than the page, so its panels and rows close
-              their sides (spec 0032). */}
-          <div
-            data-framed={wide ? undefined : true}
-            className={`flex w-full flex-col gap-6 ${wide ? '' : 'mx-auto max-w-text'}`}
-          >
-            {children}
-          </div>
+          {bare ? (
+            children
+          ) : (
+            // `data-framed`: the text column is narrower than the page, so its panels and rows
+            // close their sides (spec 0032).
+            <div
+              data-framed={wide ? undefined : true}
+              className={`flex w-full flex-col gap-6 ${wide ? '' : 'mx-auto max-w-text'}`}
+            >
+              {children}
+            </div>
+          )}
         </main>
         <SiteFooter />
       </div>

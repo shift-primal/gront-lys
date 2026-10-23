@@ -20,7 +20,7 @@ test('a signed out visit to / shows the landing page with its metadata (AC-1, AC
   await open(page, '/')
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Oversikt over pliktene til faglig leder',
+    'Se hva som haster. Vis hva som er gjort.',
   )
   await expect(page).toHaveTitle(
     'Oversikt over pliktene til faglig leder på trafikkskolen – Grønt Lys',
@@ -46,10 +46,21 @@ test('a signed out visit to / shows the landing page with its metadata (AC-1, AC
     '/favicon.svg',
   )
   await expect(
-    page.getByRole('heading', { level: 2, name: 'Ta kontakt' }),
+    page.getByRole('figure', { name: 'Eksempel på I dag', exact: true }),
   ).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 3, name: 'Ta kontakt' }),
+  ).toBeVisible()
+  // With no contact email yet, "Ta kontakt" leads to the closing band and its "Mangler" box.
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Ta kontakt' }),
+  ).toHaveAttribute('href', '#kontakt')
 
-  await page.getByRole('main').getByRole('link', { name: 'Logg inn' }).click()
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Logg inn' })
+    .first()
+    .click()
   await expect(page).toHaveURL(/\/logg-inn$/)
 })
 

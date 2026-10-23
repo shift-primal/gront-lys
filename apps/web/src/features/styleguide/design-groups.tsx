@@ -121,6 +121,7 @@ const typeScale = [
   ['text-xl', '22 px'],
   ['text-2xl', '26 px'],
   ['text-3xl', '32 px'],
+  ['text-display', '36–52 px'],
 ] as const
 
 export function TypeGroup() {

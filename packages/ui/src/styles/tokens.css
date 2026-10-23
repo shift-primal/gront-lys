@@ -69,7 +69,7 @@
   --c-qr-ink: #17201d;
   --c-qr-paper: #ffffff;
 
-  /* Type: Figtree, seven sizes and one label style */
+  /* Type: Figtree, seven sizes, the landing headline and one label style */
   --font-body: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
   --fs-xs: 0.75rem;
   --fs-sm: 0.875rem;
@@ -78,6 +78,8 @@
   --fs-xl: 1.375rem;
   --fs-2xl: 1.625rem;
   --fs-3xl: 2rem;
+  /* The landing page's headline only: it grows with the screen, from 36px on a phone to 52px. */
+  --fs-display: clamp(2.25rem, 1.5rem + 2.5vw, 3.25rem);
   /* Section labels (capitals) and kind badges, weight 700. */
   --fs-label: 0.8125rem;
   --ls-label: 0.08em;
@@ -95,6 +97,8 @@
   --width-text: 40rem;
   /* A paragraph of running text: a measure that reads easily, 65 characters at most. */
   --width-prose: 65ch;
+  /* The landing page's content column, centred on a wide screen. */
+  --width-page: 72rem;
   --size-sidebar: 15rem;
   /* The header band: a 44px account button with 10px above and below, and its hairline. */
   --size-topbar: 4.0625rem;

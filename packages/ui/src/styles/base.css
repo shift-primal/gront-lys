@@ -70,6 +70,7 @@
   --text-xl: var(--fs-xl);
   --text-2xl: var(--fs-2xl);
   --text-3xl: var(--fs-3xl);
+  --text-display: var(--fs-display);
   --text-label: var(--fs-label);
   --tracking-heading: var(--ls-heading);
   --tracking-label: var(--ls-label);
@@ -89,6 +90,7 @@
   --spacing-toast: var(--toast-offset);
   --container-text: var(--width-text);
   --container-prose: var(--width-prose);
+  --container-page: var(--width-page);
 
   --radius-badge: var(--r-badge);
   --radius-control: var(--r-control);
