@@ -9,7 +9,7 @@ describe('renderEmail (spec 0009, AC-2, AC-3)', () => {
   it('renders the reset email: subject, an HTML part and a plain text part, both with the link', async () => {
     const mail = await renderEmail(
       { template: 'password_reset', fields: { link } },
-      { appUrl },
+      {},
     )
     expect(mail.subject).toBe('Lag nytt passord for Grønt Lys')
     expect(mail.text).toContain(link)
@@ -21,17 +21,18 @@ describe('renderEmail (spec 0009, AC-2, AC-3)', () => {
     expect(mail.html.split(`href="${link}"`)).toHaveLength(3)
   })
 
-  it('is bokmål with a preview line, the wordmark in teal text, and the footer last', async () => {
+  it('is bokmål with a preview line, the wordmark in the header band, and the footer last', async () => {
     const { html, text } = await renderEmail(
       { template: 'password_reset', fields: { link } },
-      { appUrl },
+      {},
     )
     expect(html).toMatch(/<html[^>]* lang="nb"/)
     expect(html).toMatch(/<body[^>]* lang="nb"/)
     expect(html).toContain('data-skip-in-text="true">Bruk lenken innen én time')
     expect(text).not.toContain('Bruk lenken innen én time')
     expect(html).toContain('Grønt Lys</p>')
-    expect(html).toContain(`color:${rgb(emailColors.wordmark)}`)
+    expect(html).toContain(`background-color:${rgb(emailColors.head)}`)
+    expect(html).toContain(`color:${rgb(emailColors.headText)}`)
     expect(text.trim().split('\n').at(-1)).toMatch(
       /^Ikke svar på denne e-posten\./,
     )
@@ -40,7 +41,7 @@ describe('renderEmail (spec 0009, AC-2, AC-3)', () => {
   it('loads nothing from outside the email: no image, no stylesheet, no other link', async () => {
     const { html } = await renderEmail(
       { template: 'password_reset', fields: { link } },
-      { appUrl },
+      {},
     )
     expect(html).not.toMatch(/<img|<link|@import|url\(/)
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])
@@ -57,7 +58,7 @@ describe('renderEmail for a leader invite (spec 0009, AC-2, AC-3, AC-13)', () =>
         template: 'leader_invite',
         fields: { schoolName: 'Eksempel <Trafikkskole>' },
       },
-      { appUrl, link: invite },
+      { link: invite },
     )
     expect(mail.subject).toBe('Du er invitert til Grønt Lys')
     expect(mail.text).toContain(
@@ -78,7 +79,7 @@ describe('renderEmail for a leader invite (spec 0009, AC-2, AC-3, AC-13)', () =>
     await expect(
       renderEmail(
         { template: 'leader_invite', fields: { schoolName: 'Skole' } },
-        { appUrl },
+        {},
       ),
     ).rejects.toThrow('leader_invite needs a link')
   })
@@ -93,7 +94,7 @@ describe('renderEmail for a member invite (spec 0010, AC-7)', () => {
         template: 'member_invite',
         fields: { schoolName: 'Eksempel Trafikkskole', role: 'deputy_lead' },
       },
-      { appUrl, link: invite },
+      { link: invite },
     )
     expect(mail.subject).toBe('Du er invitert til Grønt Lys')
     expect(mail.text).toContain(
@@ -112,7 +113,7 @@ describe('renderEmail for a member invite (spec 0010, AC-7)', () => {
       (['teacher', 'office'] as const).map(async (role) => {
         const mail = await renderEmail(
           { template: 'member_invite', fields: { schoolName: 'S', role } },
-          { appUrl, link: invite },
+          { link: invite },
         )
         return mail.text
       }),
@@ -128,7 +129,7 @@ describe('renderEmail for a member invite (spec 0010, AC-7)', () => {
           template: 'member_invite',
           fields: { schoolName: 'S', role: 'teacher' },
         },
-        { appUrl },
+        {},
       ),
     ).rejects.toThrow('member_invite needs a link')
   })
@@ -140,7 +141,7 @@ describe('renderEmail for the two factor notice (spec 0014, AC-15)', () => {
   it('says two factor is off, names no one, and leads to sign in', async () => {
     const mail = await renderEmail(
       { template: 'two_factor_reset', fields: {} },
-      { appUrl, link: signIn },
+      { link: signIn },
     )
     expect(mail.subject).toBe('To-trinns innlogging er slått av')
     expect(mail.text).toContain(
@@ -155,7 +156,7 @@ describe('renderEmail for the two factor notice (spec 0014, AC-15)', () => {
 
   it('refuses to render without a link', async () => {
     await expect(
-      renderEmail({ template: 'two_factor_reset', fields: {} }, { appUrl }),
+      renderEmail({ template: 'two_factor_reset', fields: {} }, {}),
     ).rejects.toThrow('two_factor_reset needs a link')
   })
 })
@@ -166,7 +167,7 @@ describe('renderEmail for the code step lock alert (spec 0014, AC-3, AC-15)', ()
   it('warns the owner, names no one, and leads to changing the password', async () => {
     const mail = await renderEmail(
       { template: 'code_step_locked', fields: {} },
-      { appUrl, link: forgot },
+      { link: forgot },
     )
     expect(mail.subject).toBe('Mange feil koder ved innlogging')
     expect(mail.text).toContain(
@@ -181,7 +182,7 @@ describe('renderEmail for the code step lock alert (spec 0014, AC-3, AC-15)', ()
 
   it('refuses to render without a link', async () => {
     await expect(
-      renderEmail({ template: 'code_step_locked', fields: {} }, { appUrl }),
+      renderEmail({ template: 'code_step_locked', fields: {} }, {}),
     ).rejects.toThrow('code_step_locked needs a link')
   })
 })
@@ -203,7 +204,7 @@ describe('renderEmail for an email change (spec 0014, AC-10, AC-15)', () => {
   it('asks the old address to approve, with the link and no new address', async () => {
     const mail = await renderEmail(
       { template: 'email_change_approve', fields: { link: change } },
-      { appUrl },
+      {},
     )
     expect(mail.subject).toBe('Godkjenn bytte av e-post')
     expect(mail.text).toContain(change)
@@ -215,7 +216,7 @@ describe('renderEmail for an email change (spec 0014, AC-10, AC-15)', () => {
   it('asks the new address to confirm, with the link', async () => {
     const mail = await renderEmail(
       { template: 'email_change_confirm', fields: { link: change } },
-      { appUrl },
+      {},
     )
     expect(mail.subject).toBe('Bekreft ny e-post')
     expect(mail.text).toContain(change)

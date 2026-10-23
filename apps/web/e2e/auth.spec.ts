@@ -28,7 +28,7 @@ test('happy path: sign in, land in the school, see this session on Konto, sign o
 
   await open(page, '/logg-inn')
   await signInWithForm(page, account)
-  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
+  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/i-dag$`))
   await expect(page.getByRole('banner')).toBeVisible()
   await expect(
     page.getByRole('banner').getByText(school.name).filter({ visible: true }),
@@ -42,8 +42,8 @@ test('happy path: sign in, land in the school, see this session on Konto, sign o
   await page.getByRole('button', { name: 'Konto' }).click()
   await page.getByRole('menuitem', { name: 'Konto' }).click()
   await expect(page).toHaveURL(/\/konto$/)
-  const rows = page.getByRole('table', { name: 'Steder kontoen er logget inn' })
-  await expect(rows.getByRole('row')).toHaveCount(2)
+  const rows = page.getByRole('list', { name: 'Steder kontoen er logget inn' })
+  await expect(rows.getByRole('listitem')).toHaveCount(1)
   await expect(rows).toContainText('Denne økten')
   await expect(rows).toContainText('Chrome på Windows')
 
@@ -75,7 +75,7 @@ test('a signed out page comes back after sign in, and an unsafe til never leaves
     '/logg-inn',
   ]) {
     await open(page, `/logg-inn?til=${encodeURIComponent(til)}`)
-    await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
+    await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/i-dag$`))
   }
 })
 
@@ -151,7 +151,7 @@ test('reset: the link from the outbox sets a new password, ends the old session,
   await before.context.close()
 
   await signInWithForm(page, { ...account, password: newPassword })
-  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
+  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/i-dag$`))
 
   // The token works once.
   await open(page, new URL(link ?? '').pathname + new URL(link ?? '').search)
@@ -193,10 +193,10 @@ test('ending another session from Konto signs that browser out on its next reque
   const third = await signedInContext(browser, baseURL ?? '', account)
 
   await open(mine.page, '/konto')
-  const table = mine.page.getByRole('table', {
+  const table = mine.page.getByRole('list', {
     name: 'Steder kontoen er logget inn',
   })
-  await expect(table.getByRole('row')).toHaveCount(4)
+  await expect(table.getByRole('listitem')).toHaveCount(3)
   await table
     .getByRole('button', { name: /^Logg ut økten i/ })
     .first()
@@ -204,7 +204,7 @@ test('ending another session from Konto signs that browser out on its next reque
   await expect(
     mine.page.getByRole('status').filter({ hasText: 'Økten er logget ut.' }),
   ).toBeVisible()
-  await expect(table.getByRole('row')).toHaveCount(3)
+  await expect(table.getByRole('listitem')).toHaveCount(2)
 
   await mine.page
     .getByRole('button', { name: 'Logg ut av alle andre økter' })
@@ -216,7 +216,7 @@ test('ending another session from Konto signs that browser out on its next reque
   await expect(
     mine.page.getByRole('status').filter({ hasText: 'Økten er logget ut.' }),
   ).toBeVisible()
-  await expect(table.getByRole('row')).toHaveCount(2)
+  await expect(table.getByRole('listitem')).toHaveCount(1)
   await expect(
     mine.page.getByText('Kontoen er bare logget inn her.'),
   ).toBeVisible()
@@ -230,7 +230,7 @@ test('ending another session from Konto signs that browser out on its next reque
   await mine.context.close()
 })
 
-test('two schools land on the picker, none on Ingen skole, a paused school says so, a closed one is read only (AC-1, AC-13, AC-16)', async ({
+test('two schools land on the picker, none on Ingen skole (the picker too), a paused school says so, a closed one is read only (AC-1, AC-13, AC-16)', async ({
   browser,
   baseURL,
   data,
@@ -250,7 +250,7 @@ test('two schools land on the picker, none on Ingen skole, a paused school says 
   await data.member({ schoolId: closed.id, userId: many.userId })
   const picker = await signedInContext(browser, baseURL ?? '', many)
   await expect(picker.page).toHaveURL(/\/velg-skole$/)
-  const list = picker.page.getByRole('table', { name: 'Skolene dine' })
+  const list = picker.page.getByRole('list', { name: 'Skolene dine' })
   await expect(list).toContainText(first.name)
   await expect(list).toContainText('Trafikklærer')
   await expect(list).toContainText('Satt på pause')
@@ -269,10 +269,71 @@ test('two schools land on the picker, none on Ingen skole, a paused school says 
   const none = await data.account()
   const alone = await signedInContext(browser, baseURL ?? '', none)
   await expect(alone.page).toHaveURL(/\/ingen-skole$/)
+  // A typed /velg-skole with nothing to pick goes where sign in landed, never an empty list.
+  await open(alone.page, '/velg-skole')
+  await expect(alone.page).toHaveURL(/\/ingen-skole$/)
   await expect(alone.page.getByRole('link', { name: 'Konto' })).toBeVisible()
   await alone.page.getByRole('button', { name: 'Logg ut' }).click()
   await expect(alone.page).toHaveURL(/\/logg-inn$/)
   await alone.context.close()
+})
+
+// AC-16 (polish of 2026-10-23): a system admin has no school to pick, so /velg-skole goes to Admin.
+// On a phone the school's facts strip there turns into rows, since "Organisasjonsnummer" is too
+// long for half a phone (spec 0032, AC-17).
+test('a system admin skips the empty picker, and a long label stacks the facts on a phone', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  const admin = await data.account()
+  await data.systemAdmin(admin.userId)
+  const school = await data.school()
+  const { context, page } = await signedInContext(
+    browser,
+    baseURL ?? '',
+    admin,
+    { viewport: { width: 390, height: 844 } },
+  )
+  await open(page, '/velg-skole')
+  await expect(page).toHaveURL(/\/admin$/)
+  await expect(page.getByRole('list', { name: 'Skolene dine' })).toHaveCount(0)
+
+  await open(page, `/admin/skoler/${school.id}`)
+  const strip = page.locator('dl[data-band]')
+  await expect(strip).toContainText('Organisasjonsnummer')
+  const layout = await strip.evaluate((dl) => {
+    const box = dl.getBoundingClientRect()
+    return [...dl.children].map((cell) => {
+      const label = cell.querySelector('dt')
+      const range = document.createRange()
+      if (label) range.selectNodeContents(label)
+      return {
+        width: cell.getBoundingClientRect().width / box.width,
+        labelLines: label
+          ? new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+              .size
+          : 0,
+      }
+    })
+  })
+  expect(layout).toHaveLength(2)
+  for (const cell of layout) {
+    // Each fact takes the whole row, and no label breaks over a second line.
+    expect(cell.width).toBeGreaterThan(0.99)
+    expect(cell.labelLines).toBe(1)
+  }
+
+  // At desktop width the two facts sit side by side again.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const halves = await strip.evaluate((dl) => {
+    const box = dl.getBoundingClientRect()
+    return [...dl.children].map(
+      (cell) => cell.getBoundingClientRect().width / box.width,
+    )
+  })
+  for (const half of halves) expect(half).toBeLessThan(0.6)
+  await context.close()
 })
 
 test('only the allowed auth endpoints answer, and no body carries a session token (AC-17)', async ({

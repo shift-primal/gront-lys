@@ -69,7 +69,7 @@ function DateField({
       label={label}
       hint={hint}
       required={required}
-      error={fieldMessage(field.state.meta.errors)}
+      error={fieldMessage(field.state.meta.errors, 'date')}
     >
       <Input
         type="date"
@@ -104,7 +104,7 @@ function ChoiceField({
     <Field
       label={label}
       required={required}
-      error={fieldMessage(field.state.meta.errors)}
+      error={fieldMessage(field.state.meta.errors, 'choice')}
     >
       <Select
         name={field.name}
@@ -133,13 +133,148 @@ export function TeaReportFields({
   errorType,
   teachers,
   today,
+  more,
 }: {
   readonly fieldOf: TeaFieldOf
   readonly between?: ReactNode
+  // Wraps the optional fields, on a new report only.
+  readonly more?: (optional: ReactNode) => ReactNode
   readonly errorType: string | undefined
   readonly teachers: readonly MemberOption[]
   readonly today: string
 }) {
+  const optional = (
+    <>
+      {fieldOf('teacherMemberId', (field) => (
+        <ChoiceField
+          field={field}
+          label={m.tea_field_teacher()}
+          empty={m.tea_teacher_none()}
+          choices={teachers.map((t) => ({ value: t.id, label: t.name }))}
+        />
+      ))}
+      {fieldOf('course', (field) => (
+        <Field
+          label={m.tea_field_course()}
+          hint={m.tea_hint_course_health()}
+          error={fieldMessage(field.state.meta.errors)}
+        >
+          <Input
+            name={field.name}
+            autoComplete="off"
+            maxLength={200}
+            value={textOf(field)}
+            onBlur={field.handleBlur}
+            onChange={(e) => field.handleChange(e.target.value)}
+          />
+        </Field>
+      ))}
+      {errorType === teaNotRegistered
+        ? null
+        : fieldOf('tskReportedOn', (field) => (
+            <DateField
+              field={field}
+              label={m.tea_field_tsk_reported_on()}
+              hint={m.tea_hint_tsk_reported_on()}
+              today={today}
+            />
+          ))}
+      {fieldOf('cause', (field) => (
+        <ChoiceField
+          field={field}
+          label={m.tea_field_cause()}
+          empty={m.tea_cause_none()}
+          choices={teaCauses.map((key) => ({
+            value: key,
+            label: teaCauseLabels[key](),
+          }))}
+        />
+      ))}
+      {fieldOf('text', (field) => (
+        <Field
+          label={m.tea_field_text()}
+          hint={m.case_hint_health()}
+          error={fieldMessage(field.state.meta.errors)}
+        >
+          <Textarea
+            name={field.name}
+            rows={5}
+            maxLength={4000}
+            value={textOf(field)}
+            onBlur={field.handleBlur}
+            onChange={(e) => field.handleChange(e.target.value)}
+          />
+        </Field>
+      ))}
+    </>
+  )
+  // On a new report the required fields come first and the rest sit behind "Flere detaljer"
+  // (spec 0032, AC-20); on the case page the fields keep the order of AC-2.
+  if (more) {
+    return (
+      <>
+        {fieldOf('studentReference', (field) => (
+          <Field
+            label={m.tea_field_student_reference()}
+            hint={m.tea_hint_student_reference()}
+            error={fieldMessage(field.state.meta.errors)}
+            required
+          >
+            <Input
+              name={field.name}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={20}
+              value={textOf(field)}
+              onBlur={field.handleBlur}
+              onChange={(e) => field.handleChange(e.target.value)}
+            />
+          </Field>
+        ))}
+        {between}
+        {fieldOf('trainingOn', (field) => (
+          <DateField
+            field={field}
+            label={m.tea_field_training_on()}
+            required
+            today={today}
+          />
+        ))}
+        {fieldOf('foundOn', (field) => (
+          <DateField
+            field={field}
+            label={m.tea_field_found_on()}
+            required
+            today={today}
+          />
+        ))}
+        {fieldOf('foundWhere', (field) => (
+          <ChoiceField
+            field={field}
+            label={m.tea_field_found_where()}
+            required
+            empty={m.tea_found_where_placeholder()}
+            choices={teaFoundWhere.map((key) => ({
+              value: key,
+              label: teaFoundWhereLabels[key](),
+            }))}
+          />
+        ))}
+        {fieldOf('registrationType', (field) => (
+          <ChoiceField
+            field={field}
+            label={m.tea_field_registration_type()}
+            required
+            choices={teaRegistrationTypes.map((key) => ({
+              value: key,
+              label: teaRegistrationLabels[key](),
+            }))}
+          />
+        ))}
+        {more(optional)}
+      </>
+    )
+  }
   return (
     <>
       {fieldOf('studentReference', (field) => (

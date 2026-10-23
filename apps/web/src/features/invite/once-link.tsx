@@ -1,6 +1,5 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
@@ -12,7 +11,7 @@ import { useState } from 'react'
 export function OnceLink({ link }: { readonly link: string }) {
   const [copyFailed, setCopyFailed] = useState(false)
   return (
-    <Card className="flex max-w-text flex-col gap-4">
+    <div className="flex max-w-text flex-col gap-4">
       <InlineStatus tone="warning">{m.leader_link_once()}</InlineStatus>
       <Field label={m.leader_link_label()}>
         <Input
@@ -40,6 +39,6 @@ export function OnceLink({ link }: { readonly link: string }) {
           {m.leader_link_copy()}
         </Button>
       </div>
-    </Card>
+    </div>
   )
 }

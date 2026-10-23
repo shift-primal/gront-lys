@@ -4,6 +4,7 @@ import {
   auditRange,
   isFiltered,
   isFirstOpen,
+  logSources,
 } from '../../src/audit/filter.ts'
 
 const id = '7d1c2f0e-3a4b-4c5d-8e9f-0a1b2c3d4e5f'
@@ -55,6 +56,17 @@ describe('isFirstOpen', () => {
     expect(isFirstOpen({})).toBe(true)
     expect(isFirstOpen({ cursor: 'o_x' })).toBe(false)
     expect(isFirstOpen({ person: id })).toBe(false)
+    expect(isFirstOpen({ reads: true })).toBe(false)
+  })
+})
+
+describe('logSources', () => {
+  it('leaves the reads out unless asked for, a person is chosen, or their area is chosen', () => {
+    expect(logSources({})).toEqual(['m', 's', 'c', 'p'])
+    expect(logSources({ reads: true })).toEqual(['m', 's', 'c', 'p', 'a'])
+    expect(logSources({ area: 'access' })).toEqual(['a'])
+    expect(logSources({ area: 'cases', reads: true })).toEqual(['c'])
+    expect(logSources({ person: id })).toEqual(['m', 's', 'c', 'p', 'a'])
   })
 })
 

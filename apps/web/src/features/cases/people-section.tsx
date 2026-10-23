@@ -1,10 +1,10 @@
 import { caseTypeOf } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Select } from '@gront-lys/ui/select'
 import { toast } from '@gront-lys/ui/toast'
 import { useRouter } from '@tanstack/react-router'
@@ -93,14 +93,7 @@ export function PeopleSection({
   const pendingName = pending ? nameOf(pending.memberId) : ''
 
   return (
-    <Card
-      role="region"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4"
-    >
-      <h2 id={titleId} className="text-xl">
-        {m.case_people_heading()}
-      </h2>
+    <SectionBlock title={m.case_people_heading()} titleId={titleId}>
       {suggested ? (
         <div className="flex flex-col gap-2 rounded-control border border-border-control p-3">
           <p>{m.case_suggested_affected({ name: nameOf(suggested) })}</p>
@@ -209,6 +202,6 @@ export function PeopleSection({
       >
         <InlineStatus tone="danger">{failure}</InlineStatus>
       </Dialog>
-    </Card>
+    </SectionBlock>
   )
 }

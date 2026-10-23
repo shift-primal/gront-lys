@@ -6,10 +6,16 @@ import { Icon } from './icon'
 export type StatusTone = 'ok' | 'info' | 'warning' | 'danger'
 
 const tones = {
-  ok: { icon: Check, className: 'bg-ok-bg text-ok' },
-  info: { icon: Info, className: 'bg-info-bg text-info' },
-  warning: { icon: TriangleAlert, className: 'bg-warning-bg text-warning' },
-  danger: { icon: CircleAlert, className: 'bg-danger-bg text-danger' },
+  ok: { icon: Check, className: 'border-ok-bd bg-ok-bg text-ok' },
+  info: { icon: Info, className: 'border-info-bd bg-info-bg text-info' },
+  warning: {
+    icon: TriangleAlert,
+    className: 'border-warning-bd bg-warning-bg text-warning',
+  },
+  danger: {
+    icon: CircleAlert,
+    className: 'border-danger-bd bg-danger-bg text-danger',
+  },
 } as const
 
 // The result of an action, shown next to what changed (spec 0005, AC-7). Success, info and warning are
@@ -34,7 +40,7 @@ export function InlineStatus({
       {children ? (
         <p
           className={cn(
-            'flex items-start gap-2 rounded-control px-3 py-2 text-sm font-medium',
+            'flex items-start gap-2 rounded-badge border px-3 py-2.5 text-sm font-medium',
             toneClass,
           )}
         >

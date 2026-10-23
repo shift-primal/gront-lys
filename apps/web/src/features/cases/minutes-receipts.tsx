@@ -3,8 +3,8 @@ import { m } from '@gront-lys/i18n/messages'
 import type { BadgeTone } from '@gront-lys/ui/badge'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { toast } from '@gront-lys/ui/toast'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -51,10 +51,10 @@ export function MinutesReceiptsSection({
   const [failure, setFailure] = useState<string | undefined>()
   // One id per click target, kept across a retry, so a repeated request finds the first receipt.
   const receiptId = useRef<string>(crypto.randomUUID())
-  // A confirmed receipt takes the button away, so focus goes to the heading above the new count
+  // A confirmed receipt takes the button away, so focus goes to the section above the new count
   // once the reloaded page has dropped it; a refused one keeps the button, and focus returns to it
   // once it is enabled again (issue 129).
-  const heading = useRef<HTMLHeadingElement>(null)
+  const heading = useRef<HTMLElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const answered = useRef<'confirmed' | 'refused' | undefined>(undefined)
   useEffect(() => {
@@ -99,14 +99,12 @@ export function MinutesReceiptsSection({
   }
 
   return (
-    <Card
-      role="region"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4"
+    <SectionBlock
+      title={m.meeting_receipts_heading()}
+      titleId={titleId}
+      ref={heading}
+      tabIndex={-1}
     >
-      <h2 ref={heading} id={titleId} tabIndex={-1} className="text-xl">
-        {m.meeting_receipts_heading()}
-      </h2>
       <p className="text-sm text-text-muted">{m.meeting_receipts_lead()}</p>
       {minutesVersion === undefined ? (
         <p>{m.meeting_receipts_no_minutes()}</p>
@@ -155,6 +153,6 @@ export function MinutesReceiptsSection({
       ) : null}
       {/* Always in the page, so a refusal is announced when it appears. */}
       <InlineStatus tone="danger">{failure}</InlineStatus>
-    </Card>
+    </SectionBlock>
   )
 }

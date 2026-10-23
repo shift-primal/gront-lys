@@ -17,14 +17,12 @@ function isChoice(value: unknown): value is ThemeChoice {
 
 const icons = { light: Sun, dark: Moon, system: SunMoon } as const
 
-// An icon button in the top bar that opens Lys, Mørk or System. The choice is the `theme` cookie; the root re-renders so it never snaps back (spec 0005, AC-3).
-export function ThemeMenu({
-  side = 'bottom',
-  align = 'end',
-}: {
-  readonly side?: 'top' | 'bottom'
-  readonly align?: 'start' | 'end'
-}) {
+// The chosen theme and how to choose one. The choice is the `theme` cookie; the root re-renders so
+// it never snaps back (spec 0005, AC-3).
+export function useThemeChoice(): readonly [
+  ThemeChoice,
+  (value: unknown) => void,
+] {
   const router = useRouter()
   const theme = useRouteContext({ from: '__root__', select: (c) => c.theme })
 
@@ -35,15 +33,29 @@ export function ThemeMenu({
     void router.invalidate()
   }
 
+  return [theme ?? 'system', choose]
+}
+
+// An icon button that opens Lys, Mørk or System, for pages with no account menu (signed out).
+// Signed in, Tema sits in the account menu (spec 0032, AC-5).
+export function ThemeMenu({
+  side = 'bottom',
+  align = 'end',
+}: {
+  readonly side?: 'top' | 'bottom'
+  readonly align?: 'start' | 'end'
+}) {
+  const [theme, choose] = useThemeChoice()
+
   return (
     <Menu>
       <MenuTrigger variant="ghost" iconOnly aria-label={m.theme_menu_button()}>
-        <Icon icon={icons[theme ?? 'system']} />
+        <Icon icon={icons[theme]} />
       </MenuTrigger>
       <MenuContent side={side} align={align}>
         <MenuRadioGroup
           aria-label={m.theme_menu_label()}
-          value={theme ?? 'system'}
+          value={theme}
           onValueChange={choose}
         >
           <MenuRadioItem value="light">{m.theme_light()}</MenuRadioItem>

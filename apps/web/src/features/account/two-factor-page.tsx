@@ -1,12 +1,13 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, PasswordInput } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { Panel } from '@gront-lys/ui/panel'
 import { QrCode } from '@gront-lys/ui/qr-code'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
 import { Link, useRouter } from '@tanstack/react-router'
@@ -108,15 +109,8 @@ function TurnedOn({
     <>
       <PageHeader title={m.two_factor_title()} lead={m.two_factor_lead()} />
       <InlineStatus tone="ok">{m.two_factor_state_on()}</InlineStatus>
-      <Card className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-xl font-semibold">
-            {m.two_factor_codes_new_title()}
-          </h2>
-          <p className="mt-1 text-text-muted">
-            {m.two_factor_codes_new_lead()}
-          </p>
-        </div>
+      <SectionBlock title={m.two_factor_codes_new_title()}>
+        <p className="text-text-muted">{m.two_factor_codes_new_lead()}</p>
         {state.unusedCodes === undefined ? null : (
           <p>{unusedCodesText(state.unusedCodes)}</p>
         )}
@@ -125,14 +119,9 @@ function TurnedOn({
             {m.two_factor_codes_new()}
           </Button>
         </div>
-      </Card>
-      <Card className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-xl font-semibold">
-            {m.two_factor_browsers_title()}
-          </h2>
-          <p className="mt-1 text-text-muted">{m.two_factor_browsers_lead()}</p>
-        </div>
+      </SectionBlock>
+      <SectionBlock title={m.two_factor_browsers_title()}>
+        <p className="text-text-muted">{m.two_factor_browsers_lead()}</p>
         <p>{browsersText(state.trustedBrowsers)}</p>
         <InlineStatus tone="ok">{forgotten}</InlineStatus>
         {state.trustedBrowsers > 0 ? (
@@ -146,20 +135,15 @@ function TurnedOn({
             </Button>
           </div>
         ) : null}
-      </Card>
-      <Card className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-xl font-semibold">
-            {state.required
-              ? m.two_factor_redo_title()
-              : m.two_factor_off_title()}
-          </h2>
-          <p className="mt-1 text-text-muted">
-            {state.required
-              ? m.two_factor_redo_lead()
-              : m.two_factor_off_lead()}
-          </p>
-        </div>
+      </SectionBlock>
+      <SectionBlock
+        title={
+          state.required ? m.two_factor_redo_title() : m.two_factor_off_title()
+        }
+      >
+        <p className="text-text-muted">
+          {state.required ? m.two_factor_redo_lead() : m.two_factor_off_lead()}
+        </p>
         <div>
           <Button
             variant={state.required ? 'secondary' : 'danger'}
@@ -168,7 +152,7 @@ function TurnedOn({
             {state.required ? m.two_factor_redo() : m.two_factor_off()}
           </Button>
         </div>
-      </Card>
+      </SectionBlock>
       <p>
         <Link to="/konto">{m.account_back()}</Link>
       </p>
@@ -250,13 +234,13 @@ function PasswordStep({
   })
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Panel className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">{m.two_factor_step_password()}</h2>
       <p>{m.two_factor_step_password_lead()}</p>
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault()
           void form.handleSubmit()
@@ -289,7 +273,7 @@ function PasswordStep({
           )}
         </form.Subscribe>
       </form>
-    </Card>
+    </Panel>
   )
 }
 
@@ -339,7 +323,7 @@ function ScanStep({
   }, [])
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Panel className="flex flex-col gap-4">
       <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold">
         {m.two_factor_step_scan()}
       </h2>
@@ -358,7 +342,7 @@ function ScanStep({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault()
           void form.handleSubmit()
@@ -396,7 +380,7 @@ function ScanStep({
           )}
         </form.Subscribe>
       </form>
-    </Card>
+    </Panel>
   )
 }
 
@@ -444,7 +428,7 @@ function RecoveryCodes({
     <>
       <PageHeader title={m.two_factor_title()} />
       <InlineStatus tone="ok">{m.two_factor_state_on()}</InlineStatus>
-      <Card className="flex flex-col gap-4">
+      <Panel className="flex flex-col gap-4">
         <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold">
           {m.two_factor_codes_title()}
         </h2>
@@ -496,7 +480,7 @@ function RecoveryCodes({
             {m.two_factor_codes_done()}
           </Button>
         </div>
-      </Card>
+      </Panel>
     </>
   )
 }

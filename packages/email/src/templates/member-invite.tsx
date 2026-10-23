@@ -2,14 +2,13 @@
 /** @jsxImportSource react */
 import { m } from '@gront-lys/i18n/messages'
 import { Layout, paragraphsOf } from '../layout.tsx'
-import { previewAppUrl, previewData } from '../preview-data.ts'
+import { previewData } from '../preview-data.ts'
 
 const locale = { locale: 'nb' } as const
 
 export type MemberInviteRole = 'teacher' | 'deputy_lead' | 'office'
 
 export type MemberInviteProps = {
-  readonly appUrl: string
   readonly schoolName: string
   readonly role: MemberInviteRole
   // Made by the worker right before sending (spec 0009, AC-13), never a field of the job.
@@ -28,7 +27,6 @@ export function MemberInviteEmail(props: MemberInviteProps) {
   const words = { schoolName: props.schoolName, role: roleWords[props.role]() }
   return (
     <Layout
-      appUrl={props.appUrl}
       preview={m.email_member_invite_preview(words, locale)}
       paragraphs={paragraphsOf(m.email_member_invite_body(words, locale))}
       button={m.email_invite_button({}, locale)}
@@ -40,7 +38,6 @@ export function MemberInviteEmail(props: MemberInviteProps) {
 }
 
 MemberInviteEmail.PreviewProps = {
-  appUrl: previewAppUrl,
   ...previewData.member_invite,
 } satisfies MemberInviteProps
 

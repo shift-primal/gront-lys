@@ -1,10 +1,10 @@
 import { retryMinutes } from '@gront-lys/core/auth'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus, type StatusTone } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
@@ -82,11 +82,8 @@ export function EmailSection({ state }: { readonly state: EmailState }) {
   }
 
   return (
-    <Card className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-xl font-semibold">{m.account_email_title()}</h2>
-        <p className="mt-1 text-text-muted">{m.account_email_lead()}</p>
-      </div>
+    <SectionBlock title={m.account_email_title()}>
+      <p className="text-text-muted">{m.account_email_lead()}</p>
       <p className="flex flex-wrap gap-x-2">
         <span className="text-text-muted">{m.account_email_current()}</span>
         <span className="font-semibold break-all">{state.email}</span>
@@ -109,7 +106,7 @@ export function EmailSection({ state }: { readonly state: EmailState }) {
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault()
           void form.handleSubmit()
@@ -154,7 +151,7 @@ export function EmailSection({ state }: { readonly state: EmailState }) {
         </form.Subscribe>
       </form>
       {dialog}
-    </Card>
+    </SectionBlock>
   )
 }
 

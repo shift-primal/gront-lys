@@ -9,18 +9,18 @@ import {
 } from '@gront-lys/core/people'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Select } from '@gront-lys/ui/select'
 import { Switch } from '@gront-lys/ui/switch'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
-import { type ReactNode, useId, useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
 import { EditableSection } from '#/features/shell/editable-section'
@@ -65,20 +65,11 @@ export function ReadCard({
   readonly title: string
   readonly children: ReactNode
 }) {
-  // A region named by its heading, as the editable `Section` is.
-  const titleId = useId()
+  // A hairline block named by its heading, as the editable `Section` is.
   return (
-    <Card
-      id={id}
-      role="region"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4"
-    >
-      <h2 id={titleId} className="text-xl">
-        {title}
-      </h2>
+    <SectionBlock id={id} title={title}>
       {children}
-    </Card>
+    </SectionBlock>
   )
 }
 
@@ -191,9 +182,14 @@ export function ContactSection({ schoolSlug, card }: SectionProps) {
   const { answer, save } = useSave(form)
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
 
+  // The email address lives on the account, so it is read here and changed on Konto.
   const read = () => (
     <DescriptionList
       items={[
+        {
+          term: m.teachers_field_email(),
+          detail: card.email ?? m.teachers_no_email(),
+        },
         {
           term: m.teachers_field_mobile(),
           detail: card.profile.mobile ?? m.teachers_not_filled(),

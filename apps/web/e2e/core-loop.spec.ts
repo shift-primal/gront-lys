@@ -25,12 +25,14 @@ test('a report goes through the inbox to closed, and another school sees nothing
   const base = `/s/${school.slug}`
   const title = 'Glemte speilkontroll i rundkjøring'
 
-  // The teacher reports and lands on the new case.
+  // The teacher reports, gets the receipt and opens the new case from it (spec 0032, AC-19).
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
-  await open(asTeacher.page, `${base}/meld-avvik`)
-  // The vehicle is asked only for a vehicle incident (spec 0018, AC-3).
+  await open(asTeacher.page, `${base}/meld/avvik`)
+  // The vehicle is asked only for a vehicle incident (spec 0018, AC-3), behind "Flere detaljer"
+  // with the other optional fields (spec 0032, AC-20).
   const kind = asTeacher.page.getByLabel('Hva slags avvik?')
   await kind.selectOption({ label: 'Hendelse med kjøretøy' })
+  await asTeacher.page.getByRole('button', { name: /Flere detaljer/ }).click()
   await asTeacher.page.getByLabel('Kjøretøy').fill('Bil 3')
   await kind.selectOption({ label: 'Nestenulykke' })
   await expect(asTeacher.page.getByLabel('Kjøretøy')).toHaveCount(0)
@@ -45,11 +47,14 @@ test('a report goes through the inbox to closed, and another school sees nothing
     .getByLabel('Hvor alvorlig er det?')
     .selectOption({ label: 'Høy' })
   await asTeacher.page.getByRole('button', { name: 'Meld avvik' }).click()
-  await asTeacher.page.waitForURL(`**${base}/sak/AVV-1`)
+  await expect(
+    asTeacher.page.getByRole('heading', { name: 'Avvik AVV-1 er meldt' }),
+  ).toBeFocused()
+  await asTeacher.page.getByRole('link', { name: 'Åpne saken' }).click()
+  await asTeacher.page.waitForURL(`**${base}/saker/AVV-1`)
   await expect(
     asTeacher.page.getByRole('heading', { level: 1, name: title }),
   ).toBeVisible()
-  await expect(asTeacher.page.getByText('Avvik AVV-1 er meldt')).toBeVisible()
   const what = asTeacher.page.getByRole('region', { name: 'Hva det gjelder' })
   await expect(what).toContainText('Egen observasjon')
   await expect(what).not.toContainText('Bil 3')
@@ -66,22 +71,24 @@ test('a report goes through the inbox to closed, and another school sees nothing
   const asLeader = await signedInContext(browser, baseURL ?? '', leader)
   const page = asLeader.page
   await open(page, base)
-  await page.waitForURL(`**${base}/innboks`)
-  // The pill counts the one waiting item (AC-7).
+  await page.waitForURL(`**${base}/i-dag`)
+  // The count beside I dag is the one case in Neste (AC-7; spec 0032, AC-10).
   await expect(
     page
       .getByRole('navigation', { name: 'Hovedmeny' })
       // The hidden count is its own span, so Chrome joins the name with a space.
-      .getByRole('link', { name: /^Innboks ?, 1 sak$/ }),
+      .getByRole('link', { name: /^I dag ?, 1 venter på deg$/ }),
   ).toBeVisible()
-  const waiting = page.getByRole('region', { name: /Venter på deg/ })
-  await expect(
-    waiting.getByRole('link', { name: title, exact: true }),
-  ).toBeVisible()
+  const waiting = page.getByRole('region', { name: 'Neste' })
   await expect(waiting).toContainText('Venter på din vurdering.')
-  await waiting.getByRole('link', { name: `Vurder: ${title}` }).click()
-  await page.waitForURL(`**${base}/sak/AVV-1`)
+  // The row is one link named by its reference, title, reason and countdown.
+  await waiting
+    .getByRole('link', { name: new RegExp(`^AVV-1: ${title}`) })
+    .click()
+  await page.waitForURL(`**${base}/saker/AVV-1?fra=i-dag`)
   await expect(page).toHaveTitle('Sak AVV-1 – Grønt Lys')
+  // The severity sits in "Ansvar og frist", folded under the step's sections (spec 0032, AC-17).
+  await page.getByRole('button', { name: 'Ansvar og frist' }).click()
   await expect(page.getByText('Høy', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Start behandling' }).click()
@@ -89,20 +96,25 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await start.getByLabel('Notat').fill('Tar det opp med læreren i morgen.')
   await start.getByRole('button', { name: 'Start behandling' }).click()
   await expect(start).toBeHidden()
+  // Historikk is folded, last (spec 0032, AC-17).
+  await page.getByRole('button', { name: 'Historikk' }).click()
   const history = page.getByRole('list').filter({ hasText: 'Meldte avviket' })
   await expect(history).toContainText('Flyttet saken til Under behandling')
   await expect(history).toContainText(
     'Notat: Tar det opp med læreren i morgen.',
   )
 
-  // The item now reads as in handling.
-  await open(page, `${base}/innboks`)
-  const planned = page.getByRole('region', { name: /Planlagt/ })
-  await expect(planned).toContainText('Under behandling siden')
+  // The item now reads as in handling, under Senere: nothing asks of the leader now.
+  await open(page, `${base}/i-dag`)
+  await expect(page.getByText('Ingenting venter på deg nå.')).toBeVisible()
+  await page.getByText('Senere', { exact: true }).click()
+  await expect(page.getByRole('main')).toContainText(
+    'Belys saken og skriv konklusjonen.',
+  )
 
   // Closing from handling needs the conclusion first (spec 0018, AC-11): the dialog says so and
   // links to the section in place of the close button.
-  await open(page, `${base}/sak/AVV-1`)
+  await open(page, `${base}/saker/AVV-1`)
   await page.getByRole('button', { name: 'Lukk saken' }).click()
   const close = page.getByRole('dialog', { name: 'Lukk saken' })
   await expect(close).toContainText('Skriv konklusjonen før du lukker saken.')
@@ -111,46 +123,59 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await expect(close).toBeHidden()
   await expect(page.locator('#del-conclusion')).toBeFocused()
   const conclusion = page.getByRole('region', { name: 'Konklusjon' })
-  await conclusion.getByRole('button', { name: 'Rediger' }).click()
+  await conclusion.getByRole('button', { name: 'Endre' }).click()
   await conclusion.getByLabel('Konklusjonen din').fill('Bekreftet.')
   await conclusion.getByLabel('Utfall').selectOption({ label: 'Bekreftet' })
   await conclusion.getByRole('button', { name: 'Lagre' }).click()
   await expect(conclusion).toContainText('Bekreftet.')
 
-  // Closing it takes it out of the inbox.
+  // Closing it takes it out of the inbox. With the conclusion written, "Lukk saken" is the main
+  // action again.
+  await expect(
+    page.getByRole('button', { name: 'Skriv konklusjonen' }),
+  ).toHaveCount(0)
   await page.getByRole('button', { name: 'Lukk saken' }).click()
-  await expect(close).toContainText('flyttes ut av innboksen')
+  await expect(close).toContainText('forsvinner fra I dag')
   await close.getByRole('button', { name: 'Lukk saken' }).click()
   await expect(close).toBeHidden()
   await expect(
     page.getByText('Saken er lukket.', { exact: true }),
   ).toBeVisible()
+  await page.getByRole('button', { name: 'Historikk' }).click()
   await expect(page.getByText('Lukket saken')).toBeVisible()
-  await open(page, `${base}/innboks`)
-  await expect(
-    page.getByRole('heading', { name: 'Ingen saker her' }),
-  ).toBeVisible()
-  await expect(
-    page.getByRole('main').getByRole('link', { name: 'Meld avvik' }),
-  ).toHaveCount(2)
+  await open(page, `${base}/i-dag`)
+  await expect(page.getByText('Ingenting venter på deg nå.')).toBeVisible()
+  await expect(page.getByText('Senere', { exact: true })).toHaveCount(0)
   await asLeader.context.close()
 
-  // Another school's faglig leder: an empty inbox, and not found on the case.
+  // Another school's faglig leder: an empty inbox, not found on the school, and in their own
+  // school the case pane says it found nothing (spec 0032, AC-16).
   const asStranger = await signedInContext(browser, baseURL ?? '', stranger)
-  await open(asStranger.page, `/s/${other.slug}/innboks`)
+  await open(asStranger.page, `/s/${other.slug}/i-dag`)
   await expect(
-    asStranger.page.getByRole('heading', { name: 'Ingen saker her' }),
+    asStranger.page.getByText('Ingenting venter på deg nå.'),
   ).toBeVisible()
-  for (const url of [`${base}/sak/AVV-1`, `/s/${other.slug}/sak/AVV-1`]) {
-    await open(asStranger.page, url)
-    await expect(
-      asStranger.page.getByRole('heading', { name: 'Fant ikke siden' }),
-    ).toBeVisible()
-  }
+  await open(asStranger.page, `${base}/saker/AVV-1`)
+  await expect(
+    asStranger.page.getByRole('heading', { name: 'Fant ikke siden' }),
+  ).toBeVisible()
+  // A school that did not open has no shell to keep: the plain page, back to the front page
+  // (spec 0032, AC-5), and nothing of the school's name or nav.
+  await expect(
+    asStranger.page.getByRole('link', { name: 'Til forsiden' }),
+  ).toBeVisible()
+  await expect(
+    asStranger.page.getByRole('link', { name: 'Til I dag' }),
+  ).toHaveCount(0)
+  await expect(asStranger.page.getByRole('main')).not.toContainText(school.name)
+  await open(asStranger.page, `/s/${other.slug}/saker/AVV-1`)
+  await expect(
+    asStranger.page.getByRole('heading', { name: 'Fant ikke saken' }),
+  ).toBeVisible()
   await asStranger.context.close()
 })
 
-// Spec 0007, AC-6: going back to Innboks in the app after closing a case never shows the cached
+// Spec 0007, AC-6: going back to I dag in the app after closing a case never shows the cached
 // list with the closed case in it. The server is slowed down so a stale list would show.
 test('the inbox never shows a case you just closed', async ({
   browser,
@@ -171,23 +196,27 @@ test('the inbox never shows a case you just closed', async ({
   const title = 'Kjørte på rødt lys'
 
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
-  await open(asTeacher.page, `${base}/meld-avvik`)
+  await open(asTeacher.page, `${base}/meld/avvik`)
   await asTeacher.page
     .getByLabel('Hva slags avvik?')
     .selectOption({ label: 'Brutt rutine' })
   await asTeacher.page.getByLabel('Kort tittel').fill(title)
   await asTeacher.page.getByLabel('Hva skjedde?').fill('Elev E-1002.')
   await asTeacher.page.getByRole('button', { name: 'Meld avvik' }).click()
-  await asTeacher.page.waitForURL(`**${base}/sak/AVV-1`)
+  await expect(
+    asTeacher.page.getByRole('link', { name: 'Åpne saken' }),
+  ).toBeVisible()
   await asTeacher.context.close()
 
   // Into the case from the inbox, so the inbox stays in the router's cache.
   const asLeader = await signedInContext(browser, baseURL ?? '', leader)
   const page = asLeader.page
-  await open(page, `${base}/innboks`)
-  const waiting = page.getByRole('region', { name: /Venter på deg/ })
-  await waiting.getByRole('link', { name: title, exact: true }).click()
-  await page.waitForURL(`**${base}/sak/AVV-1`)
+  await open(page, `${base}/i-dag`)
+  const waiting = page.getByRole('link', {
+    name: new RegExp(`^AVV-1: ${title}`),
+  })
+  await waiting.click()
+  await page.waitForURL(`**${base}/saker/AVV-1?fra=i-dag`)
   await page.getByRole('button', { name: 'Lukk uten behandling' }).click()
   const close = page.getByRole('dialog', { name: 'Lukk uten behandling' })
   // A close straight from "Meldt" says why (spec 0018, AC-11).
@@ -198,6 +227,7 @@ test('the inbox never shows a case you just closed', async ({
     .fill('Meldt to ganger')
   await close.getByRole('button', { name: 'Lukk uten behandling' }).click()
   await expect(close).toBeHidden()
+  await page.getByRole('button', { name: 'Historikk' }).click()
   await expect(page.getByText('Lukket saken')).toBeVisible()
 
   await page.route('**/_serverFn/**', async (route) => {
@@ -205,10 +235,10 @@ test('the inbox never shows a case you just closed', async ({
     await route.continue()
   })
   await page
-    .getByRole('navigation', { name: 'Brødsmulesti' })
-    .getByRole('link', { name: 'Innboks' })
+    .getByRole('navigation', { name: 'Hovedmeny' })
+    .getByRole('link', { name: /^I dag/ })
     .click()
-  const empty = page.getByRole('heading', { name: 'Ingen saker her' })
+  const empty = page.getByText('Ingenting venter på deg nå.')
   // The first inbox that renders must already be the fresh one; a retrying check would let a
   // stale list pass once the reload lands. The wait covers two slowed calls in a row (the
   // layout's, then the inbox's), each slower again from a CI runner far from the database.

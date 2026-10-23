@@ -1,43 +1,13 @@
 import type {
   InboxAction,
   InboxBadge,
-  InboxGroup,
   InboxReason,
 } from '@gront-lys/core/inbox'
 import { m } from '@gront-lys/i18n/messages'
-import type { BadgeTone } from '@gront-lys/ui/badge'
 import { dayText, whenText } from '#/features/cases/labels'
 
-// The words for an inbox item's group, badge and reason (spec 0007, AC-4, AC-5). Core decides
+// The words for an inbox item's badge and reason (spec 0007, AC-5). Core decides
 // which; these put them into Paraglide messages.
-
-export const groupWords: Readonly<Record<InboxGroup, () => string>> = {
-  forfalt: () => m.inbox_group_forfalt(),
-  snart: () => m.inbox_group_snart(),
-  kontroll: () => m.inbox_group_kontroll(),
-  referat: () => m.inbox_group_referat(),
-  skriv: () => m.inbox_group_skriv(),
-  venter: () => m.inbox_group_venter(),
-  invitert: () => m.inbox_group_invitert(),
-  planlagt: () => m.inbox_group_planlagt(),
-}
-
-export const groupTones: Readonly<Record<InboxGroup, BadgeTone>> = {
-  forfalt: 'danger',
-  snart: 'warning',
-  kontroll: 'info',
-  referat: 'warning',
-  skriv: 'warning',
-  venter: 'info',
-  invitert: 'info',
-  planlagt: 'neutral',
-}
-
-export function groupCount(count: number): string {
-  return count === 1
-    ? m.inbox_group_count_one()
-    : m.inbox_group_count({ count })
-}
 
 export function badgeWord(badge: InboxBadge): string {
   switch (badge.kind) {
@@ -66,6 +36,16 @@ export function badgeWord(badge: InboxBadge): string {
     case 'write':
       return m.badge_write()
   }
+}
+
+// What a case in work asks for next, by kind and step, short enough for a row's one line on a phone
+// (PRODUCT.md: each item with its reason and one next action). A step with no task of its own reads
+// "Under behandling siden …".
+const handlingTasks: Readonly<Record<string, () => string>> = {
+  'deviation.handling': m.inbox_task_deviation_handling,
+  'tea_deviation.investigating': m.inbox_task_tea_investigating,
+  'tea_deviation.correcting': m.inbox_task_tea_correcting,
+  'tea_deviation.notifying': m.inbox_task_tea_notifying,
 }
 
 // `type` is the case's: a follow up is created, not reported, and waits to be started (spec
@@ -105,6 +85,10 @@ export function reasonWords(
   if (reason.kind === 'write_reflection')
     return m.inbox_reason_write_reflection()
   if (reason.kind === 'joint_closing') return m.inbox_reason_joint_closing()
+  if (reason.kind === 'handling') {
+    const task = handlingTasks[`${type}.${reason.step}`]
+    if (task) return task()
+  }
   const when = whenText(reason.at, now)
   if (reason.kind === 'handling') return m.inbox_reason_handling({ when })
   if (reason.kind === 'for_control') {

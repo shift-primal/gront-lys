@@ -2,7 +2,6 @@ import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
 import { Callout } from '@gront-lys/ui/callout'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Drawer } from '@gront-lys/ui/drawer'
@@ -40,6 +39,8 @@ import {
   TypeGroup,
 } from './design-groups'
 import { Group } from './group'
+import { RecordGroup } from './record-group'
+import { SanntidGroup } from './sanntid-group'
 
 function Overlays() {
   const [dialog, setDialog] = useState(false)
@@ -218,6 +219,8 @@ export function Styleguide() {
       <StatusGroup />
       <TypeGroup />
       <SurfacesGroup />
+      <SanntidGroup />
+      <RecordGroup />
       <Group title={m.styleguide_buttons()}>
         <div className="flex flex-wrap gap-3">
           <Button>{m.styleguide_button_primary()}</Button>
@@ -360,10 +363,6 @@ export function Styleguide() {
           <Badge tone="info">{m.styleguide_badge_info()}</Badge>
           <Badge tone="neutral">{m.styleguide_badge_neutral()}</Badge>
         </div>
-        <Card>
-          <h3 className="text-lg">{m.styleguide_card_title()}</h3>
-          <p className="mt-2 text-text-muted">{m.styleguide_card_text()}</p>
-        </Card>
         <Table caption={m.styleguide_table_caption()}>
           <TableHead>
             <TableRow>

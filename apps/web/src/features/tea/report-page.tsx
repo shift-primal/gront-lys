@@ -5,19 +5,18 @@ import {
   teaReportFormFor,
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
-import { Button, buttonStyles } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
-import { cn } from '@gront-lys/ui/cn'
+import { Button } from '@gront-lys/ui/button'
 import { Field } from '@gront-lys/ui/field'
+import { FieldMore } from '@gront-lys/ui/field-more'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
-import { PAGE_TITLE_ID, PageHeader } from '@gront-lys/ui/page-header'
+import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { useForm } from '@tanstack/react-form'
-import { Link } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { caseErrorText } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { categoryLabel } from '#/features/cases/labels'
+import { MeldReceipt } from '#/features/meld/meld-receipt'
 import type { TeaReportOptions } from './actions'
 import { type TeaFieldApi, TeaReportFields } from './report-fields'
 import { createTeaDeviation } from './server'
@@ -40,6 +39,15 @@ function reportFailure(error: string): string {
     : m.tea_report_failed()
 }
 
+// The fields "Flere detaljer" holds (spec 0032, AC-20): everything the server does not require.
+const optionalFields = [
+  'teacherMemberId',
+  'course',
+  'tskReportedOn',
+  'cause',
+  'text',
+] as const
+
 function defaultsOf(id: string, options: TeaReportOptions): TeaReportForm {
   return {
     id,
@@ -58,7 +66,7 @@ function defaultsOf(id: string, options: TeaReportOptions): TeaReportForm {
   }
 }
 
-// /s/<slug>/tea-avvik/ny (spec 0021, AC-2, AC-3): "Meld TEA-avvik", then the receipt. The
+// /s/<slug>/meld/tea (spec 0021, AC-2, AC-3): "Meld TEA-avvik", then the receipt. The
 // browser makes the case id when the form mounts, so a double click or a retry lands on the one
 // case it made. `today` is Europe/Oslo by the server's clock.
 export function TeaReportPage({
@@ -94,34 +102,35 @@ export function TeaReportPage({
         )
         return
       }
+      // The next report from this page is a new case (spec 0032, AC-19).
+      setId(crypto.randomUUID())
       setReceipt(answer.value.reference)
     },
   })
 
   if (receipt) {
     return (
-      <TeaReceipt
-        schoolSlug={schoolSlug}
-        reference={receipt}
-        onAgain={() => {
-          // The next report from this page is a new case.
-          const next = crypto.randomUUID()
-          setId(next)
-          form.reset(defaultsOf(next, options))
-          setReceipt(undefined)
-        }}
-      />
+      <div className="flex flex-col gap-6">
+        <PageHeader title={m.tea_report_title()} />
+        <MeldReceipt
+          schoolSlug={schoolSlug}
+          type="tea_deviation"
+          reference={receipt}
+          heading={m.tea_done({ reference: receipt })}
+          text={m.meld_receipt_followed()}
+        />
+      </div>
     )
   }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={m.tea_report_title()} lead={m.tea_report_lead()} />
-      <Card className="max-w-text">
+      <div className="max-w-text">
         <form
           method="post"
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault()
             void form.handleSubmit()
@@ -138,13 +147,37 @@ export function TeaReportPage({
                     {(field) => render(field as TeaFieldApi)}
                   </form.Field>
                 )}
+                more={(optional) => (
+                  <form.Subscribe
+                    selector={(state) =>
+                      optionalFields.some(
+                        (name) =>
+                          String(state.values[name] ?? '') !== '' ||
+                          (state.fieldMeta[name]?.errors.length ?? 0) > 0,
+                      )
+                    }
+                  >
+                    {(forceOpen) => (
+                      <FieldMore
+                        label={m.meld_more()}
+                        note={m.meld_more_optional()}
+                        forceOpen={forceOpen}
+                      >
+                        {optional}
+                      </FieldMore>
+                    )}
+                  </form.Subscribe>
+                )}
                 between={
                   <>
                     <form.Field name="classCode">
                       {(field) => (
                         <Field
                           label={m.tea_field_class()}
-                          error={fieldMessage(field.state.meta.errors)}
+                          error={fieldMessage(
+                            field.state.meta.errors,
+                            'choice',
+                          )}
                           required
                         >
                           <Select
@@ -170,7 +203,10 @@ export function TeaReportPage({
                         <Field
                           label={m.tea_field_error()}
                           hint={m.tea_hint_next_stage()}
-                          error={fieldMessage(field.state.meta.errors)}
+                          error={fieldMessage(
+                            field.state.meta.errors,
+                            'choice',
+                          )}
                           required
                         >
                           <Select
@@ -207,50 +243,7 @@ export function TeaReportPage({
             )}
           </form.Subscribe>
         </form>
-      </Card>
-    </div>
-  )
-}
-
-// The receipt (AC-3): thanks, the reference, and who follows it up. Focus moves to its heading so
-// a screen reader hears it at once.
-function TeaReceipt({
-  schoolSlug,
-  reference,
-  onAgain,
-}: {
-  readonly schoolSlug: string
-  readonly reference: string
-  readonly onAgain: () => void
-}) {
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    heading.current?.focus()
-  }, [])
-  return (
-    <div className="flex flex-col gap-6">
-      <Card className="flex max-w-text flex-col gap-4">
-        {/* `main` names itself by this id, as on every page (issue 164). */}
-        <h1 id={PAGE_TITLE_ID} ref={heading} tabIndex={-1} className="text-2xl">
-          {m.tea_receipt_title()}
-        </h1>
-        <p className="font-semibold">
-          {m.tea_receipt_reference({ reference })}
-        </p>
-        <p>{m.tea_receipt_next()}</p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            to="/s/$schoolSlug/sak/$reference"
-            params={{ schoolSlug, reference }}
-            className={cn(buttonStyles({ variant: 'primary' }), 'no-underline')}
-          >
-            {m.tea_receipt_open({ reference })}
-          </Link>
-          <Button variant="secondary" onClick={onAgain}>
-            {m.tea_receipt_again()}
-          </Button>
-        </div>
-      </Card>
+      </div>
     </div>
   )
 }

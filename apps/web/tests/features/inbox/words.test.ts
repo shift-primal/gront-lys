@@ -2,54 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   actionWord,
   badgeWord,
-  groupCount,
-  groupTones,
-  groupWords,
   reasonWords,
 } from '../../../src/features/inbox/words'
 
-// Spec 0007, AC-4 and AC-5: the words of an inbox item's group, badge, reason and button.
+// Spec 0007, AC-5: the words of an inbox item's badge, reason and button.
 
 const now = new Date('2026-10-03T10:00:00Z')
 // 08.12 on 3 October in Oslo.
 const today = new Date('2026-10-03T06:12:00Z')
 // 23.59 on 2 October in Oslo, 21.59 UTC.
 const lateYesterday = new Date('2026-10-02T21:59:00Z')
-
-describe('groupWords and groupTones (AC-4)', () => {
-  it('names the groups as the inbox heads them', () => {
-    expect(groupWords.forfalt()).toBe('Forfalt')
-    expect(groupWords.snart()).toBe('Snart frist')
-    expect(groupWords.kontroll()).toBe('Til kontroll')
-    expect(groupWords.venter()).toBe('Venter på deg')
-    expect(groupWords.planlagt()).toBe('Planlagt')
-    expect(groupWords.skriv()).toBe('Skriv')
-  })
-
-  it('gives overdue the danger tone and soon due the warning tone', () => {
-    expect(groupTones).toEqual({
-      forfalt: 'danger',
-      snart: 'warning',
-      kontroll: 'info',
-      referat: 'warning',
-      skriv: 'warning',
-      venter: 'info',
-      invitert: 'info',
-      planlagt: 'neutral',
-    })
-  })
-})
-
-describe('groupCount', () => {
-  it('says "1 sak" for one item', () => {
-    expect(groupCount(1)).toBe('1 sak')
-  })
-
-  it('says "{n} saker" for zero and for more than one', () => {
-    expect(groupCount(0)).toBe('0 saker')
-    expect(groupCount(12)).toBe('12 saker')
-  })
-})
 
 describe('badgeWord (AC-5)', () => {
   it('says "Forfalt for 1 dag" for one day over', () => {
@@ -137,9 +99,30 @@ describe('reasonWords (AC-5)', () => {
   })
 
   it('says since when a case has been under behandling', () => {
-    expect(reasonWords({ kind: 'handling', at: today }, now, 'deviation')).toBe(
-      'Under behandling siden i dag kl. 08.12.',
-    )
+    expect(
+      reasonWords(
+        { kind: 'handling', at: today, step: 'in_progress' },
+        now,
+        'follow_up',
+      ),
+    ).toBe('Under behandling siden i dag kl. 08.12.')
+  })
+
+  it("names the step's task when the step has one", () => {
+    expect(
+      reasonWords(
+        { kind: 'handling', at: today, step: 'correcting' },
+        now,
+        'tea_deviation',
+      ),
+    ).toBe('Rett opplysningen i TSK.')
+    expect(
+      reasonWords(
+        { kind: 'handling', at: today, step: 'handling' },
+        now,
+        'deviation',
+      ),
+    ).toBe('Belys saken og skriv konklusjonen.')
   })
 
   it('reads a report at 23.59 Oslo time as "i går" just after midnight, with the clock in UTC', () => {
@@ -197,11 +180,6 @@ describe('reasonWords per case type (#129)', () => {
 })
 
 describe('meetings in the inbox (spec 0020, AC-12)', () => {
-  it('heads the two meeting groups', () => {
-    expect(groupWords.referat()).toBe('Bekreft referat')
-    expect(groupWords.invitert()).toBe('Invitert til møte')
-  })
-
   it('has badges, reasons and buttons for an invitation, a receipt and a planned meeting', () => {
     expect(badgeWord({ kind: 'invited', tone: 'info' })).toBe('Invitert')
     expect(badgeWord({ kind: 'confirm_minutes', tone: 'warning' })).toBe(

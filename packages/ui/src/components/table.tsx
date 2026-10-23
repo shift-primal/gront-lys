@@ -1,9 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../lib/cn'
 
-// A data table. From 768px it is a normal table. Below that each row becomes a stacked card with a label per
-// value instead of scrolling sideways (spec 0005, AC-9). The labels are real elements inside each cell, hidden
-// from view (and from screen readers) from 768px where the column header says the same, never CSS generated text.
+// A data table (spec 0032: square, hairlines, no fill on a row). From 768px it is a normal table. Below
+// that each row becomes a stacked block, edge to edge from the gutter like a list row, with a label per
+// value instead of scrolling sideways (spec 0005, AC-9). The labels are real elements inside each cell,
+// hidden from view (and from screen readers) from 768px where the column header says the same, never
+// CSS generated text.
 export function Table({
   caption,
   className,
@@ -38,15 +40,9 @@ export function TableHead({ className, ...props }: ComponentProps<'thead'>) {
 
 export function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
   return (
-    <tbody className={cn('block md:table-row-group', className)} {...props} />
-  )
-}
-
-export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
-  return (
-    <tr
+    <tbody
       className={cn(
-        'mb-3 block rounded-card border border-border bg-surface p-3 md:mb-0 md:table-row md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0',
+        '-mx-gutter block divide-y divide-border border-y border-border bg-surface framed:sm:border-x md:mx-0 md:table-row-group md:divide-y-0 md:border-0 md:bg-transparent',
         className,
       )}
       {...props}
@@ -54,12 +50,30 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   )
 }
 
-export function TableHeaderCell({ className, ...props }: ComponentProps<'th'>) {
+export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
+  return (
+    <tr
+      className={cn(
+        'block px-gutter py-3 md:table-row md:border-b md:border-border md:p-0',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+// `nowrap` keeps a short column name ("Klasse C1") on one line over a narrow column.
+export function TableHeaderCell({
+  nowrap = false,
+  className,
+  ...props
+}: ComponentProps<'th'> & { readonly nowrap?: boolean }) {
   return (
     <th
       scope="col"
       className={cn(
-        'border-b border-border-control px-3 py-2 font-semibold',
+        'border-b border-border-control px-3 py-2.5 align-bottom text-label font-bold uppercase tracking-label text-text-muted first:pl-0 last:pr-0',
+        nowrap && 'whitespace-nowrap',
         className,
       )}
       {...props}
@@ -68,11 +82,14 @@ export function TableHeaderCell({ className, ...props }: ComponentProps<'th'>) {
 }
 
 // `label` is the column name shown beside the value on a phone. `header` makes the cell the row's header.
-// `wideOnly` leaves the cell out of the phone card, for a column the card can do without.
+// `wideOnly` leaves the cell out of the phone card, for a column the card can do without. `stack` puts
+// the value on its own line under the label on a phone, for a value with more than a word in it
+// (a status with its button), so it lines up on the left instead of hanging from the right.
 export function TableCell({
   label,
   header = false,
   wideOnly = false,
+  stack = false,
   className,
   children,
   ...props
@@ -80,21 +97,24 @@ export function TableCell({
   readonly label: string
   readonly header?: boolean
   readonly wideOnly?: boolean
+  readonly stack?: boolean
 }) {
   const Cell = header ? 'th' : 'td'
   return (
     <Cell
       scope={header ? 'row' : undefined}
       className={cn(
-        'flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-left font-normal md:table-cell md:px-3 md:py-2',
+        'flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1 text-left font-normal md:table-cell md:px-3 md:py-3 md:align-top md:first:pl-0 md:last:pr-0',
         header && 'font-semibold',
         wideOnly && 'hidden',
         className,
       )}
       {...props}
     >
-      <span className="font-medium text-text-muted md:hidden">{label}</span>
-      <span className="min-w-0">{children}</span>
+      <span className="text-sm font-medium text-text-muted md:hidden">
+        {label}
+      </span>
+      <span className={cn('min-w-0', stack && 'basis-full')}>{children}</span>
     </Cell>
   )
 }

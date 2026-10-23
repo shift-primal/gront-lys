@@ -97,7 +97,8 @@ describe.skipIf(!testEnv)('the school log action', () => {
     logger: { warn: () => {} },
   })
 
-  const list = (userId: string, filter: AuditFilter = {}) =>
+  // The whole log, the reads ("Vis innsyn") included, unless a test says otherwise.
+  const list = (userId: string, filter: AuditFilter = { reads: true }) =>
     runSchoolAction(deps(userId), {
       action: 'auditLog.read',
       hideForbidden: true,
@@ -106,10 +107,19 @@ describe.skipIf(!testEnv)('the school log action', () => {
     })
 
   const kinds = async (filter: AuditFilter) => {
-    const answer = await list(leaderUser, filter)
+    const answer = await list(leaderUser, { reads: true, ...filter })
     if (!answer.ok) throw new Error(answer.error)
     return answer.value.entries.map((e) => `${e.source} ${e.kind}`)
   }
+
+  it('leaves the reads out until "Vis innsyn" is on', async () => {
+    const changes = await kinds({ reads: undefined })
+    expect(changes.length).toBeGreaterThan(0)
+    expect(changes.some((k) => k.startsWith('a '))).toBe(false)
+    expect((await kinds({ reads: true })).some((k) => k.startsWith('a '))).toBe(
+      true,
+    )
+  })
 
   it('answers not found to anyone but the faglig leder', async () => {
     expect(await list(deputyUser)).toEqual({ ok: false, error: 'not_found' })
@@ -195,7 +205,10 @@ describe.skipIf(!testEnv)('the school log action', () => {
   })
 
   it('reads a malformed cursor as the first page', async () => {
-    const answer = await list(leaderUser, { cursor: 'o|nonsense' })
+    const answer = await list(leaderUser, {
+      cursor: 'o|nonsense',
+      reads: true,
+    })
     if (!answer.ok) throw new Error(answer.error)
     expect(answer.value.entries).toHaveLength(6)
   })
@@ -226,7 +239,7 @@ describe.skipIf(!testEnv)('the school log action', () => {
   })
 
   it('drops a person who is not one of the people', async () => {
-    const answer = await list(leaderUser, { person: gone })
+    const answer = await list(leaderUser, { person: gone, reads: true })
     if (!answer.ok) throw new Error(answer.error)
     expect(answer.value.filter.person).toBeUndefined()
     expect(answer.value.entries).toHaveLength(6)
@@ -244,6 +257,7 @@ describe.skipIf(!testEnv)('the school log action', () => {
     const answer = await list(leaderUser, {
       from: day(4),
       to: day(3),
+      reads: true,
     })
     if (!answer.ok) throw new Error(answer.error)
     expect(answer.value.rangeReversed).toBe(true)
@@ -270,7 +284,10 @@ describe.skipIf(!testEnv)('the school log action', () => {
 
   // AC-6: the first open records itself before the body reads, so the log lists its own opening.
   it('lists its own opening first', async () => {
-    const data: AuditFilter & { readonly slug: string } = { slug: school.slug }
+    const data: AuditFilter & { readonly slug: string } = {
+      slug: school.slug,
+      reads: true,
+    }
     const answer = await runSchoolAction(deps(leaderUser), {
       action: 'auditLog.read',
       hideForbidden: true,

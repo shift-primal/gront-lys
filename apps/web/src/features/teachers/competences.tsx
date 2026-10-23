@@ -8,11 +8,11 @@ import {
 import type { CompetenceRow } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Select } from '@gront-lys/ui/select'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
@@ -59,7 +59,7 @@ export function CompetenceSection({
   }
   const { current, expired } = card.competences
   const list = (rows: readonly CompetenceRow[]) => (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col divide-y divide-border border-y border-border">
       {rows.map((row) => (
         <li key={row.id}>
           <CompetenceItem
@@ -73,22 +73,24 @@ export function CompetenceSection({
     </ul>
   )
   return (
-    <Card id="kompetanse" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl">{m.teachers_competence_heading()}</h2>
-        {editable ? (
-          <Button variant="secondary" onClick={() => start({ kind: 'add' })}>
+    <SectionBlock
+      id="kompetanse"
+      title={m.teachers_competence_heading()}
+      action={
+        editable ? (
+          <Button variant="ghost" onClick={() => start({ kind: 'add' })}>
             {m.teachers_competence_add()}
           </Button>
-        ) : null}
-      </div>
+        ) : undefined
+      }
+    >
       {current.length === 0 && expired.length === 0 ? (
         <p className="text-text-muted">{m.teachers_competence_empty()}</p>
       ) : null}
       {current.length > 0 ? list(current) : null}
       {expired.length > 0 ? (
         <div className="flex flex-col gap-3">
-          <h3 className="text-lg">{m.teachers_competence_expired()}</h3>
+          <h3 className="font-semibold">{m.teachers_competence_expired()}</h3>
           {list(expired)}
         </div>
       ) : null}
@@ -111,7 +113,7 @@ export function CompetenceSection({
           onOpenChange={close}
         />
       ) : null}
-    </Card>
+    </SectionBlock>
   )
 }
 
@@ -134,7 +136,7 @@ function CompetenceItem({
       : m.teachers_competence_permanent(),
   ].join(' · ')
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-border p-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
         <p className="font-medium">{kind}</p>
         {row.description ? <p>{row.description}</p> : null}
@@ -293,7 +295,7 @@ function CompetenceDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault()
           void form.handleSubmit()

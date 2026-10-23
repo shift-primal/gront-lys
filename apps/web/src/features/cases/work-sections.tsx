@@ -18,13 +18,13 @@ import {
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Select } from '@gront-lys/ui/select'
 import { useForm, useStore } from '@tanstack/react-form'
 import { type AnyRouter, useRouter } from '@tanstack/react-router'
@@ -84,12 +84,7 @@ function ReadOnly({
   readonly title: string
   readonly children: ReactNode
 }) {
-  return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="text-xl">{title}</h2>
-      {children}
-    </Card>
-  )
+  return <SectionBlock title={title}>{children}</SectionBlock>
 }
 
 const labelRoles: readonly string[] = deviationLabelPartyRoles

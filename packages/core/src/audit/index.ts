@@ -14,6 +14,7 @@ export {
   auditRange,
   isFiltered,
   isFirstOpen,
+  logSources,
 } from './filter.ts'
 export { auditRetentionYears, nextDeletionDay } from './retention.ts'
 export {

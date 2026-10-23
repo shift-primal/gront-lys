@@ -67,6 +67,13 @@ describe('fieldMessage on "Meld TEA-avvik" (spec 0021, AC-2, AC-14)', () => {
     expect(fieldMessage(tea({ classCode: '' }, 'classCode'))).toBe(
       'Fyll ut dette feltet.',
     )
+    // An empty choice or date says what to do with it, not "fill in".
+    expect(fieldMessage(tea({ classCode: '' }, 'classCode'), 'choice')).toBe(
+      'Velg et av alternativene.',
+    )
+    expect(fieldMessage(tea({ trainingOn: '' }, 'trainingOn'), 'date')).toBe(
+      'Skriv inn en dato.',
+    )
     expect(fieldMessage(tea({}, 'trainingOn'))).toBe(undefined)
   })
 })

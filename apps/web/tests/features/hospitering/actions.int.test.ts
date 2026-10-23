@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { nesteCount } from '@gront-lys/core/inbox'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -30,6 +31,7 @@ import {
   myInboxAction,
   myInboxCountAction,
 } from '../../../src/features/inbox/actions.ts'
+import { planSummaryAction } from '../../../src/features/planning/actions.ts'
 import { signedInAs } from '../../support/signed-in'
 
 // Spec 0026, AC-2, AC-3, AC-5 and AC-10 on the app role, under RLS: "Ny hospitering" and its
@@ -395,8 +397,17 @@ describe.skipIf(!testEnv)('hospitering through the server functions', () => {
       data: { slug: school.slug },
       handler: myInboxCountAction,
     })
+    // The annual plan's row counts too, as I dag lists it (spec 0032, AC-10).
+    const plan = await runSchoolAction(deps(name), {
+      action: 'plan.read',
+      data: { slug: school.slug },
+      hideForbidden: true,
+      handler: (ctx) => planSummaryAction(ctx),
+    })
     if (!list.ok || !count.ok) throw new Error('inbox refused')
-    expect(count.value.count).toBe(list.value.items.length)
+    expect(count.value.count).toBe(
+      nesteCount(list.value.items, plan.ok ? plan.value : undefined),
+    )
     return list.value.items.find((i) => i.caseId === caseId)?.reason.kind
   }
 

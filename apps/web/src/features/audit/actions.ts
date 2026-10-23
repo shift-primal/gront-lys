@@ -6,9 +6,9 @@ import {
   auditRetentionYears,
   decodeAuditCursor,
   encodeAuditCursor,
+  logSources,
   nextDeletionDay,
   roleAt,
-  sourcesOf,
 } from '@gront-lys/core/audit'
 import { caseReference } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
@@ -175,7 +175,7 @@ export async function listAuditLogAction(
   }
   const page = await listAuditEntries(ctx.tx, {
     schoolId: ctx.scope.schoolId,
-    sources: sourcesOf(filter.area),
+    sources: logSources(filter),
     person: filter.person,
     ...range.value,
     cursor: cursorText ? decodeAuditCursor(cursorText) : undefined,

@@ -44,7 +44,6 @@ export type EmailPayload =
     }
 
 export type RenderOptions = {
-  readonly appUrl: string
   // The invite's link, which the worker made just now (AC-13), or the sign in page for the two
   // factor notice. Never a payload field.
   readonly link?: string
@@ -77,12 +76,7 @@ function compose(
     case 'password_reset':
       return {
         subject: m.email_reset_subject({}, locale),
-        element: (
-          <PasswordResetEmail
-            appUrl={options.appUrl}
-            link={payload.fields.link}
-          />
-        ),
+        element: <PasswordResetEmail link={payload.fields.link} />,
       }
     case 'leader_invite': {
       if (!options.link)
@@ -91,7 +85,6 @@ function compose(
         subject: m.email_invite_subject({}, locale),
         element: (
           <LeaderInviteEmail
-            appUrl={options.appUrl}
             schoolName={payload.fields.schoolName}
             link={options.link}
           />
@@ -105,7 +98,6 @@ function compose(
         subject: m.email_invite_subject({}, locale),
         element: (
           <MemberInviteEmail
-            appUrl={options.appUrl}
             schoolName={payload.fields.schoolName}
             role={payload.fields.role}
             link={options.link}
@@ -118,9 +110,7 @@ function compose(
         throw new Error('renderEmail: two_factor_reset needs a link')
       return {
         subject: m.email_two_factor_reset_subject({}, locale),
-        element: (
-          <TwoFactorResetEmail appUrl={options.appUrl} link={options.link} />
-        ),
+        element: <TwoFactorResetEmail link={options.link} />,
       }
     }
     case 'code_step_locked': {
@@ -128,30 +118,18 @@ function compose(
         throw new Error('renderEmail: code_step_locked needs a link')
       return {
         subject: m.email_code_step_locked_subject({}, locale),
-        element: (
-          <CodeStepLockedEmail appUrl={options.appUrl} link={options.link} />
-        ),
+        element: <CodeStepLockedEmail link={options.link} />,
       }
     }
     case 'email_change_approve':
       return {
         subject: m.email_change_approve_subject({}, locale),
-        element: (
-          <EmailChangeApproveEmail
-            appUrl={options.appUrl}
-            link={payload.fields.link}
-          />
-        ),
+        element: <EmailChangeApproveEmail link={payload.fields.link} />,
       }
     case 'email_change_confirm':
       return {
         subject: m.email_change_confirm_subject({}, locale),
-        element: (
-          <EmailChangeConfirmEmail
-            appUrl={options.appUrl}
-            link={payload.fields.link}
-          />
-        ),
+        element: <EmailChangeConfirmEmail link={payload.fields.link} />,
       }
   }
 }

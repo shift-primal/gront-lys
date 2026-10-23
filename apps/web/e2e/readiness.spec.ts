@@ -94,10 +94,12 @@ test('a faglig leder gets the school ready from the Klasser tab', async ({
   await expect(row.getByText('Klar', { exact: true })).toBeVisible()
   await noAxeViolations(page)
 
-  await open(page, `/s/${school.slug}/innboks`)
-  await expect(page.getByText('Skolen er klar')).toBeVisible()
-  await page.getByRole('link', { name: 'Se klasser' }).click()
-  await expect(page).toHaveURL(/\/laerere\/klasser$/)
+  // I dag's band counts no gap any more and offers no fix (spec 0032, AC-9).
+  await open(page, `/s/${school.slug}/i-dag`)
+  await expect(page.getByText('I orden', { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: /i skolens oppsett/ }),
+  ).toHaveCount(0)
   await context.close()
 })
 
@@ -119,11 +121,13 @@ test('the board is the faglig leder’s alone', async ({
     baseURL ?? '',
     teacher,
   )
-  await open(page, `/s/${school.slug}/innboks`)
+  await open(page, `/s/${school.slug}/i-dag`)
   await expect(
-    page.getByRole('heading', { name: 'Innboks', level: 1 }),
+    page.getByRole('heading', { name: 'I dag', level: 1 }),
   ).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Se klasser' })).toHaveCount(0)
+  await expect(
+    page.getByRole('link', { name: /i skolens oppsett/ }),
+  ).toHaveCount(0)
   await open(page, `/s/${school.slug}/laerere/klasser`)
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Lærere')
   await context.close()

@@ -1,7 +1,7 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Timeline } from '@gront-lys/ui/timeline'
 import { useState } from 'react'
 import type { CasePageData, TimelineLine } from './actions'
@@ -17,8 +17,27 @@ type Older = {
 }
 
 // "Historikk" (spec 0007, AC-9): newest first, 50 lines at a time, with "Vis eldre" for the rest.
-// The page keys this by its newest line, so a reload starts again from the top.
+// The lines are keyed by the newest one, so a reload starts again from the top; the block around
+// them is not, so a fold opened stays open after a save (spec 0032, AC-17).
 export function CaseHistory({
+  page,
+  schoolSlug,
+}: {
+  readonly page: CasePageData
+  readonly schoolSlug: string
+}) {
+  return (
+    <SectionBlock title={m.case_history_heading()}>
+      <HistoryLines
+        key={page.seenEventId ?? 'none'}
+        page={page}
+        schoolSlug={schoolSlug}
+      />
+    </SectionBlock>
+  )
+}
+
+function HistoryLines({
   page,
   schoolSlug,
 }: {
@@ -65,8 +84,7 @@ export function CaseHistory({
   }
 
   return (
-    <Card className="flex flex-col gap-4">
-      <h2 className="text-xl">{m.case_history_heading()}</h2>
+    <>
       <Timeline
         items={[...page.events, ...older.lines].map((line) => ({
           id: line.id,
@@ -121,6 +139,6 @@ export function CaseHistory({
           schoolSlug={schoolSlug}
         />
       ) : null}
-    </Card>
+    </>
   )
 }

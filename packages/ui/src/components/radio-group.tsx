@@ -78,7 +78,7 @@ export function Radio({
       className={cn(
         'flex min-h-control cursor-pointer gap-3 has-disabled:cursor-not-allowed has-disabled:text-disabled-text',
         group.variant === 'cards'
-          ? 'items-start rounded-card border border-border-control bg-surface p-4 has-checked:border-checked has-checked:bg-nav-current-bg'
+          ? 'items-start rounded-control border border-border-control bg-surface p-4 has-checked:border-checked has-checked:bg-hover has-checked:inset-ring-1 has-checked:inset-ring-checked'
           : 'items-center',
       )}
     >

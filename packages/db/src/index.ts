@@ -134,7 +134,7 @@ export {
   readDeliveryStatus,
 } from './email-delivery.ts'
 export { type ConstraintError, mapConstraintError } from './errors.ts'
-export { countInboxCases, listInboxCases } from './inbox.ts'
+export { listInboxCases } from './inbox.ts'
 export {
   acceptInvite,
   findInviteByToken,

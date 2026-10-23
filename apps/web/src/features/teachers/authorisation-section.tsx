@@ -15,13 +15,13 @@ import {
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import { Radio, RadioGroup } from '@gront-lys/ui/radio-group'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useId, useState } from 'react'
 import type { z } from 'zod'
@@ -79,7 +79,7 @@ export function AuthorisationSection({
     if (!isOpen) setOpen(undefined)
   }
   const list = (rows: readonly AuthorisationView[]) => (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col divide-y divide-border border-y border-border">
       {rows.map((row) => (
         <li key={row.id}>
           <AuthorisationItem
@@ -92,22 +92,24 @@ export function AuthorisationSection({
     </ul>
   )
   return (
-    <Card id="klassegodkjenninger" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl">{m.teachers_auth_heading()}</h2>
-        {editable && addable.length > 0 ? (
-          <Button variant="secondary" onClick={() => start({ kind: 'add' })}>
+    <SectionBlock
+      id="klassegodkjenninger"
+      title={m.teachers_auth_heading()}
+      action={
+        editable && addable.length > 0 ? (
+          <Button variant="ghost" onClick={() => start({ kind: 'add' })}>
             {m.teachers_auth_add()}
           </Button>
-        ) : null}
-      </div>
+        ) : undefined
+      }
+    >
       {current.length === 0 && history.length === 0 ? (
         <p className="text-text-muted">{m.teachers_auth_empty()}</p>
       ) : null}
       {current.length > 0 ? list(current) : null}
       {history.length > 0 ? (
         <div className="flex flex-col gap-3">
-          <h3 className="text-lg">{m.teachers_auth_history()}</h3>
+          <h3 className="font-semibold">{m.teachers_auth_history()}</h3>
           {list(history)}
         </div>
       ) : null}
@@ -160,7 +162,7 @@ export function AuthorisationSection({
           onOpenChange={close}
         />
       ) : null}
-    </Card>
+    </SectionBlock>
   )
 }
 
@@ -181,7 +183,7 @@ function AuthorisationItem({
   const current = row.state !== 'ended'
   const label = { klasse: row.classLabel }
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-border p-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-medium">{row.classLabel}</p>
@@ -544,7 +546,7 @@ function AddDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={submit}
       >
         <fieldset
@@ -703,7 +705,7 @@ function SpecialEducationDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={submit}
       >
         <SpecialEducationInput
@@ -764,7 +766,7 @@ export function ConfirmDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={submit}
       >
         <CheckInputs
@@ -835,7 +837,7 @@ function EndDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={submit}
       >
         {row.endWarnings.map((area) => (

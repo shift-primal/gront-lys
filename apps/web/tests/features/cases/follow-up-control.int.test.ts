@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { nesteCount } from '@gront-lys/core/inbox'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   connectTestDbs,
@@ -291,7 +292,7 @@ describe.skipIf(!testEnv)('follow up control on the app role', () => {
     })
     expect(count).toEqual({
       ok: true,
-      value: { count: inbox.value.items.length },
+      value: { count: nesteCount(inbox.value.items) },
     })
     // The affected teacher is not asked to check it.
     const affected = await runSchoolAction(deps('affected'), {

@@ -27,6 +27,10 @@ const fake = vi.hoisted(() => {
       },
     ),
     readSchoolName: vi.fn(),
+    memberNames: vi.fn(
+      async (_tx: unknown, ids: readonly string[]) =>
+        new Map(ids.map((id) => [id, 'Kari Lærer'])),
+    ),
     rememberLastSchool: vi.fn(async () => {}),
     accountSecurityFacts: vi.fn(),
     recordAuditEvent,
@@ -47,6 +51,7 @@ vi.mock('@gront-lys/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@gront-lys/db')>()),
   withSchool: fake.withSchool,
   readSchoolName: fake.readSchoolName,
+  memberNames: fake.memberNames,
   rememberLastSchool: fake.rememberLastSchool,
   accountSecurityFacts: fake.accountSecurityFacts,
   withAuditRead: fake.withAuditRead,
@@ -102,7 +107,7 @@ afterEach(() => {
 })
 
 describe('openSchool (spec 0006, AC-13)', () => {
-  it('opens the school by its slug for the signed in account, with its name, role and access', async () => {
+  it("opens the school by its slug for the signed in account, with its name, the member's own name, role and access", async () => {
     fake.opens.next = scope({ role: 'teacher' })
 
     const answer = await openSchool({ data: { slug: 'trafikkskole-sor' } })
@@ -111,6 +116,7 @@ describe('openSchool (spec 0006, AC-13)', () => {
       ok: true,
       value: {
         displayName: 'Trafikkskole Sør',
+        memberName: 'Kari Lærer',
         role: 'teacher',
         access: 'full',
       },
@@ -169,6 +175,7 @@ describe('openSchool (spec 0006, AC-13)', () => {
       ok: true,
       value: {
         displayName: 'Trafikkskole Sør',
+        memberName: 'Kari Lærer',
         role: 'faglig_leder',
         access: 'read_only',
       },

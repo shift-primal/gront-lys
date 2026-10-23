@@ -131,6 +131,7 @@ export function hospiteringReopenStep(
 export const hospitering = defineCaseType({
   key: 'hospitering',
   prefix: 'HOS',
+  dateKind: 'date',
   steps: {
     planned: { stage: 'new', next: ['observed'] },
     observed: { stage: 'in_progress', next: ['closed'] },

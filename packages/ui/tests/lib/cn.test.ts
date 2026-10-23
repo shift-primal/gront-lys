@@ -22,12 +22,12 @@ describe('cn', () => {
     ])
   })
 
-  it('treats the shell sizes text-nav and text-topbar as sizes, not colours', () => {
-    expect(classes(cn('text-nav', 'text-text-muted'))).toEqual([
-      'text-nav',
+  it('treats the label size text-label as a size, not a colour', () => {
+    expect(classes(cn('text-label', 'text-text-muted'))).toEqual([
+      'text-label',
       'text-text-muted',
     ])
-    expect(cn('text-base', 'text-topbar')).toBe('text-topbar')
+    expect(cn('text-base', 'text-label')).toBe('text-label')
   })
 
   it('keeps a border width and a token border colour together', () => {

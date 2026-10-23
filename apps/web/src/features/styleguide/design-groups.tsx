@@ -1,18 +1,14 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Avatar, initialsOf } from '@gront-lys/ui/avatar'
-import { type BadgeTone, toneIcons } from '@gront-lys/ui/badge'
+import type { BadgeTone } from '@gront-lys/ui/badge'
 import { buttonStyles } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { cn } from '@gront-lys/ui/cn'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Field } from '@gront-lys/ui/field'
 import { Icon } from '@gront-lys/ui/icon'
-import { IconTile } from '@gront-lys/ui/icon-tile'
 import * as icons from '@gront-lys/ui/icons'
-import { Clock, Flag, Inbox, TriangleAlert } from '@gront-lys/ui/icons'
-import { ProgressBar, Segments } from '@gront-lys/ui/progress'
+import { ProgressBar } from '@gront-lys/ui/progress'
 import { Radio, RadioGroup } from '@gront-lys/ui/radio-group'
-import { StatTile } from '@gront-lys/ui/stat-tile'
 import { Timeline } from '@gront-lys/ui/timeline'
 import { ToggleChip } from '@gront-lys/ui/toggle-chip'
 import { useRouteContext } from '@tanstack/react-router'
@@ -36,10 +32,16 @@ const swatches = [
   'text-muted',
   'border',
   'border-control',
+  'hover',
+  'note',
   'primary',
   'on-primary',
+  'meld',
   'focus',
-  'nav-current-bg',
+  'head',
+  'head-text',
+  'mark-tile',
+  'lens',
   'ok',
   'ok-bg',
   'ok-bd',
@@ -52,6 +54,12 @@ const swatches = [
   'info',
   'info-bg',
   'info-bd',
+  'kind-avv',
+  'kind-tea',
+  'kind-til',
+  'kind-hos',
+  'kind-mot',
+  'kind-plan',
 ] as const
 
 // Each swatch reads its value from the page, so it shows the colour of the current theme.
@@ -105,13 +113,14 @@ export function StatusGroup() {
 }
 
 const typeScale = [
-  ['text-xs', '13 px'],
+  ['text-xs', '12 px'],
+  ['text-label', '13 px'],
   ['text-sm', '14 px'],
   ['text-base', '16 px'],
   ['text-lg', '18 px'],
-  ['text-xl', '20 px'],
-  ['text-2xl', '24 px'],
-  ['text-3xl', '30 px'],
+  ['text-xl', '22 px'],
+  ['text-2xl', '26 px'],
+  ['text-3xl', '32 px'],
 ] as const
 
 export function TypeGroup() {
@@ -132,7 +141,7 @@ export function TypeGroup() {
         <span
           className={cn(
             buttonStyles({ variant: 'primary' }),
-            'cursor-default outline-2 outline-offset-2 outline-focus outline-solid',
+            'cursor-default outline-3 outline-offset-2 outline-focus outline-solid',
           )}
         >
           {m.styleguide_focus_sample()}
@@ -140,7 +149,7 @@ export function TypeGroup() {
         <span
           className={cn(
             buttonStyles({ variant: 'secondary' }),
-            'cursor-default outline-2 outline-offset-2 outline-focus outline-solid',
+            'cursor-default outline-3 outline-offset-2 outline-focus outline-solid',
           )}
         >
           {m.styleguide_focus_sample()}
@@ -153,20 +162,20 @@ export function TypeGroup() {
 export function SurfacesGroup() {
   return (
     <Group title={m.styleguide_surfaces()}>
-      <div className="flex flex-col gap-4 rounded-card bg-bg p-4">
+      <div className="flex flex-col gap-4 bg-bg p-4">
         <span className="text-sm text-text-muted">
           {m.styleguide_surface_page()}
         </span>
-        <Card>
+        <div className="border border-border bg-surface p-4">
           <span className="text-sm text-text-muted">
             {m.styleguide_surface_card()}
           </span>
-          <div className="mt-3 rounded-card border border-border bg-surface p-4 shadow-popover">
+          <div className="mt-3 border border-border bg-surface p-4 shadow-overlay">
             <span className="text-sm text-text-muted">
               {m.styleguide_surface_raised()}
             </span>
           </div>
-        </Card>
+        </div>
       </div>
     </Group>
   )
@@ -212,59 +221,11 @@ export function ScreenPatternsGroup() {
   return (
     <Group title={m.styleguide_screens()}>
       <Chips />
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatTile
-          tone="danger"
-          label={m.status_danger()}
-          value={3}
-          sub={m.styleguide_stat_danger_sub()}
-        />
-        <StatTile
-          tone="warning"
-          label={m.status_warning()}
-          value={5}
-          sub={m.styleguide_stat_warning_sub()}
-        />
-        <StatTile
-          tone="info"
-          label={m.status_info()}
-          value={2}
-          sub={m.styleguide_stat_info_sub()}
-        />
-        <StatTile
-          tone="ok"
-          label={m.status_ok()}
-          value={44}
-          sub={m.styleguide_stat_ok_sub()}
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        {tones.map((tone) => (
-          <IconTile key={tone} icon={toneIcons[tone]} tone={tone} size="lg" />
-        ))}
-      </div>
-      <Card className="flex flex-wrap items-start gap-3">
-        <IconTile icon={Flag} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-xs text-text-muted">
-            {m.styleguide_kind_meta()}
-          </span>
-          <span className="font-semibold">{m.styleguide_kind_title()}</span>
-        </div>
-        <StatusBadge tone="danger" />
-      </Card>
       <div className="flex max-w-text flex-col gap-2">
         <ProgressBar value={15} max={21} label={m.styleguide_progress()} />
         <span className="text-sm text-text-muted">
           {m.styleguide_progress()}
         </span>
-      </div>
-      <div className="flex max-w-text flex-col gap-2 rounded-card border border-warning-bd bg-warning-bg p-4">
-        <span className="inline-flex items-center gap-2 font-semibold text-warning">
-          <Icon icon={Clock} />
-          {m.styleguide_tea_line()}
-        </span>
-        <Segments total={4} filled={3} />
       </div>
       <div className="flex items-center gap-3">
         <Avatar initials={initialsOf(m.styleguide_person())} size="lg" />
@@ -318,10 +279,6 @@ export function ScreenPatternsGroup() {
           />
         </RadioGroup>
       </Field>
-      <div className="flex items-center gap-2">
-        <IconTile icon={Inbox} />
-        <IconTile icon={TriangleAlert} tone="warning" />
-      </div>
     </Group>
   )
 }

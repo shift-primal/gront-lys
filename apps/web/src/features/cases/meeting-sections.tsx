@@ -13,12 +13,12 @@ import {
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Select } from '@gront-lys/ui/select'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm, useStore } from '@tanstack/react-form'
@@ -89,16 +89,9 @@ function ReadOnly({
 }) {
   const titleId = useId()
   return (
-    <Card
-      role="region"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-3"
-    >
-      <h2 id={titleId} className="text-xl">
-        {title}
-      </h2>
+    <SectionBlock title={title} titleId={titleId}>
       {children}
-    </Card>
+    </SectionBlock>
   )
 }
 
@@ -112,19 +105,15 @@ export function MeetingPlanSection({
   const plan = doc.content
   const titleId = useId()
   return (
-    <Card
-      role="region"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="text-xl">
-          {sectionLabel('meeting', 'plan')}
-        </h2>
-        {page.canMoveMeeting ? (
+    <SectionBlock
+      title={sectionLabel('meeting', 'plan')}
+      titleId={titleId}
+      action={
+        page.canMoveMeeting ? (
           <MoveMeetingButton page={page} schoolSlug={schoolSlug} doc={doc} />
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
       <DescriptionList
         items={[
           {
@@ -157,7 +146,7 @@ export function MeetingPlanSection({
           },
         ]}
       />
-    </Card>
+    </SectionBlock>
   )
 }
 

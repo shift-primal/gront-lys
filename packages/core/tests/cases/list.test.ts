@@ -57,6 +57,8 @@ function listed(extra: Partial<ListedCase> = {}): ListedCase {
     category: 'near_miss',
     ownerMemberId: ownerId,
     ownerName: 'Olga Eier',
+    id: '0199a1b2-0000-7000-8000-0000000000c1',
+    closedAt: undefined,
     createdAt: new Date('2026-09-30T08:00:00Z'),
     people: [
       { memberId: reporterId, role: 'reporter' },

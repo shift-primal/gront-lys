@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>I dag – Grønt Lys</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#F5F6F8;--panel:#FFFFFF;--ink:#141B2D;--muted:#5A6377;--line:#E3E6EC;--tea:#C2412A;--avv:#2F6BC4;--plan:#237A4B;--warn:#8A5A00;--warn-bg:#FBE7B6;--danger:#B3261E;--focus:#2F6BC4}
+*{box-sizing:border-box}
+html,body{margin:0;width:390px;height:844px;overflow:hidden}
+body{background:var(--ground);color:var(--ink);font:400 16px/1.4 "Figtree",system-ui,sans-serif;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+a,button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
+svg{flex:none}
+.top{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top h1{margin:0;font-size:17px;font-weight:700;line-height:1.2}
+.top p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+.acct{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--ground);font-weight:600;font-size:15px;cursor:pointer}
+main{flex:1;padding:20px 16px 0;overflow:hidden}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border-radius:15px;background:var(--warn-bg);color:var(--warn);font-size:14px;font-weight:600}
+.lead{margin:12px 0 8px;font-size:24px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
+.counts{margin:0;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.counts b{color:var(--ink);font-weight:600}
+h2{margin:28px 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:baseline}
+h2 span{text-transform:none;letter-spacing:0;font-weight:500}
+.board{margin:0;padding:0;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.board li+li{border-top:1px solid var(--line)}
+.dep{display:grid;grid-template-columns:44px 1fr auto;align-items:center;column-gap:12px;min-height:72px;padding:12px 14px;text-decoration:none}
+.dep:hover{background:#FAFBFC}
+.line{width:44px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tea{background:var(--tea)}.avv{background:var(--avv)}.plan{background:var(--plan);font-size:11px}
+.dest{min-width:0}
+.dest strong{display:block;font-size:16px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dest small{display:block;margin-top:2px;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.when{text-align:right;font-variant-numeric:tabular-nums;line-height:1}
+.when small{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.when b{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.when i{font-style:normal;font-size:15px;font-weight:600;margin-left:3px}
+.when .day{font-size:20px}
+.when .none{font-size:14px;font-weight:500;color:var(--muted)}
+nav{background:var(--panel);border-top:1px solid var(--line);padding:6px 6px 20px}
+nav ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(5,1fr)}
+nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;font-size:12px;font-weight:500;color:var(--muted);text-decoration:none}
+nav a[aria-current]{color:var(--ink);font-weight:700}
+nav a[aria-current] svg{color:var(--ink)}
+.meld .dot{width:44px;height:44px;margin-top:-14px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;box-shadow:0 2px 8px rgba(20,27,45,.18)}
+.meld{color:var(--ink)!important;font-weight:600!important}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Trafikkskole Nord</h1>
+    <p>Faglig leder</p>
+  </div>
+  <button class="acct" type="button" aria-label="Konto: Silje Hauge">SH</button>
+</header>
+
+<main>
+  <section aria-labelledby="status">
+    <h2 id="status" class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Status for skolen</h2>
+    <span class="chip">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      Snart frist
+    </span>
+    <p class="lead">Alt går som planlagt, men to frister nærmer seg.</p>
+    <p class="counts">I orden <b>18</b> · Snart frist <b>2</b> · Forfalt <b>0</b></p>
+  </section>
+
+  <section aria-labelledby="neste">
+    <h2 id="neste">Neste <span>3 venter på deg</span></h2>
+    <ul class="board">
+      <li>
+        <a class="dep" href="#tea-3" aria-label="TEA 3: Feil klasse registrert i TSK. Må rettes og meldes. Frist om 2 dager.">
+          <span class="line tea" aria-hidden="true">TEA 3</span>
+          <span class="dest"><strong>Feil klasse registrert i TSK</strong><small>Må rettes og meldes</small></span>
+          <span class="when"><small>om</small><b>2</b><i>dager</i></span>
+        </a>
+      </li>
+      <li>
+        <a class="dep" href="#avv-4" aria-label="AVV 4: Bil sto uten varseltrekant. Venter på vurderingen din. Frist fredag.">
+          <span class="line avv" aria-hidden="true">AVV 4</span>
+          <span class="dest"><strong>Bil sto uten varseltrekant</strong><small>Venter på vurderingen din</small></span>
+          <span class="when"><small>frist</small><b class="day">fredag</b></span>
+        </a>
+      </li>
+      <li>
+        <a class="dep" href="#plan" aria-label="Plan: 2 gjennomføringer å bekrefte. Anders Lie og Maria Bakke. Ingen frist.">
+          <span class="line plan" aria-hidden="true">PLAN</span>
+          <span class="dest"><strong>2 gjennomføringer å bekrefte</strong><small>Anders Lie og Maria Bakke</small></span>
+          <span class="when"><span class="none">ingen frist</span></span>
+        </a>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<nav aria-label="Hovedmeny">
+  <ul>
+    <li><a href="#" aria-current="page">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>I dag</a></li>
+    <li><a href="#">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Saker</a></li>
+    <li><a href="#" class="meld">
+      <span class="dot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Meld</a></li>
+    <li><a href="#">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Årsplan</a></li>
+    <li><a href="#">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Meny</a></li>
+  </ul>
+</nav>
+</body>
+</html>

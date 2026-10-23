@@ -10,6 +10,8 @@ import { myInboxCount } from '#/features/inbox/server'
 import { openSchool } from '#/features/school/open-school'
 import { SchoolPaused } from '#/features/school/school-paused'
 import { AppShell } from '#/features/shell/app-shell'
+import { NotFound, SchoolNotFound } from '#/features/shell/not-found'
+import { NoPending } from '#/features/shell/page-pending'
 
 // Every school page sits under /s/<slug>/ and opens the school through `withSchool` first
 // (spec 0006, AC-13): not_found shows the not found page, paused the paused notice, and a
@@ -45,7 +47,9 @@ export const Route = createFileRoute('/s/$schoolSlug')({
     await requireAccount(location)
     throw notFound()
   },
+  pendingComponent: NoPending,
   component: SchoolLayout,
+  notFoundComponent: SchoolLayoutNotFound,
 })
 
 function SchoolLayout() {
@@ -54,6 +58,18 @@ function SchoolLayout() {
   return (
     <AppShell school={school}>
       <Outlet />
+    </AppShell>
+  )
+}
+
+// A page under an open school that is missing or not for this role keeps the school's shell; a
+// school that did not open (unknown, not a member, paused) has no shell to keep.
+function SchoolLayoutNotFound() {
+  const { school } = Route.useRouteContext()
+  if (!school) return <NotFound />
+  return (
+    <AppShell school={school}>
+      <SchoolNotFound schoolSlug={school.slug} />
     </AppShell>
   )
 }

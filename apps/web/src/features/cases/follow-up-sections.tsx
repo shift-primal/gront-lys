@@ -13,13 +13,13 @@ import {
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { useForm, useStore } from '@tanstack/react-form'
 import { type AnyRouter, useRouter } from '@tanstack/react-router'
@@ -86,16 +86,9 @@ function ReadOnly({
 }) {
   const titleId = useId()
   return (
-    <Card
-      role="region"
-      aria-labelledby={titleId}
-      className="flex flex-col gap-3"
-    >
-      <h2 id={titleId} className="text-xl">
-        {title}
-      </h2>
+    <SectionBlock title={title} titleId={titleId}>
       {children}
-    </Card>
+    </SectionBlock>
   )
 }
 

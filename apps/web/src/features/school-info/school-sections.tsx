@@ -7,11 +7,11 @@ import {
 import type { SchoolInfo } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import type { SectionSaveResult } from '@gront-lys/ui/section'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useRef, useState } from 'react'
@@ -44,12 +44,7 @@ function ReadCard({
   readonly title: string
   readonly children: ReactNode
 }) {
-  return (
-    <Card className="flex flex-col gap-4">
-      <h2 className="text-xl">{title}</h2>
-      {children}
-    </Card>
-  )
+  return <SectionBlock title={title}>{children}</SectionBlock>
 }
 
 const notice = () => (

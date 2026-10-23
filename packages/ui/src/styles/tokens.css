@@ -1,72 +1,86 @@
 /*
- * Every design value lives in this file, light and dark (spec 0005, AC-1).
+ * Every design value lives in this file, light and dark (spec 0005, AC-1; values from spec 0032, 0032-tokens.md).
  * Colours are plain hex. Components use these through the Tailwind theme in base.css.
  * The dark values appear twice (device setting, and the chosen theme); a test keeps both blocks equal.
  *
- * Palette 2026-10: primary #4cbc9a, warning #fec64f, danger #fb6c58.
- * In light mode those three are fills and borders (the -bd tokens). Text uses darker shades so it passes WCAG AA.
+ * Sanntid: green #007450 is the main colour, for actions and the current place only.
+ * Red, amber and green fills belong to status; kinds use hues that are never a status.
+ * In dark mode no surface carries green: the ground, panels, lines and header are a neutral charcoal.
  */
 
 :root {
   /* Colour: light */
-  --c-bg: #f6f7f5;
+  --c-bg: #f4f7f5;
   --c-surface: #ffffff;
-  --c-text: #17201d;
-  --c-text-muted: #55605b;
-  --c-border: #e3e7e4;
-  --c-border-control: #7a8580;
-  --c-primary: #4cbc9a;
-  --c-primary-hover: #3fa886;
-  /* #36967a from the handoff is 4.44:1 under dark text; this is the nearest shade that passes AA. */
-  --c-primary-active: #399e80;
-  --c-on-primary: #08261d;
-  /* A checked checkbox, switch or radio: #4cbc9a is 2.3:1 on white, under the 3:1 a control needs. */
-  --c-checked: #1f7a60;
+  --c-text: #132019;
+  --c-text-muted: #52615a;
+  --c-border: #e1e8e4;
+  --c-border-control: #7a8a82;
+  --c-hover: #edf3f0;
+  --c-note: #e6efea;
+  --c-primary: #007450;
+  --c-primary-hover: #005e41;
+  --c-primary-active: #004a33;
+  --c-on-primary: #ffffff;
+  --c-checked: #007450;
   --c-on-checked: #ffffff;
-  --c-focus: #2f6db5;
-  --c-focus-offset: #f6f7f5;
-  --c-ok: #1f7a60;
-  --c-ok-bg: #ecf8f3;
-  --c-ok-bd: #4cbc9a;
+  --c-meld: #007450;
+  --c-on-meld: #ffffff;
+  /* Blue, so the ring never blends into a green button. */
+  --c-focus: #2f6bc4;
+  --c-focus-offset: #f4f7f5;
+  --c-link: #007450;
+  --c-link-visited: #005e41;
+  --c-head: #e6f2ec;
+  --c-head-text: #132019;
+  --c-head-text-muted: #52615a;
+  --c-head-border: #cfe2d8;
+  --c-head-hover: #d6eadf;
+  /* The brand mark: a dark tile in both themes, so the lens glows. The lens is decoration, never text. */
+  --c-mark-tile: #132019;
+  --c-lens: #3bd17f;
+  --c-lens-glow: #3bd17f73;
+  --c-ok: #1f6e43;
+  --c-ok-bg: #ddf1e5;
+  --c-ok-bd: #9ed3b3;
   --c-warning: #8a5a00;
-  --c-warning-bg: #fff6e0;
-  --c-warning-bd: #fec64f;
-  --c-danger: #b4321f;
-  --c-danger-bg: #fff0ed;
-  --c-danger-bd: #fb6c58;
-  --c-danger-hover: #9c2a19;
+  --c-warning-bg: #fbe7b6;
+  --c-warning-bd: #e8c567;
+  --c-danger: #b3261e;
+  --c-danger-bg: #fbe3e0;
+  --c-danger-bd: #efa59c;
+  --c-danger-hover: #962018;
   --c-on-danger: #ffffff;
-  --c-info: #2f6db5;
-  --c-info-bg: #eef5fc;
-  --c-info-bd: #8fb8e6;
-  --c-disabled-bg: #e3e7e4;
-  --c-disabled-text: #7a8580;
-  --c-link: #2f6db5;
-  --c-link-visited: #6a4bb0;
-  --c-backdrop: #0f1a1699;
-  --c-nav-current-bg: #e3f5ee;
-  /* The dot in the brand mark: white on teal in both themes. */
-  --c-mark: #ffffff;
+  --c-info: #35527a;
+  --c-info-bg: #e3eaf4;
+  --c-info-bd: #a9bcd8;
+  /* Kind badges: white text on every one; TEA is berry, off the danger red, and PLAN slate, off the ok green. */
+  --c-kind-avv: #2f63b8;
+  --c-kind-tea: #a12f6c;
+  --c-kind-til: #4a4eb0;
+  --c-kind-hos: #7243a8;
+  --c-kind-mot: #0e6678;
+  --c-kind-plan: #4a5873;
+  --c-on-kind: #ffffff;
+  --c-disabled-bg: #edf3f0;
+  --c-disabled-text: #6e7c75;
+  --c-backdrop: #0f121473;
   /* A QR code stays dark on light in both themes, so every authenticator app can scan it. */
   --c-qr-ink: #17201d;
   --c-qr-paper: #ffffff;
 
-  /* Type */
-  --font-body: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  --fs-xs: 0.8125rem;
+  /* Type: Figtree, seven sizes and one label style */
+  --font-body: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --fs-xs: 0.75rem;
   --fs-sm: 0.875rem;
   --fs-base: 1rem;
   --fs-lg: 1.125rem;
-  --fs-xl: 1.25rem;
-  --fs-2xl: 1.5rem;
-  --fs-3xl: 1.875rem;
-  /* Shell only: nav labels and the phone top bar title. */
-  --fs-nav: 0.9375rem;
-  --fs-topbar: 1.0625rem;
-  /* Page titles: 26px on a phone, 30px from 768px. */
-  --fs-h1: 1.625rem;
-  /* The big number on a stat tile. */
-  --fs-stat: 2.25rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.625rem;
+  --fs-3xl: 2rem;
+  /* Section labels (capitals) and kind badges, weight 700. */
+  --fs-label: 0.8125rem;
+  --ls-label: 0.08em;
   --ls-heading: -0.01em;
   --fw-normal: 400;
   --fw-medium: 500;
@@ -78,32 +92,57 @@
   /* Spacing: Tailwind's 4px step, the page gutter, and the content widths */
   --space-unit: 0.25rem;
   --gutter: 1rem;
-  --width-page: 72rem;
   --width-text: 40rem;
-  --size-sidebar: 16rem;
-  --size-topbar: 3.5rem;
-  --size-sidebar-collapsed: 4.5rem;
+  /* A paragraph of running text: a measure that reads easily, 65 characters at most. */
+  --width-prose: 65ch;
+  --size-sidebar: 15rem;
+  /* The header band: a 44px account button with 10px above and below, and its hairline. */
+  --size-topbar: 4.0625rem;
+  /* The sidebar under the header, which stays in view from 1024px, so its Konto foot is never below the fold. */
+  --size-sidebar-h: calc(100dvh - var(--size-topbar));
+  /* A list beside its record from 1024px fills the screen under the header (the panes take back
+     the page's own space above and below), so the list's edge never stops in mid air. */
+  --size-split-h: var(--size-sidebar-h);
   --size-sheet-max: 85dvh;
   /* The phone tab bar; pages and toasts keep clear of it below 1024px. */
-  --size-tabbar: 4.5rem;
+  --size-tabbar: 4.25rem;
+  /* The sticky action bar on a record below 1024px: a control and its padding */
+  --size-actionbar: 4.25rem;
   --toast-offset: calc(var(--size-tabbar) + 1rem);
+  /* The minimum height of a list row. */
+  --row-h: 4.5rem;
+  --size-meld: 3rem;
+  --size-mark: 2rem;
+  /* A stop on a case's route line, and the line between the stops */
+  --size-stop: 1.125rem;
+  --w-route: 0.25rem;
 
-  /* Controls: 44px high on a phone, 36px from 768px */
-  --control-h: 2.75rem;
+  /* Controls: 48px high on a phone, 40px from 1024px */
+  --control-h: 3rem;
 
-  /* Radius, shadow, motion */
+  /* Radius: rows, panels, bands and folds are square */
+  --r-badge: 4px;
   --r-control: 6px;
-  --r-card: 10px;
-  --r-icon: 8px;
-  --r-tile: 12px;
-  --r-sheet: 16px;
-  --sh-popover: 0 4px 12px #0f1a1626;
-  --sh-dialog: 0 12px 32px #0f1a1640;
-  --motion-duration: 150ms;
-  --motion-ease: ease;
+  --r-overlay: 8px;
+  --r-mark: 7px;
+
+  /* Elevation: flat is the default; these four are the only shadows */
+  --sh-raised: 0 1px 2px #13201910, 0 2px 8px #13201914;
+  --sh-bar: 0 -1px 2px #1320190a, 0 -4px 16px #1320190f;
+  --sh-overlay: 0 2px 6px #13201914, 0 12px 32px #13201929;
+  --sh-pane: inset 6px 0 10px -8px #1320190d;
+
+  /* Motion: one ease out curve; everything stops under reduced motion */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* The outline of the current nav item and of an avatar (spec 0032, AC-7) */
+  --w-outline: 1.5px;
 
   /* Focus ring */
-  --focus-width: 2px;
+  --focus-width: 3px;
   --focus-gap: 2px;
 
   color-scheme: light dark;
@@ -116,102 +155,140 @@
 @media (min-width: 48rem) {
   :root {
     --gutter: 1.5rem;
-    --control-h: 2.25rem;
-    --fs-h1: 1.875rem;
   }
 }
 
 @media (min-width: 64rem) {
   :root {
     --gutter: 2rem;
+    --control-h: 2.5rem;
     --size-tabbar: 0rem;
-    --toast-offset: 1rem;
+    --size-actionbar: 0rem;
+    --toast-offset: 1.5rem;
   }
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --c-bg: #0e1412;
-    --c-surface: #18201d;
-    --c-text: #f2f5f3;
-    --c-text-muted: #a3aea9;
-    --c-border: #2a3430;
-    --c-border-control: #8e9a95;
-    --c-primary: #4cbc9a;
-    --c-primary-hover: #6fcdb0;
-    --c-primary-active: #94dcc5;
-    --c-on-primary: #08261d;
-    --c-checked: #4cbc9a;
-    --c-on-checked: #08261d;
-    --c-focus: #8cb8ec;
-    --c-focus-offset: #0e1412;
-    --c-ok: #6fd3b1;
-    --c-ok-bg: #0f2a22;
-    --c-ok-bd: #4cbc9a;
-    --c-warning: #fec64f;
-    --c-warning-bg: #2a2210;
-    --c-warning-bd: #fec64f;
-    --c-danger: #fb6c58;
-    --c-danger-bg: #2c1411;
-    --c-danger-bd: #fb6c58;
-    --c-danger-hover: #fc8b7b;
-    --c-on-danger: #2c0d08;
-    --c-info: #8cb8ec;
-    --c-info-bg: #12202f;
-    --c-info-bd: #5d8fc9;
-    --c-disabled-bg: #2a3430;
-    --c-disabled-text: #7a8580;
-    --c-link: #8cb8ec;
-    --c-link-visited: #c3b0f0;
-    --c-backdrop: #000000b3;
-    --c-nav-current-bg: #173a30;
-    --c-mark: #ffffff;
+    --c-bg: #0f1214;
+    --c-surface: #171b1e;
+    --c-text: #e8ecee;
+    --c-text-muted: #a5adb3;
+    --c-border: #272d31;
+    --c-border-control: #6a737a;
+    --c-hover: #1d2226;
+    --c-note: #1a1f22;
+    --c-primary: #4cc99a;
+    --c-primary-hover: #5ad3a3;
+    --c-primary-active: #3fbf8a;
+    --c-on-primary: #0b1511;
+    --c-checked: #4cc99a;
+    --c-on-checked: #0b1511;
+    --c-meld: #4cc99a;
+    --c-on-meld: #0b1511;
+    --c-focus: #7fa9ee;
+    --c-focus-offset: #0f1214;
+    --c-link: #4cc99a;
+    --c-link-visited: #7fd9b3;
+    --c-head: #1a1f23;
+    --c-head-text: #e8ecee;
+    --c-head-text-muted: #a5adb3;
+    --c-head-border: #2b3237;
+    --c-head-hover: #22282c;
+    --c-mark-tile: #0f1214;
+    --c-lens: #3bd17f;
+    --c-lens-glow: #3bd17f73;
+    --c-ok: #7fd6a2;
+    --c-ok-bg: #163526;
+    --c-ok-bd: #2c5c40;
+    --c-warning: #f2c76b;
+    --c-warning-bg: #3a2d0e;
+    --c-warning-bd: #6b5520;
+    --c-danger: #f2a097;
+    --c-danger-bg: #33201e;
+    --c-danger-bd: #7a3a33;
+    --c-danger-hover: #f5b3ab;
+    --c-on-danger: #2a0d0a;
+    --c-info: #a9c2e8;
+    --c-info-bg: #1b2940;
+    --c-info-bd: #3a5378;
+    --c-kind-avv: #2b5cad;
+    --c-kind-tea: #97295f;
+    --c-kind-til: #4448a5;
+    --c-kind-hos: #683c9e;
+    --c-kind-mot: #0c5e6f;
+    --c-kind-plan: #455270;
+    --c-on-kind: #ffffff;
+    --c-disabled-bg: #1d2226;
+    --c-disabled-text: #7c858b;
+    --c-backdrop: #00000099;
     --c-qr-ink: #17201d;
     --c-qr-paper: #ffffff;
-    --sh-popover: 0 4px 12px #00000099;
-    --sh-dialog: 0 12px 32px #000000b3;
+    --sh-raised: 0 1px 2px #00000066, 0 2px 8px #0000004d;
+    --sh-bar: 0 -1px 2px #0000004d, 0 -4px 16px #0000004d;
+    --sh-overlay: 0 2px 6px #00000066, 0 12px 32px #00000080;
+    --sh-pane: inset 6px 0 10px -8px #00000059;
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --c-bg: #0e1412;
-  --c-surface: #18201d;
-  --c-text: #f2f5f3;
-  --c-text-muted: #a3aea9;
-  --c-border: #2a3430;
-  --c-border-control: #8e9a95;
-  --c-primary: #4cbc9a;
-  --c-primary-hover: #6fcdb0;
-  --c-primary-active: #94dcc5;
-  --c-on-primary: #08261d;
-  --c-checked: #4cbc9a;
-  --c-on-checked: #08261d;
-  --c-focus: #8cb8ec;
-  --c-focus-offset: #0e1412;
-  --c-ok: #6fd3b1;
-  --c-ok-bg: #0f2a22;
-  --c-ok-bd: #4cbc9a;
-  --c-warning: #fec64f;
-  --c-warning-bg: #2a2210;
-  --c-warning-bd: #fec64f;
-  --c-danger: #fb6c58;
-  --c-danger-bg: #2c1411;
-  --c-danger-bd: #fb6c58;
-  --c-danger-hover: #fc8b7b;
-  --c-on-danger: #2c0d08;
-  --c-info: #8cb8ec;
-  --c-info-bg: #12202f;
-  --c-info-bd: #5d8fc9;
-  --c-disabled-bg: #2a3430;
-  --c-disabled-text: #7a8580;
-  --c-link: #8cb8ec;
-  --c-link-visited: #c3b0f0;
-  --c-backdrop: #000000b3;
-  --c-nav-current-bg: #173a30;
-  --c-mark: #ffffff;
+  --c-bg: #0f1214;
+  --c-surface: #171b1e;
+  --c-text: #e8ecee;
+  --c-text-muted: #a5adb3;
+  --c-border: #272d31;
+  --c-border-control: #6a737a;
+  --c-hover: #1d2226;
+  --c-note: #1a1f22;
+  --c-primary: #4cc99a;
+  --c-primary-hover: #5ad3a3;
+  --c-primary-active: #3fbf8a;
+  --c-on-primary: #0b1511;
+  --c-checked: #4cc99a;
+  --c-on-checked: #0b1511;
+  --c-meld: #4cc99a;
+  --c-on-meld: #0b1511;
+  --c-focus: #7fa9ee;
+  --c-focus-offset: #0f1214;
+  --c-link: #4cc99a;
+  --c-link-visited: #7fd9b3;
+  --c-head: #1a1f23;
+  --c-head-text: #e8ecee;
+  --c-head-text-muted: #a5adb3;
+  --c-head-border: #2b3237;
+  --c-head-hover: #22282c;
+  --c-mark-tile: #0f1214;
+  --c-lens: #3bd17f;
+  --c-lens-glow: #3bd17f73;
+  --c-ok: #7fd6a2;
+  --c-ok-bg: #163526;
+  --c-ok-bd: #2c5c40;
+  --c-warning: #f2c76b;
+  --c-warning-bg: #3a2d0e;
+  --c-warning-bd: #6b5520;
+  --c-danger: #f2a097;
+  --c-danger-bg: #33201e;
+  --c-danger-bd: #7a3a33;
+  --c-danger-hover: #f5b3ab;
+  --c-on-danger: #2a0d0a;
+  --c-info: #a9c2e8;
+  --c-info-bg: #1b2940;
+  --c-info-bd: #3a5378;
+  --c-kind-avv: #2b5cad;
+  --c-kind-tea: #97295f;
+  --c-kind-til: #4448a5;
+  --c-kind-hos: #683c9e;
+  --c-kind-mot: #0c5e6f;
+  --c-kind-plan: #455270;
+  --c-on-kind: #ffffff;
+  --c-disabled-bg: #1d2226;
+  --c-disabled-text: #7c858b;
+  --c-backdrop: #00000099;
   --c-qr-ink: #17201d;
   --c-qr-paper: #ffffff;
-  --sh-popover: 0 4px 12px #00000099;
-  --sh-dialog: 0 12px 32px #000000b3;
+  --sh-raised: 0 1px 2px #00000066, 0 2px 8px #0000004d;
+  --sh-bar: 0 -1px 2px #0000004d, 0 -4px 16px #0000004d;
+  --sh-overlay: 0 2px 6px #00000066, 0 12px 32px #00000080;
+  --sh-pane: inset 6px 0 10px -8px #00000059;
 }

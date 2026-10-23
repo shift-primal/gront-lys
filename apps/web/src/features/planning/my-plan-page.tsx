@@ -2,11 +2,11 @@ import { osloDay } from '@gront-lys/core/oslo'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { EmptyState } from '@gront-lys/ui/empty-state'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { Panel, SectionLabel } from '@gront-lys/ui/panel'
 import { TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
 import { toast } from '@gront-lys/ui/toast'
 import { Link, useRouter } from '@tanstack/react-router'
@@ -53,7 +53,7 @@ export function MyPlanPage({
         <InlineStatus tone="info">{m.plan_read_only()}</InlineStatus>
       ) : null}
       {plan ? (
-        <Card className="flex flex-col gap-4">
+        <Panel>
           <DescriptionList
             items={[
               {
@@ -83,7 +83,7 @@ export function MyPlanPage({
               },
             ]}
           />
-        </Card>
+        </Panel>
       ) : null}
       {view.lines.length === 0 ? (
         <EmptyState
@@ -96,10 +96,10 @@ export function MyPlanPage({
           aria-labelledby="min-plan-linjer"
           className="flex flex-col gap-3"
         >
-          <h2 id="min-plan-linjer" className="text-xl">
+          <SectionLabel id="min-plan-linjer" stacked>
             {m.plan_mine_lines_heading()}
-          </h2>
-          <ul className="flex flex-col gap-3">
+          </SectionLabel>
+          <ul className="-mx-gutter divide-y divide-border border-y border-border bg-surface">
             {view.lines.map((line) => (
               <MyLine
                 key={line.id}
@@ -114,15 +114,15 @@ export function MyPlanPage({
       )}
       {view.present.length > 0 ? (
         <section aria-labelledby="min-plan-med" className="flex flex-col gap-3">
-          <h2 id="min-plan-med" className="text-xl">
+          <SectionLabel id="min-plan-med" stacked>
             {m.plan_present_heading()}
-          </h2>
+          </SectionLabel>
           <p className="text-text-muted">{m.plan_present_lead()}</p>
-          <ul className="flex flex-col gap-3">
+          <ul className="-mx-gutter divide-y divide-border border-y border-border bg-surface">
             {view.present.map((e) => (
               <li
                 key={e.id}
-                className="flex flex-col gap-1 rounded-control border border-border p-4 text-sm"
+                className="flex flex-col gap-1 px-gutter py-4 text-sm"
               >
                 <p className="font-medium break-words">
                   {m.plan_present_line({ teacher: e.teacher, topic: e.topic })}
@@ -149,7 +149,7 @@ function MyLine({
   readonly onRedact: (eventId: string) => void
 }) {
   return (
-    <li className="flex flex-col gap-3 rounded-control border border-border p-4">
+    <li className="flex flex-col gap-3 px-gutter py-4">
       <LineHead line={line} />
       <Executions
         schoolSlug={schoolSlug}

@@ -31,31 +31,38 @@ export function SchoolInfoPage({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={m.schoolinfo_title()} lead={m.schoolinfo_lead()} />
-      <IdentitySection
-        schoolSlug={schoolSlug}
-        info={info}
-        readOnly={readOnly}
-      />
-      <AddressSection
-        schoolSlug={schoolSlug}
-        info={info}
-        readOnly={readOnly}
-        kind="visit"
-      />
-      <AddressSection
-        schoolSlug={schoolSlug}
-        info={info}
-        readOnly={readOnly}
-        kind="postal"
-      />
-      <ContactSection schoolSlug={schoolSlug} info={info} readOnly={readOnly} />
-      <ClassesSection
-        schoolSlug={schoolSlug}
-        classes={classes}
-        addable={addableClasses}
-        today={today}
-        readOnly={readOnly}
-      />
+      {/* One block after the other, sharing their hairlines. */}
+      <div className="flex flex-col">
+        <IdentitySection
+          schoolSlug={schoolSlug}
+          info={info}
+          readOnly={readOnly}
+        />
+        <AddressSection
+          schoolSlug={schoolSlug}
+          info={info}
+          readOnly={readOnly}
+          kind="visit"
+        />
+        <AddressSection
+          schoolSlug={schoolSlug}
+          info={info}
+          readOnly={readOnly}
+          kind="postal"
+        />
+        <ContactSection
+          schoolSlug={schoolSlug}
+          info={info}
+          readOnly={readOnly}
+        />
+        <ClassesSection
+          schoolSlug={schoolSlug}
+          classes={classes}
+          addable={addableClasses}
+          today={today}
+          readOnly={readOnly}
+        />
+      </div>
     </div>
   )
 }

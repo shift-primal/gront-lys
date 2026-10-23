@@ -1,11 +1,11 @@
 import type { AdminSchool } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { toast } from '@gront-lys/ui/toast'
 import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useId, useState } from 'react'
@@ -54,15 +54,12 @@ export function RenameSection({ school }: { readonly school: AdminSchool }) {
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-xl font-semibold">
-        {m.school_rename_title()}
-      </h2>
-      <Card className="max-w-text">
+    <SectionBlock title={m.school_rename_title()} titleId={headingId}>
+      <div className="max-w-text">
         <form
           method="post"
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(event) => void submit(event)}
         >
           <Field label={m.school_field_name()} error={error} required>
@@ -81,8 +78,8 @@ export function RenameSection({ school }: { readonly school: AdminSchool }) {
             </Button>
           </div>
         </form>
-      </Card>
-    </section>
+      </div>
+    </SectionBlock>
   )
 }
 
@@ -159,10 +156,7 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-xl font-semibold">
-        {m.school_status_title()}
-      </h2>
+    <SectionBlock title={m.school_status_title()} titleId={headingId}>
       <p className="max-w-text text-text-muted">
         {statusLead[school.status]()}
       </p>
@@ -233,6 +227,6 @@ export function StatusSection({ school }: { readonly school: AdminSchool }) {
           {confirming ? null : stepUp.dialog}
         </>
       )}
-    </section>
+    </SectionBlock>
   )
 }

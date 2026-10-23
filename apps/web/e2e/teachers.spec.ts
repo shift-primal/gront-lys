@@ -7,6 +7,7 @@ import {
   open,
   signedInContext,
   test,
+  unfoldAll,
 } from './support/fixtures'
 import { settled } from './support/settled'
 
@@ -61,16 +62,18 @@ test('a faglig leder keeps a teacher card on a phone', async ({
   ).toBeVisible()
   await noAxeViolations(page)
 
-  await page.getByLabel('Søk', { exact: true }).fill('ingen slik person')
+  await page.getByRole('searchbox', { name: 'Søk' }).fill('ingen slik person')
   await page.getByRole('button', { name: 'Søk' }).click()
   await expect(page.getByText('Ingen lærere passer søket.')).toBeVisible()
-  await page.getByLabel('Søk', { exact: true }).fill('kari')
+  await page.getByRole('searchbox', { name: 'Søk' }).fill('kari')
   await page.getByRole('button', { name: 'Søk' }).click()
   await expect(page).toHaveURL(/sok=kari/)
   await page.getByRole('link', { name: 'Kari Nordmann' }).click()
   await expect(
     page.getByRole('heading', { name: 'Kari Nordmann', level: 1 }),
   ).toBeVisible()
+  // Every section of the card opens folded (spec 0032, AC-17).
+  await unfoldAll(page)
   await noAxeViolations(page)
 
   const contact = section(page, 'Kontakt')
@@ -115,9 +118,11 @@ test('a faglig leder keeps a teacher card on a phone', async ({
     page.getByText('Fra 15. januar 2024', { exact: false }),
   ).toBeVisible()
 
+  // The list's rows name what each teacher teaches (spec 0032, AC-11).
   await open(page, `/s/${school.slug}/laerere`)
-  await expect(page.getByText('TGK', { exact: true })).toBeVisible()
-  await expect(page.getByText('Førstehjelp', { exact: true })).toBeVisible()
+  const teachers = page.getByRole('list', { name: 'Lærere' })
+  await expect(teachers).toContainText('TGK')
+  await expect(teachers).toContainText('Førstehjelp')
   await context.close()
 })
 
@@ -148,6 +153,8 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
   })
   const page = await context.newPage()
   await open(page, `/s/${school.slug}/laerere/${memberId}`)
+  // Every section of the card opens folded (spec 0032, AC-17).
+  await unfoldAll(page)
   await expect(
     page.getByRole('heading', { name: 'Klassegodkjenninger', level: 2 }),
   ).toBeVisible()
@@ -183,7 +190,9 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
   await add.getByLabel('Kontroller senere').check()
   await add.getByRole('button', { name: 'Lagre' }).click()
   await expect(add).toBeHidden()
-  await expect(page.getByText('Venter på kontroll')).toBeVisible()
+  await expect(
+    page.getByText('Venter på kontroll', { exact: true }),
+  ).toBeVisible()
 
   await page.getByRole('button', { name: 'Bekreft Klasse A2' }).click()
   const confirm = page.getByRole('dialog', { name: 'Bekreft Klasse A2' })
@@ -259,12 +268,22 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
 
   // The list's "Klasser" cell and "Klasse" filter (AC-12).
   await open(page, `/s/${school.slug}/laerere`)
-  await expect(page.getByRole('cell', { name: 'A2, B' })).toBeVisible()
-  await page.getByLabel('Klasse', { exact: true }).selectOption('BE')
+  await expect(page.getByRole('list', { name: 'Lærere' })).toContainText(
+    'A2, B',
+  )
+  // "Klasse" sits in the Filtrer sheet (spec 0032, AC-11).
+  const byClass = async (code: string) => {
+    await page.getByRole('button', { name: /^Filtrer/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Filtrer lærere' })
+    await sheet.getByLabel('Klasse', { exact: true }).selectOption(code)
+    await sheet.getByRole('button', { name: 'Vis lærere' }).click()
+    await expect(sheet).toBeHidden()
+  }
+  await byClass('BE')
   await expect(page).toHaveURL(/klasse=BE/)
   await expect(page.getByText('Ola Lærer')).toHaveCount(0)
-  await page.getByLabel('Klasse', { exact: true }).selectOption('B')
-  await expect(page.getByRole('link', { name: 'Ola Lærer' })).toBeVisible()
+  await byClass('B')
+  await expect(page.getByRole('link', { name: /^Ola Lærer/ })).toBeVisible()
   await noAxeViolations(page)
   await context.close()
 })
@@ -298,6 +317,8 @@ test('a faglig leder assigns and ends a deputy area with step up', async ({
   })
   const page = await context.newPage()
   await open(page, `/s/${school.slug}/laerere/${memberId}`)
+  // Every section of the card opens folded (spec 0032, AC-17).
+  await unfoldAll(page)
   await expect(
     page.getByRole('heading', { name: 'Faglig medansvarlig', level: 2 }),
   ).toBeVisible()
@@ -362,7 +383,7 @@ test('a faglig leder assigns and ends a deputy area with step up', async ({
   await context.close()
 })
 
-// The self path (AC-1, AC-4, AC-6): the teacher sees their own card through "Mitt lærerkort",
+// The self path (AC-1, AC-4, AC-6): the teacher sees their own card through "Mitt kort",
 // with no "Endre" until the leader allows the contact, then changes their mobile. The list is not
 // theirs to open.
 test('a teacher opens their own card and changes their mobile once allowed', async ({
@@ -382,8 +403,8 @@ test('a teacher opens their own card and changes their mobile once allowed', asy
     familyName: 'Lærer',
   })
   const own = await signedInContext(browser, baseURL ?? '', teacher)
-  await open(own.page, `/s/${school.slug}/innboks`)
-  await own.page.getByRole('link', { name: 'Mitt lærerkort' }).first().click()
+  await open(own.page, `/s/${school.slug}/i-dag`)
+  await own.page.getByRole('link', { name: 'Mitt kort' }).first().click()
   await expect(
     own.page.getByRole('heading', { name: 'Ola Lærer', level: 1 }),
   ).toBeVisible()
@@ -398,6 +419,8 @@ test('a teacher opens their own card and changes their mobile once allowed', asy
   })
   const leaderPage = await leaderContext.newPage()
   await open(leaderPage, `/s/${school.slug}/laerere/${teacherId}`)
+  // Every section of the card opens folded (spec 0032, AC-17).
+  await unfoldAll(leaderPage)
   const leaderContact = section(leaderPage, 'Kontakt')
   await leaderContact.getByRole('button', { name: 'Endre' }).click()
   await leaderContact.getByLabel('Læreren kan endre egen kontaktinfo').check()
@@ -406,6 +429,7 @@ test('a teacher opens their own card and changes their mobile once allowed', asy
   await leaderContext.close()
 
   await open(own.page, `/s/${school.slug}/mitt-laererkort`)
+  await unfoldAll(own.page)
   const contact = section(own.page, 'Kontakt')
   await expect(own.page.getByRole('button', { name: 'Endre' })).toHaveCount(1)
   await contact.getByRole('button', { name: 'Endre' }).click()
@@ -416,9 +440,22 @@ test('a teacher opens their own card and changes their mobile once allowed', asy
   await contact.getByRole('button', { name: 'Lagre' }).click()
   await expect(contact.getByText('+4790000000')).toBeVisible()
 
+  // A page not for the role keeps the school's shell, and offers I dag (spec 0032, AC-5).
   await open(own.page, `/s/${school.slug}/laerere`)
   await expect(
     own.page.getByRole('heading', { name: 'Fant ikke siden' }),
+  ).toBeVisible()
+  await expect(own.page.getByRole('banner')).toContainText(school.name)
+  await expect(
+    own.page.getByRole('link', { name: 'Mitt kort' }).first(),
+  ).toBeVisible()
+  await expect(
+    own.page.getByRole('link', { name: 'Til forsiden' }),
+  ).toHaveCount(0)
+  await own.page.getByRole('link', { name: 'Til I dag' }).click()
+  await expect(own.page).toHaveURL(new RegExp(`/s/${school.slug}/i-dag$`))
+  await expect(
+    own.page.getByRole('heading', { name: 'I dag', level: 1 }),
   ).toBeVisible()
   await own.context.close()
 })
@@ -509,21 +546,33 @@ test('a faglig leder checks and confirms approvals from the matrix', async ({
   // The same row on the card (AC-8).
   await row.getByRole('link', { name: 'Kari Aas' }).click()
   await expect(page).toHaveURL(new RegExp(`/laerere/${teacherId}`))
-  const section = page.locator('#klassegodkjenninger')
   await expect(
-    section.getByText(new RegExp(`${new Date().getUTCFullYear() + 4}`)).first(),
+    page.getByRole('heading', { level: 1, name: 'Kari Aas' }),
   ).toBeVisible()
+  await unfoldAll(page)
+  const section = page.getByRole('region', { name: 'Klassegodkjenninger' })
+  await expect(section).toContainText(
+    `Gyldig til 31. desember ${new Date().getUTCFullYear() + 4}`,
+  )
 
   // The teacher list by regodkjenning, soonest first (AC-10).
+  // The order sits in the Filtrer sheet (spec 0032, AC-11).
   await open(page, `/s/${school.slug}/laerere`)
-  await page.getByLabel('Sorter etter').selectOption('period')
+  await page.getByRole('button', { name: /^Filtrer/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'Filtrer lærere' })
+  await sheet.getByRole('radio', { name: 'Regodkjenning' }).check()
+  await sheet.getByRole('button', { name: 'Vis lærere' }).click()
   await expect(page).toHaveURL(/sorter=regodkjenning/)
-  await expect(page.getByRole('row').nth(1)).toContainText('Kari Aas')
+  await expect(
+    page.getByRole('list', { name: 'Lærere' }).getByRole('listitem').first(),
+  ).toContainText('Kari Aas')
   await noAxeViolations(page)
 
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, `/s/${school.slug}/laerere/godkjenninger`)
-  await expect(page.getByRole('link', { name: 'Kari Aas' })).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Kari Aas' }).first(),
+  ).toBeVisible()
   await noAxeViolations(page)
   await context.close()
 })

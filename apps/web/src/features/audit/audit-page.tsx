@@ -5,22 +5,20 @@ import {
   isFiltered,
 } from '@gront-lys/core/audit'
 import { m } from '@gront-lys/i18n/messages'
-import { buttonStyles } from '@gront-lys/ui/button'
+import { Button, buttonStyles } from '@gront-lys/ui/button'
 import { cn } from '@gront-lys/ui/cn'
+import { Drawer } from '@gront-lys/ui/drawer'
 import { EmptyState } from '@gront-lys/ui/empty-state'
 import { Field } from '@gront-lys/ui/field'
+import { Icon } from '@gront-lys/ui/icon'
+import { SlidersHorizontal } from '@gront-lys/ui/icons'
 import { Input } from '@gront-lys/ui/input'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '@gront-lys/ui/table'
+import { Switch } from '@gront-lys/ui/switch'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { typeLabel } from '#/features/cases/labels'
 import type { AuditLine, AuditLogPage, AuditObject } from './actions'
 import { auditFilterOf, auditSearchOf } from './search'
@@ -36,7 +34,8 @@ const linkStyle =
   'text-text underline underline-offset-2 visited:text-text break-words'
 
 // /s/<slug>/logg (spec 0016, AC-1, AC-4): the school log, newest first, 50 a page with "Nyere" and
-// "Eldre", filtered by person, area and dates. For the active faglig leder only.
+// "Eldre", filtered by person, area and dates, one row per entry (spec 0032, AC-11). For the active
+// faglig leder only.
 export function AuditLogView({
   schoolSlug,
   page,
@@ -50,26 +49,20 @@ export function AuditLogView({
       <PageHeader title={m.audit_title()} lead={m.audit_lead()} />
       <p>{retentionText(page.retention)}</p>
       <Filters schoolSlug={schoolSlug} page={page} />
-      {page.rangeReversed ? null : page.entries.length > 0 ? (
-        <Table caption={m.audit_caption()}>
-          <TableHead>
-            <tr>
-              <TableHeaderCell>{m.audit_col_time()}</TableHeaderCell>
-              <TableHeaderCell>{m.audit_col_actor()}</TableHeaderCell>
-              <TableHeaderCell>{m.audit_col_action()}</TableHeaderCell>
-              <TableHeaderCell>{m.audit_col_object()}</TableHeaderCell>
-            </tr>
-          </TableHead>
-          <TableBody>
-            {page.entries.map((line) => (
-              <AuditRow key={line.key} schoolSlug={schoolSlug} line={line} />
-            ))}
-          </TableBody>
-        </Table>
+      {!page.rangeReversed && page.entries.length > 0 ? (
+        <ListRows aria-label={m.audit_caption()}>
+          {page.entries.map((line) => (
+            <AuditRow key={line.key} schoolSlug={schoolSlug} line={line} />
+          ))}
+        </ListRows>
       ) : filtered ? (
         <EmptyState
           heading={m.deviations_filter_empty_heading()}
-          text={m.audit_filter_empty()}
+          text={
+            page.rangeReversed
+              ? m.audit_range_reversed()
+              : m.audit_filter_empty()
+          }
           action={
             <Link
               to="/s/$schoolSlug/logg"
@@ -85,8 +78,9 @@ export function AuditLogView({
           }
         />
       ) : (
-        // Rare: opening the school records an entry before this page loads.
-        <p>{m.audit_empty()}</p>
+        // Opening the school records a read before this page loads, so an empty log with the reads
+        // hidden says where they are.
+        <p>{page.filter.reads ? m.audit_empty() : m.audit_empty_changes()}</p>
       )}
       {page.newerCursor || page.olderCursor ? (
         <nav
@@ -141,9 +135,11 @@ function PageLink({
   )
 }
 
-// "Person", "Område", "Fra" and "Til" (AC-4). Each change is a new URL built on the URL as it is
-// now, not on the page last loaded, so two quick changes in a row both hold; a change starts over
-// on the first page. "Til" before "Fra" says so under "Til" and lists nothing.
+// "Vis innsyn" and "Filtrer (n)" (AC-4). The switch applies at once; "Person", "Område", "Fra" and
+// "Til" sit in the Filtrer sheet, as in Saker (spec 0032, AC-15): a bottom sheet on a phone, a
+// dialog from 1024px, applied on "Vis loggen". Each change is a new URL built on the URL as it is
+// now, not on the page last loaded, and starts over on the first page. "Til" before "Fra" says so
+// in the sheet and is not applied.
 function Filters({
   schoolSlug,
   page,
@@ -165,59 +161,164 @@ function Filters({
         }),
     })
   return (
-    <search aria-label={m.audit_filters_label()}>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label={m.audit_filter_person()}>
-          <Select
-            name="person"
-            value={filter.person ?? ''}
-            onChange={(e) => go({ person: e.target.value || undefined })}
+    <search
+      aria-label={m.audit_filters_label()}
+      className="flex items-center gap-4"
+    >
+      {/* The reads come behind a switch, so the changes come first; "Innsyn og tilgang" and a chosen
+          person show them anyway. */}
+      {filter.area === undefined && filter.person === undefined ? (
+        <div className="min-w-0 flex-1">
+          <Field
+            layout="inline"
+            label={m.audit_filter_reads()}
+            hint={m.audit_filter_reads_hint()}
           >
-            <option value="">{m.audit_filter_person_all()}</option>
-            {page.people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={m.audit_filter_area()}>
-          <Select
-            name="omrade"
-            value={filter.area ?? ''}
-            onChange={(e) =>
-              go({ area: (e.target.value || undefined) as AuditArea })
-            }
-          >
-            <option value="">{m.audit_area_all()}</option>
-            {auditAreas.map((a) => (
-              <option key={a} value={a}>
-                {areaWords[a]()}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={m.audit_filter_from()}>
-          <Input
-            type="date"
-            name="fra"
-            value={filter.from ?? ''}
-            onChange={(e) => go({ from: e.target.value || undefined })}
-          />
-        </Field>
-        <Field
-          label={m.audit_filter_to()}
-          error={page.rangeReversed ? m.audit_range_reversed() : undefined}
-        >
-          <Input
-            type="date"
-            name="til"
-            value={filter.to ?? ''}
-            onChange={(e) => go({ to: e.target.value || undefined })}
-          />
-        </Field>
-      </div>
+            <Switch
+              name="innsyn"
+              checked={filter.reads === true}
+              onChange={(e) => go({ reads: e.target.checked || undefined })}
+            />
+          </Field>
+        </div>
+      ) : null}
+      <FilterSheet page={page} onApply={go} />
     </search>
+  )
+}
+
+function FilterSheet({
+  page,
+  onApply,
+}: {
+  readonly page: AuditLogPage
+  readonly onApply: (change: Partial<AuditFilter>) => void
+}) {
+  const { filter } = page
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(filter)
+  const count = [filter.person, filter.area, filter.from, filter.to].filter(
+    (value) => value !== undefined,
+  ).length
+  const reversed =
+    draft.from !== undefined && draft.to !== undefined && draft.to < draft.from
+  return (
+    <>
+      <div className="ms-auto shrink-0">
+        <Button
+          variant="secondary"
+          aria-label={
+            count > 0 ? m.saker_filter_count_label({ count }) : undefined
+          }
+          onClick={() => {
+            setDraft(filter)
+            setOpen(true)
+          }}
+        >
+          <Icon icon={SlidersHorizontal} />
+          {count > 0 ? m.saker_filter_count({ count }) : m.saker_filter()}
+        </Button>
+      </div>
+      <Drawer
+        open={open}
+        onOpenChange={setOpen}
+        title={m.audit_filters_label()}
+        side="bottom"
+      >
+        <form
+          className="flex flex-col gap-6"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (reversed) return
+            setOpen(false)
+            onApply({
+              person: draft.person,
+              area: draft.area,
+              from: draft.from,
+              to: draft.to,
+            })
+          }}
+        >
+          <Field label={m.audit_filter_person()}>
+            <Select
+              name="person"
+              value={draft.person ?? ''}
+              onChange={(e) =>
+                setDraft({ ...draft, person: e.target.value || undefined })
+              }
+            >
+              <option value="">{m.audit_filter_person_all()}</option>
+              {page.people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={m.audit_filter_area()}>
+            <Select
+              name="omrade"
+              value={draft.area ?? ''}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  area: (e.target.value || undefined) as AuditArea | undefined,
+                })
+              }
+            >
+              <option value="">{m.audit_area_all()}</option>
+              {auditAreas.map((a) => (
+                <option key={a} value={a}>
+                  {areaWords[a]()}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <Field label={m.audit_filter_from()}>
+              <Input
+                type="date"
+                name="fra"
+                value={draft.from ?? ''}
+                onChange={(e) =>
+                  setDraft({ ...draft, from: e.target.value || undefined })
+                }
+              />
+            </Field>
+            <Field
+              label={m.audit_filter_to()}
+              error={reversed ? m.audit_range_reversed() : undefined}
+            >
+              <Input
+                type="date"
+                name="til"
+                value={draft.to ?? ''}
+                onChange={(e) =>
+                  setDraft({ ...draft, to: e.target.value || undefined })
+                }
+              />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setDraft({
+                  ...draft,
+                  person: undefined,
+                  area: undefined,
+                  from: undefined,
+                  to: undefined,
+                })
+              }
+            >
+              {m.saker_filter_reset()}
+            </Button>
+            <Button type="submit">{m.audit_filter_apply()}</Button>
+          </div>
+        </form>
+      </Drawer>
+    </>
   )
 }
 
@@ -228,19 +329,25 @@ function AuditRow({
   readonly schoolSlug: string
   readonly line: AuditLine
 }) {
+  // What happened, then when and who; what it happened to, linked where it has a page.
   return (
-    <TableRow>
-      <TableCell label={m.audit_col_time()} header>
-        <time dateTime={line.at} className="whitespace-nowrap">
-          {auditTime(line.at)}
-        </time>
-      </TableCell>
-      <TableCell label={m.audit_col_actor()}>{actorText(line.actor)}</TableCell>
-      <TableCell label={m.audit_col_action()}>{actionText(line)}</TableCell>
-      <TableCell label={m.audit_col_object()}>
-        <ObjectLink schoolSlug={schoolSlug} object={line.object} />
-      </TableCell>
-    </TableRow>
+    <ListRow
+      title={actionText(line)}
+      meta={
+        <>
+          <time dateTime={line.at} className="tabular-nums">
+            {auditTime(line.at)}
+          </time>
+          {` · ${actorText(line.actor)}`}
+        </>
+      }
+      detail={
+        <>
+          {`${m.audit_col_object()}: `}
+          <ObjectLink schoolSlug={schoolSlug} object={line.object} />
+        </>
+      }
+    />
   )
 }
 
@@ -266,7 +373,7 @@ function ObjectLink({
   if (object.kind === 'case') {
     return (
       <Link
-        to="/s/$schoolSlug/sak/$reference"
+        to="/s/$schoolSlug/saker/$reference"
         params={{ schoolSlug, reference: object.reference }}
         className={linkStyle}
       >

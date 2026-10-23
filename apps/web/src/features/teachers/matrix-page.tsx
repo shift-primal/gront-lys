@@ -2,6 +2,7 @@ import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
 import { cn } from '@gront-lys/ui/cn'
+import { Disclosure } from '@gront-lys/ui/disclosure'
 import { EmptyState } from '@gront-lys/ui/empty-state'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import {
@@ -92,7 +93,9 @@ export function ApprovalsMatrix({
             <tr>
               <TableHeaderCell>{m.matrix_col_person()}</TableHeaderCell>
               {view.columns.map((c) => (
-                <TableHeaderCell key={c.code}>{columnName(c)}</TableHeaderCell>
+                <TableHeaderCell key={c.code} nowrap={c.offered}>
+                  {columnName(c)}
+                </TableHeaderCell>
               ))}
               <TableHeaderCell>{m.matrix_col_period()}</TableHeaderCell>
             </tr>
@@ -105,6 +108,7 @@ export function ApprovalsMatrix({
                 row={row}
                 columns={view.columns}
                 readOnly={view.readOnly}
+                today={view.today}
                 onConfirm={start}
               />
             ))}
@@ -134,12 +138,14 @@ function MatrixRow({
   row,
   columns,
   readOnly,
+  today,
   onConfirm,
 }: {
   readonly schoolSlug: string
   readonly row: MatrixRowView
   readonly columns: readonly Column[]
   readonly readOnly: boolean
+  readonly today: string
   readonly onConfirm: (row: AuthorisationView) => void
 }) {
   return (
@@ -150,7 +156,7 @@ function MatrixRow({
             to="/s/$schoolSlug/laerere/$memberId"
             params={{ schoolSlug, memberId: row.memberId }}
             hash="klassegodkjenninger"
-            className="font-semibold text-text underline underline-offset-2 visited:text-text"
+            className="font-semibold"
           >
             {row.name}
           </Link>
@@ -160,7 +166,13 @@ function MatrixRow({
       {columns.map((c) => {
         const cell = row.cells.find((x) => x.classCode === c.code)
         return (
-          <TableCell key={c.code} label={columnName(c)}>
+          <TableCell
+            key={c.code}
+            label={columnName(c)}
+            stack={
+              cell !== undefined && (!readOnly || cell.noRight !== undefined)
+            }
+          >
             {cell ? (
               <Cell
                 cell={cell}
@@ -176,7 +188,15 @@ function MatrixRow({
         )
       })}
       <TableCell label={m.matrix_col_period()}>
-        {row.periodEndsOn ? day(row.periodEndsOn) : m.matrix_period_none()}
+        {row.periodEndsOn && row.periodEndsOn < today ? (
+          <Badge tone="danger">
+            {m.matrix_period_expired({ date: day(row.periodEndsOn) })}
+          </Badge>
+        ) : row.periodEndsOn ? (
+          day(row.periodEndsOn)
+        ) : (
+          m.matrix_period_none()
+        )}
       </TableCell>
     </TableRow>
   )
@@ -202,19 +222,21 @@ function Cell({
       {cell.noRight ? (
         <span className="flex flex-col items-start gap-1">
           <Badge tone="danger">{m.matrix_no_right()}</Badge>
-          <details className="text-sm">
-            <summary className="cursor-pointer text-text-muted underline underline-offset-2">
-              {m.readiness_why()}
-            </summary>
-            <span className="flex flex-col gap-1 pt-1">
+          <Disclosure summary={m.readiness_why()}>
+            <span className="flex flex-col gap-1">
               <span>{ruleWords[cell.noRight]()}</span>
               <span>{m.matrix_our_reading()}</span>
             </span>
-          </details>
+          </Disclosure>
         </span>
       ) : null}
       {readOnly ? null : (
-        <Button variant="secondary" onClick={() => onConfirm(cell.row)}>
+        // A class to confirm, or one running out, asks for it; a valid one keeps it quiet.
+        <Button
+          variant={cell.state === 'valid' ? 'ghost' : 'secondary'}
+          className={cell.state === 'valid' ? '-ms-4' : undefined}
+          onClick={() => onConfirm(cell.row)}
+        >
           {cell.state === 'waiting' ? m.matrix_confirm() : m.matrix_reconfirm()}
           {/* The name keeps the visible words first (axe's label-content-name-mismatch). */}
           <VisuallyHidden>

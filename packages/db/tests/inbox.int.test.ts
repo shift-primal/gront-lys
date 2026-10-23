@@ -7,7 +7,7 @@ import {
 import { inboxItems } from '@gront-lys/core/inbox'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createCaseRecord, loadCase, updateCase } from '../src/cases.ts'
-import { countInboxCases, listInboxCases } from '../src/inbox.ts'
+import { listInboxCases } from '../src/inbox.ts'
 import { accessActor, withSchool } from '../src/tenancy.ts'
 import {
   connectTestDbs,
@@ -18,8 +18,7 @@ import {
 } from './support/test-db.ts'
 
 // Spec 0019, AC-6 and AC-8 on the app role: "Send til kontroll" and the moves out of control
-// through `updateCase`, and the inbox SQL's step rule (`viewerRoles`, one row per case, the nav
-// count on the same `picked()`).
+// through `updateCase`, and the inbox SQL's step rule (`viewerRoles`, one row per case).
 describe.skipIf(!testEnv)('the inbox and control on the app role', () => {
   let dbs: TestDbs
   let fx: Fixture
@@ -211,7 +210,6 @@ describe.skipIf(!testEnv)('the inbox and control on the app role', () => {
       const cases = await listInboxCases(tx, input)
       return {
         cases,
-        count: await countInboxCases(tx, input),
         items: inboxItems(cases, {
           viewer: {
             memberId: scope.memberId,
@@ -257,7 +255,7 @@ describe.skipIf(!testEnv)('the inbox and control on the app role', () => {
     expect(await controllers(caseId)).toEqual([])
   })
 
-  it('puts the follow up in the controller’s inbox as "Til kontroll", once, and the count agrees (AC-8)', async () => {
+  it('puts the follow up in the controller’s inbox as "Til kontroll", once (AC-8)', async () => {
     const caseId = await create()
     await send('leader', caseId, 'controller')
     const mine = await inbox('controller')
@@ -265,7 +263,6 @@ describe.skipIf(!testEnv)('the inbox and control on the app role', () => {
     const row = mine.value.cases.find((c) => c.id === caseId)
     expect(row?.viewerRoles).toEqual(['controller'])
     expect(mine.value.cases.filter((c) => c.id === caseId)).toHaveLength(1)
-    expect(mine.value.count).toBe(mine.value.cases.length)
     expect(mine.value.items.find((i) => i.caseId === caseId)).toMatchObject({
       group: 'kontroll',
       action: 'kontroller',
@@ -277,7 +274,6 @@ describe.skipIf(!testEnv)('the inbox and control on the app role', () => {
     expect(
       owner.value.items.find((i) => i.caseId === caseId)?.reason.kind,
     ).toBe('handling')
-    expect(owner.value.count).toBe(owner.value.cases.length)
     for (const name of ['affected', 'leader', 'deputy']) {
       const other = await inbox(name)
       if (!other.ok) throw new Error('no inbox')
@@ -285,7 +281,6 @@ describe.skipIf(!testEnv)('the inbox and control on the app role', () => {
         other.value.cases.map((c) => c.id),
         name,
       ).not.toContain(caseId)
-      expect(other.value.count, name).toBe(other.value.cases.length)
     }
   })
 

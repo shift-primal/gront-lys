@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { nesteCount } from '@gront-lys/core/inbox'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -240,7 +241,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
     ).toBe(false)
   })
 
-  it('counts exactly the items the inbox lists, for each viewer (AC-7)', async () => {
+  it('counts exactly the items the inbox lists in Neste, for each viewer (AC-7; spec 0032, AC-10)', async () => {
     for (const userId of [leaderUser, teacherUser]) {
       const count = await runSchoolAction(deps(userId), {
         action: 'case.list',
@@ -249,7 +250,7 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
       })
       expect(count).toEqual({
         ok: true,
-        value: { count: (await inbox(userId))?.length },
+        value: { count: nesteCount((await inbox(userId)) ?? []) },
       })
     }
   })

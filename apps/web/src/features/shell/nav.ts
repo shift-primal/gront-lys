@@ -4,14 +4,10 @@ import {
   Calendar,
   CalendarRange,
   ClipboardList,
-  Eye,
-  Flag,
   GraduationCap,
   History,
+  House,
   IdCard,
-  Inbox,
-  ListChecks,
-  Plus,
   School,
   Users,
 } from '@gront-lys/ui/icons'
@@ -23,154 +19,186 @@ const everyone: readonly MemberRole[] = [
   'office',
 ]
 const leaderOnly: readonly MemberRole[] = ['faglig_leder']
-// Office is never on a hospitering, so never sees one (spec 0026, AC-10).
+// The annual plan is never for office (spec 0025, AC-13).
 const staff: readonly MemberRole[] = ['faglig_leder', 'deputy_lead', 'teacher']
 const ownCard: readonly MemberRole[] = ['deputy_lead', 'teacher']
 
-// The one navigation list, in the order of the design. It holds only routes that exist, so no item leads to a dead
-// page, and never /styleguide (spec 0005, AC-4). A new page adds its entry here in the same change, with the roles
-// that see it:
+// The grouped navigation (spec 0032, AC-6). It holds only routes that exist, so no item leads to a
+// dead page, and never /styleguide (spec 0005, AC-4). A new page adds its entry here in the same
+// change, with the roles that see it. School pages live under /s/<slug>/ (spec 0006), so each `to`
+// is a route path with `$schoolSlug`. A group with no item for the role is hidden.
 //
-//   Faglig leder:        Oversikt, Innboks, Personer, Skolen, Årsplan, Lærere, Avvik og oppfølging, Rutiner, Rapporter og arkiv, Logg
-//   Faglig medansvarlig: Oversikt, Innboks, Årsplan, Mitt lærerkort, Avvik og oppfølging, Rutiner
-//   Trafikklærer:        Innboks, Meld avvik, Årsplan, Mitt lærerkort, Min side
-//   Kontor:              Innboks, Meld avvik, Rutiner
+//   Faglig leder:        I dag, Saker · Årsplan, Lærere, Møter, Personer · Skoleinformasjon, Logg
+//   Faglig medansvarlig: I dag, Saker · Min plan, Møter, Mitt kort
+//   Trafikklærer:        I dag, Saker · Min plan, Møter, Mitt kort
+//   Kontor:              I dag, Saker, Møter
 //
-// School pages live under /s/<slug>/ (spec 0006), so each item is a route path with `$schoolSlug`.
-// Avvik (spec 0018, AC-13) is the deviation list of "Avvik og oppfølging", for every role, and
-// Tiltak (spec 0019, AC-12) its follow up list, after it, then Møter (spec 0020, AC-14) and
-// TEA-avvik (spec 0021, AC-10), then Hospitering (spec 0026, AC-8) for all but office.
-// Oversikt waits for #29; until then the school opens on Innboks (spec 0007, AC-8).
-export const navItems = [
+// "Konto" (Innstillinger, Meld fra om et problem) sits apart, at the foot of the sidebar and on Meny.
+const today = {
+  to: '/s/$schoolSlug/i-dag',
+  label: () => m.nav_today(),
+  icon: House,
+  roles: everyone,
+  // Shows the number of cases in Neste beside it (spec 0032, AC-10).
+  counts: 'inbox',
+} as const
+
+const cases = {
+  // Every case the member may see, of every kind (spec 0032, AC-14).
+  to: '/s/$schoolSlug/saker',
+  label: () => m.nav_cases(),
+  icon: ClipboardList,
+  roles: everyone,
+  counts: undefined,
+} as const
+
+const annualPlan = {
+  // The leader's plan; a teacher or deputy lead sees "Min plan" there (spec 0025, AC-11).
+  to: '/s/$schoolSlug/arsplan',
+  label: (role: MemberRole) =>
+    role === 'faglig_leder' ? m.nav_annual_plan() : m.nav_my_plan(),
+  icon: CalendarRange,
+  roles: staff,
+  counts: undefined,
+} as const
+
+const meetings = {
+  to: '/s/$schoolSlug/moter',
+  label: () => m.nav_meetings(),
+  icon: Calendar,
+  roles: everyone,
+  counts: undefined,
+} as const
+
+const myCard = {
+  to: '/s/$schoolSlug/mitt-laererkort',
+  label: () => m.nav_my_card(),
+  icon: IdCard,
+  roles: ownCard,
+  counts: undefined,
+} as const
+
+export const navGroups = [
+  { key: 'top', label: undefined, items: [today, cases] },
   {
-    to: '/s/$schoolSlug/innboks',
-    label: () => m.nav_inbox(),
-    icon: Inbox,
-    roles: everyone,
-    // Shows the inbox count beside it (spec 0007, AC-7).
-    counts: 'inbox',
+    key: 'plan',
+    label: () => m.nav_group_plan(),
+    items: [
+      annualPlan,
+      {
+        to: '/s/$schoolSlug/laerere',
+        label: () => m.nav_teachers(),
+        icon: GraduationCap,
+        roles: leaderOnly,
+        counts: undefined,
+      },
+      meetings,
+      {
+        to: '/s/$schoolSlug/personer',
+        label: () => m.nav_people(),
+        icon: Users,
+        roles: leaderOnly,
+        counts: undefined,
+      },
+      myCard,
+    ],
   },
   {
-    // Every deviation the member may see, with filters (spec 0018, AC-13).
-    to: '/s/$schoolSlug/avvik',
-    label: () => m.nav_deviations(),
-    icon: Flag,
-    roles: everyone,
-    counts: undefined,
-  },
-  {
-    // Every follow up the member may see, "Gjelder meg" first for all but leaders (spec 0019,
-    // AC-12).
-    to: '/s/$schoolSlug/tiltak',
-    label: () => m.nav_follow_ups(),
-    icon: ListChecks,
-    roles: everyone,
-    counts: undefined,
-  },
-  {
-    // Every meeting the member may see, the coming ones first (spec 0020, AC-14).
-    to: '/s/$schoolSlug/moter',
-    label: () => m.nav_meetings(),
-    icon: Calendar,
-    roles: everyone,
-    counts: undefined,
-  },
-  {
-    // Every TEA deviation the member may see, the report columns only where they read the report
-    // (spec 0021, AC-10).
-    to: '/s/$schoolSlug/tea-avvik',
-    label: () => m.nav_tea_deviations(),
-    icon: ClipboardList,
-    roles: everyone,
-    counts: undefined,
-  },
-  {
-    // Every hospitering the member may see, the coming ones first (spec 0026, AC-8).
-    to: '/s/$schoolSlug/hospitering',
-    label: () => m.nav_hospitering(),
-    icon: Eye,
-    roles: staff,
-    counts: undefined,
-  },
-  {
-    // The faglig leder's people page (spec 0010, AC-2).
-    to: '/s/$schoolSlug/personer',
-    label: () => m.nav_people(),
-    icon: Users,
-    roles: leaderOnly,
-    counts: undefined,
-  },
-  {
-    // The faglig leder's school page (spec 0011, AC-1).
-    to: '/s/$schoolSlug/skole',
-    label: () => m.nav_school(),
-    icon: School,
-    roles: leaderOnly,
-    counts: undefined,
-  },
-  {
-    // The annual plan (spec 0025, AC-13); a teacher or deputy lead sees "Min plan" there
-    // (AC-11). Never office.
-    to: '/s/$schoolSlug/arsplan',
-    label: () => m.nav_annual_plan(),
-    icon: CalendarRange,
-    roles: staff,
-    counts: undefined,
-  },
-  {
-    // The faglig leder's teacher list (spec 0013, AC-1).
-    to: '/s/$schoolSlug/laerere',
-    label: () => m.nav_teachers(),
-    icon: GraduationCap,
-    roles: leaderOnly,
-    counts: undefined,
-  },
-  {
-    // The faglig leder's school log (spec 0016, AC-1).
-    to: '/s/$schoolSlug/logg',
-    label: () => m.nav_audit_log(),
-    icon: History,
-    roles: leaderOnly,
-    counts: undefined,
-  },
-  {
-    // A teacher's or deputy's own card (spec 0013, AC-1).
-    to: '/s/$schoolSlug/mitt-laererkort',
-    label: () => m.nav_my_card(),
-    icon: IdCard,
-    roles: ownCard,
-    counts: undefined,
-  },
-  {
-    to: '/s/$schoolSlug/meld-avvik',
-    label: () => m.nav_report(),
-    icon: Plus,
-    roles: everyone,
-    counts: undefined,
+    key: 'school',
+    label: () => m.nav_group_school(),
+    items: [
+      {
+        to: '/s/$schoolSlug/skole',
+        label: () => m.nav_school(),
+        icon: School,
+        roles: leaderOnly,
+        counts: undefined,
+      },
+      {
+        to: '/s/$schoolSlug/logg',
+        label: () => m.nav_audit_log(),
+        icon: History,
+        roles: leaderOnly,
+        counts: undefined,
+      },
+    ],
   },
 ] as const
 
-export type NavItem = (typeof navItems)[number]
+export type NavGroup = (typeof navGroups)[number]
+export type NavItem = NavGroup['items'][number]
 
-// The signed in member's role in the open school decides the menu (spec 0006, AC-13).
-export function navFor(role: MemberRole): readonly NavItem[] {
-  return navItems.filter((item) => item.roles.includes(role))
+type RoleGroup = {
+  readonly key: NavGroup['key']
+  readonly label: (() => string) | undefined
+  readonly items: readonly NavItem[]
 }
 
-export function navHref(item: NavItem, schoolSlug: string): string {
-  return item.to.replace('$schoolSlug', schoolSlug)
+// The groups the role sees, each with only its items, empty groups left out (AC-6). A group
+// left with one item for the role (office's Møter) joins the top group, since a heading over a
+// single entry names a group that is not there.
+export function navFor(role: MemberRole): readonly RoleGroup[] {
+  const groups: readonly RoleGroup[] = navGroups.map((group) => ({
+    key: group.key,
+    label: group.label,
+    items: (group.items as readonly NavItem[]).filter((item) =>
+      item.roles.includes(role),
+    ),
+  }))
+  const single = (group: RoleGroup) =>
+    group.key !== 'top' && group.items.length === 1
+  const joined = groups.filter(single).flatMap((group) => group.items)
+  return groups
+    .map((group) =>
+      group.key === 'top'
+        ? { ...group, items: [...group.items, ...joined] }
+        : group,
+    )
+    .filter((group) => group.items.length > 0 && !single(group))
 }
 
-// The title the phone top bar shows: the current nav item, else the app name.
-export function navTitle(pathname: string, schoolSlug?: string): string {
-  const path = pathname.replace(/\/$/, '')
-  const item = schoolSlug
-    ? navItems.find((i) => navHref(i, schoolSlug) === path)
-    : undefined
-  return item?.label() ?? m.app_name()
+// The phone tab bar (spec 0032, AC-8): five tabs chosen by role, Meld in the middle, Meny last.
+export type TabItem =
+  | { readonly kind: 'link'; readonly item: NavItem }
+  | { readonly kind: 'meld' }
+  | { readonly kind: 'menu' }
+
+const fourth: Record<MemberRole, NavItem> = {
+  faglig_leder: annualPlan,
+  deputy_lead: annualPlan,
+  teacher: myCard,
+  office: meetings,
 }
 
-// The count an item shows, if any: the open inbox items for Innboks.
+export function tabsFor(role: MemberRole): readonly TabItem[] {
+  return [
+    { kind: 'link', item: today },
+    { kind: 'link', item: cases },
+    { kind: 'meld' },
+    { kind: 'link', item: fourth[role] },
+    { kind: 'menu' },
+  ]
+}
+
+// A record opened from I dag or Møter lives at Saker's address (`/saker/<ref>?fra=…`), but the list
+// beside it, and so the current place, is the one `fra` names (spec 0032, AC-16).
+const listOwners: Readonly<Record<string, NavItem['to']>> = {
+  'i-dag': today.to,
+  moter: meetings.to,
+}
+
+export function listOwnerOf(location: {
+  readonly pathname: string
+  readonly search: { readonly fra?: unknown }
+}): NavItem['to'] | undefined {
+  const { fra } = location.search
+  if (typeof fra !== 'string' || !/\/saker\/[^/]+$/.test(location.pathname)) {
+    return undefined
+  }
+  return Object.hasOwn(listOwners, fra) ? listOwners[fra] : undefined
+}
+
+// The count an item shows, if any: the cases in Neste for I dag.
 export function navCount(
   item: NavItem,
   school: { readonly inboxCount?: number } | undefined,
@@ -178,7 +206,7 @@ export function navCount(
   return item.counts === 'inbox' ? (school?.inboxCount ?? 0) : 0
 }
 
-// The pill's text, the same in the sidebar and the tab bar: no more than "99+".
+// The count's text, the same in the sidebar and the tab bar: no more than "99+".
 export function navCountText(count: number): string {
   return count > 99 ? m.nav_count_many() : String(count)
 }

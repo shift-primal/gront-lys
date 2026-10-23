@@ -3,17 +3,18 @@ import type { AdminSchool } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
-import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Dialog } from '@gront-lys/ui/dialog'
+import { FactsStrip } from '@gront-lys/ui/facts-strip'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { toast } from '@gront-lys/ui/toast'
-import { Link, useRouter } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useId, useState } from 'react'
 import { OnceLink } from '#/features/invite/once-link'
+import { AdminBackLink } from './back-link'
 import { DpaInputs } from './dpa-fields'
 import { checkWith, type DpaValues, dpaErrors } from './form-words'
 import { LeaderTwoFactor } from './leader-two-factor'
@@ -39,28 +40,27 @@ import {
 export function SchoolAdminPage({ school }: { readonly school: AdminSchool }) {
   const status = schoolStatusWord(school.status)
   return (
-    <>
-      <p>
-        <Link to="/admin">{m.admin_back()}</Link>
-      </p>
-      <PageHeader title={school.displayName} />
-      <Card className="max-w-text">
-        <DescriptionList
-          items={[
-            { term: m.admin_col_slug(), detail: school.slug },
-            { term: m.admin_col_org_number(), detail: school.orgNumber },
-            {
-              term: m.admin_col_status(),
-              detail: <Badge tone={status.tone}>{status.text}</Badge>,
-            },
-          ]}
-        />
-      </Card>
-      <RenameSection school={school} />
-      <DpaSection school={school} />
-      <LeaderSection school={school} />
-      <StatusSection school={school} />
-    </>
+    <div className="flex flex-col gap-5">
+      <AdminBackLink />
+      <div className="flex flex-col gap-2.5">
+        <PageHeader title={school.displayName} />
+        <div>
+          <Badge tone={status.tone}>{status.text}</Badge>
+        </div>
+      </div>
+      <FactsStrip
+        facts={[
+          { label: m.admin_col_slug(), value: school.slug },
+          { label: m.admin_col_org_number(), value: school.orgNumber },
+        ]}
+      />
+      <div className="flex flex-col">
+        <RenameSection school={school} />
+        <DpaSection school={school} />
+        <LeaderSection school={school} />
+        <StatusSection school={school} />
+      </div>
+    </div>
   )
 }
 
@@ -106,10 +106,7 @@ function DpaSection({ school }: { readonly school: AdminSchool }) {
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-xl font-semibold">
-        {m.dpa_title()}
-      </h2>
+    <SectionBlock title={m.dpa_title()} titleId={headingId}>
       <p className="text-text-muted">
         {school.dpa
           ? m.dpa_summary({
@@ -120,11 +117,11 @@ function DpaSection({ school }: { readonly school: AdminSchool }) {
           : m.dpa_lead()}
       </p>
       {closed ? null : (
-        <Card className="max-w-text">
+        <div className="max-w-text">
           <form
             method="post"
             noValidate
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-6"
             onSubmit={(event) => void submit(event)}
           >
             <DpaInputs values={values} errors={errors} onChange={setValues} />
@@ -135,9 +132,9 @@ function DpaSection({ school }: { readonly school: AdminSchool }) {
               </Button>
             </div>
           </form>
-        </Card>
+        </div>
       )}
-    </section>
+    </SectionBlock>
   )
 }
 
@@ -207,10 +204,7 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-xl font-semibold">
-        {m.leader_title()}
-      </h2>
+    <SectionBlock title={m.leader_title()} titleId={headingId}>
       <LeaderLine words={leaderWords(school.leader)} />
       <LeaderTwoFactor school={school} />
       {keptOldName ? (
@@ -235,11 +229,11 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
         />
       ) : null}
       {canInvite ? (
-        <Card className="max-w-text">
+        <div className="max-w-text">
           <form
             method="post"
             noValidate
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-6"
             onSubmit={(event) => {
               event.preventDefault()
               void invite('email')
@@ -310,9 +304,9 @@ function LeaderSection({ school }: { readonly school: AdminSchool }) {
               </Button>
             </div>
           </form>
-        </Card>
+        </div>
       ) : null}
-    </section>
+    </SectionBlock>
   )
 }
 

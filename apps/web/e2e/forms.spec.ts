@@ -28,17 +28,19 @@ test('a required control says Påkrevd in text', async ({ page }) => {
   )
 })
 
-test('an invalid control has aria-invalid and an error with an icon and words, in a live region', async ({
+// The error is read through the control, not as a live region: after a refused submit focus moves
+// to the first field with an error (`InvalidFocus`), so several errors never sound at once.
+test('an invalid control has aria-invalid and an error with an icon and words, read through the control', async ({
   page,
 }) => {
   await open(page)
   const email = page.getByLabel('E-post')
   await expect(email).toHaveAttribute('aria-invalid', 'true')
   const describedBy = (await email.getAttribute('aria-describedby')) ?? ''
-  const alert = page.locator(`[id="${describedBy}"]`)
-  await expect(alert).toHaveAttribute('role', 'alert')
-  await expect(alert).toContainText('Skriv en gyldig e-postadresse')
-  await expect(alert.locator('svg[aria-hidden="true"]')).toHaveCount(1)
+  const error = page.locator(`[id="${describedBy}"]`)
+  await expect(error).not.toHaveAttribute('role', 'alert')
+  await expect(error).toContainText('Skriv en gyldig e-postadresse')
+  await expect(error.locator('svg[aria-hidden="true"]')).toHaveCount(1)
 })
 
 test('the hint is linked to its control', async ({ page }) => {
@@ -82,7 +84,7 @@ test('a select is chosen by keyboard', async ({ page }) => {
   await expect(select).toHaveValue('bergen')
 })
 
-test('focus is a 2px ring with a 2px gap on every kind of control', async ({
+test('focus is a 3px ring with a 2px gap on every kind of control (spec 0032, AC-20)', async ({
   page,
 }) => {
   await open(page)
@@ -111,7 +113,7 @@ test('focus is a 2px ring with a 2px gap on every kind of control', async ({
       const css = getComputedStyle(track)
       return { width: css.outlineWidth, offset: css.outlineOffset }
     })
-    expect(ring).toEqual({ width: '2px', offset: '2px' })
+    expect(ring).toEqual({ width: '3px', offset: '2px' })
   }
 })
 

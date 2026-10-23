@@ -74,10 +74,10 @@ for (const route of routes) {
         const bg = await page.evaluate(
           () => getComputedStyle(document.documentElement).backgroundColor,
         )
-        expect(bg === 'rgb(14, 20, 18)' || bg === 'rgb(246, 247, 245)').toBe(
+        expect(bg === 'rgb(15, 18, 20)' || bg === 'rgb(244, 247, 245)').toBe(
           true,
         )
-        if (theme === 'dark') expect(bg).toBe('rgb(14, 20, 18)')
+        if (theme === 'dark') expect(bg).toBe('rgb(15, 18, 20)')
 
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -141,11 +141,11 @@ test('without JavaScript the page still follows the device setting', async ({
   const bg = await page.evaluate(
     () => getComputedStyle(document.documentElement).backgroundColor,
   )
-  expect(bg).toBe('rgb(14, 20, 18)')
+  expect(bg).toBe('rgb(15, 18, 20)')
   await context.close()
 })
 
-test('Public Sans is served from our own origin and covers æ, ø and å', async ({
+test('Figtree is served from our own origin and covers æ, ø and å (spec 0032, AC-2)', async ({
   page,
   baseURL,
 }) => {
@@ -158,19 +158,20 @@ test('Public Sans is served from our own origin and covers æ, ø and å', async
   expect(fonts.length).toBeGreaterThan(0)
   for (const font of fonts) expect(new URL(font).origin).toBe(baseURL)
   const loaded = await page.evaluate(() =>
-    document.fonts.check('16px "Public Sans Variable"', 'æøåÆØÅ'),
+    document.fonts.check('16px "Figtree Variable"', 'æøåÆØÅ'),
   )
   expect(loaded).toBe(true)
   const family = await page.evaluate(
     () => getComputedStyle(document.body).fontFamily,
   )
-  expect(family).toContain('Public Sans Variable')
+  expect(family).toContain('Figtree Variable')
 })
 
 test('body text is 16px with line height 1.5', async ({ page }) => {
   await page.goto('/')
+  // A paragraph of running text, not the public page's larger lead (spec 0032, AC-24).
   const style = await page.evaluate(() => {
-    const p = document.querySelector('main p')
+    const p = document.querySelector('main section p')
     if (!p) return undefined
     const css = getComputedStyle(p)
     return { size: css.fontSize, line: css.lineHeight }

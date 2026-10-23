@@ -1,11 +1,11 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { Panel } from '@gront-lys/ui/panel'
 import { useForm } from '@tanstack/react-form'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { z } from 'zod'
@@ -87,11 +87,11 @@ export function CodeStep({
             : m.two_factor_recovery_lead()
         }
       />
-      <Card>
+      <Panel>
         <form
           method="post"
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault()
             void form.handleSubmit()
@@ -144,7 +144,7 @@ export function CodeStep({
             )}
           </form.Subscribe>
         </form>
-      </Card>
+      </Panel>
       <div className="flex flex-col items-start gap-2">
         <Button variant="ghost" onClick={switchKind}>
           {kind === 'app'

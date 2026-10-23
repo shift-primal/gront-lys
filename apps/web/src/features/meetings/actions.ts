@@ -248,6 +248,8 @@ export type MeetingList = {
   // Whether the viewer sees any meeting at all, for the empty state; only asked on page one.
   readonly anyVisible: boolean | undefined
   readonly today: string
+  // When the list was read, so a row's countdown counts days the way the server did.
+  readonly now: Date
 }
 
 export type MeetingListData = MeetingListFilters & {
@@ -267,7 +269,8 @@ export async function listMeetingsAction({
   actor,
   data,
 }: SchoolHandlerContext<MeetingListData>) {
-  const today = osloDay(new Date())
+  const now = new Date()
+  const today = osloDay(now)
   const canCreate = meeting.creators.includes(actor.role)
   const members = canCreate ? await activeMembers(tx) : undefined
   const participant =
@@ -320,6 +323,7 @@ export async function listMeetingsAction({
     canCreate,
     anyVisible,
     today,
+    now,
   }
   return { ok: true as const, value }
 }

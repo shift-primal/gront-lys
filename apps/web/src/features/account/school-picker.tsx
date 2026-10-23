@@ -1,15 +1,8 @@
 import type { MemberRole, SchoolAccess } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge, type BadgeTone } from '@gront-lys/ui/badge'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '@gront-lys/ui/table'
 import { Link } from '@tanstack/react-router'
 import { roleLabel } from './labels'
 
@@ -35,7 +28,7 @@ export function accessLabel(access: PickerSchool['access']): string {
 }
 
 // /velg-skole: each school's name, the person's role there, and the paused or read only marker,
-// linking to /s/<slug> (spec 0006, AC-16).
+// as rows linking to the school's I dag (spec 0006, AC-16; spec 0032, AC-11).
 export function SchoolPicker({
   schools,
 }: {
@@ -47,38 +40,25 @@ export function SchoolPicker({
         title={m.landing_picker_title()}
         lead={m.landing_picker_lead()}
       />
-      <Table caption={m.landing_picker_caption()}>
-        <TableHead>
-          <TableRow>
-            <TableHeaderCell>{m.landing_picker_school()}</TableHeaderCell>
-            <TableHeaderCell>{m.landing_picker_role()}</TableHeaderCell>
-            <TableHeaderCell>{m.landing_picker_state()}</TableHeaderCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {schools.map((school) => {
-            const badge = accessBadge[school.access]
-            return (
-              <TableRow key={school.slug}>
-                <TableCell label={m.landing_picker_school()} header>
-                  <Link
-                    to="/s/$schoolSlug/innboks"
-                    params={{ schoolSlug: school.slug }}
-                  >
-                    {school.displayName}
-                  </Link>
-                </TableCell>
-                <TableCell label={m.landing_picker_role()}>
-                  {roleLabel(school.role)}
-                </TableCell>
-                <TableCell label={m.landing_picker_state()}>
-                  <Badge tone={badge.tone}>{badge.label()}</Badge>
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
+      <ListRows aria-label={m.landing_picker_caption()}>
+        {schools.map((school) => {
+          const badge = accessBadge[school.access]
+          return (
+            <ListRow
+              key={school.slug}
+              render={
+                <Link
+                  to="/s/$schoolSlug/i-dag"
+                  params={{ schoolSlug: school.slug }}
+                />
+              }
+              title={school.displayName}
+              meta={roleLabel(school.role)}
+              trail={<Badge tone={badge.tone}>{badge.label()}</Badge>}
+            />
+          )
+        })}
+      </ListRows>
     </>
   )
 }

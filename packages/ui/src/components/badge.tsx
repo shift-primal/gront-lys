@@ -6,23 +6,14 @@ import { Icon } from './icon'
 export type BadgeTone = 'ok' | 'warning' | 'danger' | 'info' | 'neutral'
 
 const tones = {
-  ok: { icon: Check, className: 'border-ok-bd bg-ok-bg text-ok' },
-  warning: {
-    icon: TriangleAlert,
-    className: 'border-warning-bd bg-warning-bg text-warning',
-  },
-  danger: {
-    icon: CircleAlert,
-    className: 'border-danger-bd bg-danger-bg text-danger',
-  },
-  info: { icon: Info, className: 'border-info-bd bg-info-bg text-info' },
-  neutral: {
-    icon: Circle,
-    className: 'border-border-control bg-surface text-text',
-  },
+  ok: { icon: Check, className: 'bg-ok-bg text-ok' },
+  warning: { icon: TriangleAlert, className: 'bg-warning-bg text-warning' },
+  danger: { icon: CircleAlert, className: 'bg-danger-bg text-danger' },
+  info: { icon: Info, className: 'bg-info-bg text-info' },
+  neutral: { icon: Circle, className: 'bg-note text-text' },
 } as const
 
-// The icon for each tone, for anything else that shows a status (a stat tile, a group heading, an icon tile).
+// The icon for each tone, for anything else that shows a status (the status band, a group heading).
 export const toneIcons = {
   ok: Check,
   warning: TriangleAlert,
@@ -31,7 +22,8 @@ export const toneIcons = {
   neutral: Circle,
 } as const satisfies Record<BadgeTone, unknown>
 
-// A short status label (spec 0005, AC-9). It always shows an icon and words, never colour alone.
+// A short status label, the square status chip (spec 0005, AC-9; spec 0032). It always shows an icon
+// and words on the tone's fill, never colour alone.
 // The tone is chosen by the caller from a domain status; Badge knows nothing about statuses.
 export function Badge({
   tone,
@@ -46,7 +38,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-control border px-2 py-0.5 text-sm font-medium',
+        'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-badge ps-2 pe-2.5 text-sm font-semibold',
         toneClass,
         className,
       )}

@@ -5,8 +5,10 @@ import {
   expect,
   freshIp,
   open,
+  openReceiptCase,
   signedInContext,
   test,
+  unfoldAll,
 } from './support/fixtures'
 import { settled } from './support/settled'
 
@@ -41,14 +43,14 @@ test('the faglig leder removes the text of an entry, with a reason', async ({
 
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
   const tp = asTeacher.page
-  await open(tp, `${base}/meld-avvik`)
+  await open(tp, `${base}/meld/avvik`)
   await tp
     .getByLabel('Hva slags avvik?')
     .selectOption({ label: 'Nestenulykke' })
   await tp.getByLabel('Kort tittel').fill('Bremset sent')
   await tp.getByLabel('Hva skjedde?').fill('Elev E-4821 bremset for sent.')
   await tp.getByRole('button', { name: 'Meld avvik' }).click()
-  await tp.waitForURL(`**${base}/sak/AVV-*`)
+  await openReceiptCase(tp)
   await expect(tp.getByRole('button', { name: 'Fjern innhold' })).toHaveCount(0)
 
   const context = await browser.newContext({
@@ -58,7 +60,9 @@ test('the faglig leder removes the text of an entry, with a reason', async ({
     extraHTTPHeaders: { 'x-real-ip': freshIp() },
   })
   const page = await context.newPage()
-  await open(page, `${base}/sak/AVV-1`)
+  await open(page, `${base}/saker/AVV-1`)
+  // A record opens only its current step's sections (spec 0032, AC-17).
+  await unfoldAll(page)
   const facts = page.getByRole('region', { name: 'Fakta' })
   await facts.getByLabel(/^Faktum/).fill('Ola Nordmann satt på i bilen.')
   await facts.getByRole('button', { name: 'Legg til' }).click()

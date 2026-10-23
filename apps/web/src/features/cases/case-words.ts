@@ -1,6 +1,12 @@
-import { type Severity, severities } from '@gront-lys/core/cases'
+import {
+  type CaseStage,
+  caseTypeOf,
+  type Severity,
+  severities,
+} from '@gront-lys/core/cases'
 import type { CaseBadge } from '@gront-lys/core/inbox'
 import { m } from '@gront-lys/i18n/messages'
+import type { BadgeTone } from '@gront-lys/ui/badge'
 import {
   type RefusalOf,
   type RefusalWords,
@@ -184,6 +190,41 @@ export function caseBadgeWord(badge: CaseBadge, type?: string): string {
   return badgeWord(badge)
 }
 
+// The record's status chip (spec 0032, AC-17; design.md "The record"): where the case stands,
+// never the deadline, which the facts strip under it already gives in days and as a date. A
+// meeting past its date with no minutes still reads "Referat mangler", and a backfilled TEA case
+// "Etterregistrering".
+export function recordState(c: {
+  readonly type: string
+  readonly stage: CaseStage
+  readonly step: string
+  readonly backfill: boolean
+  readonly minutesMissing: boolean
+}): { readonly word: string; readonly tone: BadgeTone } {
+  const dated = caseTypeOf(c.type).dateKind === 'date'
+  if (c.stage === 'closed') return { word: m.badge_closed(), tone: 'ok' }
+  if (c.stage === 'cancelled') {
+    return {
+      word: dated ? stepLabel(c.type, 'cancelled') : m.badge_cancelled(),
+      tone: 'neutral',
+    }
+  }
+  if (c.backfill) return { word: m.tea_badge_backfill(), tone: 'neutral' }
+  if (c.minutesMissing) {
+    return { word: m.meeting_minutes_missing(), tone: 'warning' }
+  }
+  if (c.type === 'follow_up' && c.step === 'for_control') {
+    return { word: m.badge_for_control(), tone: 'info' }
+  }
+  if (c.stage === 'new') {
+    return { word: dated ? m.badge_planned() : m.badge_new(), tone: 'info' }
+  }
+  return {
+    word: dated ? m.record_state_held() : m.badge_handling(),
+    tone: 'neutral',
+  }
+}
+
 // A meeting's due date is its date (spec 0020, AC-1): soon reads "Møte 12. november", past it
 // while open reads "Referat mangler" (AC-14), never "Forfalt", and a cancelled one "Avlyst".
 function meetingBadgeWord(badge: CaseBadge): string {
@@ -236,6 +277,14 @@ function teaBadgeWord(badge: CaseBadge): string {
   }
 }
 
+const teaNextLines: Readonly<Record<string, () => string>> = {
+  reported: m.case_next_tea_reported,
+  investigating: m.case_next_tea_investigating,
+  correcting: m.case_next_tea_correcting,
+  notifying: m.case_next_tea_notifying,
+  verifying: m.case_next_tea_verifying,
+}
+
 export function nextStepLine(page: CasePageData): string {
   // A follow up waits for its owner, not for a leader's assessment (spec 0019, AC-1).
   if (page.type === 'follow_up' && page.stage === 'new') {
@@ -282,6 +331,13 @@ export function nextStepLine(page: CasePageData): string {
       ? m.case_next_hospitering_closed_count()
       : m.case_next_hospitering_closed()
   }
+  // A TEA deviation says what this step asks of the one who moves it (spec 0021, AC-4); everyone
+  // else reads the plain lines below.
+  const teaLine =
+    page.type === 'tea_deviation' && page.offered.moves.length > 0
+      ? teaNextLines[page.step]
+      : undefined
+  if (teaLine) return teaLine()
   switch (page.stage) {
     case 'closed':
       return m.case_next_closed()

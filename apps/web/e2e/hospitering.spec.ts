@@ -1,6 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, open, signedInContext, test } from './support/fixtures'
+import {
+  expect,
+  open,
+  openReceiptCase,
+  signedInContext,
+  test,
+} from './support/fixtures'
 import { holdToasts, settled } from './support/settled'
 
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
@@ -24,7 +30,7 @@ async function sideways(page: Page) {
 // teacher from the empty "Hospitering" list, marks it done, closes it with a reason in place of
 // the joint closing, counts it on the teacher's line in the annual plan, and finds it under
 // "Tidligere"; "Opprett tiltak" and "Ta opp i møte" sit under "Flere valg".
-test('the faglig leder plans, closes and counts a hospitering, and finds it on the list', async ({
+test('the faglig leder plans, closes and counts a hospitering, and finds it in Saker', async ({
   browser,
   baseURL,
   data,
@@ -61,15 +67,15 @@ test('the faglig leder plans, closes and counts a hospitering, and finds it on t
     viewport: phone,
   })
 
-  // The empty list offers "Ny hospitering".
+  // The old list lands on Saker under the Hospitering chip (spec 0032, AC-23); nothing yet.
   await open(page, `${base}/hospitering`)
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Hospitering' }),
-  ).toBeVisible()
-  await expect(page.getByText('Ingen hospiteringer ennå')).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`${base}/saker\\?type=hos$`))
+  await expect(page.getByText('Ingen saker passer filteret')).toBeVisible()
   expect(await axeViolations(page), 'axe on the empty list').toEqual([])
-  await page.getByRole('link', { name: 'Ny hospitering' }).click()
-  await page.waitForURL(`**${base}/hospitering/ny`)
+  // Meld leads to "Ny hospitering" (AC-19).
+  await open(page, `${base}/meld`)
+  await page.getByRole('link', { name: /^Hospitering/ }).click()
+  await page.waitForURL(`**${base}/meld/hospitering`)
 
   await page
     .getByLabel('Hva slags')
@@ -86,7 +92,7 @@ test('the faglig leder plans, closes and counts a hospitering, and finds it on t
   expect(await axeViolations(page), 'axe on the form').toEqual([])
   expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await page.getByRole('button', { name: 'Lagre hospiteringen' }).click()
-  await page.waitForURL(/\/sak\/HOS-1$/)
+  await openReceiptCase(page)
 
   // Marked done, then closed with a reason in place of the joint closing.
   await page.getByRole('button', { name: 'Flytt til gjennomført' }).click()
@@ -128,17 +134,13 @@ test('the faglig leder plans, closes and counts a hospitering, and finds it on t
   ).toBeVisible()
   await page.keyboard.press('Escape')
 
-  // The list: closed, so under "Tidligere", with the observed teacher's name.
-  await open(page, `${base}/hospitering`)
-  await expect(page.getByText('Ingen kommende hospiteringer')).toBeVisible()
-  expect(await axeViolations(page), 'axe on an empty tab').toEqual([])
-  await page.getByRole('link', { name: 'Tidligere', exact: true }).click()
-  await page.waitForURL(/fane=tidligere/)
-  const table = page.getByRole('table', {
-    name: 'Tidligere hospiteringer, den siste først',
+  // Saker: closed, so under Lukket, with the day it closed (spec 0032, AC-14).
+  await open(page, `${base}/saker?type=hos&status=closed`)
+  const row = page.getByRole('link', {
+    name: /^HOS-1: Faglig leders hospitering/,
   })
-  await expect(table.getByText('Kari Lærer')).toBeVisible()
-  await expect(table.getByText('Faglig leders hospitering')).toBeVisible()
+  await expect(row).toBeVisible()
+  await expect(row).toContainText('Lukket')
   expect(await axeViolations(page), 'axe on the list').toEqual([])
   expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
 })

@@ -1,5 +1,6 @@
 import {
   caseListMe,
+  countdownView,
   type MeetingListCursor,
   type MeetingListFilters,
   type MeetingListRow,
@@ -8,32 +9,26 @@ import {
   meetingListTabs,
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
-import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
 import { cn } from '@gront-lys/ui/cn'
+import { Drawer } from '@gront-lys/ui/drawer'
 import { EmptyState } from '@gront-lys/ui/empty-state'
 import { Field } from '@gront-lys/ui/field'
 import { Icon } from '@gront-lys/ui/icon'
-import { Plus } from '@gront-lys/ui/icons'
+import { Plus, SlidersHorizontal } from '@gront-lys/ui/icons'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { KindBadge } from '@gront-lys/ui/kind-badge'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '@gront-lys/ui/table'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { badgeCode, CaseCountdown, heldEvent } from '#/features/cases/case-row'
 import { categoryLabel, dayText, stepLabel } from '#/features/cases/labels'
-import { nameText, stageTones } from '#/features/cases/list-words'
+import { moterTarget } from '#/features/cases/split-search'
 import type { MeetingList } from './actions'
 import {
-  meetingFiltersOf,
   meetingFiltersPlain,
   meetingSearchOf,
   meetingTabWords,
@@ -46,22 +41,20 @@ type More = {
   readonly next: MeetingListCursor | undefined
 }
 
-const captions: Readonly<Record<MeetingListTab, () => string>> = {
-  kommende: () => m.meetings_caption(),
-  tidligere: () => m.meetings_caption_past(),
-}
-
 // /s/<slug>/moter (spec 0020, AC-14): "Kommende", every open meeting the viewer may see, the
 // earliest date first, or "Tidligere", every closed or cancelled one, the latest first, 50 a page
 // with "Vis flere", filtered by "Hva slags", "Deltaker" and "Status". An open meeting dated
 // before today shows "Referat mangler", and a closed one "Lest av" (`x av y`). "Nytt møte" only
-// for those who may create one. At 390px each row is a card.
+// for those who may create one. Rows in the one row pattern, the filters in the Filtrer sheet, and
+// beside an open meeting the list's heading is an `h2` and its row marked (spec 0032, AC-15, AC-16).
 export function MeetingListPage({
   schoolSlug,
   list,
+  selected,
 }: {
   readonly schoolSlug: string
   readonly list: MeetingList
+  readonly selected?: string | undefined
 }) {
   const [more, setMore] = useState<More | undefined>(undefined)
   const [loading, setLoading] = useState(false)
@@ -107,7 +100,7 @@ export function MeetingListPage({
   const create = (variant: 'primary' | 'secondary') =>
     list.canCreate ? (
       <Link
-        to="/s/$schoolSlug/moter/ny"
+        to="/s/$schoolSlug/meld/mote"
         params={{ schoolSlug }}
         className={cn(buttonStyles({ variant }), 'no-underline')}
       >
@@ -119,21 +112,18 @@ export function MeetingListPage({
   if (rows.length === 0 && list.anyVisible === false) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title={m.meetings_title()} lead={m.meetings_lead()} />
+        <PageHeader
+          title={m.meetings_title()}
+          lead={m.meetings_lead()}
+          level={selected ? 2 : 1}
+        />
         <EmptyState
           heading={m.meetings_none_heading()}
           text={list.canCreate ? m.meetings_empty() : m.meetings_empty_member()}
           action={
             create('primary') ?? (
-              <Link
-                to="/s/$schoolSlug/innboks"
-                params={{ schoolSlug }}
-                className={cn(
-                  buttonStyles({ variant: 'secondary' }),
-                  'no-underline',
-                )}
-              >
-                {m.nav_inbox()}
+              <Link to="/s/$schoolSlug/i-dag" params={{ schoolSlug }}>
+                {m.nav_go_today()}
               </Link>
             )
           }
@@ -148,43 +138,39 @@ export function MeetingListPage({
         title={m.meetings_title()}
         lead={m.meetings_lead()}
         actions={create('secondary')}
+        level={selected ? 2 : 1}
       />
-      <Tabs schoolSlug={schoolSlug} />
-      <section aria-labelledby="moter-fane" className="flex flex-col gap-4">
-        <h2 id="moter-fane" className="text-xl">
+      {/* Filtrer sits on the tabs' row, as it sits beside the chips in Saker. */}
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <Tabs schoolSlug={schoolSlug} list={list} selected={selected} />
+        </div>
+        <FilterSheet schoolSlug={schoolSlug} list={list} selected={selected} />
+      </div>
+      <section aria-labelledby="moter-fane" className="flex flex-col gap-3">
+        {/* The tab above already shows its name, so the heading is there for screen readers. */}
+        <h2 id="moter-fane" className="sr-only">
           {meetingTabWords[tab]()}
         </h2>
-        <Filters schoolSlug={schoolSlug} list={list} />
         {rows.length === 0 ? (
-          <Empty schoolSlug={schoolSlug} filters={list.filters} />
+          <Empty
+            schoolSlug={schoolSlug}
+            filters={list.filters}
+            selected={selected}
+          />
         ) : (
-          <Table caption={captions[tab]()}>
-            <TableHead>
-              <tr>
-                <TableHeaderCell>{m.meetings_col_when()}</TableHeaderCell>
-                <TableHeaderCell>{m.meetings_col_kind()}</TableHeaderCell>
-                <TableHeaderCell>{m.meetings_col_title()}</TableHeaderCell>
-                <TableHeaderCell>
-                  {m.meetings_col_participants()}
-                </TableHeaderCell>
-                <TableHeaderCell>{m.meetings_col_status()}</TableHeaderCell>
-                {tab === 'tidligere' ? (
-                  <TableHeaderCell>{m.meetings_col_read()}</TableHeaderCell>
-                ) : null}
-              </tr>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => (
-                <Row
-                  key={row.reference}
-                  schoolSlug={schoolSlug}
-                  row={row}
-                  today={list.today}
-                  showsReads={tab === 'tidligere'}
-                />
-              ))}
-            </TableBody>
-          </Table>
+          <ListRows>
+            {rows.map((row) => (
+              <Row
+                key={row.reference}
+                schoolSlug={schoolSlug}
+                row={row}
+                list={list}
+                showsReads={tab === 'tidligere'}
+                selected={row.reference === selected}
+              />
+            ))}
+          </ListRows>
         )}
       </section>
       {next === undefined ? null : (
@@ -215,25 +201,6 @@ function whenText(row: MeetingListRow, today: string): string {
   return row.startsAt ? m.meetings_when({ date, time: row.startsAt }) : date
 }
 
-// "Deltakere": the first two names, then "+n" (said as "og n til").
-function Participants({ row }: { readonly row: MeetingListRow }) {
-  const participants = row.participants
-  if (!participants) return null
-  const names = participants.names.map(nameText).join(', ')
-  if (participants.more === 0) return <span>{names}</span>
-  return (
-    <span>
-      {names}{' '}
-      <span aria-hidden="true">
-        {m.meetings_participants_more({ count: participants.more })}
-      </span>
-      <span className="sr-only">
-        {m.meetings_participants_more_label({ count: participants.more })}
-      </span>
-    </span>
-  )
-}
-
 // "Lest av" on a closed meeting: `x av y`; on a cancelled one there are no minutes to read.
 function readText(row: MeetingListRow): string {
   return row.readBy
@@ -244,74 +211,85 @@ function readText(row: MeetingListRow): string {
     : m.meetings_read_none()
 }
 
+// One meeting as a row (spec 0032, AC-11): the badge, the title, when and what kind (and "Lest av"
+// under "Tidligere"), and the countdown to its date, "referat mangler" once it has passed with no
+// minutes. It opens the meeting's one address with Møter beside it (`fra=moter`).
 function Row({
   schoolSlug,
   row,
-  today,
+  list,
   showsReads,
+  selected,
 }: {
   readonly schoolSlug: string
   readonly row: MeetingListRow
-  readonly today: string
+  readonly list: MeetingList
   readonly showsReads: boolean
+  readonly selected: boolean
 }) {
+  const when = whenText(row, list.today)
+  const kind = categoryLabel('meeting', row.category)
+  const view = countdownView(
+    {
+      dueOn: row.dueOn,
+      stage: row.stage,
+      backfill: false,
+      minutesMissing: row.minutesMissing,
+      held: heldEvent('meeting', row.stage),
+    },
+    list.now,
+  )
   return (
-    <TableRow>
-      <TableCell label={m.meetings_col_when()} header>
+    <ListRow
+      render={
         <Link
           id={rowLinkId(row.reference)}
-          to="/s/$schoolSlug/sak/$reference"
+          to="/s/$schoolSlug/saker/$reference"
           params={{ schoolSlug, reference: row.reference }}
-          className="font-semibold text-text underline underline-offset-2 visited:text-text"
-        >
-          {whenText(row, today)}
-        </Link>
-      </TableCell>
-      <TableCell label={m.meetings_col_kind()}>
-        {categoryLabel('meeting', row.category)}
-      </TableCell>
-      <TableCell label={m.meetings_col_title()}>
-        <span className="break-words">{row.title}</span>
-      </TableCell>
-      <TableCell label={m.meetings_col_participants()}>
-        <Participants row={row} />
-      </TableCell>
-      <TableCell label={m.meetings_col_status()}>
-        <span className="flex flex-wrap items-center gap-2">
-          <Badge tone={stageTones[row.stage]}>
-            {stepLabel('meeting', row.step)}
-          </Badge>
-          {row.minutesMissing ? (
-            <Badge tone="warning">{m.meeting_minutes_missing()}</Badge>
-          ) : null}
-        </span>
-      </TableCell>
-      {showsReads ? (
-        <TableCell label={m.meetings_col_read()}>{readText(row)}</TableCell>
-      ) : null}
-    </TableRow>
+          search={{ fra: 'moter', ...meetingSearchOf(list.filters) }}
+        />
+      }
+      reference={row.reference}
+      lead={<KindBadge kind="mot" code={badgeCode(row.reference)} />}
+      title={row.title}
+      meta={
+        showsReads
+          ? m.meetings_row_meta_read({ when, kind, read: readText(row) })
+          : m.meetings_row_meta({ when, kind })
+      }
+      trail={<CaseCountdown view={view} type="meeting" />}
+      selected={selected}
+    />
   )
 }
 
 // "Kommende" and "Tidligere" as links in a `TabNav`, each a whole URL, marked as the current page
 // when the list shows that tab. The filters carry over to the other tab, all but "Status", whose
-// steps belong to one tab only. Built on the URL as it is now, like the filters.
-function Tabs({ schoolSlug }: { readonly schoolSlug: string }) {
+// steps belong to one tab only. Beside an open record the record stays open.
+function Tabs({
+  schoolSlug,
+  list,
+  selected,
+}: {
+  readonly schoolSlug: string
+  readonly list: MeetingList
+  readonly selected: string | undefined
+}) {
+  const { filters } = list
   return (
     <TabNav label={m.meetings_tabs()}>
       {meetingListTabs.map((key) => (
         <Link
           key={key}
-          to="/s/$schoolSlug/moter"
-          params={{ schoolSlug }}
-          search={(current) => {
-            const filters = meetingFiltersOf(current)
-            return meetingSearchOf(
+          {...moterTarget(
+            schoolSlug,
+            selected,
+            meetingSearchOf(
               filters.tab === key
                 ? filters
                 : { ...filters, tab: key, status: undefined },
-            )
-          }}
+            ),
+          )}
           activeOptions={{ exact: true, includeSearch: true }}
           className={tabLinkStyles}
         >
@@ -324,82 +302,135 @@ function Tabs({ schoolSlug }: { readonly schoolSlug: string }) {
 
 const stepWords = (step: MeetingListStep) => stepLabel('meeting', step)
 
-// "Hva slags", "Deltaker" and "Status" (AC-14). Each change is a new URL, a value equal to its
-// default left out of it. A change builds on the URL as it is now, not on the rows last loaded, so
-// two quick changes in a row both hold.
-function Filters({
+// "Hva slags", "Deltaker" and "Status" (AC-14), in the Filtrer sheet (spec 0032, AC-15): a bottom
+// sheet on a phone, a dialog from 1024px. The choices apply on "Vis møter" as a new URL, each value
+// equal to its default left out of it, the tab kept.
+function FilterSheet({
   schoolSlug,
   list,
+  selected,
 }: {
   readonly schoolSlug: string
   readonly list: MeetingList
+  readonly selected: string | undefined
 }) {
   const navigate = useNavigate()
   const { filters } = list
-  const go = (change: Partial<MeetingListFilters>) =>
-    void navigate({
-      to: '/s/$schoolSlug/moter',
-      params: { schoolSlug },
-      search: (current) =>
-        meetingSearchOf({ ...meetingFiltersOf(current), ...change }),
-    })
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(filters)
+  const count = [filters.category, filters.participant, filters.status].filter(
+    (value) => value !== undefined,
+  ).length
   return (
-    <search className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Field label={m.meetings_filter_kind()}>
-        <Select
-          name="category"
-          value={filters.category ?? ''}
-          onChange={(e) =>
-            go({
-              category: (e.target.value ||
-                undefined) as MeetingListFilters['category'],
-            })
+    <>
+      <div className="shrink-0">
+        <Button
+          variant="secondary"
+          aria-label={
+            count > 0 ? m.saker_filter_count_label({ count }) : undefined
           }
+          onClick={() => {
+            setDraft(filters)
+            setOpen(true)
+          }}
         >
-          <option value="">{m.meetings_kind_all()}</option>
-          {list.categories.map((c) => (
-            <option key={c} value={c}>
-              {categoryLabel('meeting', c)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={m.meetings_filter_participant()}>
-        <Select
-          name="deltaker"
-          value={filters.participant ?? ''}
-          onChange={(e) => go({ participant: e.target.value || undefined })}
+          <Icon icon={SlidersHorizontal} />
+          {count > 0 ? m.saker_filter_count({ count }) : m.saker_filter()}
+        </Button>
+      </div>
+      <Drawer
+        open={open}
+        onOpenChange={setOpen}
+        title={m.meetings_filter_title()}
+        side="bottom"
+      >
+        <form
+          className="flex flex-col gap-6"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setOpen(false)
+            void navigate(
+              moterTarget(schoolSlug, selected, meetingSearchOf(draft)),
+            )
+          }}
         >
-          <option value="">{m.meetings_participant_all()}</option>
-          <option value={caseListMe}>{m.meetings_participant_me()}</option>
-          {(list.members ?? []).map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={m.meetings_filter_status()}>
-        <Select
-          name="status"
-          value={filters.status ?? ''}
-          onChange={(e) =>
-            go({
-              status: (e.target.value || undefined) as
-                | MeetingListStep
-                | undefined,
-            })
-          }
-        >
-          <option value="">{m.meetings_status_all()}</option>
-          {list.steps.map((s) => (
-            <option key={s} value={s}>
-              {stepWords(s)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-    </search>
+          <Field label={m.meetings_filter_kind()}>
+            <Select
+              name="category"
+              value={draft.category ?? ''}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  category: (e.target.value ||
+                    undefined) as MeetingListFilters['category'],
+                })
+              }
+            >
+              <option value="">{m.meetings_kind_all()}</option>
+              {list.categories.map((c) => (
+                <option key={c} value={c}>
+                  {categoryLabel('meeting', c)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={m.meetings_filter_participant()}>
+            <Select
+              name="deltaker"
+              value={draft.participant ?? ''}
+              onChange={(e) =>
+                setDraft({ ...draft, participant: e.target.value || undefined })
+              }
+            >
+              <option value="">{m.meetings_participant_all()}</option>
+              <option value={caseListMe}>{m.meetings_participant_me()}</option>
+              {(list.members ?? []).map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={m.meetings_filter_status()}>
+            <Select
+              name="status"
+              value={draft.status ?? ''}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  status: (e.target.value || undefined) as
+                    | MeetingListStep
+                    | undefined,
+                })
+              }
+            >
+              <option value="">{m.meetings_status_all()}</option>
+              {list.steps.map((s) => (
+                <option key={s} value={s}>
+                  {stepWords(s)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setDraft({
+                  tab: draft.tab,
+                  status: undefined,
+                  participant: undefined,
+                  category: undefined,
+                })
+              }
+            >
+              {m.saker_filter_reset()}
+            </Button>
+            <Button type="submit">{m.meetings_filter_apply()}</Button>
+          </div>
+        </form>
+      </Drawer>
+    </>
   )
 }
 
@@ -408,9 +439,11 @@ function Filters({
 function Empty({
   schoolSlug,
   filters,
+  selected,
 }: {
   readonly schoolSlug: string
   readonly filters: MeetingListFilters
+  readonly selected: string | undefined
 }) {
   if (!meetingFiltersPlain(filters)) {
     return (
@@ -419,14 +452,16 @@ function Empty({
         text={m.meetings_filter_empty()}
         action={
           <Link
-            to="/s/$schoolSlug/moter"
-            params={{ schoolSlug }}
-            search={meetingSearchOf({
-              tab: filters.tab,
-              status: undefined,
-              participant: undefined,
-              category: undefined,
-            })}
+            {...moterTarget(
+              schoolSlug,
+              selected,
+              meetingSearchOf({
+                tab: filters.tab,
+                status: undefined,
+                participant: undefined,
+                category: undefined,
+              }),
+            )}
             className={cn(
               buttonStyles({ variant: 'secondary' }),
               'no-underline',
@@ -454,9 +489,11 @@ function Empty({
       }
       action={
         <Link
-          to="/s/$schoolSlug/moter"
-          params={{ schoolSlug }}
-          search={meetingSearchOf({ ...filters, tab: other })}
+          {...moterTarget(
+            schoolSlug,
+            selected,
+            meetingSearchOf({ ...filters, tab: other }),
+          )}
           className={cn(buttonStyles({ variant: 'secondary' }), 'no-underline')}
         >
           {other === 'kommende'

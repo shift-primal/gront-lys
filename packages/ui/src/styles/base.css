@@ -1,6 +1,6 @@
 /* biome-ignore-all lint/complexity/noImportantStyles: the reduced motion reset must beat every utility class */
 @import 'tailwindcss';
-@import '@fontsource-variable/public-sans/index.css';
+@import '@fontsource-variable/figtree/index.css';
 @import './tokens.css';
 
 /* The default palette is off: only the token colours compile (spec 0005, AC-1). */
@@ -12,14 +12,26 @@
   --color-text-muted: var(--c-text-muted);
   --color-border: var(--c-border);
   --color-border-control: var(--c-border-control);
+  --color-hover: var(--c-hover);
+  --color-note: var(--c-note);
   --color-primary: var(--c-primary);
   --color-primary-hover: var(--c-primary-hover);
   --color-primary-active: var(--c-primary-active);
   --color-on-primary: var(--c-on-primary);
   --color-checked: var(--c-checked);
   --color-on-checked: var(--c-on-checked);
+  --color-meld: var(--c-meld);
+  --color-on-meld: var(--c-on-meld);
   --color-focus: var(--c-focus);
   --color-focus-offset: var(--c-focus-offset);
+  --color-head: var(--c-head);
+  --color-head-text: var(--c-head-text);
+  --color-head-text-muted: var(--c-head-text-muted);
+  --color-head-border: var(--c-head-border);
+  --color-head-hover: var(--c-head-hover);
+  --color-mark-tile: var(--c-mark-tile);
+  --color-lens: var(--c-lens);
+  --color-lens-glow: var(--c-lens-glow);
   --color-ok: var(--c-ok);
   --color-ok-bg: var(--c-ok-bg);
   --color-ok-bd: var(--c-ok-bd);
@@ -34,13 +46,18 @@
   --color-info: var(--c-info);
   --color-info-bg: var(--c-info-bg);
   --color-info-bd: var(--c-info-bd);
+  --color-kind-avv: var(--c-kind-avv);
+  --color-kind-tea: var(--c-kind-tea);
+  --color-kind-til: var(--c-kind-til);
+  --color-kind-hos: var(--c-kind-hos);
+  --color-kind-mot: var(--c-kind-mot);
+  --color-kind-plan: var(--c-kind-plan);
+  --color-on-kind: var(--c-on-kind);
   --color-disabled-bg: var(--c-disabled-bg);
   --color-disabled-text: var(--c-disabled-text);
   --color-link: var(--c-link);
   --color-link-visited: var(--c-link-visited);
   --color-backdrop: var(--c-backdrop);
-  --color-nav-current-bg: var(--c-nav-current-bg);
-  --color-mark: var(--c-mark);
   --color-qr-ink: var(--c-qr-ink);
   --color-qr-paper: var(--c-qr-paper);
 
@@ -53,33 +70,212 @@
   --text-xl: var(--fs-xl);
   --text-2xl: var(--fs-2xl);
   --text-3xl: var(--fs-3xl);
-  --text-nav: var(--fs-nav);
-  --text-topbar: var(--fs-topbar);
-  --text-h1: var(--fs-h1);
-  --text-stat: var(--fs-stat);
+  --text-label: var(--fs-label);
   --tracking-heading: var(--ls-heading);
+  --tracking-label: var(--ls-label);
 
   --spacing: var(--space-unit);
   --spacing-gutter: var(--gutter);
   --spacing-control: var(--control-h);
+  --spacing-row: var(--row-h);
+  --spacing-meld: var(--size-meld);
+  --spacing-mark: var(--size-mark);
   --spacing-sidebar: var(--size-sidebar);
   --spacing-topbar: var(--size-topbar);
-  --spacing-sidebar-collapsed: var(--size-sidebar-collapsed);
+  --spacing-sidebar-h: var(--size-sidebar-h);
   --spacing-tabbar: var(--size-tabbar);
+  --spacing-actionbar: var(--size-actionbar);
   --spacing-sheet: var(--size-sheet-max);
   --spacing-toast: var(--toast-offset);
-  --container-page: var(--width-page);
   --container-text: var(--width-text);
+  --container-prose: var(--width-prose);
 
+  --radius-badge: var(--r-badge);
   --radius-control: var(--r-control);
-  --radius-card: var(--r-card);
-  --radius-icon: var(--r-icon);
-  --radius-tile: var(--r-tile);
-  --radius-sheet: var(--r-sheet);
-  --shadow-popover: var(--sh-popover);
-  --shadow-dialog: var(--sh-dialog);
+  --radius-overlay: var(--r-overlay);
+  --radius-mark: var(--r-mark);
+  --shadow-raised: var(--sh-raised);
+  --shadow-bar: var(--sh-bar);
+  --shadow-overlay: var(--sh-overlay);
   --ease-ui: var(--motion-ease);
 }
+
+/* The lit lens of the brand mark: a soft ring and a glow (spec 0032, AC-4). */
+@utility lens-glow {
+  box-shadow:
+    0 0 0 calc(var(--space-unit) * 0.75)
+    color-mix(in srgb, var(--c-lens-glow) 40%, transparent),
+    0 0 calc(var(--space-unit) * 2.5) var(--c-lens-glow);
+}
+
+/* A case's route line (spec 0032, AC-18): `--route-n` stops spread evenly, the first on the content's
+   left edge and the last on its right edge, the line filled up to the current stop (`--route-p`, 0 to
+   1) and advancing in --motion-slow. Each stop sets `--route-i`, its place from 0. */
+@utility route-line {
+  position: relative;
+  min-height: calc(var(--size-stop) + 2.75rem);
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: calc((var(--size-stop) - var(--w-route)) / 2);
+    left: calc(var(--size-stop) / 2);
+    height: var(--w-route);
+    background: var(--c-border);
+  }
+
+  &::before {
+    right: calc(var(--size-stop) / 2);
+  }
+
+  &::after {
+    width: calc((100% - var(--size-stop)) * var(--route-p));
+    background: var(--c-text);
+    transition: width var(--motion-slow) var(--motion-ease);
+  }
+}
+
+@utility route-stop {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--space-unit) * 1.5);
+  /* Each label owns the stretch halfway to its neighbours, less a small gap on each side, so two
+     labels never touch on a phone; the end stops own only the half towards the middle. */
+  --route-w: calc((100% - var(--size-stop)) / max(var(--route-n) - 1, 1));
+  width: var(--route-w);
+  padding-inline: calc(var(--space-unit) * 0.75);
+  left: calc(
+    (100% - var(--size-stop)) *
+    var(--route-i) /
+    max(var(--route-n) - 1, 1) +
+    var(--size-stop) /
+    2
+  );
+  transform: translateX(-50%);
+  text-align: center;
+
+  &:first-child {
+    left: 0;
+    width: calc(var(--route-w) / 2 + var(--size-stop) / 2);
+    padding-inline-start: 0;
+    transform: none;
+    align-items: flex-start;
+    text-align: start;
+  }
+
+  &:last-child {
+    left: auto;
+    right: 0;
+    width: calc(var(--route-w) / 2 + var(--size-stop) / 2);
+    padding-inline-end: 0;
+    transform: none;
+    align-items: flex-end;
+    text-align: end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-line::after {
+    transition: none;
+  }
+}
+
+/* A list row that leaves after an action folds away in --motion-slow (spec 0032, AC-21). */
+@utility row-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--motion-slow) var(--motion-ease),
+    opacity var(--motion-slow) var(--motion-ease);
+
+  &[data-leaving] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+/* A fold's body opens and closes in --motion-base: it grows from nothing and fades in. The height
+   moves where the browser can size to `auto` (interpolate-size), elsewhere only the fade does. Only
+   the block axis clips, with room for a focus ring, so nothing inside loses its ring. */
+@utility fold-details {
+  interpolate-size: allow-keywords;
+
+  &::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow-y: clip;
+    overflow-clip-margin: calc(var(--focus-width) + var(--focus-gap));
+    transition:
+      block-size var(--motion-base) var(--motion-ease),
+      opacity var(--motion-base) var(--motion-ease),
+      content-visibility var(--motion-base) allow-discrete;
+  }
+
+  &[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+
+  /* The global reduced motion rule matches only ::before and ::after, so this pseudo element needs
+     its own. Not added there: a browser without ::details-content would drop that whole list. */
+  @media (prefers-reduced-motion: reduce) {
+    &::details-content {
+      transition: none;
+    }
+  }
+}
+
+/* The same for a body hidden by its fold's button (`hidden`, so it stays mounted). Set it only once
+   the person has used the button, so a body that is open on load does not grow in. */
+@utility fold-body {
+  interpolate-size: allow-keywords;
+  overflow-y: clip;
+  overflow-clip-margin: calc(var(--focus-width) + var(--focus-gap));
+  transition:
+    block-size var(--motion-base) var(--motion-ease),
+    padding-block var(--motion-base) var(--motion-ease),
+    opacity var(--motion-base) var(--motion-ease),
+    display var(--motion-base) allow-discrete;
+
+  &[hidden] {
+    block-size: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+
+  @starting-style {
+    &:not([hidden]) {
+      block-size: 0;
+      padding-block: 0;
+      opacity: 0;
+    }
+  }
+}
+
+/* A record open beside its list lies under the list: the list's edge casts `--sh-pane` onto it,
+   drawn over the record's own panels and bands, never catching a click. */
+@utility pane-under {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    box-shadow: var(--sh-pane);
+  }
+}
+
+/* Inside a column narrower than the page (`data-framed`, the text column outside a school), an edge
+   to edge part stops short of the screen's edges, so it closes its sides with the same hairline. A
+   part inside another one (`data-edge`: a section block, a panel, a fold) has its sides drawn by it. */
+@custom-variant framed (&:where([data-framed] *:not([data-edge] *)));
 
 /* Dark follows the chosen theme, or the device when no theme is chosen. */
 @custom-variant dark {
@@ -110,7 +306,11 @@
     margin: 0;
     min-height: 100dvh;
     overflow-wrap: break-word;
+    /* Long compounds break with a hyphen, but never a word under twelve letters (a month,
+       "felles", "dokumentere"), and never leaving fewer than four letters on either side
+       ("Trafiklæ-rer"). */
     hyphens: auto;
+    hyphenate-limit-chars: 12 4 4;
   }
 
   h1,
@@ -122,8 +322,20 @@
     text-wrap: balance;
   }
 
+  /* Running text never leaves one word alone on its last line. */
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  h1 {
+    letter-spacing: var(--ls-heading);
+  }
+
+  /* Links in text are underlined: the link green is too close to the text to tell by colour alone. */
   a {
     color: var(--c-link);
+    text-decoration-line: underline;
     text-underline-offset: 0.2em;
   }
 
@@ -135,6 +347,18 @@
   :focus-visible {
     outline: var(--focus-width) solid var(--c-focus);
     outline-offset: var(--focus-gap);
+  }
+
+  /* The parts the browser draws itself take the main colour: selected text, the caret and native
+     checked controls, in both themes. */
+  ::selection {
+    background-color: var(--c-primary);
+    color: var(--c-on-primary);
+  }
+
+  :root {
+    caret-color: var(--c-primary);
+    accent-color: var(--c-checked);
   }
 
   /* main is a programmatic focus target, not a control. */

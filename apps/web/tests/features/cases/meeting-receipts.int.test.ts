@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { addPerson } from '@gront-lys/core/cases'
+import { nesteCount } from '@gront-lys/core/inbox'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
 import {
   accessActor,
@@ -165,8 +166,8 @@ describe.skipIf(!testEnv)('read receipts and the inbox on the app role', () => {
       handler: myInboxCountAction,
     })
     if (!list.ok || !count.ok) throw new Error(`${name} has no inbox`)
-    // The nav count is the list's length, on the same rule (AC-12).
-    expect(count.value.count).toBe(list.value.items.length)
+    // The nav count is Neste's length, on the same rule (AC-12; spec 0032, AC-10).
+    expect(count.value.count).toBe(nesteCount(list.value.items))
     return list.value.items
   }
 

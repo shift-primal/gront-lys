@@ -103,6 +103,7 @@ export type MeetingLeaderNote = z.output<typeof meetingLeaderNoteSchema>
 export const meeting = defineCaseType({
   key: 'meeting',
   prefix: 'MØT',
+  dateKind: 'date',
   steps: {
     planned: { stage: 'new', next: ['held', 'closed'] },
     held: { stage: 'in_progress', next: ['closed'] },

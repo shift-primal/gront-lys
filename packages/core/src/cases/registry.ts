@@ -338,11 +338,12 @@ export function caseReference(
   return `${caseTypeOf(type, types).prefix}-${number}`
 }
 
-// A prefix in any letter case, a dash, then 1 to 9 digits with no leading zero, so the number
-// always fits the integer column (spec 0007, AC-9).
-const referencePattern = /^([a-zæøå]{2,4})-([1-9][0-9]{0,8})$/i
+// A prefix in any letter case, a dash (or the space the kind badge shows, spec 0032 AC-12), then 1
+// to 9 digits with no leading zero, so the number always fits the integer column (spec 0007, AC-9).
+const referencePattern = /^([a-zæøå]{2,4})[- ]([1-9][0-9]{0,8})$/i
 
-// `AVV-17` (or `avv-17`) to its type and number. Anything else is nothing, never an error.
+// `AVV-17` (or `avv-17`, or `AVV 17`) to its type and number. Anything else is nothing, never an
+// error.
 export function parseReference(
   text: string,
   types: CaseTypeRegistry = caseTypes,

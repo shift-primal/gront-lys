@@ -7,27 +7,34 @@ import {
   teacherListStatuses,
 } from '@gront-lys/core/people'
 import { m } from '@gront-lys/i18n/messages'
+import { Avatar, initialsOf } from '@gront-lys/ui/avatar'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
+import { Countdown } from '@gront-lys/ui/countdown'
+import { Drawer } from '@gront-lys/ui/drawer'
 import { EmptyState } from '@gront-lys/ui/empty-state'
 import { Field } from '@gront-lys/ui/field'
+import { Icon } from '@gront-lys/ui/icon'
+import { Search, SlidersHorizontal } from '@gront-lys/ui/icons'
 import { Input } from '@gront-lys/ui/input'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { Radio, RadioGroup } from '@gront-lys/ui/radio-group'
 import { Select } from '@gront-lys/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '@gront-lys/ui/table'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { roleWord } from '#/features/people/words'
 import type { TeacherListRow } from './actions'
+import {
+  laerereTarget,
+  type TeacherListFilters,
+  type TeacherListSearch,
+  teacherFilterCount,
+  teacherSearchOf,
+} from './search'
+import type { TeacherList } from './split-view'
 import { TeachersTabs } from './teachers-tabs'
-import { day, statusWord } from './words'
+import { day, monthYear, statusWord } from './words'
 
 const filterWords: Readonly<Record<TeacherListStatus, () => string>> = {
   current: m.teachers_filter_current,
@@ -41,158 +48,90 @@ const sortWords: Readonly<Record<TeacherListSort, () => string>> = {
   period: m.teachers_sort_period,
 }
 
-// The URL word for the order (spec 0030, AC-10); the name order is the default and has none.
-const sorterParam = (sort: TeacherListSort | undefined) =>
-  sort === 'period' ? ('regodkjenning' as const) : undefined
-
-// /s/<slug>/laerere (spec 0013, AC-2, AC-3): the school's teachers, deputies and leader, with a
-// search and a status filter kept in the URL. For the active faglig leder only.
+// /s/<slug>/laerere (spec 0013, AC-2, AC-3; spec 0032, AC-11, AC-16): the school's teachers, deputies
+// and leader as rows, with a search, and the status, class and order in the Filtrer sheet, all kept
+// in the URL. Beside an open card the heading is an `h2`, the open row is marked, and every link
+// here keeps the card open. For the active faglig leder only.
 export function TeacherListPage({
   schoolSlug,
-  rows,
-  page,
-  pageCount,
-  q,
-  status,
-  classCode,
-  sort,
-  classChoices,
-  red,
+  list,
+  selected,
 }: {
   readonly schoolSlug: string
-  readonly rows: readonly TeacherListRow[]
-  readonly page: number
-  readonly pageCount: number
-  readonly q: string | undefined
-  readonly status: TeacherListStatus
-  readonly classCode: AuthorisableClassCode | undefined
-  readonly sort: TeacherListSort
-  readonly classChoices: readonly {
-    readonly code: string
-    readonly label: string
-  }[]
-  readonly red: number
+  readonly list: TeacherList
+  readonly selected: string | undefined
 }) {
+  const { filters, rows, page, pageCount } = list
   const navigate = useNavigate()
-  const [typed, setTyped] = useState(q ?? '')
-  const go = (search: {
-    sok?: string
-    status?: TeacherListStatus
-    klasse?: AuthorisableClassCode
-    sort?: TeacherListSort
-  }) =>
-    void navigate({
-      to: '/s/$schoolSlug/laerere',
-      params: { schoolSlug },
-      search: {
-        sok: search.sok || undefined,
-        status: search.status === 'current' ? undefined : search.status,
-        klasse: search.klasse,
-        sorter: sorterParam(search.sort),
-      },
-    })
+  const [typed, setTyped] = useState(filters.q ?? '')
+  const search = teacherSearchOf(filters)
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader title={m.teachers_title()} lead={m.teachers_lead()} />
-      <TeachersTabs schoolSlug={schoolSlug} red={red} />
-      <search>
-        <form
-          noValidate
-          className="flex flex-col gap-4 sm:flex-row sm:items-end"
-          onSubmit={(event) => {
-            event.preventDefault()
-            go({ sok: typed.trim(), status, klasse: classCode, sort })
-          }}
-        >
-          <div className="sm:flex-1">
-            <Field label={m.teachers_search()} hint={m.teachers_search_hint()}>
-              <Input
-                type="search"
-                name="sok"
-                maxLength={100}
-                autoComplete="off"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-              />
-            </Field>
-          </div>
-          <Field label={m.teachers_filter()}>
-            <Select
-              name="status"
-              value={status}
-              onChange={(e) =>
-                go({
-                  sok: q,
-                  status: e.target.value as TeacherListStatus,
-                  klasse: classCode,
-                  sort,
-                })
-              }
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={m.teachers_title()}
+        lead={selected ? undefined : m.teachers_lead()}
+        level={selected ? 2 : 1}
+      />
+      <TeachersTabs
+        schoolSlug={schoolSlug}
+        red={list.red}
+        onCard={selected !== undefined}
+      />
+      <div className="flex items-end gap-2">
+        <search className="min-w-0 flex-1">
+          <form
+            noValidate
+            className="flex items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void navigate(
+                laerereTarget(
+                  schoolSlug,
+                  selected,
+                  teacherSearchOf({ ...filters, q: typed.trim(), page: 1 }),
+                ),
+              )
+            }}
+          >
+            <div className="min-w-0 flex-1">
+              <Field
+                label={m.teachers_search()}
+                hint={m.teachers_search_hint()}
+              >
+                <Input
+                  type="search"
+                  name="sok"
+                  maxLength={100}
+                  autoComplete="off"
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                />
+              </Field>
+            </div>
+            <Button
+              type="submit"
+              variant="secondary"
+              iconOnly
+              aria-label={m.teachers_search_submit()}
             >
-              {teacherListStatuses.map((s) => (
-                <option key={s} value={s}>
-                  {filterWords[s]()}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={m.teachers_filter_class()}>
-            <Select
-              name="klasse"
-              value={classCode ?? ''}
-              onChange={(e) =>
-                go({
-                  sok: q,
-                  status,
-                  klasse: authorisableClassCodes.find(
-                    (c) => c === e.target.value,
-                  ),
-                  sort,
-                })
-              }
-            >
-              <option value="">{m.teachers_filter_class_all()}</option>
-              {classChoices.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={m.teachers_sort()}>
-            <Select
-              name="sorter"
-              value={sort}
-              onChange={(e) =>
-                go({
-                  sok: q,
-                  status,
-                  klasse: classCode,
-                  sort: teacherListSorts.find((s) => s === e.target.value),
-                })
-              }
-            >
-              {teacherListSorts.map((s) => (
-                <option key={s} value={s}>
-                  {sortWords[s]()}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Button type="submit" variant="secondary">
-            {m.teachers_search_submit()}
-          </Button>
-        </form>
-      </search>
+              <Icon icon={Search} />
+            </Button>
+          </form>
+        </search>
+        <FilterSheet
+          filters={filters}
+          classChoices={list.classChoices}
+          schoolSlug={schoolSlug}
+          selected={selected}
+        />
+      </div>
       {rows.length === 0 ? (
         <EmptyState
           heading={m.teachers_empty_heading()}
           text={m.teachers_empty()}
           action={
             <Link
-              to="/s/$schoolSlug/laerere"
-              params={{ schoolSlug }}
-              search={{}}
+              {...laerereTarget(schoolSlug, selected, {})}
               className={buttonStyles({ variant: 'secondary' })}
               onClick={() => setTyped('')}
             >
@@ -201,35 +140,25 @@ export function TeacherListPage({
           }
         />
       ) : (
-        <Table caption={m.teachers_caption()}>
-          <TableHead>
-            <tr>
-              <TableHeaderCell>{m.teachers_col_name()}</TableHeaderCell>
-              <TableHeaderCell>{m.teachers_col_role()}</TableHeaderCell>
-              <TableHeaderCell>{m.teachers_col_email()}</TableHeaderCell>
-              <TableHeaderCell>{m.teachers_col_mobile()}</TableHeaderCell>
-              <TableHeaderCell>{m.teachers_col_status()}</TableHeaderCell>
-              <TableHeaderCell>{m.teachers_col_teaching()}</TableHeaderCell>
-              <TableHeaderCell>{m.teachers_col_classes()}</TableHeaderCell>
-              <TableHeaderCell>{m.teachers_col_period()}</TableHeaderCell>
-            </tr>
-          </TableHead>
-          <TableBody>
-            {rows.map((row) => (
-              <TeacherRow key={row.id} schoolSlug={schoolSlug} row={row} />
-            ))}
-          </TableBody>
-        </Table>
+        <ListRows aria-label={m.teachers_caption()}>
+          {rows.map((row) => (
+            <TeacherRow
+              key={row.id}
+              schoolSlug={schoolSlug}
+              row={row}
+              search={search}
+              selected={row.id === selected}
+            />
+          ))}
+        </ListRows>
       )}
       {pageCount > 1 ? (
         <Pages
           schoolSlug={schoolSlug}
+          selected={selected}
+          filters={filters}
           page={page}
           pageCount={pageCount}
-          q={q}
-          status={status}
-          classCode={classCode}
-          sort={sort}
         />
       ) : null}
     </div>
@@ -256,82 +185,211 @@ export function teachingMarkers(row: {
 
 type Marker = { readonly text: string; readonly warn: boolean }
 
+// One person: the initials, the name, then role, classes and what they teach on the second line;
+// on the right the status when it is not plain "Aktiv", else when the approval period ends, or
+// that none is recorded.
 function TeacherRow({
   schoolSlug,
   row,
+  search,
+  selected,
 }: {
   readonly schoolSlug: string
   readonly row: TeacherListRow
+  readonly search: TeacherListSearch
+  readonly selected: boolean
 }) {
   const status = statusWord(row.status)
-  const markers = teachingMarkers(row)
+  const classes = [
+    row.classes.join(', '),
+    row.classesWaiting ? m.teachers_classes_waiting() : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const meta = [
+    roleWord(row.role),
+    classes,
+    ...teachingMarkers(row).map((marker) => marker.text),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
-    <TableRow>
-      <TableCell label={m.teachers_col_name()} header>
+    <ListRow
+      render={
         <Link
           to="/s/$schoolSlug/laerere/$memberId"
           params={{ schoolSlug, memberId: row.id }}
-          className="font-semibold text-text underline underline-offset-2 visited:text-text"
+          search={search}
+        />
+      }
+      selected={selected}
+      lead={<Avatar initials={initialsOf(row.name)} size="sm" />}
+      title={row.name}
+      meta={meta}
+      trail={
+        row.status !== 'active' ? (
+          <Badge tone={status.tone}>{status.text}</Badge>
+        ) : row.periodEndsOn ? (
+          <Countdown
+            tone="muted"
+            prefix={m.teachers_row_period()}
+            value={monthYear(row.periodEndsOn)}
+            text={m.teachers_row_period_text({ date: day(row.periodEndsOn) })}
+          />
+        ) : (
+          // No period recorded is a gap Klasser flags too, so it shows, not only in the name.
+          <Badge tone="warning">{m.teachers_row_no_period_short()}</Badge>
+        )
+      }
+    />
+  )
+}
+
+function FilterSheet({
+  filters,
+  classChoices,
+  schoolSlug,
+  selected,
+}: {
+  readonly filters: TeacherListFilters
+  readonly classChoices: TeacherList['classChoices']
+  readonly schoolSlug: string
+  readonly selected: string | undefined
+}) {
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(filters)
+  const count = teacherFilterCount(filters)
+  return (
+    <>
+      <div className="shrink-0">
+        <Button
+          variant="secondary"
+          aria-label={
+            count > 0 ? m.saker_filter_count_label({ count }) : undefined
+          }
+          onClick={() => {
+            setDraft(filters)
+            setOpen(true)
+          }}
         >
-          {row.name}
-        </Link>
-      </TableCell>
-      <TableCell label={m.teachers_col_role()}>{roleWord(row.role)}</TableCell>
-      <TableCell label={m.teachers_col_email()}>
-        <span className="break-all">{row.email ?? m.teachers_no_email()}</span>
-      </TableCell>
-      <TableCell label={m.teachers_col_mobile()}>{row.mobile ?? ''}</TableCell>
-      <TableCell label={m.teachers_col_status()}>
-        <Badge tone={status.tone}>{status.text}</Badge>
-      </TableCell>
-      <TableCell label={m.teachers_col_teaching()}>
-        <span className="flex flex-wrap gap-1">
-          {markers.map((marker) => (
-            <Badge key={marker.text} tone={marker.warn ? 'warning' : 'neutral'}>
-              {marker.text}
-            </Badge>
-          ))}
-        </span>
-      </TableCell>
-      <TableCell label={m.teachers_col_classes()}>
-        {[
-          row.classes.join(', '),
-          row.classesWaiting ? m.teachers_classes_waiting() : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      </TableCell>
-      <TableCell label={m.teachers_col_period()}>
-        {row.periodEndsOn ? day(row.periodEndsOn) : m.teachers_period_none()}
-      </TableCell>
-    </TableRow>
+          <Icon icon={SlidersHorizontal} />
+          {count > 0 ? m.saker_filter_count({ count }) : m.saker_filter()}
+        </Button>
+      </div>
+      <Drawer
+        open={open}
+        onOpenChange={setOpen}
+        title={m.teachers_filter_title()}
+        side="bottom"
+      >
+        <form
+          className="flex flex-col gap-6"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setOpen(false)
+            void navigate(
+              laerereTarget(
+                schoolSlug,
+                selected,
+                teacherSearchOf({ ...draft, page: 1 }),
+              ),
+            )
+          }}
+        >
+          <Field label={m.teachers_filter()} layout="group">
+            <RadioGroup
+              value={draft.status}
+              onValueChange={(status) =>
+                setDraft({
+                  ...draft,
+                  status:
+                    teacherListStatuses.find((s) => s === status) ?? 'current',
+                })
+              }
+            >
+              {teacherListStatuses.map((s) => (
+                <Radio key={s} value={s} label={filterWords[s]()} />
+              ))}
+            </RadioGroup>
+          </Field>
+          <Field label={m.teachers_filter_class()}>
+            <Select
+              name="klasse"
+              value={draft.classCode ?? ''}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  classCode: authorisableClassCodes.find(
+                    (c): c is AuthorisableClassCode => c === e.target.value,
+                  ),
+                })
+              }
+            >
+              <option value="">{m.teachers_filter_class_all()}</option>
+              {classChoices.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={m.teachers_sort()} layout="group">
+            <RadioGroup
+              value={draft.sort}
+              onValueChange={(sort) =>
+                setDraft({
+                  ...draft,
+                  sort: teacherListSorts.find((s) => s === sort) ?? 'name',
+                })
+              }
+            >
+              {teacherListSorts.map((s) => (
+                <Radio key={s} value={s} label={sortWords[s]()} />
+              ))}
+            </RadioGroup>
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="secondary"
+              onClick={() =>
+                setDraft({
+                  ...draft,
+                  status: 'current',
+                  classCode: undefined,
+                  sort: 'name',
+                })
+              }
+            >
+              {m.saker_filter_reset()}
+            </Button>
+            <Button type="submit">{m.teachers_filter_apply()}</Button>
+          </div>
+        </form>
+      </Drawer>
+    </>
   )
 }
 
 function Pages({
   schoolSlug,
+  selected,
+  filters,
   page,
   pageCount,
-  q,
-  status,
-  classCode,
-  sort,
 }: {
   readonly schoolSlug: string
+  readonly selected: string | undefined
+  readonly filters: TeacherListFilters
   readonly page: number
   readonly pageCount: number
-  readonly q: string | undefined
-  readonly status: TeacherListStatus
-  readonly classCode: AuthorisableClassCode | undefined
-  readonly sort: TeacherListSort
 }) {
-  const search = (side: number) => ({
-    side,
-    sok: q,
-    status: status === 'current' ? undefined : status,
-    klasse: classCode,
-    sorter: sorterParam(sort),
-  })
+  const target = (side: number) =>
+    laerereTarget(
+      schoolSlug,
+      selected,
+      teacherSearchOf({ ...filters, page: side }),
+    )
   return (
     <nav
       aria-label={m.admin_pages_label()}
@@ -339,20 +397,18 @@ function Pages({
     >
       {page > 1 ? (
         <Link
-          to="/s/$schoolSlug/laerere"
-          params={{ schoolSlug }}
-          search={search(page - 1)}
+          {...target(page - 1)}
           className={buttonStyles({ variant: 'secondary' })}
         >
           {m.admin_page_previous()}
         </Link>
       ) : null}
-      <span>{m.admin_page_of({ page, count: pageCount })}</span>
+      <span className="tabular-nums">
+        {m.admin_page_of({ page, count: pageCount })}
+      </span>
       {page < pageCount ? (
         <Link
-          to="/s/$schoolSlug/laerere"
-          params={{ schoolSlug }}
-          search={search(page + 1)}
+          {...target(page + 1)}
           className={buttonStyles({ variant: 'secondary' })}
         >
           {m.admin_page_next()}

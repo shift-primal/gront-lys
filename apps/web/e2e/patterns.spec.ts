@@ -16,23 +16,23 @@ async function choose(page: Page, scenario: string) {
 }
 
 test.describe('Section', () => {
-  test('Rediger moves focus to the first field, Lagre saves and focus goes back to Rediger', async ({
+  test('Endre moves focus to the first field, Lagre saves and focus goes back to Endre', async ({
     page,
   }) => {
     await open(page)
     const box = section(page)
-    await box.getByRole('button', { name: 'Rediger' }).click()
+    await box.getByRole('button', { name: 'Endre' }).click()
     const field = box.getByLabel('Navn på skolen')
     await expect(field).toBeFocused()
     await field.fill('Ny Trafikkskole')
     await box.getByRole('button', { name: 'Lagre' }).click()
     await expect(box.getByRole('status')).toContainText('Lagret')
-    await expect(box.getByRole('button', { name: 'Rediger' })).toBeFocused()
+    await expect(box.getByRole('button', { name: 'Endre' })).toBeFocused()
     await expect(box).toContainText('Ny Trafikkskole')
     // "Lagret" stays until the next edit begins.
     await page.waitForTimeout(500)
     await expect(box.getByRole('status')).toContainText('Lagret')
-    await box.getByRole('button', { name: 'Rediger' }).click()
+    await box.getByRole('button', { name: 'Endre' }).click()
     await expect(box.getByRole('status')).not.toContainText('Lagret')
   })
 
@@ -41,13 +41,13 @@ test.describe('Section', () => {
   }) => {
     await open(page)
     const box = section(page)
-    await box.getByRole('button', { name: 'Rediger' }).click()
+    await box.getByRole('button', { name: 'Endre' }).click()
     const field = box.getByLabel('Navn på skolen')
     await field.fill('Halvferdig')
     await box.getByRole('button', { name: 'Avbryt' }).click()
-    await expect(box.getByRole('button', { name: 'Rediger' })).toBeFocused()
+    await expect(box.getByRole('button', { name: 'Endre' })).toBeFocused()
     await expect(box).toContainText('Grønn Trafikkskole')
-    await box.getByRole('button', { name: 'Rediger' }).click()
+    await box.getByRole('button', { name: 'Endre' }).click()
     await field.fill('Lagret med Enter')
     await page.keyboard.press('Enter')
     await expect(box).toContainText('Lagret med Enter')
@@ -59,7 +59,7 @@ test.describe('Section', () => {
     await open(page)
     await choose(page, 'error')
     const box = section(page)
-    await box.getByRole('button', { name: 'Rediger' }).click()
+    await box.getByRole('button', { name: 'Endre' }).click()
     await box.getByLabel('Navn på skolen').fill('Mitt forsøk')
     await box.getByRole('button', { name: 'Lagre' }).click()
     await expect(box.getByRole('alert')).toContainText(
@@ -74,7 +74,7 @@ test.describe('Section', () => {
     await open(page)
     await choose(page, 'conflict')
     const box = section(page)
-    await box.getByRole('button', { name: 'Rediger' }).click()
+    await box.getByRole('button', { name: 'Endre' }).click()
     await box.getByLabel('Navn på skolen').fill('Min versjon')
     await box.getByRole('button', { name: 'Lagre' }).click()
     await expect(box.getByRole('alert')).toContainText('Noen andre har endret')
@@ -97,22 +97,22 @@ test.describe('Section', () => {
     await open(page)
     await choose(page, 'conflict')
     const box = section(page)
-    await box.getByRole('button', { name: 'Rediger' }).click()
+    await box.getByRole('button', { name: 'Endre' }).click()
     await box.getByLabel('Navn på skolen').fill('Min versjon')
     await box.getByRole('button', { name: 'Lagre' }).click()
     await expect(box.getByRole('alert')).toContainText('Noen andre har endret')
     await box.getByRole('button', { name: 'Avbryt' }).click()
     await expect(box).toContainText('Grønn Trafikkskole')
-    await expect(box.getByRole('button', { name: 'Rediger' })).toBeFocused()
+    await expect(box.getByRole('button', { name: 'Endre' })).toBeFocused()
   })
 
   test('leaving the page with unsaved input asks first', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page)
     const box = section(page)
-    await box.getByRole('button', { name: 'Rediger' }).click()
+    await box.getByRole('button', { name: 'Endre' }).click()
     await box.getByLabel('Navn på skolen').fill('Ikke lagret')
-    await page.getByRole('link', { name: 'Innboks' }).click()
+    await page.getByRole('link', { name: 'I dag' }).click()
     const dialog = page.getByRole('dialog', { name: 'Forlate siden?' })
     await expect(dialog).toBeVisible()
     await page.mouse.click(2, 2)
@@ -122,7 +122,7 @@ test.describe('Section', () => {
     await expect(page).toHaveURL(/\/styleguide$/)
     await expect(box.getByLabel('Navn på skolen')).toHaveValue('Ikke lagret')
 
-    await page.getByRole('link', { name: 'Innboks' }).click()
+    await page.getByRole('link', { name: 'I dag' }).click()
     await dialog.getByRole('button', { name: 'Forlat siden' }).click()
     await expect(page).not.toHaveURL(/\/styleguide$/)
   })
@@ -130,7 +130,7 @@ test.describe('Section', () => {
   test('without unsaved input the page is left at once', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page)
-    await page.getByRole('link', { name: 'Innboks' }).click()
+    await page.getByRole('link', { name: 'I dag' }).click()
     await expect(page).not.toHaveURL(/\/styleguide$/)
   })
 })
@@ -201,7 +201,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await open(page)
     await choose(page, 'conflict')
     const box = section(page)
-    await box.getByRole('button', { name: 'Rediger' }).click()
+    await box.getByRole('button', { name: 'Endre' }).click()
     await box.getByLabel('Navn på skolen').fill('Min versjon')
     await box.getByRole('button', { name: 'Lagre' }).click()
     await box.getByRole('button', { name: 'Se endringene' }).click()

@@ -4,13 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { Avatar, initialsOf } from '../../src/components/avatar'
 import { DescriptionList } from '../../src/components/description-list'
 import { Field } from '../../src/components/field'
-import { IconTile } from '../../src/components/icon-tile'
-import { ProgressBar, Segments } from '../../src/components/progress'
+import { ProgressBar } from '../../src/components/progress'
 import { Radio, RadioGroup } from '../../src/components/radio-group'
-import { StatTile } from '../../src/components/stat-tile'
 import { Timeline } from '../../src/components/timeline'
 import { ToggleChip } from '../../src/components/toggle-chip'
-import { Inbox } from '../../src/icons'
 import { UiStringsProvider } from '../../src/strings'
 import { strings } from './strings'
 
@@ -32,15 +29,15 @@ describe('ToggleChip', () => {
     expect(off).not.toContain('<svg')
   })
 
-  it('shows a check icon, a border and weight 600 when pressed, so it is not colour alone', () => {
+  it('fills with the primary colour and weight 600 when pressed, so it is not colour alone (spec 0032)', () => {
     const on = html(
       <ToggleChip pressed onPressedChange={() => {}} count={3}>
         Forfalt
       </ToggleChip>,
     )
     expect(on).toContain('aria-pressed="true"')
-    expect(on).toContain('<svg')
-    expect(on).toContain('border-primary')
+    expect(on).toContain('bg-primary')
+    expect(on).toContain('text-on-primary')
     expect(on).toContain('font-semibold')
     expect(on).toContain('>3<')
   })
@@ -60,7 +57,7 @@ describe('Avatar', () => {
   it('is hidden from screen readers, since the name sits next to it', () => {
     const out = html(<Avatar initials="KS" size="lg" />)
     expect(out).toContain('aria-hidden="true"')
-    expect(out).toContain('size-14')
+    expect(out).toContain('size-12')
     expect(out).toContain('KS')
   })
 
@@ -71,23 +68,6 @@ describe('Avatar', () => {
     ['', ''],
   ])('takes the initials of %j', (name, initials) => {
     expect(initialsOf(name)).toBe(initials)
-  })
-})
-
-describe('IconTile', () => {
-  it('uses the tone fill, the bright border and the text shade', () => {
-    const out = html(<IconTile icon={Inbox} tone="danger" size="lg" />)
-    expect(out).toContain('bg-danger-bg')
-    expect(out).toContain('border-danger-bd')
-    expect(out).toContain('text-danger')
-    expect(out).toContain('rounded-tile')
-    expect(out).toContain('aria-hidden="true"')
-  })
-
-  it('is a plain 36px tile by default', () => {
-    const out = html(<IconTile icon={Inbox} />)
-    expect(out).toContain('size-9')
-    expect(out).toContain('bg-bg')
   })
 })
 
@@ -115,30 +95,6 @@ describe('ProgressBar', () => {
       )
     },
   )
-})
-
-describe('Segments', () => {
-  it('fills the used steps with the bright tone and hides itself from screen readers', () => {
-    const out = html(<Segments total={4} filled={3} />)
-    expect(out.match(/bg-warning-bd/g)).toHaveLength(3)
-    expect(out.match(/bg-border/g)).toHaveLength(1)
-    expect(out).toContain('aria-hidden="true"')
-  })
-})
-
-describe('StatTile', () => {
-  it('is one button with the tone icon, the label, the number and the sub line', () => {
-    const out = html(
-      <StatTile tone="danger" label="Forfalt" value={3} sub="Må ordnes nå" />,
-    )
-    expect(out).toContain('type="button"')
-    expect(out).toContain('<svg')
-    expect(out).toContain('text-danger')
-    expect(out).toContain('tabular-nums')
-    expect(out).toContain('>3<')
-    expect(out).toContain('Må ordnes nå')
-    expect(out).not.toContain('shadow')
-  })
 })
 
 describe('Timeline', () => {

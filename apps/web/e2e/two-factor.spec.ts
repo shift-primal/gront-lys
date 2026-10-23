@@ -46,7 +46,7 @@ test('a faglig leder sets up two factor, saves the recovery codes, and signs in 
   ).toBeVisible()
 
   // Every school page sends the account back here until two factor is on.
-  await open(page, `/s/${school.slug}/innboks`)
+  await open(page, `/s/${school.slug}/i-dag`)
   await expect(page).toHaveURL(/\/konto\/to-trinn$/)
 
   await page.getByLabel('Passord', { exact: true }).fill('feil-passord-her')
@@ -89,7 +89,7 @@ test('a faglig leder sets up two factor, saves the recovery codes, and signs in 
   await expect(done).toBeDisabled()
   await page.getByLabel('Jeg har lagret kodene').check()
   await done.click()
-  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
+  await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/i-dag$`))
 
   // A new browser: the password alone makes no session; the code does.
   const context = await browser.newContext({ baseURL, locale: 'nb-NO' })
@@ -106,7 +106,7 @@ test('a faglig leder sets up two factor, saves the recovery codes, and signs in 
   expect(await data.sessionCount(account.userId)).toBe(1)
   await other.getByLabel('Kode fra appen').fill(totpFor(link))
   await other.getByRole('button', { name: 'Logg inn' }).click()
-  await expect(other).toHaveURL(new RegExp(`/s/${school.slug}/innboks$`))
+  await expect(other).toHaveURL(new RegExp(`/s/${school.slug}/i-dag$`))
   await context.close()
 })
 

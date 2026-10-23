@@ -1,10 +1,10 @@
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Checkbox } from '@gront-lys/ui/checkbox'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useState } from 'react'
 import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
@@ -45,15 +45,14 @@ export function DeputySection({
   }
   if (!deputy.shown) return null
   return (
-    <Card id="faglig-medansvarlig" className="flex flex-col gap-4">
-      <h2 className="text-xl">{m.teachers_deputy_heading()}</h2>
+    <SectionBlock id="faglig-medansvarlig" title={m.teachers_deputy_heading()}>
       {deputy.noArea ? (
         <InlineStatus tone="info">{m.teachers_deputy_no_area()}</InlineStatus>
       ) : null}
       {deputy.areas.length === 0 ? (
         <p className="text-text-muted">{m.teachers_deputy_none()}</p>
       ) : null}
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col divide-y divide-border border-y border-border">
         {deputy.areas.map((area) => (
           <li key={area.area}>
             <AreaItem
@@ -67,7 +66,7 @@ export function DeputySection({
       </ul>
       {deputy.history.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-lg">{m.teachers_deputy_history()}</h3>
+          <h3 className="font-semibold">{m.teachers_deputy_history()}</h3>
           <ul className="flex flex-col gap-1 text-sm">
             {deputy.history.map((h) => (
               <li key={h.id}>
@@ -105,7 +104,7 @@ export function DeputySection({
           onOpenChange={close}
         />
       ) : null}
-    </Card>
+    </SectionBlock>
   )
 }
 
@@ -134,7 +133,7 @@ function AreaItem({
         })
       : m.teachers_deputy_no_classes()
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-border p-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
         <p className="font-medium">{areaWord(area.area)}</p>
         <p className="text-sm">{status}</p>
@@ -242,7 +241,7 @@ function AssignDialog({
       <form
         method="post"
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
         onSubmit={submit}
       >
         {area.holder ? (

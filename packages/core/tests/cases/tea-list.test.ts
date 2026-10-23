@@ -49,6 +49,8 @@ function listed(extra: Partial<ListedCase> = {}): ListedCase {
     ownerMemberId: leaderId,
     ownerName: 'Liv Leder',
     dueOn: '2026-10-16',
+    id: '0199a1b2-0000-7000-8000-0000000000c1',
+    closedAt: undefined,
     createdAt: new Date('2026-10-13T08:00:00Z'),
     people: [
       { memberId: reporterId, role: 'reporter' },

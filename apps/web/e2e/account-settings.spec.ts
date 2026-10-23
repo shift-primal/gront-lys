@@ -47,7 +47,10 @@ async function passwordStep(
 }
 
 async function signOut(page: Page) {
-  await page.getByRole('button', { name: 'Konto', exact: true }).first().click()
+  await page
+    .getByRole('button', { name: /Konto$/ })
+    .first()
+    .click()
   await page.getByRole('menuitem', { name: 'Logg ut' }).click()
   await expect(page).toHaveURL(/\/logg-inn$/)
 }

@@ -120,10 +120,7 @@ export function sendEmailTask(deps: Deps): Task {
         return
       }
 
-      const rendered = await renderEmail(payload, {
-        appUrl: deps.appUrl,
-        link,
-      })
+      const rendered = await renderEmail(payload, { link })
       let result: SendResult
       try {
         result = await deps.transport.send({

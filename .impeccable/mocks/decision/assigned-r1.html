@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>I dag – Signalet</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#FFFFFF;--ground2:#F2F3F1;--housing:#1C1F22;--green:#12A150;--amber:#F5A300;--red:#E0261B;--edge:#F6F07A;--green-t:#0B6B35;--amber-t:#7A5000;--red-t:#B3261E;--ink:#1C1F22;--muted:#4A5056;--line:#D9DCD8}
+*{box-sizing:border-box}
+html,body{margin:0;width:390px;height:844px;overflow:hidden}
+body{position:relative;background:var(--ground);color:var(--ink);font:400 16px/1.4 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.cond{font-family:"Barlow Semi Condensed",Barlow,sans-serif}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.top{background:var(--housing);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;height:64px}
+.top b{display:block;font-weight:600;font-size:18px;line-height:1.2}
+.top span{font-family:"Barlow Semi Condensed",sans-serif;font-weight:500;font-size:14px;color:#D4D7DA;letter-spacing:.02em}
+.acct{width:44px;height:44px;border-radius:50%;border:2px solid #fff;background:transparent;color:#fff;font:600 15px Barlow,sans-serif;cursor:pointer}
+.status{background:var(--ground2);padding:16px 16px 14px}
+.status h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.signal{display:flex;align-items:stretch}
+.head{width:64px;flex:none;background:var(--housing);border:2px solid var(--edge);border-radius:16px;padding:6px 0}
+.cell{display:grid;place-items:center;height:48px}
+.cell.mid,.leg .mid{height:60px}
+.lamp{width:40px;height:40px;border-radius:50%;box-shadow:inset 0 2px 4px rgba(0,0,0,.7)}
+.lamp.r{background:radial-gradient(circle at 38% 32%,#4a2220,#1a0807 70%)}
+.lamp.g{background:radial-gradient(circle at 38% 32%,#1f3a2a,#07120b 70%)}
+.lamp.a{background:radial-gradient(circle at 40% 35%,#FFE7A3,#F5A300 50%,#C27D00);box-shadow:0 0 12px 4px rgba(245,163,0,.55),0 0 28px 10px rgba(245,163,0,.22)}
+.leg{flex:1;padding:8px 0;list-style:none;margin:0}
+.leg li{display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 4px 0 14px}
+.leg .lbl{font-family:"Barlow Semi Condensed",sans-serif;font-weight:500;font-size:16px;color:var(--muted)}
+.leg .n{font-weight:600;font-size:20px}
+.leg li.mid{background:var(--housing);color:#fff;border-radius:0 12px 12px 0;padding:0 16px 0 14px;margin-left:-2px}
+.leg li.mid .lbl{display:flex;align-items:center;gap:8px;font-family:Barlow,sans-serif;font-weight:600;font-size:28px;color:#fff;line-height:1}
+.leg li.mid .n{font-size:28px}
+.sum{margin:12px 0 0;font-size:16px;color:var(--ink)}
+.wait{padding:18px 0 0}
+.wait h2{display:flex;align-items:baseline;gap:8px;margin:0 16px 10px;font-size:20px;font-weight:600}
+.wait h2 small{font-family:"Barlow Semi Condensed",sans-serif;font-size:15px;color:var(--muted);font-weight:500}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list li{border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 16px 12px 15px;border-left:3px solid transparent;min-height:44px}
+.row.due{border-left:3px solid var(--amber)}
+.row.pend{border-left:3px dashed var(--ink)}
+.kind{font-family:"Barlow Semi Condensed",sans-serif;font-weight:600;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ttl{font-weight:600;font-size:17px;line-height:1.3;margin:2px 0 4px}
+.st{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--muted)}
+.st b{font-weight:600}
+.st.amber b{color:var(--amber-t)}
+.st svg{flex:none}
+.when{text-align:right;align-self:start;padding-top:2px}
+.when span{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.when b{font-weight:600;font-size:16px}
+.when.amber b{color:var(--amber-t)}
+.chev{align-self:center;color:var(--muted)}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:76px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:0 4px 8px}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;font-family:"Barlow Semi Condensed",sans-serif;font-weight:500;font-size:14px;color:var(--muted)}
+.tab[aria-current]{color:var(--ink);font-weight:700}
+.tab[aria-current]::before{content:"";position:absolute;top:0;left:50%;width:28px;height:3px;margin-left:-14px;background:var(--ink);border-radius:0 0 2px 2px}
+.meld .pill{display:grid;place-items:center;width:56px;height:36px;border-radius:18px;background:var(--ink)}
+.meld{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><b>Trafikkskole Nord</b><span>Faglig leder</span></div>
+  <button class="acct" type="button" aria-label="Konto, Silje Hauge">SH</button>
+</header>
+
+<main>
+<section class="status" aria-labelledby="st-h">
+  <h1 id="st-h">I dag, status for skolen: Snart frist</h1>
+  <div class="signal">
+    <div class="head" aria-hidden="true">
+      <div class="cell"><div class="lamp r"></div></div>
+      <div class="cell mid"><div class="lamp a"></div></div>
+      <div class="cell"><div class="lamp g"></div></div>
+    </div>
+    <ul class="leg">
+      <li><span class="lbl">Forfalt</span><span class="n">0</span></li>
+      <li class="mid" aria-current="true"><span class="lbl"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 1.5 21h21L12 2.5Z" fill="#F5A300"/><path d="M12 9v5.5M12 17.2v.3" stroke="#1C1F22" stroke-width="2.4" stroke-linecap="round"/></svg>Snart frist</span><span class="n">2</span></li>
+      <li><span class="lbl">I orden</span><span class="n">18</span></li>
+    </ul>
+  </div>
+  <p class="sum">Skolen er i orden, men to frister nærmer seg.</p>
+</section>
+
+<section class="wait" aria-labelledby="w-h">
+  <h2 id="w-h">Venter på deg <small>3</small></h2>
+  <ul class="list">
+    <li><a class="row due" href="#">
+      <div><div class="kind">TEA-avvik · TEA-3</div><div class="ttl">Feil klasse registrert i TSK</div>
+        <div class="st amber"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#7A5000" stroke-width="2.2"/><path d="M12 7v5l3 2" fill="none" stroke="#7A5000" stroke-width="2.2" stroke-linecap="round"/></svg><b>Snart frist</b> · Må rettes og meldes</div></div>
+      <div class="when amber"><span>Frist</span><b>om 2 dager</b></div>
+    </a></li>
+    <li><a class="row pend" href="#">
+      <div><div class="kind">Avvik · AVV-4</div><div class="ttl">Bil sto uten varseltrekant</div>
+        <div class="st"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#1C1F22" stroke-width="2.2" stroke-dasharray="3.5 3"/></svg><b>Venter på vurderingen din</b></div></div>
+      <div class="when"><span>Frist</span><b>fredag</b></div>
+    </a></li>
+    <li><a class="row pend" href="#">
+      <div><div class="kind">Årsplan</div><div class="ttl">2 gjennomføringer å bekrefte</div>
+        <div class="st"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#1C1F22" stroke-width="2.2" stroke-dasharray="3.5 3"/></svg><b>Venter</b> · Anders Lie og Maria Bakke</div></div>
+      <svg class="chev" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </a></li>
+  </ul>
+</section>
+</main>
+
+<nav class="tabs" aria-label="Hovedmeny">
+  <a class="tab" href="#" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" fill="#1C1F22"/></svg>I dag</a>
+  <a class="tab" href="#"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="2"/></svg>Saker</a>
+  <a class="tab meld" href="#"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>Meld</a>
+  <a class="tab" href="#"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/></svg>Årsplan</a>
+  <a class="tab" href="#"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Meny</a>
+</nav>
+</body>
+</html>

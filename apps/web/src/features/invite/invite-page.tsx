@@ -2,11 +2,11 @@ import { maxPasswordLength, minPasswordLength } from '@gront-lys/core/auth'
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, PasswordInput } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import { Panel } from '@gront-lys/ui/panel'
 import { useForm } from '@tanstack/react-form'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
@@ -110,7 +110,14 @@ export function InvitePage() {
     return <PageHeader title={m.invite_title()} lead={m.invite_loading()} />
   }
   if (phase.kind === 'refused') {
-    return <PageHeader title={m.invite_title()} lead={phase.text} />
+    return (
+      <>
+        <PageHeader title={m.invite_title()} lead={phase.text} />
+        <p>
+          <Link to="/">{m.not_found_home()}</Link>
+        </p>
+      </>
+    )
   }
   const { invite, token } = phase
   if (invite.signedInAs === 'other') {
@@ -282,12 +289,12 @@ function SetPassword({
         title={m.invite_welcome({ school: invite.schoolName })}
         lead={m.invite_welcome_lead({ role: inviteRoleWord(invite.role) })}
       />
-      <Card>
+      <Panel>
         <form
           // POST, so a submit before hydration never puts a password in the address bar.
           method="post"
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault()
             void form.handleSubmit()
@@ -328,7 +335,7 @@ function SetPassword({
             )}
           </form.Subscribe>
         </form>
-      </Card>
+      </Panel>
     </>
   )
 }

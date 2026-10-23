@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Badge } from '../../src/components/badge'
-import { Card } from '../../src/components/card'
 import { EmptyState } from '../../src/components/empty-state'
+import { SectionLabel } from '../../src/components/panel'
 import { Section } from '../../src/components/section'
 import { Skeleton } from '../../src/components/skeleton'
 import {
@@ -33,12 +33,6 @@ describe('Badge', () => {
       expect(out).toContain('Words')
     },
   )
-})
-
-describe('Card', () => {
-  it('has no shadow', () => {
-    expect(html(<Card>Inside</Card>)).not.toContain('shadow')
-  })
 })
 
 describe('EmptyState', () => {
@@ -81,10 +75,10 @@ describe('Table', () => {
 
   it('puts a real label element in every cell, hidden from 768px', () => {
     expect(out).toContain(
-      '<span class="font-medium text-text-muted md:hidden">Navn</span>',
+      '<span class="text-sm font-medium text-text-muted md:hidden">Navn</span>',
     )
     expect(out).toContain(
-      '<span class="font-medium text-text-muted md:hidden">Status</span>',
+      '<span class="text-sm font-medium text-text-muted md:hidden">Status</span>',
     )
   })
 
@@ -122,8 +116,8 @@ describe('Section', () => {
     expect(out).toContain('data-mode="reading"')
     expect(out).toContain('Leseverdi')
     expect(out).toContain('EDIT')
-    expect(out).toContain('role="region"')
-    expect(out).toMatch(/aria-labelledby="([^"]+)"/)
+    // A `section` named by its heading is a region on its own.
+    expect(out).toMatch(/<section aria-labelledby="([^"]+)"/)
     expect(out).not.toContain('<form')
   })
 
@@ -137,5 +131,34 @@ describe('Section', () => {
     const out = html(<Section {...props} labels={{ edit: 'Endre' }} />)
     expect(out).toContain('Endre')
     expect(out).not.toContain('EDIT')
+  })
+})
+
+// Spec 0032 (design.md, SectionLabel): in flow the label keeps 28px above and 10px below; a
+// `stacked` label sits in a gap column, so it drops both and keeps only a small lift.
+describe('SectionLabel', () => {
+  const classOf = (out: string) =>
+    /<h2[^>]*class="([^"]*)"/.exec(out)?.[1]?.split(' ') ?? []
+
+  it('keeps its own margins in flow', () => {
+    const out = html(<SectionLabel id="linjer">Dine linjer</SectionLabel>)
+    expect(classOf(out)).toEqual(expect.arrayContaining(['mt-7', 'mb-2.5']))
+    expect(out).toContain('id="linjer"')
+    expect(out).toContain('<span>Dine linjer</span>')
+  })
+
+  it('drops the margins a gap column would add to when stacked', () => {
+    const out = html(
+      <SectionLabel id="linjer" stacked>
+        Dine linjer
+      </SectionLabel>,
+    )
+    const names = classOf(out)
+    expect(names).toContain('mt-1')
+    expect(names).not.toContain('mt-7')
+    expect(names.some((name) => name.startsWith('mb-'))).toBe(false)
+    // Still the same heading, with the same name.
+    expect(out).toMatch(/^<h2 id="linjer"/)
+    expect(out).toContain('<span>Dine linjer</span>')
   })
 })

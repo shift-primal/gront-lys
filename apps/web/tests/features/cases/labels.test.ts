@@ -58,11 +58,13 @@ describe('case labels', () => {
     expect(sectionRequiredText('deviation', 'conclusion')).toEqual({
       line: 'Skriv konklusjonen før du lukker saken.',
       link: 'Gå til konklusjonen',
+      task: 'Skriv konklusjonen',
       reason: 'Grunn',
     })
     expect(sectionRequiredText('deviation', 'assessment')).toEqual({
       line: 'Noe må skrives i saken før den kan gå videre. Last siden på nytt for å se hva.',
       link: 'Vurdering',
+      task: 'Vurdering',
       reason: 'Grunn',
     })
   })
@@ -71,6 +73,7 @@ describe('case labels', () => {
     expect(sectionRequiredText('hospitering', 'joint_closing')).toEqual({
       line: 'Felles avslutning er ikke skrevet. Skriv den først, eller si hvorfor hospiteringen lukkes uten.',
       link: 'Gå til felles avslutning',
+      task: 'Gå til felles avslutning',
       reason: 'Hvorfor lukkes den uten felles avslutning?',
     })
     expect(personRoleLabel('observer', 'hospitering')).toBe('Observatør')
@@ -176,7 +179,7 @@ describe('cancelWords (spec 0020, AC-7)', () => {
     const meeting = cancelWords('meeting')
     expect(meeting.action()).toBe('Avlys møtet')
     expect(meeting.warning()).toBe(
-      'Møtet flyttes ut av innboksen og lagres i historikken som avlyst.',
+      'Møtet forsvinner fra I dag og lagres i historikken som avlyst.',
     )
     expect(meeting.done()).toBe('Møtet er avlyst')
     for (const type of ['deviation', 'follow_up']) {

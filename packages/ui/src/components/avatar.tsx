@@ -1,12 +1,17 @@
 import { cn } from '../lib/cn'
 
+// 28px in rows, 36px in the 44px account button, 48px on a person's card (spec 0032). The initials
+// fill about two fifths of the circle.
 const sizes = {
-  sm: 'size-8 text-xs',
-  md: 'size-8.5 text-xs',
-  lg: 'size-14 text-lg',
+  sm: 'size-7 text-xs',
+  md: 'size-9 text-sm',
+  lg: 'size-12 text-lg',
 } as const
 
-// Initials in a circle. Decorative: the person's name always sits next to it, so it is hidden from screen readers.
+// Initials in a circle outlined in the text colour. The outline is an inset ring, not a border: a
+// border of 1.5px snaps to whole pixels and draws an uneven circle, a ring stays smooth. Forced
+// colors drop the ring, so a border stands in there. Decorative: the person's name always sits next
+// to it, so it is hidden from screen readers.
 export function Avatar({
   initials,
   size = 'md',
@@ -20,7 +25,7 @@ export function Avatar({
     <span
       aria-hidden
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full bg-nav-current-bg font-bold text-text',
+        'inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-text inset-ring-(length:--w-outline) inset-ring-current forced-colors:border',
         sizes[size],
         className,
       )}

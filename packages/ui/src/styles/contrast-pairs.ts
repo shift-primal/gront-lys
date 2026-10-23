@@ -1,4 +1,4 @@
-// The colour pairs the contrast test checks in both modes (spec 0005, AC-1).
+// The colour pairs the contrast test checks in both modes (spec 0005, AC-1; spec 0032, AC-1).
 // Names are token names without the `--c-` prefix. `min` is 4.5 for text and 3 for borders, rings and icons.
 export type ContrastPair = {
   readonly fg: string
@@ -45,11 +45,74 @@ export const contrastPairs: readonly ContrastPair[] = [
   { fg: 'info', bg: 'bg', min: 4.5, use: 'info text on the page' },
   { fg: 'info', bg: 'surface', min: 4.5, use: 'info text on a card' },
   {
-    fg: 'text',
-    bg: 'nav-current-bg',
+    fg: 'primary',
+    bg: 'surface',
     min: 4.5,
-    use: 'current navigation item',
+    use: 'current item text and outline',
   },
+  { fg: 'primary', bg: 'bg', min: 4.5, use: 'primary text on the page' },
+  { fg: 'primary', bg: 'hover', min: 3, use: 'outline of a selected row' },
+  { fg: 'primary', bg: 'hover', min: 4.5, use: 'ghost button text on hover' },
+  { fg: 'text', bg: 'hover', min: 4.5, use: 'text on a hovered row' },
+  {
+    fg: 'text-muted',
+    bg: 'hover',
+    min: 4.5,
+    use: 'second line on a hovered row',
+  },
+  { fg: 'text', bg: 'note', min: 4.5, use: 'text on a quiet note strip' },
+  { fg: 'text-muted', bg: 'note', min: 4.5, use: 'muted text on a note strip' },
+  { fg: 'head-text', bg: 'head', min: 4.5, use: 'wordmark in the header' },
+  {
+    fg: 'head-text-muted',
+    bg: 'head',
+    min: 4.5,
+    use: 'school and role line in the header',
+  },
+  {
+    fg: 'head-text',
+    bg: 'head-hover',
+    min: 4.5,
+    use: 'account button on hover',
+  },
+  { fg: 'focus', bg: 'head', min: 3, use: 'focus ring in the header' },
+  { fg: 'on-meld', bg: 'meld', min: 4.5, use: 'Meld button icon and label' },
+  { fg: 'meld', bg: 'surface', min: 3, use: 'Meld button against the tab bar' },
+  { fg: 'on-kind', bg: 'kind-avv', min: 4.5, use: 'Avvik badge' },
+  { fg: 'on-kind', bg: 'kind-tea', min: 4.5, use: 'TEA-avvik badge' },
+  { fg: 'on-kind', bg: 'kind-til', min: 4.5, use: 'Tiltak badge' },
+  { fg: 'on-kind', bg: 'kind-hos', min: 4.5, use: 'Hospitering badge' },
+  { fg: 'on-kind', bg: 'kind-mot', min: 4.5, use: 'Møte badge' },
+  { fg: 'on-kind', bg: 'kind-plan', min: 4.5, use: 'Årsplan badge' },
+  { fg: 'text', bg: 'ok-bg', min: 4.5, use: 'lead sentence in an ok band' },
+  {
+    fg: 'text',
+    bg: 'warning-bg',
+    min: 4.5,
+    use: 'lead sentence in a warning band',
+  },
+  {
+    fg: 'text',
+    bg: 'danger-bg',
+    min: 4.5,
+    use: 'lead sentence in a danger band',
+  },
+  { fg: 'text-muted', bg: 'ok-bg', min: 4.5, use: 'counts line in an ok band' },
+  {
+    fg: 'text-muted',
+    bg: 'warning-bg',
+    min: 4.5,
+    use: 'counts line in a warning band',
+  },
+  {
+    fg: 'text-muted',
+    bg: 'danger-bg',
+    min: 4.5,
+    use: 'counts line in a danger band',
+  },
+  { fg: 'link', bg: 'ok-bg', min: 4.5, use: 'link in an ok band or receipt' },
+  { fg: 'link', bg: 'warning-bg', min: 4.5, use: 'link in a warning band' },
+  { fg: 'link', bg: 'danger-bg', min: 4.5, use: 'link in a danger band' },
   { fg: 'border-control', bg: 'bg', min: 3, use: 'control border on the page' },
   {
     fg: 'border-control',
@@ -79,10 +142,17 @@ export const contrastPairs: readonly ContrastPair[] = [
   },
   {
     fg: 'checked',
-    bg: 'nav-current-bg',
+    bg: 'hover',
     min: 3,
     use: 'border of a chosen radio card',
   },
+  {
+    fg: 'border-control',
+    bg: 'hover',
+    min: 3,
+    use: 'control border on a hovered row',
+  },
+  { fg: 'focus', bg: 'hover', min: 3, use: 'focus ring on a hovered row' },
   {
     fg: 'on-checked',
     bg: 'checked',

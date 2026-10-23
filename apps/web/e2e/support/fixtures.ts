@@ -51,6 +51,34 @@ export async function open(page: Page, path: string) {
   await page.waitForLoadState('networkidle')
 }
 
+// Opens a record's or a card's folded section (spec 0032, AC-17) unless it is open already.
+export async function unfold(page: Page, name: string) {
+  // A click before hydration would do nothing.
+  await page.waitForFunction(() => !('$_TSR' in window))
+  const toggle = page
+    .getByRole('region', { name, exact: true })
+    .getByRole('button', { name, exact: true })
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+    await toggle.click()
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
+
+// Opens every folded section of the page's record or card at once.
+export async function unfoldAll(page: Page) {
+  await page.waitForFunction(() => !('$_TSR' in window))
+  const folded = page.locator('main [data-fold-toggle][aria-expanded="false"]')
+  // Each click takes one out of the match, so always the first that is left.
+  while ((await folded.count()) > 0) await folded.first().click()
+}
+
+// A Meld form saves and stays put with its receipt (spec 0032, AC-19); this opens the new case.
+export async function openReceiptCase(page: Page) {
+  await page.getByRole('link', { name: 'Åpne saken' }).click()
+  // MØT-1 reaches the address bar as M%C3%98T-1.
+  await page.waitForURL(/\/saker\/[^/?]+-\d+$/)
+}
+
 // The code an authenticator app shows now for an account given two factor here (spec 0014).
 export function appCode(account: E2eAccount): string | undefined {
   const key = totpKeyOf(account.userId)
@@ -267,20 +295,25 @@ export const test = base.extend<
           extraHTTPHeaders: { 'x-real-ip': freshIp() },
         })
         const page = await context.newPage()
-        await open(page, `/s/${school.slug}/meld-avvik`)
+        await open(page, `/s/${school.slug}/meld/avvik`)
         await page
           .getByLabel('Hva slags avvik?')
           .selectOption({ label: 'Hendelse med kjøretøy' })
-        await page.getByLabel('Kjøretøy').fill('Bil 3')
         await page.getByLabel('Kort tittel').fill('Glemte speilkontroll')
         await page
           .getByLabel('Hva skjedde?')
           .fill('Elev E-4821 glemte speilet før feltskifte.')
+        // The optional fields wait behind "Flere detaljer" (spec 0032, AC-20).
+        await page.getByRole('button', { name: /Flere detaljer/ }).click()
+        await page.getByLabel('Kjøretøy').fill('Bil 3')
         await page
           .getByLabel('Hvor alvorlig er det?')
           .selectOption({ label: 'Høy' })
         await page.getByRole('button', { name: 'Meld avvik' }).click()
-        await page.waitForURL(`**/s/${school.slug}/sak/AVV-1`)
+        // The page stays on the form and shows the receipt (spec 0032, AC-19).
+        await expect(
+          page.getByRole('link', { name: 'Åpne saken' }),
+        ).toHaveAttribute('href', `/s/${school.slug}/saker/AVV-1`)
         await context.close()
         return { slug: school.slug, reference: 'AVV-1' }
       }

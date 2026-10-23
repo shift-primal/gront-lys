@@ -2,18 +2,11 @@ import type { Browser, OperatingSystem } from '@gront-lys/core/auth'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Dialog } from '@gront-lys/ui/dialog'
 import { InlineStatus, type StatusTone } from '@gront-lys/ui/inline-status'
+import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from '@gront-lys/ui/table'
+import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { EmailSection, type EmailState } from './email-section'
@@ -126,11 +119,8 @@ export function AccountPage({
       <PageHeader title={m.account_title()} lead={m.account_lead()} />
       <PasswordSection />
       <EmailSection state={email} />
-      <Card className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-xl font-semibold">{m.two_factor_title()}</h2>
-          <p className="mt-1 text-text-muted">{m.two_factor_lead()}</p>
-        </div>
+      <SectionBlock title={m.two_factor_title()}>
+        <p className="text-text-muted">{m.two_factor_lead()}</p>
         <p className="flex flex-wrap items-center gap-2">
           {m.account_two_factor_state()}
           <Badge tone={twoFactorOn ? 'ok' : 'neutral'}>
@@ -146,62 +136,39 @@ export function AccountPage({
               : m.account_two_factor_set_up()}
           </Link>
         </p>
-      </Card>
-      <Card className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-xl font-semibold">{m.sessions_title()}</h2>
-          <p className="mt-1 text-text-muted">{m.sessions_lead()}</p>
-        </div>
-        <Table caption={m.sessions_caption()}>
-          <TableHead>
-            <TableRow>
-              <TableHeaderCell>{m.sessions_device()}</TableHeaderCell>
-              <TableHeaderCell>{m.sessions_ip()}</TableHeaderCell>
-              <TableHeaderCell>{m.sessions_started()}</TableHeaderCell>
-              <TableHeaderCell>{m.sessions_last_active()}</TableHeaderCell>
-              <TableHeaderCell>
-                <span className="sr-only">{m.sessions_end()}</span>
-              </TableHeaderCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {sessions.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell label={m.sessions_device()} header>
-                  <span className="flex flex-wrap items-center gap-2">
-                    {deviceLine(row)}
-                    {row.current ? (
-                      <Badge tone="ok">{m.sessions_current()}</Badge>
-                    ) : null}
-                  </span>
-                </TableCell>
-                <TableCell label={m.sessions_ip()}>
-                  {row.ipAddress ?? m.sessions_unknown_ip()}
-                </TableCell>
-                <TableCell label={m.sessions_started()}>
-                  {when.format(new Date(row.createdAt))}
-                </TableCell>
-                <TableCell label={m.sessions_last_active()}>
-                  {when.format(new Date(row.lastActiveAt))}
-                </TableCell>
-                <TableCell label={m.sessions_end()}>
-                  {row.current ? null : (
-                    <Button
-                      variant="secondary"
-                      disabled={busy}
-                      aria-label={m.sessions_end_label({
-                        device: deviceLine(row),
-                      })}
-                      onClick={() => void end(row.id)}
-                    >
-                      {m.sessions_end()}
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      </SectionBlock>
+      <SectionBlock title={m.sessions_title()}>
+        <p className="text-text-muted">{m.sessions_lead()}</p>
+        <ListRows aria-label={m.sessions_caption()}>
+          {sessions.map((row) => (
+            <ListRow
+              key={row.id}
+              title={deviceLine(row)}
+              meta={row.ipAddress ?? m.sessions_unknown_ip()}
+              // The times wrap on a phone instead of being cut off on the line above.
+              detail={[
+                `${m.sessions_last_active()} ${when.format(new Date(row.lastActiveAt))}`,
+                `${m.sessions_started()} ${when.format(new Date(row.createdAt))}`,
+              ].join(' · ')}
+              trail={
+                row.current ? (
+                  <Badge tone="ok">{m.sessions_current()}</Badge>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    aria-label={m.sessions_end_label({
+                      device: deviceLine(row),
+                    })}
+                    onClick={() => void end(row.id)}
+                  >
+                    {m.sessions_end()}
+                  </Button>
+                )
+              }
+            />
+          ))}
+        </ListRows>
         <InlineStatus tone={outcome?.tone ?? 'ok'}>
           {outcome?.text}
         </InlineStatus>
@@ -218,7 +185,7 @@ export function AccountPage({
         ) : (
           <p className="text-text-muted">{m.sessions_only_this()}</p>
         )}
-      </Card>
+      </SectionBlock>
       <EventsSection page={events} paged={eventsPaged} />
       <Dialog
         open={confirming}

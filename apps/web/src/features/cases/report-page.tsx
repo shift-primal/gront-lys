@@ -9,20 +9,29 @@ import {
 import type { ClassOption, MemberOption } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
-import { Card } from '@gront-lys/ui/card'
 import { Field } from '@gront-lys/ui/field'
+import { FieldMore } from '@gront-lys/ui/field-more'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
-import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
-import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { MeldReceipt } from '#/features/meld/meld-receipt'
 import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
 import { categoryLabel, foundByLabels, severityLabel } from './labels'
 import { reportDeviation } from './server'
+
+// The fields "Flere detaljer" holds (spec 0032, AC-20): everything the server does not require.
+const optionalFields = [
+  'occurredOn',
+  'vehicle',
+  'foundBy',
+  'suggestedAffectedMemberId',
+  'severity',
+  'classCode',
+] as const
 
 // What a refused report shows: the words of a rule core checked, else "try again".
 function reportFailure(error: string): string {
@@ -33,7 +42,7 @@ function reportFailure(error: string): string {
     : m.report_failed()
 }
 
-// /s/<slug>/meld-avvik (spec 0007, AC-1, AC-2; spec 0018, AC-3, AC-12). The browser makes the
+// /s/<slug>/meld/avvik (spec 0007, AC-1, AC-2; spec 0018, AC-3, AC-12). The browser makes the
 // case id when the form mounts, so a double click or a retry lands on the one case it made.
 // `today` is Europe/Oslo by the server's clock, the date's default and its latest value.
 export function ReportPage({
@@ -47,9 +56,9 @@ export function ReportPage({
   readonly teachers: readonly MemberOption[]
   readonly today: string
 }) {
-  const navigate = useNavigate()
   const [id, setId] = useState(() => crypto.randomUUID())
   const [failure, setFailure] = useState<string | undefined>()
+  const [receipt, setReceipt] = useState<string>()
 
   const defaultValues: ReportDeviationForm = {
     id,
@@ -83,26 +92,36 @@ export function ReportPage({
         )
         return
       }
-      const { reference } = answer.value
-      // The next report from this page is a new case.
+      // The next report from this page is a new case (spec 0032, AC-19: the receipt, then a new id).
       setId(crypto.randomUUID())
       form.reset()
-      toast({ title: m.report_done({ reference }) })
-      await navigate({
-        to: '/s/$schoolSlug/sak/$reference',
-        params: { schoolSlug, reference },
-      })
+      setReceipt(answer.value.reference)
     },
   })
+
+  if (receipt) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title={m.report_title()} />
+        <MeldReceipt
+          schoolSlug={schoolSlug}
+          type="deviation"
+          reference={receipt}
+          heading={m.report_done({ reference: receipt })}
+          text={m.meld_receipt_followed()}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={m.report_title()} lead={m.report_lead()} />
-      <Card className="max-w-text">
+      <div className="max-w-text">
         <form
           method="post"
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault()
             void form.handleSubmit()
@@ -112,7 +131,7 @@ export function ReportPage({
             {(field) => (
               <Field
                 label={m.report_field_category()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'choice')}
                 required
               >
                 <Select
@@ -150,139 +169,6 @@ export function ReportPage({
               </Field>
             )}
           </form.Field>
-          <form.Field name="occurredOn">
-            {(field) => (
-              <Field
-                label={m.report_field_occurred()}
-                hint={m.report_hint_occurred()}
-                error={fieldMessage(field.state.meta.errors)}
-              >
-                <Input
-                  type="date"
-                  name={field.name}
-                  max={today}
-                  value={String(field.state.value ?? '')}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Subscribe selector={(s) => s.values.category}>
-            {(category) =>
-              category === vehicleCategory ? (
-                <form.Field name="vehicle">
-                  {(field) => (
-                    <Field
-                      label={m.report_field_vehicle()}
-                      hint={m.report_hint_vehicle()}
-                      error={fieldMessage(field.state.meta.errors)}
-                    >
-                      <Input
-                        name={field.name}
-                        autoComplete="off"
-                        maxLength={40}
-                        value={field.state.value ?? ''}
-                        onBlur={field.handleBlur}
-                        onChange={(e) => field.handleChange(e.target.value)}
-                      />
-                    </Field>
-                  )}
-                </form.Field>
-              ) : null
-            }
-          </form.Subscribe>
-          <form.Field name="foundBy">
-            {(field) => (
-              <Field
-                label={m.report_field_found_by()}
-                error={fieldMessage(field.state.meta.errors)}
-              >
-                <Select
-                  name={field.name}
-                  value={String(field.state.value ?? '')}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                >
-                  <option value="">{m.report_found_by_none()}</option>
-                  {deviationFoundBy.map((key) => (
-                    <option key={key} value={key}>
-                      {foundByLabels[key]()}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="suggestedAffectedMemberId">
-            {(field) => (
-              <Field
-                label={m.report_field_affected()}
-                hint={m.report_hint_affected()}
-                error={fieldMessage(field.state.meta.errors)}
-              >
-                <Select
-                  name={field.name}
-                  value={String(field.state.value ?? '')}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                >
-                  <option value="">{m.report_affected_none()}</option>
-                  {teachers.map((teacher) => (
-                    <option key={teacher.id} value={teacher.id}>
-                      {teacher.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="severity">
-            {(field) => (
-              <Field
-                label={m.report_field_severity()}
-                hint={m.report_hint_severity()}
-                error={fieldMessage(field.state.meta.errors)}
-              >
-                <Select
-                  name={field.name}
-                  value={String(field.state.value ?? '')}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                >
-                  <option value="">{severityLabel(undefined)}</option>
-                  {severities.map((severity) => (
-                    <option key={severity} value={severity}>
-                      {severityLabel(severity)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="classCode">
-            {(field) => (
-              <Field
-                label={m.report_field_class()}
-                hint={m.report_hint_class()}
-                error={fieldMessage(field.state.meta.errors)}
-              >
-                <Select
-                  name={field.name}
-                  value={String(field.state.value ?? '')}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                >
-                  <option value="">{m.report_class_none()}</option>
-                  {classes.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-          </form.Field>
           <form.Field name="text">
             {(field) => (
               <Field
@@ -301,6 +187,159 @@ export function ReportPage({
               </Field>
             )}
           </form.Field>
+          <form.Subscribe
+            selector={(state) =>
+              optionalFields.some(
+                (name) =>
+                  (name !== 'occurredOn' && state.values[name] !== '') ||
+                  (state.fieldMeta[name]?.errors.length ?? 0) > 0,
+              ) || state.values.occurredOn !== today
+            }
+          >
+            {(forceOpen) => (
+              <FieldMore
+                label={m.meld_more()}
+                note={m.meld_more_optional()}
+                forceOpen={forceOpen}
+              >
+                <form.Field name="occurredOn">
+                  {(field) => (
+                    <Field
+                      label={m.report_field_occurred()}
+                      hint={m.report_hint_occurred()}
+                      error={fieldMessage(field.state.meta.errors, 'date')}
+                    >
+                      <Input
+                        type="date"
+                        name={field.name}
+                        max={today}
+                        value={String(field.state.value ?? '')}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Subscribe selector={(s) => s.values.category}>
+                  {(category) =>
+                    category === vehicleCategory ? (
+                      <form.Field name="vehicle">
+                        {(field) => (
+                          <Field
+                            label={m.report_field_vehicle()}
+                            hint={m.report_hint_vehicle()}
+                            error={fieldMessage(field.state.meta.errors)}
+                          >
+                            <Input
+                              name={field.name}
+                              autoComplete="off"
+                              maxLength={40}
+                              value={field.state.value ?? ''}
+                              onBlur={field.handleBlur}
+                              onChange={(e) =>
+                                field.handleChange(e.target.value)
+                              }
+                            />
+                          </Field>
+                        )}
+                      </form.Field>
+                    ) : null
+                  }
+                </form.Subscribe>
+                <form.Field name="foundBy">
+                  {(field) => (
+                    <Field
+                      label={m.report_field_found_by()}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
+                    >
+                      <Select
+                        name={field.name}
+                        value={String(field.state.value ?? '')}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      >
+                        <option value="">{m.report_found_by_none()}</option>
+                        {deviationFoundBy.map((key) => (
+                          <option key={key} value={key}>
+                            {foundByLabels[key]()}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="suggestedAffectedMemberId">
+                  {(field) => (
+                    <Field
+                      label={m.report_field_affected()}
+                      hint={m.report_hint_affected()}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
+                    >
+                      <Select
+                        name={field.name}
+                        value={String(field.state.value ?? '')}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      >
+                        <option value="">{m.report_affected_none()}</option>
+                        {teachers.map((teacher) => (
+                          <option key={teacher.id} value={teacher.id}>
+                            {teacher.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="severity">
+                  {(field) => (
+                    <Field
+                      label={m.report_field_severity()}
+                      hint={m.report_hint_severity()}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
+                    >
+                      <Select
+                        name={field.name}
+                        value={String(field.state.value ?? '')}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      >
+                        <option value="">{severityLabel(undefined)}</option>
+                        {severities.map((severity) => (
+                          <option key={severity} value={severity}>
+                            {severityLabel(severity)}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                </form.Field>
+                <form.Field name="classCode">
+                  {(field) => (
+                    <Field
+                      label={m.report_field_class()}
+                      hint={m.report_hint_class()}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
+                    >
+                      <Select
+                        name={field.name}
+                        value={String(field.state.value ?? '')}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                      >
+                        <option value="">{m.report_class_none()}</option>
+                        {classes.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
+                </form.Field>
+              </FieldMore>
+            )}
+          </form.Subscribe>
           <InlineStatus tone="danger">{failure}</InlineStatus>
           <form.Subscribe selector={(s) => s.isSubmitting}>
             {(submitting) => (
@@ -312,7 +351,7 @@ export function ReportPage({
             )}
           </form.Subscribe>
         </form>
-      </Card>
+      </div>
     </div>
   )
 }

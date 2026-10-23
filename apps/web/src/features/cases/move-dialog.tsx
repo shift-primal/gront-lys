@@ -7,7 +7,7 @@ import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Textarea } from '@gront-lys/ui/input'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
-import { useNavigate, useRouter } from '@tanstack/react-router'
+import { useRouter } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import type { z } from 'zod'
 import type { CaseMove, CasePageData, MoveBlock } from './actions'
@@ -20,11 +20,39 @@ import {
 } from './case-words'
 import { fieldMessage } from './form-errors'
 import { movedOpenLabel, sectionRequiredText } from './labels'
+import { useReturnToList } from './return-to-list'
 import { moveCase } from './server'
 
 // The id of a section on the case page, so the move dialog can point to it (spec 0018, AC-11).
 export function sectionAnchor(key: string): string {
   return `del-${key}`
+}
+
+// The record's main action while the main move still needs a section written in this step: open
+// that section's fold and start writing, in place of a move the dialog would only refuse. Focus
+// lands on the section's first field, or its "Endre" opens it first; the fold opens when its
+// anchor takes focus (`SectionAnchor` in case-page.tsx).
+export function writeSection(key: string) {
+  const anchor = document.getElementById(sectionAnchor(key))
+  if (!anchor) return
+  anchor.focus()
+  let frames = 0
+  const next = () => {
+    const field = anchor.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+    )
+    if (field && field.offsetParent !== null) {
+      field.focus()
+      return
+    }
+    const edit = anchor.querySelector<HTMLElement>('[data-section-edit]')
+    if (edit && edit.offsetParent !== null) {
+      edit.click()
+      return
+    }
+    if (frames++ < 10) requestAnimationFrame(next)
+  }
+  requestAnimationFrame(next)
 }
 
 // What the dialog says in place of the move button, and the section it links to, if any.
@@ -76,7 +104,7 @@ export function MoveButton({
   readonly primary: boolean
 }) {
   const router = useRouter()
-  const navigate = useNavigate()
+  const returnToList = useReturnToList(schoolSlug)
   const [open, setOpen] = useState(false)
   const [noteId, setNoteId] = useState('')
   const [failure, setFailure] = useState<string | undefined>()
@@ -178,7 +206,7 @@ export function MoveButton({
       // A controller's move takes them off the case, which they may then no longer see; a repeat
       // of it answers `not_found` for that reason (`leftCase`).
       if (!answer.ok || !answer.value.visible) {
-        await navigate({ to: '/s/$schoolSlug/innboks', params: { schoolSlug } })
+        await returnToList()
         return
       }
       await router.invalidate()

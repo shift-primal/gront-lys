@@ -3,11 +3,12 @@ import { cn } from '../lib/cn'
 
 // Tabs that are pages: links in a named `nav`, the current one marked `aria-current="page"` by the
 // router, so the back button and a reload keep the tab (spec 0022). Looks like `TabsTab`: the
-// current tab has a thick line under it and heavier type, never colour alone. For tabs inside one
+// current tab has a 3px line under it in the main colour and bold type, never colour alone. For tabs inside one
 // page, use `Tabs`. The row scrolls sideways, which clips anything drawn outside it, so the focus
-// ring is drawn inside the tab.
+// ring is drawn inside the tab and the line sits on the row's hairline, never over it: a tab that
+// reached past the row would give it a vertical scrollbar too.
 export const tabLinkStyles =
-  'inline-flex min-h-control shrink-0 items-center gap-2 border-b-4 border-transparent px-4 text-base font-medium text-text-muted no-underline transition-colors duration-150 ease-ui hover:bg-nav-current-bg focus-visible:-outline-offset-4 aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-text'
+  'inline-flex min-h-control shrink-0 items-center gap-2 border-b-3 border-transparent px-4 text-base font-medium text-text-muted no-underline transition-colors duration-(--motion-fast) ease-ui visited:text-text-muted hover:bg-hover hover:text-text focus-visible:-outline-offset-4 aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-text'
 
 // The nav needs an accessible name, so TypeScript asks for one.
 export function TabNav({
@@ -20,7 +21,7 @@ export function TabNav({
     <nav aria-label={label} {...props}>
       <div
         className={cn(
-          'flex max-w-full gap-1 overflow-x-auto border-b border-border',
+          'flex max-w-full overflow-x-auto overflow-y-hidden border-b border-border',
           className,
         )}
       >
@@ -36,7 +37,7 @@ export function TabCount({ children }: { readonly children: number }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex min-w-6 items-center justify-center rounded-full bg-danger px-1.5 text-sm font-semibold text-on-danger"
+      className="inline-flex h-5.5 min-w-5.5 items-center justify-center rounded-badge bg-danger px-1.5 text-xs font-bold tabular-nums text-on-danger"
     >
       {children}
     </span>
