@@ -43,7 +43,7 @@ const actionStyles =
 // title in its stored form ("TEA-3"; the badge is hidden), the title, the second line, and the
 // trailing slot's words (a Countdown reads its own line). `selected` marks
 // the record open beside the list. `leaving` folds the row away (the list drops it after
-// `--motion-slow`).
+// `--motion-slow`) and makes it `inert`, so it leaves the tab order and the accessibility tree at once.
 export function ListRow({
   render,
   onClick,
@@ -109,7 +109,11 @@ export function ListRow({
     },
   })
   return (
-    <li className="row-fold" data-leaving={leaving || undefined}>
+    <li
+      className="row-fold"
+      data-leaving={leaving || undefined}
+      inert={leaving || undefined}
+    >
       <div className="min-h-0 overflow-hidden">
         {interactive ? element : <div className={rowStyles}>{content}</div>}
       </div>
@@ -134,24 +138,35 @@ function foldMs(): number {
 
 // A row that leaves the list after an action folds away (spec 0032, AC-21): when a key drops out of
 // `rows` (after `router.invalidate()`), the list keeps its last row, marked `leaving`, for
-// `--motion-slow` in its old place, then drops it.
+// `--motion-slow` in its old place, then drops it. `scope` names what the rows are a list of (the
+// filters): when it changes, the old rows left because the list changed, not because of an action,
+// so they go at once instead of folding beside the new ones.
 export function useLeavingRows<T>(
   rows: readonly T[],
   keyOf: (row: T) => string,
+  scope = '',
 ): readonly {
   readonly row: T
   readonly key: string
   readonly leaving: boolean
 }[] {
   const [gone, setGone] = useState<
-    ReadonlyMap<string, { row: T; index: number }>
+    ReadonlyMap<string, { row: T; index: number; scope: string }>
   >(() => new Map())
-  const previous = useRef(rows)
+  const previous = useRef({ rows, scope })
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
+  useEffect(() => {
+    const pending = timers.current
+    return () => {
+      for (const timer of pending) clearTimeout(timer)
+    }
+  }, [])
   useEffect(() => {
     const before = previous.current
-    previous.current = rows
+    previous.current = { rows, scope }
+    if (before.scope !== scope) return
     const now = new Set(rows.map(keyOf))
-    const left = before
+    const left = before.rows
       .map((row, index) => ({ row, index, key: keyOf(row) }))
       .filter((r) => !now.has(r.key))
     if (left.length === 0) return
@@ -159,22 +174,31 @@ export function useLeavingRows<T>(
     if (ms === 0) return
     setGone((current) => {
       const next = new Map(current)
-      for (const r of left) next.set(r.key, { row: r.row, index: r.index })
+      for (const r of left)
+        next.set(r.key, { row: r.row, index: r.index, scope })
       return next
     })
     // Not cleared when the rows change again: each leaving row still drops after its fold.
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer)
       setGone((current) => {
         const next = new Map(current)
         for (const r of left) next.delete(r.key)
         return next
       })
     }, ms)
-  }, [rows, keyOf])
+    timers.current.add(timer)
+  }, [rows, keyOf, scope])
   const shown = rows.map((row) => ({ row, key: keyOf(row), leaving: false }))
-  for (const [key, { row, index }] of gone) {
+  for (const [key, entry] of gone) {
+    // A row still folding from the list before a filter change is not shown in the new one.
+    if (entry.scope !== scope) continue
     if (shown.some((s) => s.key === key)) continue
-    shown.splice(Math.min(index, shown.length), 0, { row, key, leaving: true })
+    shown.splice(Math.min(entry.index, shown.length), 0, {
+      row: entry.row,
+      key,
+      leaving: true,
+    })
   }
   return shown
 }

@@ -82,8 +82,9 @@ export function SakerPage({
   const extra = more?.from === list ? more : undefined
   const rows = extra ? [...list.rows, ...extra.rows] : list.rows
   const next = extra ? extra.next : list.nextAfter
-  const shown = useLeavingRows(rows, keyOf)
   const search = sakerSearch(filters)
+  // Other filters show another list: its old rows go at once, they do not fold.
+  const shown = useLeavingRows(rows, keyOf, JSON.stringify(search))
   const defaults = filters.type === undefined && sakerFilterCount(filters) === 0
 
   async function loadMore() {
