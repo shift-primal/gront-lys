@@ -22,6 +22,7 @@ import { periodStart } from '@gront-lys/core/people'
 import { defaultLockOn } from '@gront-lys/core/planning'
 import type { Result } from '@gront-lys/core/result'
 import { hashPassword, symmetricEncrypt } from 'better-auth/crypto'
+import { eq } from 'drizzle-orm'
 import type pg from 'pg'
 import { loadStepFacts } from '../case-entries.ts'
 import {
@@ -37,6 +38,7 @@ import {
   addPlanLineRecord,
   createPlanRecord,
 } from '../plans.ts'
+import { annualPlan } from '../schema/index.ts'
 import { accessActor, type Tx, withSchool } from '../tenancy.ts'
 import {
   type DemoCase,
@@ -979,6 +981,13 @@ async function writePlan(
     db,
     { userId: leaderUser, slug: demo.school },
     async (tx, scope) => {
+      // A plan from an earlier run stays as it is: its lock date and lines came from that day's
+      // clock, so replaying them on a later day would read as an id conflict.
+      const [earlier] = await tx
+        .select({ id: annualPlan.id })
+        .from(annualPlan)
+        .where(eq(annualPlan.id, planId))
+      if (earlier) return 0
       const actor = accessActor(scope)
       const plan = await createPlanRecord(tx, {
         schoolId: scope.schoolId,
