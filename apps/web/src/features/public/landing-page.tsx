@@ -92,11 +92,11 @@ export function LandingPage() {
       </section>
       <div className="flex flex-col">
         <SectionBlock title={m.public_who_title()}>
-          <p className="max-w-text">{m.public_who_text()}</p>
+          <p className="max-w-prose">{m.public_who_text()}</p>
         </SectionBlock>
         <SectionBlock title={m.public_data_title()}>
-          <p className="max-w-text">{m.public_data_text()}</p>
-          <p className="max-w-text">
+          <p className="max-w-prose">{m.public_data_text()}</p>
+          <p className="max-w-prose">
             {m.public_data_read()}{' '}
             <Link to="/personvern">{m.privacy_nav()}</Link>
             {', '}
@@ -106,7 +106,7 @@ export function LandingPage() {
           </p>
         </SectionBlock>
         <SectionBlock title={m.public_contact_title()}>
-          <p className="max-w-text">{m.public_contact_text()}</p>
+          <p className="max-w-prose">{m.public_contact_text()}</p>
           <div className="max-w-text">
             <ContactEmail />
           </div>

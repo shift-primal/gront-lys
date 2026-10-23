@@ -28,6 +28,33 @@ export function sectionAnchor(key: string): string {
   return `del-${key}`
 }
 
+// The record's main action while the main move still needs a section written in this step: open
+// that section's fold and start writing, in place of a move the dialog would only refuse. Focus
+// lands on the section's first field, or its "Endre" opens it first; the fold opens when its
+// anchor takes focus (`SectionAnchor` in case-page.tsx).
+export function writeSection(key: string) {
+  const anchor = document.getElementById(sectionAnchor(key))
+  if (!anchor) return
+  anchor.focus()
+  let frames = 0
+  const next = () => {
+    const field = anchor.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+    )
+    if (field && field.offsetParent !== null) {
+      field.focus()
+      return
+    }
+    const edit = anchor.querySelector<HTMLElement>('[data-section-edit]')
+    if (edit && edit.offsetParent !== null) {
+      edit.click()
+      return
+    }
+    if (frames++ < 10) requestAnimationFrame(next)
+  }
+  requestAnimationFrame(next)
+}
+
 // What the dialog says in place of the move button, and the section it links to, if any.
 type BlockedText = {
   readonly line: string

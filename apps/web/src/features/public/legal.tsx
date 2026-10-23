@@ -55,7 +55,8 @@ export function LegalSection({
   readonly children: ReactNode
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
+    // Prose keeps to the reading measure (`--width-prose`), so a line never runs past 65 signs.
+    <section aria-labelledby={id} className="flex flex-col gap-3 *:max-w-prose">
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>

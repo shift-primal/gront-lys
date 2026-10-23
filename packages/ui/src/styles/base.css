@@ -87,8 +87,8 @@
   --spacing-actionbar: var(--size-actionbar);
   --spacing-sheet: var(--size-sheet-max);
   --spacing-toast: var(--toast-offset);
-  --container-page: var(--width-page);
   --container-text: var(--width-text);
+  --container-prose: var(--width-prose);
 
   --radius-badge: var(--r-badge);
   --radius-control: var(--r-control);
@@ -113,7 +113,7 @@
    1) and advancing in --motion-slow. Each stop sets `--route-i`, its place from 0. */
 @utility route-line {
   position: relative;
-  min-height: calc(var(--size-stop) + 3.25rem);
+  min-height: calc(var(--size-stop) + 2.75rem);
 
   &::before,
   &::after {
@@ -144,7 +144,11 @@
   flex-direction: column;
   align-items: center;
   gap: calc(var(--space-unit) * 1.5);
-  width: calc((100% - var(--size-stop)) / max(var(--route-n) - 1, 1));
+  /* Each label owns the stretch halfway to its neighbours, less a small gap on each side, so two
+     labels never touch on a phone; the end stops own only the half towards the middle. */
+  --route-w: calc((100% - var(--size-stop)) / max(var(--route-n) - 1, 1));
+  width: var(--route-w);
+  padding-inline: calc(var(--space-unit) * 0.75);
   left: calc(
     (100% - var(--size-stop)) *
     var(--route-i) /
@@ -157,6 +161,8 @@
 
   &:first-child {
     left: 0;
+    width: calc(var(--route-w) / 2 + var(--size-stop) / 2);
+    padding-inline-start: 0;
     transform: none;
     align-items: flex-start;
     text-align: start;
@@ -165,6 +171,8 @@
   &:last-child {
     left: auto;
     right: 0;
+    width: calc(var(--route-w) / 2 + var(--size-stop) / 2);
+    padding-inline-end: 0;
     transform: none;
     align-items: flex-end;
     text-align: end;
@@ -190,6 +198,76 @@
     opacity: 0;
   }
 }
+
+/* A fold's body opens and closes in --motion-base: it grows from nothing and fades in. The height
+   moves where the browser can size to `auto` (interpolate-size), elsewhere only the fade does. Only
+   the block axis clips, with room for a focus ring, so nothing inside loses its ring. */
+@utility fold-details {
+  interpolate-size: allow-keywords;
+
+  &::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow-y: clip;
+    overflow-clip-margin: calc(var(--focus-width) + var(--focus-gap));
+    transition:
+      block-size var(--motion-base) var(--motion-ease),
+      opacity var(--motion-base) var(--motion-ease),
+      content-visibility var(--motion-base) allow-discrete;
+  }
+
+  &[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+/* The same for a body hidden by its fold's button (`hidden`, so it stays mounted). Set it only once
+   the person has used the button, so a body that is open on load does not grow in. */
+@utility fold-body {
+  interpolate-size: allow-keywords;
+  overflow-y: clip;
+  overflow-clip-margin: calc(var(--focus-width) + var(--focus-gap));
+  transition:
+    block-size var(--motion-base) var(--motion-ease),
+    padding-block var(--motion-base) var(--motion-ease),
+    opacity var(--motion-base) var(--motion-ease),
+    display var(--motion-base) allow-discrete;
+
+  &[hidden] {
+    block-size: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+
+  @starting-style {
+    &:not([hidden]) {
+      block-size: 0;
+      padding-block: 0;
+      opacity: 0;
+    }
+  }
+}
+
+/* A record open beside its list lies under the list: the list's edge casts `--sh-pane` onto it,
+   drawn over the record's own panels and bands, never catching a click. */
+@utility pane-under {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    box-shadow: var(--sh-pane);
+  }
+}
+
+/* Inside a column narrower than the page (`data-framed`, the text column outside a school), an edge
+   to edge part stops short of the screen's edges, so it closes its sides with the same hairline. A
+   part inside another one (`data-edge`: a section block, a panel, a fold) has its sides drawn by it. */
+@custom-variant framed (&:where([data-framed] *:not([data-edge] *)));
 
 /* Dark follows the chosen theme, or the device when no theme is chosen. */
 @custom-variant dark {
@@ -220,7 +298,11 @@
     margin: 0;
     min-height: 100dvh;
     overflow-wrap: break-word;
+    /* Long compounds break with a hyphen, but never a word under twelve letters (a month,
+       "felles", "dokumentere"), and never leaving fewer than four letters on either side
+       ("Trafiklæ-rer"). */
     hyphens: auto;
+    hyphenate-limit-chars: 12 4 4;
   }
 
   h1,
@@ -230,6 +312,12 @@
     font-weight: var(--fw-semibold);
     line-height: var(--leading-heading);
     text-wrap: balance;
+  }
+
+  /* Running text never leaves one word alone on its last line. */
+  p,
+  li {
+    text-wrap: pretty;
   }
 
   h1 {

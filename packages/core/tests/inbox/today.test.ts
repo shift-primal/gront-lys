@@ -42,7 +42,7 @@ function item(group: InboxGroup, extra: Partial<InboxItem> = {}): InboxItem {
     stage: 'in_progress',
     group,
     badge: badges[group],
-    reason: { kind: 'handling', at: now },
+    reason: { kind: 'handling', at: now, step: 'handling' },
     action: 'behandle',
     ...extra,
   }

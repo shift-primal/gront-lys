@@ -52,6 +52,7 @@ export const contrastPairs: readonly ContrastPair[] = [
   },
   { fg: 'primary', bg: 'bg', min: 4.5, use: 'primary text on the page' },
   { fg: 'primary', bg: 'hover', min: 3, use: 'outline of a selected row' },
+  { fg: 'primary', bg: 'hover', min: 4.5, use: 'ghost button text on hover' },
   { fg: 'text', bg: 'hover', min: 4.5, use: 'text on a hovered row' },
   {
     fg: 'text-muted',

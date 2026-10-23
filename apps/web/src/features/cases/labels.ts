@@ -321,6 +321,8 @@ export const sectionRequiredLabels: Readonly<
     {
       readonly line: () => string
       readonly link: () => string
+      // The record's main action while the section is missing ("Skriv konklusjonen").
+      readonly task?: () => string
       readonly reason?: () => string
     }
   >
@@ -328,6 +330,7 @@ export const sectionRequiredLabels: Readonly<
   'deviation.conclusion': {
     line: () => m.case_move_needs_deviation_conclusion(),
     link: () => m.case_move_needs_deviation_conclusion_link(),
+    task: () => m.case_task_deviation_conclusion(),
   },
   // Or a reason to close without it (spec 0026, AC-6).
   'hospitering.joint_closing': {
@@ -338,38 +341,50 @@ export const sectionRequiredLabels: Readonly<
   'meeting.minutes': {
     line: () => m.case_move_needs_meeting_minutes(),
     link: () => m.case_move_needs_meeting_minutes_link(),
+    task: () => m.case_task_meeting_minutes(),
   },
   // Saved in this step (spec 0021, AC-7): after a send back or a reopen an old save does not count.
   'tea_deviation.triage': {
     line: () => m.case_move_needs_tea_triage(),
     link: () => m.case_move_needs_tea_triage_link(),
+    task: () => m.case_task_tea_triage(),
   },
   'tea_deviation.investigation': {
     line: () => m.case_move_needs_tea_investigation(),
     link: () => m.case_move_needs_tea_investigation_link(),
+    task: () => m.case_task_tea_investigation(),
   },
   'tea_deviation.correction': {
     line: () => m.case_move_needs_tea_correction(),
     link: () => m.case_move_needs_tea_correction_link(),
+    task: () => m.case_task_tea_correction(),
   },
   'tea_deviation.notification': {
     line: () => m.case_move_needs_tea_notification(),
     link: () => m.case_move_needs_tea_notification_link(),
+    task: () => m.case_task_tea_notification(),
   },
   'tea_deviation.verification': {
     line: () => m.case_move_needs_tea_verification(),
     link: () => m.case_move_needs_tea_verification_link(),
+    task: () => m.case_task_tea_verification(),
   },
 }
 
 export function sectionRequiredText(
   type: string,
   section: string,
-): { readonly line: string; readonly link: string; readonly reason: string } {
+): {
+  readonly line: string
+  readonly link: string
+  readonly task: string
+  readonly reason: string
+} {
   const words = sectionRequiredLabels[`${type}.${section}`]
   return {
     line: words?.line() ?? m.case_error_section_required(),
     link: words?.link() ?? sectionLabel(type, section),
+    task: words?.task?.() ?? words?.link() ?? sectionLabel(type, section),
     reason: words?.reason?.() ?? m.case_field_reason(),
   }
 }

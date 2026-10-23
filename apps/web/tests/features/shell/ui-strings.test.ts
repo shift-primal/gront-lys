@@ -13,7 +13,7 @@ describe('uiStrings', () => {
     expect(uiStrings()).toMatchObject({
       required: 'Påkrevd',
       loading: 'Laster',
-      edit: 'Rediger',
+      edit: 'Endre',
       save: 'Lagre',
       cancel: 'Avbryt',
       saved: 'Lagret',

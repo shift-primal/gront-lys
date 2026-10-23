@@ -104,8 +104,9 @@ test('the faglig leder makes the annual plan, changes it and records a guidance'
     group.getByText('Årlig oppfølging', { exact: true }),
   ).toBeVisible()
   await group
-    .getByRole('button', { name: 'Endre linje: Årlig oppfølging' })
+    .getByRole('button', { name: 'Flere valg: Årlig oppfølging' })
     .click()
+  await page.getByRole('menuitem', { name: 'Endre linje' }).click()
   const change = page.getByRole('dialog', { name: 'Endre linje' })
   await expect(change.getByLabel('Lærer')).toHaveCount(0)
   await change.getByLabel('Klasse').selectOption('B')
@@ -167,15 +168,23 @@ test('the faglig leder makes the annual plan, changes it and records a guidance'
   ).toBeVisible()
   await expect(group.getByText('Gjennomført', { exact: true })).toBeVisible()
   // A line with a counted record offers no "Fjern linje".
-  await expect(group.getByRole('button', { name: /^Fjern linje/ })).toHaveCount(
+  await group
+    .getByRole('button', { name: 'Flere valg: Kjøring i by, trinn 3' })
+    .click()
+  await expect(
+    page.getByRole('menuitem', { name: 'Endre linje' }),
+  ).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Fjern linje' })).toHaveCount(
     0,
   )
+  await page.keyboard.press('Escape')
 
   // Ola's line is removed into "Fjernede linjer", with its history.
   const olaLines = page.getByRole('list', { name: 'Linjene for Ola Hansen' })
   await olaLines
-    .getByRole('button', { name: 'Fjern linje: Sikkerhetskurs på bane' })
+    .getByRole('button', { name: 'Flere valg: Sikkerhetskurs på bane' })
     .click()
+  await page.getByRole('menuitem', { name: 'Fjern linje' }).click()
   const remove = page.getByRole('dialog', { name: 'Fjerne linjen?' })
   await noAxeViolations(page)
   await remove.getByRole('button', { name: 'Fjern linjen' }).click()
@@ -188,7 +197,7 @@ test('the faglig leder makes the annual plan, changes it and records a guidance'
   await fitsTheWidth(page)
 
   // The status filter lives in the URL, works on the lines loaded and says what it shows.
-  await page.getByLabel('Status').selectOption('forsinket')
+  await page.getByRole('button', { name: /^Forsinket/ }).click()
   await expect(page).toHaveURL(/status=forsinket/)
   await expect(page.getByText('Ingen linjer passer filteret.')).toBeVisible()
   await expect(
@@ -252,8 +261,9 @@ test('after the lock date each change asks why, and a history entry can be remov
 
   const group = page.getByRole('list', { name: 'Linjene for Kari Nordmann' })
   await group
-    .getByRole('button', { name: 'Endre linje: Årlig oppfølging' })
+    .getByRole('button', { name: 'Flere valg: Årlig oppfølging' })
     .click()
+  await page.getByRole('menuitem', { name: 'Endre linje' }).click()
   const change = page.getByRole('dialog', { name: 'Endre linje' })
   await change.getByLabel('Hva det gjelder').fill('Kjøring i by')
   await change.getByRole('button', { name: 'Lagre endringen' }).click()
@@ -550,9 +560,7 @@ test('the faglig leder closes the year with a reason per line and reopens it', a
   await expect(
     page.getByRole('button', { name: /^Registrer gjennomført/ }),
   ).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Endre linje/ })).toHaveCount(
-    0,
-  )
+  await expect(page.getByRole('button', { name: /^Flere valg/ })).toHaveCount(0)
   await expect(
     page.getByRole('button', { name: 'Legg til linje' }),
   ).toHaveCount(0)

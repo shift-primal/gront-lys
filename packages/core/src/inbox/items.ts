@@ -102,7 +102,7 @@ export type InboxReason =
       readonly reporterName?: string
       readonly at: Date
     }
-  | { readonly kind: 'handling'; readonly at: Date }
+  | { readonly kind: 'handling'; readonly at: Date; readonly step: string }
   // Sent to the viewer to check (spec 0019, AC-8), when it entered the step.
   | { readonly kind: 'for_control'; readonly at: Date }
   // A meeting the viewer organises, or is invited to, on its date (spec 0020, AC-12).
@@ -403,7 +403,9 @@ function reasonOf(
   viewer: InboxViewer,
   types: CaseTypeRegistry | undefined,
 ): InboxReason {
-  if (c.stage !== 'new') return { kind: 'handling', at: c.stepChangedAt }
+  if (c.stage !== 'new') {
+    return { kind: 'handling', at: c.stepChangedAt, step: c.step }
+  }
   const readsPeople = inAudience(
     memberActor(viewer),
     inboxTarget(c, viewer),

@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { SiteFooter } from '#/features/public/site-footer'
 import { AccountMenu } from './account-menu'
+import { InvalidFocus } from './invalid-focus'
 import { ReportProblemProvider } from './report-problem'
 import { RouteFocus } from './route-focus'
 import { MAIN_ID, SkipLink } from './skip-link'
@@ -30,13 +31,15 @@ export function PageFrame({
       <div className="flex min-h-dvh flex-col">
         <SkipLink />
         <RouteFocus />
+        <InvalidFocus />
         <header className="flex min-h-topbar items-center gap-3 border-b border-head-border bg-head px-gutter py-2.5 text-head-text">
           <Link
             to="/"
             className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-control text-head-text no-underline visited:text-head-text"
           >
             <BrandMark />
-            <span className="truncate text-lg font-bold tracking-heading">
+            {/* `pe-0.5` keeps the last letter's ink, which the tight tracking pushes past the box. */}
+            <span className="truncate pe-0.5 text-lg font-bold tracking-heading">
               {m.app_name()}
             </span>
           </Link>
@@ -50,8 +53,11 @@ export function PageFrame({
           aria-labelledby={PAGE_TITLE_ID}
           className="min-w-0 flex-1 px-gutter py-8"
         >
+          {/* `data-framed`: the text column is narrower than the page, so its panels and rows close
+              their sides (spec 0032). */}
           <div
-            className={`mx-auto flex w-full flex-col gap-6 ${wide ? 'max-w-page' : 'max-w-text'}`}
+            data-framed={wide ? undefined : true}
+            className={`flex w-full flex-col gap-6 ${wide ? '' : 'mx-auto max-w-text'}`}
           >
             {children}
           </div>

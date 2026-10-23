@@ -55,15 +55,15 @@ Seven sizes, and only these: `--fs-xs` (countdown prefixes, tab labels, stop lab
 
 ## Space and layout
 
-Spacing uses Tailwind's 4px step (`--space-unit`) as one rhythm: 4, 8, 12, 16, 20, 24, 32, 40, 48. Fields sit 24px apart (`gap-6`), a form's submit row 32px below the last field. The page gutter is `--gutter`. Rows, bands, folds and panels run edge to edge: they pull out of the gutter (`-mx-gutter`) and keep their text the gutter in from their edges (`px-gutter`), so they must sit straight in a column padded by it. A list row is at least `--row-h` high. Controls are `--control-h` high. Page content is at most `--width-page` wide; text and forms at most `--width-text`. The sidebar from 1024px is `--size-sidebar` wide and `--size-sidebar-h` high, under a header that stays in view.
+Spacing uses Tailwind's 4px step (`--space-unit`) as one rhythm: 4, 8, 12, 16, 20, 24, 32, 40, 48. Fields sit 24px apart (`gap-6`), a form's submit row 32px below the last field. The page gutter is `--gutter`. Rows, bands, folds and panels run edge to edge: they pull out of the gutter (`-mx-gutter`) and keep their text the gutter in from their edges (`px-gutter`), so they must sit straight in a column padded by it. A list row is at least `--row-h` high. Controls are `--control-h` high. Rows, bands and panels fill the whole content column at any screen width, so they never stop short of its edges; forms are at most `--width-text` wide, and a paragraph of running text at most `--width-prose` (65 characters). In a column narrower than the page (`data-framed`, the text column outside a school) they cannot reach the screen's edges, so they close their sides with the same hairline (the `framed` variant) instead of stopping open. The sidebar from 1024px is `--size-sidebar` wide and `--size-sidebar-h` high, under a header that stays in view.
 
 ## Shape, elevation and motion
 
 Rows, panels, bands and folds are square. Kind badges and status chips use `--r-badge`; buttons, inputs, chips and menu items `--r-control`; menus, dialogs and a sheet's top corners `--r-overlay`; the mark's tile `--r-mark`. Avatars and the Meld button are round.
 
-Flat is the default: rows, panels and bands use hairlines and no shadow. Three shadows, and only these: `--sh-raised` for the Meld button and a pressed row, `--sh-bar` (cast upward) for the tab bar and the sticky action bar, `--sh-overlay` for menus, sheets, dialogs and toasts.
+Flat is the default: rows, panels and bands use hairlines and no shadow. Four shadows, and only these: `--sh-raised` for the Meld button and a pressed row, `--sh-bar` (cast upward) for the tab bar and the sticky action bar, `--sh-overlay` for menus, sheets, dialogs and toasts, and `--sh-pane`, the list's edge shading a record open beside it (`pane-under`), so the record lies under the list while the list keeps the look of its own page.
 
-Motion is calm and light, one ease out curve (`--motion-ease`) in three durations: `--motion-fast` for hover, press and colour, `--motion-base` for a fold's chevron, chips and a toast arriving, `--motion-slow` for the route line advancing and a row folding away when it leaves a list. All motion is off under `prefers-reduced-motion: reduce`.
+Motion is calm and light, one ease out curve (`--motion-ease`) in three durations: `--motion-fast` for hover, press and colour, `--motion-base` for a fold opening and closing (its body grows and fades in, its chevron turns), menus, chips and a toast arriving, `--motion-slow` for the route line advancing and a row folding away when it leaves a list. All motion is off under `prefers-reduced-motion: reduce`.
 
 ## Focus and keyboard
 
@@ -84,7 +84,7 @@ The Grønt Lys mark: a dark tile (`--c-mark-tile`, `--r-mark`, `--size-mark`) wi
 ### ListRow and ListRows
 
 The one list pattern. `ListRows` is the list: hairlines between rows, edge to edge from the gutter (`nested` inside something that already runs edge to edge, like a Fold). `ListRow` is one row, at least `--row-h` high: a leading slot (a `KindBadge` or an `Avatar`), a title on one line (two below 768px, so a phone still shows enough of it), a muted second line, an optional `detail` that wraps for a fact too long for that line (an invite's expiry, what a log entry concerns), and a trailing slot (a `Countdown`, a status, a chevron or one button, such as a row's menu of actions).
-A row that opens something is one link: pass the router's `Link` as `render` (or `onClick` for a button) and `label`, its accessible name holding the reference, title, second line and countdown text. `selected` marks the record open beside the list (an inset outline in `--c-primary`, `aria-current`). `leaving` folds the row away in `--motion-slow`; the list keeps the removed row that long before it drops it.
+A row that opens something is one link: pass the router's `Link` as `render` (or `onClick` for a button) and `label`, its accessible name holding the reference, title, second line and countdown text. `selected` marks the record open beside the list: sunk to the page's ground (`--c-bg`), the level the record sits on, with an inset outline in `--c-primary` and `aria-current`. `leaving` folds the row away in `--motion-slow`; the list keeps the removed row that long before it drops it.
 States: rest, hover, pressed (raised), focus (ring drawn inside), selected, leaving. Keyboard: Tab reaches each row, Enter opens it.
 
 ### KindBadge
@@ -102,6 +102,10 @@ The band at the top of I dag: the state's icon and word in capitals (I orden, Sn
 ### Fold
 
 What can wait (Senere, Historikk, a record's sections), folded: a native `details`, so Enter or Space opens it with no script. The summary holds a title and a muted meta line; the chevron turns in `--motion-base`. Edge to edge, hairlines above and below; two folds in a row share one line.
+
+### Disclosure
+
+A small fold under a line ("Hvorfor?" on the readiness board and the matrix, a plan line's "Historikk"), where the edge to edge `Fold` would be too much: a native `details` with the same turning chevron, the summary muted and quiet. Its text takes the width it is given, so opening it inside a table cell never widens the column.
 
 ### Panel and SectionLabel
 
@@ -139,7 +143,7 @@ What a Meld form shows after a save: a band in the ok fill, edge to edge, with t
 ### Button
 
 When: any action the person takes. One primary button per section.
-Variants: `primary`, `secondary`, `ghost`, `danger`, `nav` (a sidebar entry that is a button), `meld` (the round Meld button, `--size-meld`, raised) and `avatar` (the round account button). States: rest, hover, active, focus, disabled.
+Variants: `primary`, `secondary`, `ghost`, `danger`, `nav` (a sidebar entry that is a button), `meld` (the round Meld button, `--size-meld`, raised) and `avatar` (the round account button). A `ghost` with words reads as an action in `--c-primary`, like a link; an icon only ghost stays in the text colour. Standing alone under text, a ghost takes `-ms-4` so its words line up with the text edge. States: rest, hover, active, focus, disabled.
 Keyboard: Tab to reach, Enter or Space to press. A button with only an icon needs an `aria-label`; the type refuses it otherwise. A link that looks like a button takes `buttonStyles`, which drops the link underline.
 
 ### PageHeader
@@ -216,7 +220,7 @@ It always shows an icon and words on the tone's fill, never colour alone, becaus
 ### Table
 
 When: rows of the same kind of thing that people compare, in a grid: only the Klasser and Godkjenninger matrices (and tables of fact on the legal pages). A list is rows, not a table. Square, with hairlines; the column headers use the capital label style. From 768px it is a normal table. Below 768px every row becomes a stacked block edge to edge from the gutter, hairlines between, with a label beside each value, so nothing scrolls sideways.
-The labels are real elements in each cell (hidden from 768px), never generated by CSS, so screen readers read them. Give the table a caption; it is read aloud and not shown. Make the first cell of a row the row header with `header`.
+The labels are real elements in each cell (hidden from 768px), never generated by CSS, so screen readers read them. Give the table a caption; it is read aloud and not shown. Make the first cell of a row the row header with `header`. A value with more than a word in it (a status with its button) takes `stack`, so on a phone it sits on its own line under its label, lined up on the left; a short column name takes `nowrap` on its header cell.
 Keyboard: Tab reaches the links and buttons inside, nothing else.
 
 ### EmptyState
@@ -245,7 +249,7 @@ How much is done (the årsplan). A named `progressbar` with its numbers; a track
 
 ### Avatar
 
-Initials in a circle outlined in the text colour (`--w-outline`): `sm` in rows, `md` as the account button, `lg` on a person's card. Decorative; the name always sits next to it (the account button carries "Konto" as its name). `initialsOf(name)` takes the first letters of the first and last word.
+Initials in a circle outlined in the text colour, an inset ring of `--w-outline` (a border that thin snaps to whole pixels and draws an uneven circle): `sm` in rows, `md` inside the account button (smaller than the button, which keeps its full touch target), `lg` on a person's card. Decorative; the name always sits next to it (the account button carries "Konto" as its name). `initialsOf(name)` takes the first letters of the first and last word.
 
 ### Timeline
 
@@ -288,9 +292,9 @@ The school opens on I dag (`/s/<slug>/i-dag`). The status band comes first, flus
 
 **Saker** (`/s/<slug>/saker`) is one list of every case the member may see. Kind chips narrow it (a chip is hidden for a kind the role never sees); "Filtrer (n)" opens the sheet with Status, Ansvarlig and Klasse; everything lives in the URL (`type`, `status`, `owner`, `class`). Open cases come most urgent first. 50 rows load, "Vis flere" loads the next 50 and moves focus to the first new row. An empty filter offers to reset it.
 
-**One address per case**, `/saker/<ref>`. Rows on I dag and Møter add `?fra=i-dag` or `?fra=moter`, which picks the list beside the record from 1024px (5 parts list, 6 parts record, a hairline between), the back link on a phone, where the record replaces the list, and the current item in the sidebar and tab bar (I dag or Møter, not Saker; `NavItemLink`). The open row has the inset outline and `aria-current`; the list's heading becomes an `h2`. A chip, tab or filter change in the list keeps the record open (`sakerTarget`, `moterTarget`), and an unsaved edit in the record does not ask, since only the search changes. With nothing open the right pane shows the `PaneHint`; a missing or hidden case reads "Fant ikke saken" in the pane.
+**One address per case**, `/saker/<ref>`. Rows on I dag and Møter add `?fra=i-dag` or `?fra=moter`, which picks the list beside the record from 1024px (5 parts list, 6 parts record, a hairline between), the back link on a phone, where the record replaces the list, and the current item in the sidebar and tab bar (I dag or Møter, not Saker; `NavItemLink`). The open row sinks to the page's ground with the inset outline and `aria-current`, and the two panes fill the screen's height; the list's heading becomes an `h2`. A chip, tab or filter change in the list keeps the record open (`sakerTarget`, `moterTarget`), and an unsaved edit in the record does not ask, since only the search changes. With nothing open the right pane shows the `PaneHint`; a missing or hidden case reads "Fant ikke saken" in the pane.
 
-**The record** is a head (kind badge, type, `h1`, status chip), the `FactsStrip`, the `RouteLine`, one sentence on what happens next, the `ActionBar` with the other moves under it, then the sections as folds (the ones for the current step open), then Ansvar og frist, Personer, Koblede saker and Historikk, folded.
+**The record** is a head (kind badge, type, `h1`, a status chip that says where the case stands, never the deadline the facts strip already gives), the `FactsStrip`, the `RouteLine`, one sentence on what happens next, the `ActionBar` with the other moves under it (its main action writes the section the next move still needs, when there is one, and that section opens first), then the sections as folds (the ones for the current step open), then Ansvar og frist, Personer, Koblede saker and Historikk, folded.
 
 **Meld** (`/s/<slug>/meld`) asks "Hva har skjedd?" and lists, as rows, the kinds the member may create; each opens its form at `/meld/<kind>`. A form shows the fields the server requires, 24px apart, and puts every optional one behind `FieldMore`. After a save the page shows the `ReceiptBand`.
 

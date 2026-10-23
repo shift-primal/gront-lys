@@ -785,3 +785,39 @@ describe('read receipt words (spec 0020, AC-11, AC-12)', () => {
     ).toBe('Ikke bekreftet')
   })
 })
+
+describe('nextStepLine on a TEA deviation', () => {
+  const moves = {
+    case: [],
+    moves: [{ to: 'closed', stage: 'closed', needsReason: false }],
+    description: false,
+    sendToControl: false,
+  } as const
+
+  it('says what the step asks of the one who moves it', () => {
+    expect(
+      nextStepLine(
+        page({
+          type: 'tea_deviation',
+          stage: 'in_progress',
+          step: 'correcting',
+          offered: moves,
+        }),
+      ),
+    ).toBe(
+      'Rett opplysningen i TSK, og skriv når det ble gjort under Retting i TSK.',
+    )
+  })
+
+  it('keeps the plain line for someone who cannot move it', () => {
+    expect(
+      nextStepLine(
+        page({
+          type: 'tea_deviation',
+          stage: 'in_progress',
+          step: 'correcting',
+        }),
+      ),
+    ).toBe('Saken er under behandling.')
+  })
+})

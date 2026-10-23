@@ -8,6 +8,7 @@ import {
   openReceiptCase,
   signedInContext,
   test,
+  unfoldAll,
 } from './support/fixtures'
 import { settled } from './support/settled'
 
@@ -60,6 +61,8 @@ test('the faglig leder removes the text of an entry, with a reason', async ({
   })
   const page = await context.newPage()
   await open(page, `${base}/saker/AVV-1`)
+  // A record opens only its current step's sections (spec 0032, AC-17).
+  await unfoldAll(page)
   const facts = page.getByRole('region', { name: 'Fakta' })
   await facts.getByLabel(/^Faktum/).fill('Ola Nordmann satt på i bilen.')
   await facts.getByRole('button', { name: 'Legg til' }).click()

@@ -27,7 +27,13 @@ import { Select } from '@gront-lys/ui/select'
 import { ToggleChip } from '@gront-lys/ui/toggle-chip'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { badgeCode, CaseCountdown, dateText, kindOf } from './case-row'
+import {
+  badgeCode,
+  CaseCountdown,
+  dateText,
+  heldEvent,
+  kindOf,
+} from './case-row'
 import { stepLabel } from './labels'
 import type { SakerList } from './saker-actions'
 import { listSaker } from './server'
@@ -103,7 +109,7 @@ export function SakerPage({
   return (
     <div>
       <PageHeader title={m.nav_cases()} level={selected ? 2 : 1} />
-      <div className="mt-4 mb-3 flex items-center gap-2">
+      <div className="mt-4 mb-3 flex items-start gap-2">
         <KindChips
           kinds={list.kinds}
           current={filters.type}
@@ -214,11 +220,12 @@ function KindChips({
       sakerTarget(schoolSlug, selected, sakerSearch({ ...filters, type })),
     )
   return (
+    // Wrapped, never scrolled: every kind stays in view, also in the narrow list beside a record.
     // biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a fieldset of inputs
     <div
       role="group"
       aria-label={m.saker_kinds_label()}
-      className="-m-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto p-1"
+      className="flex min-w-0 flex-1 flex-wrap gap-1.5"
     >
       <ToggleChip
         pressed={current === undefined}
@@ -374,6 +381,7 @@ function SakerListRow({
       minutesMissing:
         row.kind === meeting.key &&
         minutesMissing({ stage: row.stage, dueOn: row.dueOn }, osloDay(now)),
+      held: heldEvent(row.kind, row.stage),
     },
     now,
   )

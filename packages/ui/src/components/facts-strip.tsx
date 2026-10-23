@@ -23,7 +23,7 @@ export function FactsStrip({ facts }: { readonly facts: readonly Fact[] }) {
     <dl
       data-band
       className={cn(
-        '-mx-gutter grid divide-x divide-border border-y border-border bg-surface',
+        '-mx-gutter grid divide-x divide-border border-y border-border bg-surface framed:sm:border-x',
         facts.length === 2 ? 'grid-cols-2' : 'grid-cols-3',
       )}
     >

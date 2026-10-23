@@ -22,7 +22,7 @@ export function TabsList({
     <BaseTabs.List
       aria-label={label}
       className={cn(
-        'flex max-w-full overflow-x-auto border-b border-border',
+        'flex max-w-full overflow-x-auto overflow-y-hidden border-b border-border',
         className,
       )}
       {...props}
@@ -39,7 +39,7 @@ export function TabsTab({
   return (
     <BaseTabs.Tab
       className={cn(
-        '-mb-px inline-flex min-h-control shrink-0 cursor-pointer items-center border-b-3 border-transparent px-4 text-base font-medium text-text-muted transition-colors duration-(--motion-fast) ease-ui enabled:hover:bg-hover enabled:hover:text-text focus-visible:-outline-offset-4 data-active:border-primary data-active:font-bold data-active:text-text',
+        'inline-flex min-h-control shrink-0 cursor-pointer items-center border-b-3 border-transparent px-4 text-base font-medium text-text-muted transition-colors duration-(--motion-fast) ease-ui enabled:hover:bg-hover enabled:hover:text-text focus-visible:-outline-offset-4 data-active:border-primary data-active:font-bold data-active:text-text',
         className,
       )}
       {...props}

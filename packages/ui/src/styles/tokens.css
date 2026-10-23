@@ -92,13 +92,17 @@
   /* Spacing: Tailwind's 4px step, the page gutter, and the content widths */
   --space-unit: 0.25rem;
   --gutter: 1rem;
-  --width-page: 72rem;
   --width-text: 40rem;
+  /* A paragraph of running text: a measure that reads easily, 65 characters at most. */
+  --width-prose: 65ch;
   --size-sidebar: 15rem;
   /* The header band: a 44px account button with 10px above and below, and its hairline. */
   --size-topbar: 4.0625rem;
   /* The sidebar under the header, which stays in view from 1024px, so its Konto foot is never below the fold. */
   --size-sidebar-h: calc(100dvh - var(--size-topbar));
+  /* A list beside its record from 1024px fills the screen under the header (the panes take back
+     the page's own space above and below), so the list's edge never stops in mid air. */
+  --size-split-h: var(--size-sidebar-h);
   --size-sheet-max: 85dvh;
   /* The phone tab bar; pages and toasts keep clear of it below 1024px. */
   --size-tabbar: 4.25rem;
@@ -122,10 +126,11 @@
   --r-overlay: 8px;
   --r-mark: 7px;
 
-  /* Elevation: flat is the default; these three are the only shadows */
+  /* Elevation: flat is the default; these four are the only shadows */
   --sh-raised: 0 1px 2px #13201910, 0 2px 8px #13201914;
   --sh-bar: 0 -1px 2px #1320190a, 0 -4px 16px #1320190f;
   --sh-overlay: 0 2px 6px #13201914, 0 12px 32px #13201929;
+  --sh-pane: inset 6px 0 10px -8px #1320190d;
 
   /* Motion: one ease out curve; everything stops under reduced motion */
   --motion-fast: 120ms;
@@ -200,7 +205,7 @@
     --c-warning-bg: #3a2d0e;
     --c-warning-bd: #6b5520;
     --c-danger: #f2a097;
-    --c-danger-bg: #3d1a17;
+    --c-danger-bg: #33201e;
     --c-danger-bd: #7a3a33;
     --c-danger-hover: #f5b3ab;
     --c-on-danger: #2a0d0a;
@@ -222,6 +227,7 @@
     --sh-raised: 0 1px 2px #00000066, 0 2px 8px #0000004d;
     --sh-bar: 0 -1px 2px #0000004d, 0 -4px 16px #0000004d;
     --sh-overlay: 0 2px 6px #00000066, 0 12px 32px #00000080;
+    --sh-pane: inset 6px 0 10px -8px #00000059;
   }
 }
 
@@ -262,7 +268,7 @@
   --c-warning-bg: #3a2d0e;
   --c-warning-bd: #6b5520;
   --c-danger: #f2a097;
-  --c-danger-bg: #3d1a17;
+  --c-danger-bg: #33201e;
   --c-danger-bd: #7a3a33;
   --c-danger-hover: #f5b3ab;
   --c-on-danger: #2a0d0a;
@@ -284,4 +290,5 @@
   --sh-raised: 0 1px 2px #00000066, 0 2px 8px #0000004d;
   --sh-bar: 0 -1px 2px #0000004d, 0 -4px 16px #0000004d;
   --sh-overlay: 0 2px 6px #00000066, 0 12px 32px #00000080;
+  --sh-pane: inset 6px 0 10px -8px #00000059;
 }

@@ -5,9 +5,10 @@ import { cn } from '../lib/cn'
 // router, so the back button and a reload keep the tab (spec 0022). Looks like `TabsTab`: the
 // current tab has a 3px line under it in the main colour and bold type, never colour alone. For tabs inside one
 // page, use `Tabs`. The row scrolls sideways, which clips anything drawn outside it, so the focus
-// ring is drawn inside the tab.
+// ring is drawn inside the tab and the line sits on the row's hairline, never over it: a tab that
+// reached past the row would give it a vertical scrollbar too.
 export const tabLinkStyles =
-  '-mb-px inline-flex min-h-control shrink-0 items-center gap-2 border-b-3 border-transparent px-4 text-base font-medium text-text-muted no-underline transition-colors duration-(--motion-fast) ease-ui visited:text-text-muted hover:bg-hover hover:text-text focus-visible:-outline-offset-4 aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-text'
+  'inline-flex min-h-control shrink-0 items-center gap-2 border-b-3 border-transparent px-4 text-base font-medium text-text-muted no-underline transition-colors duration-(--motion-fast) ease-ui visited:text-text-muted hover:bg-hover hover:text-text focus-visible:-outline-offset-4 aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-text'
 
 // The nav needs an accessible name, so TypeScript asks for one.
 export function TabNav({
@@ -20,7 +21,7 @@ export function TabNav({
     <nav aria-label={label} {...props}>
       <div
         className={cn(
-          'flex max-w-full overflow-x-auto border-b border-border',
+          'flex max-w-full overflow-x-auto overflow-y-hidden border-b border-border',
           className,
         )}
       >

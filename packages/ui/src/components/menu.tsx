@@ -56,7 +56,7 @@ export function MenuContent({
         sideOffset={4}
         className="z-50"
       >
-        <BaseMenu.Popup className="min-w-48 rounded-overlay border border-border bg-surface py-1.5 text-text shadow-overlay focus-visible:outline-none">
+        <BaseMenu.Popup className="min-w-48 origin-(--transform-origin) rounded-overlay border border-border bg-surface py-1.5 text-text shadow-overlay transition duration-(--motion-fast) ease-ui focus-visible:outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
           {children}
         </BaseMenu.Popup>
       </BaseMenu.Positioner>

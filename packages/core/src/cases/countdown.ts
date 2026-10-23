@@ -30,14 +30,17 @@ const dateFromDays = 14
 
 // A case's due date as a countdown. Closed and cancelled read as such, muted; an open meeting past
 // its date with no minutes reads "referat mangler" (spec 0020's `minutesMissing`); a backfilled
-// TEA case past its date reads "etterregistrert", never red (spec 0021, AC-5). `dateKind` is only
-// the prefix's business ("frist" or "dato"), so it rides along for the caller.
+// TEA case past its date reads "etterregistrert", never red (spec 0021, AC-5); a dated event that
+// has taken place (`held`: a hospitering or meeting in its writing step) is past its date by
+// design, so it reads as that date, never late. `dateKind` is only the prefix's business ("frist"
+// or "dato"), so it rides along for the caller.
 export function countdownView(
   c: {
     readonly dueOn?: string
     readonly stage: CaseStage
     readonly backfill?: boolean
     readonly minutesMissing?: boolean
+    readonly held?: boolean
   },
   now: Date,
 ): CountdownView {
@@ -45,6 +48,7 @@ export function countdownView(
   if (c.stage === 'cancelled') return { tone: 'muted', kind: 'cancelled' }
   if (c.minutesMissing) return { tone: 'warning', kind: 'minutes_missing' }
   if (c.dueOn === undefined) return { tone: 'muted', kind: 'none' }
+  if (c.held) return { tone: 'neutral', kind: 'date', date: c.dueOn }
   const left = daysLeft(c.dueOn, now)
   if (left < 0) {
     return c.backfill

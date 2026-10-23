@@ -41,13 +41,14 @@ describe('Field', () => {
     expect(attr(out, 'input', 'aria-invalid')).toBe('true')
   })
 
-  it('starts an error with an icon and the words of the error, in a live region', () => {
+  it('starts an error with an icon and the words of the error, read through the control', () => {
     const out = html(
       <Field label="Navn" error="Navn mangler">
         <Input />
       </Field>,
     )
-    expect(out).toMatch(/<p[^>]*role="alert"[^>]*><svg[^>]*aria-hidden="true"/)
+    expect(out).toMatch(/<p[^>]*><svg[^>]*aria-hidden="true"/)
+    expect(out).not.toContain('role="alert"')
     expect(out).toContain('<span>Navn mangler</span>')
   })
 

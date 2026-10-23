@@ -1,8 +1,8 @@
 import { m } from '@gront-lys/i18n/messages'
-import { cn } from '@gront-lys/ui/cn'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { PaneHint } from '@gront-lys/ui/pane-hint'
 import { Link, Outlet, useMatch, useParams } from '@tanstack/react-router'
+import { SplitPanes } from '#/features/shell/split-panes'
 import type { TeacherListRow } from './actions'
 import type { TeacherListFilters } from './search'
 import { TeacherListPage } from './teacher-list'
@@ -19,9 +19,8 @@ export type TeacherList = {
   readonly filters: TeacherListFilters
 }
 
-// The teacher list and a card side by side from 1024px (spec 0032, AC-16), as Saker and its record:
-// the list in 5 parts, the card in 6, a hairline between; below 1024px the card replaces the list.
-// With no list (a teacher or deputy on their own card) the card is the page.
+// The teacher list and a card side by side (spec 0032, AC-16, `SplitPanes`), as Saker and its
+// record. With no list (a teacher or deputy on their own card) the card is the page.
 export function TeacherSplit({
   schoolSlug,
   list,
@@ -36,28 +35,18 @@ export function TeacherSplit({
   const selected = card?.params.memberId
   if (!list) return <Outlet />
   return (
-    <div className="lg:-mx-gutter lg:grid lg:grid-cols-11 lg:divide-x lg:divide-border">
-      <div
-        className={cn(
-          'min-w-0 lg:col-span-5 lg:px-gutter',
-          selected !== undefined && 'hidden lg:block',
-        )}
-      >
+    <SplitPanes
+      open={selected !== undefined}
+      list={
         <TeacherListPage
           schoolSlug={schoolSlug}
           list={list}
           selected={selected}
         />
-      </div>
-      <div
-        className={cn(
-          'min-w-0 lg:col-span-6 lg:px-gutter',
-          selected === undefined && 'hidden lg:block',
-        )}
-      >
-        <Outlet />
-      </div>
-    </div>
+      }
+    >
+      <Outlet />
+    </SplitPanes>
   )
 }
 

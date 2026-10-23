@@ -6,7 +6,7 @@ import { Icon } from './icon'
 // "Flere detaljer" (spec 0032, AC-20): in a create form, every optional field sits behind this one
 // fold, closed on load. It opens by itself when one of its fields has a value or an error
 // (`forceOpen`), and the person may close it again. The fields stay mounted while it is closed, so
-// nothing typed is lost.
+// nothing typed is lost. Once the button is used, the body opens and closes in `--motion-base`.
 export function FieldMore({
   label,
   note,
@@ -20,6 +20,7 @@ export function FieldMore({
   readonly children: ReactNode
 }) {
   const [open, setOpen] = useState(forceOpen)
+  const [used, setUsed] = useState(false)
   const bodyId = useId()
   useEffect(() => {
     if (forceOpen) setOpen(true)
@@ -31,7 +32,10 @@ export function FieldMore({
         data-fold-toggle
         aria-expanded={open}
         aria-controls={bodyId}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setUsed(true)
+          setOpen(!open)
+        }}
         className="flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-control text-start font-semibold"
       >
         <Icon
@@ -46,7 +50,11 @@ export function FieldMore({
           <span className="text-sm font-medium text-text-muted">{note}</span>
         ) : null}
       </button>
-      <div id={bodyId} hidden={!open} className="flex flex-col gap-6 pt-1">
+      <div
+        id={bodyId}
+        hidden={!open}
+        className={cn('flex flex-col gap-6 pt-1', used && 'fold-body')}
+      >
         {children}
       </div>
     </div>

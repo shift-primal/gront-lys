@@ -131,7 +131,7 @@ export function ReportPage({
             {(field) => (
               <Field
                 label={m.report_field_category()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'choice')}
                 required
               >
                 <Select
@@ -207,7 +207,7 @@ export function ReportPage({
                     <Field
                       label={m.report_field_occurred()}
                       hint={m.report_hint_occurred()}
-                      error={fieldMessage(field.state.meta.errors)}
+                      error={fieldMessage(field.state.meta.errors, 'date')}
                     >
                       <Input
                         type="date"
@@ -250,7 +250,7 @@ export function ReportPage({
                   {(field) => (
                     <Field
                       label={m.report_field_found_by()}
-                      error={fieldMessage(field.state.meta.errors)}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
                     >
                       <Select
                         name={field.name}
@@ -273,7 +273,7 @@ export function ReportPage({
                     <Field
                       label={m.report_field_affected()}
                       hint={m.report_hint_affected()}
-                      error={fieldMessage(field.state.meta.errors)}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
                     >
                       <Select
                         name={field.name}
@@ -296,7 +296,7 @@ export function ReportPage({
                     <Field
                       label={m.report_field_severity()}
                       hint={m.report_hint_severity()}
-                      error={fieldMessage(field.state.meta.errors)}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
                     >
                       <Select
                         name={field.name}
@@ -319,7 +319,7 @@ export function ReportPage({
                     <Field
                       label={m.report_field_class()}
                       hint={m.report_hint_class()}
-                      error={fieldMessage(field.state.meta.errors)}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
                     >
                       <Select
                         name={field.name}

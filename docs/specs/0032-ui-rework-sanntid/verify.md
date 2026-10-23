@@ -41,9 +41,9 @@ Steps added by `/develop` for M3 (2026-10-22):
 - [ ] As a teacher, `/laerere` is not found, `/laerere/<own id>` and Mitt kort show the card alone, with no back link. → AC-16
 - [ ] The card has initials, name as `h1`, status chip, facts strip (Rolle, Klasser, Regodkjenning, the last only for the leader and the person), then every section as a closed fold; a readiness board link (`#kompetanse`, `#godkjenning`) opens that fold and scrolls to it. Editing a section and then clicking another row asks first. → AC-17, AC-16
 - [ ] Klasser and Godkjenninger are full pages; their tables have capital headers and hairlines, and stack as edge to edge blocks at 390px with no sideways scroll. → AC-11, AC-27
-- [ ] Årsplan (leader): the chips Linjer, Gjennomført and Forsinket show their counts and filter the lines, pressed while on; the lock date and method sit in a Panel; each teacher's lines are hairline rows under their name; "Uten linje" are rows with "Legg til linje". Min plan (teacher) has the same shapes. → AC-11, AC-24
+- [ ] Årsplan (leader): the chips Linjer, Gjennomført, Forsinket and Ikke gjennomført show their counts and filter the lines, pressed while on; the lock date and method sit in a Panel; each teacher's lines are hairline rows under their name; "Uten linje" are rows with "Legg til linje". Min plan (teacher) has the same shapes. → AC-11, AC-24
 - [ ] Personer: rows with initials, role and status in words, the invite's expiry under it, and the actions behind one menu button named "Valg for <name>". → AC-11
-- [ ] Logg: one row per entry (what, then time and who, then "Gjelder:" with its link); filters and "Nyere"/"Eldre" work as before. → AC-11
+- [ ] Logg: one row per entry (what, then time and who, then "Gjelder:" with its link); filters and "Nyere"/"Eldre" work as before; the reads show only with "Vis innsyn" (spec 0016). → AC-11
 - [ ] Skoleinformasjon and Konto (with `/konto/to-trinn`): section blocks one after another; Konto's sessions and account events are rows; "Logg ut" on another session still works. → AC-24
 - [ ] `/meld/hospitering` as the faglig leder, kind "Faglig leders": the deputy who comes along sits behind "Flere detaljer", which opens by itself when a deputy is chosen. → AC-20
 - [ ] Every page above in light and dark, at 390px and 1280px, with axe clean. → AC-27
@@ -67,3 +67,10 @@ Steps added by `/develop` for M4 (2026-10-22):
 - [ ] On a record, open Historikk, then save any section: Historikk stays open. → AC-17
 - [ ] `grep -r "ui/card\|stat-tile\|icon-tile" apps packages` finds nothing. → AC-1, AC-11
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm e2e` pass; a manual `Check` run passes before the promote. → AC-27
+
+## After the critique of 2026-10-23
+
+- [ ] A TEA case at Meldt with no assessment: the primary action is "Skriv vurderingen"; it opens "Vurdering av meldingen" first among the folds with focus in its first field; "Start undersøkelsen" sits among the secondary buttons, and after the save it is the primary action again. → AC-17
+- [ ] The record's chip says the step state (Nytt, Under behandling, Til kontroll, Lukket), never Forfalt or Snart frist; a hospitering at "Gjennomført, skrives" reads its date in the facts strip and on its row, never late. → AC-17, AC-13
+- [ ] I dag with nothing overdue or soon: the counts line reads "Venter på deg n", equal to the Neste heading; with a deadline it reads "… · Andre n"; zero counts are left out. → AC-9
+- [ ] At 1280px with a short list and record open: the hairline between the panes runs to the bottom of the screen, and the open row sits on the page's ground with the green outline. → AC-16

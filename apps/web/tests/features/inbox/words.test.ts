@@ -99,9 +99,30 @@ describe('reasonWords (AC-5)', () => {
   })
 
   it('says since when a case has been under behandling', () => {
-    expect(reasonWords({ kind: 'handling', at: today }, now, 'deviation')).toBe(
-      'Under behandling siden i dag kl. 08.12.',
-    )
+    expect(
+      reasonWords(
+        { kind: 'handling', at: today, step: 'in_progress' },
+        now,
+        'follow_up',
+      ),
+    ).toBe('Under behandling siden i dag kl. 08.12.')
+  })
+
+  it("names the step's task when the step has one", () => {
+    expect(
+      reasonWords(
+        { kind: 'handling', at: today, step: 'correcting' },
+        now,
+        'tea_deviation',
+      ),
+    ).toBe('Rett opplysningen i TSK.')
+    expect(
+      reasonWords(
+        { kind: 'handling', at: today, step: 'handling' },
+        now,
+        'deviation',
+      ),
+    ).toBe('Belys saken og skriv konklusjonen.')
   })
 
   it('reads a report at 23.59 Oslo time as "i går" just after midnight, with the clock in UTC', () => {

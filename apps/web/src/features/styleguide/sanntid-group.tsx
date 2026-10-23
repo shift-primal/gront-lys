@@ -3,6 +3,7 @@ import { Avatar, initialsOf } from '@gront-lys/ui/avatar'
 import { BrandMark } from '@gront-lys/ui/brand-mark'
 import { Button } from '@gront-lys/ui/button'
 import { Countdown } from '@gront-lys/ui/countdown'
+import { Disclosure } from '@gront-lys/ui/disclosure'
 import { Fold } from '@gront-lys/ui/fold'
 import { Icon } from '@gront-lys/ui/icon'
 import { ChevronRight, Plus } from '@gront-lys/ui/icons'
@@ -104,7 +105,7 @@ export function SanntidGroup() {
           counts={m.styleguide_band_counts()}
           action={
             <a href="#styleguide-rows" className="font-semibold">
-              {m.today_gaps_link({ count: 2 })}
+              {m.today_gaps_link_red({ count: 2 })}
             </a>
           }
         />
@@ -193,6 +194,9 @@ export function SanntidGroup() {
         </div>
         <Panel label={m.styleguide_panel()}>
           <p>{m.styleguide_fold_text()}</p>
+          <Disclosure summary={m.readiness_why()}>
+            <p>{m.styleguide_fold_text()}</p>
+          </Disclosure>
         </Panel>
         <div className="mt-6">
           <SkeletonRows />

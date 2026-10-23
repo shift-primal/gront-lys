@@ -208,7 +208,7 @@ export function NewMeetingPage({
             {(field) => (
               <Field
                 label={m.meeting_field_kind()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'choice')}
                 required
               >
                 <Select
@@ -306,7 +306,7 @@ export function NewMeetingPage({
               <Field
                 label={m.meeting_field_date()}
                 hint={m.meeting_hint_date()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'date')}
                 required
               >
                 <Input
@@ -374,7 +374,7 @@ export function NewMeetingPage({
                       ? m.meeting_hint_class_deputy()
                       : undefined
                   }
-                  error={fieldMessage(field.state.meta.errors)}
+                  error={fieldMessage(field.state.meta.errors, 'choice')}
                 >
                   <Select
                     name={field.name}
@@ -606,7 +606,7 @@ export function NewMeetingPage({
                             ? m.meeting_hint_class_deputy()
                             : undefined
                         }
-                        error={fieldMessage(field.state.meta.errors)}
+                        error={fieldMessage(field.state.meta.errors, 'choice')}
                       >
                         <Select
                           name={field.name}

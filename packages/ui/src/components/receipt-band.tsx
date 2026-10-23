@@ -19,7 +19,7 @@ export function ReceiptBand({
   return (
     <div
       data-band
-      className="-mx-gutter flex flex-col items-start gap-3 border-y border-ok-bd bg-ok-bg px-gutter py-5 text-text"
+      className="-mx-gutter flex flex-col items-start gap-3 border-y border-ok-bd bg-ok-bg px-gutter py-5 text-text framed:sm:border-x"
     >
       {badge}
       <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold">

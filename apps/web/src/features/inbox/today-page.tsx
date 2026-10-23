@@ -18,7 +18,13 @@ import { PAGE_TITLE_ID } from '@gront-lys/ui/page-header'
 import { SectionLabel } from '@gront-lys/ui/panel'
 import { StatusBand } from '@gront-lys/ui/status-band'
 import { Link } from '@tanstack/react-router'
-import { badgeCode, CaseCountdown, kindOf } from '#/features/cases/case-row'
+import { Fragment, type ReactNode } from 'react'
+import {
+  badgeCode,
+  CaseCountdown,
+  heldEvent,
+  kindOf,
+} from '#/features/cases/case-row'
 import { bandWords } from './today-words'
 import { reasonWords } from './words'
 
@@ -61,24 +67,23 @@ export function TodayPage({
           tone={status.tone}
           stateLabel={band.state}
           lead={band.lead}
-          counts={
-            <>
-              {m.today_count_overdue()}{' '}
-              <b className="font-semibold text-text">{status.overdue}</b>
-              {' · '}
-              {m.today_count_soon()}{' '}
-              <b className="font-semibold text-text">{status.soon}</b>
-              {' · '}
-              {m.today_count_waiting()}{' '}
-              <b className="font-semibold text-text">{status.waiting}</b>
-            </>
-          }
+          counts={bandCounts([
+            [m.today_count_overdue(), status.overdue],
+            [m.today_count_soon(), status.soon],
+            // "Andre" only beside the deadlines; alone, the rest is simply what waits on you.
+            [
+              status.overdue + status.soon > 0
+                ? m.today_count_waiting()
+                : m.today_count_waiting_alone(),
+              status.waiting,
+            ],
+          ])}
           action={
             band.gaps ? (
               <Link
                 to="/s/$schoolSlug/laerere/klasser"
                 params={{ schoolSlug }}
-                className="inline-flex min-h-8 items-center font-semibold"
+                className="inline-flex min-h-11 items-center font-semibold lg:min-h-8"
               >
                 {band.gaps}
               </Link>
@@ -145,7 +150,7 @@ export function TodayPage({
                 <Link
                   to="/s/$schoolSlug/saker"
                   params={{ schoolSlug }}
-                  className="inline-flex min-h-8 items-center font-semibold"
+                  className="inline-flex min-h-11 items-center font-semibold lg:min-h-8"
                 >
                   {m.today_senere_more({ count: laterCount })}
                 </Link>
@@ -186,6 +191,7 @@ function TodayListRow({
       minutesMissing:
         item.kind === meeting.key &&
         minutesMissing({ stage: item.stage, dueOn: item.dueOn }, osloDay(now)),
+      held: heldEvent(item.kind, item.stage),
     },
     now,
   )
@@ -255,4 +261,17 @@ function PlanRow({
       }
     />
   )
+}
+
+// The band's counts line: only the counts that are not zero, so it never reads "Forfalt 0"; none
+// at all leaves the line out.
+function bandCounts(counts: readonly (readonly [string, number])[]): ReactNode {
+  const shown = counts.filter(([, n]) => n > 0)
+  if (shown.length === 0) return undefined
+  return shown.map(([word, n], index) => (
+    <Fragment key={word}>
+      {index > 0 ? ' · ' : null}
+      {word} <b className="font-semibold text-text">{n}</b>
+    </Fragment>
+  ))
 }

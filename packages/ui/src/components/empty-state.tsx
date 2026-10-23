@@ -21,7 +21,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        '-mx-gutter flex flex-col items-start gap-2 border-y border-border bg-surface px-gutter py-6 text-text',
+        '-mx-gutter flex flex-col items-start gap-2 border-y border-border bg-surface px-gutter py-6 text-text framed:sm:border-x',
         className,
       )}
     >

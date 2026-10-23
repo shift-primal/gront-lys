@@ -42,7 +42,7 @@ export function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
   return (
     <tbody
       className={cn(
-        '-mx-gutter block divide-y divide-border border-y border-border bg-surface md:mx-0 md:table-row-group md:divide-y-0 md:border-0 md:bg-transparent',
+        '-mx-gutter block divide-y divide-border border-y border-border bg-surface framed:sm:border-x md:mx-0 md:table-row-group md:divide-y-0 md:border-0 md:bg-transparent',
         className,
       )}
       {...props}
@@ -62,12 +62,18 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   )
 }
 
-export function TableHeaderCell({ className, ...props }: ComponentProps<'th'>) {
+// `nowrap` keeps a short column name ("Klasse C1") on one line over a narrow column.
+export function TableHeaderCell({
+  nowrap = false,
+  className,
+  ...props
+}: ComponentProps<'th'> & { readonly nowrap?: boolean }) {
   return (
     <th
       scope="col"
       className={cn(
         'border-b border-border-control px-3 py-2.5 align-bottom text-label font-bold uppercase tracking-label text-text-muted first:pl-0 last:pr-0',
+        nowrap && 'whitespace-nowrap',
         className,
       )}
       {...props}
@@ -76,11 +82,14 @@ export function TableHeaderCell({ className, ...props }: ComponentProps<'th'>) {
 }
 
 // `label` is the column name shown beside the value on a phone. `header` makes the cell the row's header.
-// `wideOnly` leaves the cell out of the phone card, for a column the card can do without.
+// `wideOnly` leaves the cell out of the phone card, for a column the card can do without. `stack` puts
+// the value on its own line under the label on a phone, for a value with more than a word in it
+// (a status with its button), so it lines up on the left instead of hanging from the right.
 export function TableCell({
   label,
   header = false,
   wideOnly = false,
+  stack = false,
   className,
   children,
   ...props
@@ -88,6 +97,7 @@ export function TableCell({
   readonly label: string
   readonly header?: boolean
   readonly wideOnly?: boolean
+  readonly stack?: boolean
 }) {
   const Cell = header ? 'th' : 'td'
   return (
@@ -104,7 +114,7 @@ export function TableCell({
       <span className="text-sm font-medium text-text-muted md:hidden">
         {label}
       </span>
-      <span className="min-w-0">{children}</span>
+      <span className={cn('min-w-0', stack && 'basis-full')}>{children}</span>
     </Cell>
   )
 }

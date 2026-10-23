@@ -1,4 +1,8 @@
-import { type CountdownView, caseTypeOf } from '@gront-lys/core/cases'
+import {
+  type CaseStage,
+  type CountdownView,
+  caseTypeOf,
+} from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { Countdown } from '@gront-lys/ui/countdown'
 import type { CaseKind } from '@gront-lys/ui/kind-badge'
@@ -20,6 +24,12 @@ export function kindOf(type: string): CaseKind {
 // keeps its stored form ("TEA-3").
 export function badgeCode(reference: string): string {
   return reference.replace('-', ' ')
+}
+
+// A meeting or hospitering in its writing step has taken place, so its date being past is not late
+// (core's `countdownView` `held`).
+export function heldEvent(type: string, stage: CaseStage): boolean {
+  return caseTypeOf(type).dateKind === 'date' && stage === 'in_progress'
 }
 
 // "frist" before a deadline, "dato" before the day a meeting or a hospitering happens.

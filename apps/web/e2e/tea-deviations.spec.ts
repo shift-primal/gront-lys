@@ -44,6 +44,11 @@ function dayBefore(day: string): string {
 // refuses a fødselsnummer and hides the TSK date for training never reported, the receipt names
 // the reference, and the case page shows the reporter their report only. The faglig leder sees
 // the title without the elevnummer, the four day chip, the deadline's help text and the triage.
+
+// The record's main action while a step's section is unwritten (spec 0032, AC-17).
+const taskButton =
+  /^Skriv (vurderingen|undersøkelsen|rettingen|varslingen|kontrollen)$/
+
 test('a teacher reports a TEA deviation, and the faglig leder sees it at triage', async ({
   browser,
   baseURL,
@@ -219,6 +224,8 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   await open(page, `${base}/saker/TEA-1`)
   const main = page.getByRole('main')
   const move = async (name: string) => {
+    // Once the step's section is saved, its "Skriv …" task gives the main place to the move.
+    await expect(main.getByRole('button', { name: taskButton })).toHaveCount(0)
     await main.getByRole('button', { name }).click()
     const dialog = page.getByRole('dialog', { name })
     await dialog.getByRole('button', { name }).click()
@@ -228,11 +235,15 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   const edit = async (name: string) => {
     await unfold(page, name)
     const region = main.getByRole('region', { name })
-    await region.getByRole('button', { name: 'Rediger' }).click()
+    await region.getByRole('button', { name: 'Endre' }).click()
     return region
   }
 
-  const triage = await edit('Vurdering av meldingen')
+  // While the step's section is unwritten, the main action writes it (spec 0032, AC-17): it opens
+  // the section's form and puts focus in its first field.
+  await main.getByRole('button', { name: 'Skriv vurderingen' }).click()
+  await expect(main.getByLabel(/^Er dette en TEA-feil\?/)).toBeFocused()
+  const triage = main.getByRole('region', { name: 'Vurdering av meldingen' })
   await triage
     .getByLabel(/^Er dette en TEA-feil\?/)
     .selectOption({ label: 'Ja, det er en TEA-feil' })

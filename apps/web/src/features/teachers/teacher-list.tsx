@@ -21,7 +21,6 @@ import { ListRow, ListRows } from '@gront-lys/ui/list-row'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Radio, RadioGroup } from '@gront-lys/ui/radio-group'
 import { Select } from '@gront-lys/ui/select'
-import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { roleWord } from '#/features/people/words'
@@ -187,7 +186,8 @@ export function teachingMarkers(row: {
 type Marker = { readonly text: string; readonly warn: boolean }
 
 // One person: the initials, the name, then role, classes and what they teach on the second line;
-// on the right the status when it is not plain "Aktiv", else when the approval period ends.
+// on the right the status when it is not plain "Aktiv", else when the approval period ends, or
+// that none is recorded.
 function TeacherRow({
   schoolSlug,
   row,
@@ -237,7 +237,8 @@ function TeacherRow({
             text={m.teachers_row_period_text({ date: day(row.periodEndsOn) })}
           />
         ) : (
-          <VisuallyHidden>{m.teachers_row_no_period()}</VisuallyHidden>
+          // No period recorded is a gap Klasser flags too, so it shows, not only in the name.
+          <Badge tone="warning">{m.teachers_row_no_period_short()}</Badge>
         )
       }
     />

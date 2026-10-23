@@ -3,13 +3,12 @@ import {
   countdownView,
   meeting,
   minutesMissing,
-  sectionPhase,
 } from '@gront-lys/core/cases'
-import { caseBadge } from '@gront-lys/core/inbox'
 import { osloDay } from '@gront-lys/core/oslo'
 import { m } from '@gront-lys/i18n/messages'
 import { ActionBar } from '@gront-lys/ui/action-bar'
 import { Badge } from '@gront-lys/ui/badge'
+import { Button } from '@gront-lys/ui/button'
 import { cn } from '@gront-lys/ui/cn'
 import { FactsStrip } from '@gront-lys/ui/facts-strip'
 import { Icon } from '@gront-lys/ui/icon'
@@ -29,8 +28,14 @@ import {
 import { TeaReportSection, TeaTriageSection } from '#/features/tea/tea-sections'
 import type { CasePageData } from './actions'
 import { CaseHistory } from './case-history'
-import { badgeCode, countdownValue, dateLabel, kindOf } from './case-row'
-import { caseBadgeWord, memberName, nextStepLine } from './case-words'
+import {
+  badgeCode,
+  countdownValue,
+  dateLabel,
+  heldEvent,
+  kindOf,
+} from './case-row'
+import { memberName, nextStepLine, recordState } from './case-words'
 import { DescriptionSection } from './description-section'
 import { EntriesSection } from './entries-section'
 import { FactsSection } from './facts-section'
@@ -45,7 +50,7 @@ import {
   HospiteringTextSection,
   JointClosingSection,
 } from './hospitering-sections'
-import { dayText, stepLabel, typeLabel } from './labels'
+import { dayText, sectionRequiredText, stepLabel, typeLabel } from './labels'
 import { LinkedCases } from './linked-cases'
 import {
   AgendaSection,
@@ -55,7 +60,8 @@ import {
 } from './meeting-sections'
 import { MinutesReceiptsSection } from './minutes-receipts'
 import { MoreMenu } from './more-menu'
-import { MoveButton, sectionAnchor } from './move-dialog'
+import { MoveButton, sectionAnchor, writeSection } from './move-dialog'
+import { opensAtStep } from './open-sections'
 import { PeopleSection } from './people-section'
 import type { SplitSearch } from './split-search'
 import {
@@ -68,7 +74,8 @@ import {
 // `readCase` lets the viewer see it, and exactly the moves and edits `offeredActions` lists, in the
 // record shape: the kind badge, the title and the status chip; the facts strip (Frist or Dato,
 // Ansvarlig, Steg); the route line; the one main action (`offered.moves[0]`, unless "Send til
-// kontroll" is offered), sticky above the tab bar on a phone, with the other moves under it; the
+// kontroll" is offered, or writing the section that move still needs, which then comes first),
+// sticky above the tab bar on a phone, with the other moves under it; the
 // description; then the kind's sections as folds, the ones for the current step open; then
 // "Ansvar og frist", "Personer" and "Koblede saker"; "Historikk" folded, last. The sections keep the
 // order of spec 0018: "Hva det gjelder", "Fakta", "Uttalelser", "Parter", "Vurdering", "Konklusjon";
@@ -87,33 +94,184 @@ export function CasePage({
   readonly schoolSlug: string
 }) {
   // A TEA deviation registered afterwards shows "Etterregistrering", not red (spec 0021, AC-5).
-  const badge = caseBadge(
-    { stage: page.stage, dueOn: page.dueOn, backfill: page.teaBackfill },
-    page.now,
-  )
+  const backfill = page.teaBackfill ?? false
+  const missingMinutes =
+    page.type === meeting.key &&
+    minutesMissing({ stage: page.stage, dueOn: page.dueOn }, osloDay(page.now))
+  const state = recordState({
+    type: page.type,
+    stage: page.stage,
+    step: page.step,
+    backfill,
+    minutesMissing: missingMinutes,
+  })
   const view = countdownView(
     {
       dueOn: page.dueOn,
       stage: page.stage,
-      backfill: page.teaBackfill ?? false,
-      minutesMissing:
-        page.type === meeting.key &&
-        minutesMissing(
-          { stage: page.stage, dueOn: page.dueOn },
-          osloDay(page.now),
-        ),
+      backfill,
+      minutesMissing: missingMinutes,
+      held: heldEvent(page.type, page.stage),
     },
     page.now,
   )
-  const [main, ...others] = page.offered.sendToControl
+  const [first, ...rest] = page.offered.sendToControl
     ? [undefined, ...page.offered.moves]
     : page.offered.moves
-  const hasAction = page.offered.sendToControl || main !== undefined
+  // The kind's sections in their order (spec 0018 to 0026), each a fold anchored for the move
+  // dialog's link; a section the viewer cannot read or whose step has not come is left out. The one
+  // the main action writes comes first, under the description, so a phone shows the work first.
+  const props = { page, schoolSlug }
+  const sections: readonly (readonly [string, ReactNode])[] = [
+    [
+      'report',
+      page.teaReport && <TeaReportSection {...props} doc={page.teaReport} />,
+    ],
+    [
+      'triage',
+      page.teaTriage && <TeaTriageSection {...props} doc={page.teaTriage} />,
+    ],
+    [
+      'investigation',
+      page.teaInvestigation && (
+        <TeaInvestigationSection {...props} doc={page.teaInvestigation} />
+      ),
+    ],
+    [
+      'correction',
+      page.teaCorrection && (
+        <TeaCorrectionSection {...props} doc={page.teaCorrection} />
+      ),
+    ],
+    [
+      'notification',
+      page.teaNotification && (
+        <TeaNotificationSection {...props} doc={page.teaNotification} />
+      ),
+    ],
+    [
+      'verification',
+      page.teaVerification && (
+        <TeaVerificationSection {...props} doc={page.teaVerification} />
+      ),
+    ],
+    [
+      'plan',
+      page.meetingPlan && (
+        <MeetingPlanSection {...props} doc={page.meetingPlan} />
+      ),
+    ],
+    ['agenda', page.agenda && <AgendaSection {...props} doc={page.agenda} />],
+    [
+      'plan',
+      page.hospiteringPlan && (
+        <HospiteringPlanSection {...props} doc={page.hospiteringPlan} />
+      ),
+    ],
+    [
+      'observation',
+      page.observation && (
+        <HospiteringTextSection
+          {...props}
+          sectionKey="observation"
+          doc={page.observation}
+        />
+      ),
+    ],
+    [
+      'reflection',
+      page.reflection && (
+        <HospiteringTextSection
+          {...props}
+          sectionKey="reflection"
+          doc={page.reflection}
+        />
+      ),
+    ],
+    [
+      'description',
+      page.followUpDescription && (
+        <FollowUpDescriptionSection {...props} doc={page.followUpDescription} />
+      ),
+    ],
+    [
+      'subtasks',
+      page.subtasks && <SubtasksSection {...props} doc={page.subtasks} />,
+    ],
+    ...page.entrySections.map(
+      (section) =>
+        [
+          section.key,
+          <EntriesSection key={section.key} {...props} section={section} />,
+        ] as const,
+    ),
+    [
+      'minutes',
+      page.minutes && <MinutesSection {...props} doc={page.minutes} />,
+    ],
+    [
+      'receipts',
+      page.receipts && (
+        <MinutesReceiptsSection {...props} receipts={page.receipts} />
+      ),
+    ],
+    [
+      'joint_closing',
+      page.jointClosing && (
+        <JointClosingSection {...props} doc={page.jointClosing} />
+      ),
+    ],
+    [
+      'leader_comment',
+      page.leaderComment && (
+        <HospiteringTextSection
+          {...props}
+          sectionKey="leader_comment"
+          doc={page.leaderComment}
+        />
+      ),
+    ],
+    [
+      'leader_note',
+      page.leaderNote && <LeaderNoteSection {...props} doc={page.leaderNote} />,
+    ],
+    [
+      'parties',
+      page.parties && <PartiesSection {...props} doc={page.parties} />,
+    ],
+    [
+      'assessment',
+      page.assessment && <AssessmentSection {...props} doc={page.assessment} />,
+    ],
+    [
+      'conclusion',
+      page.conclusion && <ConclusionSection {...props} doc={page.conclusion} />,
+    ],
+  ]
+  const shown = sections.filter(([, node]) => node)
+  // While the main move still needs a section written in this step, and that section is on the
+  // page for the viewer, the main action is writing it and the move waits with the others: a button
+  // the dialog would only refuse invites nothing. A section the viewer cannot see leaves the move.
+  const needed =
+    first?.missingSection !== undefined && first.reasonForSection !== true
+      ? first.missingSection
+      : undefined
+  const task = shown.some(([key]) => key === needed) ? needed : undefined
+  const main = task === undefined ? first : undefined
+  const others = task === undefined ? rest : [first, ...rest]
+  const hasAction =
+    page.offered.sendToControl || main !== undefined || task !== undefined
+  const ordered = task
+    ? [
+        ...shown.filter(([key]) => key === task),
+        ...shown.filter(([key]) => key !== task),
+      ]
+    : shown
   const steps = Object.keys(caseTypeOf(page.type).steps)
     .filter((step) => step !== 'cancelled')
     .map((key) => ({ key, label: stepLabel(page.type, key) }))
   return (
-    <div className={cn('flex flex-col gap-5', hasAction && 'pb-actionbar')}>
+    <div className={cn('flex flex-col gap-4', hasAction && 'pb-actionbar')}>
       <BackLink schoolSlug={schoolSlug} />
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -127,7 +285,7 @@ export function CasePage({
         </div>
         <PageHeader title={page.title} />
         <div>
-          <Badge tone={badge.tone}>{caseBadgeWord(badge, page.type)}</Badge>
+          <Badge tone={state.tone}>{state.word}</Badge>
         </div>
       </div>
       <FactsStrip
@@ -171,8 +329,15 @@ export function CasePage({
         <ActionBar>
           {page.offered.sendToControl ? (
             <SendToControlButton page={page} schoolSlug={schoolSlug} />
+          ) : task ? (
+            <Button onClick={() => writeSection(task)}>
+              {sectionRequiredText(page.type, task).task}
+            </Button>
           ) : main ? (
+            // Keyed by its move, so a dialog still closing from the last move never takes on the
+            // next move's words.
             <MoveButton
+              key={main.to}
               page={page}
               schoolSlug={schoolSlug}
               move={main}
@@ -203,207 +368,11 @@ export function CasePage({
         <SectionFold defaultOpen>
           <DescriptionSection page={page} schoolSlug={schoolSlug} />
         </SectionFold>
-        {page.teaReport ? (
-          <SectionAnchor page={page} sectionKey="report">
-            <TeaReportSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.teaReport}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.teaTriage ? (
-          <SectionAnchor page={page} sectionKey="triage">
-            <TeaTriageSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.teaTriage}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.teaInvestigation ? (
-          <SectionAnchor page={page} sectionKey="investigation">
-            <TeaInvestigationSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.teaInvestigation}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.teaCorrection ? (
-          <SectionAnchor page={page} sectionKey="correction">
-            <TeaCorrectionSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.teaCorrection}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.teaNotification ? (
-          <SectionAnchor page={page} sectionKey="notification">
-            <TeaNotificationSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.teaNotification}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.teaVerification ? (
-          <SectionAnchor page={page} sectionKey="verification">
-            <TeaVerificationSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.teaVerification}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.meetingPlan ? (
-          <SectionAnchor page={page} sectionKey="plan">
-            <MeetingPlanSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.meetingPlan}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.agenda ? (
-          <SectionAnchor page={page} sectionKey="agenda">
-            <AgendaSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.agenda}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.hospiteringPlan ? (
-          <SectionAnchor page={page} sectionKey="plan">
-            <HospiteringPlanSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.hospiteringPlan}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.observation ? (
-          <SectionAnchor page={page} sectionKey="observation">
-            <HospiteringTextSection
-              page={page}
-              schoolSlug={schoolSlug}
-              sectionKey="observation"
-              doc={page.observation}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.reflection ? (
-          <SectionAnchor page={page} sectionKey="reflection">
-            <HospiteringTextSection
-              page={page}
-              schoolSlug={schoolSlug}
-              sectionKey="reflection"
-              doc={page.reflection}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.followUpDescription ? (
-          <SectionAnchor page={page} sectionKey="description">
-            <FollowUpDescriptionSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.followUpDescription}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.subtasks ? (
-          <SectionAnchor page={page} sectionKey="subtasks">
-            <SubtasksSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.subtasks}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.entrySections.map((section) => (
-          <SectionAnchor key={section.key} page={page} sectionKey={section.key}>
-            <EntriesSection
-              page={page}
-              schoolSlug={schoolSlug}
-              section={section}
-            />
+        {ordered.map(([key, node]) => (
+          <SectionAnchor key={key} page={page} sectionKey={key}>
+            {node}
           </SectionAnchor>
         ))}
-        {page.minutes ? (
-          <SectionAnchor page={page} sectionKey="minutes">
-            <MinutesSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.minutes}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.receipts ? (
-          <SectionFold defaultOpen={opensNow(page, 'minutes')}>
-            <MinutesReceiptsSection
-              page={page}
-              schoolSlug={schoolSlug}
-              receipts={page.receipts}
-            />
-          </SectionFold>
-        ) : null}
-        {page.jointClosing ? (
-          <SectionAnchor page={page} sectionKey="joint_closing">
-            <JointClosingSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.jointClosing}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.leaderComment ? (
-          <SectionAnchor page={page} sectionKey="leader_comment">
-            <HospiteringTextSection
-              page={page}
-              schoolSlug={schoolSlug}
-              sectionKey="leader_comment"
-              doc={page.leaderComment}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.leaderNote ? (
-          <SectionAnchor page={page} sectionKey="leader_note">
-            <LeaderNoteSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.leaderNote}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.parties ? (
-          <SectionAnchor page={page} sectionKey="parties">
-            <PartiesSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.parties}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.assessment ? (
-          <SectionAnchor page={page} sectionKey="assessment">
-            <AssessmentSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.assessment}
-            />
-          </SectionAnchor>
-        ) : null}
-        {page.conclusion ? (
-          <SectionAnchor page={page} sectionKey="conclusion">
-            <ConclusionSection
-              page={page}
-              schoolSlug={schoolSlug}
-              doc={page.conclusion}
-            />
-          </SectionAnchor>
-        ) : null}
         <SectionFold defaultOpen={false}>
           <FactsSection page={page} schoolSlug={schoolSlug} />
           <PeopleSection page={page} schoolSlug={schoolSlug} />
@@ -415,12 +384,9 @@ export function CasePage({
   )
 }
 
-// A section is open on load when it belongs to the current step (spec 0032, AC-17): its own steps
-// for a kind that names them (TEA, hospitering), else every section while the case is open.
+// A section is open on load only when it belongs to the current step (spec 0032, AC-17).
 function opensNow(page: CasePageData, sectionKey: string): boolean {
-  const phase = sectionPhase(caseTypeOf(page.type), sectionKey, page.step)
-  if (phase !== undefined) return phase === 'open'
-  return page.stage === 'new' || page.stage === 'in_progress'
+  return opensAtStep(page.type, page.step, sectionKey)
 }
 
 // The phone's way back to the list the record was opened from (`fra`, AC-16), with its filters. On

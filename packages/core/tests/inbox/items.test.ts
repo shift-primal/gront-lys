@@ -213,7 +213,7 @@ describe('inboxItems describes each item (AC-5)', () => {
     const [item] = inboxItems([c], { viewer: leader, now })
     expect(item).toMatchObject({
       badge: { kind: 'handling', tone: 'neutral' },
-      reason: { kind: 'handling', at: entered },
+      reason: { kind: 'handling', at: entered, step: 'handling' },
       action: 'behandle',
     })
   })

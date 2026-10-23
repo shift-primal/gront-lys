@@ -174,7 +174,10 @@ export function TeaReportPage({
                       {(field) => (
                         <Field
                           label={m.tea_field_class()}
-                          error={fieldMessage(field.state.meta.errors)}
+                          error={fieldMessage(
+                            field.state.meta.errors,
+                            'choice',
+                          )}
                           required
                         >
                           <Select
@@ -200,7 +203,10 @@ export function TeaReportPage({
                         <Field
                           label={m.tea_field_error()}
                           hint={m.tea_hint_next_stage()}
-                          error={fieldMessage(field.state.meta.errors)}
+                          error={fieldMessage(
+                            field.state.meta.errors,
+                            'choice',
+                          )}
                           required
                         >
                           <Select

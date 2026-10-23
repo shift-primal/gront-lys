@@ -7,6 +7,7 @@ import {
   signedInContext,
   test,
   unfold,
+  unfoldAll,
 } from './support/fixtures'
 import { holdToasts, settled } from './support/settled'
 
@@ -216,11 +217,13 @@ test('the owner works a follow up through its sections, and the controller only 
   })
   const page = asOwner.page
   await open(page, `${base}/saker/TIL-1`)
+  // A record opens only its current step's sections (spec 0032, AC-17).
+  await unfoldAll(page)
 
   // "Beskrivelse": what must be done, with the health hint.
   const description = page.getByRole('region', { name: 'Beskrivelse' })
   await expect(description).toContainText('Ingen beskrivelse ennå.')
-  await description.getByRole('button', { name: 'Rediger' }).click()
+  await description.getByRole('button', { name: 'Endre' }).click()
   await expect(
     description.getByText(/Ikke skriv helseopplysninger/),
   ).toBeVisible()
@@ -235,7 +238,7 @@ test('the owner works a follow up through its sections, and the controller only 
   // "Deloppgaver": two added, the second moved up by keyboard.
   const subtasks = page.getByRole('region', { name: 'Deloppgaver' })
   await expect(subtasks).toContainText('Ingen deloppgaver ennå.')
-  await subtasks.getByRole('button', { name: 'Rediger' }).click()
+  await subtasks.getByRole('button', { name: 'Endre' }).click()
   await subtasks.getByRole('button', { name: 'Legg til deloppgave' }).click()
   const first = subtasks.getByRole('group', { name: 'Deloppgave 1' })
   await first.getByLabel(/^Hva skal gjøres/).fill('Les rutinen')
@@ -303,6 +306,8 @@ test('the owner works a follow up through its sections, and the controller only 
   )
   const cp = asController.page
   await open(cp, `${base}/saker/TIL-1`)
+  // A record opens only its current step's sections (spec 0032, AC-17).
+  await unfoldAll(cp)
   const theirSubtasks = cp.getByRole('region', { name: 'Deloppgaver' })
   await expect(theirSubtasks).toContainText('Øv i bilen')
   await expect(theirSubtasks).toContainText('Les rutinen')
@@ -678,6 +683,8 @@ test('a leader creates a follow up from a deviation, and both cases show the lin
   })
   const page = asLeader.page
   await open(page, `${base}/saker/AVV-1`)
+  // A record opens only its current step's sections (spec 0032, AC-17).
+  await unfoldAll(page)
   await unfold(page, 'Personer')
   await unfold(page, 'Koblede saker')
   const people = page.getByRole('region', { name: 'Personer' })

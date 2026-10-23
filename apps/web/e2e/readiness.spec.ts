@@ -98,7 +98,7 @@ test('a faglig leder gets the school ready from the Klasser tab', async ({
   await open(page, `/s/${school.slug}/i-dag`)
   await expect(page.getByText('I orden', { exact: true })).toBeVisible()
   await expect(
-    page.getByRole('link', { name: /ting å fikse i skolens oppsett/ }),
+    page.getByRole('link', { name: /i skolens oppsett/ }),
   ).toHaveCount(0)
   await context.close()
 })
@@ -126,7 +126,7 @@ test('the board is the faglig leder’s alone', async ({
     page.getByRole('heading', { name: 'I dag', level: 1 }),
   ).toBeVisible()
   await expect(
-    page.getByRole('link', { name: /ting å fikse i skolens oppsett/ }),
+    page.getByRole('link', { name: /i skolens oppsett/ }),
   ).toHaveCount(0)
   await open(page, `/s/${school.slug}/laerere/klasser`)
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Lærere')

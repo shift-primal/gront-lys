@@ -8,6 +8,7 @@ import {
   signedInContext,
   test,
   unfold,
+  unfoldAll,
 } from './support/fixtures'
 import { holdToasts, settled } from './support/settled'
 
@@ -238,7 +239,7 @@ test('a leader runs a meeting from its agenda to its minutes, and the leader not
   await expect(items).toHaveCount(3)
   await expect(items.nth(0)).toContainText('Hvordan har det gått siden sist')
   await expect(items.nth(2)).toContainText('Neste steg og ny time')
-  await agenda.getByRole('button', { name: 'Rediger' }).click()
+  await agenda.getByRole('button', { name: 'Endre' }).click()
   await agenda
     .getByLabel('Hvem tar det opp?')
     .first()
@@ -265,12 +266,12 @@ test('a leader runs a meeting from its agenda to its minutes, and the leader not
   // "Referat" and "Leders notat".
   const minutes = page.getByRole('region', { name: 'Referat' })
   await expect(minutes).toContainText('Referatet er ikke skrevet ennå.')
-  await minutes.getByRole('button', { name: 'Rediger' }).click()
+  await minutes.getByRole('button', { name: 'Endre' }).click()
   await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom timene.')
   await minutes.getByRole('button', { name: 'Lagre', exact: true }).click()
   await expect(minutes).toContainText('Vi gikk gjennom timene.')
   const note = page.getByRole('region', { name: 'Leders notat' })
-  await note.getByRole('button', { name: 'Rediger' }).click()
+  await note.getByRole('button', { name: 'Endre' }).click()
   await note.getByLabel(/^Notat/).fill('Følg med på speilrutinen.')
   await note.getByRole('button', { name: 'Lagre' }).click()
   await expect(note).toContainText('Følg med på speilrutinen.')
@@ -387,7 +388,7 @@ test('a leader moves, holds and closes a meeting once its decision has a follow 
 
   // "Lagre referat og lukk" with the decision open: saved, still open, and it says why.
   const minutes = page.getByRole('region', { name: 'Referat' })
-  await minutes.getByRole('button', { name: 'Rediger' }).click()
+  await minutes.getByRole('button', { name: 'Endre' }).click()
   await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom timene.')
   await minutes.getByRole('button', { name: 'Lagre referat og lukk' }).click()
   await expect(minutes).toContainText('Vi gikk gjennom timene.')
@@ -501,7 +502,7 @@ test('a participant is invited, then confirms reading the minutes of the closed 
   await unfold(page, 'Referat')
   await unfold(page, 'Lest av')
   const minutes = page.getByRole('region', { name: 'Referat' })
-  await minutes.getByRole('button', { name: 'Rediger' }).click()
+  await minutes.getByRole('button', { name: 'Endre' }).click()
   await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom timene.')
   await minutes.getByRole('button', { name: 'Lagre referat og lukk' }).click()
   await expect(
@@ -605,6 +606,8 @@ test('a leader takes a deviation up in a meeting and finds it under "Tidligere"'
   })
   const page = asLeader.page
   await open(page, `${base}/saker/AVV-1`)
+  // A record opens only its current step's sections (spec 0032, AC-17).
+  await unfoldAll(page)
   await unfold(page, 'Personer')
   const people = page.getByRole('region', { name: 'Personer' })
   await people.getByRole('button', { name: 'Legg til som berørt' }).click()
@@ -651,7 +654,7 @@ test('a leader takes a deviation up in a meeting and finds it under "Tidligere"'
 
   // Minutes and close in one save.
   const minutes = page.getByRole('region', { name: 'Referat' })
-  await minutes.getByRole('button', { name: 'Rediger' }).click()
+  await minutes.getByRole('button', { name: 'Endre' }).click()
   await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom bremsingen.')
   await minutes.getByRole('button', { name: 'Lagre referat og lukk' }).click()
   // Saved and closed: the form is gone, and the route has no step left to move to.

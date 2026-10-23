@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import {
   expect,
   freshIp,
@@ -88,7 +88,13 @@ test('the faglig leder reads and filters the school log', async ({
     ),
   ).toBeVisible()
 
+  // The reads sit behind "Vis innsyn", so the changes come first.
   const rows = logTable(page).getByRole('listitem')
+  await expect(rows.filter({ hasText: 'Åpnet' })).toHaveCount(0)
+  // The switch follows the URL, so it turns on once the log has loaded with the reads.
+  await page.getByLabel('Vis innsyn').click()
+  await expect(page).toHaveURL(/innsyn=vis/)
+  await expect(page.getByLabel('Vis innsyn')).toBeChecked()
   const viewed = rows.filter({ hasText: 'Åpnet loggen' })
   await expect(viewed).toHaveCount(1)
   await expect(viewed).toContainText('Liv Leder, faglig leder')
@@ -98,25 +104,39 @@ test('the faglig leder reads and filters the school log', async ({
   await expect(rows.filter({ hasText: 'Åpnet skolen' }).first()).toBeVisible()
   await noAxeViolations(page)
 
-  // "Person": only the entries about Kari. The filter keeps focus while the log reloads.
-  const person = page.getByLabel('Person')
-  await person.focus()
-  await person.selectOption({ label: 'Kari Nordmann' })
+  // "Person", in the Filtrer sheet: only the entries about Kari.
+  const filters = async (choose: (sheet: Locator) => Promise<void>) => {
+    await page.getByRole('button', { name: /^Filtrer/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Filtrer loggen' })
+    await choose(sheet)
+    await sheet.getByRole('button', { name: 'Vis loggen' }).click()
+    await expect(sheet).toBeHidden()
+  }
+  await filters(async (form) => {
+    await form.getByLabel('Person').selectOption({ label: 'Kari Nordmann' })
+  })
   await expect(page).toHaveURL(new RegExp(`person=${teacherId}`))
   await expect(rows.filter({ hasText: 'Åpnet' })).toHaveCount(1)
   await expect(rows.filter({ hasText: 'Åpnet lærerkortet' })).toHaveCount(1)
-  await expect(person).toBeFocused()
-
-  // "Til" before "Fra" says so and lists nothing.
-  await page.getByLabel('Fra').fill(addDays(from, 4))
-  await page.getByLabel('Til').fill(from)
   await expect(
-    page.getByText('Til-datoen kan ikke være før fra-datoen.'),
+    page.getByRole('button', { name: 'Filtrer, 1 filter på' }),
   ).toBeVisible()
-  await expect(logTable(page)).toHaveCount(0)
+
+  // "Til" before "Fra" says so in the sheet and is not applied.
+  await page.getByRole('button', { name: /^Filtrer/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'Filtrer loggen' })
+  await sheet.getByLabel('Fra').fill(addDays(from, 4))
+  await sheet.getByLabel('Til').fill(from)
+  await expect(
+    sheet.getByText('Til-datoen kan ikke være før fra-datoen.'),
+  ).toBeVisible()
+  await sheet.getByRole('button', { name: 'Vis loggen' }).click()
+  await expect(sheet).toBeVisible()
+  await expect(page).not.toHaveURL(/fra=/)
 
   // A filter with no match offers "Nullstill filter", which clears every filter.
-  await page.getByLabel('Til').fill(addDays(from, 5))
+  await sheet.getByLabel('Til').fill(addDays(from, 5))
+  await sheet.getByRole('button', { name: 'Vis loggen' }).click()
   await expect(
     page.getByText('Ingen oppføringer passer filteret.'),
   ).toBeVisible()
@@ -125,15 +145,19 @@ test('the faglig leder reads and filters the school log', async ({
   await expect(page).toHaveURL(new RegExp(`/s/${school.slug}/logg$`))
 
   // "Område" and the dates: the leader's older openings only, two Oslo days of them.
-  await page.getByLabel('Område').selectOption({ label: 'Innsyn og tilgang' })
-  await page.getByLabel('Fra').fill(addDays(from, -2))
-  await page.getByLabel('Til').fill(addDays(from, -1))
+  await filters(async (form) => {
+    await form.getByLabel('Område').selectOption({ label: 'Innsyn og tilgang' })
+    await form.getByLabel('Fra').fill(addDays(from, -2))
+    await form.getByLabel('Til').fill(addDays(from, -1))
+  })
   await expect(page).toHaveURL(/omrade=access/)
   await expect(rows.filter({ hasText: 'Åpnet skolen' })).toHaveCount(2)
 
   // Paging keeps the filters: the access area alone has more than 50 entries.
-  await page.getByLabel('Fra').fill('')
-  await page.getByLabel('Til').fill('')
+  await filters(async (form) => {
+    await form.getByLabel('Fra').fill('')
+    await form.getByLabel('Til').fill('')
+  })
   await expect(rows.filter({ hasText: 'Åpnet' })).toHaveCount(50)
   await page.getByRole('link', { name: 'Eldre' }).click()
   await expect(page).toHaveURL(/omrade=access.*side=|side=.*omrade=access/)
@@ -160,6 +184,7 @@ test('the school log works on a phone', async ({ browser, baseURL, data }) => {
   await expect(
     page.getByRole('heading', { name: 'Logg', level: 1 }),
   ).toBeVisible()
+  await page.getByLabel('Vis innsyn').click()
   await expect(page.getByText('Åpnet loggen')).toBeVisible()
   await fitsTheWidth(page)
   await noAxeViolations(page)

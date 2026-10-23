@@ -34,6 +34,9 @@ export const buttonStyles = cva(
       },
     },
     compoundVariants: [
+      // A ghost with words reads as an action, in the main colour like a link; an icon only one
+      // (a row's menu, a close cross) stays in the text colour.
+      { variant: 'ghost', iconOnly: false, class: 'text-primary' },
       { variant: 'nav', iconOnly: true, class: 'justify-center px-0' },
       // The account button stays 44px wide like its avatar, not the 48px of a phone's controls.
       { variant: 'avatar', iconOnly: true, class: 'min-w-11' },

@@ -5,7 +5,7 @@ import { Icon } from './icon'
 
 // What can wait, folded (spec 0032: Senere, Historikk, a record's sections). A native `details`, so
 // it opens with Enter or Space and needs no script. The summary holds a title and a muted meta line;
-// the chevron turns in `--motion-base`.
+// the chevron turns and the body opens in `--motion-base`.
 export function Fold({
   title,
   meta,
@@ -22,8 +22,9 @@ export function Fold({
   return (
     <details
       id={id}
+      data-edge
       open={defaultOpen}
-      className="group -mx-gutter border-y border-border bg-surface [&+&]:border-t-0"
+      className="group fold-details -mx-gutter border-y border-border bg-surface framed:sm:border-x [&+&]:border-t-0"
     >
       <summary
         className={cn(

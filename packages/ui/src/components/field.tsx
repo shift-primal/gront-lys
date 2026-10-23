@@ -76,10 +76,11 @@ export function Field({
     </p>
   ) : null
 
+  // Not a live region: the app moves focus to the first field with an error after a refused submit,
+  // which reads the error through `aria-describedby`, so six empty fields are not six alerts at once.
   const errorNode = error ? (
     <p
       id={errorId}
-      role="alert"
       className="flex items-start gap-2 text-sm font-medium text-danger"
     >
       <Icon icon={CircleAlert} size="sm" className="mt-0.5" />
@@ -125,7 +126,11 @@ export function Field({
         {layout === 'inline' ? (
           <div className="flex min-h-control items-center gap-3">
             {children}
-            <label htmlFor={id} className={labelClass}>
+            {/* The label fills the row's height, so the whole row is the control's target. */}
+            <label
+              htmlFor={id}
+              className={cn(labelClass, 'flex items-center self-stretch')}
+            >
               {labelContent}
             </label>
           </div>

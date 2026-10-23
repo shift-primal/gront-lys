@@ -203,7 +203,7 @@ export function FollowUpPage({
               <Field
                 label={m.follow_up_field_owner()}
                 hint={m.follow_up_hint_owner()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'choice')}
                 required
               >
                 <Select
@@ -226,7 +226,7 @@ export function FollowUpPage({
               <Field
                 label={m.follow_up_field_due()}
                 hint={m.follow_up_hint_due()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'date')}
                 required
               >
                 <Input
@@ -280,7 +280,7 @@ export function FollowUpPage({
                     <Field
                       label={m.follow_up_field_found_on()}
                       hint={m.follow_up_hint_found_on_create()}
-                      error={fieldMessage(field.state.meta.errors)}
+                      error={fieldMessage(field.state.meta.errors, 'date')}
                     >
                       <Input
                         type="date"
@@ -297,7 +297,7 @@ export function FollowUpPage({
                   {(field) => (
                     <Field
                       label={m.follow_up_field_kind()}
-                      error={fieldMessage(field.state.meta.errors)}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
                     >
                       <Select
                         name={field.name}
@@ -319,7 +319,7 @@ export function FollowUpPage({
                   {(field) => (
                     <Field
                       label={m.follow_up_field_priority()}
-                      error={fieldMessage(field.state.meta.errors)}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
                     >
                       <Select
                         name={field.name}
@@ -341,7 +341,7 @@ export function FollowUpPage({
                   {(field) => (
                     <Field
                       label={m.follow_up_field_class()}
-                      error={fieldMessage(field.state.meta.errors)}
+                      error={fieldMessage(field.state.meta.errors, 'choice')}
                     >
                       <Select
                         name={field.name}

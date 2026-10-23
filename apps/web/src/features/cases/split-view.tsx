@@ -1,5 +1,4 @@
 import { m } from '@gront-lys/i18n/messages'
-import { cn } from '@gront-lys/ui/cn'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { PaneHint } from '@gront-lys/ui/pane-hint'
 import { Link, Outlet, useMatch, useParams } from '@tanstack/react-router'
@@ -7,6 +6,7 @@ import type { TodayData } from '#/features/inbox/load-today'
 import { TodayPage } from '#/features/inbox/today-page'
 import type { MeetingList } from '#/features/meetings/actions'
 import { MeetingListPage } from '#/features/meetings/meeting-list-page'
+import { SplitPanes } from '#/features/shell/split-panes'
 import type { SakerList } from './saker-actions'
 import { SakerPage } from './saker-page'
 
@@ -15,9 +15,7 @@ export type SplitData =
   | { readonly source: 'i-dag'; readonly today: TodayData }
   | { readonly source: 'moter'; readonly list: MeetingList }
 
-// The split view (spec 0032, AC-16): from 1024px the list `fra` names (5 parts) and the record
-// (6 parts) side by side with a hairline between; below it the record replaces the list. Each
-// pane is a column padded by the gutter, so rows and bands inside it still run edge to edge.
+// The split view (spec 0032, AC-16): the list `fra` names beside the record (`SplitPanes`).
 export function SplitView({
   schoolSlug,
   data,
@@ -31,24 +29,14 @@ export function SplitView({
   })
   const selected = record?.params.reference
   return (
-    <div className="lg:-mx-gutter lg:grid lg:grid-cols-11 lg:divide-x lg:divide-border">
-      <div
-        className={cn(
-          'min-w-0 lg:col-span-5 lg:px-gutter',
-          selected !== undefined && 'hidden lg:block',
-        )}
-      >
+    <SplitPanes
+      open={selected !== undefined}
+      list={
         <SplitList schoolSlug={schoolSlug} data={data} selected={selected} />
-      </div>
-      <div
-        className={cn(
-          'min-w-0 lg:col-span-6 lg:px-gutter',
-          selected === undefined && 'hidden lg:block',
-        )}
-      >
-        <Outlet />
-      </div>
-    </div>
+      }
+    >
+      <Outlet />
+    </SplitPanes>
   )
 }
 

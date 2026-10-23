@@ -24,7 +24,7 @@ import { Select } from '@gront-lys/ui/select'
 import { TabNav, tabLinkStyles } from '@gront-lys/ui/tab-nav'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { badgeCode, CaseCountdown } from '#/features/cases/case-row'
+import { badgeCode, CaseCountdown, heldEvent } from '#/features/cases/case-row'
 import { categoryLabel, dayText, stepLabel } from '#/features/cases/labels'
 import { moterTarget } from '#/features/cases/split-search'
 import type { MeetingList } from './actions'
@@ -147,18 +147,18 @@ export function MeetingListPage({
         actions={create('secondary')}
         level={selected ? 2 : 1}
       />
-      <Tabs schoolSlug={schoolSlug} list={list} selected={selected} />
-      <section aria-labelledby="moter-fane" className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="moter-fane" className="text-xl">
-            {meetingTabWords[tab]()}
-          </h2>
-          <FilterSheet
-            schoolSlug={schoolSlug}
-            list={list}
-            selected={selected}
-          />
+      {/* Filtrer sits on the tabs' row, as it sits beside the chips in Saker. */}
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <Tabs schoolSlug={schoolSlug} list={list} selected={selected} />
         </div>
+        <FilterSheet schoolSlug={schoolSlug} list={list} selected={selected} />
+      </div>
+      <section aria-labelledby="moter-fane" className="flex flex-col gap-3">
+        {/* The tab above already shows its name, so the heading is there for screen readers. */}
+        <h2 id="moter-fane" className="sr-only">
+          {meetingTabWords[tab]()}
+        </h2>
         {rows.length === 0 ? (
           <Empty
             schoolSlug={schoolSlug}
@@ -242,6 +242,7 @@ function Row({
       stage: row.stage,
       backfill: false,
       minutesMissing: row.minutesMissing,
+      held: heldEvent('meeting', row.stage),
     },
     list.now,
   )

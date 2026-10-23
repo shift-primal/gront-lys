@@ -38,6 +38,16 @@ export function badgeWord(badge: InboxBadge): string {
   }
 }
 
+// What a case in work asks for next, by kind and step, short enough for a row's one line on a phone
+// (PRODUCT.md: each item with its reason and one next action). A step with no task of its own reads
+// "Under behandling siden …".
+const handlingTasks: Readonly<Record<string, () => string>> = {
+  'deviation.handling': m.inbox_task_deviation_handling,
+  'tea_deviation.investigating': m.inbox_task_tea_investigating,
+  'tea_deviation.correcting': m.inbox_task_tea_correcting,
+  'tea_deviation.notifying': m.inbox_task_tea_notifying,
+}
+
 // `type` is the case's: a follow up is created, not reported, and waits to be started (spec
 // 0019); a TEA deviation at "Kontroll i TEA" waits for the faglig leder's own check, whoever
 // moved it there (spec 0021, AC-11).
@@ -75,6 +85,10 @@ export function reasonWords(
   if (reason.kind === 'write_reflection')
     return m.inbox_reason_write_reflection()
   if (reason.kind === 'joint_closing') return m.inbox_reason_joint_closing()
+  if (reason.kind === 'handling') {
+    const task = handlingTasks[`${type}.${reason.step}`]
+    if (task) return task()
+  }
   const when = whenText(reason.at, now)
   if (reason.kind === 'handling') return m.inbox_reason_handling({ when })
   if (reason.kind === 'for_control') {

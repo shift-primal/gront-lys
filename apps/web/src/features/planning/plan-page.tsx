@@ -1,21 +1,19 @@
 import { osloDay } from '@gront-lys/core/oslo'
-import {
-  matchesStatus,
-  type PlanStatusFilter,
-  planStatusFilters,
-} from '@gront-lys/core/planning'
+import { matchesStatus, type PlanStatusFilter } from '@gront-lys/core/planning'
 import { m } from '@gront-lys/i18n/messages'
 import { Avatar, initialsOf } from '@gront-lys/ui/avatar'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
 import { cn } from '@gront-lys/ui/cn'
 import { DescriptionList } from '@gront-lys/ui/description-list'
+import { Disclosure } from '@gront-lys/ui/disclosure'
 import { EmptyState } from '@gront-lys/ui/empty-state'
 import { Field } from '@gront-lys/ui/field'
 import { Icon } from '@gront-lys/ui/icon'
 import { Plus } from '@gront-lys/ui/icons'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { ListRow, ListRows } from '@gront-lys/ui/list-row'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@gront-lys/ui/menu'
 import { PageHeader } from '@gront-lys/ui/page-header'
 import { Panel, SectionLabel } from '@gront-lys/ui/panel'
 import { Select } from '@gront-lys/ui/select'
@@ -387,19 +385,21 @@ function PlanHeader({
           {
             term: m.plan_field_lock_on(),
             detail: (
-              <span className="flex flex-wrap items-center gap-2">
-                {plan.closed || plan.locked ? day(plan.lockOn) : null}
-                {plan.closed ? (
-                  <Badge tone="neutral">{m.plan_closed()}</Badge>
-                ) : plan.locked ? (
-                  <Badge tone="info">{m.plan_locked()}</Badge>
-                ) : (
-                  <Badge tone="ok">
-                    {m.plan_open_until({ date: day(plan.lockOn) })}
-                  </Badge>
-                )}
+              <span className="flex flex-col items-start gap-2">
+                <span className="flex flex-wrap items-center gap-2">
+                  {plan.closed || plan.locked ? day(plan.lockOn) : null}
+                  {plan.closed ? (
+                    <Badge tone="neutral">{m.plan_closed()}</Badge>
+                  ) : plan.locked ? (
+                    <Badge tone="info">{m.plan_locked()}</Badge>
+                  ) : (
+                    <Badge tone="ok">
+                      {m.plan_open_until({ date: day(plan.lockOn) })}
+                    </Badge>
+                  )}
+                </span>
                 {writable && !plan.locked ? (
-                  <Button variant="ghost" onClick={onLock}>
+                  <Button variant="ghost" className="-ms-4" onClick={onLock}>
                     {m.plan_lock_change()}
                   </Button>
                 ) : null}
@@ -416,6 +416,7 @@ function PlanHeader({
                 {writable ? (
                   <Button
                     variant="ghost"
+                    className="-ms-4"
                     aria-label={m.plan_method_change_label()}
                     onClick={onMethod}
                   >
@@ -472,11 +473,8 @@ export function History({
 }) {
   if (history.length === 0) return null
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-text-muted underline underline-offset-2">
-        {summary}
-      </summary>
-      <div className="pt-3">
+    <Disclosure summary={summary}>
+      <div className="pt-2">
         <Timeline
           items={history.map((event) => {
             const [first, ...changes] = historyWords(event, view)
@@ -529,7 +527,7 @@ export function History({
           })}
         />
       </div>
-    </details>
+    </Disclosure>
   )
 }
 
@@ -570,6 +568,14 @@ function Counts({
       label: m.plan_count_overdue(),
       value: view.counts.overdue,
     },
+    // The one status filter (AC-13): the chips hold every status the select used to.
+    {
+      key: 'ikke_gjennomfort' as const,
+      label: statusFilterWords.ikke_gjennomfort(),
+      value: view.teachers
+        .flatMap((t) => t.lines)
+        .filter((l) => matchesStatus(l.status, 'ikke_gjennomfort')).length,
+    },
   ]
   return (
     <div className="flex flex-col gap-2">
@@ -577,7 +583,7 @@ function Counts({
       <div
         role="group"
         aria-label={m.plan_counts_label()}
-        className="-m-1 flex gap-1.5 overflow-x-auto p-1"
+        className="flex flex-wrap gap-1.5"
       >
         {chips.map((chip) => (
           <ToggleChip
@@ -636,22 +642,6 @@ function Lines({
             {people.map((p) => (
               <option key={p.memberId} value={p.memberId}>
                 {p.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={m.plan_filter_status()}>
-          <Select
-            name="status"
-            value={status}
-            onChange={(e) => {
-              const next = e.target.value as PlanStatusFilter
-              go({ status: next === 'alle' ? undefined : next })
-            }}
-          >
-            {planStatusFilters.map((s) => (
-              <option key={s} value={s}>
-                {statusFilterWords[s]()}
               </option>
             ))}
           </Select>
@@ -775,22 +765,25 @@ function Line({
               {m.plan_record()}
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            aria-label={m.plan_change_line_for({ topic: line.topic })}
-            onClick={() => actions.onChange(line)}
-          >
-            {m.plan_change_line()}
-          </Button>
-          {line.removable ? (
-            <Button
-              variant="ghost"
-              aria-label={m.plan_remove_line_for({ topic: line.topic })}
-              onClick={() => actions.onRemove(line)}
+          {/* One main action on the line; changing and removing it wait in its menu. */}
+          <Menu>
+            <MenuTrigger
+              variant="secondary"
+              aria-label={m.plan_line_actions_for({ topic: line.topic })}
             >
-              {m.plan_remove_line()}
-            </Button>
-          ) : null}
+              {m.plan_line_actions()}
+            </MenuTrigger>
+            <MenuContent align="start">
+              <MenuItem onClick={() => actions.onChange(line)}>
+                {m.plan_change_line()}
+              </MenuItem>
+              {line.removable ? (
+                <MenuItem onClick={() => actions.onRemove(line)}>
+                  {m.plan_remove_line()}
+                </MenuItem>
+              ) : null}
+            </MenuContent>
+          </Menu>
         </div>
       ) : null}
       <History

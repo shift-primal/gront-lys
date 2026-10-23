@@ -36,9 +36,10 @@ export function SectionFold({
 }
 
 // A group of facts on a record or a card (spec 0032): a hairline block edge to edge from the
-// gutter, its title as the 13px capital label with one action (Rediger) on the title line. Two
+// gutter, its title as the 13px capital label with one action (Endre) on the title line. Two
 // blocks in a row share one line. Inside a `SectionFold` the title is a disclosure button
-// (`aria-expanded`) and the body hides, never unmounts, so input being typed survives a fold.
+// (`aria-expanded`) and the body hides, never unmounts, so input being typed survives a fold. Once
+// the button is used, the body opens and closes in `--motion-base`.
 export function SectionBlock({
   title,
   titleId,
@@ -56,6 +57,7 @@ export function SectionBlock({
   const headingId = titleId ?? ownId
   const bodyId = `${ownId}-body`
   const [open, setOpen] = useState(fold?.defaultOpen ?? true)
+  const [used, setUsed] = useState(false)
   const signal = fold?.openSignal ?? 0
   useEffect(() => {
     if (signal > 0) setOpen(true)
@@ -64,7 +66,8 @@ export function SectionBlock({
   return (
     <section
       aria-labelledby={headingId}
-      className="-mx-gutter -mb-px min-w-0 border-y border-border bg-surface px-gutter text-text"
+      data-edge
+      className="-mx-gutter -mb-px min-w-0 border-y border-border bg-surface px-gutter text-text framed:sm:border-x"
       {...props}
     >
       <div className="flex min-h-14 items-center justify-between gap-3">
@@ -78,7 +81,10 @@ export function SectionBlock({
               data-fold-toggle
               aria-expanded={open}
               aria-controls={bodyId}
-              onClick={() => setOpen(!open)}
+              onClick={() => {
+                setUsed(true)
+                setOpen(!open)
+              }}
               className="-mx-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 text-start uppercase"
             >
               <Icon
@@ -97,11 +103,15 @@ export function SectionBlock({
         {action && shown ? <div className="shrink-0">{action}</div> : null}
       </div>
       {/* An empty child (a live region waiting for its message) takes back its gap, so the
-          block's foot matches its head. */}
+          block's foot matches its head. A list that ends the block runs to its foot, the block's
+          own hairline closing it, so no empty strip sits under the last row. */}
       <div
         id={bodyId}
         hidden={!shown}
-        className="flex flex-col gap-4 pb-5 *:empty:-mt-4"
+        className={cn(
+          'flex flex-col gap-4 pb-5 *:empty:-mt-4 has-[>[data-rows]:last-child]:pb-0 [&>[data-rows]:last-child]:border-b-0',
+          used && 'fold-body',
+        )}
       >
         {children}
       </div>

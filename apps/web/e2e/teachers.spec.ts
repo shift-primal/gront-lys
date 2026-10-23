@@ -190,7 +190,9 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
   await add.getByLabel('Kontroller senere').check()
   await add.getByRole('button', { name: 'Lagre' }).click()
   await expect(add).toBeHidden()
-  await expect(page.getByText('Venter på kontroll')).toBeVisible()
+  await expect(
+    page.getByText('Venter på kontroll', { exact: true }),
+  ).toBeVisible()
 
   await page.getByRole('button', { name: 'Bekreft Klasse A2' }).click()
   const confirm = page.getByRole('dialog', { name: 'Bekreft Klasse A2' })

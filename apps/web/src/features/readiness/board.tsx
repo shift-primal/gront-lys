@@ -3,6 +3,7 @@ import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
 import { cn } from '@gront-lys/ui/cn'
+import { Disclosure } from '@gront-lys/ui/disclosure'
 import { EmptyState } from '@gront-lys/ui/empty-state'
 import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { SectionLabel } from '@gront-lys/ui/panel'
@@ -256,12 +257,9 @@ function GapLine({
           onOpen={onOpen}
         />
       ) : null}
-      <details className="text-sm">
-        <summary className="cursor-pointer text-text-muted underline underline-offset-2">
-          {m.readiness_why()}
-        </summary>
-        <p className="pt-1">{ruleWords[gap.rule]()}</p>
-      </details>
+      <Disclosure summary={m.readiness_why()}>
+        <p>{ruleWords[gap.rule]()}</p>
+      </Disclosure>
     </div>
   )
 }

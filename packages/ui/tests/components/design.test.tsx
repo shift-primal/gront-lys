@@ -57,7 +57,7 @@ describe('Avatar', () => {
   it('is hidden from screen readers, since the name sits next to it', () => {
     const out = html(<Avatar initials="KS" size="lg" />)
     expect(out).toContain('aria-hidden="true"')
-    expect(out).toContain('size-14')
+    expect(out).toContain('size-12')
     expect(out).toContain('KS')
   })
 

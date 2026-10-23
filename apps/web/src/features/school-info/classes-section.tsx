@@ -86,8 +86,9 @@ export function ClassesSection({
               </div>
               {readOnly ? null : (
                 <div className="flex flex-wrap gap-3">
+                  {/* A class already seen in TEA only needs the date changed now and then. */}
                   <Button
-                    variant="secondary"
+                    variant={row.teaConfirmedOn ? 'ghost' : 'secondary'}
                     aria-label={m.schoolinfo_class_tea_action_for({
                       class: row.label,
                     })}

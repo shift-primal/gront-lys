@@ -168,6 +168,7 @@ export function Section({
             ref={editButtonRef}
             variant="ghost"
             aria-describedby={titleId}
+            data-section-edit
             onClick={startEditing}
           >
             {strings.edit}

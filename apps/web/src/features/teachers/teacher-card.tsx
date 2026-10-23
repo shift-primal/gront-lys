@@ -12,9 +12,12 @@ import { SectionFold } from '@gront-lys/ui/section-block'
 import { Link, useLocation, useSearch } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useState } from 'react'
 import { roleWord } from '#/features/people/words'
+import type { PersonRowView } from '#/features/readiness/actions'
+import { statusWord as readinessWord } from '#/features/readiness/words'
 import type { TeacherCardView } from './actions'
 import { ApprovalSection } from './approval-section'
 import { AuthorisationSection } from './authorisation-section'
+import { CardReadiness } from './card-readiness'
 import {
   ContactSection,
   EmploymentSection,
@@ -33,9 +36,12 @@ import { day, statusWord } from './words'
 export function TeacherCardPage({
   schoolSlug,
   card,
+  readiness,
 }: {
   readonly schoolSlug: string
   readonly card: TeacherCardView
+  // The board's row for this person, for the faglig leder; none when they have no gap.
+  readonly readiness?: PersonRowView | undefined
 }) {
   const status = statusWord(card.status)
   const classes = card.authorisations.current.map((row) => row.classCode)
@@ -45,8 +51,13 @@ export function TeacherCardPage({
       <div className="flex flex-col gap-2.5">
         <Avatar initials={initialsOf(card.name)} size="lg" />
         <PageHeader title={card.name} />
-        <div>
-          <Badge tone={status.tone}>{status.text}</Badge>
+        {/* One chip that says where the card stands: a gap to fix outranks a plain "Aktiv". */}
+        <div className="flex flex-wrap gap-2">
+          {readiness && readiness.tone !== 'ok' && card.status === 'active' ? (
+            <Badge tone={readiness.tone}>{readinessWord(readiness.tone)}</Badge>
+          ) : (
+            <Badge tone={status.tone}>{status.text}</Badge>
+          )}
         </div>
       </div>
       <FactsStrip
@@ -64,12 +75,16 @@ export function TeacherCardPage({
                   value: card.approval.period
                     ? day(card.approval.period.end)
                     : m.teachers_approval_none(),
-                  tone: card.approval.period ? undefined : ('muted' as const),
+                  // A teacher with no approval period may not teach on it: say so in colour too.
+                  tone: card.approval.period ? undefined : ('warning' as const),
                 },
               ]
             : []),
         ]}
       />
+      {readiness ? (
+        <CardReadiness schoolSlug={schoolSlug} person={readiness} />
+      ) : null}
       {card.deactivated ? (
         <InlineStatus tone="info">{m.teachers_card_deactivated()}</InlineStatus>
       ) : null}
@@ -106,7 +121,9 @@ export function TeacherCardPage({
                 'no-underline',
               )}
             >
-              {m.tea_report_for_teacher()}
+              {card.isSelf
+                ? m.tea_report_for_self()
+                : m.tea_report_for_teacher()}
             </Link>
           </div>
         )

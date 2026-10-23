@@ -108,7 +108,9 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await open(page, `${base}/i-dag`)
   await expect(page.getByText('Ingenting venter på deg nå.')).toBeVisible()
   await page.getByText('Senere', { exact: true }).click()
-  await expect(page.getByRole('main')).toContainText('Under behandling siden')
+  await expect(page.getByRole('main')).toContainText(
+    'Belys saken og skriv konklusjonen.',
+  )
 
   // Closing from handling needs the conclusion first (spec 0018, AC-11): the dialog says so and
   // links to the section in place of the close button.
@@ -121,15 +123,19 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await expect(close).toBeHidden()
   await expect(page.locator('#del-conclusion')).toBeFocused()
   const conclusion = page.getByRole('region', { name: 'Konklusjon' })
-  await conclusion.getByRole('button', { name: 'Rediger' }).click()
+  await conclusion.getByRole('button', { name: 'Endre' }).click()
   await conclusion.getByLabel('Konklusjonen din').fill('Bekreftet.')
   await conclusion.getByLabel('Utfall').selectOption({ label: 'Bekreftet' })
   await conclusion.getByRole('button', { name: 'Lagre' }).click()
   await expect(conclusion).toContainText('Bekreftet.')
 
-  // Closing it takes it out of the inbox.
+  // Closing it takes it out of the inbox. With the conclusion written, "Lukk saken" is the main
+  // action again.
+  await expect(
+    page.getByRole('button', { name: 'Skriv konklusjonen' }),
+  ).toHaveCount(0)
   await page.getByRole('button', { name: 'Lukk saken' }).click()
-  await expect(close).toContainText('flyttes ut av innboksen')
+  await expect(close).toContainText('forsvinner fra I dag')
   await close.getByRole('button', { name: 'Lukk saken' }).click()
   await expect(close).toBeHidden()
   await expect(

@@ -92,7 +92,8 @@ Weights 400, 500, 600, 700. Body line height 1.5, headings 1.25, `h1` letter spa
 - `--control-h`: 48px below 1024px, 40px from 1024px (was 44 and 36 at 768px).
 - `--row-h` (new): 72px, the minimum height of a list row.
 - `--size-meld` (new): 48px, the round Meld button; `--size-mark` (new): 32px in the header.
-- Sidebar `--size-sidebar`: 240px, and `--size-sidebar-h` high: the window less the header, which stays in view from 1024px (added in the M1 polish, so the sidebar's Konto foot is never below the fold). Split view columns: list 5fr, record 6fr.
+- Sidebar `--size-sidebar`: 240px, and `--size-sidebar-h` high: the window less the header, which stays in view from 1024px (added in the M1 polish, so the sidebar's Konto foot is never below the fold). Split view columns: list 5fr, record 6fr. `--size-split-h` (new, critique 2026-10-23): the split's height, the window less the header (the panes take back the page's own space above and below), so the list's edge runs from the header to the bottom of the screen.
+- Widths: content runs the full column (the M1 call, now also for wide public pages; `--width-page` retired 2026-10-23); `--width-text` 40rem for forms; `--width-prose` (new) 65ch for a paragraph of running text (legal pages, the landing).
 - Radius: rows, panels, bands and folds are square (0). `--r-badge` (new) 4px for kind badges and status chips; `--r-control` 6px for buttons, inputs, chips, menus items; `--r-overlay` (replaces `--r-card`) 8px for menus, dialogs and the top corners of a sheet; `--r-mark` (new) 7px for the mark's tile; avatars and the Meld button are round. Retired: `--r-card`, `--r-tile`.
 
 ## Elevation
@@ -101,6 +102,7 @@ Weights 400, 500, 600, 700. Body line height 1.5, headings 1.25, `h1` letter spa
 |---|---|---|---|
 | `--sh-raised` (new) | `0 1px 2px #13201910, 0 2px 8px #13201914` | `0 1px 2px #00000066, 0 2px 8px #0000004d` | The Meld button, a pressed row |
 | `--sh-bar` (new) | `0 -1px 2px #1320190a, 0 -4px 16px #1320190f` | `0 -1px 2px #0000004d, 0 -4px 16px #0000004d` | Tab bar and sticky action bar (shadow upward) |
+| `--sh-pane` (new, polish 2026-10-23) | `inset 6px 0 10px -8px #1320190d` | `inset 6px 0 10px -8px #00000059` | The list's edge shading a record open beside it (`pane-under`) |
 | `--sh-overlay` (replaces `--sh-popover`, `--sh-dialog`) | `0 2px 6px #13201914, 0 12px 32px #13201929` | `0 2px 6px #00000066, 0 12px 32px #00000080` | Menus, sheets, dialogs, toasts |
 
 Flat is the default: rows, panels and bands use hairlines and no shadow.

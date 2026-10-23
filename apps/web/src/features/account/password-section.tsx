@@ -3,7 +3,7 @@ import { m } from '@gront-lys/i18n/messages'
 import { Button } from '@gront-lys/ui/button'
 import { Field } from '@gront-lys/ui/field'
 import { InlineStatus, type StatusTone } from '@gront-lys/ui/inline-status'
-import { PasswordInput } from '@gront-lys/ui/input'
+import { PasswordGroup, PasswordInput } from '@gront-lys/ui/input'
 import { SectionBlock } from '@gront-lys/ui/section-block'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
@@ -76,55 +76,59 @@ export function PasswordSection() {
           void form.handleSubmit()
         }}
       >
-        <form.Field name="currentPassword">
-          {(field) => (
-            <Field
-              label={m.password_current()}
-              error={firstError(field.state.meta.errors)}
-            >
-              <PasswordInput
-                name={field.name}
-                autoComplete="current-password"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-            </Field>
-          )}
-        </form.Field>
-        <form.Field name="newPassword">
-          {(field) => (
-            <Field
-              label={m.auth_new_password()}
-              hint={m.auth_new_password_hint()}
-              error={firstError(field.state.meta.errors)}
-            >
-              <PasswordInput
-                name={field.name}
-                autoComplete="new-password"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-            </Field>
-          )}
-        </form.Field>
-        <form.Field name="repeat">
-          {(field) => (
-            <Field
-              label={m.password_repeat()}
-              error={firstError(field.state.meta.errors)}
-            >
-              <PasswordInput
-                name={field.name}
-                autoComplete="new-password"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-            </Field>
-          )}
-        </form.Field>
+        <PasswordGroup>
+          <form.Field name="currentPassword">
+            {(field) => (
+              <Field
+                label={m.password_current()}
+                error={firstError(field.state.meta.errors)}
+              >
+                <PasswordInput
+                  name={field.name}
+                  autoComplete="current-password"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="newPassword">
+            {(field) => (
+              <Field
+                label={m.auth_new_password()}
+                hint={m.auth_new_password_hint()}
+                error={firstError(field.state.meta.errors)}
+              >
+                <PasswordInput
+                  toggle={false}
+                  name={field.name}
+                  autoComplete="new-password"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="repeat">
+            {(field) => (
+              <Field
+                label={m.password_repeat()}
+                error={firstError(field.state.meta.errors)}
+              >
+                <PasswordInput
+                  toggle={false}
+                  name={field.name}
+                  autoComplete="new-password"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
+              </Field>
+            )}
+          </form.Field>
+        </PasswordGroup>
         <InlineStatus tone={outcome?.tone ?? 'ok'}>
           {outcome?.text}
         </InlineStatus>

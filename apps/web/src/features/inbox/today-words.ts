@@ -26,13 +26,17 @@ export function bandWords(status: {
   readonly gapsRed: number
   readonly gapsYellow: number
 }): { readonly state: string; readonly lead: string; readonly gaps?: string } {
-  const gapCount = status.gapsRed + status.gapsYellow
+  // In the board's own words, "må fikses" and "bør sjekkes", so the link and the Klasser tab's
+  // count ("Klasser, 3 må fikses") never seem to disagree.
+  const { gapsRed: red, gapsYellow: yellow } = status
   const gaps =
-    gapCount === 0
-      ? undefined
-      : gapCount === 1
-        ? m.today_gaps_link_one()
-        : m.today_gaps_link({ count: gapCount })
+    red > 0 && yellow > 0
+      ? m.today_gaps_link_both({ red, yellow })
+      : red > 0
+        ? m.today_gaps_link_red({ count: red })
+        : yellow > 0
+          ? m.today_gaps_link_yellow({ count: yellow })
+          : undefined
   if (status.tone === 'danger') {
     const lead =
       status.overdue > 0

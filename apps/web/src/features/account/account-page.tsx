@@ -144,11 +144,12 @@ export function AccountPage({
             <ListRow
               key={row.id}
               title={deviceLine(row)}
-              meta={[
-                row.ipAddress ?? m.sessions_unknown_ip(),
+              meta={row.ipAddress ?? m.sessions_unknown_ip()}
+              // The times wrap on a phone instead of being cut off on the line above.
+              detail={[
                 `${m.sessions_last_active()} ${when.format(new Date(row.lastActiveAt))}`,
+                `${m.sessions_started()} ${when.format(new Date(row.createdAt))}`,
               ].join(' · ')}
-              detail={`${m.sessions_started()} ${when.format(new Date(row.createdAt))}`}
               trail={
                 row.current ? (
                   <Badge tone="ok">{m.sessions_current()}</Badge>

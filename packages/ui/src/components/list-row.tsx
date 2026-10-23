@@ -18,9 +18,10 @@ export function ListRows({
 }: Omit<ComponentProps<'ul'>, 'className'> & { readonly nested?: boolean }) {
   return (
     <ul
+      data-rows
       className={cn(
         'divide-y divide-border border-border bg-surface',
-        nested ? 'border-t' : '-mx-gutter border-y',
+        nested ? 'border-t' : '-mx-gutter border-y framed:sm:border-x',
       )}
       {...props}
     />
@@ -101,7 +102,8 @@ export function ListRow({
       className: cn(
         rowStyles,
         actionStyles,
-        selected && 'bg-hover inset-ring-2 inset-ring-primary',
+        // Sunk to the page's ground, the level the open record sits on beside the list.
+        selected && 'bg-bg hover:bg-bg inset-ring-2 inset-ring-primary',
       ),
       children: content,
     },

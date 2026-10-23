@@ -8,6 +8,7 @@ import { Link } from '@tanstack/react-router'
 import { createContext, type ReactNode, useContext } from 'react'
 import { roleLabel } from '#/features/account/labels'
 import { AccountMenu } from './account-menu'
+import { InvalidFocus } from './invalid-focus'
 import { ReportProblemProvider } from './report-problem'
 import { RouteFocus } from './route-focus'
 import { Sidebar } from './sidebar'
@@ -84,6 +85,7 @@ export function AppShell({
         <div className="flex min-h-dvh flex-col">
           <SkipLink />
           <RouteFocus />
+          <InvalidFocus />
           <ShellHeader school={school} />
           <div className="flex min-w-0 flex-1 pb-tabbar">
             <Sidebar school={school} />

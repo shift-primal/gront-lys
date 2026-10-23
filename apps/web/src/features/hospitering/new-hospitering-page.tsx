@@ -205,7 +205,7 @@ export function NewHospiteringPage({
                       ? undefined
                       : m.hospitering_leader_unavailable()
                   }
-                  error={fieldMessage(field.state.meta.errors)}
+                  error={fieldMessage(field.state.meta.errors, 'choice')}
                   required
                 >
                   <Select
@@ -239,7 +239,7 @@ export function NewHospiteringPage({
             {(field) => (
               <Field
                 label={m.hospitering_field_observed()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'choice')}
                 required
               >
                 <Select
@@ -268,7 +268,7 @@ export function NewHospiteringPage({
               {(field) => (
                 <Field
                   label={m.hospitering_field_observer()}
-                  error={fieldMessage(field.state.meta.errors)}
+                  error={fieldMessage(field.state.meta.errors, 'choice')}
                   required
                 >
                   <Select
@@ -293,7 +293,7 @@ export function NewHospiteringPage({
               <Field
                 label={m.hospitering_field_date()}
                 hint={m.hospitering_hint_date()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'date')}
                 required
               >
                 <Input
@@ -319,7 +319,7 @@ export function NewHospiteringPage({
                       ? m.hospitering_hint_class_deputy()
                       : undefined
                   }
-                  error={fieldMessage(field.state.meta.errors)}
+                  error={fieldMessage(field.state.meta.errors, 'choice')}
                 >
                   <Select
                     name={field.name}
@@ -363,7 +363,7 @@ export function NewHospiteringPage({
             {(field) => (
               <Field
                 label={m.hospitering_field_arena()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'choice')}
                 required
               >
                 <Select
@@ -405,7 +405,7 @@ export function NewHospiteringPage({
             {(field) => (
               <Field
                 label={m.hospitering_field_origin()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'choice')}
                 required
               >
                 <Select
@@ -449,7 +449,7 @@ export function NewHospiteringPage({
             {(field) => (
               <Field
                 label={m.hospitering_field_audience()}
-                error={fieldMessage(field.state.meta.errors)}
+                error={fieldMessage(field.state.meta.errors, 'choice')}
                 required
               >
                 <Select
@@ -523,7 +523,7 @@ export function NewHospiteringPage({
                       <Field
                         label={m.hospitering_field_deputy()}
                         hint={m.hospitering_hint_deputy()}
-                        error={fieldMessage(field.state.meta.errors)}
+                        error={fieldMessage(field.state.meta.errors, 'choice')}
                       >
                         <Select
                           name={field.name}
@@ -573,7 +573,7 @@ export function NewHospiteringPage({
                             ? m.hospitering_hint_class_deputy()
                             : undefined
                         }
-                        error={fieldMessage(field.state.meta.errors)}
+                        error={fieldMessage(field.state.meta.errors, 'choice')}
                       >
                         <Select
                           name={field.name}

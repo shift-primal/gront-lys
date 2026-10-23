@@ -1,5 +1,6 @@
 import { m } from '@gront-lys/i18n/messages'
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { getReadiness } from '#/features/readiness/server'
 import { pageHead } from '#/features/shell/page-head'
 import { UnsavedScope } from '#/features/shell/unsaved-scope'
 import { getTeacherCard } from '#/features/teachers/server'
@@ -18,7 +19,14 @@ export const Route = createFileRoute('/s/$schoolSlug/laerere/_liste/$memberId')(
         data: { slug: params.schoolSlug, memberId: params.memberId },
       })
       if (!answer.ok) throw notFound()
-      return answer.value
+      // The board's verdict on this person, for the faglig leder (who alone may list cards).
+      const board = answer.value.canList
+        ? await getReadiness({ data: { slug: params.schoolSlug } })
+        : undefined
+      const readiness = board?.ok
+        ? board.value.people.find((p) => p.memberId === params.memberId)
+        : undefined
+      return { card: answer.value, readiness }
     },
     notFoundComponent: TeacherNotFound,
     component: TeacherCard,
@@ -26,13 +34,18 @@ export const Route = createFileRoute('/s/$schoolSlug/laerere/_liste/$memberId')(
 )
 
 function TeacherCard() {
-  const card = Route.useLoaderData()
+  const loaded = Route.useLoaderData()
   const { schoolSlug } = Route.useParams()
-  if (!card) return null
+  if (!loaded) return null
+  const { card, readiness } = loaded
   // Keyed by the person: another row is another card, with its own sections and edit state.
   return (
     <UnsavedScope key={card.memberId}>
-      <TeacherCardPage schoolSlug={schoolSlug} card={card} />
+      <TeacherCardPage
+        schoolSlug={schoolSlug}
+        card={card}
+        readiness={readiness}
+      />
     </UnsavedScope>
   )
 }

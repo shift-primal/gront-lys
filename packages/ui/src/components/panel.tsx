@@ -18,8 +18,9 @@ export function Panel({
     <section aria-labelledby={label ? id : undefined} {...props}>
       {label ? <SectionLabel id={id}>{label}</SectionLabel> : null}
       <div
+        data-edge
         className={cn(
-          '-mx-gutter min-w-0 border-y border-border bg-surface px-gutter py-4 text-text',
+          '-mx-gutter min-w-0 border-y border-border bg-surface px-gutter py-4 text-text framed:sm:border-x',
           className,
         )}
       >

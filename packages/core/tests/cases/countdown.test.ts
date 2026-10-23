@@ -83,4 +83,16 @@ describe('countdownView', () => {
       kind: 'minutes_missing',
     })
   })
+
+  it('reads a held event past its date as that date, never late', () => {
+    expect(due('2026-10-20', { held: true })).toEqual({
+      tone: 'neutral',
+      kind: 'date',
+      date: '2026-10-20',
+    })
+    expect(due('2026-10-20', { held: true, minutesMissing: true })).toEqual({
+      tone: 'warning',
+      kind: 'minutes_missing',
+    })
+  })
 })

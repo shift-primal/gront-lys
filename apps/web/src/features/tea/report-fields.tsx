@@ -69,7 +69,7 @@ function DateField({
       label={label}
       hint={hint}
       required={required}
-      error={fieldMessage(field.state.meta.errors)}
+      error={fieldMessage(field.state.meta.errors, 'date')}
     >
       <Input
         type="date"
@@ -104,7 +104,7 @@ function ChoiceField({
     <Field
       label={label}
       required={required}
-      error={fieldMessage(field.state.meta.errors)}
+      error={fieldMessage(field.state.meta.errors, 'choice')}
     >
       <Select
         name={field.name}
