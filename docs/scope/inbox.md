@@ -32,7 +32,7 @@ The inbox thickened to every source (F-085): compliance gaps, deadlines, new rep
 Tasks: [issue 141](https://github.com/shift-primal/gront-lys-app/issues/141)
 
 ### 30. Notifications and preferences · needs a decision
-In app and email notices that point at the exact case, grouped so the same digest never repeats (F-016), with simple per category preferences split into sections (F-017).
+In app and email notices that point at the exact case, grouped so the same digest never repeats (F-016), with simple per category preferences split into sections (F-017). The first slice is done: the faglig leder gets an email when someone else reports an avvik or a TEA avvik (#224, spec [0037](../specs/0037-new-case-email/index.md), code in `packages/db/src/new-case-notice.ts`).
 **Done when:** a notice links straight to its case; identical notices merge into one; a user can choose immediate, daily, or off per category; email never carries sensitive details.
 Tasks: [issue 142](https://github.com/shift-primal/gront-lys-app/issues/142)
 

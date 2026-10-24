@@ -1,108 +1,71 @@
 # 0037. New case email: the faglig leder gets one email when someone else reports an avvik or a TEA avvik
 
 **Date**: 2026-10-24
-**Status**: In Progress
+**Status**: Done
 
-Builds launch issue [#223](https://github.com/shift-primal/gront-lys-app/issues/223), the thin slice of [#142](https://github.com/shift-primal/gront-lys-app/issues/142). Widens [spec 0009](../0009-transactional-email/index.md)'s content rule (AC-3) for this one template.
+Condensed on 2026-10-24. The full original (user stories, feature design, value sourcing, test scenarios, build plan, consequences, and the rationale with the options) is at [git cef9977](https://github.com/shift-primal/gront-lys-app/tree/cef9977/docs/specs/0037-new-case-email). Built in #224 (migration 0044). The thin slice of [#142](https://github.com/shift-primal/gront-lys-app/issues/142), pulled into launch as #223.
+
+Widens [spec 0009](../0009-transactional-email/index.md)'s content rule (AC-3) for this one template.
 
 ## Summary
 
-Every role can report an avvik or a TEA avvik in the app, but until now nothing told the faglig leder. A teacher who reports a TEA error may think that is enough, and the four day deadline of tof § 7-6 (1) can run out before the leader opens I dag. Now, when anyone other than the faglig leder reports one, the leader gets one email at once with the kind of case, its reference, its deadline when it has one, the school's name and a button straight to the case. The email is queued in the same transaction that creates the case, so a case that is rolled back sends nothing, and it carries no names, no text and nothing else from the case.
-
-## Requirements
-
-**User stories**:
-- As a faglig leder, I want an email the moment a teacher, the office or a deputy reports an avvik or a TEA avvik, so that I can act before the deadline even if I do not open the app that day.
-- As a teacher or the office, I want reporting in the app to reach the leader, so that I do not also have to tell them in person.
-
-**Acceptance criteria**:
-- **AC-1** (who triggers it): creating a case whose type notifies the leader (`notifiesLeader` in the type definition: `deviation` and `tea_deviation`) queues exactly one `new_case` email to the school's active faglig leder, when the reporter is any other active member (deputy, teacher or office). Follow ups, meetings and hospitering never queue one.
-- **AC-2** (skips): nothing is queued when the reporter is the faglig leder, when the school has no active faglig leder or that member has no account, when the create is a replay (the form's id found an existing case, `replayed: true`), when the create was refused, or when this deployment sends no email (`EMAIL_TRANSPORT=disabled`).
-- **AC-3** (one transaction): the `email_delivery` row and the `send_email` job are written by `queueEmail` inside the reporter's `withSchool` transaction, after `createCaseRecord` succeeded; if the transaction rolls back, neither the case nor the email exists. The row has `template = 'new_case'`, `user_id` = the leader's account and `school_id` = the school.
-- **AC-4** (the recipient can read it): the email only ever goes to the school's active faglig leder, whom `app_case_visible` admits for every case of the school; an integration test opens the new case through `withSchool` as that leader and reads it.
-- **AC-5** (the fields): the payload's `fields` are strict: `schoolName` (the school's display name, 1 to 120 characters), `slug` (the school's slug), `caseType` (`deviation` or `tea_deviation`), `reference` (the case's reference, e.g. `TEA-12`) and `dueOn` (the case's due date as `YYYY-MM-DD`) only when the case has one and the type's `dateKind` is `deadline`. Nothing else: no title, text, class, severity, category, student number, or any person's name or role.
-- **AC-6** (the link): the worker builds the button's link as `<APP_URL>/s/<slug>/saker/<reference>` (both parts URL encoded, though the field schema already allows no character that needs it); it is on the app's own origin, so the existing `link_refused` check passes. A signed out leader lands on sign in and returns to the case.
-- **AC-7** (the email): rendered by `renderEmail` with the shared `Layout`, every word from Paraglide (`nb`). Subject "Ny sak: TEA-avvik, frist 28. oktober" or "Ny sak: Avvik" when there is no deadline. The body names the kind, the reference and the school ("Det er meldt et nytt TEA-avvik (TEA-12) ved Eksempel Trafikkskole."), then the deadline line ("Fristen er 28. oktober.") when there is one, then "Åpne saken for å se hva som er meldt." Button "Åpne saken". Footer "Ikke svar på denne e-posten. Du får den fordi du er faglig leder ved Eksempel Trafikkskole." The date reads as day and month in words, from `dueOn` with no time zone shift.
-- **AC-8** (the template list): `new_case` joins `emailTemplates`, `emailFieldSchemas`, `sendEmailPayloadSchema`, `EmailPayload`, `renderEmail` and `preview-data.ts`; migration `0044` widens `email_delivery_template_valid` to the new list, generated by `pnpm db:generate` from that list. The field schema refuses a reference of another kind than `caseType`.
-- **AC-9** (a daily cap per school): at most `newCaseEmailsPerDay` (20) new case emails per school in 24 hours, counted with `countThrottle` on the key `new-case-email:<school id>` in the report's transaction (a rolled back report counts nothing). Over it, nothing is queued and the report still saves; the leader sees it in I dag. Mailjet's daily cap is shared by every school and carries resets and invites too, so one school's flood of reports must not starve the rest.
+Every role can report an avvik or a TEA avvik, but until now nothing told the faglig leder, so the four day deadline of tof § 7-6 (1) could run out before they opened I dag. Now, when a teacher, the office or a deputy reports one, the active faglig leder gets one email at once with the kind, the reference, the deadline when there is one, the school and a button to the case. It is queued in the report's own transaction, so a rolled back report sends nothing, and it carries no names, no text and nothing else from the case. At most 20 a day per school.
 
 ## Decision
 
-**Chosen option**: queue the email from the two report actions through one shared helper, decided by a pure rule in core, with typed fields and the link built by the worker.
+Queue from the two report actions, decided by a pure rule in core, with typed fields and the link built by the worker. Only avvik and TEA avvik notify (Kasper, 2026-10-24).
 
-- **Core** (`packages/core/src/cases/`): `notifiesLeader?: true` on `CaseTypeDefinition`, set on `deviation` and `tea_deviation`. `newCaseNotice({ type, reporter, leaderMemberId, replayed, dueOn })` returns `{ leaderMemberId, dueOn? }` or `undefined` from the rules of AC-1, AC-2 and AC-5 (the email switch stays at the edge), and `newCaseEmailsPerDay` (AC-9). Pure, no db.
-- **Db** (`packages/db/src/new-case-notice.ts`): `queueNewCaseNotice(tx, { schoolId, caseId, type, number, replayed, reporter, deliveryId, now })` reads, in the reporter's transaction, the school's active faglig leder's member id, user id and email (`member` joined to `user`) and the new case's `due_on`, asks core, counts the school's daily cap (AC-9), then reads the school's display name and slug and calls `queueEmail`. The app role already reads `user` and `school`, and the reporter reads the case they made.
-- **Web** (`apps/web/src/features/cases/actions.ts`): `queueReportNotice` runs after a successful create in `reportDeviationAction` and `createTeaDeviationAction`, which take `NewCaseNoticeDeps` (`emailEnabled`, `newDeliveryId`) as a second argument like the people actions; left out, nothing is queued. The server functions pass `newCaseNoticeDeps()` (`apps/web/src/features/cases/new-case-notice.ts`): `EMAIL_TRANSPORT !== 'disabled'` and `crypto.randomUUID`.
-- **Email** (`packages/email`): `templates/new-case.tsx`, its case in `renderEmail`, and a `dayMonth(dueOn)` helper (`Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long', timeZone: 'UTC' })` on the date at midnight UTC).
-- **Worker** (`apps/worker/src/tasks/send-email.ts`): `linkFor` builds the case link for `new_case`.
-- **Migration `0044_new_case_email`**: drop and add `email_delivery_template_valid` with `new_case`. Nothing else.
+- **Core**: `notifiesLeader?: true` on `CaseTypeDefinition` (`deviation`, `tea_deviation`); `newCaseNotice({ type, reporter, leaderMemberId, replayed, dueOn })` returns `{ leaderMemberId, dueOn? }` or `undefined`; `newCaseEmailsPerDay = 20`.
+- **Db**: `queueNewCaseNotice(tx, { schoolId, caseId, type, number, replayed, reporter, deliveryId, now })` reads the school's active faglig leder (`member` joined to `user`) and the case's `due_on` in the reporter's transaction, asks core, counts the daily cap with `countThrottle`, then calls `queueEmail` with the school's display name and slug.
+- **Web**: `reportDeviationAction` and `createTeaDeviationAction` take `NewCaseNoticeDeps` (`emailEnabled`, `newDeliveryId`) as a second argument and call `queueReportNotice` after a successful create. Left out, nothing is queued; the server functions pass `newCaseNoticeDeps()`.
+- **Email**: template `new_case`, fields `schoolName`, `slug`, `caseType`, `reference`, optional `dueOn`, strict, with the reference tied to the kind. The worker builds `<APP_URL>/s/<slug>/saker/<reference>`.
+- **Migration 0044**: widens `email_delivery_template_valid`. Nothing else.
 
-**Implementation skills**: `react-email` (`resend/react-email`, `.claude/skills/react-email/`) · `email-best-practices` (`resend/email-best-practices`, `.claude/skills/email-best-practices/`)
+## Rejected options
 
-## Rationale
+- **Inside `createCaseRecord` for every type**: it also runs in seeds and jobs, and has no school name, slug or email switch.
+- **A scheduled job scanning for new cases**: delay and a cursor to keep; it belongs to #142's digests.
+- **A second `withSchool` as the leader to check visibility**: cannot share the create's commit. The faglig leder sees every case by `app_case_visible`, proven once by an integration test.
+- **A ready link in the payload**: typed fields keep every URL on the worker's own origin, like the two factor notice.
+- **Every case type, or TEA only**: meetings, hospitering and follow ups are planned work and would be noise until preferences exist; a plain avvik also needs the leader.
+- **The reporter's role in the email**: in a small school the role names the person.
 
-See [rationale.md](rationale.md).
+## Acceptance criteria
 
-## Feature design
+- **AC-1** (who triggers it): creating a case whose type `notifiesLeader` (`deviation`, `tea_deviation`) queues exactly one `new_case` email to the school's active faglig leder when the reporter is any other active member (deputy, teacher or office). Follow ups, meetings and hospitering never queue one.
+- **AC-2** (skips): nothing is queued when the reporter is the faglig leder, the school has no active faglig leder or that member has no account, the create is a replay (`replayed: true`), the create was refused, or `EMAIL_TRANSPORT=disabled`.
+- **AC-3** (one transaction): the `email_delivery` row and the `send_email` job are written by `queueEmail` inside the reporter's `withSchool` transaction after `createCaseRecord` succeeded; a rollback leaves neither. The row has `template = 'new_case'`, `user_id` = the leader's account and `school_id` = the school.
+- **AC-4** (the recipient can read it): the email only ever goes to the school's active faglig leder, whom `app_case_visible` admits for every case; an integration test opens the new case through `withSchool` as that leader.
+- **AC-5** (the fields): strict `schoolName` (1 to 120), `slug`, `caseType`, `reference` (of that kind) and `dueOn` (`YYYY-MM-DD`) only when the case has one and the type's `dateKind` is `deadline`. No title, text, class, severity, category, student number, or any person's name or role.
+- **AC-6** (the link): `<APP_URL>/s/<slug>/saker/<reference>`, URL encoded, on the app's own origin; signed out, sign in returns to the case.
+- **AC-7** (the email): `Layout`, every word from Paraglide (`nb`). Subject "Ny sak: TEA-avvik, frist 28. oktober" or "Ny sak: Avvik" with no deadline. Body "Det er meldt et nytt TEA-avvik (TEA-12) ved Eksempel Trafikkskole.", then "Fristen er 28. oktober." when there is one, then "Åpne saken for å se hva som er meldt." Button "Åpne saken". Footer "Ikke svar på denne e-posten. Du får den fordi du er faglig leder ved Eksempel Trafikkskole." The date reads as written, no time zone shift.
+- **AC-8** (the template list): `new_case` in `emailTemplates`, `emailFieldSchemas`, `sendEmailPayloadSchema`, `EmailPayload`, `renderEmail` and `preview-data.ts`; migration 0044 widens the CHECK, generated by `pnpm db:generate`.
+- **AC-9** (a daily cap per school): at most `newCaseEmailsPerDay` (20) per school in 24 hours, counted with `countThrottle` on `new-case-email:<school id>` in the report's transaction. Over it, nothing is queued and the report still saves.
 
-**Data model sketch**: no new table or column. `email_delivery.template` gains `new_case`. The job payload is `{ deliveryId, to, template: 'new_case', fields: { schoolName, slug, caseType, reference, dueOn? } }`.
+## Key invariants
 
-**API surface**: no new server function. `reportDeviation` and `createTeaDeviation` keep their inputs and answers; they gain a side effect inside their transaction.
-
-**Value sourcing**:
-| Action | Value | Source |
-|---|---|---|
-| queue | recipient address, `user_id` | `user.email`, `member.user_id` of the active `faglig_leder` member, read by `queueNewCaseNotice` |
-| queue | `school_id` | `scope.schoolId` from `withSchool` |
-| queue | `deliveryId` | `newDeliveryId()` at the edge (`crypto.randomUUID()`) |
-| queue | `schoolName`, `slug` | `school.display_name`, `school.slug`, read by `queueNewCaseNotice` |
-| queue | `caseType` | the action's type |
-| queue | `reference` | `caseReference(type, created.number)` |
-| queue | `dueOn` | the new case's `case_file.due_on` (TEA: the training date plus four days, set by core at create), only when the type's `dateKind` is `deadline` |
-| queue | send or skip | `newCaseNotice` (core) plus `emailEnabled` (env) |
-| render | link | the worker's `APP_URL`, `slug`, `reference` |
-| render | date words | `dayMonth(dueOn)` |
-
-**Key invariants**:
 - One reported case gives at most one email, and only to the active faglig leder.
 - The email holds the kind, the reference, the deadline, the school and the link, nothing more.
 - No case, no email: both commit together.
+- The recipient is fixed by role, never by input; the reporter never sees the leader's address.
 
-**Security model**: the reporter never sees the leader's address; it is read and passed on inside the server. The recipient is fixed by role, never by input. The link opens the case only for someone signed in who can read it, so a forwarded email shows nothing to anyone else.
+## Gotchas
 
-**Critical test scenarios**:
-- Happy path: a teacher reports a TEA avvik, one queued `new_case` row and one job with the right fields, AC-1, AC-3, AC-5.
-- Skips: the leader reports; a replayed create; no active leader; email disabled; a follow up made by a deputy, AC-1, AC-2.
-- Rollback: the transaction throws after the queue, no row, no job, no case, AC-3.
-- Reads it: the leader opens the new case through `withSchool`, AC-4.
-- Cap: a school at its daily number queues nothing and the report saves, AC-9.
-- Wiring: both server functions pass `newCaseNoticeDeps()`, AC-2.
-- Render: subject and body with and without a deadline, the plain text part, no outside resources, AC-7.
-- Worker: the link for `new_case` is on the app's origin and encoded, AC-6.
-- Fields: the strict schema refuses a title, another kind's reference, another type and a bad date, AC-5, AC-8.
-
-## Build plan
-
-One milestone, one PR.
-
-1. Core: `notifiesLeader` on the two types and `newCaseNotice`, with unit tests, AC-1, AC-2.
-2. Email: `new_case` in `emailTemplates`, the field schema and payload, migration `0044`, AC-5, AC-8.
-3. Email package: the template, messages in `nb.json`, `dayMonth`, the render case and preview data, with render tests, AC-7.
-4. Worker: the link in `linkFor`, with a test, AC-6.
-5. Db and web: `queueNewCaseNotice` and `queueReportNotice`, called from both report actions, with integration tests, AC-1 to AC-4.
-
-## Consequences
-
-**Positive**:
-- A report in the app now reaches the leader the same minute, so the app no longer adds the risk of a missed four day deadline.
-
-**Negative / tradeoffs**:
-- Mailjet keeps each email for its own retention, now with a case reference and a date: no personal data, but more than before.
-- The free Mailjet plan (about 200 a day) still fits one email per report; digests in #142 need the upgrade.
-
-**Neutral**:
+- The report actions default to no email, so a new report path (or a test) must pass `NewCaseNoticeDeps` on purpose; `apps/web/tests/features/cases/new-case-notice.test.ts` checks both server functions do.
+- The cap shares the `rate_limit` table with sign in throttles; `auth_cleanup` deletes rows a day old.
+- Mailjet keeps each email for its own retention, now with a case reference and a date (no personal data). The free plan (about 200 a day, all schools together) still fits; digests in #142 need the upgrade.
 - The leader cannot turn it off yet; preferences come with #142.
 
-## Follow-up
+## Where it lives
 
-- [ ] #142 builds on `notifiesLeader` and `newCaseNotice` for other types, digests and preferences.
+- Core: `packages/core/src/cases/new-case-notice.ts`, `notifiesLeader` in `packages/core/src/cases/types/deviation.ts` and `tea-deviation.ts`, `packages/core/src/email/values.ts`
+- Db: `packages/db/src/new-case-notice.ts`, `packages/db/src/jobs.ts`, migration `packages/db/migrations/0044_new_case_email.sql`
+- Web: `queueReportNotice` in `apps/web/src/features/cases/actions.ts`, `apps/web/src/features/cases/new-case-notice.ts`, `apps/web/src/features/tea/actions.ts`
+- Email: `packages/email/src/templates/new-case.tsx`, `packages/email/src/render.tsx`
+- Worker: `linkFor` in `apps/worker/src/tasks/send-email.ts`
+- Tests: `apps/web/tests/features/cases/new-case-notice.int.test.ts`, `packages/core/tests/cases/new-case-notice.test.ts`
+
+## Open
+
+Open work is tracked in GitHub Issues:
+- [Notifications and preferences](https://github.com/shift-primal/gront-lys-app/issues/142)
