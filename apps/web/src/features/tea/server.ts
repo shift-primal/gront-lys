@@ -2,7 +2,11 @@ import { teaReportForm } from '@gront-lys/core/cases'
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { schoolHandler, schoolInput } from '#/features/access/school-fn'
-import { createTeaDeviationAction, teaReportOptionsAction } from './actions'
+import {
+  createTeaDeviationAction,
+  startTeaCorrectionAction,
+  teaReportOptionsAction,
+} from './actions'
 
 // The TEA deviation server functions of spec 0021. The bodies live in `actions.ts`; the case page
 // saves the step sections ("Meldingen" to "Kontroll i TEA") through `saveCaseSection`, like
@@ -22,3 +26,19 @@ export const teaReportOptions = createServerFn({ method: 'GET' })
     ),
   )
   .handler(schoolHandler('case.create', teaReportOptionsAction))
+
+// "Start retting" and "Send tilbake" (spec 0035, AC-2): the one way into `correcting`, naming who
+// fixes it in TSK. The reason is required back from "Til faglig leder"; the core checks it.
+export const startTeaCorrection = createServerFn({ method: 'POST' })
+  .validator(
+    schoolInput(
+      z.object({
+        caseId: z.uuid(),
+        seenEventId: z.uuid().optional(),
+        expectedVersion: z.number().int().nonnegative(),
+        correctorMemberId: z.uuid(),
+        reason: z.string().max(1000).optional(),
+      }),
+    ),
+  )
+  .handler(schoolHandler('case.update', startTeaCorrectionAction))

@@ -170,6 +170,7 @@ export {
 export {
   activeLeaderId,
   activeMembers,
+  activeMembersIn,
   activeTeachingMembers,
   type ClassOption,
   licenceClasses,
@@ -284,6 +285,7 @@ export {
   saveVisitAddress,
   setClassTeaDate,
 } from './school-info.ts'
+export { teaTeacherRepeats } from './tea.ts'
 export {
   addContinuingEducation,
   addTeacherCompetence,

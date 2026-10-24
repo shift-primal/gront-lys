@@ -50,6 +50,8 @@ export const casePersonRoles = [
   'observed',
   // Checks a follow up's work and closes it or sends it back (spec 0019, AC-6).
   'controller',
+  // Fixes a TEA deviation in TSK while it is at `correcting` (spec 0035, AC-2).
+  'corrector',
 ] as const
 // How two cases are linked (spec 0003, spec 0019, AC-9): a follow up made from a deviation, or
 // two related cases (#27).

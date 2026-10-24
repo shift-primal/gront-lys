@@ -142,6 +142,8 @@ export function personRoleLabel(role: CasePersonRole, type: string): string {
       return m.case_person_role_affected()
     case 'controller':
       return m.case_person_role_controller()
+    case 'corrector':
+      return m.case_person_role_corrector()
     case 'participant':
       return m.case_person_role_participant()
     case 'observer':

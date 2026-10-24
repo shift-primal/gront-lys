@@ -59,6 +59,15 @@ export async function activeMembers(tx: Tx): Promise<MemberOption[]> {
 // Who a deviation may concern (spec 0018, AC-6): the school's active members who teach, by
 // name. The role filter runs in SQL, so the list never carries anyone else.
 export async function activeTeachingMembers(tx: Tx): Promise<MemberOption[]> {
+  return activeMembersIn(tx, teachingRoles)
+}
+
+// The school's active members in `roles`, by name: who teaches, or who may fix a TEA deviation in
+// TSK (spec 0035, AC-2).
+export async function activeMembersIn(
+  tx: Tx,
+  roles: readonly MemberRole[],
+): Promise<MemberOption[]> {
   const rows = await tx
     .select({
       id: member.id,
@@ -66,12 +75,7 @@ export async function activeTeachingMembers(tx: Tx): Promise<MemberOption[]> {
       familyName: member.familyName,
     })
     .from(member)
-    .where(
-      and(
-        eq(member.status, 'active'),
-        inArray(member.role, [...teachingRoles]),
-      ),
-    )
+    .where(and(eq(member.status, 'active'), inArray(member.role, [...roles])))
     .orderBy(
       asc(sql`${member.givenName} collate "nb-NO-x-icu"`),
       asc(sql`${member.familyName} collate "nb-NO-x-icu"`),

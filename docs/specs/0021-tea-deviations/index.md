@@ -3,6 +3,8 @@
 **Date**: 2026-10-16
 **Status**: Done
 
+[Spec 0035](../0035-tea-short-path/index.md) changes AC-1, AC-4, AC-7, AC-11 and AC-13: every case takes the short path (report, fix in TSK, close), with the fix handed to a teacher or the office.
+
 Condensed on 2026-10-18. The full original (build plan, API shapes, rationale, verify plan) is at [git 58181ff](https://github.com/shift-primal/gront-lys-app/tree/58181ff1248b1e781a7cc3a03b034c7948a3bc8a/docs/specs/0021-tea-deviations).
 
 ## Summary
