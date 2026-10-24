@@ -106,7 +106,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       members: 16,
       admins: 2,
       cases: 15,
-      events: 81,
+      events: 74,
       cards: 11,
       authorisations: 20,
       two_factor: 6,
@@ -222,6 +222,29 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     expect(rows).toEqual([
       { number: 1, step: 'open', ahead: true, owner: 'anders@example.no' },
     ])
+  })
+
+  it('walks the Nord TEA deviations on the short path, the fix handed to the office (spec 0035)', async () => {
+    const { rows } = await dbs.owner.query(
+      `select c.number, c.step, u.email as corrector
+       from case_file c
+       join school s on s.id = c.school_id
+       left join case_person p on p.case_id = c.id and p.role = 'corrector'
+       left join member m on m.id = p.member_id
+       left join "user" u on u.id = m.user_id
+       where s.slug = 'trafikkskole-nord' and c.type = 'tea_deviation'
+       order by c.number`,
+    )
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          step: 'correcting',
+          corrector: 'line@example.no',
+        }),
+        expect.objectContaining({ step: 'verifying', corrector: null }),
+        expect.objectContaining({ step: 'closed', corrector: null }),
+      ]),
+    )
   })
 
   it('lands Nord cases in every inbox group, written as their reporters (AC-9)', async () => {
