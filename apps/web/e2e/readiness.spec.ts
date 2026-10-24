@@ -41,6 +41,8 @@ test('a faglig leder gets the school ready from the Klasser tab', async ({
     code: 'B',
     validUntil: '2025-12-31',
   })
+  // Nothing to tell Statens vegvesen (spec 0038), so the school's own row stays away.
+  await data.startChangeNotice(school.id, leaderId)
   const context = await browser.newContext({
     baseURL,
     locale: 'nb-NO',

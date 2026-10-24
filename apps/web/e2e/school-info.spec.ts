@@ -138,7 +138,7 @@ test('a changed organisasjonsnummer asks before it saves', async ({
     name: 'Endre organisasjonsnummer?',
   })
   await expect(
-    confirm.getByText('Et nytt organisasjonsnummer kan bety et nytt foretak.', {
+    confirm.getByText('kommer det på neste endringsmelding', {
       exact: false,
     }),
   ).toBeVisible()
