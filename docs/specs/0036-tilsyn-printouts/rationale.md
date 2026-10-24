@@ -15,7 +15,7 @@ Forces:
 
 ### Option 1: React PDF in the web app (chosen)
 
-A GET server route per document reads as the downloader, builds a print model in core and renders it with `@react-pdf/renderer`, streamed to the response.
+A POST server route per document reads as the downloader, builds a print model in core, commits, and renders it with `@react-pdf/renderer` after the database work, one render at a time.
 
 **Pros**: a real file in one tap on any phone; no browser anywhere, no job, no storage, no secret; the same reads and `can` as the pages; React and TypeScript like the rest of the code; page headers, footers and "Side x av y" are built in.
 **Cons**: its own layout primitives, so no reuse of `packages/ui` or Tailwind; rendering costs CPU on the web process; one more dependency to keep current.
@@ -37,7 +37,8 @@ A clean print page with print CSS; the person prints or saves it themselves.
 ### Smaller choices
 
 - **pdfmake or pdf-lib instead of React PDF**: pdfmake describes documents as JSON with good tables but its own style system; pdf-lib draws by coordinates and leaves every table and page break to us. React PDF fits how the code is written.
-- **POST and a fetched blob (spec 0029's export) instead of GET links**: safer by default against cross site requests, but a blob download is awkward on iOS Safari. A GET link with a `Sec-Fetch-Site` check gives the same protection with a plain link.
+- **A GET link with a `Sec-Fetch-Site` check, or a fetched blob (spec 0029's export), instead of a native form POST**: a GET with side effects (a throttle count, a Logg row) invites prefetch and cross site triggers and needs special cases for the header; a blob download is awkward on iOS Safari. A native `<form method="post">` downloads the answer on every phone browser, and the `SameSite=Lax` cookie is never sent on a cross site POST.
+- **A shared `packages/print`**: kept React PDF apart, but the words and the section layouts it needs live in `apps/web`, which a package may not import. The documents live in `apps/web/src/features/print/` as server only modules instead.
 - **Step up before each download**: the export of everything (spec 0029) needs it; a PDF of what the same person already sees does not, and friction at a tilsyn on a phone is the wrong place (Kasper's pick).
 - **Logging only to pino now**: no migration and no wait, but the faglig leder could not see who took copies; Kasper chose the Logg entry and the wait for the migration slot, so it is its own milestone.
 - **Every case type**: meetings, follow ups and hospitering each need their own layout; avvik and TEA avvik are what a tilsyn asks about, the rest waits for #145.
@@ -45,7 +46,7 @@ A clean print page with print CSS; the person prints or saves it themselves.
 
 ## Rationale
 
-Option 1 is the only one that gives a real file on a phone (the force that matters most for a tilsyn) without first building #145's prerequisites. It adds one dependency and no infrastructure, which fits a solo builder. Reading as the downloader through `runSchoolAction`, `readPlan`, `readCase` and `approvalsMatrix` reuses the permission model as it stands, so the PDFs inherit spec 0004's guarantees instead of restating them. Keeping the print models pure in core (with `now` passed in) follows the project's functional core rule and makes the contents testable without rendering. Putting the documents in their own package, like `packages/email`, keeps React PDF out of `apps/web`'s client bundle and out of `packages/ui`'s lint rules.
+Option 1 is the only one that gives a real file on a phone (the force that matters most for a tilsyn) without first building #145's prerequisites. It adds one dependency and no infrastructure, which fits a solo builder. Reading as the downloader through `runSchoolAction`, `readPlan`, `readCase` and `approvalsMatrix` reuses the permission model as it stands, so the PDFs inherit spec 0004's guarantees instead of restating them. Keeping the print models pure in core (with `now` passed in) follows the project's functional core rule and makes the contents testable without rendering. Keeping the documents in server only modules of `apps/web` lets them reuse the pages' word modules in place, and keeps React PDF out of the client bundle.
 
 The price is a second layout system. That is acceptable because the documents are plain (black text, tables, no interaction) and change rarely; the words are shared through Paraglide, so the language never drifts. Whether #145's archive renders the same documents in the worker is left to #145.
 
@@ -58,3 +59,15 @@ The price is a second layout system. That is acceptable because the documents ar
 - Student data: no rule says to leave it out, but data minimisation (art. 5 (1) c) applies; elevnummer alone fits. The risk is free text, hence the hint.
 - Each page should carry the school's name and organisation number, the print time, the period, "side x av y" and a signature block, and say who printed it when it was not the faglig leder.
 - Not confirmed: what tilsyn asks for today; Statens vegvesen's tilsyn pages were not fetched and belong in `docs/legal/statens-vegvesen.md`.
+
+## Cross check (another model, 2026-10-24)
+
+A read only pass checked the draft against the code and found 22 gaps; Kasper applied every recommended fix the same day. The ones that changed the design:
+- The documents moved from a new `packages/print` into `apps/web/src/features/print/`, because the words and section layouts live in the web app.
+- GET links with a `Sec-Fetch-Site` check became native form POSTs.
+- Refusals became a sign in redirect, the not found page, or a message back on the page, never bare text.
+- Rendering moved after the commit, one at a time per process, with a time budget and a load test.
+- The Logg records every download (not once per session), with a notes flag, kept five years.
+- Exact sources were named for teachers without a line (the year's own plan, not readiness), change wording, role at the time, the case read's paging and names, the approvals words, the school's legal name and the signature when no faglig leder is active.
+- Figtree ships as full TTFs inside the app (the `@fontsource` files are WOFF2 subsets React PDF cannot join), with an image smoke test.
+- A guard test now covers route handlers, which the server function guard cannot see.
