@@ -249,6 +249,15 @@ export async function purgeMemberEvents(
            and m.school_id = e.school_id and m.id in (e.actor_member_id, e.subject_member_id))`,
       [schools, users],
     )
+    // The change notice (spec 0038): entries before their letters, both after audit_event.
+    for (const table of ['change_notice_entry', 'change_notice']) {
+      await client.query(
+        `delete from ${table} e where e.school_id = any ($1)
+           or exists (select 1 from member m where m.user_id = any ($2)
+             and m.school_id = e.school_id and m.id = e.actor_member_id)`,
+        [schools, users],
+      )
+    }
     await client.query(
       `delete from school_event e where e.school_id = any ($1)
          or exists (select 1 from member m where m.user_id = any ($2)
