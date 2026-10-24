@@ -117,6 +117,8 @@ export const planLine = schoolTable(
     purpose: text('purpose', { enum: planPurposes }).notNull(),
     source: text('source', { enum: planLineSources }).notNull(),
     comment: text('comment'),
+    // The Oslo day the line was added, from the app's `now`; never updated (spec 0033, AC-3).
+    addedOn: date('added_on').notNull(),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     gapReason: text('gap_reason'),
   },

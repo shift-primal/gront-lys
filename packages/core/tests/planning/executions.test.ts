@@ -223,6 +223,7 @@ describe('the Innboks counts (AC-15)', () => {
     memberId,
     removedAt: undefined,
     periodEnd: `${planOf.slice(1)}-03-31`,
+    addedOn: `${planOf.slice(1)}-01-02`,
   })
 
   it('counts this year and last year, never the year before', () => {

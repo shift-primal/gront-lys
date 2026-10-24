@@ -55,6 +55,9 @@ export type PlanLineRow = {
   readonly purpose: PlanPurpose
   readonly source: PlanLineSource
   readonly comment: string | undefined
+  // The Oslo day the line was added; never changes. A line is never overdue for a period that had
+  // ended by then (spec 0033, AC-3, AC-4).
+  readonly addedOn: string
   readonly removedAt: Date | undefined
   readonly gapReason: string | undefined
   readonly version: number
@@ -187,7 +190,7 @@ export type PlanError =
 const year = (now: Date) => Number(osloDay(now).slice(0, 4))
 
 // The years "Lag årsplan" is offered for (AC-1): the current Oslo year, and the next one from
-// 1 November.
+// 1 December (spec 0033, AC-7).
 export function creatableYears(now: Date): readonly number[] {
   const today = osloDay(now)
   const current = year(now)
@@ -268,6 +271,7 @@ export function createPlan(
       purpose: l.purpose,
       source: l.source,
       comment: undefined,
+      addedOn: osloDay(ctx.now),
     }))
   for (const line of lines) {
     events.push({ kind: 'line_added', lineId: line.id, body: lineBody(line) })
@@ -319,6 +323,7 @@ export function addLine(
     purpose: input.purpose,
     source: 'by_hand',
     comment: input.comment,
+    addedOn: osloDay(ctx.now),
   }
   return ok({
     insertLines: [line],
@@ -488,10 +493,10 @@ export function counts(e: Pick<PlanExecutionRow, 'withdrawnAt'>): boolean {
 }
 
 // A line's status (AC-12), first match wins: removed, done (work done before a teacher left still
-// counts), left, overdue (its period ended before today, Oslo), else planned. A closed plan has no
-// overdue line.
+// counts), left, overdue (its period ended before today, Oslo, and not before the line was added,
+// spec 0033 AC-4), else planned. A closed plan has no overdue line.
 export function lineStatus(
-  line: Pick<PlanLineRow, 'removedAt' | 'periodEnd'>,
+  line: Pick<PlanLineRow, 'removedAt' | 'periodEnd' | 'addedOn'>,
   executions: readonly Pick<PlanExecutionRow, 'withdrawnAt'>[],
   teacher: Pick<PlanMember, 'status' | 'employmentStatus'>,
   now: Date,
@@ -500,8 +505,21 @@ export function lineStatus(
   if (line.removedAt) return 'removed'
   if (executions.some(counts)) return 'done'
   if (hasLeft(teacher)) return 'left'
-  if (!plan?.closedAt && isOverdue(line.periodEnd, now)) return 'overdue'
+  if (
+    !plan?.closedAt &&
+    !addedAfterPeriod(line) &&
+    isOverdue(line.periodEnd, now)
+  )
+    return 'overdue'
   return 'planned'
+}
+
+// A line added once its period had ended: a record of earlier work, never overdue (spec 0033,
+// AC-4). The plan shows "Lagt inn etter perioden" instead of a countdown.
+export function addedAfterPeriod(
+  line: Pick<PlanLineRow, 'periodEnd' | 'addedOn'>,
+): boolean {
+  return line.periodEnd < line.addedOn
 }
 
 // "<n> dager forsinket" (AC-12): the days since the line's due date, 0 when it is not late.

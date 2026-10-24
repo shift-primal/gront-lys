@@ -3,6 +3,7 @@ import { osloDay } from '@gront-lys/core/oslo'
 import {
   type AddPlanExecutionForm,
   type AddPlanLineForm,
+  addedAfterPeriod,
   awaitsConfirm,
   type ChangePlanLineForm,
   type ClosePlanForm,
@@ -14,6 +15,7 @@ import {
   daysLate,
   defaultLockOn,
   type ExecutionMethod,
+  firstMonthAhead,
   hasFreeText,
   isClosed,
   isLocked,
@@ -171,6 +173,8 @@ export type PlanLineView = {
   readonly status: LineStatus
   // "<n> dager forsinket" (AC-12), only while overdue.
   readonly daysLate: number | undefined
+  // Added once its period had ended: a record of earlier work, never overdue (spec 0033, AC-4).
+  readonly addedLate: boolean
   // Whom "Medansvarlig til stede" offers (AC-7): the current holder of the class's area.
   readonly coPresentOption: PlanOption | undefined
   readonly executions: readonly PlanExecutionView[]
@@ -198,6 +202,8 @@ export type PlanPageView = {
         readonly id: string
         readonly version: number
         readonly lockOn: string
+        // "Laget <dato>" (spec 0033, AC-6): the Oslo day of the plan's `plan_created` event.
+        readonly createdOn: string | undefined
         readonly locked: boolean
         readonly closed: boolean
         // "Avslutt året" is offered: from 1 December of the year, open, in an open school, and
@@ -209,8 +215,11 @@ export type PlanPageView = {
         readonly history: readonly PlanHistoryView[]
       }
     | undefined
-  // "Lag årsplan for <år>" (AC-1), with the lock date the dialog starts from.
-  readonly create: { readonly lockOn: string } | undefined
+  // "Lag årsplan for <år>" (AC-1), with the lock date the dialog starts from, and the first
+  // month it plans when made late in the year (spec 0033, AC-5).
+  readonly create:
+    | { readonly lockOn: string; readonly fromMonth: number | undefined }
+    | undefined
   readonly counts: {
     readonly lines: number
     readonly done: number
@@ -317,6 +326,7 @@ export async function getPlanAction(
         status,
         daysLate:
           status === 'overdue' ? daysLate(line.periodEnd, now) : undefined,
+        addedLate: addedAfterPeriod(line),
         coPresentOption: coPresentOf(line.classCode),
         executions: executions.map((e) =>
           executionView(e, name, hospiteringOf(e.hospiteringCaseId)),
@@ -347,6 +357,7 @@ export async function getPlanAction(
       id: plan.id,
       version: plan.version,
       lockOn: plan.lockOn,
+      createdOn: createdOn(read.events),
       locked: isLocked(plan, now),
       closed: isClosed(plan),
       closable: !readOnly && !isClosed(plan) && canClose(plan, now),
@@ -356,7 +367,10 @@ export async function getPlanAction(
     },
     create:
       !plan && !readOnly && creatable.includes(year)
-        ? { lockOn: defaultLockOn(year, now) }
+        ? {
+            lockOn: defaultLockOn(year, now),
+            fromMonth: restOfYearFrom(year, now),
+          }
         : undefined,
     counts: planCounts(lines.map((l) => l.status)),
     teachers: byTeacher(kept),
@@ -372,6 +386,18 @@ export async function getPlanAction(
     classes: read.classes.map((c) => ({ code: c.code, label: c.label })),
   }
   return ok(view)
+}
+
+// The month "Lag årsplan" plans from when made in its own year after January (spec 0033, AC-5).
+function restOfYearFrom(year: number, now: Date): number | undefined {
+  const first = firstMonthAhead(year, now)
+  return first !== undefined && first > 1 ? first : undefined
+}
+
+// The Oslo day the plan was made, from its `plan_created` event (spec 0033, AC-6).
+function createdOn(events: readonly PlanHistoryRow[]): string | undefined {
+  const made = events.find((e) => e.kind === 'plan_created')
+  return made ? osloDay(made.createdAt) : undefined
 }
 
 // The words a suggested line's topic gets (AC-2), stored on the line as the faglig leder sees it.
@@ -399,6 +425,7 @@ export async function planSuggestionsAction(
   const people = new Map(read.people.map((p) => [p.id, nameOf(p)]))
   const lines = await readSuggestions(tx, {
     year: data.year,
+    now,
     topics: suggestionTopics(),
   })
   return ok(
@@ -662,6 +689,7 @@ export async function getMyPlanAction(
       status,
       daysLate:
         status === 'overdue' ? daysLate(line.periodEnd, now) : undefined,
+      addedLate: addedAfterPeriod(line),
       executions: executions.map((e) => ({
         ...executionView(e, name, hospiteringOf(e.hospiteringCaseId)),
         confirmable: !readOnly && awaitsConfirm(e),

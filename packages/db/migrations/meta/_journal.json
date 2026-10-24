@@ -288,6 +288,13 @@
       "when": 1792619272035,
       "tag": "0040_log_read_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1792834468330,
+      "tag": "0041_plan_line_added_on",
+      "breakpoints": true
     }
   ]
 }

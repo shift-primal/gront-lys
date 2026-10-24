@@ -105,7 +105,7 @@ export function overdueSummary(
   plans: readonly Pick<PlanRow, 'id' | 'year' | 'closedAt'>[],
   lines: readonly Pick<
     PlanLineRow,
-    'id' | 'planId' | 'memberId' | 'removedAt' | 'periodEnd'
+    'id' | 'planId' | 'memberId' | 'removedAt' | 'periodEnd' | 'addedOn'
   >[],
   executions: readonly Pick<PlanExecutionRow, 'lineId' | 'withdrawnAt'>[],
   teachers: ReadonlyMap<

@@ -39,6 +39,9 @@ describe.skipIf(!testEnv)('the annual plan for teachers', () => {
   let officeUser: string
   // 2 April 2026: a March line ending 31 March is two days late.
   const now = new Date('2026-04-02T10:00:00Z')
+  // The plan and its lines are made in January, before their months, so a passed one is overdue
+  // (spec 0033, AC-4).
+  const january = new Date('2026-01-10T10:00:00Z')
   const planId = randomUUID()
   const lineId = randomUUID()
   const lateLine = randomUUID()
@@ -143,7 +146,7 @@ describe.skipIf(!testEnv)('the annual plan for teachers', () => {
           lockOn: '2026-05-02',
           method: 'Samtaler',
         },
-        handler: (ctx) => createPlanAction(ctx, now),
+        handler: (ctx) => createPlanAction(ctx, january),
       }),
     ).toMatchObject({ ok: true })
     for (const [id, topic, month] of [
@@ -154,7 +157,7 @@ describe.skipIf(!testEnv)('the annual plan for teachers', () => {
         await runSchoolAction(deps(leaderUser), {
           ...manage,
           data: { slug: school.slug, ...line(id, topic, month) },
-          handler: (ctx) => addPlanLineAction(ctx, now),
+          handler: (ctx) => addPlanLineAction(ctx, january),
         }),
       ).toMatchObject({ ok: true })
     }

@@ -89,8 +89,9 @@ export const planTextMax = {
 export const defaultLockDay = '01-15'
 export const lockGraceDays = 30
 
-// From this day of the year the next year's plan may be made (AC-1).
-export const nextYearFrom = '11-01'
+// From this day of the year the next year's plan may be made (AC-1): 1 December, the day the
+// year can be closed (spec 0033, AC-7).
+export const nextYearFrom = '12-01'
 
 // From this day of the plan year the faglig leder may close it (AC-16).
 export const closeFrom = '12-01'

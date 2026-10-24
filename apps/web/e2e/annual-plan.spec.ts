@@ -78,12 +78,26 @@ test('the faglig leder makes the annual plan, changes it and records a guidance'
   await page.getByRole('button', { name: `Lag årsplan for ${year}` }).click()
   const create = page.getByRole('dialog', { name: `Lag årsplan for ${year}` })
   await expect(create.getByLabel('Låsedato')).not.toHaveValue('')
+  // Spec 0033: the dialog says which months it plans, and the method has an example to use.
+  await expect(
+    create.getByText(new RegExp(`^Planen gjelder (resten av|hele) ${year}`)),
+  ).toBeVisible()
+  await create.getByText('Se et eksempel').click()
+  await create.getByRole('button', { name: 'Bruk eksempelet' }).click()
+  await expect(
+    create.getByLabel('Slik gjennomføres veiledning og kontroll'),
+  ).toHaveValue(/^Nye lærere følger jeg tett/)
+  await expect(
+    create.getByRole('button', { name: 'Bruk eksempelet' }),
+  ).toBeHidden()
   await create
     .getByLabel('Slik gjennomføres veiledning og kontroll')
     .fill('Veiledningssamtale med hver lærer hvert halvår.')
-  // Every suggestion starts ticked; Ola's is unticked, so he lands under "Uten linje".
-  const kari = create.getByLabel('Kari Nordmann: Årlig oppfølging, 1. halvår')
-  const ola = create.getByLabel('Ola Hansen: Årlig oppfølging, 1. halvår')
+  // Every suggestion starts ticked; Ola's is unticked, so he lands under "Uten linje". A routine
+  // line suggests "1. halvår" while it is still ahead, from June "2. halvår" (spec 0033, AC-2).
+  const half = new Date().getUTCMonth() >= 5 ? '2. halvår' : '1. halvår'
+  const kari = create.getByLabel(`Kari Nordmann: Årlig oppfølging, ${half}`)
+  const ola = create.getByLabel(`Ola Hansen: Årlig oppfølging, ${half}`)
   await expect(kari).toBeChecked()
   await expect(ola).toBeChecked()
   await ola.uncheck()
@@ -92,6 +106,7 @@ test('the faglig leder makes the annual plan, changes it and records a guidance'
   await expect(create).toBeHidden()
   await expect(page.getByText('Årsplanen er laget')).toBeVisible()
   await expect(page.getByText(/Åpen for endringer til/)).toBeVisible()
+  await expect(page.getByText('Laget', { exact: true })).toBeVisible()
   await expect(
     page.getByText('Veiledningssamtale med hver lærer hvert halvår.', {
       exact: true,

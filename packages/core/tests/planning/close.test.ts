@@ -62,6 +62,7 @@ const line = (id: string, over: Partial<PlanLineRow> = {}): PlanLineRow => ({
   purpose: 'routine',
   source: 'by_hand',
   comment: undefined,
+  addedOn: '2027-01-02',
   removedAt: undefined,
   gapReason: undefined,
   version: 1,

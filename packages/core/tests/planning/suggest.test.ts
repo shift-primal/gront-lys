@@ -27,6 +27,9 @@ const member = (
   ...over,
 })
 
+// December of the year before the plans below, so every month of the plan year is still ahead.
+const before = new Date('2026-12-15T10:00:00Z')
+
 const lastYearLine = {
   id: id(100),
   memberId: id(1),
@@ -43,6 +46,7 @@ describe('suggestLines (AC-2)', () => {
   it('moves last year’s lines one year with the same months, kind, class, topic and purpose', () => {
     const lines = suggestLines({
       year: 2027,
+      now: before,
       lastYear: [lastYearLine],
       members: [member(1)],
       offered: new Set(['B']),
@@ -66,6 +70,7 @@ describe('suggestLines (AC-2)', () => {
   it('keeps February’s last day in a leap year', () => {
     const [line] = suggestLines({
       year: 2028,
+      now: before,
       lastYear: [
         { ...lastYearLine, periodStart: '2027-02-01', periodEnd: '2027-02-28' },
       ],
@@ -79,6 +84,7 @@ describe('suggestLines (AC-2)', () => {
   it('drops a class no longer offered, and skips removed lines and teachers who left', () => {
     const lines = suggestLines({
       year: 2027,
+      now: before,
       lastYear: [
         lastYearLine,
         { ...lastYearLine, id: id(101), removedAt: new Date() },
@@ -101,6 +107,7 @@ describe('suggestLines (AC-2)', () => {
   it('suggests a month for a new teacher, a half year for anyone else, and nothing for the faglig leder', () => {
     const lines = suggestLines({
       year: 2027,
+      now: before,
       lastYear: [],
       members: [
         // 10 December the year before: January.
@@ -202,6 +209,7 @@ describe('suggestLines (AC-2)', () => {
   it('gives a teacher with a line from last year no extra line', () => {
     const lines = suggestLines({
       year: 2027,
+      now: before,
       lastYear: [lastYearLine],
       members: [member(1, { employedFrom: '2026-12-10' })],
       offered: new Set(['B']),
@@ -214,6 +222,7 @@ describe('suggestLines (AC-2)', () => {
     expect(
       suggestLines({
         year: 2027,
+        now: before,
         lastYear: [],
         members: [],
         offered: new Set(),
@@ -225,13 +234,14 @@ describe('suggestLines (AC-2)', () => {
 
 describe('createPlan with kept suggestions (AC-1, AC-2)', () => {
   const ctx: PlanCtx = {
-    now: new Date('2026-11-05T11:00:00Z'),
+    now: new Date('2026-12-05T11:00:00Z'),
     actor: id(9),
   }
 
   it('writes each kept line with its line_added event and no reason', () => {
     const [suggested] = suggestLines({
       year: 2027,
+      now: before,
       lastYear: [],
       members: [member(1)],
       offered: new Set(),
@@ -256,6 +266,7 @@ describe('createPlan with kept suggestions (AC-1, AC-2)', () => {
         purpose: 'routine',
         source: 'by_hand',
         comment: undefined,
+        addedOn: '2026-12-05',
       },
     ])
     expect(
@@ -264,5 +275,78 @@ describe('createPlan with kept suggestions (AC-1, AC-2)', () => {
       ['plan_created', undefined, undefined],
       ['line_added', id(60), undefined],
     ])
+  })
+})
+
+describe('a plan made late in its own year (spec 0033, AC-1, AC-2)', () => {
+  // 24 October 2027 in Oslo: the first month ahead is November.
+  const late = new Date('2027-10-24T10:00:00Z')
+  const lastYear = (n: number, start: string, end: string) => ({
+    ...lastYearLine,
+    id: id(100 + n),
+    memberId: id(n),
+    periodStart: start,
+    periodEnd: end,
+  })
+  const suggest = (
+    lines: ReturnType<typeof lastYear>[],
+    members: SuggestionMember[],
+  ) =>
+    suggestLines({
+      year: 2027,
+      now: late,
+      lastYear: lines,
+      members,
+      offered: new Set(['B']),
+      topics,
+    }).map((l) => [l.memberId, l.periodStart, l.periodEnd])
+
+  it('moves a month or run that has passed to the first month ahead', () => {
+    expect(
+      suggest(
+        [
+          lastYear(1, '2026-05-01', '2026-05-31'),
+          lastYear(2, '2026-09-01', '2026-11-30'),
+          lastYear(3, '2026-12-01', '2026-12-31'),
+        ],
+        [member(1), member(2), member(3)],
+      ),
+    ).toEqual([
+      [id(1), '2027-11-01', '2027-11-30'],
+      [id(2), '2027-11-01', '2027-11-30'],
+      [id(3), '2027-12-01', '2027-12-31'],
+    ])
+  })
+
+  it('turns a passed first half year into the second, and keeps the second', () => {
+    expect(
+      suggest(
+        [
+          lastYear(1, '2026-01-01', '2026-06-30'),
+          lastYear(2, '2026-07-01', '2026-12-31'),
+        ],
+        [member(1), member(2)],
+      ),
+    ).toEqual([
+      [id(1), '2027-07-01', '2027-12-31'],
+      [id(2), '2027-07-01', '2027-12-31'],
+    ])
+  })
+
+  it('gives a routine teacher the second half year and a new teacher a month ahead', () => {
+    expect(
+      suggest([], [member(1), member(2, { employedFrom: '2027-03-10' })]),
+    ).toEqual([
+      [id(1), '2027-07-01', '2027-12-31'],
+      [id(2), '2027-11-01', '2027-11-30'],
+    ])
+  })
+
+  it('plans December in December, and January for next year', async () => {
+    const { firstMonthAhead } = await import('../../src/planning/suggest.ts')
+    expect(firstMonthAhead(2027, new Date('2027-12-02T10:00:00Z'))).toBe(12)
+    expect(firstMonthAhead(2028, new Date('2027-12-02T10:00:00Z'))).toBe(1)
+    expect(firstMonthAhead(2027, new Date('2027-01-10T10:00:00Z'))).toBe(2)
+    expect(firstMonthAhead(2026, late)).toBeUndefined()
   })
 })

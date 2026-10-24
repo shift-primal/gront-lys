@@ -461,8 +461,8 @@ describe.skipIf(!testEnv)('hospitering through the server functions', () => {
       [school.id, year, `${year}-01-15`],
     )
     const line = await dbs.owner.query<{ id: string }>(
-      `insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source)
-       values ($1, $2, $3, 'guidance', 'Hospitering', $4, $5, 'routine', 'by_hand') returning id`,
+      `insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source, added_on)
+       values ($1, $2, $3, 'guidance', 'Hospitering', $4, $5, 'routine', 'by_hand', $4) returning id`,
       [
         school.id,
         plan.rows[0]?.id,

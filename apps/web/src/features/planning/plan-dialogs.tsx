@@ -286,18 +286,48 @@ function SuggestionList({
   )
 }
 
+// "Se et eksempel" under the method text (spec 0033, AC-9): a folded example from the faglig
+// leder agent's reading of Statens vegvesen's guidance, and "Bruk eksempelet" while the field is
+// empty. Nothing is copied unless asked.
+function MethodExample({
+  empty,
+  onUse,
+}: {
+  readonly empty: boolean
+  readonly onUse: () => void
+}) {
+  return (
+    <details className="text-sm">
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium">
+        {m.plan_method_example_toggle()}
+      </summary>
+      <p className="whitespace-pre-line text-text-muted">
+        {m.plan_method_example()}
+      </p>
+      {empty ? (
+        <Button variant="ghost" className="-ms-4" onClick={onUse}>
+          {m.plan_method_example_use()}
+        </Button>
+      ) : null}
+    </details>
+  )
+}
+
 // "Lag årsplan for <år>" (AC-1, AC-2): the lock date, from the later of 15 January and a month
 // from today, the optional method text, and the suggested lines, all kept unless unticked.
 export function CreatePlanDialog({
   schoolSlug,
   year,
   lockOn,
+  fromMonth,
   onOpenChange,
   onClosed,
 }: {
   readonly schoolSlug: string
   readonly year: number
   readonly lockOn: string
+  // The first month a plan made now plans (spec 0033, AC-5); none for a whole year.
+  readonly fromMonth: number | undefined
   readonly onOpenChange: (open: boolean) => void
   // Runs once the dialog has closed and focus has returned.
   readonly onClosed?: () => void
@@ -354,6 +384,14 @@ export function CreatePlanDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <p className="text-sm">
+          {fromMonth === undefined
+            ? m.plan_create_whole_year({ year })
+            : m.plan_create_rest_of_year({
+                year,
+                month: monthName(fromMonth),
+              })}
+        </p>
         <form.Field name="lockOn">
           {(field) => (
             <Field
@@ -389,6 +427,14 @@ export function CreatePlanDialog({
                 onChange={(e) => field.handleChange(e.target.value)}
               />
             </Field>
+          )}
+        </form.Field>
+        <form.Field name="method">
+          {(field) => (
+            <MethodExample
+              empty={String(field.state.value ?? '').trim() === ''}
+              onUse={() => field.handleChange(m.plan_method_example())}
+            />
           )}
         </form.Field>
         <SuggestionList
@@ -1114,6 +1160,14 @@ export function MethodDialog({
                 onChange={(e) => field.handleChange(e.target.value)}
               />
             </Field>
+          )}
+        </form.Field>
+        <form.Field name="method">
+          {(field) => (
+            <MethodExample
+              empty={String(field.state.value ?? '').trim() === ''}
+              onUse={() => field.handleChange(m.plan_method_example())}
+            />
           )}
         </form.Field>
         {locked ? (
