@@ -15,6 +15,7 @@ import {
   teaNotificationDecisions,
   teaNotificationFormFor,
   teaStepContent,
+  teaStillUnreported,
   teaVerificationFormFor,
   teaVerificationResults,
 } from '@gront-lys/core/cases'
@@ -379,7 +380,12 @@ export function TeaCorrectionSection(
               ]}
             />
             <p className="text-sm text-text-muted">
-              {m.tea_hint_correction_timing()}
+              {teaStillUnreported(
+                page.category,
+                page.teaReport?.content?.tskReportedOn,
+              )
+                ? m.tea_hint_correction_timing_legal()
+                : m.tea_hint_correction_timing()}
             </p>
           </div>
         ) : (

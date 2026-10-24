@@ -37,20 +37,25 @@ export function writeSection(key: string) {
   if (!anchor) return
   anchor.focus()
   let frames = 0
+  let opened = false
   const next = () => {
     const field = anchor.querySelector<HTMLElement>(
       'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)',
     )
     if (field && field.offsetParent !== null) {
-      field.focus()
+      // Centred, so the field never lands under the sticky action bar on a phone (usertest
+      // 2026-10-24: the form opened below the fold and the tap looked like it did nothing).
+      field.focus({ preventScroll: true })
+      field.scrollIntoView({ block: 'center' })
       return
     }
     const edit = anchor.querySelector<HTMLElement>('[data-section-edit]')
-    if (edit && edit.offsetParent !== null) {
+    if (!opened && edit && edit.offsetParent !== null) {
+      // Open the form, then keep looking for its first field to focus.
       edit.click()
-      return
+      opened = true
     }
-    if (frames++ < 10) requestAnimationFrame(next)
+    if (frames++ < 20) requestAnimationFrame(next)
   }
   requestAnimationFrame(next)
 }

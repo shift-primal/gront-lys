@@ -277,8 +277,9 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       ['BE', 'ok'],
       ['C1', 'danger'],
     ])
-    // Spec 0023: Maria's period ended last year with nothing done, Anders owes his class A
-    // part this year, Per has no period end, and Silje has every part.
+    // Spec 0023: Maria's period ends this year with nothing done (no period can have ended
+    // yet, tlf § 36), Anders owes his class A part this year, Per has no period end, and Silje
+    // has every part.
     const { rows: people } = await dbs.owner.query<{
       id: string
       name: string
@@ -292,8 +293,8 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
         ?.gaps.map((g) => (g.part ? `${g.kind}:${g.part}` : g.kind)) ?? []
     expect(gapsOf('Maria')).toEqual(
       expect.arrayContaining([
-        'health_unconfirmed',
-        'continuing_education_missing:general',
+        'health_due',
+        'continuing_education_due:general',
       ]),
     )
     expect(gapsOf('Anders')).toContain('continuing_education_due:mc')

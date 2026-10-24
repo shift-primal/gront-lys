@@ -83,10 +83,14 @@ function HistoryLines({
     }
   }
 
+  const lines = [...page.events, ...older.lines]
+  // A case and its first description are written in one change, so they share a time.
+  const createdAt = lines.find((line) => line.kind === 'created')?.at.getTime()
+
   return (
     <>
       <Timeline
-        items={[...page.events, ...older.lines].map((line) => ({
+        items={lines.map((line) => ({
           id: line.id,
           meta: m.case_event_meta({
             when: whenText(line.at, page.now),
@@ -95,7 +99,13 @@ function HistoryLines({
           text: (
             <div className="flex flex-col gap-1">
               <p className="whitespace-pre-wrap break-words">
-                {eventWords(line, page.type, names)}
+                {eventWords(
+                  line,
+                  page.type,
+                  names,
+                  line.sectionKey === 'description' &&
+                    line.at.getTime() === createdAt,
+                )}
               </p>
               {line.redaction ? (
                 <RedactedNote

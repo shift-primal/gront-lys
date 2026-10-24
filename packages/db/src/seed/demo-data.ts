@@ -279,7 +279,7 @@ export const demoClasses: readonly DemoClass[] = [
   c('trafikkskole-nord', 'B78', -4 * year, -4 * year + 10),
   c('trafikkskole-nord', 'BE', -3 * year, -3 * year + 21),
   c('trafikkskole-nord', 'A', -2 * year, -2 * year + 30),
-  // Not yet seen in TEA, so the page shows "Ikke bekreftet i TEA".
+  // Not yet seen in TEA, so the page shows "Ikke sett i TEA".
   c('trafikkskole-nord', 'C1', -20),
   c('trafikkskole-sor', 'B', -9 * year, -9 * year + 7),
   c('trafikkskole-sor', 'B96', -5 * year, -5 * year + 12),
@@ -375,15 +375,16 @@ export const demoCards: readonly DemoCard[] = [
       },
     ],
   },
-  // A substitute whose period ended last year with nothing delivered (red), and no first aid. The
-  // old BE part shows under "Annen registrert etterutdanning", since her BE has run out.
+  // A substitute whose period ends this year with nothing delivered, and no first aid. No period
+  // can end before 31 December 2026 (trafikklærerforskriften § 36). The old BE part shows under
+  // "Annen registrert etterutdanning", since her BE has run out.
   {
     school: 'trafikkskole-nord',
     person: 'maria@example.no',
     mobile: '+4791000004',
     employmentStatus: 'substitute',
     employedFromDays: -1 * year,
-    periodEndsYears: -1,
+    periodEndsYears: 0,
     continuingEducation: [{ part: 'be', completedDays: -800 }],
     competences: [teacherTraining(2)],
   },
@@ -487,12 +488,12 @@ export const demoCards: readonly DemoCard[] = [
 // Nord fills every inbox group; Sør and Midt get one open case each.
 export const demoCases: readonly DemoCase[] = [
   {
-    key: 'nord-rodt-lys',
+    key: 'nord-morkekjoring',
     school: 'trafikkskole-nord',
     reporter: 'anders@example.no',
-    title: 'Elev kjørte mot rødt lys i Storgata',
-    text: 'Under kjøretime i Storgata kjørte eleven over stopplinjen på rødt lys. Jeg bremset med dobbeltpedalen. Ingen skader. Vi tok en prat etterpå og la inn mer kryssøving neste time.',
-    category: 'student_incident',
+    title: 'Tre elever i bilen på mørkekjøringsdemonstrasjonen',
+    text: 'Mørkekjøringsdemonstrasjonen i går kveld ble kjørt med tre elever i bilen fordi en elev byttet tid i siste liten. Forskriften tillater høyst to i bilen. Elevene må få den delen på nytt.',
+    category: 'broken_routine',
     severity: 'high',
     classCode: 'B',
     dueDays: 3,
@@ -548,12 +549,12 @@ export const demoCases: readonly DemoCase[] = [
     finalStep: 'reported',
   },
   {
-    key: 'sor-mc-utstyr',
+    key: 'sor-mc-bane',
     school: 'trafikkskole-sor',
     reporter: 'emma@example.no',
-    title: 'Elev møtte uten godkjent MC hjelm',
-    text: 'Eleven møtte til kjøretime på klasse A2 med en hjelm uten godkjenningsmerke. Timen ble flyttet til eleven hadde godkjent utstyr.',
-    category: 'equipment',
+    title: 'MC-elev veltet på banen under bremseøvelse',
+    text: 'Elev 2291 veltet i lav fart under bremseøvelsen på banen. Kjeglene sto for tett etter at vi la om øvelsen, og ingen sjekket oppsettet før vi startet. Øvelsen ble stoppet.',
+    category: 'broken_routine',
     severity: 'medium',
     classCode: 'A2',
     dueDays: 10,

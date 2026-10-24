@@ -1,4 +1,8 @@
+import { type CountdownView, countdownView } from '../cases/countdown.ts'
 import { daysLeft } from '../cases/due.ts'
+import { caseTypeOf } from '../cases/registry.ts'
+import { meeting, minutesMissing } from '../cases/types/meeting.ts'
+import { osloDay } from '../oslo.ts'
 import type { InboxGroup, InboxItem } from './items.ts'
 
 // The groups that ask something of the viewer now: I dag's "Neste" (spec 0032, AC-10). The rest
@@ -92,6 +96,7 @@ export type TodayTone = 'ok' | 'warning' | 'danger'
 // never turns the band red.
 export function todayStatus(input: {
   readonly neste: readonly TodayRow[]
+  readonly now: Date
   readonly readiness:
     | { readonly red: number; readonly yellow: number }
     | undefined
@@ -106,13 +111,19 @@ export function todayStatus(input: {
   let overdue = 0
   let soon = 0
   let waiting = 0
+  const { now } = input
   for (const row of input.neste) {
     if (row.kind === 'plan') {
       if (row.plan.kind === 'overdue') overdue += row.plan.count
       else waiting += row.plan.count
-    } else if (row.item.badge.kind === 'overdue') overdue += 1
-    else if (row.item.badge.kind === 'due') soon += 1
-    else waiting += 1
+    } else {
+      // Counted by the same countdown the row shows, so "Fire frister er passert" never names a
+      // row that reads as a date (a held hospitering) or "referat mangler".
+      const view = itemCountdown(row.item, now)
+      if (view.kind === 'over') overdue += 1
+      else if (row.item.badge.kind === 'due') soon += 1
+      else waiting += 1
+    }
   }
   const gapsRed = input.readiness?.red ?? 0
   const gapsYellow = input.readiness?.yellow ?? 0
@@ -123,4 +134,27 @@ export function todayStatus(input: {
         ? 'warning'
         : 'ok'
   return { tone, overdue, soon, waiting, gapsRed, gapsYellow }
+}
+
+// An I dag row's countdown (spec 0032, AC-13): the case's due date, with a meeting past its date
+// and no minutes as "referat mangler" (spec 0020) and a hospitering or meeting in its writing
+// step as its date, never late (`countdownView`'s `held`). The band counts from this too.
+export function itemCountdown(
+  item: Pick<InboxItem, 'kind' | 'stage' | 'dueOn' | 'badge'>,
+  now: Date,
+): CountdownView {
+  return countdownView(
+    {
+      dueOn: item.dueOn,
+      stage: item.stage,
+      backfill: item.badge.kind === 'backfill',
+      minutesMissing:
+        item.kind === meeting.key &&
+        minutesMissing({ stage: item.stage, dueOn: item.dueOn }, osloDay(now)),
+      held:
+        caseTypeOf(item.kind).dateKind === 'date' &&
+        item.stage === 'in_progress',
+    },
+    now,
+  )
 }
