@@ -3,9 +3,9 @@
 // code); each `do` reconnects to the same tab, runs a few actions, and prints what the screen
 // shows; `stop` closes it. Run through varlock so DEMO_PASSWORD and the dev env are set:
 //
-//   pnpm -s usertest:browse start <session> <email> [phone|desk]
-//   pnpm -s usertest:browse do <session> '<json action or array of actions>'
-//   pnpm -s usertest:browse stop <session>
+//   pnpm --loglevel silent usertest:browse start <session> <email> [phone|tablet|tablet-landscape|desk]
+//   pnpm --loglevel silent usertest:browse do <session> '<json action or array of actions>'
+//   pnpm --loglevel silent usertest:browse stop <session>
 //
 // Local dev only: the demo seed (spec 0017) must have run, and the dev server must be up.
 
@@ -19,8 +19,11 @@ import { totpCode } from '../../../apps/web/tests/support/totp.ts'
 
 const baseURL = process.env.USERTEST_URL ?? 'http://localhost:3000'
 const root = resolve('docs/reviews/usertest')
+// Phones and tablets carry about 95 percent of the use (Kasper, 2026-10-24); desk is for a check.
 const devices = {
   phone: { width: 390, height: 844 },
+  tablet: { width: 820, height: 1180 },
+  'tablet-landscape': { width: 1180, height: 820 },
   desk: { width: 1366, height: 900 },
 }
 // The roles a person can click, tried in this order when an action names no role.
@@ -42,7 +45,7 @@ if (!command || !name) fail('usage: start|do|stop <session> ...')
 const dir = join(root, name)
 const stateFile = join(dir, 'session.json')
 
-if (command === 'start') await start(rest[0], rest[1] ?? 'desk')
+if (command === 'start') await start(rest[0], rest[1] ?? 'phone')
 else if (command === 'do') await act(rest.join(' '))
 else if (command === 'stop') await stop()
 else fail(`unknown command ${command}`)
@@ -52,7 +55,7 @@ process.exit(0)
 async function start(email, device) {
   if (!email) fail('start needs an email, like silje@example.no')
   const size = devices[device]
-  if (!size) fail(`device is phone or desk, not ${device}`)
+  if (!size) fail(`device is one of ${Object.keys(devices).join(', ')}, not ${device}`)
   const password = process.env.DEMO_PASSWORD
   if (!password) fail('DEMO_PASSWORD is unset: run through `pnpm -s usertest:browse`')
   if (existsSync(stateFile)) await stop(true)

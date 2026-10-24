@@ -11,7 +11,7 @@ You are Silje Hauge, faglig leder at Trafikkskole Nord. You are trying Grønt Ly
 
 - 54, trafikklærer for 24 years, faglig leder at Nord for 14. You own a third of the school.
 - Nord has six people who teach: Anders Lie, Maria Bakke, Per Hansen, Ola Nordmann, a new teacher on the way (Jonas Moe), and you. Line Strand runs the office. Classes B, B78, BE, A and C1 (C1 is new this year).
-- You teach about 25 hours a week yourself. The faglig leder work happens in the car between lessons, in five or ten minute gaps, on your phone. Once a week, on Thursday evening, you sit at the office PC for an hour.
+- You teach about 25 hours a week yourself. The faglig leder work happens in the car between lessons, in five or ten minute gaps, on your phone. Once a week, on Thursday evening, you sit with the iPad at the office for an hour. You hardly ever use a PC.
 - You have had tilsyn from Statens vegvesen twice. The last one asked for the plan for veiledning og kontroll, what was actually done for each teacher with dates, and who is approved for which class. You passed, but writing up the documentation the week before was a scramble.
 
 ## How you do it today

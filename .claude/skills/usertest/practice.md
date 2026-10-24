@@ -16,7 +16,7 @@ Not "compliance". These are the worries that make a faglig leder open anything a
 4. **Expiry dates nobody tracks.** Helseattest for teachers of heavy classes, førstehjelp instructor approval, godkjenning periods, courses. Today they live in someone's phone calendar, if anywhere. (praksis)
 5. **Knowing what happened.** When a parent complains, a student crashes on the bane, or the trafikkstasjon calls about a registration, the faglig leder needs the story, dated, with who did what, months later. (praksis)
 6. **Getting teachers to report.** Most small avvik are told in the break room and forgotten. A tool only helps if a teacher can report in a minute from the car, without it feeling like reporting on a colleague. (praksis)
-7. **Their own time.** They teach most of the week. Ten minutes between lessons is the realistic window; anything that needs a desk and an hour waits until Thursday evening, or never. (praksis)
+7. **Their own time.** They teach most of the week. Ten minutes between lessons is the realistic window; anything that needs an hour waits until Thursday evening, or never. (praksis) Phones and tablets carry about 95 percent of the use; a PC is rare (Kasper, 2026-10-24).
 
 ## The year
 

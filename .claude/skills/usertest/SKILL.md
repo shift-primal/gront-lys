@@ -38,8 +38,10 @@ What it cannot do: a persona is a model playing a role. Its sense of how the wor
 | Persona | File | Signs in as | School | Device |
 |---|---|---|---|---|
 | Silje, experienced faglig leder | `.claude/agents/faglig-leder-silje.md` | `silje@example.no` | Trafikkskole Nord (full demo data) | phone |
-| Erik, new faglig leder | `.claude/agents/faglig-leder-erik.md` | `erik@example.no` | Trafikkskole Midt (thin data) | desk |
+| Erik, new faglig leder | `.claude/agents/faglig-leder-erik.md` | `erik@example.no` | Trafikkskole Midt (thin data) | tablet |
 | Anders, trafikklærer | `.claude/agents/trafikklaerer-anders.md` | `anders@example.no` | Trafikkskole Nord | phone |
+
+Phones and tablets carry about 95 percent of the real use (Kasper, 2026-10-24), so every run is on `phone`, `tablet` or `tablet-landscape`; use `desk` only to check that a finding also holds there.
 
 The legal expert, `.claude/agents/faglig-leder.md`, is not a tester. You use it in Step 4 to check legal doubts.
 

@@ -14,7 +14,7 @@ The demo data comes from the seed (spec 0017), so what a task finds depends on t
 **For the runner:** the I dag inbox, its ranking and reasons, opening one item and acting on it (a deviation's assessment, a TEA step). Done: she names what is most urgent and finishes one action on it.
 
 ### T2 Tilsyn om tre uker
-**Persona:** Silje, desk (her Thursday hour), or Erik.
+**Persona:** Silje, tablet (her Thursday hour), or Erik.
 **Situasjon:** Statens vegvesen har varslet tilsyn om tre uker. De vil se planen for veiledning og kontroll, hva som faktisk er gjort med hver lærer, og hvem som er godkjent for hvilke klasser. Finn ut hva du kan vise fram, og hva du må rydde i før de kommer.
 **For the runner:** årsplan and its executions, the readiness board (`laerere/klasser`), teacher cards, approvals, the log. Done: a list of what is ready and what is missing that matches the seed's gaps (a late plan line, an unconfirmed class C1, the health certificate warnings).
 
@@ -34,17 +34,17 @@ The demo data comes from the seed (spec 0017), so what a task finds depends on t
 **For the runner:** the teacher list and cards, the health certificate warnings (one ending within six months, one already ended), and any follow up (tiltak) she makes. Done: she names both teachers and their dates.
 
 ### T6 Første uke som faglig leder
-**Persona:** Erik, desk.
+**Persona:** Erik, tablet.
 **Situasjon:** Dette er din første uke som faglig leder på Trafikkskole Midt. Få oversikt: er skolen i orden slik den står nå, og hva bør du gjøre de neste månedene?
 **For the runner:** the I dag page, school information, the readiness board, the teacher list, the årsplan (missing or thin at Midt). Done: an honest picture of the school and a short to do list he believes.
 
 ### T7 Lag årsplanen
-**Persona:** Erik, desk.
+**Persona:** Erik, tablet.
 **Situasjon:** Du har ingen plan for veiledning og kontroll for lærerne dine i år. Lag den, slik du ville vist den fram på et tilsyn.
 **For the runner:** creating plan lines for each teacher, the method text, the lock date. Watch whether he understands the lock date and the "slik gjennomføres" text, and whether the plan matches what he thinks tilsynet wants. Done: one line per teacher who teaches, and the method filled in.
 
 ### T8 Godkjenningen til en lærer
-**Persona:** Erik, desk.
+**Persona:** Erik, tablet.
 **Situasjon:** Eieren spør om Ida faktisk er godkjent for klasse C, som skolen nå tilbyr. Finn ut om hun er det, og sørg for at det er dokumentert.
 **For the runner:** the teacher card, approval periods (`laerere/godkjenninger`), class authorisations on the readiness board. Done: he gives an answer and knows where the proof sits.
 

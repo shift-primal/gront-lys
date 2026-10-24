@@ -37,7 +37,7 @@ This is the yardstick for everything after. Do it before your first look at the 
 Drive the browser only through the helper, from the repo root:
 
 ```bash
-pnpm --loglevel silent usertest:browse start <session> <your email> <phone|desk>
+pnpm --loglevel silent usertest:browse start <session> <your email> <phone|tablet|tablet-landscape|desk>
 pnpm --loglevel silent usertest:browse do <session> '<action or JSON array of actions>'
 pnpm --loglevel silent usertest:browse stop <session>
 ```
@@ -60,6 +60,7 @@ Any action can take `"within": {"role": "dialog", "name": "…"}` (or `region`, 
 How to use it like a person:
 
 - **Look at every screenshot** with the Read tool before you decide anything. You judge by what you see: what draws your eye, what you would tap first, whether the text is readable. The text tree is only there to get the names right for the next action.
+- On a phone or a tablet, you see one screen at a time, and you tap with a finger, not a mouse: small targets and things that only work on hover are findings.
 - On a phone, you see one screen at a time. Scroll to see more, and say when what you need was below the fold.
 - Move only through what is on screen. No typing addresses, except what `start` does for you. Using the back button is fine.
 - Fill a form and submit it in one `do` (an array of actions), since that is what your thumbs would do. If you would stop and think midway, say so.
@@ -83,7 +84,7 @@ Return the report as your final answer; the runner saves it next to your screens
 ```markdown
 # <Persona name>: <task id> <task title>
 
-Device: phone|desk · Steps: <n> · Task done: yes | partly | no
+Device: phone|tablet|tablet-landscape|desk · Steps: <n> · Task done: yes | partly | no
 
 ## Slik gjør jeg det i dag
 …
