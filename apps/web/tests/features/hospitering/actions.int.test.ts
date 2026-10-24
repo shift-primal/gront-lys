@@ -31,6 +31,7 @@ import {
   myInboxAction,
   myInboxCountAction,
 } from '../../../src/features/inbox/actions.ts'
+import { todayExtras } from '../../../src/features/inbox/today-rows.ts'
 import { planSummaryAction } from '../../../src/features/planning/actions.ts'
 import { signedInAs } from '../../support/signed-in'
 
@@ -406,7 +407,11 @@ describe.skipIf(!testEnv)('hospitering through the server functions', () => {
     })
     if (!list.ok || !count.ok) throw new Error('inbox refused')
     expect(count.value.count).toBe(
-      nesteCount(list.value.items, plan.ok ? plan.value : undefined),
+      nesteCount(
+        list.value.items,
+        todayExtras(plan.ok ? plan.value : undefined, undefined),
+        list.value.now,
+      ),
     )
     return list.value.items.find((i) => i.caseId === caseId)?.reason.kind
   }

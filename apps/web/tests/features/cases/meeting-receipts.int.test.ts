@@ -167,7 +167,9 @@ describe.skipIf(!testEnv)('read receipts and the inbox on the app role', () => {
     })
     if (!list.ok || !count.ok) throw new Error(`${name} has no inbox`)
     // The nav count is Neste's length, on the same rule (AC-12; spec 0032, AC-10).
-    expect(count.value.count).toBe(nesteCount(list.value.items))
+    expect(count.value.count).toBe(
+      nesteCount(list.value.items, undefined, list.value.now),
+    )
     return list.value.items
   }
 

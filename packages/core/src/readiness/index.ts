@@ -28,3 +28,8 @@ export {
   readiness,
   readinessCounts,
 } from './readiness.ts'
+export {
+  type ReadinessDatedGap,
+  type ReadinessRedRow,
+  todayGaps,
+} from './today.ts'

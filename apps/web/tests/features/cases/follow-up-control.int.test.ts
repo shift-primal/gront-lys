@@ -292,7 +292,9 @@ describe.skipIf(!testEnv)('follow up control on the app role', () => {
     })
     expect(count).toEqual({
       ok: true,
-      value: { count: nesteCount(inbox.value.items) },
+      value: {
+        count: nesteCount(inbox.value.items, undefined, inbox.value.now),
+      },
     })
     // The affected teacher is not asked to check it.
     const affected = await runSchoolAction(deps('affected'), {

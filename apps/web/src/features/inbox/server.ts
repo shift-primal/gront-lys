@@ -5,8 +5,8 @@ import { myInboxAction, myInboxCountAction } from './actions'
 
 export const myInbox = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))
-  .handler(schoolHandler('case.list', myInboxAction))
+  .handler(schoolHandler('case.list', (ctx) => myInboxAction(ctx)))
 
 export const myInboxCount = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))
-  .handler(schoolHandler('case.list', myInboxCountAction))
+  .handler(schoolHandler('case.list', (ctx) => myInboxCountAction(ctx)))

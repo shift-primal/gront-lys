@@ -27,7 +27,7 @@ export const Route = createFileRoute('/s/$schoolSlug/laerere/_liste')({
       list: {
         ...answer.value,
         // The "Klasser" tab's count (spec 0022, AC-9).
-        red: summary?.ok ? summary.value.red : 0,
+        red: summary?.ok ? summary.value.counts.red : 0,
         filters: deps,
       },
     }

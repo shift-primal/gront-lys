@@ -2,6 +2,7 @@ import {
   type CaseStage,
   type CountdownView,
   caseTypeOf,
+  countdownView,
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
 import { Countdown } from '@gront-lys/ui/countdown'
@@ -33,10 +34,14 @@ export function heldEvent(type: string, stage: CaseStage): boolean {
 }
 
 // "frist" before a deadline, "dato" before the day a meeting or a hospitering happens.
+type DateKind = 'deadline' | 'date'
+
+function prefixFor(dateKind: DateKind): string {
+  return dateKind === 'date' ? m.countdown_date() : m.countdown_deadline()
+}
+
 function prefixOf(type: string): string {
-  return caseTypeOf(type).dateKind === 'date'
-    ? m.countdown_date()
-    : m.countdown_deadline()
+  return prefixFor(caseTypeOf(type).dateKind === 'date' ? 'date' : 'deadline')
 }
 
 // "14. nov.": the short date a countdown shows from 14 days out (and a closed row its closing day), read as UTC so the day never shifts.
@@ -96,9 +101,9 @@ function parts(view: CountdownView, prefix: string): CountdownProps {
 }
 
 // The words of a countdown on one line, for the row's accessible name ("frist om 2 dager").
-function countdownText(view: CountdownView, type: string): string {
-  const p = parts(view, prefixOf(type))
-  const head = view.kind === 'days' ? `${prefixOf(type)} ${p.prefix}` : p.prefix
+function countdownText(view: CountdownView, prefix: string): string {
+  const p = parts(view, prefix)
+  const head = view.kind === 'days' ? `${prefix} ${p.prefix}` : p.prefix
   return [head, p.value, p.unit].filter(Boolean).join(' ')
 }
 
@@ -114,7 +119,26 @@ export function CaseCountdown({
   return (
     <Countdown
       {...parts(view, prefixOf(type))}
-      text={countdownText(view, type)}
+      text={countdownText(view, prefixOf(type))}
+    />
+  )
+}
+
+// A dated row that is not a case, on I dag (spec 0034, AC-4): its day as the same countdown.
+export function DayCountdown({
+  dueOn,
+  now,
+  dateKind = 'deadline',
+}: {
+  readonly dueOn: string
+  readonly now: Date
+  readonly dateKind?: DateKind
+}) {
+  const view = countdownView({ dueOn, stage: 'in_progress' }, now)
+  return (
+    <Countdown
+      {...parts(view, prefixFor(dateKind))}
+      text={countdownText(view, prefixFor(dateKind))}
     />
   )
 }

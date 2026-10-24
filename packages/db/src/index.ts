@@ -222,6 +222,7 @@ export {
   type PlanRead,
   type PresentExecution,
   planLineMembers,
+  planTodayRows,
   planYears,
   readMyPlan,
   readPlan,

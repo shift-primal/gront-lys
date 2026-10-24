@@ -18,7 +18,8 @@ function count(n: number): string {
 }
 
 // The status band's words (spec 0032, AC-9): the state in capitals, one lead sentence chosen by
-// `todayStatus`, and the link to the readiness fix when the school's setup has gaps.
+// `todayStatus`, and the link to the readiness board for the yellow gaps. The red ones are rows in
+// Neste, so the link leaves them out and is gone with no yellow gap (spec 0034, AC-7).
 export function bandWords(status: {
   readonly tone: TodayTone
   readonly overdue: number
@@ -26,17 +27,10 @@ export function bandWords(status: {
   readonly gapsRed: number
   readonly gapsYellow: number
 }): { readonly state: string; readonly lead: string; readonly gaps?: string } {
-  // In the board's own words, "må fikses" and "bør sjekkes", so the link and the Klasser tab's
-  // count ("Klasser, 3 må fikses") never seem to disagree.
-  const { gapsRed: red, gapsYellow: yellow } = status
+  // In the board's own words, "bør sjekkes", so the link and the board never seem to disagree.
+  const yellow = status.gapsYellow
   const gaps =
-    red > 0 && yellow > 0
-      ? m.today_gaps_link_both({ red, yellow })
-      : red > 0
-        ? m.today_gaps_link_red({ count: red })
-        : yellow > 0
-          ? m.today_gaps_link_yellow({ count: yellow })
-          : undefined
+    yellow > 0 ? m.today_gaps_link_yellow({ count: yellow }) : undefined
   if (status.tone === 'danger') {
     const lead =
       status.overdue > 0

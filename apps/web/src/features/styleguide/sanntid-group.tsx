@@ -105,7 +105,7 @@ export function SanntidGroup() {
           counts={m.styleguide_band_counts()}
           action={
             <a href="#styleguide-rows" className="font-semibold">
-              {m.today_gaps_link_red({ count: 2 })}
+              {m.today_gaps_link_yellow({ count: 2 })}
             </a>
           }
         />

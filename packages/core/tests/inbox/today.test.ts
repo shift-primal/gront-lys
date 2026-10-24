@@ -5,8 +5,12 @@ import type {
   InboxItem,
 } from '../../src/inbox/items.ts'
 import {
+  laterDue,
   nesteCount,
   splitToday,
+  type TodayGap,
+  type TodayLater,
+  type TodayLaterRow,
   type TodayPlan,
   todayStatus,
 } from '../../src/inbox/today.ts'
@@ -51,6 +55,13 @@ function item(group: InboxGroup, extra: Partial<InboxItem> = {}): InboxItem {
   }
 }
 
+const caseRow = (i: InboxItem): TodayLaterRow => ({ kind: 'case', item: i })
+const groupOf = (row: TodayLaterRow) =>
+  row.kind === 'case' ? row.item.group : row.kind
+
+const gap = (key: string, subject: TodayGap['subject'], leader = false) =>
+  ({ key, subject, leader }) as const
+
 describe('splitToday', () => {
   it('puts the groups that ask now in Neste and the planned and invited in Senere', () => {
     const items = [
@@ -67,27 +78,29 @@ describe('splitToday', () => {
     expect(
       neste.map((r) => (r.kind === 'case' ? r.item.group : 'plan')),
     ).toEqual(['forfalt', 'snart', 'kontroll', 'referat', 'skriv', 'venter'])
-    expect(senere.map((i) => i.group)).toEqual(['invitert', 'planlagt'])
+    expect(senere.map(groupOf)).toEqual(['invitert', 'planlagt'])
     expect(laterCount).toBe(0)
   })
 
-  it('keeps Senere to the next 30 Oslo days, earliest first, undated last, and counts the rest', () => {
+  it('keeps Senere to the next 90 Oslo days, earliest first, undated last, and counts the rest', () => {
     const undated = item('planlagt')
-    const in30 = item('planlagt', { dueOn: '2026-11-21' })
-    const in31 = item('invitert', { dueOn: '2026-11-22' })
+    const in90 = item('planlagt', { dueOn: '2027-01-20' })
+    const in91 = item('invitert', { dueOn: '2027-01-21' })
     const soon = item('invitert', { dueOn: '2026-10-25' })
     const { senere, laterCount } = splitToday(
-      [undated, in30, in31, soon],
+      [undated, in90, in91, soon],
       undefined,
       now,
     )
-    expect(senere).toEqual([soon, in30, undated])
+    expect(senere).toEqual([soon, in90, undated].map(caseRow))
     expect(laterCount).toBe(1)
   })
 
   it('shows an undated case in handling in Senere', () => {
     const handling = item('planlagt', { dueOn: undefined })
-    expect(splitToday([handling], undefined, now).senere).toEqual([handling])
+    expect(splitToday([handling], undefined, now).senere).toEqual([
+      caseRow(handling),
+    ])
   })
 
   it('places an overdue plan row after the overdue cases, and a confirm row last', () => {
@@ -95,12 +108,12 @@ describe('splitToday', () => {
     const waiting = item('venter')
     const overdue: TodayPlan = { kind: 'overdue', count: 3, year: 2026 }
     const confirm: TodayPlan = { kind: 'confirm', count: 2, year: 2026 }
-    expect(splitToday([late, waiting], overdue, now).neste).toEqual([
+    expect(splitToday([late, waiting], { plan: overdue }, now).neste).toEqual([
       { kind: 'case', item: late },
       { kind: 'plan', plan: overdue },
       { kind: 'case', item: waiting },
     ])
-    expect(splitToday([late, waiting], confirm, now).neste).toEqual([
+    expect(splitToday([late, waiting], { plan: confirm }, now).neste).toEqual([
       { kind: 'case', item: late },
       { kind: 'case', item: waiting },
       { kind: 'plan', plan: confirm },
@@ -109,7 +122,7 @@ describe('splitToday', () => {
 
   it('leaves the plan row out at zero', () => {
     const plan: TodayPlan = { kind: 'overdue', count: 0, year: undefined }
-    expect(splitToday([], plan, now).neste).toEqual([])
+    expect(splitToday([], { plan }, now).neste).toEqual([])
   })
 
   it('counts for the nav exactly the cases it lists in Neste', () => {
@@ -120,7 +133,7 @@ describe('splitToday', () => {
       item('invitert'),
     ]
     const { neste } = splitToday(items, undefined, now)
-    expect(nesteCount(items)).toBe(neste.length)
+    expect(nesteCount(items, undefined, now)).toBe(neste.length)
   })
 
   it('counts the plan row for the nav as Neste lists it, and not at zero', () => {
@@ -130,8 +143,116 @@ describe('splitToday', () => {
       { kind: 'confirm', count: 1, year: 2026 },
       { kind: 'overdue', count: 0, year: undefined },
     ] as const satisfies readonly TodayPlan[]) {
-      const { neste } = splitToday(items, plan, now)
-      expect(nesteCount(items, plan)).toBe(neste.length)
+      const { neste } = splitToday(items, { plan }, now)
+      expect(nesteCount(items, { plan }, now)).toBe(neste.length)
+    }
+  })
+})
+
+describe('splitToday with readiness gaps, a missing plan and dated rows (spec 0034)', () => {
+  it('ranks red classes, then the leader, then other people, then overdue TEA, then other overdue cases (AC-2)', () => {
+    const late = item('forfalt')
+    const lateTea = item('forfalt', { kind: 'tea_deviation' })
+    const waiting = item('venter')
+    const gaps = [
+      gap('person:a', 'person'),
+      gap('class:B', 'class'),
+      gap('person:leader', 'person', true),
+    ]
+    const overdue: TodayPlan = { kind: 'overdue', count: 1, year: 2026 }
+    const { neste } = splitToday(
+      [late, waiting, lateTea],
+      { gaps, plan: overdue },
+      now,
+    )
+    expect(
+      neste.map((r) =>
+        r.kind === 'gap'
+          ? r.gap.key
+          : r.kind === 'case'
+            ? r.item.caseId
+            : r.kind,
+      ),
+    ).toEqual([
+      'class:B',
+      'person:leader',
+      'person:a',
+      lateTea.caseId,
+      late.caseId,
+      'plan',
+      waiting.caseId,
+    ])
+  })
+
+  it('keeps a missing plan in Senere through its grace day, then puts it in Neste after the overdue rows (AC-3)', () => {
+    const missingPlan = { year: 2026, graceOn: '2026-10-22' }
+    const late = item('forfalt')
+    const waiting = item('venter')
+    const onGrace = splitToday([late, waiting], { missingPlan }, now)
+    expect(onGrace.neste.map((r) => r.kind)).toEqual(['case', 'case'])
+    expect(onGrace.senere).toEqual([
+      { kind: 'missing_plan', missing: missingPlan },
+    ])
+    const dayAfter = new Date('2026-10-23T10:00:00Z')
+    const after = splitToday([late, waiting], { missingPlan }, dayAfter)
+    expect(after.neste).toEqual([
+      { kind: 'case', item: late },
+      { kind: 'missing_plan', missing: missingPlan },
+      { kind: 'case', item: waiting },
+    ])
+    expect(after.senere).toEqual([])
+  })
+
+  it('mixes dated rows with the cases in Senere by date, keeps `always` rows past the window, and never counts them as further out (AC-4, AC-5)', () => {
+    const soon = item('planlagt', { dueOn: '2026-11-02' })
+    const undated = item('planlagt')
+    const later: TodayLater[] = [
+      { key: 'month:2026-11-30', dueOn: '2026-11-30' },
+      { key: 'lock', dueOn: '2026-10-31' },
+      { key: 'far', dueOn: '2027-06-01' },
+      { key: 'health:a', dueOn: '2027-04-01', always: true },
+    ]
+    const { senere, laterCount } = splitToday([undated, soon], { later }, now)
+    expect(
+      senere.map((r) =>
+        r.kind === 'dated'
+          ? r.row.key
+          : r.kind === 'case'
+            ? r.item.caseId
+            : r.kind,
+      ),
+    ).toEqual([
+      'lock',
+      soon.caseId,
+      'month:2026-11-30',
+      'health:a',
+      undated.caseId,
+    ])
+    expect(laterCount).toBe(0)
+  })
+
+  it('gives each Senere row its date', () => {
+    const missing = { year: 2027, graceOn: '2027-01-31' }
+    expect(laterDue({ kind: 'missing_plan', missing })).toBe('2027-01-31')
+    expect(
+      laterDue({ kind: 'dated', row: { key: 'x', dueOn: '2026-12-01' } }),
+    ).toBe('2026-12-01')
+    expect(laterDue(caseRow(item('planlagt')))).toBeUndefined()
+  })
+
+  it('counts for the nav exactly what Neste lists, gaps and a due missing plan included (AC-6)', () => {
+    const items = [item('forfalt'), item('planlagt'), item('venter')]
+    const gaps = [gap('class:B', 'class'), gap('person:a', 'person')]
+    const missingPlan = { year: 2026, graceOn: '2026-01-31' }
+    const plan: TodayPlan = { kind: 'confirm', count: 1, year: 2026 }
+    for (const extras of [
+      { gaps },
+      { missingPlan },
+      { missingPlan: { year: 2026, graceOn: '2026-12-31' } },
+      { gaps, missingPlan, plan },
+    ]) {
+      const { neste } = splitToday(items, extras, now)
+      expect(nesteCount(items, extras, now)).toBe(neste.length)
     }
   })
 })
@@ -199,7 +320,7 @@ describe('todayStatus', () => {
   it('counts the plan row by its count, overdue lines as overdue and confirms as waiting', () => {
     const overdue = splitToday(
       [],
-      { kind: 'overdue', count: 3, year: 2026 },
+      { plan: { kind: 'overdue', count: 3, year: 2026 } },
       now,
     )
     expect(
@@ -210,7 +331,7 @@ describe('todayStatus', () => {
     })
     const confirm = splitToday(
       [],
-      { kind: 'confirm', count: 2, year: 2026 },
+      { plan: { kind: 'confirm', count: 2, year: 2026 } },
       now,
     )
     expect(
@@ -238,5 +359,19 @@ describe('todayStatus', () => {
     expect(todayStatus({ neste: [], now, readiness: undefined }).tone).toBe(
       'ok',
     )
+  })
+
+  it('counts a red gap row under none of the three, and a due missing plan as soon (AC-3, AC-7)', () => {
+    const { neste } = splitToday(
+      [],
+      {
+        gaps: [gap('class:B', 'class')],
+        missingPlan: { year: 2026, graceOn: '2026-01-31' },
+      },
+      now,
+    )
+    expect(
+      todayStatus({ neste, now, readiness: { red: 1, yellow: 0 } }),
+    ).toMatchObject({ tone: 'danger', overdue: 0, soon: 1, waiting: 0 })
   })
 })

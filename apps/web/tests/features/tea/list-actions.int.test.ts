@@ -420,7 +420,9 @@ describe.skipIf(!testEnv)(
       // The nav count is Neste's length, on the same rule as the list (spec 0032, AC-10).
       expect(count).toEqual({
         ok: true,
-        value: { count: nesteCount(answer.value.items) },
+        value: {
+          count: nesteCount(answer.value.items, undefined, answer.value.now),
+        },
       })
       return answer.value.items.filter((i) => i.kind === 'tea_deviation')
     }

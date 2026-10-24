@@ -145,7 +145,9 @@ test('a report goes through the inbox to closed, and another school sees nothing
   await expect(page.getByText('Lukket saken')).toBeVisible()
   await open(page, `${base}/i-dag`)
   await expect(page.getByText('Ingenting venter på deg nå.')).toBeVisible()
-  await expect(page.getByText('Senere', { exact: true })).toHaveCount(0)
+  // Senere keeps only the plan's own dates (spec 0034, AC-4), never the closed case.
+  await page.getByText('Senere', { exact: true }).click()
+  await expect(page.getByRole('main')).not.toContainText('AVV')
   await asLeader.context.close()
 
   // Another school's faglig leder: an empty inbox, not found on the school, and in their own

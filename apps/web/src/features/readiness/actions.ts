@@ -12,6 +12,7 @@ import {
   type ReadinessRule,
   type ReadinessTone,
   readiness,
+  todayGaps,
 } from '@gront-lys/core/readiness'
 import { ok } from '@gront-lys/core/result'
 import type { MemberRole } from '@gront-lys/core/tenancy'
@@ -101,12 +102,10 @@ async function compute(tx: Ctx<unknown>['tx'], now: Date) {
   return { today, read, result: readiness(read.facts, today) }
 }
 
-// The board (AC-3 to AC-8).
-export async function getReadinessAction(
-  { tx, actor }: Ctx<unknown>,
-  now = new Date(),
-) {
-  const { today, read, result } = await compute(tx, now)
+type Computed = Awaited<ReturnType<typeof compute>>
+
+// Names, class labels and each gap's view, shared by the board and I dag's rows.
+function viewsOf({ read, today }: Computed) {
   const name = (id: string | undefined) => {
     const n = id ? read.names.get(id) : undefined
     return n ? nameOf(n) : undefined
@@ -127,19 +126,32 @@ export async function getReadinessAction(
     }
     return fix
   }
+  // I dag opens no dialog, so its rows go without the fix's row (`withFix` false).
   const gapOf = <K extends string>(
     gap: ReadinessGap<K>,
+    withFix = true,
   ): ReadinessGapView<K> => ({
     kind: gap.kind,
     tone: gap.tone,
     rule: gap.rule,
-    fix: fixOf(gap.fix),
+    fix: withFix ? fixOf(gap.fix) : undefined,
     name: name(gap.memberId),
     classLabel: label(gap.classCode),
     date: gap.date,
     part: gap.part,
     year: gap.year,
   })
+  return { name, label, gapOf }
+}
+
+// The board (AC-3 to AC-8).
+export async function getReadinessAction(
+  { tx, actor }: Ctx<unknown>,
+  now = new Date(),
+) {
+  const computed = await compute(tx, now)
+  const { today, read, result } = computed
+  const { name, label, gapOf } = viewsOf(computed)
   const roles = new Map(read.facts.members.map((m) => [m.id, m.role]))
   const view: ReadinessView = {
     classes: result.classes.map((c) => ({
@@ -152,14 +164,14 @@ export async function getReadinessAction(
       teaConfirmedOn: c.teaConfirmedOn,
       teacherCount: c.teacherCount,
       tone: c.tone,
-      gaps: c.gaps.map(gapOf),
+      gaps: c.gaps.map((g) => gapOf(g)),
     })),
     people: result.people.map((p) => ({
       memberId: p.memberId,
       name: name(p.memberId) ?? '',
       role: roles.get(p.memberId),
       tone: p.tone,
-      gaps: p.gaps.map(gapOf),
+      gaps: p.gaps.map((g) => gapOf(g)),
     })),
     counts: result.counts,
     readOnly: !can(actor, { kind: 'school', key: 'authorisation.confirm' }).ok,
@@ -168,11 +180,105 @@ export async function getReadinessAction(
   return ok(view)
 }
 
-// The tab's count and the Innboks line (AC-9, AC-10): the board's own counts (AC-2).
+// Where an I dag row about the board leads (spec 0034, AC-1): a person to their card at the gap's
+// section, a class to Klasser. A fix that is a dialog on the board leads where the same dialog is
+// offered: an authorisation to confirm to the card's class approvals, TEA to Klasser.
+export type TodayGapTarget =
+  | {
+      readonly kind: 'card'
+      readonly memberId: string
+      readonly section: CardSection | undefined
+    }
+  | { readonly kind: 'classes' }
+
+// One red row of the board in I dag's Neste (AC-1): its worst gap, and how many more it has.
+// `key`, `subject` and `leader` are what core ranks it by (`TodayGap`).
+export type TodayGapView = {
+  readonly key: string
+  readonly subject: 'class' | 'person'
+  readonly leader: boolean
+  // The person's name or the class label ("Klasse B"), and the class code for the lead.
+  readonly title: string
+  readonly code: string | undefined
+  readonly gap: ReadinessGapView<ClassGapKind | PersonGapKind>
+  readonly more: number
+  readonly target: TodayGapTarget
+}
+
+// One dated yellow gap in Senere (AC-4), dated by the gap.
+export type TodayDatedGapView = {
+  readonly key: string
+  readonly dueOn: string
+  readonly always: true
+  readonly title: string
+  readonly code: string | undefined
+  readonly gap: ReadinessGapView<ClassGapKind | PersonGapKind>
+  readonly target: TodayGapTarget
+}
+
+export type ReadinessSummaryView = {
+  readonly counts: ReadinessCounts
+  readonly red: readonly TodayGapView[]
+  readonly dated: readonly TodayDatedGapView[]
+}
+
+const sectionOf = (fix: ReadinessFix): CardSection | undefined =>
+  fix.kind === 'card'
+    ? fix.section
+    : fix.kind === 'confirm'
+      ? 'klassegodkjenninger'
+      : undefined
+
+// The tab's count, the Innboks line and I dag's rows (AC-9, AC-10; spec 0034, AC-1, AC-4): the
+// board's own counts (AC-2), and its red rows and dated gaps with their names.
 export async function readinessSummaryAction(
-  { tx }: Ctx<unknown>,
+  { tx, actor }: Ctx<unknown>,
   now = new Date(),
 ) {
-  const { result } = await compute(tx, now)
-  return ok(result.counts)
+  const computed = await compute(tx, now)
+  const { name, label, gapOf } = viewsOf(computed)
+  const rows = todayGaps(computed.result, actor.memberId)
+  const about = (
+    row:
+      | { readonly subject: 'class'; readonly code: string }
+      | { readonly subject: 'person'; readonly memberId: string },
+    fix: ReadinessFix,
+  ) =>
+    row.subject === 'class'
+      ? {
+          title: label(row.code) ?? row.code,
+          code: row.code,
+          target: { kind: 'classes' } as const,
+        }
+      : {
+          title: name(row.memberId) ?? '',
+          code: undefined,
+          target: {
+            kind: 'card',
+            memberId: row.memberId,
+            section: sectionOf(fix),
+          } as const,
+        }
+  const view: ReadinessSummaryView = {
+    counts: computed.result.counts,
+    red: rows.red.map((row) => ({
+      key:
+        row.subject === 'class'
+          ? `class:${row.code}`
+          : `person:${row.memberId}`,
+      subject: row.subject,
+      leader: row.subject === 'person' && row.leader,
+      ...about(row, row.gap.fix),
+      gap: gapOf(row.gap, false),
+      more: row.more,
+    })),
+    dated: rows.dated.map((row, index) => ({
+      key: `gap:${index}`,
+      dueOn: row.date,
+      always: true,
+      ...about(row, row.gap.fix),
+      gap: gapOf(row.gap, false),
+    })),
+  }
+  return ok(view)
 }
