@@ -27,7 +27,8 @@
     "test": "varlock run -- vitest run",
     "test:watch": "varlock run -- vitest",
     "legal:refresh": "python3 scripts/legal-library.py",
-    "e2e": "pnpm i18n:compile && varlock run -- pnpm --filter web e2e"
+    "e2e": "pnpm i18n:compile && varlock run -- pnpm --filter web e2e",
+    "usertest:browse": "varlock run -- node .claude/skills/usertest/browse.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
