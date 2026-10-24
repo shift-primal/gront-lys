@@ -31,7 +31,7 @@ import type { RenderQueue } from './render-queue'
 // transaction, before the first byte goes out in one response (AC-15). A PDF is never stored
 // (AC-17), and the log gets ids, the kind, the size and the time only.
 
-export type PrintKind = 'plan' | 'case' | 'approvals'
+export type PrintKind = 'plan' | 'case' | 'approvals' | 'notice'
 
 export type PrintDeps = SchoolDeps & {
   // The app's own origin, from BETTER_AUTH_URL: a form posted from anywhere else is not found.
@@ -59,12 +59,13 @@ export type PrintSpec<F extends Record<string, unknown>> = {
   // The page the form sits on: the return after sign in, and where a refusal is shown.
   readonly page: (slug: string, form: F) => string
   // The reads and the print model, in the school transaction after `can` and the throttle. None
-  // answers not found: a year without a plan, a case the reader may not print.
+  // answers not found: a year without a plan, a case the reader may not print. `stale` sends the
+  // reader back to reload: the change notice's lines changed since the page loaded (spec 0038).
   readonly build: (
     ctx: SchoolHandlerContext<F & { readonly slug: string }>,
     frame: PrintFrameFacts,
     now: Date,
-  ) => Promise<PrintJob | undefined>
+  ) => Promise<PrintJob | 'stale' | undefined>
 }
 
 const seeOther = (location: string) =>
@@ -117,7 +118,7 @@ export async function printRoute<F extends Record<string, unknown>>(
       hideForbidden: true,
       handler: async (
         ctx,
-      ): Promise<Result<Built, 'throttled' | 'not_found'>> => {
+      ): Promise<Result<Built, 'throttled' | 'stale' | 'not_found'>> => {
         const { scope } = ctx
         // Only an allowed request counts (AC-3). A closed school's transaction is read only, so
         // its last leader's count is written beside it.
@@ -138,6 +139,7 @@ export async function printRoute<F extends Record<string, unknown>>(
           memberId: scope.memberId,
         })
         const job = frame ? await spec.build(ctx, frame, now) : undefined
+        if (job === 'stale') return err('stale')
         if (!job) return err('not_found')
         return ok({
           job,
@@ -152,6 +154,7 @@ export async function printRoute<F extends Record<string, unknown>>(
     if (answer.error === 'throttled') {
       return seeOther(withNotice(page, 'for-mange'))
     }
+    if (answer.error === 'stale') return seeOther(withNotice(page, 'endret'))
     if (answer.error === 'two_factor_setup_required') {
       return seeOther('/konto/to-trinn')
     }

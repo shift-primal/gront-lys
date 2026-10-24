@@ -35,8 +35,8 @@ export type AuditActor =
   | { readonly kind: 'system' }
 
 // What it concerns (AC-1): a person (linked to their teacher card when they have one), a case, a
-// printed plan or the approvals (spec 0036, AC-16), or the school. A person with no name is
-// anonymised and reads "Slettet bruker".
+// printed plan or the approvals (spec 0036, AC-16), the change notice (spec 0038), or the school.
+// A person with no name is anonymised and reads "Slettet bruker".
 export type AuditObject =
   | {
       readonly kind: 'person'
@@ -52,6 +52,8 @@ export type AuditObject =
     }
   | { readonly kind: 'plan'; readonly year: number }
   | { readonly kind: 'approvals' }
+  // The change notice letter (spec 0038, AC-20), and a reprint's send day.
+  | { readonly kind: 'notice'; readonly sentOn?: string }
   | { readonly kind: 'school' }
 
 export type AuditLine = {
@@ -127,6 +129,12 @@ function actorOf(e: AuditEntryRow, facts: AuditPageFacts): AuditActor {
 
 function objectOf(e: AuditEntryRow, facts: AuditPageFacts): AuditObject {
   if (e.kind === 'approvals_printed') return { kind: 'approvals' }
+  if (e.kind === 'change_notice_printed') {
+    const sentAt = e.noticeId ? facts.noticesSentAt.get(e.noticeId) : undefined
+    return sentAt
+      ? { kind: 'notice', sentOn: osloDay(sentAt) }
+      : { kind: 'notice' }
+  }
   const year = e.planId ? facts.planYears.get(e.planId) : undefined
   if (year !== undefined) return { kind: 'plan', year }
   if (e.caseId) {

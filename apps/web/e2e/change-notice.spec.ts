@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import {
@@ -17,9 +18,25 @@ async function noAxeViolations(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 }
 
-// Spec 0038 (AC-2, AC-3, AC-7 to AC-11, AC-13, AC-22), on a phone: the leader finds the reminder
-// on Skolen, confirms the starting point, sees a new teacher as a line and on the board, dismisses
-// it and takes that back, adds a change by hand, and marks the letter sent.
+const osloToday = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' }).format(
+    new Date(),
+  )
+
+// A native form post's download: its file name, and that it is a PDF.
+async function downloads(page: Page, button: ReturnType<Page['getByRole']>) {
+  const download = page.waitForEvent('download')
+  await button.click()
+  const file = await download
+  const bytes = await readFile(await file.path())
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
+  return file.suggestedFilename()
+}
+
+// Spec 0038 (AC-2, AC-3, AC-7 to AC-11, AC-13, AC-18 to AC-20, AC-22), on a phone: the leader
+// finds the reminder on Skolen, confirms the starting point, sees a new teacher as a line and on
+// the board, dismisses it and takes that back, adds a change by hand, downloads the letter, marks
+// it sent, downloads it again from the history, and finds both downloads in the Logg.
 test('a faglig leder keeps the change notice to Statens vegvesen on a phone', async ({
   browser,
   baseURL,
@@ -126,6 +143,20 @@ test('a faglig leder keeps the change notice to Statens vegvesen on a phone', as
   ).toBeVisible()
   await expect(page.getByText('Ingen frist')).toBeVisible()
 
+  // AC-18: the letter as a PDF, with the privacy hint beside the button.
+  const today = osloToday()
+  await expect(
+    page.getByText(
+      'PDF-en kan inneholde personopplysninger. Del den bare med Statens vegvesen eller andre som skal ha den.',
+    ),
+  ).toBeVisible()
+  expect(
+    await downloads(
+      page,
+      page.getByRole('button', { name: 'Last ned brev (PDF)' }),
+    ),
+  ).toBe(`${school.slug}-endringsmelding-${today}.pdf`)
+
   await page.getByRole('button', { name: 'Merk som sendt' }).click()
   const send = page.getByRole('dialog', { name: 'Merk som sendt' })
   await send.getByRole('button', { name: 'Merk som sendt' }).click()
@@ -135,12 +166,43 @@ test('a faglig leder keeps the change notice to Statens vegvesen on a phone', as
   await send.getByRole('button', { name: 'Merk som sendt' }).click()
   await expect(page.getByText('Ingen endringer å melde.')).toBeVisible()
   await expect(page.getByText(/^Sendt \d.*, 2 endringer$/)).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Last ned brev (PDF)' }),
+  ).toHaveCount(0)
+
+  // AC-19: the sent letter again, from its row in the history.
+  expect(
+    await downloads(
+      page,
+      page.getByRole('button', { name: /^Last ned endringsmeldingen sendt / }),
+    ),
+  ).toBe(`${school.slug}-endringsmelding-${today}.pdf`)
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true)
   await noAxeViolations(page)
+
+  // A letter whose lines changed comes back to the page with its notice.
+  await open(page, `/s/${school.slug}/skole/endringsmelding?utskrift=endret`)
+  await expect(
+    page.getByText('Endringene har endret seg. Last inn siden på nytt.'),
+  ).toBeVisible()
+  await noAxeViolations(page)
+
+  // AC-20: both downloads under "Innsyn og tilgang", linked to the page.
+  const [y, mo, d] = today.split('-')
+  await open(page, `/s/${school.slug}/logg?innsyn=vis`)
+  await expect(
+    page.getByText('Skrev ut endringsmeldingen', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(`Skrev ut endringsmeldingen sendt ${d}.${mo}.${y}`),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Endringsmelding' }).first(),
+  ).toHaveAttribute('href', `/s/${school.slug}/skole/endringsmelding`)
   await context.close()
 })
 

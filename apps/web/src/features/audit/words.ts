@@ -71,6 +71,8 @@ type WordsInput = {
   readonly year?: number
   readonly reference?: string
   readonly withNotes?: boolean
+  // A sent change notice printed again, as YYYY-MM-DD (spec 0038, AC-20).
+  readonly sentOn?: string
 }
 type Words = (input: WordsInput) => string
 
@@ -174,7 +176,10 @@ export const auditEventWords: Readonly<Record<AuditEventKind, Words>> = {
         ? m.audit_a_case_printed_notes({ reference })
         : m.audit_a_case_printed({ reference }),
   approvals_printed: () => m.audit_a_approvals_printed(),
-  change_notice_printed: () => m.audit_a_change_notice_printed(),
+  change_notice_printed: ({ sentOn }) =>
+    sentOn === undefined
+      ? m.audit_a_change_notice_printed()
+      : m.audit_a_change_notice_reprinted({ date: numericDayText(sentOn) }),
 }
 
 const wordsBySource: Readonly<
@@ -211,6 +216,7 @@ export function actionText(
     year: object.kind === 'plan' ? object.year : undefined,
     reference: object.kind === 'case' ? object.reference : undefined,
     withNotes: line.withNotes,
+    sentOn: object.kind === 'notice' ? object.sentOn : undefined,
   })
 }
 

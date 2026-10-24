@@ -16,7 +16,7 @@ import {
 import { osloDay } from '@gront-lys/core/oslo'
 import { err, ok, type Result } from '@gront-lys/core/result'
 import type { ChangeNoticeEventKind } from '@gront-lys/core/tenancy'
-import { and, asc, desc, eq, gt, inArray, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import { lockLeaderContext } from './member.ts'
 import {
   changeNotice,
@@ -290,6 +290,44 @@ export async function readSentChangeNotice(
   return row
     ? { createdAt: row.createdAt, lines: parseNoticeLines(row.lines) }
     : undefined
+}
+
+// AC-18: the classes a starter teaches on the letter, by class order: their current
+// authorisations whose latest check is valid on `today`, on a member neither deactivated nor
+// `left`. The same rule as core's `authorisationState` plus `isActiveAuthorisation` (spec 0015,
+// AC-6), as the teacher list's class filter reads it.
+export async function activeClassesOf(
+  tx: Tx,
+  memberIds: readonly string[],
+  today: string,
+): Promise<Map<string, string[]>> {
+  const classes = new Map<string, string[]>()
+  if (memberIds.length === 0) return classes
+  const { rows } = await tx.execute<{ member_id: string; class_code: string }>(
+    sql`select a.member_id, a.class_code
+      from class_authorisation a
+      join member m on m.school_id = a.school_id and m.id = a.member_id
+      left join teacher_profile p on p.school_id = m.school_id and p.member_id = m.id
+      join licence_class l on l.code = a.class_code
+      where a.member_id in (${sql.join(
+        memberIds.map((id) => sql`${id}::uuid`),
+        sql`, `,
+      )})
+        and a.ended_on is null
+        and m.status <> 'deactivated'
+        and coalesce(p.employment_status, 'active') <> 'left'
+        and (select c.valid_until from class_authorisation_check c
+             where c.school_id = a.school_id and c.authorisation_id = a.id
+             order by c.confirmed_at desc, c.id desc limit 1) >= ${today}::date
+      order by l.sort_order`,
+  )
+  for (const r of rows) {
+    classes.set(r.member_id, [
+      ...(classes.get(r.member_id) ?? []),
+      r.class_code,
+    ])
+  }
+  return classes
 }
 
 export type ChangeNoticeError =

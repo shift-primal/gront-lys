@@ -103,6 +103,7 @@ export {
   updateCase,
 } from './cases.ts'
 export {
+  activeClassesOf,
   addChangeEntry,
   type ChangeNoticeError,
   type ChangeNoticeRead,

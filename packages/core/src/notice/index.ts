@@ -8,6 +8,8 @@ export {
   entryDateAllowed,
   entryDateRange,
   markSentForm,
+  type NoticePrintForm,
+  noticePrintForm,
 } from './forms.ts'
 
 export {

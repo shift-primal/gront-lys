@@ -37,8 +37,18 @@ export function entryDateAllowed(happenedOn: string, today: string): boolean {
   return happenedOn >= min && happenedOn <= max
 }
 
+const linesKeySchema = z.string().regex(/^[0-9a-f]{16}$/)
+
 // AC-10: the lines the page showed, and the ticked "Brevet er sendt til Statens vegvesen".
 export const markSentForm = z.object({
-  linesKey: z.string().regex(/^[0-9a-f]{16}$/),
+  linesKey: linesKeySchema,
   confirmed: z.literal(true),
 })
+
+// AC-18, AC-19: the letter PDF, either the pending letter by the lines the page showed, or a sent
+// letter again by its row.
+export const noticePrintForm = z.union([
+  z.object({ linesKey: linesKeySchema }).strict(),
+  z.object({ melding: z.uuid() }).strict(),
+])
+export type NoticePrintForm = z.infer<typeof noticePrintForm>

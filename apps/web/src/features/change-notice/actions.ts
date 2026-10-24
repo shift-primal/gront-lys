@@ -26,7 +26,7 @@ import type { SchoolHandlerContext } from '#/features/access/school-fn'
 type Ctx<D> = SchoolHandlerContext<D>
 
 // Every member id a line names.
-function lineMembers(line: NoticeLine): readonly string[] {
+export function lineMembers(line: NoticeLine): readonly string[] {
   switch (line.kind) {
     case 'leader_changed':
     case 'staff_started':
