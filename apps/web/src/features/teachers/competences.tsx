@@ -136,8 +136,10 @@ function CompetenceItem({
       : m.teachers_competence_permanent(),
   ].join(' · ')
   return (
-    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-1">
+    // The text keeps at least 15rem and the buttons wrap below it, so a narrow card in the split
+    // view never squeezes the text to one letter per line.
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
+      <div className="flex min-w-60 flex-1 flex-col gap-1">
         <p className="font-medium">{kind}</p>
         {row.description ? <p>{row.description}</p> : null}
         {row.issuer ? (
@@ -147,7 +149,7 @@ function CompetenceItem({
         {row.note ? <p className="text-sm">{row.note}</p> : null}
       </div>
       {editable ? (
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
             aria-label={m.teachers_competence_edit_label({ kind })}

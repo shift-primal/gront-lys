@@ -289,7 +289,7 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await notification.getByRole('button', { name: 'Lagre' }).click()
   await expect(notification).toContainText('Rettet innen fristen.')
-  await move('Send til kontroll i TEA')
+  await move('Gå til kontroll i TEA')
 
   const verification = await edit('Kontroll i TEA')
   await verification.getByLabel(/^Når kontrollerte du i TEA\?/).fill(today)

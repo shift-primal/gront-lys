@@ -51,10 +51,13 @@ export function actorName(
   return actor.kind === 'masked' ? m.case_actor_masked() : m.case_actor_system()
 }
 
+// `withCreate`: the line was written in the same change that created the case, so a saved
+// section is the first text, not a later edit.
 export function eventWords(
   line: TimelineLine,
   type: string,
   names: CasePageData['names'],
+  withCreate = false,
 ): string {
   if (line.redacted) return m.case_event_redacted()
   // A reason the viewer may not read shows as "Begrunnelse skjult" (spec 0021, AC-13).
@@ -67,6 +70,7 @@ export function eventWords(
     case 'created':
       return createdLine(type)
     case 'section_saved':
+      if (withCreate) return m.case_event_section_written()
       return (
         sectionSavedLabels[`${type}.${line.sectionKey}`]?.() ??
         m.case_event_section_saved()
@@ -337,6 +341,12 @@ export function nextStepLine(page: CasePageData): string {
     page.type === 'tea_deviation' && page.offered.moves.length > 0
       ? teaNextLines[page.step]
       : undefined
+  // Once this step's section is saved, the line names the move that comes next instead of
+  // repeating what was just done (usertest 2026-10-24).
+  const [teaMove] = page.offered.moves
+  if (teaLine && teaMove && teaMove.missingSection === undefined) {
+    return m.case_next_tea_saved({ action: moveLabel(page, teaMove) })
+  }
   if (teaLine) return teaLine()
   switch (page.stage) {
     case 'closed':

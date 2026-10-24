@@ -107,6 +107,17 @@ describe('eventWords (AC-9, the timeline table)', () => {
     expect(words({ kind: 'closed' })).toBe('Lukket saken')
   })
 
+  it('words the description written with the report as written, not updated', () => {
+    expect(
+      eventWords(
+        line({ kind: 'section_saved', sectionKey: 'description' }),
+        'deviation',
+        names,
+        true,
+      ),
+    ).toBe('Skrev beskrivelsen')
+  })
+
   it('says a follow up was created, not reported (spec 0019)', () => {
     expect(eventWords(line({ kind: 'created' }), 'follow_up', names)).toBe(
       'Opprettet tiltaket',
@@ -166,7 +177,7 @@ describe('eventWords (AC-9, the timeline table)', () => {
   it('words a category change, from none on an older case (spec 0018, AC-1)', () => {
     expect(
       words({ kind: 'category_changed', from: 'near_miss', to: 'equipment' }),
-    ).toBe('Endret hva slags fra Nestenulykke til Utstyr i stykker')
+    ).toBe('Endret hva slags fra Nestenulykke til Annet utstyr i stykker')
     expect(words({ kind: 'category_changed', to: 'other' })).toBe(
       'Endret hva slags fra Ikke satt til Annet',
     )
@@ -789,7 +800,14 @@ describe('read receipt words (spec 0020, AC-11, AC-12)', () => {
 describe('nextStepLine on a TEA deviation', () => {
   const moves = {
     case: [],
-    moves: [{ to: 'closed', stage: 'closed', needsReason: false }],
+    moves: [
+      {
+        to: 'notifying',
+        stage: 'in_progress',
+        needsReason: false,
+        missingSection: 'correction',
+      },
+    ],
     description: false,
     sendToControl: false,
   } as const
@@ -807,6 +825,24 @@ describe('nextStepLine on a TEA deviation', () => {
     ).toBe(
       'Rett opplysningen i TSK, og skriv når det ble gjort under Retting i TSK.',
     )
+  })
+
+  it('names the next move once the step is written', () => {
+    expect(
+      nextStepLine(
+        page({
+          type: 'tea_deviation',
+          stage: 'in_progress',
+          step: 'correcting',
+          offered: {
+            ...moves,
+            moves: [
+              { to: 'notifying', stage: 'in_progress', needsReason: false },
+            ],
+          },
+        }),
+      ),
+    ).toMatch(/^Lagret\. Neste steg: «.+»\.$/)
   })
 
   it('keeps the plain line for someone who cannot move it', () => {

@@ -72,7 +72,10 @@ test('Saker narrows by kind and filter in the URL, shows a teacher only theirs, 
     viewport: desktop,
   })
   const page = asLeader.page
-  await report(page, base, { kind: 'Utstyr i stykker', title: 'Speil løst' })
+  await report(page, base, {
+    kind: 'Annet utstyr i stykker',
+    title: 'Speil løst',
+  })
 
   // Both open deviations, each one link with its reference in the name.
   await open(page, `${base}/saker`)

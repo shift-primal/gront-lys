@@ -194,8 +194,12 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
     page.getByText('Venter på kontroll', { exact: true }),
   ).toBeVisible()
 
-  await page.getByRole('button', { name: 'Bekreft Klasse A2' }).click()
-  const confirm = page.getByRole('dialog', { name: 'Bekreft Klasse A2' })
+  await page
+    .getByRole('button', { name: 'Registrer kontroll av Klasse A2' })
+    .click()
+  const confirm = page.getByRole('dialog', {
+    name: 'Kontroll av godkjenningen i Klasse A2',
+  })
   await confirm.getByLabel('Annen dokumentasjon').check()
   await confirm.getByLabel('Beskriv dokumentasjonen').fill('Attest fra Sverige')
   await confirm
@@ -219,7 +223,7 @@ test('a faglig leder records and confirms class authorisations on a phone', asyn
     page.getByText(/annen dokumentasjon: Attest fra Sverige/),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: 'Bekreft på nytt: Klasse A2' }),
+    page.getByRole('button', { name: 'Registrer ny kontroll av Klasse A2' }),
   ).toBeVisible()
   await noAxeViolations(page)
 
@@ -526,9 +530,13 @@ test('a faglig leder checks and confirms approvals from the matrix', async ({
   await noAxeViolations(page)
 
   await row
-    .getByRole('button', { name: 'Bekreft på nytt Klasse B for Kari Aas' })
+    .getByRole('button', {
+      name: 'Registrer ny kontroll av Klasse B for Kari Aas',
+    })
     .click()
-  const confirm = page.getByRole('dialog', { name: 'Bekreft Klasse B' })
+  const confirm = page.getByRole('dialog', {
+    name: 'Kontroll av godkjenningen i Klasse B',
+  })
   await confirm.getByLabel('Sett hos Statens vegvesen (TSK)').check()
   await confirm
     .getByLabel('Gyldig til')

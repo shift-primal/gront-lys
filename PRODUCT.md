@@ -12,7 +12,7 @@ web
 
 ## Users
 
-- **Faglig leder (primary).** The professional lead every Norwegian driving school must have, legally answerable for the school following the rules (tof § 6-6). They teach too, so they open the tool between lessons, on a phone in the car or at a desk, and need to know at a glance what needs them today. At a small school they are often also the owner.
+- **Faglig leder (primary).** The professional lead every Norwegian driving school must have, legally answerable for the school following the rules (tof § 6-6). They teach too, so they open the tool between lessons, on a phone in the car or at a desk, and need to know at a glance what needs them today. Phones and tablets carry about 95% of use, so every screen is designed and tested at phone and tablet sizes first; the desk is a check. At a small school they are often also the owner.
 - **Faglig medansvarlig.** A deputy lead covering one area (MC, AM146 or Traktor), who handles what is delegated to them.
 - **Lærer.** A driving teacher who reports deviations and writes their own part of an observation, mostly from a phone.
 - **Kontor.** Office staff who file reports and keep records, with no professional decision power.

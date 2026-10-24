@@ -271,7 +271,13 @@ function Health({ approval }: { readonly approval: ApprovalView }) {
           })}
         </p>
       ) : null}
-      <p className="text-sm text-text-muted">{m.teachers_health_note()}</p>
+      <p className="text-sm text-text-muted">
+        {approval.period
+          ? m.teachers_health_note_year({
+              year: approval.period.end.slice(0, 4),
+            })
+          : m.teachers_health_note()}
+      </p>
     </div>
   )
 }

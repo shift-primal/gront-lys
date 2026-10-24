@@ -67,8 +67,12 @@ test('a faglig leder gets the school ready from the Klasser tab', async ({
   await expect(row.getByText(/§ 6-6 \(1\) j/)).toBeVisible()
   await noAxeViolations(page)
 
-  await row.getByRole('button', { name: 'Bekreft Klasse B' }).click()
-  const confirm = page.getByRole('dialog', { name: 'Bekreft Klasse B' })
+  await row
+    .getByRole('button', { name: 'Registrer kontroll av Klasse B' })
+    .click()
+  const confirm = page.getByRole('dialog', {
+    name: 'Kontroll av godkjenningen i Klasse B',
+  })
   await confirm.getByLabel('Sett hos Statens vegvesen (TSK)').check()
   await confirm
     .getByLabel('Gyldig til')
@@ -98,7 +102,7 @@ test('a faglig leder gets the school ready from the Klasser tab', async ({
   await open(page, `/s/${school.slug}/i-dag`)
   await expect(page.getByText('I orden', { exact: true })).toBeVisible()
   await expect(
-    page.getByRole('link', { name: /i skolens oppsett/ }),
+    page.getByRole('link', { name: /hos lærere og klasser/ }),
   ).toHaveCount(0)
   await context.close()
 })
@@ -126,7 +130,7 @@ test('the board is the faglig leder’s alone', async ({
     page.getByRole('heading', { name: 'I dag', level: 1 }),
   ).toBeVisible()
   await expect(
-    page.getByRole('link', { name: /i skolens oppsett/ }),
+    page.getByRole('link', { name: /hos lærere og klasser/ }),
   ).toHaveCount(0)
   await open(page, `/s/${school.slug}/laerere/klasser`)
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Lærere')

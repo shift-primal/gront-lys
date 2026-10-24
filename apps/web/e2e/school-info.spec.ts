@@ -86,7 +86,7 @@ test('a faglig leder keeps the school information and the classes on a phone', a
   await add.getByRole('combobox').selectOption('B')
   await noAxeViolations(page)
   await add.getByRole('button', { name: 'Legg til' }).click()
-  await expect(classes.getByText('Ikke bekreftet i TEA')).toBeVisible()
+  await expect(classes.getByText('Ikke sett i TEA')).toBeVisible()
 
   await classes.getByRole('button', { name: 'Sett i TEA for Klasse B' }).click()
   const tea = page.getByRole('dialog', { name: /Sett i TEA/ })
@@ -235,7 +235,7 @@ test('the postal address copies the place of business, and a TEA date can be cle
     .getByRole('dialog', { name: /Sett i TEA/ })
     .getByRole('button', { name: 'Fjern datoen' })
     .click()
-  await expect(classes.getByText('Ikke bekreftet i TEA')).toBeVisible()
+  await expect(classes.getByText('Ikke sett i TEA')).toBeVisible()
   await context.close()
 })
 

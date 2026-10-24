@@ -18,6 +18,7 @@ export {
 } from './items.ts'
 export {
   inNeste,
+  itemCountdown,
   nesteCount,
   splitToday,
   type TodayPlan,
