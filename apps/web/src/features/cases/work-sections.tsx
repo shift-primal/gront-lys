@@ -40,6 +40,8 @@ import {
 } from './labels'
 import { EscalateMeetingLink, SpawnFollowUpLink } from './linked-cases'
 import { saveAnswer } from './save-answer'
+import { rowItems } from './section-row-items'
+import { assessmentRows, conclusionRows, partiesRows } from './section-rows'
 import { saveCaseSection } from './server'
 
 // "Parter", "Vurdering" and "Konklusjon" (spec 0018, AC-8 to AC-10): document sections the
@@ -137,16 +139,8 @@ export function PartiesSection(
     page.names[memberId] ?? m.case_party_name_removed()
 
   const read = () => {
-    const parties = doc.content?.parties ?? []
-    if (parties.length === 0) return <p>{m.case_parties_empty()}</p>
-    return (
-      <DescriptionList
-        items={parties.map((party) => ({
-          term: partyRoleLabels[party.role](),
-          detail: 'memberId' in party ? nameOf(party.memberId) : party.label,
-        }))}
-      />
-    )
+    const { text, rows } = partiesRows(doc.content, page.names)
+    return text ? <p>{text}</p> : <DescriptionList items={rowItems(rows)} />
   }
 
   if (!doc.canSave) return <ReadOnly title={title}>{read()}</ReadOnly>
@@ -350,29 +344,18 @@ export function AssessmentSection(
   const title = sectionLabel(page.type, 'assessment')
   const content = doc.content
 
-  const read = () =>
-    content ? (
+  const read = () => {
+    const { text, rows } = assessmentRows(content)
+    return content ? (
       <div className="flex flex-col gap-4">
-        <p className="whitespace-pre-wrap break-words">{content.text}</p>
-        <DescriptionList
-          items={[
-            {
-              term: m.case_detail_finding(),
-              detail: findingLabels[content.finding](),
-            },
-            {
-              term: m.case_detail_immediate_action(),
-              detail: content.immediateAction
-                ? m.case_detail_immediate_yes()
-                : m.case_detail_immediate_no(),
-            },
-          ]}
-        />
+        <p className="whitespace-pre-wrap break-words">{text}</p>
+        <DescriptionList items={rowItems(rows)} />
         <SeverityHint show={suggestsHigherSeverity(content, page.severity)} />
       </div>
     ) : (
-      <p>{m.case_document_empty()}</p>
+      <p>{text}</p>
     )
+  }
 
   if (!doc.canSave) return <ReadOnly title={title}>{read()}</ReadOnly>
 
@@ -499,24 +482,18 @@ export function ConclusionSection(
   const title = sectionLabel(page.type, 'conclusion')
   const content = doc.content
 
+  const concluded = conclusionRows(content)
   // What the deviation concluded often needs doing: "Opprett tiltak" (spec 0019, AC-10), or a
   // talk: "Ta opp i møte" (spec 0020, AC-13).
   const read = () => (
     <div className="flex flex-col gap-4">
       {content ? (
         <>
-          <p className="whitespace-pre-wrap break-words">{content.text}</p>
-          <DescriptionList
-            items={[
-              {
-                term: m.case_detail_outcome(),
-                detail: outcomeLabels[content.outcome](),
-              },
-            ]}
-          />
+          <p className="whitespace-pre-wrap break-words">{concluded.text}</p>
+          <DescriptionList items={rowItems(concluded.rows)} />
         </>
       ) : (
-        <p>{m.case_document_empty()}</p>
+        <p>{concluded.text}</p>
       )}
       {page.canSpawn || page.canEscalate ? (
         <div className="flex flex-wrap gap-3">

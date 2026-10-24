@@ -59,6 +59,7 @@ function page(fields: Partial<CasePageData> = {}): CasePageData {
     links: [],
     canSpawn: false,
     canRedact: false,
+    canPrint: false,
     canEscalate: false,
     today: '2026-10-03',
     now: new Date('2026-10-03T10:00:00Z'),

@@ -1,7 +1,9 @@
 import {
+  type CaseTarget,
   type CaseView,
   type ChangeableField,
   can,
+  canPrintCase,
   canSpawn,
   isCaseLeader,
   type MemberActor,
@@ -479,6 +481,9 @@ export type CasePageData = {
   readonly canSpawn: boolean
   // "Fjern innhold" on a line or entry (spec 0024, AC-2): the faglig leder only, open or closed.
   readonly canRedact: boolean
+  // "Last ned PDF" (spec 0036, AC-11): a leader of an avvik or a TEA avvik, from `canPrintCase` on
+  // the case's full target, the same check the printout runs.
+  readonly canPrint: boolean
   // "Ta opp i møte" (spec 0020, AC-13): from `canSpawn` for a meeting, so only a leader of a
   // deviation who may create meetings sees it.
   readonly canEscalate: boolean
@@ -703,6 +708,8 @@ const notFound = { ok: false as const, error: 'not_found' as const }
 
 // Lines per page of "Historikk".
 const historyPage = 50
+// Lines per read of the case printout (spec 0036, AC-13).
+const printPage = 200
 
 // "Hvem retter i TSK?" and "Hvem registrerte det?" (spec 0035, AC-2, AC-3). Every member reads who
 // is active, so the list tells nobody anything new.
@@ -1161,6 +1168,7 @@ export async function caseByReferenceAction({
     links,
     canSpawn: canSpawn(actor, view.target, 'follow_up').ok,
     canRedact: offered.case.includes('redact'),
+    canPrint: canPrintCase(actor, view.target),
     canEscalate: canSpawn(actor, view.target, 'meeting').ok,
     today: osloDay(now),
     names,
@@ -1249,6 +1257,43 @@ async function hospiteringPeopleOptionsOf(
         : hospiteringCollegialObserverRoles,
     ),
   }
+}
+
+// Every line of "Historikk" the member may read, oldest first, 200 per read until the timeline is
+// done, with their names and the case's full target: the case printout (spec 0036, AC-13). The
+// target stays on the server. A hidden case gives none.
+export async function allCaseLines(
+  tx: Tx,
+  actor: MemberActor,
+  caseId: string,
+): Promise<
+  | {
+      readonly target: CaseTarget
+      readonly lines: readonly TimelineLine[]
+      readonly names: Readonly<Record<string, string>>
+    }
+  | undefined
+> {
+  const linked = linkedCases(await listCaseLinks(tx, { caseId }))
+  let target: CaseTarget | undefined
+  let after: string | undefined
+  const lines: TimelineLine[] = []
+  // One read after another: a transaction is one connection.
+  for (;;) {
+    const read = await readCase(tx, {
+      caseId,
+      actor,
+      limit: printPage,
+      ...(after ? { afterEventId: after } : {}),
+    })
+    if (!read.ok) return undefined
+    target ??= read.value.target
+    lines.push(...read.value.events.map((e) => lineOf(e, linked)))
+    after = read.value.nextAfterEventId
+    if (!after) break
+  }
+  if (!target) return undefined
+  return { target, lines, names: await namesOf(tx, memberIdsOf(lines)) }
 }
 
 export async function olderCaseLinesAction({

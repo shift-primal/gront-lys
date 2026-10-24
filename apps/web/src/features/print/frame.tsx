@@ -1,7 +1,7 @@
 import type { PrintFrameFacts } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { auditRoleWord, auditTime } from '#/features/audit/words'
 import { printFont, registerPrintFonts } from './fonts'
 
@@ -65,6 +65,21 @@ export const printStyles = StyleSheet.create({
     marginBottom: 4,
   },
 })
+
+// "Formål Rutine", one per line, as runs inside one text block: React PDF lays out each block
+// once, so fewer blocks render faster. `after` starts a new line after what comes before.
+export function rowRuns(
+  rows: readonly { readonly label: string; readonly value: string }[],
+  after = true,
+) {
+  return rows.map((r, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, never reordered; labels repeat.
+    <Fragment key={`${i}:${r.label}`}>
+      {after || i > 0 ? '\n' : null}
+      <Text style={printStyles.strong}>{r.label}</Text> {r.value}
+    </Fragment>
+  ))
+}
 
 // "Kari Nordmann, faglig leder", or "Slettet bruker" for an anonymised member.
 export function personWithRole(

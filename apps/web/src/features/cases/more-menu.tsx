@@ -10,6 +10,8 @@ import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { CasePrintDialog } from '#/features/print/case-print-dialog'
+import type { PrintNotice } from '#/features/print/notice'
 import type { CasePageData } from './actions'
 import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
@@ -32,20 +34,31 @@ function wordsOf(kind: Kind, type: string): CancelWords {
 // "Flere valg" (spec 0007, AC-11): cancel an open case or reopen a closed or cancelled one, each
 // with a reason that shows on the timeline. Only the moves `offeredActions` lists appear. On a
 // deviation its leaders also find "Opprett tiltak" here (spec 0019, AC-10) and "Ta opp i møte"
-// (spec 0020, AC-13), open or closed.
+// (spec 0020, AC-13), open or closed, and "Last ned PDF" (spec 0036, AC-11), which opens on its
+// own when a refused printout sends `printNotice` back.
 export function MoreMenu({
   page,
   schoolSlug,
+  printNotice,
 }: {
   readonly page: CasePageData
   readonly schoolSlug: string
+  readonly printNotice: PrintNotice | undefined
 }) {
   const kinds = (['cancel', 'reopen'] as const).filter((kind) =>
     page.offered.case.includes(kind),
   )
-  const [open, setOpen] = useState<Kind | undefined>()
+  const [open, setOpen] = useState<Kind | 'print' | undefined>(
+    page.canPrint && printNotice ? 'print' : undefined,
+  )
   const navigate = useNavigate()
-  if (kinds.length === 0 && !page.canSpawn && !page.canEscalate) return null
+  if (
+    kinds.length === 0 &&
+    !page.canSpawn &&
+    !page.canEscalate &&
+    !page.canPrint
+  )
+    return null
   return (
     <>
       <Menu>
@@ -82,8 +95,22 @@ export function MoreMenu({
               {wordsOf(kind, page.type).action()}
             </MenuItem>
           ))}
+          {page.canPrint ? (
+            <MenuItem onClick={() => setOpen('print')}>
+              {m.print_download()}
+            </MenuItem>
+          ) : null}
         </MenuContent>
       </Menu>
+      {page.canPrint ? (
+        <CasePrintDialog
+          open={open === 'print'}
+          onOpenChange={(next) => setOpen(next ? 'print' : undefined)}
+          schoolSlug={schoolSlug}
+          reference={page.reference}
+          notice={printNotice}
+        />
+      ) : null}
       {kinds.map((kind) => (
         <ReasonDialog
           key={kind}

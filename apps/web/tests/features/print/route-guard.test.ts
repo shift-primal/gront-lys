@@ -25,9 +25,13 @@ const files = routeFiles(routes).map((path) => ({
 }))
 
 describe('school routes with server handlers', () => {
-  it('finds the annual plan printout, so the check is not vacuous', () => {
-    expect(files.map((f) => f.file)).toContain(
-      '$schoolSlug/utskrift/arsplan.tsx',
+  it('finds the three printouts, so the check is not vacuous', () => {
+    expect(files.map((f) => f.file)).toEqual(
+      expect.arrayContaining([
+        '$schoolSlug/utskrift/arsplan.tsx',
+        '$schoolSlug/utskrift/sak/$reference.tsx',
+        '$schoolSlug/utskrift/godkjenninger.tsx',
+      ]),
     )
   })
 
@@ -40,9 +44,14 @@ describe('school routes with server handlers', () => {
     expect(problems).toEqual([])
   })
 
+  // The page's own pieces (the form and its `?utskrift=` notice) hold no React PDF.
   it('import the print modules only inside a handler, never at the top', () => {
     const problems = files
-      .filter((f) => /^import[^\n]*['"]#\/features\/print\//m.test(f.source))
+      .filter((f) =>
+        /^import[^\n]*['"]#\/features\/print\/(?!notice['"]|print-form['"])/m.test(
+          f.source,
+        ),
+      )
       .map((f) => f.file)
     expect(problems).toEqual([])
   })

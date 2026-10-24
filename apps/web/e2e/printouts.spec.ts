@@ -1,7 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, freshIp, open, test } from './support/fixtures'
+import {
+  expect,
+  freshIp,
+  open,
+  openReceiptCase,
+  test,
+} from './support/fixtures'
 import { settled } from './support/settled'
 
 async function noAxeViolations(page: Page) {
@@ -122,4 +128,110 @@ test('the faglig leder downloads the annual plan as a PDF on a phone', async ({
     `/logg-inn?til=${encodeURIComponent(`/s/${school.slug}/arsplan?ar=${year}`)}`,
   )
   await signedOut.close()
+})
+
+// Spec 0036, milestone 2: on a phone, the faglig leder downloads an avvik from "Flere valg",
+// choosing in a small dialog whether the internal notes come along (AC-11, AC-12).
+test('the faglig leder downloads an avvik as a PDF from its more menu', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const school = await data.school()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  const today = osloToday()
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/meld/avvik`)
+  await page
+    .getByLabel('Hva slags avvik?')
+    .selectOption({ label: 'Nestenulykke' })
+  await page.getByLabel('Kort tittel').fill('Bremset sent')
+  await page
+    .getByLabel('Hva skjedde?')
+    .fill('Eleven bremset for sent i rundkjøringen.')
+  await page.getByRole('button', { name: 'Meld avvik' }).click()
+  await openReceiptCase(page)
+
+  await page.getByRole('button', { name: 'Flere valg' }).click()
+  await page.getByRole('menuitem', { name: 'Last ned PDF' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Last ned saken som PDF' })
+  const notes = dialog.getByLabel('Ta med interne notater')
+  await expect(notes).not.toBeChecked()
+  await expect(
+    dialog.getByText('PDF-en kan inneholde personopplysninger.', {
+      exact: false,
+    }),
+  ).toBeVisible()
+  await noAxeViolations(page)
+  await notes.check()
+  const download = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Last ned' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe(`${school.slug}-AVV-1-${today}.pdf`)
+  const bytes = await readFile(await file.path())
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
+  await expect(dialog).toBeHidden()
+
+  // A refused printout opens the dialog again, with its notice above the button (AC-2).
+  await open(page, `/s/${school.slug}/saker/AVV-1?utskrift=for-mange`)
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Last ned saken som PDF' })
+      .getByText(
+        'For mange utskrifter på kort tid. Prøv igjen om noen minutter.',
+      ),
+  ).toBeVisible()
+  await noAxeViolations(page)
+  await context.close()
+})
+
+// Spec 0036, AC-14: the Godkjenninger page downloads the matrix as a PDF.
+test('the faglig leder downloads the approvals matrix as a PDF', async ({
+  browser,
+  baseURL,
+  leader,
+  data,
+}) => {
+  const school = await data.school()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  const teacher = await data.account()
+  const teacherId = await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+  })
+  await data.offerClass(school.id, 'B')
+  await data.authorisation({
+    schoolId: school.id,
+    memberId: teacherId,
+    code: 'B',
+    validUntil: '2030-12-31',
+  })
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/laerere/godkjenninger`)
+  const button = page.getByRole('button', { name: 'Last ned PDF' })
+  await expect(button).toBeVisible()
+  await noAxeViolations(page)
+  const download = page.waitForEvent('download')
+  await button.click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe(
+    `${school.slug}-godkjenninger-${osloToday()}.pdf`,
+  )
+  await context.close()
 })

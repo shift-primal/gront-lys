@@ -31,18 +31,22 @@ import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useRef } from 'react'
 import type { DocumentData } from '#/features/cases/actions'
-import { memberName } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import {
   sectionLabel,
   teaCauseLabels,
   teaNotificationLabels,
-  teaTimingLabels,
   teaVerificationLabels,
 } from '#/features/cases/labels'
+import { rowItems } from '#/features/cases/section-row-items'
+import {
+  teaCorrectionRows,
+  teaInvestigationRows,
+  teaNotificationRows,
+  teaVerificationRows,
+} from '#/features/cases/section-rows'
 import { EditableSection } from '#/features/shell/editable-section'
 import {
-  day,
   notSent,
   ReadOnly,
   saveTeaSection,
@@ -68,15 +72,6 @@ function boundsOf(props: TeaSectionProps): TeaDayBounds {
 
 function textOf(value: unknown): string {
   return typeof value === 'string' ? value : ''
-}
-
-// Free text kept as written, wrapping long words.
-function Prose({ text }: { readonly text: string | undefined }) {
-  return text ? (
-    <span className="whitespace-pre-wrap break-words font-normal">{text}</span>
-  ) : (
-    m.tea_not_given()
-  )
 }
 
 // Saved before the case last came to this step, so a move out still needs a new save (AC-7): the
@@ -263,16 +258,7 @@ export function TeaInvestigationSection(
       read={() =>
         content ? (
           <DescriptionList
-            items={[
-              {
-                term: m.tea_field_investigation_cause(),
-                detail: teaCauseLabels[content.cause](),
-              },
-              {
-                term: m.tea_field_investigation_text(),
-                detail: <Prose text={content.text} />,
-              },
-            ]}
+            items={rowItems(teaInvestigationRows(content).rows)}
           />
         ) : (
           <p>{m.case_document_empty()}</p>
@@ -375,37 +361,7 @@ export function TeaCorrectionSection(
         content ? (
           <div className="flex flex-col gap-3">
             <DescriptionList
-              items={[
-                {
-                  term: m.tea_field_correction_action(),
-                  detail: <Prose text={content.action} />,
-                },
-                {
-                  term: m.tea_field_registered_on(),
-                  detail: day(content.registeredOn),
-                },
-                {
-                  term: m.tea_timing_correction(),
-                  detail: teaTimingLabels[content.correctionTiming](),
-                },
-                ...(content.registeredByMemberId
-                  ? [
-                      {
-                        term: m.tea_field_registered_by(),
-                        detail: memberName(
-                          page.names,
-                          content.registeredByMemberId,
-                        ),
-                      },
-                    ]
-                  : []),
-                {
-                  term: m.tea_field_student_record(),
-                  detail: content.studentRecordUpdated
-                    ? m.tea_student_record_updated()
-                    : m.tea_student_record_not_updated(),
-                },
-              ]}
+              items={rowItems(teaCorrectionRows(content, page.names).rows)}
             />
             <p className="text-sm text-text-muted">
               {teaStillUnreported(
@@ -536,25 +492,7 @@ export function TeaNotificationSection(
       read={() =>
         content ? (
           <DescriptionList
-            items={[
-              {
-                term: m.tea_field_notification_decision(),
-                detail: teaNotificationLabels[content.decision].label(),
-              },
-              content.decision === 'notified'
-                ? {
-                    term: m.tea_field_notified_on(),
-                    detail: day(content.notifiedOn),
-                  }
-                : {
-                    term: m.tea_field_not_reportable_reason(),
-                    detail: <Prose text={content.reason} />,
-                  },
-              {
-                term: m.tea_field_authority_feedback(),
-                detail: <Prose text={content.authorityFeedback} />,
-              },
-            ]}
+            items={rowItems(teaNotificationRows(content).rows)}
           />
         ) : (
           <p>{m.case_document_empty()}</p>
@@ -676,20 +614,7 @@ export function TeaVerificationSection(
       read={() =>
         content ? (
           <DescriptionList
-            items={[
-              {
-                term: m.tea_field_checked_on(),
-                detail: day(content.checkedOn),
-              },
-              {
-                term: m.tea_field_verification_result(),
-                detail: teaVerificationLabels[content.result](),
-              },
-              {
-                term: m.tea_field_verification_text(),
-                detail: <Prose text={content.text} />,
-              },
-            ]}
+            items={rowItems(teaVerificationRows(content).rows)}
           />
         ) : (
           <p>{m.case_document_empty()}</p>

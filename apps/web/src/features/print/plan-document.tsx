@@ -1,13 +1,11 @@
 import type { PrintFrameFacts } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { Text, View } from '@react-pdf/renderer'
-import { Fragment } from 'react'
-import { PrintFrame, printStyles } from './frame'
+import { PrintFrame, printStyles, rowRuns } from './frame'
 import type {
   ExecutionPrint,
   LinePrint,
   PlanPrint,
-  PrintRow,
   TeacherPrint,
 } from './plan-print'
 
@@ -28,16 +26,6 @@ const styles = {
   execution: { marginTop: 4, paddingLeft: 10 },
   change: { marginBottom: 8 },
 } as const
-
-// "Formål Rutine", one per line, after whatever comes before.
-function rowRuns(rows: readonly PrintRow[]) {
-  return rows.map((r) => (
-    <Fragment key={r.label}>
-      {'\n'}
-      <Text style={printStyles.strong}>{r.label}</Text> {r.value}
-    </Fragment>
-  ))
-}
 
 function Execution({ execution }: { readonly execution: ExecutionPrint }) {
   return (
@@ -104,7 +92,7 @@ export function PlanDocument({
   return (
     <PrintFrame title={print.title} facts={facts} now={now}>
       <Text style={printStyles.title}>{print.title}</Text>
-      <Text>{rowRuns(print.facts)}</Text>
+      <Text>{rowRuns(print.facts, false)}</Text>
       <Text style={printStyles.heading}>{m.plan_field_method()}</Text>
       <Text>{print.method}</Text>
 

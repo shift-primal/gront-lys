@@ -2880,5 +2880,14 @@
   "print_plan_without_none": "Alle lærere har minst én linje.",
   "print_plan_changes_heading": "Endringer etter låsedatoen",
   "print_plan_changes_none": "Ingen endringer etter låsedatoen.",
-  "print_plan_change_meta": "{when} · {who}"
+  "print_plan_change_meta": "{when} · {who}",
+  "print_case_title": "{reference} {title}",
+  "print_case_type": "Type",
+  "print_case_closed": "Lukket",
+  "print_case_events_heading": "Hendelser",
+  "print_case_events_none": "Ingen hendelser.",
+  "print_case_dialog_title": "Last ned saken som PDF",
+  "print_case_notes": "Ta med interne notater",
+  "print_case_notes_hint": "Notatene er skolens egne. Grunner til endringer kommer alltid med.",
+  "print_case_submit": "Last ned"
 }

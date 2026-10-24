@@ -22,15 +22,10 @@ import { type ReactNode, useRef } from 'react'
 import type { CasePageData, DocumentData } from '#/features/cases/actions'
 import { memberName } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
-import {
-  numericDayText,
-  sectionLabel,
-  teaCauseLabels,
-  teaFoundWhereLabels,
-  teaRegistrationLabels,
-  teaTimingLabels,
-} from '#/features/cases/labels'
+import { sectionLabel } from '#/features/cases/labels'
 import { saveAnswer } from '#/features/cases/save-answer'
+import { rowItems } from '#/features/cases/section-row-items'
+import { teaReportRows, teaTriageRows } from '#/features/cases/section-rows'
 import { saveCaseSection } from '#/features/cases/server'
 import { EditableSection } from '#/features/shell/editable-section'
 import { type TeaFieldApi, TeaReportFields } from './report-fields'
@@ -92,10 +87,6 @@ export function ReadOnly({
   return <SectionBlock title={title}>{children}</SectionBlock>
 }
 
-export function day(value: string | undefined): string {
-  return value ? numericDayText(value) : m.tea_not_given()
-}
-
 function reportFormOf(content: TeaReport | undefined): TeaReportSectionForm {
   return {
     studentReference: content?.studentReference ?? '',
@@ -155,71 +146,10 @@ export function TeaReportSection(
       ? [{ id: saved, name: memberName(page.names, saved) }, ...options]
       : options
 
-  const read = () =>
-    content ? (
-      <DescriptionList
-        items={[
-          {
-            term: m.tea_field_student_reference(),
-            detail: content.studentReference,
-          },
-          { term: m.tea_field_training_on(), detail: day(content.trainingOn) },
-          {
-            term: m.tea_field_teacher(),
-            detail: content.teacherMemberId
-              ? memberName(page.names, content.teacherMemberId)
-              : m.tea_not_given(),
-          },
-          {
-            term: m.tea_field_course(),
-            detail: content.course ?? m.tea_not_given(),
-          },
-          { term: m.tea_field_found_on(), detail: day(content.foundOn) },
-          {
-            term: m.tea_field_found_where(),
-            detail: teaFoundWhereLabels[content.foundWhere](),
-          },
-          {
-            term: m.tea_field_tsk_reported_on(),
-            detail:
-              errorType === teaNotRegistered
-                ? m.tea_not_reported()
-                : day(content.tskReportedOn),
-          },
-          // Computed and stored by the server (AC-6); training never reported has no report date.
-          ...(errorType === teaNotRegistered
-            ? []
-            : [
-                {
-                  term: m.tea_timing_report(),
-                  detail: teaTimingLabels[content.reportTiming](),
-                },
-              ]),
-          {
-            term: m.tea_field_registration_type(),
-            detail: teaRegistrationLabels[content.registrationType](),
-          },
-          {
-            term: m.tea_field_cause(),
-            detail: content.cause
-              ? teaCauseLabels[content.cause]()
-              : m.tea_not_given(),
-          },
-          {
-            term: m.tea_field_text(),
-            detail: content.text ? (
-              <span className="whitespace-pre-wrap break-words font-normal">
-                {content.text}
-              </span>
-            ) : (
-              m.tea_not_given()
-            ),
-          },
-        ]}
-      />
-    ) : (
-      <p>{m.case_document_empty()}</p>
-    )
+  const read = () => {
+    const { text, rows } = teaReportRows(content, errorType, page.names)
+    return content ? <DescriptionList items={rowItems(rows)} /> : <p>{text}</p>
+  }
 
   if (!doc.canSave) return <ReadOnly title={title}>{read()}</ReadOnly>
 
@@ -299,24 +229,17 @@ export function TeaTriageSection(
   const title = sectionLabel(page.type, 'triage')
   const content = doc.content
 
-  const read = () =>
-    content ? (
+  const read = () => {
+    const { text, rows } = teaTriageRows(content)
+    return content ? (
       <div className="flex flex-col gap-4">
-        <DescriptionList
-          items={[
-            {
-              term: m.tea_field_is_tea_error(),
-              detail: content.isTeaError
-                ? m.tea_is_tea_error_yes()
-                : m.tea_is_tea_error_no(),
-            },
-          ]}
-        />
-        <p className="whitespace-pre-wrap break-words">{content.text}</p>
+        <DescriptionList items={rowItems(rows)} />
+        <p className="whitespace-pre-wrap break-words">{text}</p>
       </div>
     ) : (
-      <p>{m.case_document_empty()}</p>
+      <p>{text}</p>
     )
+  }
 
   if (!doc.canSave) return <ReadOnly title={title}>{read()}</ReadOnly>
 

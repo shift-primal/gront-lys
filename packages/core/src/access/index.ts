@@ -22,6 +22,7 @@ export {
   inAudience,
   isCaseLeader,
 } from './case.ts'
+export { canPrintCase } from './print.ts'
 export {
   type SchoolActionKey,
   schoolActionKeys,
