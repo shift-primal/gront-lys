@@ -12,6 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import { caseFile } from './case.ts'
+import { changeNotice } from './change-notice.ts'
 import { member } from './member.ts'
 import { annualPlan } from './plan.ts'
 import { appRole } from './roles.ts'
@@ -40,6 +41,8 @@ export const auditEvent = schoolTable(
     subjectMemberId: uuid('subject_member_id'),
     subjectPlanId: uuid('subject_plan_id'),
     subjectCaseId: uuid('subject_case_id'),
+    // The sent letter a reprint printed (spec 0038, AC-20); null for the pending letter.
+    subjectChangeNoticeId: uuid('subject_change_notice_id'),
     // Whether a case printout included the internal notes; set exactly for `case_printed`.
     withNotes: boolean('with_notes'),
     // The Better Auth session. No foreign key: sessions are deleted long before the row.
@@ -67,6 +70,11 @@ export const auditEvent = schoolTable(
         columns: [t.schoolId, t.subjectCaseId],
         foreignColumns: [caseFile.schoolId, caseFile.id],
       }).onDelete('restrict'),
+      foreignKey({
+        name: 'audit_event_change_notice_fk',
+        columns: [t.schoolId, t.subjectChangeNoticeId],
+        foreignColumns: [changeNotice.schoolId, changeNotice.id],
+      }).onDelete('restrict'),
       // Once per session, kind and subject: an insert `on conflict do nothing` keeps it so even
       // when two tabs race, and needs no SELECT right. A printout is a row every time.
       uniqueIndex('audit_event_read_once')
@@ -84,7 +92,8 @@ export const auditEvent = schoolTable(
         sql`(subject_member_id is not null) = (kind = 'teacher_card_viewed')
           and (subject_plan_id is not null) = (kind = 'plan_printed')
           and (subject_case_id is not null) = (kind = 'case_printed')
-          and (with_notes is not null) = (kind = 'case_printed')`,
+          and (with_notes is not null) = (kind = 'case_printed')
+          and (subject_change_notice_id is null or kind = 'change_notice_printed')`,
       ),
       // Only the active faglig leder reads the log (AC-7).
       pgPolicy('audit_event_app_leader_select', {

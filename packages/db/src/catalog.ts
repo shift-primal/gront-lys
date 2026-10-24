@@ -73,6 +73,7 @@ export const platformLogAppColumns: readonly string[] = [
 export const appendOnlyTriggerTables: readonly string[] = [
   'audit_event',
   'case_event',
+  'change_notice',
   'class_authorisation_check',
   'member_event',
   'plan_event',
@@ -84,10 +85,12 @@ export const appendOnlyTriggerTables: readonly string[] = [
 // `member_invite`: accepting a link deletes it (spec 0008). The teacher card tables: the leader
 // removes a health date or a competence typed by mistake (spec 0013), and a class authorisation
 // still waiting for its first check (spec 0015); policies keep it leader only. `case_link`: only a
-// `related` link, both ends visible (spec 0019, AC-9).
+// `related` link, both ends visible (spec 0019, AC-9). `change_notice_entry`: a pending manual
+// entry or dismissal (spec 0038, AC-8, AC-9); its guard refuses one on a sent letter.
 export const tablesAppMayDelete: readonly string[] = [
   'case_link',
   'case_person',
+  'change_notice_entry',
   'class_authorisation',
   'member_invite',
   'teacher_approval_period',
@@ -357,13 +360,13 @@ export function definerFunctionProblems(
   )
 }
 
-// `prune_audit_log` deletes from the four logs as their owner, so the triggers' owner rule holds
+// `prune_audit_log` deletes from the logs and old change notices as their owner, so the triggers' owner rule holds
 // only while the function's owner owns every one of them (spec 0016, AC-8).
 export async function pruneOwnerProblems(db: Queryable): Promise<string[]> {
   const { rows } = await db.query<{ table: string }>(
     `select c.relname as "table" from pg_class c
        where c.relnamespace = 'public'::regnamespace
-         and c.relname = any (array['member_event', 'school_event', 'audit_event', 'platform_event'])
+         and c.relname = any (array['member_event', 'school_event', 'audit_event', 'platform_event', 'change_notice', 'change_notice_entry'])
          and c.relowner <> (select p.proowner from pg_proc p
            where p.proname = 'prune_audit_log' and p.pronamespace = 'public'::regnamespace)
        order by 1`,

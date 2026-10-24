@@ -14,6 +14,22 @@ export const schoolEventKinds = [
 ] as const
 export const schoolEventKindSchema = z.enum(schoolEventKinds)
 export type SchoolEventKind = z.infer<typeof schoolEventKindSchema>
+// The change notice's own steps (spec 0038, AC-16), in the same log but never reportable.
+export const changeNoticeEventKinds = [
+  'change_notice_started',
+  'change_notice_sent',
+  'change_line_dismissed',
+  'change_line_restored',
+  'change_entry_added',
+  'change_entry_removed',
+] as const
+export type ChangeNoticeEventKind = (typeof changeNoticeEventKinds)[number]
+// Every kind `school_event` holds; the list generates the CHECK.
+export const schoolLogKinds = [
+  ...schoolEventKinds,
+  ...changeNoticeEventKinds,
+] as const
+export type SchoolLogKind = (typeof schoolLogKinds)[number]
 
 // An optional text field: trimmed, and an empty one is stored as nothing (AC-3).
 const optionalText = (max: number) =>

@@ -9,6 +9,8 @@ export const auditEventKinds = [
   'plan_printed',
   'case_printed',
   'approvals_printed',
+  // The change notice letter (spec 0038, AC-20).
+  'change_notice_printed',
 ] as const
 export const auditEventKindSchema = z.enum(auditEventKinds)
 export type AuditEventKind = z.infer<typeof auditEventKindSchema>
@@ -20,6 +22,7 @@ export const printedAuditKinds = [
   'plan_printed',
   'case_printed',
   'approvals_printed',
+  'change_notice_printed',
 ] as const satisfies readonly AuditEventKind[]
 export type PrintedAuditKind = (typeof printedAuditKinds)[number]
 // The reads recorded once per session.

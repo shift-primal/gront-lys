@@ -491,6 +491,9 @@ export type AuditPruneCounts = {
   readonly schoolEventsDeleted: number
   readonly auditEventsDeleted: number
   readonly platformEventsDeleted: number
+  // Letters older than five years, never a school's newest (spec 0038, AC-17).
+  readonly changeNoticesDeleted: number
+  readonly changeNoticeEntriesDeleted: number
 }
 
 // Retention (spec 0016, AC-9): `prune_audit_log()` deletes changes and printouts older than five
@@ -508,5 +511,7 @@ export async function pruneAuditLog(platform: Db): Promise<AuditPruneCounts> {
     schoolEventsDeleted: count('school_event'),
     auditEventsDeleted: count('audit_event'),
     platformEventsDeleted: count('platform_event'),
+    changeNoticesDeleted: count('change_notice'),
+    changeNoticeEntriesDeleted: count('change_notice_entry'),
   }
 }

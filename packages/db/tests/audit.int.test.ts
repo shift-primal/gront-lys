@@ -136,7 +136,7 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
       expect(state).toEqual({ ok: true, value: '42501' })
     })
 
-    // Spec 0036 adds a printout's plan or case and its notes flag (AC-15).
+    // Spec 0036 adds a printout's plan or case and its notes flag (AC-15), spec 0038 the letter.
     it('holds ids, a kind, a session and a time only (AC-13)', async () => {
       const { rows } = await dbs.owner.query<{ column_name: string }>(
         `select column_name from information_schema.columns
@@ -150,6 +150,7 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
         'school_id',
         'session_id',
         'subject_case_id',
+        'subject_change_notice_id',
         'subject_member_id',
         'subject_plan_id',
         'updated_at',
@@ -555,6 +556,8 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
         schoolEventsDeleted: 1,
         auditEventsDeleted: 1,
         platformEventsDeleted: 1,
+        changeNoticesDeleted: 0,
+        changeNoticeEntriesDeleted: 0,
       })
       const after = await oldestIn()
       expect(after?.changes.getTime()).toBeGreaterThan(

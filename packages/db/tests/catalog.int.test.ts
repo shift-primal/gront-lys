@@ -315,6 +315,9 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
       case_link: ['DELETE', 'INSERT', 'SELECT'],
       case_person: ['DELETE', 'INSERT', 'SELECT'],
       case_section: ['INSERT', 'SELECT', 'UPDATE'],
+      // Append only letters; a pending entry is attached (notice_id only) or deleted (spec 0038).
+      change_notice: ['INSERT', 'SELECT'],
+      change_notice_entry: all,
       // The leader ends an authorisation, or deletes one still waiting; checks are only inserted
       // (spec 0015).
       class_authorisation: all,
@@ -359,7 +362,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     })
   })
 
-  it('gives the app role DELETE or TRUNCATE on no school table but case_link, case_person, member_invite, a waiting class authorisation and the teacher card, approval period and etterutdanning included (members are never hard deleted)', async () => {
+  it('gives the app role DELETE or TRUNCATE on no school table but case_link, case_person, a pending change notice entry, member_invite, a waiting class authorisation and the teacher card, approval period and etterutdanning included (members are never hard deleted)', async () => {
     const { rows } = await dbs.owner.query<{
       table: string
       canDelete: boolean
@@ -380,6 +383,7 @@ describe.skipIf(!testEnv)('tenancy catalog guard (AC-10)', () => {
     expect(rows.filter((r) => r.canDelete).map((r) => r.table)).toEqual([
       'case_link',
       'case_person',
+      'change_notice_entry',
       'class_authorisation',
       'member_invite',
       'teacher_approval_period',
