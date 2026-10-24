@@ -57,6 +57,7 @@ Change the declaration and add one flow, as spec 0019 did for the controller.
 
 - The plain move `reported` → `correcting` stays in `steps`, so `changeStep` still accepts it (the registry checks only the step table). The page never offers it as a plain move: every move to `correcting` is the "Start retting" dialog. A case moved that way has no corrector, and its leaders and owner write the fix.
 - `investigation` is labelled "Årsak" now, on the page and in the timeline.
+- "Meldingen" stays editable by leaders and the owner at `correcting` (it was until `investigating`), since the fix is when a wrong date shows; a saved correction still ends the four day due date.
 - `stepMovers.correcting` names `corrector`, which makes it a step role: leaving the step removes it (`leavingStep`), and `addPerson` refuses it.
 
 ## Build plan

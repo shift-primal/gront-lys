@@ -375,7 +375,8 @@ export const teaDeviation = defineCaseType({
   // Each section is written at its own step, so the record reads in order (AC-4); the cause and
   // the varsling are parts the leader adds along the way (spec 0035, AC-6).
   sectionSteps: {
-    report: ['reported', 'investigating'],
+    // Still fixable while the TSK fix is under way, since that is when a wrong date shows.
+    report: ['reported', 'investigating', 'correcting'],
     triage: ['reported'],
     investigation: ['reported', 'investigating', 'correcting', 'verifying'],
     correction: ['correcting'],

@@ -36,6 +36,7 @@ import {
 } from '../../../src/features/meetings/actions.ts'
 import {
   createTeaDeviationAction,
+  startTeaCorrectionAction,
   type TeaReportData,
 } from '../../../src/features/tea/actions.ts'
 import { listTeaDeviationsAction } from '../../../src/features/tea/list-actions.ts'
@@ -503,31 +504,38 @@ describe.skipIf(!testEnv)(
           })
         ).ok,
       ).toBe(true)
-      for (const [key, content, to] of [
-        [
-          'triage',
-          { isTeaError: true, text: 'Timen mangler.' },
-          'investigating',
-        ],
-        [
-          'investigation',
-          { cause: 'human_error', text: 'Glemt etter timen.' },
-          'correcting',
-        ],
-        [
-          'correction',
-          { action: 'Meldt inn i TSK.', registeredOn: today },
-          'notifying',
-        ],
-        [
-          'notification',
-          { decision: 'not_reportable', reason: 'Rettet innen fristen.' },
-          'verifying',
-        ],
-      ] as const) {
-        await save('deputy', refA, key, content)
-        await move('deputy', refA, to)
-      }
+      // The deputy hands the fix to the office (spec 0035, AC-2), whose I dag shows it (AC-5).
+      const started = await page('deputy', refA)
+      expect(
+        (
+          await runSchoolAction(deps('deputy'), {
+            action: 'case.update',
+            data: {
+              slug: school.slug,
+              caseId: started.caseId,
+              seenEventId: started.seenEventId,
+              expectedVersion: started.version,
+              correctorMemberId: id(members, 'office'),
+            },
+            handler: startTeaCorrectionAction,
+          })
+        ).ok,
+      ).toBe(true)
+      expect(
+        (await inbox('office')).find((i) => i.reference === refA),
+      ).toMatchObject({
+        group: 'skriv',
+        reason: { kind: 'tea_correct' },
+        action: 'skriv',
+      })
+      await save('office', refA, 'correction', {
+        action: 'Meldt inn i TSK.',
+        registeredOn: today,
+      })
+      await move('office', refA, 'verifying')
+      // Off the case once it moves on (AC-4).
+      expect(await inbox('office')).toEqual([])
+      await expect(page('office', refA)).rejects.toThrow()
       const leader = await inbox('leader')
       expect(leader.find((i) => i.reference === refA)).toMatchObject({
         group: 'kontroll',

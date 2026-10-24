@@ -562,9 +562,17 @@ describe('one step at a time (spec 0021, AC-4)', () => {
         ctx,
       ).ok,
     ).toBe(true)
+    // The report stays fixable while the case is at correcting (spec 0035), not after.
     expect(
       saveTeaDocument(
         stateOf('correcting'),
+        { key: 'report', content: report, expectedVersion: 1 },
+        ctx,
+      ).ok,
+    ).toBe(true)
+    expect(
+      saveTeaDocument(
+        stateOf('verifying'),
         { key: 'report', content: report, expectedVersion: 1 },
         ctx,
       ),
