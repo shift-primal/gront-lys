@@ -16,7 +16,7 @@ From the faglig leder agent (2026-10-24), quoting [docs/legal](../../legal/).
 ## Decisions taken with Kasper (2026-10-24)
 
 - Plan the rest of this year: suggest only months still ahead; a line is never overdue for months before the plan existed; next year's plan comes up from 1 December.
-- A suggested line whose months have passed moves to the next month ahead (decision card; recommended option, pending his tap when this was written).
+- A suggested line whose months have passed moves to the next month ahead (decision card, confirmed by Kasper).
 
 ## Options considered
 
