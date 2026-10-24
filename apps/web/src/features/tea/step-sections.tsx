@@ -50,9 +50,9 @@ import {
   type TeaSectionProps,
 } from './tea-sections'
 
-// A TEA deviation's handling steps on the case page (spec 0021, AC-4, AC-6, AC-7): "Undersøkelse",
-// "Retting i TSK", "Varsling" and "Kontroll i TEA", each written only at its own step and saved on
-// its own through `saveCaseSection`, where core's `saveTeaDocument` checks it again. Earlier
+// A TEA deviation's handling steps on the case page (spec 0021, AC-4, AC-6, AC-7; spec 0035):
+// "Årsak", "Retting i TSK", "Varsling" and "Kontroll i TEA", each written only at its own steps and
+// saved on its own through `saveCaseSection`, where core's `saveTeaDocument` checks it again. Earlier
 // steps come read only, later ones not at all (`CasePageData`). After a send back or a reopen the
 // step must be saved again before the case moves on, even with the same content.
 
@@ -234,7 +234,8 @@ function investigationFormOf(
   return { cause: content?.cause ?? '', text: content?.text ?? '' }
 }
 
-// "Undersøkelse" (AC-4): the cause found and what the investigation showed, at `investigating`.
+// "Årsak" (AC-4): the cause found and what the investigation showed, added under "Legg til" from
+// `reported` to `verifying` (spec 0035, AC-6), and required at an old case's `investigating`.
 export function TeaInvestigationSection(
   props: TeaSectionProps & { readonly doc: DocumentData<TeaInvestigation> },
 ) {
@@ -506,7 +507,8 @@ function notificationFormOf(
 }
 
 // "Varsling" (AC-4): Statens vegvesen told on a day, or not reportable in the faglig leder's own
-// judgement with why, and their feedback, at `notifying` and still at `verifying`.
+// judgement with why, and their feedback, added under "Legg til" at `correcting` and `verifying`
+// (spec 0035, AC-6), and required at an old case's `notifying`.
 export function TeaNotificationSection(
   props: TeaSectionProps & { readonly doc: DocumentData<TeaNotification> },
 ) {
