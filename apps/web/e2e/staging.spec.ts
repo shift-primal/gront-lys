@@ -47,7 +47,11 @@ test('a signed out visit sees the landing page, and the sign in page, with no er
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await page.getByRole('main').getByRole('link', { name: 'Logg inn' }).click()
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Logg inn' })
+    .first()
+    .click()
   await expect(page).toHaveURL(/\/logg-inn$/)
   await expect(page.getByRole('button', { name: 'Logg inn' })).toBeVisible()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])

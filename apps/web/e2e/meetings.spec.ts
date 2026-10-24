@@ -391,6 +391,9 @@ test('a leader moves, holds and closes a meeting once its decision has a follow 
   await minutes.getByRole('button', { name: 'Endre' }).click()
   await minutes.getByLabel(/^Sammendrag/).fill('Vi gikk gjennom timene.')
   await minutes.getByRole('button', { name: 'Lagre referat og lukk' }).click()
+  // "Lagret" shows once the section is back in reading after its second reload; the text alone can
+  // show a moment before, and the body's fade in would then start while axe reads the page.
+  await expect(minutes.getByText('Lagret', { exact: true })).toBeVisible()
   await expect(minutes).toContainText('Vi gikk gjennom timene.')
   await expect(
     page.getByText('Opprett tiltak for 1 vedtak før møtet lukkes.').first(),
@@ -421,10 +424,11 @@ test('a leader moves, holds and closes a meeting once its decision has a follow 
   await expect(decisions).toContainText('Tiltak opprettet')
   await expect(decisions.getByRole('link', { name: 'TIL-1' })).toBeVisible()
   await page.getByRole('button', { name: 'Lukk saken' }).click()
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Lukk saken' })
-    .click()
+  const closeDialog = page.getByRole('dialog', { name: 'Lukk saken' })
+  await closeDialog.getByRole('button', { name: 'Lukk saken' }).click()
+  // "Lukket" can match before the move is done (the route line names that step too), so the
+  // dialog must be gone first, or it fades out while axe reads the page.
+  await expect(closeDialog).toHaveCount(0)
   await expect(
     page.getByText('Lukket').filter({ visible: true }).first(),
   ).toBeVisible()
