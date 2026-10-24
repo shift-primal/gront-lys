@@ -26,7 +26,7 @@ pnpm build                       # production build of web and worker
 pnpm typecheck                   # strict typecheck of every package
 pnpm db:generate && pnpm db:setup     # new migration from the Drizzle schema, then apply it and set role passwords
 pnpm lint                        # Biome check, Oxlint for @shadcn/lint, then the doc link check (lint:fix and format write Biome fixes)
-pnpm test                        # Vitest once (test:watch to keep it running)
+pnpm test                        # Vitest once, compiling i18n first (test:watch to keep it running)
 pnpm e2e                         # Playwright and axe against the dev server (Chromium)
 pnpm legal:refresh               # rebuild the Lovdata law text in docs/legal/
 pnpm email:preview               # React Email preview of every template on :3002
