@@ -182,7 +182,7 @@ Unchanged from spec 0017: the owner connection for people and classes, the app c
 
 - The usertest milestone (personas that work like real faglige ledere) updates `tasks.md` and `practice.md` to this story.
 - Staging reset to the new demo, at release time, Kasper's call.
-- A member without login (Per, Mats) cannot be named as a party or suggested affected on an avvik, though such a teacher is often the one it is about; the story uses labels. An app gap, filed as a GitHub issue.
+- A member without login (Per, Mats) cannot be named as a party or suggested affected on an avvik, though such a teacher is often the one it is about; the story uses labels. An app gap: [issue 225](https://github.com/shift-primal/gront-lys-app/issues/225).
 - Open with Statens vegvesen (the faglig leder agent could not settle it): does a separate first aid session for eight students count as "tilsvarende kurs" under tof § 7-4 (2)? The demo says the students retook the part; nothing in the app depends on it.
 
 ## Rationale
