@@ -16,8 +16,8 @@ From the faglig leder agent (2026-10-24), quoting [docs/legal](../../legal/).
 ## Decisions taken with Kasper (2026-10-24)
 
 - Senere grows to 90 days and adds the plan's lines by month, the lock date, next year's plan and approval windows; "Må fikses" gaps become top I dag items, ranked with overdue cases.
-- One row per person or class with a red gap (decision card; recommended option, pending his tap when this was written).
-- A missing annual plan is a row after the red gaps, in the warning tone (decision card; recommended option, pending). The grace day to 31 January comes from the legal check above.
+- One row per person or class with a red gap (decision card, confirmed by Kasper).
+- A missing annual plan is a row after the red gaps, in the warning tone (decision card, confirmed by Kasper). The grace day to 31 January comes from the legal check above.
 
 ## Options considered
 
