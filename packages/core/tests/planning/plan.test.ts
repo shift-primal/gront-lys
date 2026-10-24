@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addExecution,
+  addedAfterPeriod,
   addLine,
   countHospitering,
   creatableYears,
@@ -54,6 +55,7 @@ const line: PlanLineRow = {
   purpose: 'routine',
   source: 'by_hand',
   comment: undefined,
+  addedOn: '2027-01-02',
   removedAt: undefined,
   gapReason: undefined,
   version: 1,
@@ -88,9 +90,9 @@ const executionInput = {
 } as const
 
 describe('creatableYears and defaultLockOn (AC-1)', () => {
-  it('offers the current year, and the next from 1 November', () => {
-    expect(creatableYears(at('2027-10-31').now)).toEqual([2027])
-    expect(creatableYears(at('2027-11-01').now)).toEqual([2027, 2028])
+  it('offers the current year, and the next from 1 December (spec 0033, AC-7)', () => {
+    expect(creatableYears(at('2027-11-30').now)).toEqual([2027])
+    expect(creatableYears(at('2027-12-01').now)).toEqual([2027, 2028])
   })
 
   it('locks on 15 January, or a month on from a later start, never past New Year', () => {
@@ -520,6 +522,35 @@ describe('lineStatus (AC-12)', () => {
     expect(
       lineStatus(line, [], activeTeacher, late, { closedAt: new Date() }),
     ).toBe('planned')
+  })
+
+  it('is never overdue for a period that had ended when the line was added (spec 0033, AC-4)', () => {
+    const record = { ...line, addedOn: '2027-10-24' }
+    expect(addedAfterPeriod(record)).toBe(true)
+    expect(lineStatus(record, [], activeTeacher, at('2027-11-01').now)).toBe(
+      'planned',
+    )
+    expect(
+      lineStatus(record, counted, activeTeacher, at('2027-11-01').now),
+    ).toBe('done')
+    // Added on the period's last day, it is still measured.
+    const sameDay = { ...line, addedOn: '2027-03-31' }
+    expect(addedAfterPeriod(sameDay)).toBe(false)
+    expect(lineStatus(sameDay, [], activeTeacher, at('2027-04-02').now)).toBe(
+      'overdue',
+    )
+  })
+
+  it('stamps a line added by hand or with the plan with the Oslo day it was added (AC-3)', () => {
+    // 23:30 UTC on 31 October is 1 November in Oslo.
+    const ctx = { now: new Date('2027-10-31T23:30:00Z'), actor: leader }
+    const added = addLine(
+      { ...plan, lockOn: '2027-12-31' },
+      lineInput,
+      { member: activeTeacher, classOffered: true },
+      ctx,
+    )
+    expect(added.ok && added.value.insertLines?.[0]?.addedOn).toBe('2027-11-01')
   })
 })
 

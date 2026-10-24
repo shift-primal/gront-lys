@@ -401,8 +401,8 @@ export function e2eData() {
         [input.schoolId, input.year, `${input.year}-01-15`],
       )
       const line = await one<{ id: string }>(
-        `insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source)
-         values ($1, $2, $3, 'guidance', $4, $5, $6, 'routine', 'by_hand')
+        `insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source, added_on)
+         values ($1, $2, $3, 'guidance', $4, $5, $6, 'routine', 'by_hand', $5)
          returning id`,
         [
           input.schoolId,

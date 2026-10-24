@@ -95,7 +95,12 @@ export function periodText(period: PlanPeriod): string {
 export function statusBadge(
   status: LineStatus,
   daysLate: number | undefined,
+  addedLate = false,
 ): { readonly text: string; readonly tone: BadgeTone } {
+  // A line added after its period is a record of earlier work (spec 0033, AC-4).
+  if (status === 'planned' && addedLate) {
+    return { text: m.plan_status_added_late(), tone: 'neutral' }
+  }
   switch (status) {
     case 'done':
       return { text: m.plan_status_done(), tone: 'ok' }

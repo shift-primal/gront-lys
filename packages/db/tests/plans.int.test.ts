@@ -376,8 +376,8 @@ describe.skipIf(!testEnv)('annual plan (spec 0025)', () => {
     expect(
       await stateAs(
         leaderAccount,
-        sql`insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source)
-            values (${s.id}, ${planId}, ${office}, 'guidance', 'Kontor', '2026-05-01', '2026-05-31', 'routine', 'by_hand')`,
+        sql`insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source, added_on)
+            values (${s.id}, ${planId}, ${office}, 'guidance', 'Kontor', '2026-05-01', '2026-05-31', 'routine', 'by_hand', '2026-05-01')`,
       ),
     ).toBe('23514')
   })

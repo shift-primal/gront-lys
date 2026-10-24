@@ -292,6 +292,20 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
       'update plan_execution set withdrawn_at = $2, withdrawn_reason = $3 where id = $1',
       [executionId, now, 'Feil linje'],
     )
+    // Added in May for March, the line is a record of earlier work and never overdue (spec 0033,
+    // AC-4) ...
+    const record = await page(leaderUser)
+    if (!record.ok) throw new Error(record.error)
+    expect(record.value.teachers[0]?.lines[0]).toMatchObject({
+      status: 'planned',
+      addedLate: true,
+      daysLate: undefined,
+    })
+    // ... and one added before its month is overdue once the month has passed.
+    await dbs.owner.query(
+      `update plan_line set added_on = '2026-02-01' where id = $1`,
+      [lineId],
+    )
     const answer = await page(leaderUser)
     if (!answer.ok) throw new Error(answer.error)
     expect(answer.value.teachers[0]?.lines[0]).toMatchObject({
@@ -338,7 +352,10 @@ describe.skipIf(!testEnv)('the annual plan actions', () => {
     })
     expect(changed).toEqual({ ok: true, value: { id: lineId } })
     const after = (await lineView()).teachers[0]?.lines[0]
-    expect(after).toMatchObject({ comment: 'Elevens navn', version: 2 })
+    expect(after).toMatchObject({
+      comment: 'Elevens navn',
+      version: (before?.version ?? 0) + 1,
+    })
     const event = after?.history.at(-1)
     expect(event).toMatchObject({
       kind: 'line_changed',

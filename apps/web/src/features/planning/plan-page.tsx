@@ -246,6 +246,7 @@ export function PlanPage({
           schoolSlug={schoolSlug}
           year={view.year}
           lockOn={view.create.lockOn}
+          fromMonth={view.create.fromMonth}
           onOpenChange={closeFor('create')}
           onClosed={closed}
         />
@@ -406,6 +407,9 @@ function PlanHeader({
               </span>
             ),
           },
+          ...(plan.createdOn
+            ? [{ term: m.plan_field_created(), detail: day(plan.createdOn) }]
+            : []),
           {
             term: m.plan_field_method(),
             detail: (
@@ -824,9 +828,10 @@ export function LineHead({
     | 'gapReason'
     | 'status'
     | 'daysLate'
+    | 'addedLate'
   >
 }) {
-  const badge = statusBadge(line.status, line.daysLate)
+  const badge = statusBadge(line.status, line.daysLate, line.addedLate)
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">

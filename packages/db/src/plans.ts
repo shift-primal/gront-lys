@@ -105,6 +105,7 @@ function lineRow(r: LineRecord): PlanLineRow {
     purpose: r.purpose,
     source: r.source,
     comment: r.comment ?? undefined,
+    addedOn: r.addedOn,
     removedAt: r.removedAt ?? undefined,
     gapReason: r.gapReason ?? undefined,
     version: r.version,
@@ -635,7 +636,11 @@ async function replayedPlan(
 // in planRoles with their start date, and the classes offered now.
 export async function readSuggestions(
   tx: Tx,
-  input: { readonly year: number; readonly topics: SuggestionTopics },
+  input: {
+    readonly year: number
+    readonly now: Date
+    readonly topics: SuggestionTopics
+  },
 ): Promise<readonly SuggestedLine[]> {
   const [lastYear] = await tx
     .select({ id: annualPlan.id })
@@ -675,6 +680,7 @@ export async function readSuggestions(
   )
   return suggestLines({
     year: input.year,
+    now: input.now,
     lastYear: lines,
     members: members.map(
       (m): SuggestionMember => ({
@@ -719,9 +725,13 @@ export async function createPlanRecord(
   const topics = input.topics
   const lines =
     topics && keep.size > 0 && !existing
-      ? (await readSuggestions(tx, { year: input.form.year, topics })).filter(
-          (l) => keep.has(l.key),
-        )
+      ? (
+          await readSuggestions(tx, {
+            year: input.form.year,
+            now: input.now,
+            topics,
+          })
+        ).filter((l) => keep.has(l.key))
       : []
   const change = createPlan(
     input.form,

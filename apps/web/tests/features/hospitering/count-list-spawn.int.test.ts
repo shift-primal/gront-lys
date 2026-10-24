@@ -174,8 +174,8 @@ describe.skipIf(!testEnv)('hospitering: count, list and spawn', () => {
       planId = plan.rows[0]?.id
     }
     const line = await dbs.owner.query<{ id: string }>(
-      `insert into plan_line (school_id, plan_id, member_id, kind, class_code, topic, period_start, period_end, purpose, source)
-       values ($1, $2, $3, 'guidance', 'A', $4, $5, $6, 'routine', 'by_hand') returning id`,
+      `insert into plan_line (school_id, plan_id, member_id, kind, class_code, topic, period_start, period_end, purpose, source, added_on)
+       values ($1, $2, $3, 'guidance', 'A', $4, $5, $6, 'routine', 'by_hand', $5) returning id`,
       [school.id, planId, who(name), topic, `${year}-01-01`, `${year}-12-31`],
     )
     const id = line.rows[0]?.id

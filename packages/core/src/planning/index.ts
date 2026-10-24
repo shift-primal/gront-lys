@@ -92,6 +92,7 @@ export {
 } from './period.ts'
 export {
   addExecution,
+  addedAfterPeriod,
   addLine,
   countHospitering,
   counts,
@@ -128,6 +129,7 @@ export {
   planStatusFilters,
 } from './plan.ts'
 export {
+  firstMonthAhead,
   type SuggestedLine,
   type SuggestionMember,
   type SuggestionTopics,

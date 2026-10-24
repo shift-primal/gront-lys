@@ -40,9 +40,10 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
     routine: 'Årlig oppfølging',
   }
   const topicsOf = { topics }
-  // 2026: last year's plan, made in March; 2027's, made in November.
+  // 2026: last year's plan, made in March; 2027's, made in December, once next year's plan
+  // opens (spec 0033, AC-7).
   const march = new Date('2026-03-10T11:00:00Z')
-  const november = new Date('2026-11-05T11:00:00Z')
+  const december = new Date('2026-12-05T11:00:00Z')
   const lastPlan = randomUUID()
   const lastLine = randomUUID()
   const leaverLine = randomUUID()
@@ -158,7 +159,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
     )
 
     const suggested = await asLeader((tx) =>
-      readSuggestions(tx, { year: 2027, ...topicsOf }),
+      readSuggestions(tx, { year: 2027, now: december, ...topicsOf }),
     )
     expect(
       suggested.map((l) => [
@@ -189,7 +190,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
       createPlanRecord(tx, {
         schoolId: s.id,
         actor,
-        now: november,
+        now: december,
         topics,
         form: {
           id: plan,
@@ -236,7 +237,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
 
   it('changes a line freely on the lock date, and only with a reason the day after (AC-4, AC-5, AC-6)', async () => {
     const line = randomUUID()
-    expect((await addLineAt(november, lineForm(line, plan, veteran))).ok).toBe(
+    expect((await addLineAt(december, lineForm(line, plan, veteran))).ok).toBe(
       true,
     )
     const change = (now: Date, over: Record<string, unknown>) =>
@@ -444,14 +445,14 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
 
   it('redacts a change and replaces the live text it set, once, and never an event without text (AC-5)', async () => {
     const line = randomUUID()
-    expect((await addLineAt(november, lineForm(line, plan, veteran))).ok).toBe(
+    expect((await addLineAt(december, lineForm(line, plan, veteran))).ok).toBe(
       true,
     )
     const changed = await asLeader((tx, actor) =>
       changePlanLineRecord(tx, {
         schoolId: s.id,
         actor,
-        now: november,
+        now: december,
         form: {
           ...lineForm(line, plan, veteran),
           lineId: line,
@@ -478,7 +479,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
         redactPlanEventRecord(tx, {
           schoolId: s.id,
           actor,
-          now: november,
+          now: december,
           form: { eventId, reason: 'Navn på elev' },
         }),
       )
@@ -503,15 +504,15 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
 
   it('answers id_conflict for a line form id sent again with other content (AC-18, issue 167)', async () => {
     const line = randomUUID()
-    expect((await addLineAt(november, lineForm(line, plan, veteran))).ok).toBe(
+    expect((await addLineAt(december, lineForm(line, plan, veteran))).ok).toBe(
       true,
     )
-    expect(await addLineAt(november, lineForm(line, plan, veteran))).toEqual({
+    expect(await addLineAt(december, lineForm(line, plan, veteran))).toEqual({
       ok: true,
       value: { id: line, replayed: true },
     })
     expect(
-      await addLineAt(november, {
+      await addLineAt(december, {
         ...lineForm(line, plan, veteran),
         topic: 'Annet',
       }),
@@ -523,7 +524,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
         createPlanRecord(tx, {
           schoolId: s.id,
           actor,
-          now: november,
+          now: december,
           form: { id: plan, year: 2027, lockOn: '2027-01-15' },
         }),
       ),
@@ -534,7 +535,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
         createPlanRecord(tx, {
           schoolId: s.id,
           actor,
-          now: november,
+          now: december,
           form: { id: plan, year: 2027, lockOn: '2027-03-01' },
         }),
       ),
@@ -543,8 +544,8 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
 
   it('compares a repeated plan form with the method it wrote, nothing once that is redacted (AC-18)', async () => {
     const id = randomUUID()
-    // A year no other test makes a plan for, made the November before.
-    const now = new Date('2030-11-05T11:00:00Z')
+    // A year no other test makes a plan for, made the December before.
+    const now = new Date('2030-12-05T11:00:00Z')
     const form = {
       id,
       year: 2031,
@@ -591,7 +592,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
 
   it('answers the loser of two raced redactions as already redacted (AC-5)', async () => {
     const line = randomUUID()
-    expect((await addLineAt(november, lineForm(line, plan, veteran))).ok).toBe(
+    expect((await addLineAt(december, lineForm(line, plan, veteran))).ok).toBe(
       true,
     )
     const [added] = (
@@ -605,7 +606,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
         redactPlanEventRecord(tx, {
           schoolId: s.id,
           actor,
-          now: november,
+          now: december,
           form: { eventId: added?.id ?? '', reason: 'Navn' },
         }),
       )
@@ -620,8 +621,8 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
     const line = randomUUID()
     const form = lineForm(line, plan, veteran)
     const answers = await Promise.all([
-      addLineAt(november, form),
-      addLineAt(november, form),
+      addLineAt(december, form),
+      addLineAt(december, form),
     ])
     expect(answers.map((a) => a.ok && a.value.replayed).sort()).toEqual([
       false,
@@ -681,7 +682,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
         [plan],
       )
     ).rows as { id: string }[]
-    const withdraw = sql`update plan_execution set withdrawn_at = ${november}, withdrawn_reason = 'Feil linje' where id = ${execution?.id ?? ''}`
+    const withdraw = sql`update plan_execution set withdrawn_at = ${december}, withdrawn_reason = 'Feil linje' where id = ${execution?.id ?? ''}`
     expect(await leaderState(withdraw)).toBe('ok')
     // The same values again change nothing; another reason is a second withdrawal.
     expect(await leaderState(withdraw)).toBe('ok')
@@ -692,7 +693,7 @@ describe.skipIf(!testEnv)('annual plan edits (spec 0025)', () => {
     ).toBe('42501')
     expect(
       await leaderState(
-        sql`update plan_execution set teacher_confirmed_at = ${november} where id = ${execution?.id ?? ''}`,
+        sql`update plan_execution set teacher_confirmed_at = ${december} where id = ${execution?.id ?? ''}`,
       ),
     ).toBe('42501')
   })
