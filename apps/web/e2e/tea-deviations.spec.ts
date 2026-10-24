@@ -12,6 +12,7 @@ import { holdToasts, settled } from './support/settled'
 
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const phone = { width: 390, height: 844 }
+const tablet = { width: 820, height: 1180 }
 
 async function axeViolations(page: Page) {
   const release = await holdToasts(page)
@@ -43,13 +44,10 @@ function dayBefore(day: string): string {
 // Spec 0021, AC-2 to AC-5: a teacher reports a TEA deviation from the inbox at 390px, the form
 // refuses a fødselsnummer and hides the TSK date for training never reported, the receipt names
 // the reference, and the case page shows the reporter their report only. The faglig leder sees
-// the title without the elevnummer, the four day chip, the deadline's help text and the triage.
+// the title without the elevnummer, the four day chip, the deadline's help text and "Start
+// retting" (spec 0035).
 
-// The record's main action while a step's section is unwritten (spec 0032, AC-17).
-const taskButton =
-  /^Skriv (vurderingen|undersøkelsen|rettingen|varslingen|kontrollen)$/
-
-test('a teacher reports a TEA deviation, and the faglig leder sees it at triage', async ({
+test('a teacher reports a TEA deviation, and the faglig leder sees it ready to start', async ({
   browser,
   baseURL,
   data,
@@ -159,8 +157,12 @@ test('a teacher reports a TEA deviation, and the faglig leder sees it at triage'
   await expect(
     lm.getByText('Det er en tidlig lesning av forskriften', { exact: false }),
   ).toBeVisible()
+  // No triage to write first: the main action starts the correction (spec 0035, AC-2).
   await expect(
     lm.getByRole('heading', { name: 'Vurdering av meldingen' }),
+  ).toHaveCount(0)
+  await expect(
+    lm.getByRole('button', { name: 'Start retting' }).first(),
   ).toBeVisible()
   await expect(
     lm.getByRole('heading', { name: 'Meldingen', exact: true }),
@@ -170,11 +172,12 @@ test('a teacher reports a TEA deviation, and the faglig leder sees it at triage'
   await asLeader.context.close()
 })
 
-// Spec 0021, AC-4, AC-6, AC-7, AC-9: the faglig leder works a TEA deviation one step at a time
-// at 390px, each step's section saved before its move, the correction's late flag computed by
-// the server, the check in TEA, and the final report shared with the reporter, who reads it and
-// nothing of the handling.
-test('the faglig leder works a TEA deviation to its final report', async ({
+// Spec 0035 on spec 0021's AC-6, AC-7 and AC-9: a teacher reports "Ikke meldt inn" for their own
+// lesson; the faglig leder hands the fix to them at 390px; the teacher finds "Rett i TSK" on I dag
+// on a tablet, fixes it and sends it on; the faglig leder adds the check in TEA under "Legg til",
+// closes it and shares the final report with the reporter, who reads it and nothing of the
+// handling.
+test('the faglig leder hands the TSK fix to the teacher, and closes the case', async ({
   browser,
   baseURL,
   data,
@@ -199,9 +202,9 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   const base = `/s/${school.slug}`
   const today = osloDay(new Date())
 
-  // The teacher reports it.
+  // The teacher reports it, naming themself as the one who held the lesson, on the school iPad.
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher, {
-    viewport: phone,
+    viewport: tablet,
   })
   const tp = asTeacher.page
   await open(tp, `${base}/meld/tea`)
@@ -209,6 +212,10 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   await tp.getByLabel('Klasse').selectOption({ label: 'Klasse B' })
   await tp.getByLabel('Hva er feil?').selectOption({ label: 'Ikke meldt inn' })
   await tp.getByLabel('Når ble opplæringen gjennomført?').fill(dayBefore(today))
+  await tp.getByRole('button', { name: /Flere detaljer/ }).click()
+  await tp
+    .getByLabel('Lærer som hadde opplæringen')
+    .selectOption({ label: 'Tor Lærer' })
   await tp
     .getByLabel('Hvor ble feilen oppdaget?')
     .selectOption({ label: 'Ved innmelding' })
@@ -217,87 +224,84 @@ test('the faglig leder works a TEA deviation to its final report', async ({
     tp.getByRole('heading', { name: 'TEA-avvik TEA-1 er meldt' }),
   ).toBeVisible()
 
+  // The faglig leder starts the correction, with the teacher who held the lesson filled in.
   const asLeader = await signedInContext(browser, baseURL ?? '', leader, {
     viewport: phone,
   })
   const page = asLeader.page
   await open(page, `${base}/saker/TEA-1`)
   const main = page.getByRole('main')
-  const move = async (name: string) => {
-    // Once the step's section is saved, its "Skriv …" task gives the main place to the move.
-    await expect(main.getByRole('button', { name: taskButton })).toHaveCount(0)
-    await main.getByRole('button', { name }).click()
-    const dialog = page.getByRole('dialog', { name })
-    await dialog.getByRole('button', { name }).click()
-    await expect(dialog).toBeHidden()
-  }
-  // A step's section opens on load; one reached by a move may still be folded.
-  const edit = async (name: string) => {
-    await unfold(page, name)
-    const region = main.getByRole('region', { name })
-    await region.getByRole('button', { name: 'Endre' }).click()
-    return region
-  }
+  await main.getByRole('button', { name: 'Start retting' }).first().click()
+  const startDialog = page.getByRole('dialog', { name: 'Start retting' })
+  await expect(
+    startDialog.getByLabel(/^Hvem retter i TSK\?/).locator('option:checked'),
+  ).toHaveText('Tor Lærer')
+  await expect(
+    startDialog.getByText(
+      'Den som retter, må ha egen tilgang til TSK-registeret.',
+    ),
+  ).toBeVisible()
+  expect(await axeViolations(page), 'axe on Start retting').toEqual([])
+  await startDialog.getByRole('button', { name: 'Start retting' }).click()
+  await expect(startDialog).toBeHidden()
+  await expect(
+    main.getByText('Rettes i TSK').filter({ visible: true }).first(),
+  ).toBeVisible()
 
-  // While the step's section is unwritten, the main action writes it (spec 0032, AC-17): it opens
-  // the section's form and puts focus in its first field.
-  await main.getByRole('button', { name: 'Skriv vurderingen' }).click()
-  await expect(main.getByLabel(/^Er dette en TEA-feil\?/)).toBeFocused()
-  const triage = main.getByRole('region', { name: 'Vurdering av meldingen' })
-  await triage
-    .getByLabel(/^Er dette en TEA-feil\?/)
-    .selectOption({ label: 'Ja, det er en TEA-feil' })
-  await triage
-    .getByRole('textbox', { name: /^Vurdering/ })
-    .fill('Gjelder innmelding i TSK.')
-  await triage.getByRole('button', { name: 'Lagre' }).click()
-  await expect(triage).toContainText('Gjelder innmelding i TSK.')
-  await move('Start undersøkelsen')
-
-  const investigation = await edit('Undersøkelse')
-  await investigation
-    .getByLabel(/^Årsak/)
-    .selectOption({ label: 'Menneskelig feil' })
-  await investigation
-    .getByLabel(/^Hva viste undersøkelsen\?/)
-    .fill('Timen ble glemt etter kjøringen.')
-  expect(await axeViolations(page), 'axe on the investigation').toEqual([])
-  await investigation.getByRole('button', { name: 'Lagre' }).click()
-  await expect(investigation).toContainText('Timen ble glemt etter kjøringen.')
-  await move('Gå til retting i TSK')
-
-  const correction = await edit('Retting i TSK')
+  // The teacher finds it on I dag as theirs to fix, and fixes it on the tablet.
+  await open(tp, `${base}/i-dag`)
+  await expect(tp.getByText('Rett i TSK.')).toBeVisible()
+  await open(tp, `${base}/saker/TEA-1`)
+  const tm = tp.getByRole('main')
+  await expect(tm.getByText('40213')).toBeVisible()
+  await tm.getByRole('button', { name: 'Skriv rettingen' }).click()
+  const correction = tm.getByRole('region', { name: 'Retting i TSK' })
   await correction
     .getByLabel(/^Hva ble gjort i TSK\?/)
     .fill('Opplæringen er meldt inn.')
   await correction
     .getByLabel(/^Når ble det registrert riktig i TSK\?/)
     .fill(today)
+  await expect(
+    correction.getByLabel(/^Hvem registrerte det\?/).locator('option:checked'),
+  ).toHaveText('Tor Lærer')
+  await correction.getByLabel(/^Elevfortegnelsen er også rettet/).check()
+  expect(await axeViolations(tp), 'axe on the fix').toEqual([])
+  expect(await sideways(tp), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await correction.getByRole('button', { name: 'Lagre' }).click()
   // Registered the day after the training, within the four days: "I tide", from the server.
   await expect(correction).toContainText('I tide')
-  await move('Gå til varsling')
+  await tm.getByRole('button', { name: 'Send til faglig leder' }).click()
+  const send = tp.getByRole('dialog', { name: 'Send til faglig leder' })
+  await send.getByRole('button', { name: 'Send til faglig leder' }).click()
+  await expect(send).toBeHidden()
 
-  const notification = await edit('Varsling')
-  await notification
-    .getByRole('radio', { name: /^Ikke meldepliktig etter min vurdering/ })
-    .check()
-  await notification
-    .getByLabel(/^Hvorfor er det ikke meldepliktig\?/)
-    .fill('Rettet innen fristen.')
-  expect(await axeViolations(page), 'axe on the notification').toEqual([])
-  expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
-  await notification.getByRole('button', { name: 'Lagre' }).click()
-  await expect(notification).toContainText('Rettet innen fristen.')
-  await move('Gå til kontroll i TEA')
-
-  const verification = await edit('Kontroll i TEA')
+  // The faglig leder: the fix, "Legg til" for the parts the case may need, and the close.
+  await open(page, `${base}/saker/TEA-1`)
+  await expect(
+    main.getByText('Til faglig leder').filter({ visible: true }).first(),
+  ).toBeVisible()
+  const parts = main.getByRole('region', { name: 'Legg til' })
+  await expect(parts.getByRole('button')).toHaveText([
+    'Årsak',
+    'Varsling',
+    'Kontroll i TEA',
+  ])
+  expect(await axeViolations(page), 'axe on Til faglig leder').toEqual([])
+  await parts.getByRole('button', { name: 'Kontroll i TEA' }).click()
+  const verification = main.getByRole('region', { name: 'Kontroll i TEA' })
+  await expect(
+    verification.getByLabel(/^Når kontrollerte du i TEA\?/),
+  ).toBeFocused()
   await verification.getByLabel(/^Når kontrollerte du i TEA\?/).fill(today)
   await verification.getByRole('radio', { name: /^Riktig i TEA nå/ }).check()
-  expect(await axeViolations(page), 'axe on the verification').toEqual([])
   await verification.getByRole('button', { name: 'Lagre' }).click()
   await expect(verification).toContainText('Riktig i TEA nå')
-  await move('Lukk saken')
+  await expect(parts.getByRole('button')).toHaveText(['Årsak', 'Varsling'])
+  await main.getByRole('button', { name: 'Lukk saken' }).click()
+  const close = page.getByRole('dialog', { name: 'Lukk saken' })
+  await close.getByRole('button', { name: 'Lukk saken' }).click()
+  await expect(close).toBeHidden()
 
   // The final report on the closed case, shared with the reporter.
   await unfold(page, 'Sluttrapport')
@@ -313,7 +317,7 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   expect(await sideways(page), 'horizontal page scroll').toBeLessThanOrEqual(0)
   await asLeader.context.close()
 
-  // The reporter reads the shared final report, never the handling.
+  // The reporter reads the shared final report, never the handling, and no longer the fix.
   await open(tp, `${base}/saker/TEA-1`)
   const theirs = tp.getByRole('main')
   await expect(
@@ -321,7 +325,7 @@ test('the faglig leder works a TEA deviation to its final report', async ({
   ).toContainText('Rettet i TSK og kontrollert i TEA.')
   for (const hidden of [
     'Vurdering av meldingen',
-    'Undersøkelse',
+    'Årsak',
     'Retting i TSK',
     'Varsling',
     'Kontroll i TEA',
