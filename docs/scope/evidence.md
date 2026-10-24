@@ -15,10 +15,10 @@ Bring in records from before the school used the system (F-081): a "historical r
 **Done when:** a faglig leder can upload a spreadsheet, see a preview with row errors, and import valid rows; every imported or backfilled record carries the backfill label everywhere it shows; nothing is notified.
 Tasks: [issue 146](https://github.com/shift-primal/gront-lys-app/issues/146)
 
-### 58. Tilsyn printouts · needs a decision
-The slim part of 33 that a school needs from day one: Statens vegvesen may ask for the documents at any time, including a dated printout signed by the faglig leder (tof § 5-11 (5)). A dated PDF of the annual plan with what was done per teacher, and one of a single avvik or TEA avvik. No archive yet.
-**Done when:** the faglig leder or a deputy can download both PDFs, readable on a phone, showing only what the downloader may read, with no student names, a line for the faglig leder's signature on the plan, and a mark that they are not archived.
-Tasks: [issue 212](https://github.com/shift-primal/gront-lys-app/issues/212)
+### 58. Tilsyn printouts · in-progress
+The slim part of 33 that a school needs from day one: Statens vegvesen may ask for the documents at any time, including a dated printout signed by the faglig leder (tof § 5-11 (5)). Dated PDFs of the annual plan with what was done per teacher, of one avvik or TEA avvik, and of the approvals matrix, each download in the Logg. No archive yet.
+**Done when:** the faglig leder (and a medansvarlig for cases they lead) can download the three PDFs in one tap on a phone, showing only what the downloader may read, with no student names, a signature block, and a mark that they are not archived; every download is in the Logg.
+Spec [0036](../specs/0036-tilsyn-printouts/index.md) · tasks: [issue 212](https://github.com/shift-primal/gront-lys-app/issues/212)
 
 ## Next
 
