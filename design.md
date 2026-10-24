@@ -3,7 +3,7 @@
 source: spec 0032 (`docs/specs/0032-ui-rework-sanntid/index.md`), on the behaviour rules of spec 0005 (`docs/specs/0005-design-system-ui-foundation/index.md`)
 character: Sanntid. Light, calm and plain, like a well kept timetable: square rows that run edge to edge, a countdown on each, a soft status band that says whether the school is in order. A tool a faglig leder opens between lessons, on a phone or a desk, and trusts at a glance.
 
-The token values live in `packages/ui/src/styles/tokens.css` (the table they came from is spec 0032's `0032-tokens.md`). This file holds the art direction and the rules. It never repeats a value; it names the token.
+The token values live in `packages/ui/src/styles/tokens.css` (they came from the token table in spec 0032's original, linked from its index). This file holds the art direction and the rules. It never repeats a value; it names the token.
 
 ## Build mandate
 

@@ -1,5 +1,5 @@
 /*
- * Every design value lives in this file, light and dark (spec 0005, AC-1; values from spec 0032, 0032-tokens.md).
+ * Every design value lives in this file, light and dark (spec 0005, AC-1; values from spec 0032).
  * Colours are plain hex. Components use these through the Tailwind theme in base.css.
  * The dark values appear twice (device setting, and the chosen theme); a test keeps both blocks equal.
  *

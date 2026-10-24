@@ -78,7 +78,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 54 | [Redaction and retention, wired](foundations.md) | Foundation | done |
 | 55 | [Strict Content Security Policy](launch.md) | Slice 9 | done |
 | 56 | [Owner representative and final export](access.md) | Next | planned |
-| 57 | [UI rework (Sanntid)](launch.md) | Slice 9 | in-progress |
+| 57 | [UI rework (Sanntid)](launch.md) | Slice 9 | done |
 | 58 | [Tilsyn printouts](evidence.md) | Slice 8 | in-progress |
 | 59 | [Attachments on cases](evidence.md) | Next | planned |
 | 60 | [School document library](evidence.md) | Next | planned |
@@ -92,7 +92,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 5 done, 2 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
 - [Reports and evidence](evidence.md): tilsyn printouts, reports and archived PDF, backfill and import, inspection package, attachments on cases, the school document library. 1 in progress, 5 planned.
-- [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem, the UI rework. 3 done, 2 planned.
+- [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem, the UI rework. 4 done, 1 planned.
 
 ## Phases
 

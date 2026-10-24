@@ -12,10 +12,8 @@ Error monitoring and a health check, plus privacy friendly usage counts (which f
 **Done when:** a server or browser error reaches you with enough context to fix it and no personal data; usage counts are visible in one place; no cookie banner is needed.
 Tasks: [issue 136](https://github.com/shift-primal/gront-lys-app/issues/136)
 
-### 57. UI rework (Sanntid) · in-progress · GA
-Replace the 2026-10 handoff look on every page with the Sanntid direction: light and calm, square rows with a countdown, a soft status band, the case's steps as a route line, and a grouped menu with one Meld entry. All of it lands before the release.
-**Done when:** every page uses the new tokens and components from `packages/ui`, the handoff is marked superseded, `design.md` describes the new system, and the pages pass WCAG 2.1 AA at 390px and on desktop in light and dark.
-Spec [0032](../specs/0032-ui-rework-sanntid/index.md) · tasks: [issue 200](https://github.com/shift-primal/gront-lys-app/issues/200)
+### 57. UI rework (Sanntid) · done · GA
+Every page in the Sanntid look: new tokens and kit, a grouped shell with a tab bar per role, I dag with the status band, one Saker list with the split view, one Meld. Done (#201) · spec [0032](../specs/0032-ui-rework-sanntid/index.md) · code in `packages/ui/src/`, `apps/web/src/features/shell/`, `apps/web/src/features/cases/`, `apps/web/src/features/meld/`
 
 ### 55. Strict Content Security Policy · done
 Script and style rules with nonces for TanStack Start's inline hydration script, so the security headers are complete before the first public page goes live. Done · spec [0001](../specs/0001-stack-architecture/index.md) · code in `apps/web/src/features/shell/csp.ts`, `apps/web/src/nitro/security-headers.ts`
