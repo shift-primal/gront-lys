@@ -510,7 +510,7 @@ describe('TEA deviations in the inbox (spec 0021, AC-11, AC-5)', () => {
       ...extra,
     })
 
-  it('puts a case at "Kontrolleres i TEA" in the faglig leder’s inbox as "Til kontroll", whoever owns it', () => {
+  it('puts a case at "Til faglig leder" in the faglig leder’s inbox as "Til kontroll", whoever owns it', () => {
     for (const owner of [deputyId, leaderId]) {
       const [item] = inboxItems([verifying({ ownerMemberId: owner })], {
         viewer: leader,
@@ -713,5 +713,54 @@ describe('hospiteringer in the inbox (spec 0026, AC-6)', () => {
     expect(inboxGroups.indexOf('skriv')).toBeLessThan(
       inboxGroups.indexOf('venter'),
     )
+  })
+})
+
+describe('"Rett i TSK" (spec 0035, AC-5)', () => {
+  const handed = new Date('2026-10-02T09:15:00Z')
+  const toFix = (extra: Partial<InboxCase> = {}) =>
+    open({
+      type: 'tea_deviation',
+      stage: 'in_progress',
+      step: 'correcting',
+      ownerMemberId: leaderId,
+      reporterMemberId: otherId,
+      stepChangedAt: handed,
+      viewerRoles: ['corrector'],
+      ...extra,
+    })
+
+  it('lands with the corrector to write, with the four days as its chip', () => {
+    const due = toFix({ dueOn: '2026-10-05' })
+    const late = toFix({ dueOn: '2026-10-01' })
+    const undated = toFix()
+    const items = inboxItems([due, late, undated], { viewer: teacher, now })
+    const of = (c: InboxCase) => items.find((i) => i.caseId === c.id)
+    expect(of(due)).toMatchObject({
+      group: 'snart',
+      badge: { kind: 'due', days: 2 },
+      reason: { kind: 'tea_correct', at: handed },
+      action: 'skriv',
+    })
+    expect(of(late)).toMatchObject({
+      group: 'forfalt',
+      badge: { kind: 'overdue', days: 2 },
+      reason: { kind: 'tea_correct' },
+    })
+    expect(of(undated)).toMatchObject({
+      group: 'skriv',
+      badge: { kind: 'write', tone: 'warning' },
+    })
+  })
+
+  it('is not picked once the case has moved on, and the faglig leder still controls it at verifying', () => {
+    expect(
+      inboxItems([toFix({ step: 'verifying' })], { viewer: teacher, now }),
+    ).toEqual([])
+    const [item] = inboxItems(
+      [toFix({ step: 'verifying', ownerMemberId: otherId, viewerRoles: [] })],
+      { viewer: leader, now },
+    )
+    expect(item?.reason.kind).toBe('for_control')
   })
 })

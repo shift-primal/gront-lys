@@ -798,10 +798,17 @@ export const teaInvestigationForm = z.object({
 
 export type TeaInvestigationForm = z.input<typeof teaInvestigationForm>
 
-// "Retting i TSK" (AC-4): what was done, and the day it was registered.
+// "Retting i TSK" (AC-4): what was done, and the day it was registered; who registered it and
+// whether the school's own student record was fixed too (spec 0035, AC-3). An unticked box is
+// kept as none, so only a tick says anything.
 export const teaCorrectionForm = z.object({
   action: caseText(4000),
   registeredOn: requiredDay,
+  registeredByMemberId: optional(z.uuid()),
+  studentRecordUpdated: z
+    .boolean()
+    .optional()
+    .transform((v) => v || undefined),
 })
 
 export function teaCorrectionFormFor(bounds: TeaDayBounds) {

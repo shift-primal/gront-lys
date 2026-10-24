@@ -289,6 +289,13 @@ const teaNextLines: Readonly<Record<string, () => string>> = {
   verifying: m.case_next_tea_verifying,
 }
 
+// The steps whose move waits for their own section (spec 0035, AC-1, AC-3).
+const teaSavesFirst: readonly string[] = [
+  'investigating',
+  'correcting',
+  'notifying',
+]
+
 export function nextStepLine(page: CasePageData): string {
   // A follow up waits for its owner, not for a leader's assessment (spec 0019, AC-1).
   if (page.type === 'follow_up' && page.stage === 'new') {
@@ -342,9 +349,15 @@ export function nextStepLine(page: CasePageData): string {
       ? teaNextLines[page.step]
       : undefined
   // Once this step's section is saved, the line names the move that comes next instead of
-  // repeating what was just done (usertest 2026-10-24).
+  // repeating what was just done (usertest 2026-10-24). "Meldt" and "Til faglig leder" ask for no
+  // section, so their line stays (spec 0035, AC-7).
   const [teaMove] = page.offered.moves
-  if (teaLine && teaMove && teaMove.missingSection === undefined) {
+  if (
+    teaLine &&
+    teaMove &&
+    teaMove.missingSection === undefined &&
+    teaSavesFirst.includes(page.step)
+  ) {
     return m.case_next_tea_saved({ action: moveLabel(page, teaMove) })
   }
   if (teaLine) return teaLine()

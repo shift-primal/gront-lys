@@ -111,8 +111,8 @@ function reportFormOf(content: TeaReport | undefined): TeaReportSectionForm {
   }
 }
 
-// "Meldingen" (AC-2, AC-3): the only place the elevnummer shows. Leaders and the owner edit it at
-// `reported` and `investigating`; the reporter reads it.
+// "Meldingen" (AC-2, AC-3): the only place the elevnummer shows. Leaders and the owner edit it
+// until the fix is sent on (`reported` to `correcting`); the reporter and the corrector read it.
 export function TeaReportSection(
   props: Props & { readonly doc: DocumentData<TeaReport> },
 ) {

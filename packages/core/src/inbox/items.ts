@@ -8,6 +8,7 @@ import {
   caseTypeOf,
 } from '../cases/registry.ts'
 import { teaBackfillShown } from '../cases/tea-backfill.ts'
+import { teaCorrection, teaDeviation } from '../cases/types/tea-deviation.ts'
 import type {
   Audience,
   CasePersonRole,
@@ -117,6 +118,8 @@ export type InboxReason =
   | { readonly kind: 'write_observation'; readonly at: Date }
   | { readonly kind: 'write_reflection'; readonly at: Date }
   | { readonly kind: 'joint_closing'; readonly at: Date }
+  // A TEA deviation handed to the viewer to fix in TSK (spec 0035, AC-5), since it was handed on.
+  | { readonly kind: 'tea_correct'; readonly at: Date }
 
 export type InboxItem = {
   readonly caseId: string
@@ -467,6 +470,28 @@ function itemOf(
     return {
       badge: { kind: 'write', tone: 'warning' },
       reason: { kind: pick, at: c.stepChangedAt },
+      action: 'skriv',
+    }
+  }
+  // The corrector of a TEA deviation fixes it in TSK, with the four days as its chip (spec 0035,
+  // AC-5); a place at any other step is a control.
+  if (
+    pick === 'step' &&
+    c.type === teaDeviation.key &&
+    c.step === teaCorrection.step
+  ) {
+    const backfill = teaBackfillShown(
+      memberActor(viewer),
+      inboxTarget(c, viewer),
+      c.registrationType,
+    )
+    const due = openBadge({ stage: c.stage, dueOn: c.dueOn, backfill }, now)
+    return {
+      badge:
+        due.kind === 'handling' || due.kind === 'new'
+          ? { kind: 'write', tone: 'warning' }
+          : due,
+      reason: { kind: 'tea_correct', at: c.stepChangedAt },
       action: 'skriv',
     }
   }

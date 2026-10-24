@@ -95,10 +95,13 @@ export const teaInvestigationSchema = z.object({
   text: caseText(10000),
 })
 
-// "Retting i TSK" (AC-4): what was done, and when it was registered.
+// "Retting i TSK" (AC-4): what was done, when it was registered and by whom (spec 0035, AC-3),
+// and whether the school's own student register was put right too (tof § 5-5).
 export const teaCorrectionSchema = z.object({
   action: caseText(4000),
   registeredOn: z.iso.date(),
+  registeredByMemberId: z.uuid().optional(),
+  studentRecordUpdated: z.boolean().optional(),
 })
 
 const authorityFeedback = caseText(4000).optional()
@@ -250,8 +253,9 @@ const triageResult = z.object({ isTeaError: z.boolean() })
 const verificationResult = z.object({ result: z.enum(teaVerificationResults) })
 
 // The type's own move rules (AC-7), after the saved sections are checked: a triage that found no
-// TEA error ends with a cancel, never with the investigation (`triage_not_tea`), and a check in
-// TEA that found it still wrong goes back to correcting, never closed (`verification_failed`).
+// TEA error ends with a cancel, never with the correction (`triage_not_tea`), and a check in TEA
+// that found it still wrong goes back to correcting, never closed (`verification_failed`). The
+// check in TEA is optional (spec 0035, AC-6): closing without one passes.
 export function teaStepCheck(
   state: {
     readonly sections: readonly {
@@ -262,7 +266,7 @@ export function teaStepCheck(
   to: string,
 ): CaseError | undefined {
   const saved = (key: string) => state.sections.find((s) => s.key === key)
-  if (to === 'investigating') {
+  if (to === 'correcting') {
     const triage = triageResult.safeParse(saved('triage')?.content)
     return triage.success && !triage.data.isTeaError
       ? 'triage_not_tea'
@@ -291,30 +295,48 @@ export function teaCategoryCheck(input: {
     : undefined
 }
 
-// Where a reopen lands (AC-1, AC-7), from the case and its trail: `reported` for a case cancelled
-// at `reported` (at triage), `investigating` while nothing was ever investigated, else
-// `correcting`. The step the case was cancelled at is the `from` of its cancel event, which the
-// trail carries, so a triage that said "TEA error" before a cancel at `reported` still reopens to
-// `reported`.
-export function teaReopenStep(state: {
-  readonly sections: readonly { readonly key: string }[]
-  readonly trail?: { readonly leftStep: string | undefined }
-}): 'reported' | 'investigating' | 'correcting' {
-  if (!state.trail) throw new Error('tea_deviation reopens from its trail')
-  if (state.trail.leftStep === 'reported') return 'reported'
-  return state.sections.some((s) => s.key === 'investigation')
-    ? 'correcting'
-    : 'investigating'
+// Where a reopen lands (AC-1, AC-7): always `reported`, so "Start retting" names who fixes it
+// again (spec 0035, AC-2), since the corrector left with the step the case was closed or
+// cancelled from. A case cancelled at `reported` went back there before too.
+export function teaReopenStep(): 'reported' {
+  return 'reported'
 }
 
-// TEA-avvik (spec 0021): training registered wrong in TSK-registeret, worked one step at a time.
+// The steps a new case passes (spec 0035, AC-1); `investigating` and `notifying` stay only for
+// cases already at them, and the step bar shows them only then.
+export const teaShortPath = [
+  'reported',
+  'correcting',
+  'verifying',
+  'closed',
+] as const
+
+// The optional parts the faglig leder adds under "Legg til" (AC-6), in the page's order.
+export const teaOptionalParts = [
+  'investigation',
+  'notification',
+  'verification',
+] as const
+
+// The one who fixes it in TSK (spec 0035, AC-2): a place held only while the case is at
+// `correcting`, set by `startTeaCorrection` and removed when the case leaves the step.
+export const teaCorrection = {
+  step: 'correcting',
+  role: 'corrector',
+  // Where "Start retting" may start from; from `verifying` it is "Send tilbake", with a reason.
+  from: ['reported', 'investigating', 'verifying'],
+} as const
+
+// TEA-avvik (spec 0021): training registered wrong in TSK-registeret. The short path (spec 0035,
+// AC-1) is reported, correcting, verifying ("Til faglig leder"), closed; `investigating` and
+// `notifying` stay only for cases already at them, and nothing moves into them.
 export const teaDeviation = defineCaseType({
   key: 'tea_deviation',
   prefix: 'TEA',
   steps: {
-    reported: { stage: 'new', next: ['investigating'] },
+    reported: { stage: 'new', next: ['correcting'] },
     investigating: { stage: 'in_progress', next: ['correcting'] },
-    correcting: { stage: 'in_progress', next: ['notifying'] },
+    correcting: { stage: 'in_progress', next: ['verifying'] },
     notifying: { stage: 'in_progress', next: ['verifying'] },
     // "Send tilbake" to correcting, with a reason (AC-1).
     verifying: { stage: 'in_progress', next: ['closed', 'correcting'] },
@@ -324,21 +346,22 @@ export const teaDeviation = defineCaseType({
   initialStep: 'reported',
   reopenStep: teaReopenStep,
   reasonRequired: [{ from: 'verifying', to: 'correcting' }],
-  // Each forward move needs the section of the step it leaves (AC-7), saved since the case last
-  // entered that step; leaving `correcting` also needs the investigation, saved at any time.
+  // A move out of a step needs that step's own section (AC-7), saved since the case last entered
+  // it; starting the correction needs nothing, and closing needs no check in TEA (spec 0035).
   sectionRequired: [
-    { from: 'reported', to: 'investigating', section: 'triage' },
     { from: 'investigating', to: 'correcting', section: 'investigation' },
-    { from: 'correcting', to: 'notifying', section: 'correction' },
-    { from: 'correcting', to: 'notifying', section: 'investigation' },
+    { from: 'correcting', to: 'verifying', section: 'correction' },
     { from: 'notifying', to: 'verifying', section: 'notification' },
-    { from: 'verifying', to: 'closed', section: 'verification' },
   ],
   sectionRequiredSinceEntry: true,
   stepCheck: teaStepCheck,
   categoryCheck: teaCategoryCheck,
-  // Only the faglig leder verifies, closes or sends back (AC-7).
-  stepMovers: { verifying: ['faglig_leder'] },
+  // Only the faglig leder closes or sends back (AC-7). At `correcting` the corrector sends it on
+  // too, which also brings it to their inbox (spec 0035, AC-3, AC-5).
+  stepMovers: {
+    correcting: ['leader', 'owner', 'corrector'],
+    verifying: ['faglig_leder'],
+  },
   categories: teaErrorTypes,
   fields: {
     title: 'derived',
@@ -349,18 +372,20 @@ export const teaDeviation = defineCaseType({
   },
   derivedDue: teaDue,
   deriveSection: teaDeriveSection,
-  // Each section is written at its own step, so the record reads in order (AC-4).
+  // Each section is written at its own step, so the record reads in order (AC-4); the cause and
+  // the varsling are parts the leader adds along the way (spec 0035, AC-6).
   sectionSteps: {
-    report: ['reported', 'investigating'],
+    // Still fixable while the TSK fix is under way, since that is when a wrong date shows.
+    report: ['reported', 'investigating', 'correcting'],
     triage: ['reported'],
-    investigation: ['investigating'],
+    investigation: ['reported', 'investigating', 'correcting', 'verifying'],
     correction: ['correcting'],
-    notification: ['notifying', 'verifying'],
+    notification: ['correcting', 'notifying', 'verifying'],
     verification: ['verifying'],
     // Also on the closed case (AC-9), never on a cancelled one.
     final_report: ['verifying', 'closed'],
   },
-  personRoles: ['reporter', 'affected'],
+  personRoles: ['reporter', 'affected', 'corrector'],
   defaultOwner: 'faglig_leder',
   // "Opprett tiltak" and "Ta opp i møte" from a TEA deviation (AC-12).
   spawns: ['follow_up', 'meeting'],
@@ -372,11 +397,12 @@ export const teaDeviation = defineCaseType({
   reasonReaders: 'notes',
   peopleReaders: ['leader', 'owner'],
   sections: {
-    // Written at create on the reporter's behalf, then only by leaders and the owner (AC-3).
+    // Written at create on the reporter's behalf, then only by leaders and the owner (AC-3). The
+    // corrector reads it while fixing, since TSK needs the elevnummer (spec 0035, AC-4).
     report: {
       kind: 'document',
       schema: teaReportSchema,
-      readers: ['leader', 'owner', 'reporter'],
+      readers: ['leader', 'owner', 'reporter', 'corrector'],
       writers: ['leader', 'owner'],
     },
     triage: {
@@ -394,8 +420,8 @@ export const teaDeviation = defineCaseType({
     correction: {
       kind: 'document',
       schema: teaCorrectionSchema,
-      readers: ['leader', 'owner'],
-      writers: ['leader', 'owner'],
+      readers: ['leader', 'owner', 'corrector'],
+      writers: ['leader', 'owner', 'corrector'],
     },
     notification: {
       kind: 'document',

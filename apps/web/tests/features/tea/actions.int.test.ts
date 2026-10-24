@@ -20,6 +20,7 @@ import {
 } from '../../../src/features/cases/actions.ts'
 import {
   createTeaDeviationAction,
+  startTeaCorrectionAction,
   type TeaReportData,
   teaReportOptionsAction,
 } from '../../../src/features/tea/actions.ts'
@@ -159,6 +160,21 @@ describe.skipIf(!testEnv)('TEA deviations through the server functions', () => {
     })
   }
 
+  // "Start retting" (spec 0035, AC-2), naming `corrector` as who fixes it in TSK.
+  function start(name: string, at: CasePageData, corrector: string) {
+    return runSchoolAction(deps(name), {
+      action: 'case.update',
+      data: {
+        slug: school.slug,
+        caseId: at.caseId,
+        seenEventId: at.seenEventId,
+        expectedVersion: at.version,
+        correctorMemberId: id(members, corrector),
+      },
+      handler: startTeaCorrectionAction,
+    })
+  }
+
   it('reports one case per form id and answers its reference (AC-2, AC-3)', async () => {
     const data = input()
     const first = await report('teacher', data)
@@ -231,18 +247,10 @@ describe.skipIf(!testEnv)('TEA deviations through the server functions', () => {
     const triage = { isTeaError: true, text: 'Timen mangler i TSK.' }
     expect((await save('leader', leader, 'triage', triage)).ok).toBe(true)
     leader = await page('leader', reference)
-    expect(
-      (
-        await save('leader', leader, 'investigation', {
-          cause: 'unknown',
-          text: 'x',
-        })
-      ).ok,
-    ).toBe(false)
-    expect((await move('leader', leader, 'investigating')).ok).toBe(true)
+    expect((await start('leader', leader, 'leader')).ok).toBe(true)
 
     leader = await page('leader', reference)
-    expect(leader.step).toBe('investigating')
+    expect(leader.step).toBe('correcting')
     expect(leader.teaTriage?.canSave).toBe(false)
     expect(leader.teaTriage?.content).toEqual(triage)
     expect(leader.teaReport?.canSave).toBe(true)
@@ -251,7 +259,7 @@ describe.skipIf(!testEnv)('TEA deviations through the server functions', () => {
       error: 'section_closed',
     })
 
-    // The report at investigating re-derives the due date, marked as derived.
+    // The report at correcting re-derives the due date, marked as derived (spec 0035).
     const earlier = addDays(trainingOn, -1)
     const saved = await save(
       'leader',

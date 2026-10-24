@@ -47,6 +47,7 @@ import {
   isPedagogicalMeeting,
   meetingAgendaSchema,
 } from './types/meeting.ts'
+import { teaCorrection } from './types/tea-deviation.ts'
 import { type Audience, isFrozen, type Severity } from './values.ts'
 
 // A member a deviation may concern, as the edge read it: absent when it found no such member.
@@ -883,6 +884,88 @@ export function sendToControl(
       values: { step: followUpControl.to, stage },
     },
     ...(kept ? {} : { addPeople: [chosen] }),
+    ...(removed.length > 0 ? { removePeople: removed } : {}),
+    events,
+  })
+}
+
+// The roles that may fix a TEA deviation in TSK (spec 0035, AC-2): every teaching role and the
+// office, never a member who is not active.
+export const teaCorrectorRoles: readonly MemberRole[] = [
+  ...teachingRoles,
+  'office',
+]
+
+// "Start retting" (spec 0035, AC-2): the one who fixes it in TSK and the move to `correcting` in
+// one change; from `verifying` it is "Send tilbake" and needs a reason. The move is `changeStep`'s, with its checks (a triage that found no TEA
+// error, `triage_not_tea`); any other corrector is removed, and leaving `correcting` later
+// removes the one chosen here (`leavingStep`).
+export function startTeaCorrection(
+  state: CaseState,
+  input: {
+    readonly expectedVersion: number
+    readonly correctorMemberId: string
+    // The member's status and role, read by the edge; absent when it found no such member.
+    readonly corrector?: SuggestedMember
+    readonly reason?: string
+    readonly facts?: StepFacts
+  },
+  ctx: CaseContext,
+): Result<CaseChange, CaseError> {
+  const current = state.case
+  if (isFrozen(current.stage)) return err('case_frozen')
+  if (
+    current.type !== 'tea_deviation' ||
+    !(teaCorrection.from as readonly string[]).includes(current.step)
+  ) {
+    return err('invalid_transition')
+  }
+  const corrector = input.corrector
+  if (
+    corrector?.status !== 'active' ||
+    !teaCorrectorRoles.includes(corrector.role)
+  ) {
+    return err('member_not_found')
+  }
+  const move = changeStep(
+    state,
+    {
+      to: teaCorrection.step,
+      expectedVersion: input.expectedVersion,
+      ...(input.reason !== undefined ? { reason: input.reason } : {}),
+      ...(input.facts ? { facts: input.facts } : {}),
+    },
+    ctx,
+  )
+  if (!move.ok) return move
+  const role = teaCorrection.role
+  const others = state.people.filter(
+    (p) => p.role === role && p.memberId !== input.correctorMemberId,
+  )
+  const kept = state.people.some(
+    (p) => p.role === role && p.memberId === input.correctorMemberId,
+  )
+  const chosen: CasePerson = { memberId: input.correctorMemberId, role }
+  const removed = [
+    ...(move.value.removePeople ?? []),
+    ...others.map((p) => ({ memberId: p.memberId, role })),
+  ]
+  const events: readonly NewCaseEvent[] = [
+    ...others.map(
+      (p): NewCaseEvent => ({
+        kind: 'person_removed',
+        actor: ctx.actor,
+        body: { memberId: p.memberId, role },
+      }),
+    ),
+    ...(kept
+      ? []
+      : [{ kind: 'person_added', actor: ctx.actor, body: chosen } as const]),
+    ...move.value.events,
+  ]
+  return ok({
+    ...move.value,
+    ...(kept ? {} : { addPeople: [...(move.value.addPeople ?? []), chosen] }),
     ...(removed.length > 0 ? { removePeople: removed } : {}),
     events,
   })

@@ -18,7 +18,6 @@ import {
   saveSection,
   sectionPhase,
   shareEntry,
-  stepMoveNeeds,
 } from '../../../src/cases/case.ts'
 import type { CaseTypeDefinition } from '../../../src/cases/define.ts'
 import {
@@ -32,7 +31,6 @@ import {
   teaDeviation,
   teaDue,
   teaErrorTypes,
-  teaStepCheck,
   teaTiming,
 } from '../../../src/cases/types/tea-deviation.ts'
 import type { MemberRole } from '../../../src/tenancy/values.ts'
@@ -182,9 +180,9 @@ describe('the TEA deviation type (spec 0021, AC-1)', () => {
         ]),
       ),
     ).toEqual({
-      reported: ['new', ['investigating']],
+      reported: ['new', ['correcting']],
       investigating: ['in_progress', ['correcting']],
-      correcting: ['in_progress', ['notifying']],
+      correcting: ['in_progress', ['verifying']],
       notifying: ['in_progress', ['verifying']],
       verifying: ['in_progress', ['closed', 'correcting']],
       closed: ['closed', []],
@@ -208,7 +206,11 @@ describe('the TEA deviation type (spec 0021, AC-1)', () => {
       'other',
     ])
     expect(teaDeviation.categories).toEqual(teaErrorTypes)
-    expect(teaDeviation.personRoles).toEqual(['reporter', 'affected'])
+    expect(teaDeviation.personRoles).toEqual([
+      'reporter',
+      'affected',
+      'corrector',
+    ])
     expect(teaDeviation.creators).toEqual([
       'faglig_leder',
       'deputy_lead',
@@ -221,48 +223,25 @@ describe('the TEA deviation type (spec 0021, AC-1)', () => {
     expect(teaDeviation.reasonRequired).toEqual([
       { from: 'verifying', to: 'correcting' },
     ])
-    expect(teaDeviation.stepMovers).toEqual({ verifying: ['faglig_leder'] })
+    expect(teaDeviation.stepMovers).toEqual({
+      correcting: ['leader', 'owner', 'corrector'],
+      verifying: ['faglig_leder'],
+    })
     expect(teaDeviation.reasonReaders).toBe('notes')
   })
 
-  it('reopens by the step it was cancelled at: reported from reported, else investigating with nothing investigated, else correcting', () => {
+  // Spec 0035, AC-2: the corrector left with the step, so a reopen goes back to `reported` and
+  // "Start retting" names who fixes it again.
+  it('reopens to reported, whatever step it was closed or cancelled from', () => {
     const left = (step: string) => trailed(stateOf('cancelled'), [], step)
     expect(reopenStepOf(teaDeviation, left('reported'), { now })).toBe(
       'reported',
     )
-    // A triage that found a TEA error, cancelled at `reported`, still goes back to `reported`.
-    const triagedThenCancelled = withSection(left('reported'), 'triage', {
-      isTeaError: true,
-      text: 'TEA-feil.',
-    })
-    expect(reopenStepOf(teaDeviation, triagedThenCancelled, { now })).toBe(
+    expect(reopenStepOf(teaDeviation, left('correcting'), { now })).toBe(
       'reported',
     )
-    const triaged = withSection(left('investigating'), 'triage', {
-      isTeaError: true,
-      text: 'TEA-feil.',
-    })
-    expect(reopenStepOf(teaDeviation, triaged, { now })).toBe('investigating')
-    const investigated = withSection(triaged, 'investigation', {
-      cause: 'human_error',
-      text: 'Glemt.',
-    })
-    expect(reopenStepOf(teaDeviation, investigated, { now })).toBe('correcting')
-    const closed = trailed(
-      withSection(stateOf('closed'), 'investigation', {
-        cause: 'human_error',
-        text: 'Glemt.',
-      }),
-      [],
-      'verifying',
-    )
-    expect(reopenStepOf(teaDeviation, closed, { now })).toBe('correcting')
-  })
-
-  it('needs the trail to reopen', () => {
-    expect(() =>
-      reopenStepOf(teaDeviation, stateOf('cancelled'), { now }),
-    ).toThrow()
+    const closed = trailed(stateOf('closed'), [], 'verifying')
+    expect(reopenStepOf(teaDeviation, closed, { now })).toBe('reported')
   })
 })
 
@@ -552,30 +531,48 @@ describe('one step at a time (spec 0021, AC-4)', () => {
   it('writes a section only at its own steps', () => {
     const ctx = ctxOf(leaderId)
     const investigation = { cause: 'human_error', text: 'Glemt.' }
+    // The cause is a part the leader adds along the way (spec 0035, AC-6).
+    for (const step of ['reported', 'correcting', 'verifying']) {
+      expect(
+        saveTeaDocument(
+          stateOf(step),
+          { key: 'investigation', content: investigation },
+          ctx,
+        ).ok,
+      ).toBe(true)
+    }
     expect(
       saveTeaDocument(
         stateOf('reported'),
-        { key: 'investigation', content: investigation },
+        { key: 'correction', content: correction },
+        ctx,
+      ),
+    ).toEqual({ ok: false, error: 'section_closed' })
+    expect(
+      saveTeaDocument(
+        stateOf('reported'),
+        { key: 'notification', content: notification },
         ctx,
       ),
     ).toEqual({ ok: false, error: 'section_closed' })
     expect(
       saveTeaDocument(
         stateOf('correcting'),
-        { key: 'investigation', content: investigation },
+        { key: 'notification', content: notification },
         ctx,
-      ),
-    ).toEqual({ ok: false, error: 'section_closed' })
+      ).ok,
+    ).toBe(true)
+    // The report stays fixable while the case is at correcting (spec 0035), not after.
     expect(
       saveTeaDocument(
-        stateOf('investigating'),
-        { key: 'investigation', content: investigation },
+        stateOf('correcting'),
+        { key: 'report', content: report, expectedVersion: 1 },
         ctx,
       ).ok,
     ).toBe(true)
     expect(
       saveTeaDocument(
-        stateOf('correcting'),
+        stateOf('verifying'),
         { key: 'report', content: report, expectedVersion: 1 },
         ctx,
       ),
@@ -617,9 +614,8 @@ describe('one step at a time (spec 0021, AC-4)', () => {
   it('places each section before, at or after the current step', () => {
     expect(sectionPhase(teaDeviation, 'report', 'investigating')).toBe('open')
     expect(sectionPhase(teaDeviation, 'triage', 'investigating')).toBe('done')
-    expect(sectionPhase(teaDeviation, 'investigation', 'reported')).toBe(
-      'later',
-    )
+    expect(sectionPhase(teaDeviation, 'investigation', 'reported')).toBe('open')
+    expect(sectionPhase(teaDeviation, 'correction', 'reported')).toBe('later')
     expect(sectionPhase(teaDeviation, 'notification', 'verifying')).toBe('open')
     expect(sectionPhase(teaDeviation, 'verification', 'closed')).toBe('done')
   })
@@ -634,7 +630,8 @@ describe('one step at a time (spec 0021, AC-4)', () => {
     const offered = offeredActions(atReported)
     expect(offered.sections.triage).toContain('saveSection')
     expect(offered.sections.report).toContain('saveSection')
-    expect(offered.sections.investigation).toEqual([])
+    expect(offered.sections.investigation).toContain('saveSection')
+    expect(offered.sections.correction).toEqual([])
     expect(offered.sections.verification).toEqual([])
   })
 })
@@ -742,7 +739,6 @@ describe('what the reporter sees (spec 0021, AC-3, AC-13)', () => {
   })
 })
 
-const triageTea = { isTeaError: true, text: 'Gjelder TSK.' }
 const investigation = { cause: 'human_error', text: 'Glemt.' }
 const correction = { action: 'Meldt inn.', registeredOn: '2026-10-04' }
 const notification = {
@@ -821,20 +817,13 @@ describe('the moves (spec 0021, AC-7)', () => {
   const move = (state: CaseState, to: string, reason?: string) =>
     changeStep(state, { to, expectedVersion: 1, reason, facts }, ctx)
 
-  it('needs each step section saved since the case entered the step', () => {
-    const triaged = withSection(stateOf('reported'), 'triage', triageTea)
-    expect(
-      move(trailed(triaged, ['report', 'triage']), 'investigating').ok,
-    ).toBe(true)
-    // Saved before a reopen into `reported`: it must be saved again.
-    expect(move(trailed(triaged, []), 'investigating')).toEqual({
+  it('starts the correction with no section, and needs the investigation from a case already investigating', () => {
+    expect(move(trailed(stateOf('reported'), []), 'correcting').ok).toBe(true)
+    // The short path never enters `investigating` or `notifying` (spec 0035, AC-1).
+    expect(move(trailed(stateOf('reported'), []), 'investigating')).toEqual({
       ok: false,
-      error: 'section_required',
+      error: 'invalid_transition',
     })
-    expect(
-      stepMoveNeeds(teaDeviation, trailed(triaged, []), 'investigating')
-        .missingSection,
-    ).toBe('triage')
     const investigating = withSection(
       stateOf('investigating'),
       'investigation',
@@ -849,26 +838,26 @@ describe('the moves (spec 0021, AC-7)', () => {
     })
   })
 
-  it('needs the investigation saved before notifying, from any time', () => {
+  it('sends the correction to the faglig leder once saved since the case entered correcting', () => {
     const correcting = withSection(
       stateOf('correcting'),
       'correction',
       correction,
     )
-    expect(move(trailed(correcting, ['correction']), 'notifying')).toEqual({
+    expect(move(trailed(correcting, ['correction']), 'verifying').ok).toBe(true)
+    // A correction saved before the send back no longer counts.
+    expect(move(trailed(correcting, []), 'verifying')).toEqual({
       ok: false,
       error: 'section_required',
     })
-    const both = withSection(correcting, 'investigation', investigation)
-    expect(move(trailed(both, ['correction']), 'notifying').ok).toBe(true)
-    // A correction saved before the send back no longer counts.
-    expect(move(trailed(both, []), 'notifying')).toEqual({
+    expect(move(trailed(correcting, ['correction']), 'notifying')).toEqual({
       ok: false,
-      error: 'section_required',
+      error: 'invalid_transition',
     })
   })
 
-  it('needs the notification, then the verification', () => {
+  it('closes with no check in TEA, and a case already notifying needs its notification', () => {
+    expect(move(trailed(stateOf('verifying'), []), 'closed').ok).toBe(true)
     const notifying = withSection(
       stateOf('notifying'),
       'notification',
@@ -877,23 +866,18 @@ describe('the moves (spec 0021, AC-7)', () => {
     expect(move(trailed(notifying, ['notification']), 'verifying').ok).toBe(
       true,
     )
-    const verifying = withSection(stateOf('verifying'), 'verification', {
-      checkedOn: '2026-10-05',
-      result: 'correct',
-    })
-    expect(move(trailed(verifying, ['verification']), 'closed').ok).toBe(true)
-    expect(move(trailed(verifying, []), 'closed')).toEqual({
+    expect(move(trailed(stateOf('notifying'), []), 'verifying')).toEqual({
       ok: false,
       error: 'section_required',
     })
   })
 
-  it('refuses to investigate what triage found is no TEA error, and to close what is still wrong', () => {
+  it('refuses to correct what triage found is no TEA error, and to close what is still wrong', () => {
     const notTea = withSection(stateOf('reported'), 'triage', {
       isTeaError: false,
       text: 'Ikke en TEA-feil.',
     })
-    expect(move(trailed(notTea, ['triage']), 'investigating')).toEqual({
+    expect(move(trailed(notTea, ['triage']), 'correcting')).toEqual({
       ok: false,
       error: 'triage_not_tea',
     })
@@ -905,7 +889,6 @@ describe('the moves (spec 0021, AC-7)', () => {
       ok: false,
       error: 'verification_failed',
     })
-    expect(teaStepCheck(stillWrong, 'correcting')).toBe(undefined)
     expect(move(trailed(stillWrong, ['verification']), 'correcting')).toEqual({
       ok: false,
       error: 'reason_required',
@@ -980,7 +963,7 @@ describe('the faglig leder at verifying (spec 0021, AC-7, AC-8)', () => {
       ctx,
     )
     if (!reopened.ok) throw new Error(reopened.error)
-    expect(reopened.value.patch?.values.step).toBe('investigating')
+    expect(reopened.value.patch?.values.step).toBe('reported')
   })
 })
 

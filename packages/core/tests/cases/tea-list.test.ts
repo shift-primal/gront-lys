@@ -188,7 +188,7 @@ describe('teaCaseListFilters (AC-10)', () => {
         kind: 'some',
         memberId: deputyId,
         owner: true,
-        personRoles: ['reporter'],
+        personRoles: ['reporter', 'corrector'],
         leaderAreas: ['mc'],
       },
     })

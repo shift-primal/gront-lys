@@ -15,6 +15,7 @@ import {
   saveSection,
   saveTeaDocument,
   shareEntry,
+  startTeaCorrection,
   teaDeviationCreate,
 } from '@gront-lys/core/cases'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
@@ -32,7 +33,7 @@ import {
   updateCase,
 } from '../cases.ts'
 import { createDirectPool, createPooledDb, type Db } from '../client.ts'
-import { activeLeaderId, memberStatuses } from '../people.ts'
+import { activeLeaderId, memberStatus, memberStatuses } from '../people.ts'
 import {
   addPlanExecutionRecord,
   addPlanLineRecord,
@@ -133,7 +134,7 @@ export async function seedDemo(
         }
       }
       for (const demo of demoTeaDeviations) {
-        const users = await caseUsers(client, demo)
+        const users = await teaUsers(client, demo)
         if (await writeTeaDeviation(app.db, users, demo, input.now)) {
           count('cases', 1)
         }
@@ -641,59 +642,29 @@ async function followUpPeople(
   return { leaderUser: row.leader, ownerMemberId: row.owner }
 }
 
-// The steps a demo TEA deviation is worked through, each with the section saved before leaving
-// it (spec 0021, AC-7), all dated today.
-const teaDemoSteps = [
-  {
-    from: 'reported',
-    to: 'investigating',
-    section: 'triage',
-    content: () => ({
-      isTeaError: true,
-      text: 'Meldingen gjelder en registrering i TSK.',
-    }),
-  },
-  {
-    from: 'investigating',
-    to: 'correcting',
-    section: 'investigation',
-    content: () => ({
-      cause: 'human_error',
-      text: 'Læreren glemte å melde inn timen etter kjøringen.',
-    }),
-  },
-  {
-    from: 'correcting',
-    to: 'notifying',
-    section: 'correction',
-    content: (today: string) => ({
-      action: 'Opplæringen er registrert riktig i TSK.',
-      registeredOn: today,
-    }),
-  },
-  {
-    from: 'notifying',
-    to: 'verifying',
-    section: 'notification',
-    content: () => ({
-      decision: 'not_reportable',
-      reason: 'Rettet samme uke, og eleven har ikke startet neste trinn.',
-    }),
-  },
-  {
-    from: 'verifying',
-    to: 'closed',
-    section: 'verification',
-    content: (today: string) => ({ checkedOn: today, result: 'correct' }),
-  },
-] as const
+// The short path a demo TEA deviation is worked through (spec 0035, AC-1), all dated today:
+// "Start retting" names who fixes it, the fix is saved and sent to the faglig leder, who adds the
+// parts the case asks for and closes it.
+const teaDemoOrder = ['reported', 'correcting', 'verifying', 'closed'] as const
+
+const teaDemoParts = {
+  investigation: () => ({
+    cause: 'human_error',
+    text: 'Læreren glemte å melde inn timen etter kjøringen.',
+  }),
+  notification: () => ({
+    decision: 'not_reportable',
+    reason: 'Rettet samme uke, og eleven har ikke startet neste trinn.',
+  }),
+  verification: (today: string) => ({ checkedOn: today, result: 'correct' }),
+} as const
 
 // A TEA deviation as its reporter makes it on "Meld TEA-avvik" (spec 0021, AC-2), the title
-// "<feiltype>, <klasse>, <dd.mm.åååå>" as the app builds it, then worked by the faglig leder up to
-// its step, and a closed one's final report shared with the reporter (AC-9).
+// "<feiltype>, <klasse>, <dd.mm.åååå>" as the app builds it, then worked up to its step on the
+// short path (spec 0035), and a closed one's final report shared with the reporter (AC-9).
 async function writeTeaDeviation(
   db: Db,
-  { reporterUser, leaderUser }: CaseUsers,
+  { reporterUser, leaderUser, correctorMemberId }: TeaUsers,
   demo: DemoTeaDeviation,
   now: Date,
 ): Promise<boolean> {
@@ -757,31 +728,57 @@ async function writeTeaDeviation(
       })
     }).then((r) => unwrap(r, demo.key))
 
-  for (const move of teaDemoSteps) {
-    if (demo.step === move.from) break
-    await asLeader(
-      { key: 'saveSection', section: move.section },
+  const reached = (step: (typeof teaDemoOrder)[number]) =>
+    teaDemoOrder.indexOf(demo.step) >= teaDemoOrder.indexOf(step)
+  const save = (key: string, content: Record<string, unknown>) =>
+    asLeader(
+      { key: 'saveSection', section: key },
       (_tx, ctx) => async (state) =>
-        saveTeaDocument(
-          state,
-          { key: move.section, content: move.content(today) },
-          ctx,
-        ),
+        saveTeaDocument(state, { key, content }, ctx),
     )
-    await asLeader(
+  const moveTo = (to: string) =>
+    asLeader(
       { key: 'changeStep' },
       (tx, ctx) => async (state) =>
         moveWithNote(
           state,
           {
-            target: { kind: 'step', to: move.to },
+            target: { kind: 'step', to },
             expectedVersion: state.case.version,
             facts: await loadStepFacts(tx, state),
           },
           ctx,
         ),
     )
+  if (reached('correcting')) {
+    await asLeader(
+      { key: 'changeStep' },
+      (tx, ctx) => async (state) =>
+        startTeaCorrection(
+          state,
+          {
+            expectedVersion: state.case.version,
+            correctorMemberId,
+            corrector: await memberStatus(tx, { memberId: correctorMemberId }),
+            facts: await loadStepFacts(tx, state),
+          },
+          ctx,
+        ),
+    )
   }
+  if (reached('verifying')) {
+    await save('correction', {
+      action: 'Opplæringen er registrert riktig i TSK.',
+      registeredOn: today,
+      registeredByMemberId: correctorMemberId,
+      studentRecordUpdated: true,
+    })
+    await moveTo('verifying')
+    for (const part of demo.parts ?? []) {
+      await save(part, teaDemoParts[part](today))
+    }
+  }
+  if (reached('closed')) await moveTo('closed')
   const finalReport = demo.finalReport
   if (finalReport) {
     const entryId = demoCaseId(`${demo.key}:final-report`)
@@ -1058,6 +1055,26 @@ async function writePlan(
 }
 
 type CaseUsers = { readonly reporterUser: string; readonly leaderUser: string }
+
+// A demo TEA deviation's people: the reporter, the faglig leder, and who fixes it in TSK (its
+// `corrector`, else the reporter; spec 0035, AC-2).
+type TeaUsers = CaseUsers & { readonly correctorMemberId: string }
+
+async function teaUsers(
+  client: pg.PoolClient,
+  demo: DemoTeaDeviation,
+): Promise<TeaUsers> {
+  const users = await caseUsers(client, demo)
+  const { rows } = await client.query<{ id: string }>(
+    `select m.id from member m join school s on s.id = m.school_id
+       join "user" u on u.id = m.user_id
+       where s.slug = $1 and lower(u.email) = lower($2)`,
+    [demo.school, demo.corrector ?? demo.reporter],
+  )
+  const id = rows[0]?.id
+  if (!id) throw new Error(`demo case ${demo.key} has no corrector`)
+  return { ...users, correctorMemberId: id }
+}
 
 async function caseUsers(
   client: pg.PoolClient,
