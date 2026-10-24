@@ -1,4 +1,5 @@
-import { schoolRoleSchema } from '@gront-lys/core/tenancy'
+import { parseReference } from '@gront-lys/core/cases'
+import { schoolRoleSchema, slugSchema } from '@gront-lys/core/tenancy'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db, Queryable } from './client.ts'
@@ -32,6 +33,20 @@ export const emailFieldSchemas = {
   // The code step locked (spec 0014, AC-3, AC-15): no fields. Its button leads to
   // /glemt-passord, which the worker builds from the app's own URL.
   code_step_locked: z.strictObject({}),
+  // A new case for the faglig leder (spec 0037, AC-5): the kind, its reference and deadline, and
+  // the school. Never the title, the text or anyone's name. The worker builds the case link from
+  // the slug and the reference.
+  new_case: z
+    .strictObject({
+      schoolName: z.string().trim().min(1).max(120),
+      slug: slugSchema,
+      caseType: z.enum(['deviation', 'tea_deviation']),
+      reference: z.string().max(20),
+      dueOn: z.iso.date().optional(),
+    })
+    .refine((f) => parseReference(f.reference)?.type === f.caseType, {
+      path: ['reference'],
+    }),
 } as const
 
 const payloadBase = { deliveryId: z.uuid(), to: z.email() }
@@ -71,6 +86,11 @@ export const sendEmailPayloadSchema = z.discriminatedUnion('template', [
     ...payloadBase,
     template: z.literal('code_step_locked'),
     fields: emailFieldSchemas.code_step_locked,
+  }),
+  z.object({
+    ...payloadBase,
+    template: z.literal('new_case'),
+    fields: emailFieldSchemas.new_case,
   }),
 ])
 

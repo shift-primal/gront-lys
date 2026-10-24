@@ -224,3 +224,55 @@ describe('renderEmail for an email change (spec 0014, AC-10, AC-15)', () => {
     expect(mail.html.split(`href="${change}"`)).toHaveLength(3)
   })
 })
+
+describe('renderEmail for a new case notice (spec 0037, AC-5, AC-7)', () => {
+  const caseLink = `${appUrl}/s/eksempel/saker/TEA-12`
+  const fields = {
+    schoolName: 'Eksempel Trafikkskole',
+    slug: 'eksempel',
+    caseType: 'tea_deviation',
+    reference: 'TEA-12',
+  } as const
+
+  it('names the kind, the reference, the school and the deadline, with the case link', async () => {
+    const mail = await renderEmail(
+      { template: 'new_case', fields: { ...fields, dueOn: '2026-10-28' } },
+      { link: caseLink },
+    )
+    expect(mail.subject).toBe('Ny sak: TEA-avvik, frist 28. oktober')
+    expect(mail.text).toContain(
+      'Det er meldt et nytt TEA-avvik (TEA-12) ved Eksempel Trafikkskole.',
+    )
+    expect(mail.text).toContain('Fristen er 28. oktober.')
+    expect(mail.text).toContain('Åpne saken for å se hva som er meldt.')
+    expect(mail.text).toContain(caseLink)
+    expect(mail.text.trim().split('\n').at(-1)).toBe(
+      'Ikke svar på denne e-posten. Du får den fordi du er faglig leder ved Eksempel Trafikkskole.',
+    )
+    expect(mail.html.split(`href="${caseLink}"`)).toHaveLength(3)
+    expect(mail.html).not.toMatch(/<img|<link|@import|url\(/)
+  })
+
+  it('leaves the deadline out of a plain avvik with none', async () => {
+    const mail = await renderEmail(
+      {
+        template: 'new_case',
+        fields: { ...fields, caseType: 'deviation', reference: 'AVV-3' },
+      },
+      { link: `${appUrl}/s/eksempel/saker/AVV-3` },
+    )
+    expect(mail.subject).toBe('Ny sak: Avvik')
+    expect(mail.text).toContain(
+      'Det er meldt et nytt avvik (AVV-3) ved Eksempel Trafikkskole.',
+    )
+    expect(mail.text).not.toContain('Fristen')
+  })
+
+  it('reads the deadline as the day written, whatever the clock change', async () => {
+    const mail = await renderEmail(
+      { template: 'new_case', fields: { ...fields, dueOn: '2026-03-29' } },
+      { link: caseLink },
+    )
+    expect(mail.subject).toBe('Ny sak: TEA-avvik, frist 29. mars')
+  })
+})

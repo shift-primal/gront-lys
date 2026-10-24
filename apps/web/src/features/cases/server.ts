@@ -40,7 +40,14 @@ import { listSakerAction } from './saker-actions'
 
 export const reportDeviation = createServerFn({ method: 'POST' })
   .validator(schoolInput(reportDeviationForm))
-  .handler(schoolHandler('case.create', reportDeviationAction))
+  .handler(
+    schoolHandler('case.create', async (ctx) =>
+      reportDeviationAction(
+        ctx,
+        (await import('./new-case-notice')).newCaseNoticeDeps(),
+      ),
+    ),
+  )
 
 // Anything that is not a short string reads as no reference, so it answers not found and
 // never a failed validation (AC-9).

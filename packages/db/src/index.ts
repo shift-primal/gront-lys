@@ -171,6 +171,10 @@ export {
   waitForMigration,
 } from './migration-check.ts'
 export {
+  type NewCaseNoticeInput,
+  queueNewCaseNotice,
+} from './new-case-notice.ts'
+export {
   activeLeaderId,
   activeMembers,
   activeMembersIn,

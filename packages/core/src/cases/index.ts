@@ -285,6 +285,12 @@ export {
   receiptDays,
 } from './minutes-receipts.ts'
 export {
+  type NewCaseNotice,
+  type NewCaseNoticeInput,
+  newCaseEmailsPerDay,
+  newCaseNotice,
+} from './new-case-notice.ts'
+export {
   type CaseTypeCheck,
   type CaseTypeKey,
   type CaseTypeRegistry,

@@ -170,6 +170,9 @@ export type CaseTypeDefinition<
   readonly spawns?: readonly string[]
   // Roles that may create a case of this type.
   readonly creators: readonly MemberRole[]
+  // Whether a new case someone else reports emails the active faglig leder at once (spec 0037,
+  // AC-1): the reports a leader must act on. Left out, it never does.
+  readonly notifiesLeader?: true
   // Per creator role, the only categories that role may create (spec 0020, AC-2): office plans
   // staff meetings and "other" only. A creator not listed may create every category; `can`
   // enforces it on the create action's `category`.

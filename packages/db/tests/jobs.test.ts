@@ -82,6 +82,44 @@ describe('sendEmailPayloadSchema (spec 0009, AC-1, AC-3)', () => {
   })
 })
 
+describe('the new case fields (spec 0037, AC-5)', () => {
+  const newCase = {
+    deliveryId: payload.deliveryId,
+    to: 'kari@example.no',
+    template: 'new_case',
+    fields: {
+      schoolName: 'Eksempel Trafikkskole',
+      slug: 'eksempel',
+      caseType: 'tea_deviation',
+      reference: 'TEA-12',
+      dueOn: '2026-10-28',
+    },
+  } as const
+
+  it('takes the school, the kind, a reference of that kind and a deadline, which may be left out', () => {
+    expect(sendEmailPayloadSchema.parse(newCase)).toEqual(newCase)
+    const { dueOn: _, ...noDeadline } = newCase.fields
+    expect(
+      sendEmailPayloadSchema.safeParse({ ...newCase, fields: noDeadline })
+        .success,
+    ).toBe(true)
+  })
+
+  it('refuses anything from the report, a reference of another kind, another type and a bad date', () => {
+    for (const fields of [
+      { ...newCase.fields, title: 'Glemte speilkontroll' },
+      { ...newCase.fields, reference: 'AVV-12' },
+      { ...newCase.fields, caseType: 'meeting', reference: 'MØT-1' },
+      { ...newCase.fields, dueOn: '28.10.2026' },
+      { ...newCase.fields, slug: 'Not A Slug' },
+    ]) {
+      expect(
+        sendEmailPayloadSchema.safeParse({ ...newCase, fields }).success,
+      ).toBe(false)
+    }
+  })
+})
+
 describe('queueEmail (AC-1)', () => {
   it('inserts the first state row, then queues through app_queue_send_email, in one transaction', async () => {
     const { db, transaction, values, execute } = fakeDb()
