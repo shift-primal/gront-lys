@@ -38,6 +38,7 @@ Not "compliance". These are the worries that make a faglig leder open anything a
 - **Office (kontor):** recruits students, books lessons and courses, sends invoices and takes the angry phone calls (bekreftet). No professional decisions, and no TSK registrations. When a parent calls about a missing registration, the office finds out what is missing and passes it to the teacher or the faglig leder.
 - **Owner or daglig leder:** pays, wants to know "are we in order?", rarely knows the rules.
 - **Trafikkstasjonen and tilsynet:** Statens vegvesen. Calls about registrations; comes for tilsyn.
+- **Each school's own routines.** The law says the faglig leder must make sure the training is right (lov: tof § 6-6 (1)); it does not say who fixes a TSK entry, who closes an avvik or how a complaint is handled. Those are the school's own routines, and schools differ. Nord's (the teacher who held the lesson or the faglig leder fixes TSK, the faglig leder closes every avvik, a complaint becomes a talk with the teacher) are one plausible set (praksis). A persona flags the app when it forces one routine on everyone, not when a school does it another way.
 
 ## A real week
 

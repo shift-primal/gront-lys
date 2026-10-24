@@ -11,8 +11,9 @@ export type DemoCalendar = {
   // season date is always in the past and never in winter.
   readonly seasonYear: number
   // Jonas Moe's first day: 75 days ago, moved back to 21 November when it falls on 22 November
-  // to 22 January, so his line (added a week before) lands after the plan's lock date of
-  // 15 January and his first hospitering before the year is closed on 12 December.
+  // to 22 January, then off a weekend (to the Friday before, or the Monday after in January), so his line (added a
+  // week before) lands after the plan's lock date of 15 January and his first hospitering
+  // (start + 19) is counted before the year is closed on 12 December.
   readonly jonasStart: string
 }
 
@@ -31,13 +32,30 @@ export function demoCalendar(today: string): DemoCalendar {
   const seasonYear = today >= `${year}-08-16` ? year : year - 1
   const start = addDays(today, -75)
   const startYear = Number(start.slice(0, 4))
-  const jonasStart =
+  const clamped =
     start < `${startYear}-01-23`
       ? `${startYear - 1}-11-21`
       : start > `${startYear}-11-21`
         ? `${startYear}-11-21`
         : start
-  return { today, year, lastYear: year - 1, seasonYear, jonasStart }
+  return {
+    today,
+    year,
+    lastYear: year - 1,
+    seasonYear,
+    jonasStart: startOnWeekday(clamped),
+  }
+}
+
+// A teacher starts on a weekday: a Saturday or Sunday moves back to the Friday before, or on to
+// the Monday after when the Friday is before 23 January (his line would land on the lock date).
+function startOnWeekday(day: string): string {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
+  if (weekday !== 0 && weekday !== 6) return day
+  const friday = addDays(day, weekday === 6 ? -1 : -2)
+  return friday.slice(5) < '01-23'
+    ? addDays(day, weekday === 6 ? 2 : 1)
+    : friday
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')

@@ -299,13 +299,14 @@ export const storyAvvik: readonly DemoAvvik[] = [
         tiltak: {
           key: 'nord-tiltak-ny-forstehjelp',
           owner: silje,
-          title: 'Sett opp ny førstehjelpsdel for de åtte elevene',
+          title:
+            'Meld de åtte elevene på førstehjelpsdelen på neste trafikale grunnkurs',
           category: 'training_guidance',
           at: ago(39, '12:10'),
           dueInDays: 14,
           done: {
             at: ago(30, '20:15'),
-            note: 'Holdt i går med godkjent instruktør. Alle åtte møtte.',
+            note: 'Alle åtte tok førstehjelpsdelen på kurset i går, med godkjent instruktør.',
           },
         },
       },
@@ -323,7 +324,7 @@ export const storyAvvik: readonly DemoAvvik[] = [
       {
         kind: 'conclude',
         at: ago(29, '07:30'),
-        text: 'Elevene tok førstehjelpsdelen på nytt med godkjent instruktør og er meldt inn. Per underviser ikke førstehjelp før han har godkjenningen.',
+        text: 'Elevene tok førstehjelpsdelen på nytt på det neste ordinære trafikale grunnkurset, med godkjent instruktør, og er meldt inn etter det. Per underviser ikke førstehjelp før han har godkjenningen.',
         outcome: 'confirmed',
       },
       { kind: 'move', at: ago(29, '07:31'), to: 'closed' },
@@ -350,7 +351,7 @@ export const storyAvvik: readonly DemoAvvik[] = [
       {
         kind: 'assess',
         at: ago(68, '14:20'),
-        text: 'Brudd på personopplysningssikkerheten. Vurderes etter GDPR art. 33 innen 72 timer.',
+        text: 'Brudd på personopplysningssikkerheten, vurdert etter GDPR art. 33 innen 72 timer. Hva: navn og telefonnummer til 12 elever, ingen fødselsnummer og ingen særlige kategorier. Mottaker: én foresatt vi kjenner, som slettet e-posten samme dag og bekreftet det skriftlig. Ingen tegn til at lista er sendt videre. Sannsynlighet for skade: lav. Følge om den likevel spres: uønskede oppringninger. Samlet: sannsynligvis ingen risiko for elevenes rettigheter og friheter. Hadde vi vært i tvil, skulle bruddet vært meldt til Datatilsynet.',
         finding: 'deviation',
         immediateAction: true,
       },
@@ -379,7 +380,7 @@ export const storyAvvik: readonly DemoAvvik[] = [
       {
         kind: 'conclude',
         at: ago(66, '07:45'),
-        text: 'Vurdert etter GDPR art. 33: bruddet vil sannsynligvis ikke medføre risiko for elevene, siden mottakeren slettet lista samme dag og bekreftet det skriftlig. Ikke meldt til Datatilsynet. Hendelse, vurdering og tiltak er dokumentert her.',
+        text: 'Etter risikovurderingen i saken vil bruddet sannsynligvis ikke medføre risiko for elevene (GDPR art. 33 nr. 1). Derfor ikke meldt til Datatilsynet. Hva som skjedde, virkningene, vurderingen og tiltaket er dokumentert her (art. 33 nr. 5). Elevene varsles ikke, siden art. 34 bare gjelder høy risiko.',
         outcome: 'confirmed',
       },
       { kind: 'move', at: ago(66, '07:46'), to: 'closed' },
