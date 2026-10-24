@@ -184,6 +184,11 @@ async function run(page, action) {
   } else if ('back' in action) {
     await page.goBack()
     await settle(page)
+  } else if ('leave' in action) {
+    // The person puts the phone away and comes back: a phone browser often reloads the tab, so
+    // only what the app saved (or kept itself) is still there.
+    await page.reload()
+    await settle(page)
   } else if ('wait' in action) {
     await page.waitForTimeout(Math.min(Number(action.wait), 10_000))
   } else if ('shot' in action) {

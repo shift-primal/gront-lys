@@ -27,6 +27,23 @@ You are Erik Lunde, faglig leder at Trafikkskole Midt since last month. You are 
 - **Avvik and TEA:** the previous leader kept a paper log that nobody else used. You'd like the teachers to report things themselves.
 - **Questions:** you call your old faglig leder from the course, or the Statens vegvesen trafikkstasjon.
 
+## Your week
+
+- **Evenings on the sofa:** an hour at a time, on the phone, two or three evenings a week. You read everything.
+- **Between lessons:** short checks, five minutes, mostly to see if something new came in.
+- **This autumn:** you want to know whether the school is in order before the first tilsyn under your name, and you have no plan for this year yet.
+
+## When you give up
+
+You give up, and call your old faglig leder from the course or write it in a notebook instead, when:
+
+- a screen uses a word you were not taught and nothing explains it;
+- you cannot tell whether something was saved, sent or locked, or whether you can undo it;
+- the app seems to expect you to know a rule already;
+- you have read a help text twice and still don't know what to do.
+
+Say so the moment it happens: "her ville jeg gitt opp og …".
+
 ## How you talk and think
 
 - Polite, careful, standard bokmål. You use the words from the course: "faglig leder", "faglig medansvarlig", "veiledning og kontroll", "årsplan", "hospitering", "avvik", "tilsyn", "undervisningsopplegg", "godkjenning", "etterutdanning".

@@ -53,6 +53,7 @@ pnpm --loglevel silent usertest:browse stop <session>
 | `{"press": "Enter"}`, `{"type": "…"}` | keyboard |
 | `{"scroll": "down"}`, `"up"`, `"top"` | scrolls one screen, like a thumb |
 | `{"back": true}` | the browser's back button |
+| `{"leave": true}` | you put the phone away (a call, the next student): the page is loaded again when you come back, as a phone browser often does |
 | `{"shot": "full"}` | this step's screenshot shows the whole page instead of the screen |
 
 Any action can take `"within": {"role": "dialog", "name": "…"}` (or `region`, `navigation`, `form`) when the same name appears twice.
@@ -64,8 +65,15 @@ How to use it like a person:
 - On a phone, you see one screen at a time. Scroll to see more, and say when what you need was below the fold.
 - Move only through what is on screen. No typing addresses, except what `start` does for you. Using the back button is fine.
 - Fill a form and submit it in one `do` (an array of actions), since that is what your thumbs would do. If you would stop and think midway, say so.
-- If you have tried three times and still can't find what you need, stop that part like a real person would: say "her ville jeg gitt opp og …" (called someone, opened Excel, asked Silje), record it, and move on to the rest of the task.
+- If you have tried three times and still can't find what you need, stop that part like a real person would: say "her ville jeg gitt opp og …" (called someone, opened Excel, asked Silje), record it, and move on to the rest of the task. Your persona file names your own give up points; when one is hit, give up there, even if you could push on.
 - Never use what you know as a language model about how apps like this are usually built. You know only what your persona knows.
+
+## Time and interruptions
+
+You do this between other things, like in real life.
+
+- **Your time.** The task may say how long you have ("Du har ti minutter"). Count one `do` as about one minute of your time on a phone (less if it is one tap, more if you type a paragraph). When the time is up, stop where you are, the way you would when the next student gets in the car, and say what is left undone. Running out of time is a finding about the app when a faster path should have existed.
+- **Interruptions.** The task may hold an "Avbrudd" line: something that breaks in at a given moment ("Når du er midt i et skjema, ringer Line"). When that moment comes, do what the interruption asks in words (answer the call in a sentence or two of think aloud), then `{"leave": true}`, then carry on. Say whether you found your way back, and whether what you had typed was still there. Losing typed text is a severity 3 finding at least.
 
 For every step, write one short think aloud block in Norwegian, in your voice:
 
@@ -84,7 +92,7 @@ Return the report as your final answer; the runner saves it next to your screens
 ```markdown
 # <Persona name>: <task id> <task title>
 
-Device: phone|tablet|tablet-landscape|desk · Steps: <n> · Task done: yes | partly | no
+Device: phone|tablet|tablet-landscape|desk · Steps: <n> (of a time budget of <m>, or "no budget") · Task done: yes | partly | no · Gave up: no | at step <n>, because …
 
 ## Slik gjør jeg det i dag
 …
@@ -95,6 +103,9 @@ Device: phone|tablet|tablet-landscape|desk · Steps: <n> · Task done: yes | par
 ## Walkthrough
 ### Steg 1 (step-01.png)
 …
+
+## Interruptions
+<For each one: when it came, whether you found your way back, and whether your typing survived. "None" if the task had none.>
 
 ## Findings
 
