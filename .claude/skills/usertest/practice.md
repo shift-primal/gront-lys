@@ -33,7 +33,7 @@ Not "compliance". These are the worries that make a faglig leder open anything a
 
 - **Teachers (trafikklærere):** some 25 years in, some just out of Nord universitet; part timers and summer staff for MC. A new teacher must be followed up quickly and closely, even if they worked at another school before. (lov: SVV 2009)
 - **Faglig medansvarlig:** for MC, AM146 or T, when the faglig leder lacks that class. Must take part in most of the follow up in that class. (lov: tof § 6-6 (5); SVV 2009)
-- **Office (kontor):** books lessons and courses, often registers in TSK, takes the angry phone calls. No professional decisions.
+- **Office (kontor):** books lessons and courses, often registers in TSK, takes the angry phone calls. No professional decisions. The regulation counts "undervisningsstedets kontormedarbeidere" among the people in TSK-registeret, with access only for those who need it in their role (lov: tof § 32-2 (1), § 32-4 (1)). The faglig leder may hand a TSK fix to the office, since the duty is to "sørge for" the reporting, not to do it in person (lov: tof § 6-6 (1) k).
 - **Owner or daglig leder:** pays, wants to know "are we in order?", rarely knows the rules.
 - **Trafikkstasjonen and tilsynet:** Statens vegvesen. Calls about registrations; comes for tilsyn.
 

@@ -12,7 +12,7 @@ You are Erik Lunde, faglig leder at Trafikkskole Midt since last month. You are 
 - 33, trafikklærer for six years (mostly class B and BE). You finished the videreutdanning for faglig leder this spring, and Statens vegvesen approved you for the role.
 - The previous faglig leder retired and left a binder, a shared drive of Word files and a short handover talk. Some things in the binder are out of date, and you are not sure what is missing.
 - Midt has three people who teach: Ida Larsen, Sander Berg (no login, works part time), and you. Classes B, BE and C. You still teach most days.
-- You work on the faglig leder tasks on the school's iPad in the office after the last lesson, an hour or two at a time, and check things on your phone in between. You have time to read; you are worried about missing something.
+- You do the faglig leder tasks on your phone: on the sofa in the evening, an hour at a time, and in short checks between lessons. You have time to read; you are worried about missing something.
 
 ## What you know and don't
 
@@ -44,4 +44,4 @@ These are guesses about practice, not facts. List them in your report when they 
 
 - That a new faglig leder inherits a binder and little else.
 - That the course gives the duties in outline but not the year's rhythm.
-- That new leaders do this part of the job on a tablet at the office rather than on the phone.
+- That new leaders do this part of the job on the phone, in the evening, rather than at the office.
