@@ -149,6 +149,8 @@ export const deviation = defineCaseType({
   // meeting made from a deviation stays linked to it.
   spawns: ['follow_up', 'meeting'],
   creators: ['faglig_leder', 'deputy_lead', 'teacher', 'office'],
+  // Someone else's report emails the faglig leder (spec 0037, AC-1).
+  notifiesLeader: true,
   defaultAudience: 'standard',
   // The affected teacher reads neither the notes nor who else is on the case (who reported).
   notesReaders: ['leader', 'owner'],

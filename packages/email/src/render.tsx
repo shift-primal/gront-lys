@@ -11,6 +11,11 @@ import {
   MemberInviteEmail,
   type MemberInviteRole,
 } from './templates/member-invite.tsx'
+import {
+  NewCaseEmail,
+  type NewCaseType,
+  newCaseSubject,
+} from './templates/new-case.tsx'
 import { PasswordResetEmail } from './templates/password-reset.tsx'
 import { TwoFactorResetEmail } from './templates/two-factor-reset.tsx'
 
@@ -42,10 +47,20 @@ export type EmailPayload =
       readonly template: 'email_change_approve' | 'email_change_confirm'
       readonly fields: { readonly link: string }
     }
+  | {
+      readonly template: 'new_case'
+      readonly fields: {
+        readonly schoolName: string
+        readonly slug: string
+        readonly caseType: NewCaseType
+        readonly reference: string
+        readonly dueOn?: string | undefined
+      }
+    }
 
 export type RenderOptions = {
-  // The invite's link, which the worker made just now (AC-13), or the sign in page for the two
-  // factor notice. Never a payload field.
+  // The invite's link, which the worker made just now (AC-13), the sign in page for the two
+  // factor notice, or the case for a new case notice (spec 0037, AC-6). Never a payload field.
   readonly link?: string
 }
 
@@ -131,5 +146,21 @@ function compose(
         subject: m.email_change_confirm_subject({}, locale),
         element: <EmailChangeConfirmEmail link={payload.fields.link} />,
       }
+    case 'new_case': {
+      if (!options.link) throw new Error('renderEmail: new_case needs a link')
+      const { schoolName, caseType, reference, dueOn } = payload.fields
+      return {
+        subject: newCaseSubject({ caseType, dueOn }),
+        element: (
+          <NewCaseEmail
+            schoolName={schoolName}
+            caseType={caseType}
+            reference={reference}
+            {...(dueOn !== undefined ? { dueOn } : {})}
+            link={options.link}
+          />
+        ),
+      }
+    }
   }
 }

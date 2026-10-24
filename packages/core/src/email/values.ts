@@ -13,6 +13,8 @@ export const emailTemplates = [
   'email_change_confirm',
   // Spec 0014, AC-3, AC-15: the warning that the code step locked after many wrong codes.
   'code_step_locked',
+  // Spec 0037, AC-1: someone other than the faglig leder reported an avvik or a TEA avvik.
+  'new_case',
 ] as const
 
 export type EmailTemplate = (typeof emailTemplates)[number]

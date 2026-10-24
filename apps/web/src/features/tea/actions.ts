@@ -22,7 +22,11 @@ import {
 } from '@gront-lys/db'
 import type { z } from 'zod'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
-import { staleOf } from '#/features/cases/actions'
+import {
+  type NewCaseNoticeDeps,
+  queueReportNotice,
+  staleOf,
+} from '#/features/cases/actions'
 import { teaTitle } from './title'
 
 // The bodies of the TEA deviation server functions (spec 0021), each run by `schoolHandler`
@@ -36,12 +40,13 @@ export type TeaReportData = z.output<typeof teaReportForm> & {
 // active faglig leder (`no_owner` without one). The form's id makes a repeat land on the first
 // case. The named teacher's status is read before the create check: every member reads the
 // teacher list, so it tells the reporter nothing new. A class code that is no class comes back as
-// `invalid_class` from `createCaseRecord`.
-export async function createTeaDeviationAction({
-  tx,
-  actor,
-  data,
-}: SchoolHandlerContext<TeaReportData>) {
+// `invalid_class` from `createCaseRecord`. Someone else's report emails the faglig leder in the
+// same transaction, with the four day deadline (spec 0037).
+export async function createTeaDeviationAction(
+  school: SchoolHandlerContext<TeaReportData>,
+  deps?: NewCaseNoticeDeps,
+) {
+  const { tx, actor, data } = school
   // The form's schema requires the class; its output type cannot say so.
   const { classCode } = data
   if (classCode === undefined) {
@@ -76,6 +81,7 @@ export async function createTeaDeviationAction({
       ),
   })
   if (!created.ok) return { ok: false as const, error: created.error }
+  await queueReportNotice(school, created.value, 'tea_deviation', ctx.now, deps)
   return {
     ok: true as const,
     value: {
