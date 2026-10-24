@@ -3,6 +3,8 @@
 **Date**: 2026-10-19
 **Status**: Done
 
+[Spec 0034](../0034-today-gaps-upcoming/index.md) adds to AC-15: I dag's Senere holds the plan's months with planned lines, the lock date and next year's plan, and a missing plan for this year is a row of its own.
+
 Condensed on 2026-10-21. The full original (user stories, feature design, value sourcing, build plan, rationale, test scenarios) is at [git 7ac01cc](https://github.com/shift-primal/gront-lys-app/tree/7ac01cce3d748b303085535ddb381d302ecb5a6c/docs/specs/0025-annual-plan).
 
 ## Summary

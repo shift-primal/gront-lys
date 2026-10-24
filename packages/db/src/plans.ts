@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AccessActor } from '@gront-lys/core/access'
+import { osloDay } from '@gront-lys/core/oslo'
 import type { EmploymentStatus } from '@gront-lys/core/people'
 import {
   type AddPlanExecutionForm,
@@ -19,10 +20,12 @@ import {
   type ExecutionUpdate,
   type GapReasonRefusal,
   hasLeft,
+  isPlannedMember,
   type LineUpdate,
   type MovePlanLockForm,
   moveLock,
   overdueSummary,
+  type PlanCalendar,
   type PlanChange,
   type PlanCtx,
   type PlanError,
@@ -35,6 +38,7 @@ import {
   type PlanUpdate,
   periodDates,
   periodFromFields,
+  planCalendar,
   planRoles,
   type RedactPlanEventForm,
   type RemovePlanLineForm,
@@ -50,6 +54,8 @@ import {
   suggestLines,
   summaryYears,
   toConfirmSummary,
+  type UpcomingMonth,
+  upcomingMonths,
   type WithdrawPlanExecutionForm,
   withdrawExecution,
 } from '@gront-lys/core/planning'
@@ -68,6 +74,7 @@ import {
   planEvent,
   planExecution,
   planLine,
+  school,
   teacherProfile,
 } from './schema/index.ts'
 import { listOfferedClasses } from './school-info.ts'
@@ -1586,6 +1593,17 @@ export async function overdueLineCount(
       )
   ).map(planRow)
   if (plans.length === 0) return { count: 0, year: undefined }
+  const rows = await statusRows(tx, plans, undefined)
+  return overdueSummary(plans, rows.lines, rows.executions, rows.teachers, now)
+}
+
+// What `lineStatus` needs for the lines of `plans` that are not removed, a member's own when
+// `memberId` is given: the lines, their executions and each line's teacher.
+async function statusRows(
+  tx: Tx,
+  plans: readonly Pick<PlanRow, 'id'>[],
+  memberId: string | undefined,
+) {
   const lines = (
     await tx
       .select()
@@ -1597,6 +1615,7 @@ export async function overdueLineCount(
             plans.map((p) => p.id),
           ),
           isNull(planLine.removedAt),
+          memberId ? eq(planLine.memberId, memberId) : undefined,
         ),
       )
   ).map(lineRow)
@@ -1633,14 +1652,13 @@ export async function overdueLineCount(
           )
           .where(inArray(member.id, [...new Set(lines.map((l) => l.memberId))]))
       : []
-  return overdueSummary(
-    plans,
+  return {
     lines,
-    executions.map((e) => ({
+    executions: executions.map((e) => ({
       lineId: e.lineId,
       withdrawnAt: e.withdrawnAt ?? undefined,
     })),
-    new Map(
+    teachers: new Map(
       teachers.map((t) => [
         t.id,
         {
@@ -1651,8 +1669,81 @@ export async function overdueLineCount(
         },
       ]),
     ),
-    now,
+  }
+}
+
+// I dag's plan rows (spec 0034, AC-3 to AC-5): the months in which `planned` lines end within
+// `windowDays`, the faglig leder's over the whole plan and a member's over their own lines
+// (`memberId`), and for the leader alone (`schoolId`) the plan's dates. The plans of this Oslo
+// year and next, the only ones a month within the window or a date can fall in.
+export async function planTodayRows(
+  tx: Tx,
+  input: {
+    readonly now: Date
+    readonly windowDays: number
+    readonly memberId: string | undefined
+    readonly schoolId: string | undefined
+  },
+): Promise<{
+  readonly upcoming: readonly UpcomingMonth[]
+  readonly calendar: PlanCalendar | undefined
+}> {
+  const year = Number(osloDay(input.now).slice(0, 4))
+  const plans = (
+    await tx
+      .select()
+      .from(annualPlan)
+      .where(inArray(annualPlan.year, [year, year + 1]))
+  ).map(planRow)
+  const rows =
+    plans.length > 0
+      ? await statusRows(tx, plans, input.memberId)
+      : { lines: [], executions: [], teachers: new Map() }
+  const upcoming = upcomingMonths(
+    plans,
+    rows.lines,
+    rows.executions,
+    rows.teachers,
+    input.now,
+    input.windowDays,
   )
+  if (input.schoolId === undefined) return { upcoming, calendar: undefined }
+  const [joined] = await tx
+    .select({ createdAt: school.createdAt })
+    .from(school)
+    .where(eq(school.id, input.schoolId))
+  const members = await tx
+    .select({
+      role: member.role,
+      status: member.status,
+      employmentStatus: teacherProfile.employmentStatus,
+    })
+    .from(member)
+    .leftJoin(
+      teacherProfile,
+      and(
+        eq(teacherProfile.schoolId, member.schoolId),
+        eq(teacherProfile.memberId, member.id),
+      ),
+    )
+    .where(inArray(member.role, [...planRoles]))
+  const calendar = planCalendar(
+    plans,
+    {
+      schoolJoinedOn: osloDay(joined?.createdAt ?? input.now),
+      hasPlanMembers: members.some((m) =>
+        isPlannedMember({
+          role: m.role,
+          status: m.status,
+          employmentStatus: (m.employmentStatus ?? undefined) as
+            | EmploymentStatus
+            | undefined,
+        }),
+      ),
+    },
+    input.now,
+  )
+  return { upcoming, calendar }
 }
 
 // "Du har <n> gjennomføringer å bekrefte" (AC-15): executions on the member's own lines, in the

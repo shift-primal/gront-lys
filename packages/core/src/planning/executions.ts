@@ -1,4 +1,5 @@
-import { osloDay } from '../oslo.ts'
+import { daysLeft } from '../cases/due.ts'
+import { addDays, osloDay } from '../oslo.ts'
 import { err, ok, type Result } from '../result.ts'
 import type {
   ConfirmPlanExecutionForm,
@@ -18,6 +19,7 @@ import {
   type PlanMember,
   type PlanRow,
 } from './plan.ts'
+import { nextYearFrom } from './values.ts'
 
 // The teacher's side of the plan and the warnings (spec 0025, milestone 3): withdrawing an
 // execution, the teacher's confirm, and the Innboks counts. Each action returns what to write,
@@ -156,4 +158,104 @@ export function toConfirmSummary(
     count: waiting.length,
     year: waiting.length > 0 ? Math.min(...waiting) : undefined,
   }
+}
+
+// "<n> linjer i årsplanen innen <dato>" on I dag (spec 0034, AC-5): the `planned` lines of plans
+// that are not closed, by the month they end in, for the months that end within `windowDays` Oslo
+// days and not before today. Each month carries its plan's year, for the link.
+export type UpcomingMonth = {
+  readonly endOn: string
+  readonly year: number
+  readonly count: number
+}
+
+export function upcomingMonths(
+  plans: readonly Pick<PlanRow, 'id' | 'year' | 'closedAt'>[],
+  lines: readonly Pick<
+    PlanLineRow,
+    'id' | 'planId' | 'memberId' | 'removedAt' | 'periodEnd' | 'addedOn'
+  >[],
+  executions: readonly Pick<PlanExecutionRow, 'lineId' | 'withdrawnAt'>[],
+  teachers: ReadonlyMap<
+    string,
+    Pick<PlanMember, 'status' | 'employmentStatus'>
+  >,
+  now: Date,
+  windowDays: number,
+): readonly UpcomingMonth[] {
+  const open = new Map(plans.filter((p) => !isClosed(p)).map((p) => [p.id, p]))
+  const months = new Map<string, UpcomingMonth>()
+  for (const line of lines) {
+    const plan = open.get(line.planId)
+    const teacher = teachers.get(line.memberId)
+    if (!plan || !teacher) continue
+    const left = daysLeft(line.periodEnd, now)
+    if (left < 0 || left > windowDays) continue
+    const status = lineStatus(
+      line,
+      executions.filter((e) => e.lineId === line.id),
+      teacher,
+      now,
+      plan,
+    )
+    if (status !== 'planned') continue
+    const month = months.get(line.periodEnd)
+    months.set(line.periodEnd, {
+      endOn: line.periodEnd,
+      year: plan.year,
+      count: (month?.count ?? 0) + 1,
+    })
+  }
+  return [...months.values()].sort((a, b) => (a.endOn < b.endOn ? -1 : 1))
+}
+
+// The faglig leder's plan dates on I dag (spec 0034, AC-3, AC-4): the lock date of every plan of
+// this Oslo year and next that is open and not locked yet; this year's plan when it is missing
+// and someone is in a plan role, with its grace day (the later of 31 January and 30 days after the
+// school joined, a practice choice: the law sets no date); and next year's plan while it is
+// missing, from the day it may be made (`nextYearFrom`), else that day itself.
+export type PlanCalendar = {
+  readonly locks: readonly { readonly year: number; readonly lockOn: string }[]
+  readonly missing:
+    | { readonly year: number; readonly graceOn: string }
+    | undefined
+  readonly next:
+    | { readonly kind: 'from'; readonly year: number; readonly on: string }
+    | { readonly kind: 'make'; readonly year: number; readonly on: string }
+    | undefined
+}
+
+export function planCalendar(
+  plans: readonly Pick<PlanRow, 'year' | 'lockOn' | 'closedAt'>[],
+  facts: {
+    readonly schoolJoinedOn: string
+    readonly hasPlanMembers: boolean
+  },
+  now: Date,
+): PlanCalendar {
+  const today = osloDay(now)
+  const year = Number(today.slice(0, 4))
+  const has = (y: number) => plans.some((p) => p.year === y)
+  const locks = plans
+    .filter(
+      (p) =>
+        (p.year === year || p.year === year + 1) &&
+        !isClosed(p) &&
+        today < p.lockOn,
+    )
+    .map((p) => ({ year: p.year, lockOn: p.lockOn }))
+    .sort((a, b) => (a.lockOn < b.lockOn ? -1 : 1))
+  const january = `${year}-01-31`
+  const joined = addDays(facts.schoolJoinedOn, 30)
+  const missing =
+    !has(year) && facts.hasPlanMembers
+      ? { year, graceOn: joined > january ? joined : january }
+      : undefined
+  const from = `${year}-${nextYearFrom}`
+  const next = has(year + 1)
+    ? undefined
+    : today < from
+      ? { kind: 'from' as const, year: year + 1, on: from }
+      : { kind: 'make' as const, year: year + 1, on: `${year}-12-31` }
+  return { locks, missing, next }
 }

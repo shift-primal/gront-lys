@@ -16,8 +16,8 @@ const nesteGroups: ReadonlySet<InboxGroup> = new Set([
   'venter',
 ])
 
-// "Senere" holds what is dated within this many Oslo days, or has no date.
-const laterWindowDays = 30
+// "Senere" holds what is dated within this many Oslo days, or has no date (spec 0034, AC-4).
+export const laterWindowDays = 90
 
 // The annual plan's line in I dag (spec 0025, AC-15): the faglig leder's overdue lines, or a
 // member's executions to confirm, as one row carrying the count and the year its link opens.
@@ -27,63 +27,153 @@ export type TodayPlan = {
   readonly year: number | undefined
 }
 
-export type TodayRow =
+// "Ingen årsplan for <år>" (spec 0034, AC-3): in Senere until `graceOn`, in Neste after.
+export type TodayMissingPlan = {
+  readonly year: number
+  readonly graceOn: string
+}
+
+// A red row of the readiness board in Neste (spec 0034, AC-1, AC-2): a class, or a person, the
+// faglig leder's own first. The edge adds the words and the link; core only ranks it.
+export type TodayGap = {
+  readonly key: string
+  readonly subject: 'class' | 'person'
+  readonly leader: boolean
+}
+
+// A dated row for Senere besides the cases (spec 0034, AC-4, AC-5): plan months, the lock date,
+// next year's plan, a dated yellow gap. `always` keeps it whatever the window says (a gap shows
+// for as long as the board shows it).
+export type TodayLater = {
+  readonly key: string
+  readonly dueOn: string
+  readonly always?: boolean
+}
+
+export type TodayExtras<G extends TodayGap, L extends TodayLater> = {
+  readonly plan?: TodayPlan | undefined
+  readonly gaps?: readonly G[] | undefined
+  readonly missingPlan?: TodayMissingPlan | undefined
+  readonly later?: readonly L[] | undefined
+}
+
+export type TodayRow<G extends TodayGap = TodayGap> =
   | { readonly kind: 'case'; readonly item: InboxItem }
   | { readonly kind: 'plan'; readonly plan: TodayPlan }
+  | { readonly kind: 'gap'; readonly gap: G }
+  | { readonly kind: 'missing_plan'; readonly missing: TodayMissingPlan }
+
+export type TodayLaterRow<L extends TodayLater = TodayLater> =
+  | { readonly kind: 'case'; readonly item: InboxItem }
+  | { readonly kind: 'missing_plan'; readonly missing: TodayMissingPlan }
+  | { readonly kind: 'dated'; readonly row: L }
 
 export function inNeste(item: Pick<InboxItem, 'group'>): boolean {
   return nesteGroups.has(item.group)
 }
 
-// The number beside I dag in the nav: the rows in Neste, on the same rule as the page, so the plan's
-// one row counts too when it has lines (`splitToday`).
-export function nesteCount(
-  items: readonly Pick<InboxItem, 'group'>[],
-  plan?: Pick<TodayPlan, 'count'>,
-): number {
-  return items.filter(inNeste).length + (plan && plan.count > 0 ? 1 : 0)
+// The missing plan is in Neste from the day after its grace day (AC-3).
+function missingIsDue(missing: TodayMissingPlan, now: Date): boolean {
+  return osloDay(now) > missing.graceOn
 }
 
-// Splits the inbox into I dag's two lists (spec 0032, AC-10). Neste keeps `inboxItems`' order
-// (group, then severity, due date, newest), with the plan row after the overdue cases when lines
-// are overdue, else last. Senere holds the planned and invited items dated within the next 30 Oslo
-// days or undated, earliest first and undated last; `laterCount` is how many lie further out.
-export function splitToday(
+// The number beside I dag in the nav: the rows in Neste, on the same rule as the page, so the
+// plan's row, the red gap rows and a missing plan past its grace day count too (`splitToday`,
+// spec 0034 AC-6).
+export function nesteCount(
+  items: readonly Pick<InboxItem, 'group'>[],
+  extras: Omit<TodayExtras<TodayGap, TodayLater>, 'later'> | undefined,
+  now: Date,
+): number {
+  const { plan, gaps, missingPlan } = extras ?? {}
+  return (
+    items.filter(inNeste).length +
+    (plan && plan.count > 0 ? 1 : 0) +
+    (gaps?.length ?? 0) +
+    (missingPlan && missingIsDue(missingPlan, now) ? 1 : 0)
+  )
+}
+
+const isTea = (row: TodayRow<TodayGap>) =>
+  row.kind === 'case' && row.item.kind === 'tea_deviation'
+
+// Splits the inbox into I dag's two lists (spec 0032, AC-10; spec 0034, AC-2 to AC-5). Neste is
+// the red class rows, the faglig leder's own red row, the other red person rows, the overdue TEA
+// cases, the other overdue cases, the plan's overdue row, the missing plan past its grace day, then
+// the rest of the cases in `inboxItems`' order and a member's executions to confirm last. Senere
+// holds the planned and invited cases and the dated rows within the next 90 Oslo days (a dated row
+// with `always` whatever its date), and the missing plan before its grace day, earliest first and
+// undated last; `laterCount` is how many cases lie further out.
+export function splitToday<G extends TodayGap, L extends TodayLater>(
   items: readonly InboxItem[],
-  plan: TodayPlan | undefined,
+  extras: TodayExtras<G, L> | undefined,
   now: Date,
 ): {
-  readonly neste: readonly TodayRow[]
-  readonly senere: readonly InboxItem[]
+  readonly neste: readonly TodayRow<G>[]
+  readonly senere: readonly TodayLaterRow<L>[]
   readonly laterCount: number
 } {
+  const { plan, gaps = [], missingPlan, later = [] } = extras ?? {}
   const cases = items
     .filter(inNeste)
-    .map((item): TodayRow => ({ kind: 'case', item }))
-  const planRow: readonly TodayRow[] =
-    plan && plan.count > 0 ? [{ kind: 'plan', plan }] : []
-  const overdueCases = cases.filter(
+    .map((item): TodayRow<G> => ({ kind: 'case', item }))
+  const overdue = cases.filter(
     (r) => r.kind === 'case' && r.item.group === 'forfalt',
-  ).length
-  const neste =
-    plan?.kind === 'overdue'
-      ? [
-          ...cases.slice(0, overdueCases),
-          ...planRow,
-          ...cases.slice(overdueCases),
-        ]
-      : [...cases, ...planRow]
-  const waiting = items.filter((i) => !inNeste(i))
-  const within = waiting.filter(
-    (i) => i.dueOn === undefined || daysLeft(i.dueOn, now) <= laterWindowDays,
   )
-  const senere = [...within].sort((a, b) => {
-    if (a.dueOn === b.dueOn) return 0
-    if (a.dueOn === undefined) return 1
-    if (b.dueOn === undefined) return -1
-    return a.dueOn < b.dueOn ? -1 : 1
+  const rest = cases.filter(
+    (r) => !(r.kind === 'case' && r.item.group === 'forfalt'),
+  )
+  const gapRows = (keep: (gap: G) => boolean) =>
+    gaps.filter(keep).map((gap): TodayRow<G> => ({ kind: 'gap', gap }))
+  const planRow: readonly TodayRow<G>[] =
+    plan && plan.count > 0 ? [{ kind: 'plan', plan }] : []
+  const missingDue = missingPlan && missingIsDue(missingPlan, now)
+  const neste: readonly TodayRow<G>[] = [
+    ...gapRows((g) => g.subject === 'class'),
+    ...gapRows((g) => g.subject === 'person' && g.leader),
+    ...gapRows((g) => g.subject === 'person' && !g.leader),
+    ...overdue.filter(isTea),
+    ...overdue.filter((r) => !isTea(r)),
+    ...(plan?.kind === 'overdue' ? planRow : []),
+    ...(missingPlan && missingDue
+      ? [{ kind: 'missing_plan', missing: missingPlan } as const]
+      : []),
+    ...rest,
+    ...(plan?.kind === 'overdue' ? [] : planRow),
+  ]
+  const within = (dueOn: string | undefined) =>
+    dueOn === undefined || daysLeft(dueOn, now) <= laterWindowDays
+  const waiting = items.filter((i) => !inNeste(i))
+  const caseRows = waiting
+    .filter((i) => within(i.dueOn))
+    .map((item): TodayLaterRow<L> => ({ kind: 'case', item }))
+  const datedRows = later
+    .filter((row) => row.always || within(row.dueOn))
+    .map((row): TodayLaterRow<L> => ({ kind: 'dated', row }))
+  const missingRows: readonly TodayLaterRow<L>[] =
+    missingPlan && !missingDue
+      ? [{ kind: 'missing_plan', missing: missingPlan }]
+      : []
+  const senere = [...caseRows, ...datedRows, ...missingRows].sort((a, b) => {
+    const x = laterDue(a)
+    const y = laterDue(b)
+    if (x === y) return 0
+    if (x === undefined) return 1
+    if (y === undefined) return -1
+    return x < y ? -1 : 1
   })
-  return { neste, senere, laterCount: waiting.length - within.length }
+  return {
+    neste,
+    senere,
+    laterCount: waiting.length - caseRows.length,
+  }
+}
+
+// A Senere row's date, for its order and its countdown.
+export function laterDue(row: TodayLaterRow<TodayLater>): string | undefined {
+  if (row.kind === 'case') return row.item.dueOn
+  if (row.kind === 'missing_plan') return row.missing.graceOn
+  return row.row.dueOn
 }
 
 export type TodayTone = 'ok' | 'warning' | 'danger'
@@ -95,7 +185,7 @@ export type TodayTone = 'ok' | 'warning' | 'danger'
 // come only for the roles that have them and are undefined when the read failed, so an error
 // never turns the band red.
 export function todayStatus(input: {
-  readonly neste: readonly TodayRow[]
+  readonly neste: readonly TodayRow<TodayGap>[]
   readonly now: Date
   readonly readiness:
     | { readonly red: number; readonly yellow: number }
@@ -113,6 +203,13 @@ export function todayStatus(input: {
   let waiting = 0
   const { now } = input
   for (const row of input.neste) {
+    // A red gap row counts under none of the three: the band's readiness link and its tone carry
+    // it (spec 0034, AC-7). A missing plan past its grace day is a deadline coming up (AC-3).
+    if (row.kind === 'gap') continue
+    if (row.kind === 'missing_plan') {
+      soon += 1
+      continue
+    }
     if (row.kind === 'plan') {
       if (row.plan.kind === 'overdue') overdue += row.plan.count
       else waiting += row.plan.count

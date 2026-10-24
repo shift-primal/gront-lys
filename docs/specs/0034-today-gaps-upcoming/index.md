@@ -1,7 +1,7 @@
 # 0034. I dag lists what must be fixed now and what is coming in the next 90 days
 
 **Date**: 2026-10-24
-**Status**: Proposed
+**Status**: In Progress
 
 Changes [spec 0032](../0032-ui-rework-sanntid/index.md) AC-9 and AC-10, and [spec 0025](../0025-annual-plan/index.md) AC-15. Builds on [spec 0033](../0033-late-annual-plan/index.md) (`lineStatus` with `added_on`, `nextYearFrom`). Part of [#141](https://github.com/shift-primal/gront-lys-app/issues/141). Comes from the faglig leder usertest of 2026-10-24 (findings 1 and 3, Silje and Erik).
 
@@ -42,9 +42,9 @@ Silje opened I dag in the morning, saw "Forfalt" and "2 må fikses hos lærere o
 
 Build the rows in core from what the summaries already compute, and widen the two summary reads.
 
-- **Core** (`@gront-lys/core/inbox`): `TodayRow` gains `{ kind: 'gap' }` and the plan row gains `missing`; a new `TodayLater` row type for Senere (`case`, `plan_month`, `plan_lock`, `plan_next`, `gap`) with a `dueOn`. `splitToday(items, extras, now)` merges them by AC-2 and AC-4; `nesteCount` and `todayStatus` take the same rows. `@gront-lys/core/readiness` gets `todayGaps(readiness, today, windowDays)` → `{ red: GapRow[]; dated: DatedGap[] }` (pure, from `Readiness`). `@gront-lys/core/planning` gets `upcomingMonths(lines, executions, plan, now, windowDays)` from `lineStatus`.
-- **Edge**: `readinessSummaryAction` returns `{ counts, red, dated }` with names and class labels resolved as `getReadinessAction` does (no new query). `planSummaryAction` returns, besides today's count, `upcoming` months, and for the leader `lockOn` per open plan, `missingYear` and `nextYear`. Both stay one transaction and keep `loadToday`'s `.catch(leftOut)`.
-- **Web**: `today-page.tsx` renders the new rows with `ListRow`; every string in `nb.json`.
+- **Core** (`@gront-lys/core/inbox`): `TodayRow` gains `{ kind: 'gap' }` and `{ kind: 'missing_plan' }`; Senere's rows are `TodayLaterRow` (`case`, `missing_plan`, or `dated` around any `TodayLater` with a `dueOn`, and `always` for a row the window never cuts). `splitToday(items, extras, now)` takes `{ plan, gaps, missingPlan, later }` and merges them by AC-2 and AC-4; `nesteCount(items, extras, now)` and `todayStatus` take the same rows. Core ranks only by `subject` and `leader`; the edge's rows carry their words. `@gront-lys/core/readiness` gets `todayGaps(board, leaderId)` → `{ red, dated }` (pure, from `Readiness`). `@gront-lys/core/planning` gets `upcomingMonths(plans, lines, executions, teachers, now, windowDays)` from `lineStatus`, and `planCalendar(plans, { schoolJoinedOn, hasPlanMembers }, now)` → `{ locks, missing, next }`.
+- **Edge**: `readinessSummaryAction` returns `{ counts, red, dated }` with names, class labels and each row's target resolved as `getReadinessAction` does (no new query; the rows carry no fix, since I dag opens no dialog). `planSummaryAction` returns, besides the count, `upcoming` months and, for the leader, `calendar`, from `planTodayRows` in `packages/db` (the plans of this Oslo year and next). `todayExtras(plan, readiness)` in `features/inbox/today-rows.ts` turns both into the extras for the page and the nav count alike. Both summaries keep `loadToday`'s `.catch(leftOut)`.
+- **Web**: `today-page.tsx` renders the new rows with `ListRow` (the gap words in `detail`, so they wrap on a phone) and `DayCountdown` for a dated row; every string in `nb.json`.
 
 No migration and no new permission: the leader reads readiness and the plan already; a teacher reads only their own lines (RLS, spec 0025 AC-11).
 
@@ -63,6 +63,13 @@ No migration and no new permission: the leader reads readiness and the plan alre
 - Every Neste row counts once: in the nav, in the heading and in the band, and the three agree.
 - A failed readiness or plan read leaves its rows out; it never fails I dag and never turns the band red.
 - I dag shows nothing a role cannot already read: gaps only for the faglig leder, a teacher's own lines only.
+
+## Gotchas
+
+- `myInboxCountAction` runs the plan and readiness reads in their own savepoints (`tx.transaction`), so a failed one is left out of the count instead of aborting the transaction the inbox read shares; `loadToday` reports the failure to Sentry, the count does not.
+- The lock date, a plan month and next year's plan are cut by the 90 days; a dated gap is not (`always`), since the board's own windows decide it (AC-4).
+- The Lærere tab reads `readinessSummary` too: its count is now `counts.red`.
+- A leader always has a Senere row while next year has no plan ("kan lages fra 1. desember"), so Senere is never empty for the leader.
 
 ## Build plan
 

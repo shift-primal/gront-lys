@@ -175,7 +175,55 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
     if (!answer.ok || !counts.ok) throw new Error('refused')
     // B and the teacher are red; S, the deputy and the leader yellow.
     expect(answer.value.counts).toEqual({ red: 2, yellow: 3 })
-    expect(counts.value).toEqual(answer.value.counts)
+    expect(counts.value.counts).toEqual(answer.value.counts)
+  })
+
+  // Spec 0034, AC-1: I dag's red rows, one per class or person, worded by the worst gap and
+  // leading to where it is fixed.
+  it('gives I dag one row per red class and person, named, with the rest counted', async () => {
+    const answer = await summary(leaderUser)
+    if (!answer.ok) throw new Error(answer.error)
+    expect(
+      answer.value.red.map((r) => ({
+        key: r.key,
+        title: r.title,
+        code: r.code,
+        leader: r.leader,
+        more: r.more,
+        target: r.target,
+      })),
+    ).toEqual([
+      {
+        key: 'class:B',
+        title: 'Klasse B',
+        code: 'B',
+        leader: false,
+        more: 1,
+        target: { kind: 'classes' },
+      },
+      {
+        key: `person:${teacher}`,
+        title: 'Test Testesen',
+        code: undefined,
+        leader: false,
+        more: 2,
+        target: {
+          kind: 'card',
+          memberId: teacher,
+          section: 'klassegodkjenninger',
+        },
+      },
+    ])
+    expect(answer.value.red.map((r) => r.gap.kind)).toEqual([
+      'not_covered',
+      'authorisation_expired',
+    ])
+    const first = answer.value.red[0]
+    expect(first && gapText(first.gap)).toBe(
+      'Ingen faglig leder eller medansvarlig med gyldig godkjenning i Klasse B',
+    )
+    // I dag opens no dialog, so the rows carry no fix.
+    expect(answer.value.red.every((r) => r.gap.fix === undefined)).toBe(true)
   })
 
   it('is not found for everyone but the leader', async () => {
@@ -213,6 +261,22 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
     expect(part?.fix).toMatchObject({ kind: 'card', section: 'godkjenning' })
     expect(part && gapText(part)).toBe(
       'Faglig leder (3 dager) er ikke registrert som fullført. Fristen er 31. desember 2026',
+    )
+    // Spec 0034, AC-4: the dated ones come to Senere on I dag, leading to the card's section.
+    const rows = await summary(leaderUser)
+    if (!rows.ok) throw new Error(rows.error)
+    expect(
+      rows.value.dated
+        .filter((d) => d.target.kind === 'card' && d.target.memberId === leader)
+        .map((d) => [d.gap.kind, d.dueOn, d.always, d.title, d.target]),
+    ).toEqual(
+      ['health_due', 'continuing_education_due'].map((kind) => [
+        kind,
+        '2026-12-31',
+        true,
+        'Test Testesen',
+        { kind: 'card', memberId: leader, section: 'godkjenning' },
+      ]),
     )
   })
 

@@ -224,17 +224,51 @@ describe.skipIf(!testEnv)('the annual plan for teachers', () => {
   })
 
   it('counts the teacher’s executions to confirm and the leader’s overdue lines (AC-15)', async () => {
-    expect(await summary(teacherUser)).toEqual({
+    expect(await summary(teacherUser)).toMatchObject({
       ok: true,
       value: { kind: 'confirm', count: 1, year: 2026 },
     })
-    expect(await summary(deputyUser)).toEqual({
+    expect(await summary(deputyUser)).toMatchObject({
       ok: true,
       value: { kind: 'confirm', count: 0, year: undefined },
     })
-    expect(await summary(leaderUser)).toEqual({
+    expect(await summary(leaderUser)).toMatchObject({
       ok: true,
       value: { kind: 'overdue', count: 1, year: 2026 },
+    })
+  })
+
+  // Spec 0034, AC-3 to AC-5: I dag's Senere rows. The leader gets the months over the whole plan
+  // and the plan's dates; a member only their own months.
+  it('gives I dag the months with planned lines within 90 days, and the leader the plan dates', async () => {
+    const mayLine = randomUUID()
+    expect(
+      await runSchoolAction(deps(leaderUser), {
+        action: 'plan.manage',
+        hideForbidden: true,
+        data: { slug: school.slug, ...line(mayLine, 'Trinn 2', 5) },
+        handler: (ctx) => addPlanLineAction(ctx, january),
+      }),
+    ).toMatchObject({ ok: true })
+    const may = [{ endOn: '2026-05-31', year: 2026, count: 1 }]
+    expect(await summary(leaderUser)).toMatchObject({
+      ok: true,
+      value: {
+        upcoming: may,
+        calendar: {
+          locks: [{ year: 2026, lockOn: '2026-05-02' }],
+          missing: undefined,
+          next: { kind: 'from', year: 2027, on: '2026-12-01' },
+        },
+      },
+    })
+    expect(await summary(teacherUser)).toMatchObject({
+      ok: true,
+      value: { upcoming: may, calendar: undefined },
+    })
+    expect(await summary(deputyUser)).toMatchObject({
+      ok: true,
+      value: { upcoming: [], calendar: undefined },
     })
   })
 

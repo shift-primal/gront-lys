@@ -250,7 +250,9 @@ describe.skipIf(!testEnv)('the core loop on the app role', () => {
       })
       expect(count).toEqual({
         ok: true,
-        value: { count: nesteCount((await inbox(userId)) ?? []) },
+        value: {
+          count: nesteCount((await inbox(userId)) ?? [], undefined, new Date()),
+        },
       })
     }
   })

@@ -1,4 +1,5 @@
 import { caseReference } from '@gront-lys/core/cases'
+import { laterWindowDays } from '@gront-lys/core/inbox'
 import { osloDay } from '@gront-lys/core/oslo'
 import {
   type AddPlanExecutionForm,
@@ -50,6 +51,7 @@ import {
   overdueLineCount,
   type PlanHistoryRow,
   type PlanPerson,
+  planTodayRows,
   readMyPlan,
   readPlan,
   readSuggestions,
@@ -733,30 +735,36 @@ export async function getMyPlanAction(
 }
 
 // The Innboks lines (AC-15): the faglig leder's overdue lines, or the member's executions to
-// confirm, each with the year its link opens.
-export type PlanSummaryView =
-  | {
-      readonly kind: 'overdue'
-      readonly count: number
-      readonly year: number | undefined
-    }
-  | {
-      readonly kind: 'confirm'
-      readonly count: number
-      readonly year: number | undefined
-    }
+// confirm, each with the year its link opens. With them I dag's Senere rows (spec 0034, AC-3 to
+// AC-5): the months in which planned lines end within its window, the leader's over the whole plan
+// and a member's over their own, and for the leader the plan's dates.
+type PlanTodayRows = Awaited<ReturnType<typeof planTodayRows>>
+
+export type PlanSummaryView = {
+  readonly kind: 'overdue' | 'confirm'
+  readonly count: number
+  readonly year: number | undefined
+  readonly upcoming: PlanTodayRows['upcoming']
+  readonly calendar: PlanTodayRows['calendar']
+}
 
 export async function planSummaryAction(
-  { tx, actor }: Ctx<unknown>,
+  { tx, actor, scope }: Ctx<unknown>,
   now = new Date(),
 ) {
-  if (actor.role === 'faglig_leder') {
-    const overdue = await overdueLineCount(tx, now)
-    return ok<PlanSummaryView>({ kind: 'overdue', ...overdue })
-  }
-  const waiting = await unconfirmedCount(tx, {
-    memberId: actor.memberId,
+  const leader = actor.role === 'faglig_leder'
+  // One after the other: both run in the same transaction.
+  const summary = leader
+    ? { kind: 'overdue' as const, ...(await overdueLineCount(tx, now)) }
+    : {
+        kind: 'confirm' as const,
+        ...(await unconfirmedCount(tx, { memberId: actor.memberId, now })),
+      }
+  const rows = await planTodayRows(tx, {
     now,
+    windowDays: laterWindowDays,
+    memberId: leader ? undefined : actor.memberId,
+    schoolId: leader ? scope.schoolId : undefined,
   })
-  return ok<PlanSummaryView>({ kind: 'confirm', ...waiting })
+  return ok<PlanSummaryView>({ ...summary, ...rows })
 }

@@ -19,8 +19,12 @@ export {
   awaitsConfirm,
   confirmExecution,
   overdueSummary,
+  type PlanCalendar,
+  planCalendar,
   summaryYears,
   toConfirmSummary,
+  type UpcomingMonth,
+  upcomingMonths,
   withdrawExecution,
 } from './executions.ts'
 export {

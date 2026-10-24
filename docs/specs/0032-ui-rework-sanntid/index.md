@@ -3,6 +3,8 @@
 **Date**: 2026-10-22
 **Status**: In Progress
 
+[Spec 0034](../0034-today-gaps-upcoming/index.md) changes AC-9 and AC-10: the readiness board's red rows and a missing annual plan are rows in Neste, the band's link speaks only of the yellow gaps, and Senere looks 90 days ahead with the plan's months and dates and the dated gaps.
+
 ## Summary
 
 Before the first school uses Grønt Lys, every page moves to one new look called Sanntid. It is light and calm, with a green main colour, square rows that run edge to edge, a countdown on each row, a status band at the top of I dag, and a case's steps drawn as a route line. The menu is regrouped: one I dag, one Saker list for every kind of case, one Meld entry, a tab bar chosen per role, and on desktop a list with the open record beside it. It lands in four pull requests, each showing the new look working on real pages, and replaces the 2026-10 handoff and the look from [spec 0005](../0005-design-system-ui-foundation/index.md) (whose behaviour rules all stay).

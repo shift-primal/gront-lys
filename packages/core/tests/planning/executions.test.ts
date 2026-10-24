@@ -3,8 +3,10 @@ import {
   awaitsConfirm,
   confirmExecution,
   overdueSummary,
+  planCalendar,
   summaryYears,
   toConfirmSummary,
+  upcomingMonths,
   withdrawExecution,
 } from '../../src/planning/executions.ts'
 import type {
@@ -288,5 +290,120 @@ describe('the Innboks counts (AC-15)', () => {
       ),
     ).toEqual({ count: 2, year: 2026 })
     expect(toConfirmSummary([], now)).toEqual({ count: 0, year: undefined })
+  })
+})
+
+describe('the plan rows in Senere on I dag (spec 0034, AC-3 to AC-5)', () => {
+  const now = new Date('2026-10-22T10:00:00Z')
+  const active = { status: 'active', employmentStatus: 'active' } as const
+  const teachers = new Map<
+    string,
+    Pick<PlanMember, 'status' | 'employmentStatus'>
+  >([
+    [teacherId, active],
+    [otherId, { ...active, employmentStatus: 'left' }],
+  ])
+  const lineOf = (
+    id: string,
+    periodEnd: string,
+    over: Partial<Pick<PlanLineRow, 'planId' | 'memberId' | 'removedAt'>> = {},
+  ) => ({
+    id,
+    planId: 'p2026',
+    memberId: teacherId,
+    removedAt: undefined,
+    periodEnd,
+    addedOn: '2026-01-02',
+    ...over,
+  })
+
+  it('counts the planned lines by the month they end in, within the window and from today (AC-5)', () => {
+    const months = upcomingMonths(
+      [
+        { id: 'p2026', year: 2026, closedAt: undefined },
+        { id: 'p2027', year: 2027, closedAt: undefined },
+        { id: 'p2025', year: 2025, closedAt: new Date('2025-12-02T10:00:00Z') },
+      ],
+      [
+        lineOf('a', '2026-11-30'),
+        lineOf('b', '2026-11-30'),
+        lineOf('c', '2026-10-31'),
+        lineOf('done', '2026-10-31'),
+        lineOf('late', '2026-09-30'),
+        lineOf('far', '2027-03-31', { planId: 'p2027' }),
+        lineOf('jan', '2027-01-20', { planId: 'p2027' }),
+        lineOf('left', '2026-11-30', { memberId: otherId }),
+        lineOf('removed', '2026-11-30', { removedAt: new Date() }),
+        lineOf('closed', '2026-11-30', { planId: 'p2025' }),
+      ],
+      [{ lineId: 'done', withdrawnAt: undefined }],
+      teachers,
+      now,
+      90,
+    )
+    expect(months).toEqual([
+      { endOn: '2026-10-31', year: 2026, count: 1 },
+      { endOn: '2026-11-30', year: 2026, count: 2 },
+      { endOn: '2027-01-20', year: 2027, count: 1 },
+    ])
+  })
+
+  const open = (year: number, lockOn: string) => ({
+    year,
+    lockOn,
+    closedAt: undefined,
+  })
+  const joinedLongAgo = { schoolJoinedOn: '2024-05-01', hasPlanMembers: true }
+
+  it('lists the lock dates still ahead for this year and next (AC-4)', () => {
+    expect(
+      planCalendar(
+        [
+          open(2026, '2026-01-15'),
+          open(2027, '2027-01-15'),
+          { ...open(2025, '2025-01-15'), closedAt: new Date() },
+        ],
+        joinedLongAgo,
+        now,
+      ).locks,
+    ).toEqual([{ year: 2027, lockOn: '2027-01-15' }])
+  })
+
+  it("names this year's missing plan only when someone is in a plan role, with the later grace day (AC-3)", () => {
+    expect(planCalendar([], joinedLongAgo, now).missing).toEqual({
+      year: 2026,
+      graceOn: '2026-01-31',
+    })
+    expect(
+      planCalendar(
+        [],
+        { schoolJoinedOn: '2026-10-01', hasPlanMembers: true },
+        now,
+      ).missing,
+    ).toEqual({ year: 2026, graceOn: '2026-10-31' })
+    expect(
+      planCalendar(
+        [],
+        { schoolJoinedOn: '2024-05-01', hasPlanMembers: false },
+        now,
+      ).missing,
+    ).toBeUndefined()
+    expect(
+      planCalendar([open(2026, '2026-01-15')], joinedLongAgo, now).missing,
+    ).toBeUndefined()
+  })
+
+  it("shows next year's plan from 1 December, then as one to make by 31 December, and not once it exists (AC-4)", () => {
+    expect(planCalendar([], joinedLongAgo, now).next).toEqual({
+      kind: 'from',
+      year: 2027,
+      on: '2026-12-01',
+    })
+    expect(
+      planCalendar([], joinedLongAgo, new Date('2026-12-01T10:00:00Z')).next,
+    ).toEqual({ kind: 'make', year: 2027, on: '2026-12-31' })
+    expect(
+      planCalendar([open(2027, '2027-01-15')], joinedLongAgo, now).next,
+    ).toBeUndefined()
   })
 })

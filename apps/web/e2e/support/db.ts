@@ -253,14 +253,15 @@ export function e2eData() {
       )
     },
 
-    // The approval period on a member's card (spec 0023), ending 31 December `years` from now
-    // and starting where the form would prefill it.
+    // The approval period on a member's card (spec 0023), ending 31 December `years` from now,
+    // or on `endsOn`, and starting where the form would prefill it.
     async approvalPeriod(
       schoolId: string,
       memberId: string,
       years = 3,
+      endsOn?: string,
     ): Promise<void> {
-      const end = `${new Date().getUTCFullYear() + years}-12-31`
+      const end = endsOn ?? `${new Date().getUTCFullYear() + years}-12-31`
       await pool.query(
         `insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on)
          values ($1, $2, $3, $4)`,
@@ -393,12 +394,15 @@ export function e2eData() {
       readonly year: number
       readonly memberId: string
       readonly topic: string
+      // The line runs to 31 December and the plan locks on 15 January unless these say otherwise.
+      readonly periodEnd?: string
+      readonly lockOn?: string
     }): Promise<string> {
       const plan = await one<{ id: string }>(
         `insert into annual_plan (school_id, year, lock_on) values ($1, $2, $3)
          on conflict (school_id, year) do update set year = excluded.year
          returning id`,
-        [input.schoolId, input.year, `${input.year}-01-15`],
+        [input.schoolId, input.year, input.lockOn ?? `${input.year}-01-15`],
       )
       const line = await one<{ id: string }>(
         `insert into plan_line (school_id, plan_id, member_id, kind, topic, period_start, period_end, purpose, source, added_on)
@@ -410,7 +414,7 @@ export function e2eData() {
           input.memberId,
           input.topic,
           `${input.year}-01-01`,
-          `${input.year}-12-31`,
+          input.periodEnd ?? `${input.year}-12-31`,
         ],
       )
       return line.id
