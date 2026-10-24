@@ -7,7 +7,8 @@ pre-commit:
 
     - name: shadcn-lint
       glob: '*.{js,mjs,cjs,ts,tsx,jsx}'
-      run: pnpm exec oxlint {staged_files}
+      # A staged file Oxlint ignores (.claude/**) would otherwise fail the hook with "No files found".
+      run: pnpm exec oxlint --no-error-on-unmatched-pattern {staged_files}
 
     - name: typecheck
       run: pnpm typecheck
