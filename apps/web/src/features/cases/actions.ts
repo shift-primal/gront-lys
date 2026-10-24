@@ -87,7 +87,9 @@ import {
   type TeaReport,
   type TeaTriage,
   type TeaVerification,
+  teaCorrection as teaCorrectionPlace,
   teaCorrectionStoredSchema,
+  teaCorrectorRoles,
   teaInvestigationSchema,
   teaNotificationSchema,
   teaReportStoredSchema,
@@ -100,6 +102,7 @@ import type { MemberRole } from '@gront-lys/core/tenancy'
 import {
   activeLeaderId,
   activeMembers,
+  activeMembersIn,
   activeTeachingMembers,
   type CaseLinkRow,
   createCaseRecord,
@@ -117,6 +120,7 @@ import {
   readCase,
   type StaleAnswer,
   type Tx,
+  teaTeacherRepeats,
   updateCase,
 } from '@gront-lys/db'
 import { z } from 'zod'
@@ -379,6 +383,20 @@ export type CasePageData = {
   readonly teaVerification?: DocumentData<TeaVerification>
   // "Etterregistrering" in place of the red chip (AC-5), only for a reader of the report.
   readonly teaBackfill?: boolean
+  // Who may fix it in TSK (spec 0035, AC-2, AC-3): the active members in `teaCorrectorRoles`, only
+  // while the viewer may start the correction or save the fix. `startWith` fills "Hvem retter i
+  // TSK?": the report's teacher when on the list, else the viewer when on it; `viewer` fills "Hvem
+  // registrerte det?".
+  readonly teaCorrectors?: {
+    readonly options: readonly MemberOption[]
+    readonly startWith?: string
+    readonly viewer?: string
+  }
+  // The suggestions above "Lukk" (AC-6), for whoever may close, while the part is not saved.
+  readonly teaSuggestions?: {
+    readonly cause?: 'late' | 'svv_notice' | 'repeat'
+    readonly check?: 'wrong_student' | 'svv_notice'
+  }
   // A hospitering's "Planlegging", "Observasjon", "Refleksjon", "Felles avslutning" and "Leders
   // kommentar" (spec 0026, AC-3), narrowed by `sectionSteps` as a TEA deviation's are: a section
   // is sent as a form to its writers at its step, read only once its step is done and only when
@@ -686,6 +704,69 @@ const notFound = { ok: false as const, error: 'not_found' as const }
 // Lines per page of "Historikk".
 const historyPage = 50
 
+// "Hvem retter i TSK?" and "Hvem registrerte det?" (spec 0035, AC-2, AC-3). Every member reads who
+// is active, so the list tells nobody anything new.
+async function teaCorrectorsOf(
+  tx: Tx,
+  viewerId: string,
+  teacherId: string | undefined,
+): Promise<NonNullable<CasePageData['teaCorrectors']>> {
+  const options = await activeMembersIn(tx, teaCorrectorRoles)
+  const listed = (id: string | undefined) =>
+    id !== undefined && options.some((o) => o.id === id) ? id : undefined
+  const viewer = listed(viewerId)
+  const startWith = listed(teacherId) ?? viewer
+  return {
+    options,
+    ...(startWith ? { startWith } : {}),
+    ...(viewer ? { viewer } : {}),
+  }
+}
+
+// "Vurder å legge til årsak" and "Vurder kontroll i TEA" (spec 0035, AC-6): from the fix's timing,
+// where the error was found, the error type, and whether the same teacher had another TEA
+// deviation in the year before this one. Each only while its part is not saved.
+async function teaSuggestionsOf(
+  tx: Tx,
+  input: {
+    readonly caseId: string
+    readonly category: string | undefined
+    readonly reportedAt: Date | undefined
+    readonly report: TeaReport | undefined
+    readonly correction: TeaCorrection | undefined
+    readonly causeSaved: boolean
+    readonly checkSaved: boolean
+  },
+): Promise<NonNullable<CasePageData['teaSuggestions']>> {
+  const svv = input.report?.foundWhere === 'svv_notice'
+  const teacherMemberId = input.report?.teacherMemberId
+  const repeats = async () =>
+    teacherMemberId !== undefined && input.reportedAt !== undefined
+      ? teaTeacherRepeats(tx, {
+          caseId: input.caseId,
+          reportedAt: input.reportedAt,
+          teacherMemberId,
+        })
+      : false
+  const cause = input.causeSaved
+    ? undefined
+    : input.correction?.correctionTiming === 'late'
+      ? ('late' as const)
+      : svv
+        ? ('svv_notice' as const)
+        : (await repeats())
+          ? ('repeat' as const)
+          : undefined
+  const check = input.checkSaved
+    ? undefined
+    : input.category === 'wrong_student'
+      ? ('wrong_student' as const)
+      : svv
+        ? ('svv_notice' as const)
+        : undefined
+  return { ...(cause ? { cause } : {}), ...(check ? { check } : {}) }
+}
+
 // AC-9: the case behind `AVV-<n>`, through `readCase`, newest lines first. A malformed, unknown,
 // too large or hidden reference all answer the same `not_found`.
 export async function caseByReferenceAction({
@@ -938,6 +1019,9 @@ export async function caseByReferenceAction({
     ...view.people.map((p) => p.memberId),
     ...partyIds,
     ...(teaTeacherId ? [teaTeacherId] : []),
+    ...(teaCorrection?.content?.registeredByMemberId
+      ? [teaCorrection.content.registeredByMemberId]
+      : []),
     ...(agenda?.content?.items ?? []).flatMap((item) =>
       item.ownerMemberId ? [item.ownerMemberId] : [],
     ),
@@ -982,6 +1066,23 @@ export async function caseByReferenceAction({
     ? (await licenceClasses(tx)).find((c) => c.code === current.classCode)
         ?.label
     : undefined
+  const teaCorrectors =
+    isTea &&
+    (offered.steps.includes(teaCorrectionPlace.step) || teaCorrection?.canSave)
+      ? await teaCorrectorsOf(tx, actor.memberId, teaTeacherId)
+      : undefined
+  const teaSuggestions =
+    isTea && current.step === 'verifying' && offered.steps.includes('closed')
+      ? await teaSuggestionsOf(tx, {
+          caseId,
+          category: current.category,
+          reportedAt: view.created?.createdAt,
+          report: teaReport?.content,
+          correction: teaCorrection?.content,
+          causeSaved: teaInvestigation?.version !== undefined,
+          checkSaved: teaVerification?.version !== undefined,
+        })
+      : undefined
   const value: CasePageData = {
     reference: caseReference(current.type, current.number),
     caseId: current.id,
@@ -1015,6 +1116,8 @@ export async function caseByReferenceAction({
     teaBackfill: teaReport
       ? teaReport.content?.registrationType === 'backfill'
       : undefined,
+    teaCorrectors,
+    teaSuggestions,
     hospiteringPlan,
     observation,
     reflection,

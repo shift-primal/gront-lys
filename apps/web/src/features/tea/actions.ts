@@ -1,6 +1,7 @@
 import { can, timelineActor } from '@gront-lys/core/access'
 import {
   caseReference,
+  startTeaCorrection,
   teaDeviation,
   teaDeviationCreate,
   teaReportContent,
@@ -14,11 +15,14 @@ import {
   type ClassOption,
   createCaseRecord,
   licenceClasses,
+  loadStepFacts,
   type MemberOption,
   memberStatus,
+  updateCase,
 } from '@gront-lys/db'
 import type { z } from 'zod'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
+import { staleOf } from '#/features/cases/actions'
 import { teaTitle } from './title'
 
 // The bodies of the TEA deviation server functions (spec 0021), each run by `schoolHandler`
@@ -124,4 +128,52 @@ export async function teaReportOptionsAction({
       : {}),
   }
   return { ok: true as const, value }
+}
+
+export type StartCorrectionData = {
+  readonly slug: string
+  readonly caseId: string
+  readonly seenEventId?: string
+  readonly expectedVersion: number
+  readonly correctorMemberId: string
+  readonly reason?: string
+}
+
+// "Start retting" and "Send tilbake" (spec 0035, AC-2): who fixes it in TSK and the move to
+// `correcting` in one write. The corrector's status is read under the row lock `updateCase` took,
+// after the move's check: every member reads who is active, so it tells nobody anything new.
+export async function startTeaCorrectionAction({
+  tx,
+  actor,
+  data,
+}: SchoolHandlerContext<StartCorrectionData>) {
+  const ctx = { now: new Date(), actor: timelineActor(actor) }
+  const result = await updateCase(tx, {
+    caseId: data.caseId,
+    seenEventId: data.seenEventId,
+    actor,
+    action: { key: 'changeStep' },
+    act: async (state) => {
+      const facts = await loadStepFacts(tx, state)
+      return startTeaCorrection(
+        state,
+        {
+          expectedVersion: data.expectedVersion,
+          correctorMemberId: data.correctorMemberId,
+          corrector: await memberStatus(tx, {
+            memberId: data.correctorMemberId,
+          }),
+          ...(data.reason !== undefined ? { reason: data.reason } : {}),
+          ...(facts ? { facts } : {}),
+        },
+        ctx,
+      )
+    },
+  })
+  if (!result.ok) {
+    return typeof result.error === 'string'
+      ? { ok: false as const, error: result.error }
+      : staleOf(tx, result.error, data.seenEventId)
+  }
+  return { ok: true as const, value: { step: result.value.case.step } }
 }

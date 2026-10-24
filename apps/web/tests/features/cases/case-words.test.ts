@@ -802,7 +802,7 @@ describe('nextStepLine on a TEA deviation', () => {
     case: [],
     moves: [
       {
-        to: 'notifying',
+        to: 'verifying',
         stage: 'in_progress',
         needsReason: false,
         missingSection: 'correction',
@@ -823,7 +823,7 @@ describe('nextStepLine on a TEA deviation', () => {
         }),
       ),
     ).toBe(
-      'Rett opplysningen i TSK, og skriv når det ble gjort under Retting i TSK.',
+      'Rett opplysningen i TSK, og skriv under Retting i TSK hva som ble rettet og når.',
     )
   })
 
@@ -837,12 +837,44 @@ describe('nextStepLine on a TEA deviation', () => {
           offered: {
             ...moves,
             moves: [
-              { to: 'notifying', stage: 'in_progress', needsReason: false },
+              { to: 'verifying', stage: 'in_progress', needsReason: false },
             ],
           },
         }),
       ),
-    ).toMatch(/^Lagret\. Neste steg: «.+»\.$/)
+    ).toBe('Lagret. Neste steg: «Send til faglig leder».')
+  })
+
+  // "Meldt" and "Til faglig leder" ask for no section, so "Lagret" never shows there (spec 0035).
+  it('says who fixes it at reported, and what is left at verifying', () => {
+    expect(
+      nextStepLine(
+        page({
+          type: 'tea_deviation',
+          stage: 'new',
+          step: 'reported',
+          offered: {
+            ...moves,
+            moves: [
+              { to: 'correcting', stage: 'in_progress', needsReason: false },
+            ],
+          },
+        }),
+      ),
+    ).toMatch(/^Velg hvem som retter i TSK/)
+    expect(
+      nextStepLine(
+        page({
+          type: 'tea_deviation',
+          stage: 'in_progress',
+          step: 'verifying',
+          offered: {
+            ...moves,
+            moves: [{ to: 'closed', stage: 'closed', needsReason: false }],
+          },
+        }),
+      ),
+    ).toMatch(/^Se over rettingen, og lukk saken\./)
   })
 
   it('keeps the plain line for someone who cannot move it', () => {

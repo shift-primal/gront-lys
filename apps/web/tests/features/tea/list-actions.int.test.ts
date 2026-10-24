@@ -486,7 +486,7 @@ describe.skipIf(!testEnv)(
       expect(await inbox('teacher')).toEqual([])
     })
 
-    it('puts a case at "Kontrolleres i TEA" in the faglig leder’s inbox as "Til kontroll", even when a deputy owns it (AC-11)', async () => {
+    it('puts a case at "Til faglig leder" in the faglig leder’s inbox as "Til kontroll", even when a deputy owns it (AC-11)', async () => {
       // The deputy takes A over and works it to the check.
       const at = await page('leader', refA)
       expect(

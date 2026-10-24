@@ -85,6 +85,8 @@ export function reasonWords(
   if (reason.kind === 'write_reflection')
     return m.inbox_reason_write_reflection()
   if (reason.kind === 'joint_closing') return m.inbox_reason_joint_closing()
+  // The one fixing a TEA deviation in TSK (spec 0035, AC-5).
+  if (reason.kind === 'tea_correct') return m.inbox_reason_tea_correct()
   if (reason.kind === 'handling') {
     const task = handlingTasks[`${type}.${reason.step}`]
     if (task) return task()

@@ -719,13 +719,15 @@ export type DemoTeaDeviation = {
   readonly studentReference: string
   readonly foundWhere: 'reporting' | 'tea_check'
   readonly text: string
-  readonly step:
-    | 'reported'
-    | 'investigating'
-    | 'correcting'
-    | 'notifying'
-    | 'verifying'
-    | 'closed'
+  readonly step: 'reported' | 'correcting' | 'verifying' | 'closed'
+  // Who fixes it in TSK from "Start retting" (spec 0035, AC-2); the reporter when left out.
+  readonly corrector?: string
+  // The optional parts the faglig leder adds at "Til faglig leder" (spec 0035, AC-6).
+  readonly parts?: readonly (
+    | 'investigation'
+    | 'notification'
+    | 'verification'
+  )[]
   // A closed case's final report entry, shared with the reporter.
   readonly finalReport?: string
 }
@@ -756,7 +758,9 @@ export const demoTeaDeviations: readonly DemoTeaDeviation[] = [
     studentReference: '40188',
     foundWhere: 'tea_check',
     text: 'Mørkekjøringen står med feil dato i TSK.',
-    step: 'investigating',
+    step: 'correcting',
+    // The office fixes it (spec 0035, AC-2).
+    corrector: 'line@example.no',
   },
   {
     key: 'nord-tea-feil-elev',
@@ -784,7 +788,9 @@ export const demoTeaDeviations: readonly DemoTeaDeviation[] = [
     studentReference: '40102',
     foundWhere: 'tea_check',
     text: 'Trinn 2-timen står to ganger i TSK.',
-    step: 'notifying',
+    step: 'verifying',
+    corrector: 'line@example.no',
+    parts: ['notification'],
   },
   {
     key: 'nord-tea-feil-kurs',
@@ -812,6 +818,7 @@ export const demoTeaDeviations: readonly DemoTeaDeviation[] = [
     foundWhere: 'reporting',
     text: 'Glattkjøringen ble ikke meldt inn.',
     step: 'closed',
+    parts: ['investigation', 'verification'],
     finalReport:
       'Opplæringen er meldt inn i TSK og kontrollert i TEA. Rutinen for innmelding samme dag er gått gjennom med lærerne.',
   },

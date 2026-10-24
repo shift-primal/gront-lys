@@ -20,14 +20,22 @@ import { RouteLine } from '@gront-lys/ui/route-line'
 import { SectionFold } from '@gront-lys/ui/section-block'
 import { Link, useSearch } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { StartCorrectionButton } from '#/features/tea/start-correction'
 import {
   TeaCorrectionSection,
   TeaInvestigationSection,
   TeaNotificationSection,
   TeaVerificationSection,
 } from '#/features/tea/step-sections'
+import {
+  TeaAddParts,
+  TeaSuggestions,
+  teaAddableParts,
+  teaRouteSteps,
+  teaSectionShown,
+} from '#/features/tea/tea-parts'
 import { TeaReportSection, TeaTriageSection } from '#/features/tea/tea-sections'
-import type { CasePageData } from './actions'
+import type { CaseMove, CasePageData } from './actions'
 import { CaseHistory } from './case-history'
 import {
   badgeCode,
@@ -123,6 +131,23 @@ export function CasePage({
     },
     page.now,
   )
+  // The TEA parts added under "Legg til" on this case (spec 0035, AC-6), until the page reloads
+  // with them saved; another case starts with none.
+  const [added, setAdded] = useState<{
+    readonly caseId: string
+    readonly keys: readonly string[]
+  }>({ caseId: page.caseId, keys: [] })
+  const addedKeys = added.caseId === page.caseId ? added.keys : []
+  const [opening, setOpening] = useState<string | undefined>()
+  useEffect(() => {
+    if (opening === undefined) return
+    setOpening(undefined)
+    writeSection(opening)
+  }, [opening])
+  const addPart = (key: string) => {
+    setAdded({ caseId: page.caseId, keys: [...addedKeys, key] })
+    setOpening(key)
+  }
   const [first, ...rest] = page.offered.sendToControl
     ? [undefined, ...page.offered.moves]
     : page.offered.moves
@@ -256,7 +281,10 @@ export function CasePage({
       page.conclusion && <ConclusionSection {...props} doc={page.conclusion} />,
     ],
   ]
-  const shown = sections.filter(([, node]) => node)
+  const shown = sections.filter(
+    ([key, node]) => node && teaSectionShown(page, key, addedKeys),
+  )
+  const addable = teaAddableParts(page, addedKeys)
   // While the main move still needs a section written in this step, and that section is on the
   // page for the viewer, the main action is writing it and the move waits with the others: a button
   // the dialog would only refuse invites nothing. A section the viewer cannot see leaves the move.
@@ -275,9 +303,35 @@ export function CasePage({
         ...shown.filter(([key]) => key !== task),
       ]
     : shown
-  const steps = Object.keys(caseTypeOf(page.type).steps)
-    .filter((step) => step !== 'cancelled')
-    .map((key) => ({ key, label: stepLabel(page.type, key) }))
+  const kindSteps = Object.keys(caseTypeOf(page.type).steps).filter(
+    (step) => step !== 'cancelled',
+  )
+  const steps = (
+    page.type === 'tea_deviation'
+      ? teaRouteSteps(kindSteps, page.step)
+      : kindSteps
+  ).map((key) => ({ key, label: stepLabel(page.type, key) }))
+  // A TEA deviation's move to `correcting` names who fixes it in TSK (spec 0035, AC-2).
+  const moveButton = (move: CaseMove, primary: boolean) =>
+    page.type === 'tea_deviation' && move.to === 'correcting' ? (
+      <StartCorrectionButton
+        key={move.to}
+        page={page}
+        schoolSlug={schoolSlug}
+        move={move}
+        primary={primary}
+      />
+    ) : (
+      // Keyed by its move, so a dialog still closing from the last move never takes on the next
+      // move's words.
+      <MoveButton
+        key={move.to}
+        page={page}
+        schoolSlug={schoolSlug}
+        move={move}
+        primary={primary}
+      />
+    )
   return (
     <div className={cn('flex flex-col gap-4', hasAction && 'pb-actionbar')}>
       <BackLink schoolSlug={schoolSlug} />
@@ -342,6 +396,7 @@ export function CasePage({
         current={page.stage === 'cancelled' ? undefined : page.step}
       />
       <p className="text-text-muted">{nextStepLine(page)}</p>
+      <TeaSuggestions page={page} />
       {hasAction ? (
         <ActionBar>
           {page.offered.sendToControl ? (
@@ -351,36 +406,19 @@ export function CasePage({
               {sectionRequiredText(page.type, task).task}
             </Button>
           ) : main ? (
-            // Keyed by its move, so a dialog still closing from the last move never takes on the
-            // next move's words.
-            <MoveButton
-              key={main.to}
-              page={page}
-              schoolSlug={schoolSlug}
-              move={main}
-              primary
-            />
+            moveButton(main, true)
           ) : null}
         </ActionBar>
       ) : null}
       <div className="flex flex-wrap gap-3 empty:hidden">
-        {others.map((move) =>
-          move ? (
-            <MoveButton
-              key={move.to}
-              page={page}
-              schoolSlug={schoolSlug}
-              move={move}
-              primary={false}
-            />
-          ) : null,
-        )}
+        {others.map((move) => (move ? moveButton(move, false) : null))}
         {page.canMoveHospitering ? (
           <MoveHospiteringButton page={page} schoolSlug={schoolSlug} />
         ) : null}
         <MoreMenu page={page} schoolSlug={schoolSlug} />
       </div>
       <PlanCount page={page} schoolSlug={schoolSlug} />
+      <TeaAddParts parts={addable} onAdd={addPart} />
       <div className="flex flex-col">
         <SectionFold defaultOpen>
           <DescriptionSection page={page} schoolSlug={schoolSlug} />

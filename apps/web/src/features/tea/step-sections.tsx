@@ -20,6 +20,7 @@ import {
   teaVerificationResults,
 } from '@gront-lys/core/cases'
 import { m } from '@gront-lys/i18n/messages'
+import { Checkbox } from '@gront-lys/ui/checkbox'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Field } from '@gront-lys/ui/field'
 import { Input, Textarea } from '@gront-lys/ui/input'
@@ -30,6 +31,7 @@ import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useRef } from 'react'
 import type { DocumentData } from '#/features/cases/actions'
+import { memberName } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import {
   sectionLabel,
@@ -326,17 +328,25 @@ export function TeaInvestigationSection(
   )
 }
 
+// "Hvem registrerte det?" starts as the one saving, when they are on the list (spec 0035, AC-3).
 function correctionFormOf(
   content: TeaCorrection | undefined,
+  viewer: string | undefined,
 ): TeaCorrectionForm {
   return {
     action: content?.action ?? '',
     registeredOn: content?.registeredOn ?? '',
+    registeredByMemberId: content
+      ? (content.registeredByMemberId ?? '')
+      : (viewer ?? ''),
+    studentRecordUpdated: content?.studentRecordUpdated ?? false,
   }
 }
 
-// "Retting i TSK" (AC-4, AC-6): what was done and when it was registered, at `correcting`. Saving
-// it ends the four day due date; "Rettet" ("I tide" or "For sent") is computed by the server.
+// "Retting i TSK" (AC-4, AC-6): what was done and when it was registered, at `correcting`, and who
+// registered it and whether the school's own student record was fixed too (spec 0035, AC-3).
+// Saving it ends the four day due date; "Rettet" ("I tide" or "For sent") is computed by the
+// server.
 export function TeaCorrectionSection(
   props: TeaSectionProps & { readonly doc: DocumentData<TeaCorrection> },
 ) {
@@ -344,7 +354,7 @@ export function TeaCorrectionSection(
   const step = useStepSave(props, 'correction')
   const schema = teaCorrectionFormFor(boundsOf(props))
   const form = useForm({
-    defaultValues: correctionFormOf(doc.content),
+    defaultValues: correctionFormOf(doc.content, page.teaCorrectors?.viewer),
     validators: { onSubmit: schema },
     onSubmit: async ({ value }) =>
       step.send(doc.version, teaStepContent(schema.parse(value)), () =>
@@ -376,6 +386,23 @@ export function TeaCorrectionSection(
                 {
                   term: m.tea_timing_correction(),
                   detail: teaTimingLabels[content.correctionTiming](),
+                },
+                ...(content.registeredByMemberId
+                  ? [
+                      {
+                        term: m.tea_field_registered_by(),
+                        detail: memberName(
+                          page.names,
+                          content.registeredByMemberId,
+                        ),
+                      },
+                    ]
+                  : []),
+                {
+                  term: m.tea_field_student_record(),
+                  detail: content.studentRecordUpdated
+                    ? m.tea_student_record_updated()
+                    : m.tea_student_record_not_updated(),
                 },
               ]}
             />
@@ -414,6 +441,44 @@ export function TeaCorrectionSection(
               />
             )}
           </form.Field>
+          <form.Field name="registeredByMemberId">
+            {(field) => (
+              <Field
+                label={m.tea_field_registered_by()}
+                error={fieldMessage(field.state.meta.errors)}
+              >
+                <Select
+                  name={field.name}
+                  value={textOf(field.state.value)}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                >
+                  <option value="">{m.tea_corrector_none()}</option>
+                  {(page.teaCorrectors?.options ?? []).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="studentRecordUpdated">
+            {(field) => (
+              <Field
+                label={m.tea_field_student_record()}
+                hint={m.tea_hint_student_record()}
+                layout="inline"
+              >
+                <Checkbox
+                  name={field.name}
+                  checked={field.state.value === true}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.checked)}
+                />
+              </Field>
+            )}
+          </form.Field>
         </>
       )}
       onSave={async () => {
@@ -422,7 +487,7 @@ export function TeaCorrectionSection(
         return step.answer.current ?? notSent()
       }}
       onCancel={() => {
-        form.reset(correctionFormOf(doc.content))
+        form.reset(correctionFormOf(doc.content, page.teaCorrectors?.viewer))
         void step.router.invalidate()
       }}
     />
