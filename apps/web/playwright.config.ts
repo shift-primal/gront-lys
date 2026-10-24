@@ -18,7 +18,7 @@ export default defineConfig({
     {
       name: 'dev',
       testMatch:
-        /(?:a11y|sanntid|auth|shell|forms|overlays|patterns|preferences|core-loop|case-editing|saker|follow-ups|meetings|provisioning|people|school-info|school-switch|teachers|approval-period|readiness|two-factor|account-settings|tea-deviations|redaction|audit-log|annual-plan|hospitering|public-pages|report-problem|today)\.spec\.ts/,
+        /(?:a11y|sanntid|auth|shell|forms|overlays|patterns|preferences|core-loop|case-editing|saker|follow-ups|meetings|provisioning|people|school-info|school-switch|teachers|approval-period|readiness|two-factor|account-settings|tea-deviations|redaction|audit-log|annual-plan|hospitering|public-pages|report-problem|today|printouts)\.spec\.ts/,
       use: { browserName: 'chromium' },
     },
     ...(withProd

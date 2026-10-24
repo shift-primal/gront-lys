@@ -256,6 +256,41 @@ export type AuditPageFacts = {
   readonly roleChanges: ReadonlyMap<string, readonly LaterRoleChange[]>
 }
 
+// The members' role changes after `after` (an `at` text in roleAt's fixed UTC format), for
+// core's `roleAt`: the Logg's actors (spec 0016, AC-3) and the plan printout's changes (spec 0036,
+// AC-7).
+export async function roleChangesAfter(
+  tx: Tx,
+  memberIds: readonly string[],
+  after: string,
+): Promise<Map<string, LaterRoleChange[]>> {
+  const changes =
+    memberIds.length === 0
+      ? []
+      : await tx
+          .select({
+            memberId: memberEvent.memberId,
+            at: sql<string>`to_char(${memberEvent.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+            fromRole: memberEvent.fromRole,
+          })
+          .from(memberEvent)
+          .where(
+            and(
+              eq(memberEvent.kind, 'role_changed'),
+              inArray(memberEvent.memberId, [...memberIds]),
+              gt(memberEvent.createdAt, sql`${after}::timestamptz`),
+            ),
+          )
+  const roleChanges = new Map<string, LaterRoleChange[]>()
+  for (const c of changes) {
+    if (!c.fromRole) continue
+    const list = roleChanges.get(c.memberId) ?? []
+    list.push({ at: c.at, fromRole: c.fromRole })
+    roleChanges.set(c.memberId, list)
+  }
+  return roleChanges
+}
+
 // What a page of entries needs beside the ids: names, current roles, case references, and the
 // actors' later role changes, in three queries, one after another, on the same transaction.
 export async function auditPageFacts(
@@ -305,30 +340,10 @@ export async function auditPageFacts(
           })
           .from(caseFile)
           .where(inArray(caseFile.id, caseIds))
-  const changes =
-    actorIds.length === 0 || oldest === undefined
-      ? []
-      : await tx
-          .select({
-            memberId: memberEvent.memberId,
-            at: sql<string>`to_char(${memberEvent.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
-            fromRole: memberEvent.fromRole,
-          })
-          .from(memberEvent)
-          .where(
-            and(
-              eq(memberEvent.kind, 'role_changed'),
-              inArray(memberEvent.memberId, actorIds),
-              gt(memberEvent.createdAt, sql`${oldest}::timestamptz`),
-            ),
-          )
-  const roleChanges = new Map<string, LaterRoleChange[]>()
-  for (const c of changes) {
-    if (!c.fromRole) continue
-    const list = roleChanges.get(c.memberId) ?? []
-    list.push({ at: c.at, fromRole: c.fromRole })
-    roleChanges.set(c.memberId, list)
-  }
+  const roleChanges =
+    oldest === undefined
+      ? new Map<string, LaterRoleChange[]>()
+      : await roleChangesAfter(tx, actorIds, oldest)
   return {
     members: new Map(
       members.map((m) => [

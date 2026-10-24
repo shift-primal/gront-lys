@@ -8,7 +8,7 @@ Decided in [spec 0001](docs/specs/0001-stack-architecture/index.md); it wins ove
 
 - **Language / Runtime**: TypeScript (strict), Node 24 LTS
 - **Framework**: TanStack Start (React 19, server functions, Nitro node output), plus a separate worker process
-- **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino, shadcn style components on Base UI with Tailwind v4 (`packages/ui`), Better Auth, Graphile Worker, TanStack Form, Mailjet (`node-mailjet`) with React Email templates ([spec 0009](docs/specs/0009-transactional-email/index.md)). Later: TanStack Query
+- **Key dependencies**: Drizzle ORM + `pg` on Neon Postgres (Frankfurt), Zod 4, Paraglide JS (`nb`), Sentry (EU), pino, shadcn style components on Base UI with Tailwind v4 (`packages/ui`), Better Auth, Graphile Worker, TanStack Form, Mailjet (`node-mailjet`) with React Email templates ([spec 0009](docs/specs/0009-transactional-email/index.md)), React PDF (`@react-pdf/renderer`) for the tilsyn printouts ([spec 0036](docs/specs/0036-tilsyn-printouts/index.md)). Later: TanStack Query
 - **Package manager**: pnpm 12 workspaces (no task runner; root scripts use `--filter`)
 - **Hosting**: two Docker images (web, worker) on Railway (EU West), plus a nightly `backup` cron image in production ([runbook](docs/runbooks/backups.md)), `staging` and `production` environments, on Neon Postgres, with secrets in Bitwarden Secrets Manager ([spec 0012](docs/specs/0012-local-dev-railway-environments/index.md))
 

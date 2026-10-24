@@ -24,6 +24,8 @@ import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useState } from 'react'
 import { whenText } from '#/features/cases/labels'
+import type { PrintNotice } from '#/features/print/notice'
+import { PrintForm } from '#/features/print/print-form'
 import { MAIN_ID } from '#/features/shell/skip-link'
 import type {
   PlanExecutionView,
@@ -197,7 +199,9 @@ export function PlanPage({
       {plan ? (
         <>
           <PlanHeader
+            schoolSlug={schoolSlug}
             view={view}
+            notice={search.utskrift}
             writable={writable}
             onLock={() => start({ kind: 'lock', plan })}
             onMethod={() => start({ kind: 'method', plan })}
@@ -359,9 +363,11 @@ export function PlanPage({
 
 // The lock date with "Låst" or "Åpen for endringer til <dato>" and "Endre låsedato" while it is
 // open (AC-4), the method text with "Endre", "Avslutt året" from 1 December or "Åpne året igjen"
-// once it is closed (AC-16), and the plan's own history (AC-5).
+// once it is closed (AC-16), "Last ned PDF" (spec 0036, AC-5), and the plan's own history (AC-5).
 function PlanHeader({
+  schoolSlug,
   view,
+  notice,
   writable,
   onLock,
   onMethod,
@@ -369,7 +375,9 @@ function PlanHeader({
   onReopen,
   onRedact,
 }: {
+  readonly schoolSlug: string
   readonly view: PlanPageView
+  readonly notice: PrintNotice | undefined
   readonly writable: boolean
   readonly onLock: () => void
   readonly onMethod: () => void
@@ -448,6 +456,11 @@ function PlanHeader({
           </Button>
         </div>
       ) : null}
+      <PrintForm
+        action={`/s/${schoolSlug}/utskrift/arsplan`}
+        fields={{ ar: String(view.year) }}
+        notice={notice}
+      />
       <History
         history={plan.history}
         view={view}

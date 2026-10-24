@@ -56,7 +56,7 @@
   },
   "overrides": [
     {
-      "files": ["packages/email/**"],
+      "files": ["packages/email/**", "apps/web/src/features/print/**"],
       "rules": {
         "shadcn/no-inline-styles": "off",
         "shadcn/no-arbitrary-values": "off"
