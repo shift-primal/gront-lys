@@ -355,7 +355,8 @@ function AuditRow({
   )
 }
 
-// The object, linked where a page exists (AC-1): a teacher card, a case, or "Skolen".
+// The object, linked where a page exists (AC-1): a teacher card, a case, a printed plan or the
+// approvals (spec 0036, AC-16), or "Skolen".
 function ObjectLink({
   schoolSlug,
   object,
@@ -371,6 +372,29 @@ function ObjectLink({
         className={linkStyle}
       >
         {m.audit_object_school()}
+      </Link>
+    )
+  }
+  if (object.kind === 'plan') {
+    return (
+      <Link
+        to="/s/$schoolSlug/arsplan"
+        params={{ schoolSlug }}
+        search={{ ar: object.year }}
+        className={linkStyle}
+      >
+        {m.audit_object_plan({ year: String(object.year) })}
+      </Link>
+    )
+  }
+  if (object.kind === 'approvals') {
+    return (
+      <Link
+        to="/s/$schoolSlug/laerere/godkjenninger"
+        params={{ schoolSlug }}
+        className={linkStyle}
+      >
+        {m.audit_object_approvals()}
       </Link>
     )
   }

@@ -51,6 +51,7 @@ import {
   overdueLineCount,
   type PlanHistoryRow,
   type PlanPerson,
+  type PlanRead,
   planTodayRows,
   readMyPlan,
   readPlan,
@@ -85,6 +86,8 @@ export type PlanExecutionView = {
   readonly performedBy: string
   readonly coPresent: string | undefined
   readonly withdrawn: boolean
+  // The Oslo day it was withdrawn, for the printout's "Trukket tilbake <dato>" (spec 0036).
+  readonly withdrawnOn: string | undefined
   // "Trukket tilbake: <grunn>" (AC-8).
   readonly withdrawnReason: string | undefined
   // "Bekreftet av <navn> <dato>" (AC-10): when the line's teacher confirmed it.
@@ -106,6 +109,7 @@ function executionView(
     performedBy: name(e.performedByMemberId) ?? '',
     coPresent: name(e.coPresentMemberId),
     withdrawn: e.withdrawnAt !== undefined,
+    withdrawnOn: e.withdrawnAt ? osloDay(e.withdrawnAt) : undefined,
     withdrawnReason: e.withdrawnReason,
     confirmedAt: e.teacherConfirmedAt,
     ...hospitering,
@@ -208,6 +212,8 @@ export type PlanPageView = {
         readonly createdOn: string | undefined
         readonly locked: boolean
         readonly closed: boolean
+        // The Oslo day the year was closed, for the printout's "Avsluttet <dato>" (spec 0036).
+        readonly closedOn: string | undefined
         // "Avslutt året" is offered: from 1 December of the year, open, in an open school, and
         // "Åpne året igjen" once it is closed (AC-16).
         readonly closable: boolean
@@ -275,10 +281,22 @@ export async function getPlanAction(
   { tx, scope, data }: Ctx<{ readonly year?: number }>,
   now = new Date(),
 ) {
-  const today = osloDay(now)
-  const year = data.year ?? Number(today.slice(0, 4))
+  const year = data.year ?? Number(osloDay(now).slice(0, 4))
   const read = await readPlan(tx, { year })
-  const readOnly = scope.access === 'read_only'
+  return ok(
+    await planPageView(tx, { year, read }, scope.access === 'read_only', now),
+  )
+}
+
+// The leader's view of one year's plan, from `readPlan`: the page and its printout (spec 0036,
+// AC-6) word the same view, so screen and paper agree.
+export async function planPageView(
+  tx: Ctx<unknown>['tx'],
+  { year, read }: { readonly year: number; readonly read: PlanRead },
+  readOnly: boolean,
+  now: Date,
+): Promise<PlanPageView> {
+  const today = osloDay(now)
   const people = new Map(read.people.map((p) => [p.id, p]))
   const name = (id: string | undefined) => {
     const p = id ? people.get(id) : undefined
@@ -362,6 +380,7 @@ export async function getPlanAction(
       createdOn: createdOn(read.events),
       locked: isLocked(plan, now),
       closed: isClosed(plan),
+      closedOn: plan.closedAt ? osloDay(plan.closedAt) : undefined,
       closable: !readOnly && !isClosed(plan) && canClose(plan, now),
       reopenable: !readOnly && isClosed(plan),
       method: plan.method,
@@ -387,7 +406,7 @@ export async function getPlanAction(
     members: planned.map((p) => ({ memberId: p.id, name: nameOf(p) })),
     classes: read.classes.map((c) => ({ code: c.code, label: c.label })),
   }
-  return ok(view)
+  return view
 }
 
 // The month "Lag årsplan" plans from when made in its own year after January (spec 0033, AC-5).

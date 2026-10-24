@@ -1,14 +1,21 @@
-import type {
-  AuditCursor,
-  AuditEventKind,
-  AuditSource,
-  LaterRoleChange,
+import {
+  type AuditCursor,
+  type AuditSource,
+  type LaterRoleChange,
+  printedAuditKinds,
+  type ReadAuditKind,
 } from '@gront-lys/core/audit'
 import type { CaseTypeKey } from '@gront-lys/core/cases'
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { and, asc, eq, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { Db } from './client.ts'
-import { caseFile, member, memberEvent } from './schema/index.ts'
+import {
+  annualPlan,
+  auditEvent,
+  caseFile,
+  member,
+  memberEvent,
+} from './schema/index.ts'
 import type { Tx } from './tenancy.ts'
 
 // Records one read for the school log (spec 0016, AC-5, AC-6): at most once per session, kind and
@@ -19,7 +26,7 @@ export async function recordAuditEvent(
   input: {
     readonly schoolId: string
     readonly actorMemberId: string
-    readonly kind: AuditEventKind
+    readonly kind: ReadAuditKind
     readonly subjectMemberId?: string
     readonly sessionId: string
   },
@@ -34,6 +41,40 @@ export async function recordAuditEvent(
         or exists (select 1 from member m where m.school_id = ${input.schoolId}::uuid and m.id = ${subject}::uuid)
       on conflict do nothing`,
   )
+}
+
+// What a tilsyn printout records (spec 0036, AC-15): the plan or the case it printed, and for a
+// case whether the internal notes came along.
+export type PrintedAuditEvent =
+  | { readonly kind: 'plan_printed'; readonly planId: string }
+  | {
+      readonly kind: 'case_printed'
+      readonly caseId: string
+      readonly withNotes: boolean
+    }
+  | { readonly kind: 'approvals_printed' }
+
+// One row for every download, never deduplicated: `audit_event_read_once` leaves the print kinds
+// out. Runs on the app role inside `withSchool`, after the render.
+export async function recordPrintedAuditEvent(
+  tx: Tx,
+  input: {
+    readonly schoolId: string
+    readonly actorMemberId: string
+    readonly sessionId: string
+    readonly printed: PrintedAuditEvent
+  },
+): Promise<void> {
+  const { printed } = input
+  await tx.insert(auditEvent).values({
+    schoolId: input.schoolId,
+    actorMemberId: input.actorMemberId,
+    sessionId: input.sessionId,
+    kind: printed.kind,
+    subjectPlanId: printed.kind === 'plan_printed' ? printed.planId : null,
+    subjectCaseId: printed.kind === 'case_printed' ? printed.caseId : null,
+    withNotes: printed.kind === 'case_printed' ? printed.withNotes : null,
+  })
 }
 
 // Records a read before its body runs, so the body sees its own entry (opening "Logg" lists its
@@ -65,6 +106,9 @@ export type AuditEntryRow = {
   // `audit_event.subject_member_id`.
   readonly subjectMemberId?: string
   readonly caseId?: string
+  // A printout's plan and notes flag (spec 0036, AC-16); its case is `caseId`.
+  readonly planId?: string
+  readonly withNotes?: boolean
   readonly fromRole?: MemberRole
   readonly toRole?: MemberRole
 }
@@ -90,6 +134,8 @@ type RawRow = {
   actor_member_id: string | null
   subject_member_id: string | null
   case_id: string | null
+  plan_id: string | null
+  with_notes: boolean | null
   from_role: MemberRole | null
   to_role: MemberRole | null
 }
@@ -99,42 +145,47 @@ type Branch = {
   readonly select: string
   // Columns that match the "Person" filter.
   readonly people: readonly string[]
-  // How far back the log shows it, as `prune_audit_log()` keeps it: reads one year, changes five.
-  readonly kept: '5 years' | '1 year'
+  // How far back the log shows it, as `prune_audit_log()` keeps it: reads one year, changes and
+  // printouts five.
+  readonly kept: string
 }
+
+const fiveYears = `interval '5 years'`
+const noPrint = `null::uuid as plan_id, null::boolean as with_notes`
+const printKinds = printedAuditKinds.map((k) => `'${k}'`).join(', ')
 
 // One branch per log (spec 0016, Feature design): each projects the same columns, and none
 // selects a free text column (`case_event.body`, `reason`) or who in support acted.
 const branches: Readonly<Record<AuditSource, Branch>> = {
   m: {
     table: 'member_event',
-    select: `kind, 'member'::text as actor_kind, actor_member_id, member_id as subject_member_id, null::uuid as case_id, from_role, to_role`,
+    select: `kind, 'member'::text as actor_kind, actor_member_id, member_id as subject_member_id, null::uuid as case_id, ${noPrint}, from_role, to_role`,
     people: ['actor_member_id', 'member_id'],
-    kept: '5 years',
+    kept: fiveYears,
   },
   s: {
     table: 'school_event',
-    select: `kind, 'member'::text as actor_kind, actor_member_id, null::uuid as subject_member_id, null::uuid as case_id, null::text as from_role, null::text as to_role`,
+    select: `kind, 'member'::text as actor_kind, actor_member_id, null::uuid as subject_member_id, null::uuid as case_id, ${noPrint}, null::text as from_role, null::text as to_role`,
     people: ['actor_member_id'],
-    kept: '5 years',
+    kept: fiveYears,
   },
   c: {
     table: 'case_event',
-    select: `kind, actor_kind, actor_member_id, null::uuid as subject_member_id, case_id, null::text as from_role, null::text as to_role`,
+    select: `kind, actor_kind, actor_member_id, null::uuid as subject_member_id, case_id, ${noPrint}, null::text as from_role, null::text as to_role`,
     people: ['actor_member_id'],
-    kept: '5 years',
+    kept: fiveYears,
   },
   p: {
     table: 'platform_event',
-    select: `kind, 'support'::text as actor_kind, null::uuid as actor_member_id, member_id as subject_member_id, null::uuid as case_id, null::text as from_role, null::text as to_role`,
+    select: `kind, 'support'::text as actor_kind, null::uuid as actor_member_id, member_id as subject_member_id, null::uuid as case_id, ${noPrint}, null::text as from_role, null::text as to_role`,
     people: ['member_id'],
-    kept: '5 years',
+    kept: fiveYears,
   },
   a: {
     table: 'audit_event',
-    select: `kind, 'member'::text as actor_kind, actor_member_id, subject_member_id, null::uuid as case_id, null::text as from_role, null::text as to_role`,
+    select: `kind, 'member'::text as actor_kind, actor_member_id, subject_member_id, subject_case_id as case_id, subject_plan_id as plan_id, with_notes, null::text as from_role, null::text as to_role`,
     people: ['actor_member_id', 'subject_member_id'],
-    kept: '1 year',
+    kept: `case when kind in (${printKinds}) then ${fiveYears} else interval '1 year' end`,
   },
 }
 
@@ -147,7 +198,7 @@ function branchSql(
   const where: SQL[] = [
     sql`school_id = ${input.schoolId}`,
     // The log's own retention, on the database clock as the prune counts it (AC-2).
-    sql`created_at >= now() - ${sql.raw(`interval '${b.kept}'`)}`,
+    sql`created_at >= now() - ${sql.raw(b.kept)}`,
   ]
   if (input.fromAt) where.push(sql`created_at >= ${input.fromAt}`)
   if (input.toAt) where.push(sql`created_at < ${input.toAt}`)
@@ -197,7 +248,7 @@ export async function listAuditEntries(
     ? sql`at_ts asc, source collate "C" asc, id asc`
     : sql`at_ts desc, source collate "C" desc, id desc`
   const result = await tx.execute<RawRow>(
-    sql`select to_char(at_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at, source, id, kind, actor_kind, actor_member_id, subject_member_id, case_id, from_role, to_role from (${union}) u order by ${order} limit ${input.limit + 1}`,
+    sql`select to_char(at_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at, source, id, kind, actor_kind, actor_member_id, subject_member_id, case_id, plan_id, with_notes, from_role, to_role from (${union}) u order by ${order} limit ${input.limit + 1}`,
   )
   const more = result.rows.length > input.limit
   const page = result.rows.slice(0, input.limit)
@@ -230,6 +281,8 @@ function entryOf(r: RawRow): AuditEntryRow {
     actorMemberId: r.actor_member_id ?? undefined,
     subjectMemberId: r.subject_member_id ?? undefined,
     caseId: r.case_id ?? undefined,
+    planId: r.plan_id ?? undefined,
+    withNotes: r.with_notes ?? undefined,
     fromRole: r.from_role ?? undefined,
     toRole: r.to_role ?? undefined,
   }
@@ -252,12 +305,50 @@ export type AuditCase = {
 export type AuditPageFacts = {
   readonly members: ReadonlyMap<string, AuditMember>
   readonly cases: ReadonlyMap<string, AuditCase>
+  // A printed plan's year, for its link (spec 0036, AC-16).
+  readonly planYears: ReadonlyMap<string, number>
   // Each actor's role changes after the page's oldest entry, for their role at the time (AC-3).
   readonly roleChanges: ReadonlyMap<string, readonly LaterRoleChange[]>
 }
 
-// What a page of entries needs beside the ids: names, current roles, case references, and the
-// actors' later role changes, in three queries, one after another, on the same transaction.
+// The members' role changes after `after` (an `at` text in roleAt's fixed UTC format), for
+// core's `roleAt`: the Logg's actors (spec 0016, AC-3) and the plan printout's changes (spec 0036,
+// AC-7).
+export async function roleChangesAfter(
+  tx: Tx,
+  memberIds: readonly string[],
+  after: string,
+): Promise<Map<string, LaterRoleChange[]>> {
+  const changes =
+    memberIds.length === 0
+      ? []
+      : await tx
+          .select({
+            memberId: memberEvent.memberId,
+            at: sql<string>`to_char(${memberEvent.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+            fromRole: memberEvent.fromRole,
+          })
+          .from(memberEvent)
+          .where(
+            and(
+              eq(memberEvent.kind, 'role_changed'),
+              inArray(memberEvent.memberId, [...memberIds]),
+              gt(memberEvent.createdAt, sql`${after}::timestamptz`),
+            ),
+          )
+  const roleChanges = new Map<string, LaterRoleChange[]>()
+  for (const c of changes) {
+    if (!c.fromRole) continue
+    const list = roleChanges.get(c.memberId) ?? []
+    list.push({ at: c.at, fromRole: c.fromRole })
+    roleChanges.set(c.memberId, list)
+  }
+  return roleChanges
+}
+
+// What a page of entries needs beside the ids: names, current roles, case references, printed
+// plans' years, and the actors' later role changes, in four queries, one after another, on the
+// same transaction.
 export async function auditPageFacts(
   tx: Tx,
   entries: readonly AuditEntryRow[],
@@ -275,6 +366,9 @@ export async function auditPageFacts(
   ]
   const caseIds = [
     ...new Set(entries.flatMap((e) => (e.caseId ? [e.caseId] : []))),
+  ]
+  const planIds = [
+    ...new Set(entries.flatMap((e) => (e.planId ? [e.planId] : []))),
   ]
   const oldest = entries.reduce<string | undefined>(
     (min, e) => (min === undefined || e.at < min ? e.at : min),
@@ -305,30 +399,17 @@ export async function auditPageFacts(
           })
           .from(caseFile)
           .where(inArray(caseFile.id, caseIds))
-  const changes =
-    actorIds.length === 0 || oldest === undefined
+  const plans =
+    planIds.length === 0
       ? []
       : await tx
-          .select({
-            memberId: memberEvent.memberId,
-            at: sql<string>`to_char(${memberEvent.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
-            fromRole: memberEvent.fromRole,
-          })
-          .from(memberEvent)
-          .where(
-            and(
-              eq(memberEvent.kind, 'role_changed'),
-              inArray(memberEvent.memberId, actorIds),
-              gt(memberEvent.createdAt, sql`${oldest}::timestamptz`),
-            ),
-          )
-  const roleChanges = new Map<string, LaterRoleChange[]>()
-  for (const c of changes) {
-    if (!c.fromRole) continue
-    const list = roleChanges.get(c.memberId) ?? []
-    list.push({ at: c.at, fromRole: c.fromRole })
-    roleChanges.set(c.memberId, list)
-  }
+          .select({ id: annualPlan.id, year: annualPlan.year })
+          .from(annualPlan)
+          .where(inArray(annualPlan.id, planIds))
+  const roleChanges =
+    oldest === undefined
+      ? new Map<string, LaterRoleChange[]>()
+      : await roleChangesAfter(tx, actorIds, oldest)
   return {
     members: new Map(
       members.map((m) => [
@@ -343,6 +424,7 @@ export async function auditPageFacts(
       ]),
     ),
     cases: new Map(cases.map((c) => [c.id, c])),
+    planYears: new Map(plans.map((p) => [p.id, p.year])),
     roleChanges,
   }
 }
@@ -372,9 +454,10 @@ export async function auditPeople(
 }
 
 export type OldestAuditEntries = {
-  // The oldest change (`member_event`, `school_event`, this school's `platform_event`), kept five years.
+  // The oldest change (`member_event`, `school_event`, this school's `platform_event`) or printout
+  // (spec 0036), kept five years.
   readonly changes?: Date
-  // The oldest read (`audit_event`), kept one year.
+  // The oldest read (the other `audit_event` kinds), kept one year.
   readonly reads?: Date
 }
 
@@ -391,9 +474,10 @@ export async function oldestAuditAt(
     sql`select least(
         (select min(created_at) from member_event where school_id = ${schoolId}),
         (select min(created_at) from school_event where school_id = ${schoolId}),
-        (select min(created_at) from platform_event where school_id = ${schoolId})
+        (select min(created_at) from platform_event where school_id = ${schoolId}),
+        (select min(created_at) from audit_event where school_id = ${schoolId} and kind in (${sql.raw(printKinds)}))
       ) as changes,
-      (select min(created_at) from audit_event where school_id = ${schoolId}) as reads`,
+      (select min(created_at) from audit_event where school_id = ${schoolId} and kind not in (${sql.raw(printKinds)})) as reads`,
   )
   const row = result.rows[0]
   return {
@@ -409,8 +493,8 @@ export type AuditPruneCounts = {
   readonly platformEventsDeleted: number
 }
 
-// Retention (spec 0016, AC-9): `prune_audit_log()` deletes changes older than five years and reads
-// (`audit_event`) older than one year, its cutoffs from the database's own clock. Only the
+// Retention (spec 0016, AC-9): `prune_audit_log()` deletes changes and printouts older than five
+// years and the other reads (`audit_event`) older than one year, its cutoffs from the database's own clock. Only the
 // platform role may run it.
 export async function pruneAuditLog(platform: Db): Promise<AuditPruneCounts> {
   const result = await platform.execute<{

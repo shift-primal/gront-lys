@@ -13,6 +13,7 @@ export type ThrottleKeys = Readonly<
       | 'email_change'
       | 'code_ip'
       | 'code'
+      | 'print'
     >,
     string
   >

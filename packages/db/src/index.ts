@@ -16,8 +16,11 @@ export {
   listAuditEntries,
   type OldestAuditEntries,
   oldestAuditAt,
+  type PrintedAuditEvent,
   pruneAuditLog,
   recordAuditEvent,
+  recordPrintedAuditEvent,
+  roleChangesAfter,
   withAuditRead,
 } from './audit.ts'
 export {
@@ -236,6 +239,7 @@ export {
   withdrawPlanExecutionRecord,
 } from './plans.ts'
 export { createPlatformDb, listSchoolIds } from './platform.ts'
+export { type PrintFrameFacts, printFrameFacts } from './print.ts'
 export {
   type AdminSchool,
   adminPageSize,

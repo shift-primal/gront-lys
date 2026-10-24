@@ -5,7 +5,8 @@
 // answers share one count per session (spec 0014, AC-7), and so do the password tries of turning
 // two factor on or off, new recovery codes and a password change (review). Wrong codes at the
 // sign in code step count per account and IP, and more loosely per account (AC-3), like sign in.
-// An account's email change requests share one count too, since each sends an email.
+// An account's email change requests share one count too, since each sends an email. A member's
+// PDF printouts share one count, so nobody can keep the web process rendering (spec 0036, AC-3).
 export const throttleKinds = [
   'email_ip',
   'email',
@@ -18,6 +19,7 @@ export const throttleKinds = [
   'email_change',
   'code_ip',
   'code',
+  'print',
 ] as const
 
 export type ThrottleKind = (typeof throttleKinds)[number]
@@ -37,6 +39,7 @@ export const throttleWindowsMs: Readonly<Record<ThrottleKind, number>> = {
   email_change: 60 * minute,
   code_ip: 15 * minute,
   code: 60 * minute,
+  print: 10 * minute,
 }
 
 // Attempts allowed per window before the next one is refused.
@@ -52,13 +55,14 @@ export const throttleLimits: Readonly<Record<ThrottleKind, number>> = {
   email_change: 3,
   code_ip: 10,
   code: 20,
+  print: 20,
 }
 
 // The `rate_limit.key` prefix of each kind, followed by a keyed hash (never a plain email or IP),
 // or for `member_invite` the school id and for `member_reset` the member id. `step_up` takes a
 // keyed hash of the session id, `password_check` one of the session id too, `email_change` the
-// account id itself, `code_ip` a keyed hash of the account id and IP, and `code` one of the
-// account id.
+// account id itself, `code_ip` a keyed hash of the account id and IP, `code` one of the
+// account id, and `print` the member id itself.
 export const throttleKeyPrefixes: Readonly<Record<ThrottleKind, string>> = {
   email_ip: 'signin-email-ip:',
   email: 'signin-email:',
@@ -71,6 +75,7 @@ export const throttleKeyPrefixes: Readonly<Record<ThrottleKind, string>> = {
   email_change: 'email_change:',
   code_ip: 'code-ip:',
   code: 'code:',
+  print: 'utskrift:',
 }
 
 export type ThrottleCount = {

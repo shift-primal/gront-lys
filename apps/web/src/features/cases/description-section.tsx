@@ -19,8 +19,10 @@ import { EditableSection } from '#/features/shell/editable-section'
 import type { CasePageData, DescriptionData } from './actions'
 import { memberName } from './case-words'
 import { fieldMessage } from './form-errors'
-import { dayText, foundByLabels } from './labels'
+import { foundByLabels } from './labels'
 import { saveAnswer } from './save-answer'
+import { rowItems } from './section-row-items'
+import { descriptionRows } from './section-rows'
 import { saveCaseSection } from './server'
 
 function formOf(description: DescriptionData | undefined): DescriptionForm {
@@ -106,41 +108,15 @@ export function DescriptionSection({
   if (!description) return null
 
   const suggested = description.suggestedAffectedMemberId
-  const read = () => (
-    <div className="flex flex-col gap-4">
-      <p className="whitespace-pre-wrap break-words">
-        {description.text || m.case_description_empty()}
-      </p>
-      <DescriptionList
-        items={[
-          {
-            term: m.case_detail_occurred(),
-            detail: description.occurredOn
-              ? dayText(description.occurredOn, true)
-              : m.case_detail_none(),
-          },
-          {
-            term: m.case_detail_found_by(),
-            detail: description.foundBy
-              ? foundByLabels[description.foundBy]()
-              : m.case_detail_none(),
-          },
-          // Kept and shown whatever the category is now (AC-4).
-          ...(description.vehicle
-            ? [{ term: m.case_detail_vehicle(), detail: description.vehicle }]
-            : []),
-          ...(suggested
-            ? [
-                {
-                  term: m.case_detail_affected(),
-                  detail: memberName(page.names, suggested),
-                },
-              ]
-            : []),
-        ]}
-      />
-    </div>
-  )
+  const read = () => {
+    const { text, rows } = descriptionRows(description, page.names)
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="whitespace-pre-wrap break-words">{text}</p>
+        <DescriptionList items={rowItems(rows)} />
+      </div>
+    )
+  }
 
   if (!page.offered.description) {
     return (

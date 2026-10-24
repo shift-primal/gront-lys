@@ -24,8 +24,8 @@
     "docs:links": "node scripts/check-doc-links.mjs",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "test": "varlock run -- vitest run",
-    "test:watch": "varlock run -- vitest",
+    "test": "pnpm i18n:compile && varlock run -- vitest run",
+    "test:watch": "pnpm i18n:compile && varlock run -- vitest",
     "legal:refresh": "python3 scripts/legal-library.py",
     "e2e": "pnpm i18n:compile && varlock run -- pnpm --filter web e2e",
     "usertest:browse": "varlock run -- node .claude/skills/usertest/browse.mjs"

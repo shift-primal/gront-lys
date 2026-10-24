@@ -20,6 +20,7 @@ import { RouteLine } from '@gront-lys/ui/route-line'
 import { SectionFold } from '@gront-lys/ui/section-block'
 import { Link, useSearch } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import type { PrintNotice } from '#/features/print/notice'
 import { StartCorrectionButton } from '#/features/tea/start-correction'
 import {
   TeaCorrectionSection,
@@ -105,9 +106,11 @@ import {
 export function CasePage({
   page,
   schoolSlug,
+  printNotice,
 }: {
   readonly page: CasePageData
   readonly schoolSlug: string
+  readonly printNotice?: PrintNotice
 }) {
   // A TEA deviation registered afterwards shows "Etterregistrering", not red (spec 0021, AC-5).
   const backfill = page.teaBackfill ?? false
@@ -415,7 +418,11 @@ export function CasePage({
         {page.canMoveHospitering ? (
           <MoveHospiteringButton page={page} schoolSlug={schoolSlug} />
         ) : null}
-        <MoreMenu page={page} schoolSlug={schoolSlug} />
+        <MoreMenu
+          page={page}
+          schoolSlug={schoolSlug}
+          printNotice={printNotice}
+        />
       </div>
       <PlanCount page={page} schoolSlug={schoolSlug} />
       <TeaAddParts parts={addable} onAdd={addPart} />

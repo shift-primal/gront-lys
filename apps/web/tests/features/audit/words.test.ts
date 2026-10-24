@@ -17,6 +17,17 @@ import {
   retentionText,
 } from '../../../src/features/audit/words'
 
+// What a printout's words name (spec 0036, AC-16): the plan's year, or the case's reference.
+const printed = {
+  plan_printed: { kind: 'plan', year: 2026 },
+  case_printed: {
+    kind: 'case',
+    type: 'deviation',
+    number: 12,
+    reference: 'AVV-12',
+  },
+} as const
+
 const kindsBySource: Readonly<Record<AuditSource, readonly string[]>> = {
   m: memberEventKinds,
   s: schoolEventKinds,
@@ -37,6 +48,8 @@ describe('audit words', () => {
           kind,
           fromRole: 'teacher',
           toRole: 'deputy_lead',
+          object:
+            source === 'a' ? printed[kind as keyof typeof printed] : undefined,
         })
         expect(text, `${source} ${kind}`).not.toBe(
           actionText({ source, kind: 'no_such_kind' }),
@@ -76,6 +89,36 @@ describe('audit words', () => {
     ).toBe('Inviterte som kontor')
   })
 
+  // Spec 0036, AC-16.
+  it('words a printout with the plan’s year, the case and its notes', () => {
+    expect(
+      actionText({
+        source: 'a',
+        kind: 'plan_printed',
+        object: printed.plan_printed,
+      }),
+    ).toBe('Skrev ut årsplanen for 2026')
+    expect(
+      actionText({
+        source: 'a',
+        kind: 'case_printed',
+        object: printed.case_printed,
+        withNotes: false,
+      }),
+    ).toBe('Skrev ut AVV-12')
+    expect(
+      actionText({
+        source: 'a',
+        kind: 'case_printed',
+        object: printed.case_printed,
+        withNotes: true,
+      }),
+    ).toBe('Skrev ut AVV-12 med interne notater')
+    expect(actionText({ source: 'a', kind: 'approvals_printed' })).toBe(
+      'Skrev ut godkjenningene',
+    )
+  })
+
   // AC-3.
   it('names the actor with their role, or support, the app, or a deleted user', () => {
     expect(
@@ -104,17 +147,17 @@ describe('audit words', () => {
         reads: { oldestDay: '2026-04-01', deletesBy: '2027-04-02' },
       }),
     ).toBe(
-      'Endringer slettes når de er fem år gamle. Den eldste er fra 01.03.2026 og slettes senest 02.03.2031. Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Den eldste er fra 01.04.2026 og slettes senest 02.04.2027. Hendelser i saker følger saken.',
+      'Endringer og utskrifter slettes når de er fem år gamle. Den eldste er fra 01.03.2026 og slettes senest 02.03.2031. Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Den eldste er fra 01.04.2026 og slettes senest 02.04.2027. Hendelser i saker følger saken.',
     )
     expect(
       retentionText({
         reads: { oldestDay: '2026-04-01', deletesBy: '2027-04-02' },
       }),
     ).toBe(
-      'Endringer slettes når de er fem år gamle. Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Den eldste er fra 01.04.2026 og slettes senest 02.04.2027. Hendelser i saker følger saken.',
+      'Endringer og utskrifter slettes når de er fem år gamle. Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Den eldste er fra 01.04.2026 og slettes senest 02.04.2027. Hendelser i saker følger saken.',
     )
     expect(retentionText({})).toBe(
-      'Endringer slettes når de er fem år gamle. Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Hendelser i saker følger saken.',
+      'Endringer og utskrifter slettes når de er fem år gamle. Oppføringer om at noen åpnet skolen, loggen eller et lærerkort, slettes når de er ett år gamle. Hendelser i saker følger saken.',
     )
   })
 })
