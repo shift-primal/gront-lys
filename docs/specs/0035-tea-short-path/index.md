@@ -1,7 +1,7 @@
 # 0035. A TEA deviation takes the short path: report, fix in TSK, close, with the TSK fix handed to the teacher or the office
 
 **Date**: 2026-10-24
-**Status**: Proposed
+**Status**: In Progress
 
 Changes [spec 0021](../0021-tea-deviations/index.md) AC-1, AC-4, AC-7, AC-11 and AC-13. Comes from the faglig leder usertest of 2026-10-24 (findings 4 and 7, Silje).
 
