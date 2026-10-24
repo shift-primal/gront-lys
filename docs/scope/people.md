@@ -21,10 +21,8 @@ Each trafikklærer's and faglig leder's approval period (start and end), when th
 
 ## Next
 
-### 38. Change notice to Statens vegvesen · [spec 0038](../specs/0038-change-notice-svv/index.md) · in progress
-Collect reportable changes (teachers, offered classes, leader roles) as they happen and produce the letter to the road authority (F-072), then mark them as sent.
-**Done when:** every reportable change lands on the next letter on its own; the letter downloads as a PDF; marking it sent clears those changes from readiness. Milestone 1 (the lines, the page, mark sent, the board row) is built; milestone 2 (the PDF letter) is next.
-Tasks: [issue 148](https://github.com/shift-primal/gront-lys-app/issues/148)
+### 38. Change notice to Statens vegvesen · done
+"Endringsmelding" under Skolen (F-072): every difference from what Statens vegvesen last heard is a line on the next letter, with its deadline on the readiness board; the letter downloads as a PDF and marking it sent clears the lines. Done · spec [0038](../specs/0038-change-notice-svv/index.md) · code in `packages/core/src/notice/`, `packages/db/src/change-notice.ts`, `apps/web/src/features/change-notice/`, `apps/web/src/features/print/notice-*.ts(x)`
 
 ### 40. Approvals matrix · done
 "Godkjenninger" on Lærere (F-038): every teacher against every class from the card's own rows, confirm in a cell, and the teacher list sorted by regodkjenning. Done · spec [0030](../specs/0030-approvals-matrix/index.md) · code in `packages/core/src/readiness/matrix.ts`, `apps/web/src/features/teachers/` (`matrix*.ts(x)`, `teacher-list.tsx`)

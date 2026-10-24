@@ -1,38 +1,38 @@
 # 0038. Change notice to Statens vegvesen: compare the school with what Statens vegvesen last heard, list every difference on the next letter, and mark it sent
 
 **Date**: 2026-10-24
-**Status**: In Progress
+**Status**: Done
+
+Condensed on 2026-10-24. The full original (legal basis, user stories, feature design, value sourcing, test scenarios, build plan, consequences, and the rationale with the options, the faglig leder agent's notes and the cross check) is at [git 4dcc3f6](https://github.com/shift-primal/gront-lys-app/tree/4dcc3f6f9f2e962b76175f8d970355994b61ea31/docs/specs/0038-change-notice-svv). Built in #229 (migration 0045), both milestones in one PR.
 
 Builds [issue 148](https://github.com/shift-primal/gront-lys-app/issues/148) (scope #38, F-072). Amends [spec 0011](../0011-school-information/index.md) (three dialog texts), [spec 0022](../0022-compliance-readiness-board/index.md) (a school row on the board), [spec 0016](../0016-audit-log/index.md) (new kinds) and [spec 0028](../0028-leader-handover/index.md) AC-15 (the notice reads state, not its events). Prints through [spec 0036](../0036-tilsyn-printouts/index.md)'s `printRoute`.
 
 ## Summary
 
-A school must tell Statens vegvesen in writing when certain things change: "straks" for its name, org number, place of business, a dropped class, its faglig leder or owner, or closing (tof § 5-3 (6)), and within two weeks when a teacher starts or leaves (§ 5-3 (7)). Grønt Lys keeps a copy of the school as Statens vegvesen last heard it (the starting point the leader confirms, then each letter marked sent), compares it with the school today, and lists every difference as a line on the next letter. The leader downloads the letter as a PDF, sends it, and marks it sent, which makes today's school the new copy and clears the lines from the readiness board. Until then each line is yellow, then red when its deadline passes.
+A school must tell Statens vegvesen in writing when certain things change: "straks" for its name, org number, place of business, a dropped class, its faglig leder or owner, or closing (tof § 5-3 (6)), and within two weeks when a teacher starts or leaves (§ 5-3 (7)). Grønt Lys keeps a copy of the school as Statens vegvesen last heard it (the starting point the leader confirms, then each letter marked sent), compares it with the school today, and lists every difference as a line on the next letter under Skolen, "Endringsmelding". The leader downloads the letter as a PDF, signs and sends it, and marks it sent, which makes today's school the new copy and clears the lines from the readiness board. Until then each line is yellow, then red when its deadline passes. Content, signer and form of the notice are not regulated; the letter follows SVV's school form (name plus a blank for the fødselsnummer, filled in by hand and never stored).
 
-## Legal basis
+## Decision
 
-From the faglig leder agent (2026-10-24), quoting `docs/legal/` (Lovdata text in force 2026-06-01). Law, guidance, Grønt Lys's choices and judgment are kept apart. The issue 119 research (2026-10-21) and Kasper's strict readings are not reopened.
+Compare state, not replay events (Kasper, 2026-10-24): a stored copy of the reportable state per letter, diffed against today by one pure function in core.
 
-- **Law**, trafikkopplæringsforskriften § 5-3 (6): "Ved opphør eller flytting av trafikkskoler, samt skifte av eier, faglig leder eller andre forhold som har hatt betydning for godkjenningen, skal skriftlig melding straks sendes til Statens vegvesen." § 5-3 (7): "Trafikkskolene skal melde fra skriftlig til Statens vegvesen innen to uker når undervisningspersonell begynner eller slutter ved skolen." [Lovdata](https://lovdata.no/forskrift/2004-10-01-1339/§5-3)
-- **Law**, § 5-2 (2): the approval holds the "forretningsnavn, organisasjonsnummer og faste forretningssted … samt hvilket opplæringstilbud skolen vil tilby". So those four, plus the faglig leder, are what the letter compares.
-- **Law**, § 1-2 (1) e and § 5-1 (4): "undervisningspersonell" at a school means trafikklærere, a faglig medansvarlig included. Office staff are not. A first aid instructor who is not a trafikklærer is unclear; Grønt Lys counts every member in a teaching role (over reporting costs nothing).
-- **Not regulated**: what the notice must contain, who signs it, and whether an emailed PDF counts as "skriftlig". The two weeks run from the start or leave itself, not from when the school learns of it; read as 14 calendar days (judgment). "Straks" has no day count.
-- **SVV practice**: SVV's school application form asks teaching staff for "Fullt navn" and "Fødselsnummer (11 siffer)", and gives Postboks 1010 Nordre Ål, 2605 Lillehammer and firmapost@vegvesen.no. No form or Din side path for change notices was found.
-- **Law**, § 5-3 (3): the school "må melde fra skriftlig … om åpningstid". No change trigger and no deadline; Grønt Lys stores no opening hours, so a change is a line the leader adds by hand (AC-9), yellow only.
-- **Law**, § 5-3 (5): a second place of business is notified "på forhånd", a separate notice, not on this letter.
-- **Decided earlier (issue 119, Kasper, 2026-10-21)**: converting ENK, ANS or DA to AS is not a new approval (NTSF, secondary); a sale to another legal entity is a new school (the buyer applies under § 5-2 a month ahead, § 31-6 (2), (3), and the seller notifies under § 5-3 (6)); adding a class is an "utvidelse" application, not a notice; a faglig medansvarlig swap where both stay always goes on the letter (§ 6-6 (1) j and (5)).
-- **Judgment**: nothing requires notifying teachers and classes Statens vegvesen already knows when the school starts using Grønt Lys; a class added by mistake was never offered and need not be notified.
-- **Grønt Lys's choice**: copies of sent letters are kept five years (no rule sets a period; by analogy with § 5-5 (4) and § 5-6).
+- **Starting point**: the leader confirms once that Grønt Lys matches what Statens vegvesen knows; onboarding never starts a notice.
+- **Manual entries** for what Grønt Lys cannot see (owner, closing, opening hours, other).
+- **"Skal ikke meldes" with a reason** for mistakes, kept for a tilsyn.
+- **Deadlines**: straks lines yellow on the day, red after; staff lines red after day 14; opening hours never red.
+- **Staff by name**, with a blank fødselsnummer line on the letter; nothing new stored.
+- The page under Skolen, the existing `school.viewInfo` and `school.editInfo` keys, `jsonb` state and lines parsed by a versioned Zod schema in core, the stale check by `linesKey`, and one school row on the board.
 
-## Requirements
+## Rejected options
 
-**User stories**:
-- As a faglig leder, I want every change Statens vegvesen must hear about to land on the next letter by itself, so that I never have to remember what to report.
-- As a faglig leder, I want to see each change's deadline, so that I send in time.
-- As a faglig leder, I want a ready letter as a PDF on my phone, so that I can sign and send it at once.
-- As a faglig leder, I want a record of what I sent and when, so that I can show it at a tilsyn.
+- **A pending item at every reportable save (an outbox)**: about eight write paths change and every future one must remember to; a missed path is a silent legal gap, and typos and undone changes all land on the letter.
+- **Replay the event logs since the last letter**: the logs hold no values by design (spec 0011), so the letter could not say what changed, and `employment_changed` cannot tell a start from a leave.
+- **A join date cut off instead of the starting point**: floods the first letter, or waits on a guided setup that does not exist.
+- **Storing the fødselsnummer**: needs a clear need under the GDPR and personopplysningsloven § 12; the letter is signed by hand anyway.
+- **Normalised child tables for the state**: four more tables for a value that is only ever read whole.
+- **A version column for the stale check**: misses changes in other tables.
+- **One board gap per line**: floods the board after a busy week.
 
-**Acceptance criteria** (the contract):
+## Acceptance criteria
 
 *Milestone 1: the lines, the page, marking sent and readiness*
 
@@ -55,7 +55,7 @@ From the faglig leder agent (2026-10-24), quoting `docs/legal/` (Lovdata text in
 - **AC-7** (the page): after the starting point, "Til neste endringsmelding" lists the pending lines in three groups, "Meldes straks (trafikkopplæringsforskriften § 5-3 (6))", "Lærere som begynner eller slutter, innen to uker (§ 5-3 (7))" and "Andre endringer" for manual entries. Each line shows its words (AC-12), its date, its deadline badge (AC-6, in words, never by colour alone) and "Skal ikke meldes" (or "Fjern" on a manual entry). Nothing pending shows "Ingen endringer å melde." with "Sist sendt <dato>" or "Utgangspunkt bekreftet <dato>". The Skolen page gets a section "Endringsmelding til Statens vegvesen" with the pending count and the worst badge, linking to the page.
 - **AC-8** (not to be reported): "Skal ikke meldes" opens a dialog with "Begrunnelse" (required, trimmed, 1 to 500, help "Ikke skriv personopplysninger her") and stores a `dismissal` entry with the line's key and the line itself (`line` jsonb, so the history can show what was dismissed). The line then shows only under "Skal ikke meldes" with its reason and "Angre", which deletes the entry. A dismissed line leaves the letter and the board. A dismissal whose key no longer matches any line (the value changed again) still shows there, from its stored line, with "Angre"; it is attached to the next letter like the rest. A key not among today's lines answers `stale` on dismiss. Dismissing a start also lets the person into the next state, so their later leave is a line Statens vegvesen never heard the start of; the dialog says "Hvis du ikke melder at personen begynner, skal du heller ikke melde at personen slutter."
 - **AC-9** (a change added by hand): "Legg til annen endring" opens a dialog with "Hva gjelder det?" (`owner_changed` "Skifte av eier", `school_closing` "Skolen legges ned", `opening_hours_changed` "Ny åpningstid", `other` "Annet som har betydning for godkjenningen"), "Dato" (default today, from two years back to one year ahead) and "Beskrivelse" (required, trimmed, 1 to 500). It stores a `manual` entry and becomes a line; while pending it can be removed ("Fjern", deleting the entry).
-- **AC-10** (mark sent): "Merk som sendt" opens a dialog with the required checkbox "Brevet er sendt til Statens vegvesen" and "Merk som sendt"; the sent day is always today (no date field, so later changes cannot ride along as sent). Every write in this spec (start, dismiss, restore, add, remove, mark sent) runs under the school lock (`lockLeaderContext`). Mark sent computes the lines again and answers `stale` ("Endringene har endret seg siden du lastet siden. Se over endringene på nytt.") unless their `linesKey` (a hash of each pending line's key and date, the pending entry ids, and the dismissed entry ids, sorted) equals the one the page loaded. Then it stores a `sent` row with today's state and the pending lines (`v: 1`, ids, codes, dates and values, no names), attaches exactly the entries counted in that `linesKey` (manual and dismissed), and records `change_notice_sent`. No pending line answers `nothing_to_send`, and the button is disabled. There is no undo in this spec ([follow-up](#follow-up)).
+- **AC-10** (mark sent): "Merk som sendt" opens a dialog with the required checkbox "Brevet er sendt til Statens vegvesen" and "Merk som sendt"; the sent day is always today (no date field, so later changes cannot ride along as sent). Every write in this spec (start, dismiss, restore, add, remove, mark sent) runs under the school lock (`lockLeaderContext`). Mark sent computes the lines again and answers `stale` ("Endringene har endret seg siden du lastet siden. Se over endringene på nytt.") unless their `linesKey` (a hash of each pending line's key and date, the pending entry ids, and the dismissed entry ids, sorted) equals the one the page loaded. Then it stores a `sent` row with today's state and the pending lines (`v: 1`, ids, codes, dates and values, no names), attaches exactly the entries counted in that `linesKey` (manual and dismissed), and records `change_notice_sent`. No pending line answers `nothing_to_send`, and the button is disabled. There is no undo in this spec ([issue 230](https://github.com/shift-primal/gront-lys-app/issues/230)).
 - **AC-11** (history): "Sendte endringsmeldinger" lists the rows newest first: "Sendt <dato> av <navn>, <n> endringer" (with "Last ned" from milestone 2, AC-19) and, last, "Utgangspunkt bekreftet <dato> av <navn>". A sent row's dismissed entries show under it with their stored line and reason.
 - **AC-12** (words): every line is worded at the edge from its kind and values, from Paraglide: "Nytt foretaksnavn: <ny> (var <gammel>)", "Nytt organisasjonsnummer: <ny> (var <gammel>)", "Nytt forretningssted: <adresse>" or "Forretningssted er fjernet", "Klassen <klasse> er tatt ut av tilbudet", "Ny faglig leder: <navn>", "Ny faglig medansvarlig for <område>: <navn>" or "Ingen faglig medansvarlig for <område>", "<navn> begynner som lærer", "<navn> slutter som lærer", and the manual entry's topic and text. An anonymised person prints "[Anonymisert]".
 - **AC-13** (readiness, spec 0022 amended): `Readiness` gains a `school` slot (`{ gaps, tone }`, its own row, not a class or person gap). Its gaps: AC-3's `change_notice_not_started`, and either red `change_notice_overdue` ("<n> endringer skulle vært meldt til Statens vegvesen", n the red lines) when any pending line is red, or yellow `change_notice_due` ("<n> endringer skal meldes til Statens vegvesen", n all pending lines). Each has "Hvorfor?" (§ 5-3 (6) and (7)) and a link to the page. The board shows the row above "Klasser" when it has a gap; it counts as one row in the tab pill and the Innboks summary, and a red school row is the first of I dag's red rows (spec 0034), linked to the page. The "Godkjenninger" tab's count takes the notice in only for the faglig leder. Dismissed lines never count. `readReadinessFacts` takes `today` and adds the notice facts from `readChangeNoticeFacts`, the same helper the page uses (a fixed number of extra reads, office members included there); `readiness(facts, today)` stays the only place that decides it.
@@ -75,140 +75,36 @@ From the faglig leder agent (2026-10-24), quoting `docs/legal/` (Lovdata text in
 - **AC-21** (privacy): the tables hold ids, class codes, dates, the school's own values and the leader's free text; no names, no fødselsnummer. For a sole proprietorship (ENK) the business name and address can be personal data, and the newest row is kept as long as the school exists; the records of processing say so. Logs and Sentry get ids and kinds only. The free text fields carry the hint "Ikke skriv personopplysninger her". `docs/privacy/records-of-processing.md` gains the change notice under the school's records.
 - **AC-22** (quality): the page, the Skolen section, the board row and every dialog meet WCAG 2.1 AA at 390px first (one column, full width buttons), pass axe, use only Paraglide strings, and pass `pnpm lint`.
 
-## Decision
+## Key invariants
 
-- **Compare state, not replay events** (recommended to Kasper, 2026-10-24): a stored copy of the reportable state per letter, diffed against today by one pure function. See [rationale.md](rationale.md).
-- **The leader confirms a starting point** instead of a join date cut off (recommended).
-- **Manual entries** for what Grønt Lys cannot see (owner, closing, opening hours, other) (recommended).
-- **"Skal ikke meldes" with a reason** for mistakes, instead of guessing from free text (recommended).
-- **Straks: yellow on the day, red after; two weeks: red after day 14** (recommended).
-- **Staff identified by name with a blank fødselsnummer line** for a hand fill when signing; nothing new stored (recommended).
-- Settled here as the architect's calls: the page under Skolen; the existing `school.viewInfo` and `school.editInfo` keys (no new key in spec 0004's matrix); `jsonb` for the state and the lines, validated by Zod in core (runner up: normalised child tables, four more tables for a value that is only ever read whole); the stale check by `linesKey` (runner up: a version column, which misses changes in other tables); one school row on the board (runner up: one gap per line, which floods the board after a busy week); the PDF in milestone 2 with its audit kind already in milestone 1's migration, so milestone 2 needs none.
-- **Implementation skills**: `tanstack-start` (`tanstack-skills/tanstack-skills`, `.claude/skills/tanstack-start/`) for the route and server functions, `tanstack-form` (`.claude/skills/tanstack-form/`) for the dialogs, `vitest` (`antfu/skills`, `.claude/skills/vitest/`).
-
-## Feature design
-
-**Data model sketch** (migration `0045_change_notice`, after #223's 0044):
-
-| Table | Columns | Rules |
-|---|---|---|
-| `change_notice` (`schoolTable`) | `kind` text (`baseline`, `sent`); `actor_member_id` uuid not null, FK `(school_id, actor_member_id) → member` restrict; `state` jsonb not null; `lines` jsonb not null (`[]` for `baseline`). The sent day is the Oslo day of `created_at` (AC-10) | CHECK kind; unique `(school_id) where kind = 'baseline'`; index `(school_id, created_at)`; append only trigger; app SELECT and INSERT for the leader |
-| `change_notice_entry` (`schoolTable`) | `kind` text (`manual`, `dismissal`); `actor_member_id` FK restrict; `notice_id` uuid null, FK `(school_id, notice_id) → change_notice` restrict; `topic` text (manual only: `owner_changed`, `school_closing`, `opening_hours_changed`, `other`); `happened_on` date (manual only); `line_key` text (dismissal only, 1 to 120); `line` jsonb (dismissal only, the dismissed `NoticeLine` as `{ v: 1, line }`); `text` text not null, 1 to 500 | CHECKs tie the columns to the kind; unique `(school_id, line_key) where notice_id is null`; index `(school_id, notice_id)`; app SELECT, INSERT for the leader; UPDATE of `notice_id` only, from null; DELETE while `notice_id` is null; owner DELETE with `app.purge` |
-| `school_event` | kinds gain AC-16's six | CHECK from `schoolEventKinds` plus `changeNoticeEventKinds` |
-| `audit_event` | kinds gain `change_notice_printed`; column `subject_change_notice_id` uuid null, FK `(school_id, subject_change_notice_id) → change_notice` restrict, set only for a reprint | the 0043 lists (read once index, trigger, prune), replaced with `CREATE OR REPLACE` |
-
-`state` is `NoticeState` (AC-4); `lines` is `{ v: 1, lines: readonly NoticeLine[] }` (kind, key, date, due, subject ids or class codes, old and new values). Both parse through Zod in core by their `v` (AC-4).
-
-**State transitions**: a school has no row → `baseline` (once) → `sent`, `sent`, … (append only). An entry is pending (`notice_id` null; may be deleted) → attached to a `sent` row (final).
-
-**API surface** (`apps/web/src/features/change-notice/server.ts`, bodies in `actions.ts`, `schoolInput` plus `schoolHandler`):
-
-| Function | Key inputs | Key outputs | Auth | Key errors |
-|---|---|---|---|---|
-| `getChangeNotice` | slug | `started`, pending `lines` with words and badges, `dismissed`, `notOnLetter` (added classes), `history`, `linesKey`, `readOnly`, `today` | `school.viewInfo` | not found |
-| `startChangeNotice` | slug | ok | `school.editInfo` | `stale`, `read_only` |
-| `dismissChangeLine` | `lineKey`, `reason` | ok | `school.editInfo` | `stale`, `not_started`, `read_only` |
-| `addChangeEntry` | `topic`, `happenedOn`, `text` | ok | `school.editInfo` | `not_started`, `read_only` |
-| `removeChangeEntry` | `entryId` | ok ("Angre" on a dismissal, "Fjern" on a manual entry: both delete the pending entry) | `school.editInfo` | `stale`, `read_only` |
-| `markChangeNoticeSent` | `linesKey`, `confirmed: true` | ok | `school.editInfo` | `stale`, `nothing_to_send`, `not_started`, `read_only` |
-| POST `/s/<slug>/utskrift/endringsmelding` (M2) | `linesKey` (pending letter) or `melding` (a sent row's id) | the PDF | `school.viewInfo` via `printRoute` | 404, 303 notices |
-
-**Value sourcing**:
-
-| Action | Value | Source |
-|---|---|---|
-| lines | last state, last row's day | newest `change_notice` row (`state`, `created_at`) |
-| lines | legal name, org number, place of business today | `school` row |
-| lines | their change dates | oldest `school_event` of the kind after the last row's `created_at`, `osloDay` |
-| lines | offered classes, removal date | `class_offered` (`removed_on` null; else the earliest `removed_on` after the last row) |
-| lines | leader today and the change date | `member` (active `faglig_leder`); `member_event` kinds of AC-5 |
-| lines | area holders and dates | `deputy_area_assignment` (`ended_on` null; `assigned_on`, `ended_on`) |
-| lines | staff today | `member` role and status, `teacher_profile.employment_status` |
-| lines | start and leave dates | `teacher_profile.employed_from`, `employed_to`; `member.created_at`, `deactivated_at`; `member_event` `member_invited`, `member_reactivated`, `role_changed`, `employment_changed`, `invite_accepted` (oldest after the last row) |
-| lines | the start day | the oldest remaining row's `created_at`, `osloDay` |
-| lines | a date no source gives | the last row's `created_at`, `osloDay` (never today) |
-| lines | manual and dismissed | pending `change_notice_entry` rows; a dismissal's own `line` when its key no longer matches |
-| badges | today | `osloDay(now)`, `now` once at the edge |
-| page, PDF | names, class labels, area names | `member` given and family name (or "[Anonymisert]"), `licence_class.label`, the deputy area messages |
-| PDF | a starter's classes | `class_authorisation` rows active today (spec 0015 `isActiveAuthorisation`) |
-| PDF | header, footer, signature, print day, "Fra" name | spec 0036 `printFrameFacts` (`legalName` else `displayName`) |
-| PDF | Statens vegvesen's address | a Paraglide message (Postboks 1010 Nordre Ål, 2605 Lillehammer, from SVV's school form) |
-| mark sent, PDF | `linesKey` | input from the page; recomputed from each pending line's key and date and the pending entry ids, under the lock |
-| history | who, when, how many, what was dismissed | `change_notice.actor_member_id`, `created_at`, `lines` length; the attached dismissal entries' `line` and `text` |
-
-**Key invariants**:
-- One pure function decides the lines; the page, the board, the Innboks count and the PDF all call it on facts from one db helper (`readChangeNoticeFacts`), so they never disagree.
+- One pure function decides the lines (`noticeLines`); the page, the board, the Innboks count and the PDF all call it on facts from one db helper (`readChangeNoticeFacts`), so they never disagree.
 - The newest `change_notice` row is the state Statens vegvesen last heard; it is never changed or pruned.
-- A letter marked sent holds exactly the lines the leader saw (the `linesKey` check under the lock).
-- No row holds a name or a fødselsnummer.
+- A letter marked sent, and a letter printed, holds exactly the lines the leader saw (the `linesKey` check, under the school lock for mark sent).
+- No row holds a name or a fødselsnummer; logs and Sentry get ids and kinds only.
 - Only the active faglig leder reads or writes any of it, and every write holds the school lock.
-- The facts are several reads under read committed; a writer that skips the school lock (an invitee's accept, an admin rename) can land between them. The `linesKey` check makes mark sent safe; a page or board read may be one change behind until reload.
 
-**Security model**: leader only on every function and both tables (RLS plus the access keys); free text with the personal data hint; the PDF shows only what the leader already sees (spec 0036). No new personal data category: employment dates and member ids already exist on the teacher card.
+## Gotchas
 
-**Configuration required**: none.
+- A change done and undone between two letters is not reported (right for a typo, wrong for a short real change such as a medansvarlig for one week); the leader adds that by hand.
+- A field filled in after the starting point (a legal name that was empty) is not a line; only a changed or cleared value is.
+- A date no source gives falls back to the last letter's day, never today, so a deadline can read earlier than the real change (strict, never later).
+- The facts are several reads under read committed; a writer that skips the school lock (an invitee's accept, an admin rename) can land between them. Mark sent and the PDF are safe through `linesKey`; a page or board read may be one change behind until reload.
+- No leader, no letter: once the leader steps down with no successor (spec 0028), nobody can open the page, so the leaving leader sends that notice first. A closed school is read only, so the closing notice is sent and marked before Grønt Lys closes the school.
+- The line key's digest is FNV-1a 64 bit (core has no crypto), not a cryptographic hash; it only has to tell values apart.
+- "Angre" on a dismissal and "Fjern" on a manual entry are one server function, `removeChangeEntry`.
+- A stale letter key comes back as `?utskrift=endret`, a third `PrintNotice`, so `feil` keeps its own words; a reprint's refusal comes back with `kopi=1` and shows above the history.
+- The integration tests set the legal name before the starting point when they want a rename line (empty to filled gives none).
 
-**Critical test scenarios**:
-- Happy path: confirm the starting point, rename the legal name, add a teacher with `employed_from` today, remove a class; three lines with the right tones; download, mark sent; the board is clear and the history shows the letter. Verifies AC-2, AC-5 to AC-7, AC-10, AC-11, AC-13, AC-18.
-- Onboarding: teachers and classes entered before the starting point give no line; a teacher added after it with `employed_from` before it gives none. Verifies AC-4, AC-5.
-- Undone change: a legal name changed and changed back before the letter gives no line. Verifies AC-5.
-- Joined and left between letters: two lines; an invite withdrawn and deactivated: none; withdrawn only: a start line with the hint. Verifies AC-5.
-- Returns: a reactivated teacher, one back from `left`, and office to teacher each give a start line dated by their event, not by the old `employed_from`. Verifies AC-5.
-- Empty to filled: a legal name filled in after the starting point gives no line; a cleared place of business gives "Forretningssted er fjernet". Verifies AC-5, AC-12.
-- Dates: two name changes after a letter are dated by the first; a line with no logged date keeps the last row's day and turns red. Verifies AC-5, AC-6.
-- Medansvarlig swap: area holder A ends, B starts; one line for the area. Verifies AC-5.
-- Deadlines: a straks line on its day is yellow, the next day red; a staff line red on day 15. Verifies AC-6.
-- Stale: a change saved between page load and "Merk som sendt" (an `employed_from` edit included) answers `stale` and stores nothing; an entry added after the recompute is not attached. Verifies AC-10.
-- Dismiss: dismissed line leaves the board and the PDF; "Angre" brings it back; a dismissal whose value changed again still shows with "Angre". Verifies AC-8, AC-13, AC-18.
-- Auth: a teacher, an office member and a deputy get not found on the page, every function and the PDF route; the database refuses their raw INSERT. Verifies AC-1, AC-15.
-- Retention and purge: the newest row older than five years is kept with its entries; a purged school deletes both tables. Verifies AC-15, AC-17.
+## Where it lives
 
-## Build plan
+- Core: `packages/core/src/notice/` (`noticeState`, `noticeLines`, `pendingLines`, `lineStatus`, `noticeTally`, `linesKey`, the stored schemas, `forms.ts`), `packages/core/src/readiness/` (the school row), `packages/core/src/print/file-name.ts`
+- DB: `packages/db/migrations/0045_change_notice.sql`, `packages/db/src/change-notice.ts` (with `activeClassesOf` for the letter), `packages/db/src/readiness.ts`, `packages/db/src/audit.ts`
+- Web: `apps/web/src/features/change-notice/`, `apps/web/src/routes/s/$schoolSlug/skole/endringsmelding.tsx`, `apps/web/src/features/print/notice-*.ts(x)`, `apps/web/src/routes/s/$schoolSlug/utskrift/endringsmelding.tsx`, the Skolen section in `apps/web/src/features/school-info/`, the board row in `apps/web/src/features/readiness/`
+- Tests: `packages/core/tests/notice/`, `packages/db/tests/change-notice.int.test.ts`, `apps/web/tests/features/change-notice/`, `apps/web/tests/features/print/notice-route.int.test.ts`, `apps/web/e2e/change-notice.spec.ts`
 
-Tracer Bullet, two milestones in one PR (#229): Kasper wanted one full test run after milestone 2, and a separate milestone 2 PR would have stacked on the open milestone 1 PR (2026-10-24).
+## Open
 
-*Milestone 1 (migration 0045, after #223 merges)*
-
-1. Core `packages/core/src/notice/` (exported as `@gront-lys/core/notice`, a new entry in `packages/core/package.json`): `NoticeState`, `NoticeFacts`, `NoticeLine` and their Zod schemas, `noticeState(facts)`, `noticeLines(last, facts, entries, today)`, `lineDue`, `lineTone`, `linesKey`, `changeEntryTopics`; unit tests per kind, date and tone. Satisfies AC-4 to AC-6.
-2. Migration `0045_change_notice`: both tables, policies, grants, triggers, catalog lists and `purgeOrder`, the new `school_event` and `audit_event` kinds and the audit subject column, the replaced prune function. Satisfies AC-15 to AC-17, AC-20 (kind only).
-3. DB `packages/db/src/change-notice.ts`: `readChangeNoticeFacts(tx)` (a fixed number of reads), `startChangeNotice`, `dismissChangeLine`, `addChangeEntry`, `removeChangeEntry` (also "Angre"), `markChangeNoticeSent` (under `lockLeaderContext`); integration tests for the policies, the append only trigger, the lock and the stale check. Satisfies AC-2, AC-8 to AC-10, AC-15.
-4. Web `apps/web/src/features/change-notice/` (server, actions, page, line list, dialogs, words) and the route `skole/endringsmelding`; the Skolen section; the three spec 0011 texts. Satisfies AC-1, AC-2, AC-7 to AC-12, AC-14.
-5. Readiness: the school row in core `readiness` (facts gain the notice lines), the db read, the board block, the counts. Satisfies AC-3, AC-13.
-6. Logg words for the six kinds; the records of processing line. Satisfies AC-16, AC-21.
-7. E2E `apps/web/e2e/change-notice.spec.ts` with axe at 390px; the route in `e2e/routes.ts`. Satisfies AC-22.
-
-*Milestone 2*
-
-8. `apps/web/src/features/print/notice-document.tsx`, `notice-spec.tsx`, the route `utskrift/endringsmelding.tsx`, `printFileName` for it, the Logg words. Satisfies AC-18 to AC-20.
-9. The page's two download buttons; e2e for the download. Satisfies AC-18, AC-19, AC-22.
-
-## Consequences
-
-**Positive**:
-- No existing save changes, and spec 0028's handover lands on the letter with no notice code of its own.
-- A typo fixed before the letter vanishes by itself.
-- A tilsyn sees one record: every letter, its lines, and every "Skal ikke meldes" with a reason.
-
-**Negative / tradeoffs**:
-- A change done and undone between two letters is not reported (correct for a typo, wrong for a short real change such as a medansvarlig for one week). The leader can add it by hand.
-- The leader must confirm the starting point; a school that confirms late swallows any real change made before it.
-- Change dates come from several logs and fall back to the last letter's day when none is found, so a deadline can read earlier than the real change (strict, never later).
-- The board goes yellow for every new school until the starting point is confirmed.
-- `jsonb` holds values the database does not check; core's versioned Zod parse is the guard.
-- No leader, no letter: once the leader steps down with no successor (spec 0028), nobody can open the page, so the leaving leader sends that notice first. A closed school is read only, so the closing notice (a manual `school_closing` line) is sent and marked before Grønt Lys closes the school.
-- No undo of "Merk som sendt"; the checkbox guards a mistaken tap.
-
-**Neutral**:
-- Two new tables, one migration; it waits for #223's 0044.
-- The demo seed gets a starting point and a few pending lines after the parallel seed PR merges, not in this PR.
-
-## Follow-up
-
-- [ ] Demo seed: a starting point and a pending line of each group, after the seed PR merges.
-- [ ] Undo of "Merk som sendt" (a new issue, after launch).
-- [ ] The admin's close school flow warns when the school has pending lines (a new issue, after launch).
-- [ ] Ask Statens vegvesen (if the email is ever sent) whether an emailed PDF counts as "skriftlig", and whether they want fødselsnummer on staff notices.
-
-## Rationale
-
-Reasoning and options: see [rationale.md](rationale.md).
+- [Undo of "Merk som sendt"](https://github.com/shift-primal/gront-lys-app/issues/230)
+- [The admin's close school flow warns about unsent changes](https://github.com/shift-primal/gront-lys-app/issues/231)
+- [Change notice lines in the demo seed](https://github.com/shift-primal/gront-lys-app/issues/232)
+- Whether an emailed PDF counts as "skriftlig", and whether Statens vegvesen wants the fødselsnummer: no question goes to Statens vegvesen now (issue 119 closed); the strict defaults stand.
