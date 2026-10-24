@@ -27,6 +27,8 @@ export {
   type ReadinessTone,
   readiness,
   readinessCounts,
+  type SchoolGapKind,
+  type SchoolReadiness,
 } from './readiness.ts'
 export {
   type ReadinessDatedGap,

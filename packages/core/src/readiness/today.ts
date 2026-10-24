@@ -3,13 +3,20 @@ import type {
   PersonGapKind,
   Readiness,
   ReadinessGap,
+  SchoolGapKind,
 } from './readiness.ts'
 
-// What I dag takes from the readiness board (spec 0034, AC-1, AC-4): every red class and person as
-// one row, named by its worst gap, and every yellow gap that carries a date. Ids and kinds only;
-// the edge adds names and words.
+// What I dag takes from the readiness board (spec 0034, AC-1, AC-4): the red school row, every red
+// class and person as one row, named by its worst gap, and every yellow gap that carries a date.
+// Ids and kinds only; the edge adds names and words.
 
 export type ReadinessRedRow =
+  | {
+      // The school's own row (spec 0038, AC-13): the change notice past its deadline.
+      readonly subject: 'school'
+      readonly gap: ReadinessGap<SchoolGapKind>
+      readonly more: number
+    }
   | {
       readonly subject: 'class'
       readonly code: string
@@ -66,8 +73,8 @@ function dated<K extends string>(
   )
 }
 
-// The rows for I dag, in the board's order: classes, then people; `leaderId` marks the faglig
-// leder's own row, which I dag puts first among the people (AC-2).
+// The rows for I dag, in the board's order: the school (spec 0038), classes, then people;
+// `leaderId` marks the faglig leder's own row, which I dag puts first among the people (AC-2).
 export function todayGaps(
   board: Readiness,
   leaderId: string | undefined,
@@ -77,6 +84,15 @@ export function todayGaps(
 } {
   const red: ReadinessRedRow[] = []
   const due: ReadinessDatedGap[] = []
+  const school =
+    board.school.tone === 'danger' ? worst(board.school.gaps) : undefined
+  if (school) {
+    red.push({
+      subject: 'school',
+      gap: school,
+      more: board.school.gaps.length - 1,
+    })
+  }
   for (const c of board.classes) {
     const gap = c.tone === 'danger' ? worst(c.gaps) : undefined
     if (gap) {

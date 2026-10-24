@@ -32,6 +32,7 @@ export const routes = [
   { path: '/s/$schoolSlug/moter', signedIn: true },
   { path: '/s/$schoolSlug/personer', signedIn: true },
   { path: '/s/$schoolSlug/skole', signedIn: true },
+  { path: '/s/$schoolSlug/skole/endringsmelding', signedIn: true },
   { path: '/s/$schoolSlug/arsplan', signedIn: true },
   { path: '/s/$schoolSlug/laerere', signedIn: true },
   { path: '/s/$schoolSlug/laerere/godkjenninger', signedIn: true },

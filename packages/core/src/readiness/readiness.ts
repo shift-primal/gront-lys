@@ -1,3 +1,4 @@
+import { type NoticeLine, noticeTally } from '../notice/notice.ts'
 import {
   type ApprovalStatus,
   approvalStatus,
@@ -72,6 +73,12 @@ export type ReadinessFacts = {
   // Spec 0025, AC-14: who has a line that is not removed in the current Oslo year's plan, by
   // member id; none when that year has no plan.
   readonly planLineMembers: readonly string[]
+  // Spec 0038, AC-13: the change notice's pending lines (dismissed ones left out), or `started`
+  // false before its starting point; `undefined` for a viewer who may not read it.
+  readonly notice:
+    | { readonly started: false }
+    | { readonly started: true; readonly pending: readonly NoticeLine[] }
+    | undefined
 }
 
 export type ReadinessTone = 'ok' | 'warning' | 'danger'
@@ -94,6 +101,7 @@ export type ReadinessRule =
   | 'tof_6_6_5'
   | 'tlf_5_1'
   | 'tof_6_6_2'
+  | 'tof_5_3_6'
 
 export type CardSection =
   | 'klassegodkjenninger'
@@ -113,6 +121,8 @@ export type ReadinessFix =
   | { readonly kind: 'teachers' }
   // "Legg til linje" for the member on the annual plan (spec 0025, AC-14).
   | { readonly kind: 'plan'; readonly memberId: string }
+  // The change notice page (spec 0038, AC-13).
+  | { readonly kind: 'change_notice' }
 
 export type ClassGapKind =
   | 'no_leader'
@@ -137,6 +147,12 @@ export type PersonGapKind =
   | 'leader_course_missing'
   | 'plan_line_missing'
 
+// The school's own row (spec 0038, AC-13).
+export type SchoolGapKind =
+  | 'change_notice_not_started'
+  | 'change_notice_overdue'
+  | 'change_notice_due'
+
 export type ReadinessGap<K extends string> = {
   readonly kind: K
   readonly tone: Exclude<ReadinessTone, 'ok'>
@@ -152,6 +168,8 @@ export type ReadinessGap<K extends string> = {
   readonly part?: ContinuingEducationPart
   // The plan year a gap names (spec 0025, AC-14).
   readonly year?: number
+  // How many changes a change notice gap counts (spec 0038, AC-13).
+  readonly count?: number
 }
 
 export type ClassCover =
@@ -175,7 +193,13 @@ export type PersonReadiness = {
   readonly tone: ReadinessTone
 }
 
+export type SchoolReadiness = {
+  readonly gaps: readonly ReadinessGap<SchoolGapKind>[]
+  readonly tone: ReadinessTone
+}
+
 export type Readiness = {
+  readonly school: SchoolReadiness
   readonly classes: readonly ClassReadiness[]
   readonly people: readonly PersonReadiness[]
   readonly counts: ReadinessCounts
@@ -623,6 +647,43 @@ export function readinessCounts(
   }
 }
 
+// Spec 0038, AC-3 and AC-13: the change notice not set up, or its lines, red when any is past its
+// deadline (then counting those), else yellow (counting all).
+function schoolReadiness(
+  notice: ReadinessFacts['notice'],
+  today: string,
+): SchoolReadiness {
+  if (notice === undefined) return { gaps: [], tone: 'ok' }
+  const base = { rule: 'tof_5_3_6', fix: { kind: 'change_notice' } } as const
+  if (!notice.started) {
+    return {
+      gaps: [{ ...base, kind: 'change_notice_not_started', tone: 'warning' }],
+      tone: 'warning',
+    }
+  }
+  const { count, overdue } = noticeTally(notice.pending, today)
+  if (overdue > 0) {
+    return {
+      gaps: [
+        {
+          ...base,
+          kind: 'change_notice_overdue',
+          tone: 'danger',
+          count: overdue,
+        },
+      ],
+      tone: 'danger',
+    }
+  }
+  if (count > 0) {
+    return {
+      gaps: [{ ...base, kind: 'change_notice_due', tone: 'warning', count }],
+      tone: 'warning',
+    }
+  }
+  return { gaps: [], tone: 'ok' }
+}
+
 // AC-2 to AC-6: every gap of the school on `today` (the Oslo day). People are those still at the
 // school in a teaching role; only those with a gap are listed, worst first.
 export function readiness(facts: ReadinessFacts, today: string): Readiness {
@@ -661,10 +722,12 @@ export function readiness(facts: ReadinessFacts, today: string): Readiness {
     )
     .filter((p) => p.gaps.length > 0)
     .sort((a, b) => toneRank(b.tone) - toneRank(a.tone))
+  const school = schoolReadiness(facts.notice, today)
   return {
+    school,
     classes,
     people,
-    counts: readinessCounts([...classes, ...people]),
+    counts: readinessCounts([school, ...classes, ...people]),
   }
 }
 

@@ -1,6 +1,16 @@
 // The change notice to Statens vegvesen (spec 0038), exported as `@gront-lys/core/notice`.
 
 export {
+  type AddChangeEntryForm,
+  addChangeEntryForm,
+  changeEntryIdForm,
+  dismissLineForm,
+  entryDateAllowed,
+  entryDateRange,
+  markSentForm,
+} from './forms.ts'
+
+export {
   type ChangeEntryKind,
   type ChangeEntryTopic,
   type ChangeNoticeKind,
@@ -29,6 +39,7 @@ export {
   noticeLinesSchema,
   noticeState,
   noticeStateSchema,
+  noticeTally,
   onStaff,
   parseNoticeLines,
   parseNoticeState,

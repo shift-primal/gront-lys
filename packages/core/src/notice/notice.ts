@@ -559,3 +559,15 @@ export function linesKey(
   ].sort()
   return digest(parts.join('\n'))
 }
+
+// AC-7 and AC-13: how many lines wait, and how many are past their deadline.
+export function noticeTally(
+  pending: readonly NoticeLine[],
+  today: string,
+): { readonly count: number; readonly overdue: number } {
+  return {
+    count: pending.length,
+    overdue: pending.filter((l) => lineStatus(l, today).state === 'overdue')
+      .length,
+  }
+}

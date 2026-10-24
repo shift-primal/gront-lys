@@ -47,7 +47,8 @@ function person(
 const board = (
   classes: readonly ClassReadiness[],
   people: readonly PersonReadiness[],
-): Readiness => ({ classes, people, counts: { red: 0, yellow: 0 } })
+  school: Readiness['school'] = { gaps: [], tone: 'ok' },
+): Readiness => ({ school, classes, people, counts: { red: 0, yellow: 0 } })
 
 describe('todayGaps', () => {
   it('gives each red class and person one row, named by its first red gap, with the count of the rest (AC-1)', () => {
@@ -74,7 +75,11 @@ describe('todayGaps', () => {
     )
     expect(
       red.map((r) => [
-        r.subject === 'class' ? r.code : r.memberId,
+        r.subject === 'class'
+          ? r.code
+          : r.subject === 'person'
+            ? r.memberId
+            : 'school',
         r.gap.kind,
         r.more,
         r.subject === 'person' ? r.leader : undefined,
@@ -115,5 +120,29 @@ describe('todayGaps', () => {
       ['a', 'authorisation_expiring', '2027-01-10'],
       ['b', 'continuing_education_due', '2027-06-30'],
     ])
+  })
+
+  it('puts the school row first when the change notice is overdue (spec 0038, AC-13)', () => {
+    const late = gap('change_notice_overdue', 'danger')
+    const { red } = todayGaps(
+      board([cls('B', [gap('not_covered', 'danger')])], [], {
+        gaps: [late],
+        tone: 'danger',
+      }),
+      undefined,
+    )
+    expect(red.map((r) => [r.subject, r.gap.kind])).toEqual([
+      ['school', 'change_notice_overdue'],
+      ['class', 'not_covered'],
+    ])
+    const yellow = todayGaps(
+      board([], [], {
+        gaps: [gap('change_notice_due', 'warning')],
+        tone: 'warning',
+      }),
+      undefined,
+    )
+    expect(yellow.red).toEqual([])
+    expect(yellow.dated).toEqual([])
   })
 })

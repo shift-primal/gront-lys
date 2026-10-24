@@ -9,7 +9,7 @@ import {
 // Spec 0022, AC-5, AC-6, AC-8: every gap kind and rule has its words, with the class, name and
 // date filled in.
 describe('the readiness words', () => {
-  const gap = (kind: (typeof gapKinds)[number], name?: string) => ({
+  const gap = (kind: (typeof gapKinds)[number], name?: string, count = 2) => ({
     kind,
     tone: 'danger' as const,
     rule: 'tlf_18' as const,
@@ -19,6 +19,7 @@ describe('the readiness words', () => {
     date: '2026-06-30',
     part: 'general' as const,
     year: 2026,
+    count,
   })
 
   it('words every gap kind with its values', () => {
@@ -47,6 +48,17 @@ describe('the readiness words', () => {
     expect(ruleWords.tof_6_6_2()).toContain(
       'trafikkopplæringsforskriften § 6-6 (2)',
     )
+  })
+
+  // Spec 0038, AC-13.
+  it('counts the changes for Statens vegvesen and cites § 5-3 (6) and (7)', () => {
+    expect(gapText(gap('change_notice_overdue', undefined, 1))).toBe(
+      '1 endring skulle vært meldt til Statens vegvesen',
+    )
+    expect(gapText(gap('change_notice_due', undefined, 3))).toBe(
+      '3 endringer skal meldes til Statens vegvesen',
+    )
+    expect(ruleWords.tof_5_3_6()).toContain('§ 5-3 (6) og (7)')
   })
 
   it('names the area holder when one lacks the cover', () => {

@@ -1,3 +1,4 @@
+import { noticeTally } from '@gront-lys/core/notice'
 import { osloDay } from '@gront-lys/core/oslo'
 import { err, ok } from '@gront-lys/core/result'
 import type {
@@ -9,6 +10,7 @@ import {
   addableClasses,
   addOfferedClass,
   listOfferedClasses,
+  readChangeNoticeFacts,
   readSchoolInfo,
   removeOfferedClass,
   savePostalAddress,
@@ -26,7 +28,8 @@ import type { SchoolHandlerContext } from '#/features/access/school-fn'
 type Ctx<D> = SchoolHandlerContext<D>
 
 // "Skolen" (AC-1, AC-2, AC-10): the four sections' values, the classes (current and removed), the
-// classes still to add, and today in Oslo for the date fields.
+// classes still to add, today in Oslo for the date fields, and the change notice's count (spec
+// 0038, AC-7).
 export async function getSchoolInfoAction(
   { tx, scope }: Ctx<unknown>,
   now = new Date(),
@@ -35,11 +38,19 @@ export async function getSchoolInfoAction(
   if (!info) return err('not_found')
   const classes = await listOfferedClasses(tx)
   const addable = await addableClasses(tx)
+  const today = osloDay(now)
+  const notice = await readChangeNoticeFacts(tx, {
+    schoolId: scope.schoolId,
+    today,
+  })
   return ok({
+    notice: notice.started
+      ? { started: true, ...noticeTally(notice.pending, today) }
+      : { started: false, count: 0, overdue: 0 },
     info,
     classes,
     addableClasses: addable,
-    today: osloDay(now),
+    today,
     readOnly: scope.access === 'read_only',
   })
 }

@@ -3,6 +3,7 @@ import type {
   PersonGapKind,
   ReadinessRule,
   ReadinessTone,
+  SchoolGapKind,
 } from '@gront-lys/core/readiness'
 import { m } from '@gront-lys/i18n/messages'
 import { day, partWord } from '#/features/teachers/words'
@@ -11,15 +12,16 @@ import type { ReadinessGapView } from './actions'
 // The board's words (spec 0022): every gap kind and rule code from core, worded here (AC-5, AC-6,
 // AC-8). A test checks every kind and rule has its words.
 
-type Gap = ReadinessGapView<ClassGapKind | PersonGapKind>
+type Kind = ClassGapKind | PersonGapKind | SchoolGapKind
+type Gap = ReadinessGapView<Kind>
 
 const dateOf = (gap: Gap) => (gap.date ? day(gap.date) : '')
 const classOf = (gap: Gap) => gap.classLabel ?? ''
 const partOf = (gap: Gap) => (gap.part ? partWord(gap.part) : '')
 
-const gapWords: Readonly<
-  Record<ClassGapKind | PersonGapKind, (gap: Gap) => string>
-> = {
+const countOf = (gap: Gap) => gap.count ?? 0
+
+const gapWords: Readonly<Record<Kind, (gap: Gap) => string>> = {
   no_leader: () => m.readiness_gap_no_leader(),
   not_covered: (gap) =>
     gap.name
@@ -66,6 +68,20 @@ const gapWords: Readonly<
   leader_course_missing: () => m.readiness_gap_leader_course(),
   plan_line_missing: (gap) =>
     m.readiness_gap_plan_line_missing({ year: gap.year ?? '' }),
+  // Spec 0038, AC-3 and AC-13.
+  change_notice_not_started: () => m.readiness_gap_change_notice_not_started(),
+  change_notice_overdue: (gap) =>
+    countOf(gap) === 1
+      ? m.readiness_gap_change_notice_overdue_one()
+      : m.readiness_gap_change_notice_overdue_many({
+          count: String(countOf(gap)),
+        }),
+  change_notice_due: (gap) =>
+    countOf(gap) === 1
+      ? m.readiness_gap_change_notice_due_one()
+      : m.readiness_gap_change_notice_due_many({
+          count: String(countOf(gap)),
+        }),
 }
 
 export function gapText(gap: Gap): string {
@@ -89,12 +105,10 @@ export const ruleWords: Readonly<Record<ReadinessRule, () => string>> = {
   tof_6_6_5: m.readiness_rule_tof_6_6_5,
   tlf_5_1: m.readiness_rule_tlf_5_1,
   tof_6_6_2: m.readiness_rule_tof_6_6_2,
+  tof_5_3_6: m.readiness_rule_tof_5_3_6,
 }
 
-export const gapKinds = Object.keys(gapWords) as readonly (
-  | ClassGapKind
-  | PersonGapKind
-)[]
+export const gapKinds = Object.keys(gapWords) as readonly Kind[]
 
 const statusWords: Readonly<Record<ReadinessTone, () => string>> = {
   ok: m.readiness_status_ok,

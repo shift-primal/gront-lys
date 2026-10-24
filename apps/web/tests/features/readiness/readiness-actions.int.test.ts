@@ -173,8 +173,12 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
     const answer = await board(leaderUser)
     const counts = await summary(leaderUser)
     if (!answer.ok || !counts.ok) throw new Error('refused')
-    // B and the teacher are red; S, the deputy and the leader yellow.
-    expect(answer.value.counts).toEqual({ red: 2, yellow: 3 })
+    // B and the teacher are red; S, the deputy, the leader and the school yellow: its change
+    // notice is not set up (spec 0038, AC-3).
+    expect(answer.value.school.gaps.map((g) => g.kind)).toEqual([
+      'change_notice_not_started',
+    ])
+    expect(answer.value.counts).toEqual({ red: 2, yellow: 4 })
     expect(counts.value.counts).toEqual(answer.value.counts)
   })
 

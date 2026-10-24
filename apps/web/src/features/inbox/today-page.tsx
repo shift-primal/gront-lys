@@ -345,8 +345,13 @@ function PlanRow({
 }
 
 // Where a row about the readiness board leads (spec 0034, AC-1): a person's card at the gap's
-// section, or Klasser.
+// section, Klasser, or the change notice (spec 0038).
 function gapLink(target: TodayGapTarget, schoolSlug: string) {
+  if (target.kind === 'change_notice') {
+    return (
+      <Link to="/s/$schoolSlug/skole/endringsmelding" params={{ schoolSlug }} />
+    )
+  }
   return target.kind === 'card' ? (
     <Link
       to="/s/$schoolSlug/laerere/$memberId"
