@@ -199,7 +199,6 @@ describe.skipIf(!testEnv)(
       })
     }
 
-    const triage = { isTeaError: true, text: 'Timen mangler i TSK.' }
     const investigation = { cause: 'human_error', text: 'Glemt etter timen.' }
     const correction = { action: 'Meldt inn i TSK.', registeredOn: today }
     const notification = {
