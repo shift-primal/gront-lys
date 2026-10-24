@@ -1289,6 +1289,8 @@
   "notice_section_count_one": "1 endring skal meldes.",
   "notice_section_count_many": "{count} endringer skal meldes.",
   "notice_section_open": "Åpne endringsmeldingen",
+  "notice_section_overdue_one": "1 endring skulle vært meldt.",
+  "notice_section_overdue_many": "{count} endringer skulle vært meldt.",
   "nav_teachers": "Lærere",
   "nav_my_card": "Mitt kort",
   "people_error_teacher_card_open": "Personen har et lærerkort. Sett ansettelsen til sluttet først.",

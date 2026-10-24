@@ -27,11 +27,22 @@ export function NoticeSection({
         ) : notice.count === 0 ? (
           <p>{m.notice_section_none()}</p>
         ) : (
-          <Badge tone={notice.overdue > 0 ? 'danger' : 'warning'}>
-            {notice.count === 1
-              ? m.notice_section_count_one()
-              : m.notice_section_count_many({ count: String(notice.count) })}
-          </Badge>
+          <div className="flex flex-col items-start gap-2">
+            {notice.overdue > 0 ? (
+              <Badge tone="danger">
+                {notice.overdue === 1
+                  ? m.notice_section_overdue_one()
+                  : m.notice_section_overdue_many({
+                      count: String(notice.overdue),
+                    })}
+              </Badge>
+            ) : null}
+            <Badge tone="warning">
+              {notice.count === 1
+                ? m.notice_section_count_one()
+                : m.notice_section_count_many({ count: String(notice.count) })}
+            </Badge>
+          </div>
         )}
         <Link
           to="/s/$schoolSlug/skole/endringsmelding"

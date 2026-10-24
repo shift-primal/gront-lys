@@ -79,7 +79,7 @@ export const changeNoticeEntry = schoolTable(
     topic: text('topic', { enum: changeEntryTopics }),
     happenedOn: date('happened_on', { mode: 'string' }),
     lineKey: text('line_key'),
-    // The dismissed line itself (core's `NoticeLine`), so the history can show it.
+    // The dismissed line itself as `{ v: 1, line }` (core's `storedLine`), so the history can show it.
     line: jsonb('line'),
     // The manual entry's description, or the dismissal's reason.
     text: text('text').notNull(),

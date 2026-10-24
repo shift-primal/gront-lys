@@ -21,9 +21,9 @@ Each trafikklærer's and faglig leder's approval period (start and end), when th
 
 ## Next
 
-### 38. Change notice to Statens vegvesen · needs a decision
+### 38. Change notice to Statens vegvesen · [spec 0038](../specs/0038-change-notice-svv/index.md) · in progress
 Collect reportable changes (teachers, offered classes, leader roles) as they happen and produce the letter to the road authority (F-072), then mark them as sent.
-**Done when:** every reportable change lands on the next letter on its own; the letter downloads as a PDF; marking it sent clears those changes from readiness.
+**Done when:** every reportable change lands on the next letter on its own; the letter downloads as a PDF; marking it sent clears those changes from readiness. Milestone 1 (the lines, the page, mark sent, the board row) is built; milestone 2 (the PDF letter) is next.
 Tasks: [issue 148](https://github.com/shift-primal/gront-lys-app/issues/148)
 
 ### 40. Approvals matrix · done

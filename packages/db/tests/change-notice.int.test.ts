@@ -256,6 +256,57 @@ describe.skipIf(!testEnv)('change notice (spec 0038)', () => {
     ])
   })
 
+  it('answers stale when another table changed the lines since the page loaded (AC-10)', async () => {
+    const shown = await started(tick())
+    expect(shown.pending).toEqual([])
+    // An undone change gives no line: the org number back and forth.
+    for (const org of ['923456783', '974760673']) {
+      const { rows } = await dbs.owner.query<{ version: number }>(
+        'select version from school where id = $1',
+        [s.id],
+      )
+      const saved = await asLeader((tx) =>
+        saveSchoolIdentity(tx, {
+          ...actor(tick()),
+          version: rows[0]?.version ?? 0,
+          displayName: 'Nord Trafikkskole',
+          legalName: undefined,
+          orgNumber: org,
+          approvalReference: undefined,
+        }),
+      )
+      expect(saved.ok).toBe(true)
+    }
+    const same = await started(tick())
+    expect(same.pending).toEqual([])
+    // A teacher typed in after the page loaded.
+    const late = await fx.member({ schoolId: s.id })
+    const now = tick()
+    expect(
+      await asLeader((tx) =>
+        markChangeNoticeSent(tx, { ...actor(now), linesKey: same.linesKey }),
+      ),
+    ).toEqual({ ok: false, error: 'stale' })
+    const fresh = await started(tick())
+    expect(fresh.pending).toEqual([
+      expect.objectContaining({ kind: 'staff_started', memberId: late }),
+    ])
+    // Not a line of the list: dismissing it answers stale; a gone entry does too.
+    expect(
+      await asLeader((tx) =>
+        dismissChangeLine(tx, {
+          ...actor(tick()),
+          lineKey: 'manual|x|none',
+          reason: 'Nei',
+        }),
+      ),
+    ).toEqual({ ok: false, error: 'stale' })
+    await dbs.owner.query(
+      `update member set status = 'deactivated', deactivated_at = now() where id = $1`,
+      [late],
+    )
+  })
+
   it('never changes a letter or an attached entry, on any role (AC-15)', async () => {
     const update = sql`update change_notice set kind = 'sent' where school_id = ${s.id}`
     const remove = sql`delete from change_notice where school_id = ${s.id}`

@@ -5,12 +5,13 @@ import {
   type NoticeFacts,
   type NoticeLast,
   type NoticeLine,
-  noticeLineSchema,
   noticeLines,
   noticeState,
   parseNoticeLines,
   parseNoticeState,
+  parseStoredLine,
   pendingLines,
+  storedLine,
 } from '@gront-lys/core/notice'
 import { osloDay } from '@gront-lys/core/oslo'
 import { err, ok, type Result } from '@gront-lys/core/result'
@@ -74,7 +75,7 @@ function entryOf(row: EntryRow): NoticeEntry {
     kind: 'dismissal',
     id: row.id,
     lineKey: row.lineKey as string,
-    line: noticeLineSchema.parse(row.line),
+    line: parseStoredLine(row.line),
     reason: row.text,
   }
 }
@@ -364,7 +365,7 @@ export async function dismissChangeLine(
     actorMemberId: input.actorMemberId,
     kind: 'dismissal',
     lineKey: line.key,
-    line,
+    line: storedLine(line),
     text: input.reason,
     createdAt: input.now,
   })
@@ -377,8 +378,9 @@ export async function removeChangeEntry(
   tx: Tx,
   input: Actor & { readonly entryId: string },
 ): Promise<Result<void, ChangeNoticeError>> {
-  const read = await locked(tx, input)
-  if (!read.ok) return read
+  // Only the lock: a pending entry is deleted whatever the lines are now.
+  const lock = await lockLeaderContext(tx, input)
+  if (!lock.ok) return err('not_found')
   const deleted = await tx
     .delete(changeNoticeEntry)
     .where(

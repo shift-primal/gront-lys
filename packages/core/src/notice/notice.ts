@@ -141,6 +141,20 @@ export function parseNoticeLines(value: unknown): readonly NoticeLine[] {
   return noticeLinesSchema.parse(value).lines
 }
 
+// A dismissal's stored line (`change_notice_entry.line`), versioned like the rest (AC-4, AC-8).
+export const storedLineSchema = z.object({
+  v: z.literal(1),
+  line: noticeLineSchema,
+})
+
+export function storedLine(line: NoticeLine): z.infer<typeof storedLineSchema> {
+  return { v: 1, line }
+}
+
+export function parseStoredLine(value: unknown): NoticeLine {
+  return storedLineSchema.parse(value).line
+}
+
 // The school today, as the edge reads it.
 export type NoticeMember = {
   readonly id: string
@@ -485,9 +499,9 @@ export function noticeLines(input: {
     })
   }
 
-  return lines.sort((a, b) =>
-    a.date === b.date ? a.key.localeCompare(b.key) : a.date < b.date ? -1 : 1,
-  )
+  // Code unit order, the same on every runtime and locale.
+  const order = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0)
+  return lines.sort((a, b) => order(a.date, b.date) || order(a.key, b.key))
 }
 
 // AC-5, AC-8: the lines left once dismissals are taken out, and the dismissals themselves, with

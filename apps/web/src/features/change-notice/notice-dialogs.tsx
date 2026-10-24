@@ -14,7 +14,7 @@ import { Input, Textarea } from '@gront-lys/ui/input'
 import { Select } from '@gront-lys/ui/select'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { z } from 'zod'
 import { fieldMessage } from '#/features/cases/form-errors'
 import {
@@ -50,6 +50,8 @@ function useSubmit(onOpenChange: (open: boolean) => void) {
     }
     if (!answer.ok) {
       setFailure(refusalText(answer.error))
+      // The lines changed under the page: load them again, so the next try sends what it shows.
+      if (answer.error === 'stale') await router.invalidate()
       return
     }
     await router.invalidate()
@@ -328,6 +330,9 @@ export function SendDialog({
   linesKey,
 }: DialogProps & { readonly linesKey: string }) {
   const { failure, run } = useSubmit(onOpenChange)
+  // The key as last loaded: a stale answer reloads the page, and the next try sends the new one.
+  const key = useRef(linesKey)
+  key.current = linesKey
   const form = useForm({
     defaultValues: { confirmed: false },
     validators: {
@@ -338,7 +343,7 @@ export function SendDialog({
     onSubmit: () =>
       run(() =>
         markChangeNoticeSent({
-          data: { slug: schoolSlug, linesKey, confirmed: true },
+          data: { slug: schoolSlug, linesKey: key.current, confirmed: true },
         }),
       ),
   })

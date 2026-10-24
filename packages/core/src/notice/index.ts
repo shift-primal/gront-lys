@@ -43,5 +43,8 @@ export {
   onStaff,
   parseNoticeLines,
   parseNoticeState,
+  parseStoredLine,
   pendingLines,
+  storedLine,
+  storedLineSchema,
 } from './notice.ts'
