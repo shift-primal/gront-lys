@@ -74,3 +74,7 @@ The starting point is the leader's explicit confirmation because only the leader
 - No duty to keep copies; five years is Grønt Lys's choice by analogy.
 - A second place of business (§ 5-3 (5)) is notified in advance, a separate notice.
 - Could not confirm: whether an emailed PDF is "skriftlig" and which address; whether SVV wants fødselsnummer; non trafikklærer instructors; what straks means in practice. Statens vegvesen could settle these.
+
+## Cross check (2026-10-24)
+
+A read only pass on another model found no simpler design and 13 gaps; Kasper chose to apply every recommended fix. The main ones: returning teachers dated by their return event instead of an old `employed_from`; a missing date falls back to the last letter's day, not today, and the oldest change after a letter dates the line; a withdrawn invite leaves a `no_login` member on staff (checked in `memberTransition`); dismissals store their line and a short hashed key; mark sent is always today, behind a checkbox, with the stale hash over each line's key and date and only the counted entries attached; every write takes the school lock; empty to filled is no line; no "no leader" line, with the closing and stepping down limits stated; purge, prune and a versioned `jsonb`; readiness counts defined; manual straks topics; the PDF's missing values named. The full note is in the project files (`change-notice/cross-check-0038.md`).
