@@ -14,7 +14,7 @@ The demo data comes from the seed (spec 0017), so what a task finds depends on t
 **For the runner:** the I dag inbox, its ranking and reasons, opening one item and acting on it (a deviation's assessment, a TEA step). Done: she names what is most urgent and finishes one action on it.
 
 ### T2 Tilsyn om tre uker
-**Persona:** Silje, tablet (her Thursday hour), or Erik.
+**Persona:** Silje, tablet (her Thursday hour), or Erik, phone.
 **Situasjon:** Statens vegvesen har varslet tilsyn om tre uker. De vil se planen for veiledning og kontroll, hva som faktisk er gjort med hver lærer, og hvem som er godkjent for hvilke klasser. Finn ut hva du kan vise fram, og hva du må rydde i før de kommer.
 **For the runner:** årsplan and its executions, the readiness board (`laerere/klasser`), teacher cards, approvals, the log. Done: a list of what is ready and what is missing that matches the seed's gaps (a late plan line, an unconfirmed class C1, the health certificate warnings).
 
@@ -34,17 +34,17 @@ The demo data comes from the seed (spec 0017), so what a task finds depends on t
 **For the runner:** the teacher list and cards, the health certificate warnings (one ending within six months, one already ended), and any follow up (tiltak) she makes. Done: she names both teachers and their dates.
 
 ### T6 Første uke som faglig leder
-**Persona:** Erik, tablet.
+**Persona:** Erik, phone.
 **Situasjon:** Dette er din første uke som faglig leder på Trafikkskole Midt. Få oversikt: er skolen i orden slik den står nå, og hva bør du gjøre de neste månedene?
 **For the runner:** the I dag page, school information, the readiness board, the teacher list, the årsplan (missing or thin at Midt). Done: an honest picture of the school and a short to do list he believes.
 
 ### T7 Lag årsplanen
-**Persona:** Erik, tablet.
+**Persona:** Erik, phone.
 **Situasjon:** Du har ingen plan for veiledning og kontroll for lærerne dine i år. Lag den, slik du ville vist den fram på et tilsyn.
 **For the runner:** creating plan lines for each teacher, the method text, the lock date. Watch whether he understands the lock date and the "slik gjennomføres" text, and whether the plan matches what he thinks tilsynet wants. Done: one line per teacher who teaches, and the method filled in.
 
 ### T8 Godkjenningen til en lærer
-**Persona:** Erik, tablet.
+**Persona:** Erik, phone.
 **Situasjon:** Eieren spør om Ida faktisk er godkjent for klasse C, som skolen nå tilbyr. Finn ut om hun er det, og sørg for at det er dokumentert.
 **For the runner:** the teacher card, approval periods (`laerere/godkjenninger`), class authorisations on the readiness board. Done: he gives an answer and knows where the proof sits.
 
@@ -66,7 +66,7 @@ The demo data comes from the seed (spec 0017), so what a task finds depends on t
 ## Teacher tasks
 
 ### T11 Din del av hospiteringen
-**Persona:** Anders, phone, after T9.
+**Persona:** Anders, tablet, after T9.
 **Situasjon:** Silje hospiterte hos deg i går. Hun har bedt deg skrive noen ord om hvordan du syns timen gikk.
 **For the runner:** the teacher's inbox item, the reflection section, that it never overwrites her observation. Done: his reflection is saved and he knows she can see it.
 
@@ -76,9 +76,26 @@ The demo data comes from the seed (spec 0017), so what a task finds depends on t
 **For the runner:** Meld, avvik, the privacy hint (no student names), the receipt. Done: a receipt, and no student name in the text.
 
 ### T13 Ditt lærerkort
-**Persona:** Anders, phone.
+**Persona:** Anders, tablet.
 **Situasjon:** Silje sier du må sjekke at alt stemmer på kortet ditt i appen. Gjør det.
 **For the runner:** `mitt-laererkort`, what a teacher can see and change, whether expiry dates make sense to him.
+
+## Office tasks
+
+### T15 En forelder ringer
+**Persona:** Line, desk.
+**Situasjon:** Moren til elev 3311 ringer, irritert. Sønnen får ikke bestilt banekurset, fordi trinn 2 ikke står i TSK. Timen var hos Anders for åtte dager siden. Du ser i TSK at den mangler. Gjør det du ville gjort, og sørg for at Silje får vite det.
+**For the runner:** Meld, TEA-avvik ("Ikke meldt inn"), the elevnummer field (no name), the four day deadline already passed, the receipt. Done: a TEA case with elevnummer 3311 and Anders as the teacher who held the lesson, no student name anywhere.
+
+### T16 Du skal rette i TSK
+**Persona:** Line, desk. Needs spec 0035 (the TEA short path) built: check the scope first.
+**Situasjon:** Silje har gitt deg en TEA-sak: et kurs som må rettes i TSK. Finn den, rett det i TSK (det har du allerede gjort i TSK i dag morges, 08.40), og si fra at det er gjort.
+**For the runner:** the office's I dag item "Rett i TSK", the report she may read (elevnummer, date, course), "Retting i TSK" with the date, who registered it and the student register tick, "Send til faglig leder", and that she sees nothing else of the case. Done: the case is at "Til faglig leder" with her correction.
+
+### T17 Kurset som ble glemt
+**Persona:** Line, desk.
+**Situasjon:** På fredagssjekken ser du at teoridelen av trafikalt grunnkurs forrige tirsdag aldri ble registrert i TSK. Du registrerte det nå, fem dager for sent. Sørg for at det er dokumentert, så Silje kan se på rutinen.
+**For the runner:** Meld, TEA-avvik with a TSK date after the four days (the late flag "For sent"), or an avvik on the routine; watch which she picks and whether the app helps her choose. Done: a case Silje will see, with the late registration recorded.
 
 ## Suggested runs
 
@@ -86,3 +103,4 @@ The demo data comes from the seed (spec 0017), so what a task finds depends on t
 - **Real week:** T14 with Silje and T14 with Erik, in parallel.
 - **Tilsyn:** T2 with Silje and T2 with Erik, then compare: does the app serve the expert and the beginner alike?
 - **Round trip (one after the other, same school):** T12 Anders, T10 Silje, T9 Silje, T11 Anders.
+- **Office (same school, one after the other):** T15 Line, then T4 or T10 with Silje to see what reached her; once spec 0035 is built, T16 Line after Silje hands her a TEA case.

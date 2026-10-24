@@ -30,18 +30,19 @@ What it cannot do: a persona is a model playing a role. Its sense of how the wor
 ## Artifact ownership
 
 - Writes `docs/reviews/usertest-<date>.md` and the persona folders under `docs/reviews/usertest/` (screenshots, each persona's report). `docs/reviews` is not committed.
-- Owns `practice.md`, `tasks.md`, `session.md` and `browse.mjs` in this folder, and the persona files `.claude/agents/faglig-leder-silje.md`, `faglig-leder-erik.md` and `trafikklaerer-anders.md`.
+- Owns `practice.md`, `tasks.md`, `session.md` and `browse.mjs` in this folder, and the persona files `.claude/agents/faglig-leder-silje.md`, `faglig-leder-erik.md`, `trafikklaerer-anders.md` and `kontor-line.md`.
 - Changes no app code, test or doc.
 
 ## The people
 
 | Persona | File | Signs in as | School | Device |
 |---|---|---|---|---|
-| Silje, experienced faglig leder | `.claude/agents/faglig-leder-silje.md` | `silje@example.no` | Trafikkskole Nord (full demo data) | phone |
-| Erik, new faglig leder | `.claude/agents/faglig-leder-erik.md` | `erik@example.no` | Trafikkskole Midt (thin data) | tablet |
-| Anders, trafikklærer | `.claude/agents/trafikklaerer-anders.md` | `anders@example.no` | Trafikkskole Nord | phone |
+| Silje, experienced faglig leder | `.claude/agents/faglig-leder-silje.md` | `silje@example.no` | Trafikkskole Nord (full demo data) | phone and tablet |
+| Erik, new faglig leder | `.claude/agents/faglig-leder-erik.md` | `erik@example.no` | Trafikkskole Midt (thin data) | phone |
+| Anders, trafikklærer | `.claude/agents/trafikklaerer-anders.md` | `anders@example.no` | Trafikkskole Nord | tablet and phone |
+| Line, kontor | `.claude/agents/kontor-line.md` | `line@example.no` | Trafikkskole Nord | desk |
 
-Phones and tablets carry about 95 percent of the real use (Kasper, 2026-10-24), so every run is on `phone`, `tablet` or `tablet-landscape`; use `desk` only to check that a finding also holds there.
+Phones and tablets carry about 95 percent of the real use (Kasper, 2026-10-24), so the leaders and the teacher run on `phone`, `tablet` or `tablet-landscape`. Silje takes the phone in the car and the tablet for her Thursday hour; Anders the tablet in the car for longer jobs and the phone for a quick report. The office is the one desk user: Line runs on `desk`. Use `desk` for anyone else only to check that a finding also holds there (Kasper's split, 2026-10-24).
 
 The legal expert, `.claude/agents/faglig-leder.md`, is not a tester. You use it in Step 4 to check legal doubts.
 

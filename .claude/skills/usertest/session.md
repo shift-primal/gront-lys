@@ -27,7 +27,7 @@ When the task needs content (an avvik, a TEA error, a note after a hospitering),
 
 Write a short section, in Norwegian, in your own voice:
 
-- **Slik gjør jeg det i dag:** your real steps for this task today, numbered, with the tools you use (Excel, Word, the binder, TEA, Messenger, the phone calendar).
+- **Slik gjør jeg det i dag:** your real steps for this task today, numbered, with the tools you use (Excel, Word, the binder, TEA, Messenger, the phone calendar, the booking system).
 - **Det jeg forventer å finne:** what you expect a tool like this to give you for the task, and the words you would look for on screen.
 
 This is the yardstick for everything after. Do it before your first look at the app.
