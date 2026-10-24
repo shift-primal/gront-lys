@@ -136,6 +136,7 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
       expect(state).toEqual({ ok: true, value: '42501' })
     })
 
+    // Spec 0036 adds a printout's plan or case and its notes flag (AC-15).
     it('holds ids, a kind, a session and a time only (AC-13)', async () => {
       const { rows } = await dbs.owner.query<{ column_name: string }>(
         `select column_name from information_schema.columns
@@ -148,9 +149,12 @@ describe.skipIf(!testEnv)('audit log (spec 0016)', () => {
         'kind',
         'school_id',
         'session_id',
+        'subject_case_id',
         'subject_member_id',
+        'subject_plan_id',
         'updated_at',
         'version',
+        'with_notes',
       ])
     })
   })

@@ -7,8 +7,11 @@ import {
 import { err, ok, type Result } from '@gront-lys/core/result'
 import {
   countThrottle,
+  type PrintedAuditEvent,
   type PrintFrameFacts,
   printFrameFacts,
+  recordPrintedAuditEvent,
+  withSchool,
 } from '@gront-lys/db'
 import { type DocumentProps, renderToBuffer } from '@react-pdf/renderer'
 import type { ReactElement } from 'react'
@@ -24,8 +27,9 @@ import type { RenderQueue } from './render-queue'
 // Every printout route goes through `printRoute` (spec 0036, AC-1, AC-2): the `Origin` check, the
 // form through Zod, then `runSchoolAction` with the route's school action before anything is
 // read. Inside the school transaction come the throttle, the reads and the print model; the PDF
-// renders after the commit, one at a time (AC-4), and goes out in one response. A PDF is never
-// stored (AC-17), and the log gets ids, the kind, the size and the time only.
+// renders after the commit, one at a time (AC-4). Then the Logg row, in its own short
+// transaction, before the first byte goes out in one response (AC-15). A PDF is never stored
+// (AC-17), and the log gets ids, the kind, the size and the time only.
 
 export type PrintKind = 'plan' | 'case' | 'approvals'
 
@@ -40,10 +44,12 @@ export type PrintDeps = SchoolDeps & {
   readonly reportError: (error: unknown) => void
 }
 
-// What a route's reads hand on: the file's name and the document, built but not yet rendered.
+// What a route's reads hand on: the file's name, the document, built but not yet rendered, and
+// what the Logg row names.
 export type PrintJob = {
   readonly fileName: string
   readonly document: ReactElement<DocumentProps>
+  readonly printed: PrintedAuditEvent
 }
 
 export type PrintSpec<F extends Record<string, unknown>> = {
@@ -83,6 +89,8 @@ type Built = {
   readonly job: PrintJob
   readonly schoolId: string
   readonly memberId: string
+  // A closed school records nothing (spec 0016, AC-5); the download still works.
+  readonly recorded: boolean
 }
 
 // The answer, or 'not_found' for the route to fall through to the app's not found page.
@@ -131,7 +139,12 @@ export async function printRoute<F extends Record<string, unknown>>(
         })
         const job = frame ? await spec.build(ctx, frame, now) : undefined
         if (!job) return err('not_found')
-        return ok({ job, schoolId: scope.schoolId, memberId: scope.memberId })
+        return ok({
+          job,
+          schoolId: scope.schoolId,
+          memberId: scope.memberId,
+          recorded: scope.access !== 'read_only',
+        })
       },
     },
   )
@@ -144,7 +157,7 @@ export async function printRoute<F extends Record<string, unknown>>(
     }
     return 'not_found'
   }
-  const { job, schoolId, memberId } = answer.value
+  const { job, schoolId, memberId, recorded } = answer.value
   const log = { kind: spec.kind, schoolId, memberId }
   const started = Date.now()
   try {
@@ -158,6 +171,27 @@ export async function printRoute<F extends Record<string, unknown>>(
       return seeOther(withNotice(page, 'feil'))
     }
     const bytes = new Uint8Array(rendered.value)
+    // No row, no download: a disclosure the Logg cannot show is refused as a failed render.
+    if (recorded) {
+      const logged = await withSchool(
+        deps.db,
+        { userId: signedIn.userId, slug },
+        (tx) =>
+          recordPrintedAuditEvent(tx, {
+            schoolId,
+            actorMemberId: memberId,
+            sessionId: signedIn.sessionId,
+            printed: job.printed,
+          }),
+      )
+      if (!logged.ok) {
+        deps.logger.warn(
+          { event: 'print_refused', ...log, reason: logged.error, ms },
+          'print_refused',
+        )
+        return seeOther(withNotice(page, 'feil'))
+      }
+    }
     deps.logger.info(
       { event: 'print_rendered', ...log, bytes: bytes.byteLength, ms },
       'print_rendered',

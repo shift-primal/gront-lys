@@ -24,6 +24,7 @@ export const approvalsPrintSpec: PrintSpec<Record<string, never>> = {
           now={now}
         />
       ),
+      printed: { kind: 'approvals_printed' },
     }
   },
 }

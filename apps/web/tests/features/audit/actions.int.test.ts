@@ -301,4 +301,52 @@ describe.skipIf(!testEnv)('the school log action', () => {
       actor: { kind: 'member', role: 'faglig_leder' },
     })
   })
+
+  // Spec 0036, AC-16: a printout under "Innsyn og tilgang", with the plan's year, the case and
+  // its notes flag, or the approvals.
+  it('lists a printout with what it printed', async () => {
+    const { rows } = await dbs.owner.query<{ id: string }>(
+      `insert into annual_plan (school_id, year, lock_on) values ($1, 2026, '2026-02-01')
+       returning id`,
+      [school.id],
+    )
+    await dbs.owner.query(
+      `insert into audit_event (school_id, actor_member_id, kind, session_id, subject_plan_id,
+         subject_case_id, with_notes)
+       values ($1, $2, 'plan_printed', gen_random_uuid(), $3, null, null),
+              ($1, $2, 'case_printed', gen_random_uuid(), null, $4, true),
+              ($1, $2, 'approvals_printed', gen_random_uuid(), null, null, null)`,
+      [school.id, leader, rows[0]?.id, caseId],
+    )
+    const answer = await list(leaderUser, { reads: true, area: 'access' })
+    if (!answer.ok) throw new Error(answer.error)
+    const printed = answer.value.entries
+      .filter((e) => e.kind.endsWith('_printed'))
+      .map((e) => ({ kind: e.kind, object: e.object, withNotes: e.withNotes }))
+    expect(printed).toEqual(
+      expect.arrayContaining([
+        {
+          kind: 'plan_printed',
+          object: { kind: 'plan', year: 2026 },
+          withNotes: undefined,
+        },
+        {
+          kind: 'case_printed',
+          object: {
+            kind: 'case',
+            type: 'deviation',
+            number: 7001,
+            reference: 'AVV-7001',
+          },
+          withNotes: true,
+        },
+        {
+          kind: 'approvals_printed',
+          object: { kind: 'approvals' },
+          withNotes: undefined,
+        },
+      ]),
+    )
+    expect(printed).toHaveLength(3)
+  })
 })

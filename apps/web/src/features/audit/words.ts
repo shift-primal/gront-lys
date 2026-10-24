@@ -64,8 +64,15 @@ export function actorText(actor: AuditActor): string {
     : actor.name
 }
 
-type Roles = { readonly from: string; readonly to: string }
-type Words = (roles: Roles) => string
+// The roles of a role change, and what a printout printed (spec 0036, AC-16).
+type WordsInput = {
+  readonly from: string
+  readonly to: string
+  readonly year?: number
+  readonly reference?: string
+  readonly withNotes?: boolean
+}
+type Words = (input: WordsInput) => string
 
 export const memberEventWords: Readonly<Record<MemberEventKind, Words>> = {
   member_invited: ({ to }) => m.audit_m_member_invited({ role: to }),
@@ -149,6 +156,17 @@ export const auditEventWords: Readonly<Record<AuditEventKind, Words>> = {
   school_opened: () => m.audit_a_school_opened(),
   audit_log_viewed: () => m.audit_a_audit_log_viewed(),
   teacher_card_viewed: () => m.audit_a_teacher_card_viewed(),
+  plan_printed: ({ year }) =>
+    year === undefined
+      ? m.case_event_other()
+      : m.audit_a_plan_printed({ year: String(year) }),
+  case_printed: ({ reference, withNotes }) =>
+    reference === undefined
+      ? m.case_event_other()
+      : withNotes
+        ? m.audit_a_case_printed_notes({ reference })
+        : m.audit_a_case_printed({ reference }),
+  approvals_printed: () => m.audit_a_approvals_printed(),
 }
 
 const wordsBySource: Readonly<
@@ -173,13 +191,18 @@ export const areaWords: Readonly<Record<AuditArea, () => string>> = {
 // What was done (AC-1). A kind with no words yet (a newer row read by an older build) reads as its
 // log's plain "changed something" rather than a code.
 export function actionText(
-  line: Pick<AuditLine, 'source' | 'kind' | 'fromRole' | 'toRole'>,
+  line: Pick<AuditLine, 'source' | 'kind' | 'fromRole' | 'toRole'> &
+    Partial<Pick<AuditLine, 'object' | 'withNotes'>>,
 ): string {
   const words = wordsBySource[line.source][line.kind]
   if (!words) return m.case_event_other()
+  const object = line.object ?? { kind: 'school' }
   return words({
     from: line.fromRole ? auditRoleWord(line.fromRole) : '',
     to: line.toRole ? auditRoleWord(line.toRole) : '',
+    year: object.kind === 'plan' ? object.year : undefined,
+    reference: object.kind === 'case' ? object.reference : undefined,
+    withNotes: line.withNotes,
   })
 }
 

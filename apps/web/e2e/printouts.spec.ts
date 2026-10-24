@@ -80,6 +80,13 @@ test('the faglig leder downloads the annual plan as a PDF on a phone', async ({
   // The page stays where it was.
   await expect(button).toBeVisible()
 
+  // The Logg lists the download under "Innsyn og tilgang", linked to that year's plan (AC-16).
+  await open(page, `/s/${school.slug}/logg?innsyn=vis`)
+  await expect(page.getByText(`Skrev ut årsplanen for ${year}`)).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: `Årsplan ${year}` }),
+  ).toHaveAttribute('href', `/s/${school.slug}/arsplan?ar=${year}`)
+
   // A throttled or failed printout comes back to the page with its notice (AC-2).
   await open(page, `/s/${school.slug}/arsplan?ar=${year}&utskrift=for-mange`)
   await expect(

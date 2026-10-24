@@ -1,7 +1,7 @@
 # 0036. Tilsyn printouts: the annual plan, one avvik or TEA avvik, and the approvals matrix as dated PDFs built in the web app
 
 **Date**: 2026-10-24
-**Status**: In Progress (milestones 1 and 2 built)
+**Status**: In Progress (all three milestones built)
 
 ## Summary
 

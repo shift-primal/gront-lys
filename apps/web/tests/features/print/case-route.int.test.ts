@@ -225,6 +225,17 @@ describe.skipIf(!testEnv)('the case printout', () => {
     )
     expect(text).toContain('Notat: Ringer læreren i morgen')
     expect(await print(leaderUser, inArea, { notater: 'ja' })).toBe('not_found')
+    // One Logg row per download, with the case and whether the notes came along (AC-15).
+    const { rows } = await dbs.owner.query(
+      `select subject_case_id, with_notes from audit_event
+        where school_id = $1 and kind = 'case_printed' order by created_at`,
+      [school.id],
+    )
+    const { caseId } = await page(inArea)
+    expect(rows).toEqual([
+      { subject_case_id: caseId, with_notes: false },
+      { subject_case_id: caseId, with_notes: true },
+    ])
   })
 
   it('prints for a deputy lead in the case’s area only (AC-11)', async () => {

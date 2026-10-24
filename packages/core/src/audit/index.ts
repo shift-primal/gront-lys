@@ -29,5 +29,8 @@ export {
   auditPageSize,
   auditSourceSchema,
   auditSources,
+  type PrintedAuditKind,
+  printedAuditKinds,
+  type ReadAuditKind,
   sourcesOf,
 } from './values.ts'

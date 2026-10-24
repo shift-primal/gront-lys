@@ -34,8 +34,9 @@ export type AuditActor =
   | { readonly kind: 'support' }
   | { readonly kind: 'system' }
 
-// What it concerns (AC-1): a person (linked to their teacher card when they have one), a case, or
-// the school. A person with no name is anonymised and reads "Slettet bruker".
+// What it concerns (AC-1): a person (linked to their teacher card when they have one), a case, a
+// printed plan or the approvals (spec 0036, AC-16), or the school. A person with no name is
+// anonymised and reads "Slettet bruker".
 export type AuditObject =
   | {
       readonly kind: 'person'
@@ -49,6 +50,8 @@ export type AuditObject =
       readonly number: number
       readonly reference: string
     }
+  | { readonly kind: 'plan'; readonly year: number }
+  | { readonly kind: 'approvals' }
   | { readonly kind: 'school' }
 
 export type AuditLine = {
@@ -58,6 +61,8 @@ export type AuditLine = {
   readonly kind: string
   readonly actor: AuditActor
   readonly object: AuditObject
+  // A case printout with the internal notes.
+  readonly withNotes?: boolean
   readonly fromRole?: MemberRole
   readonly toRole?: MemberRole
 }
@@ -121,6 +126,9 @@ function actorOf(e: AuditEntryRow, facts: AuditPageFacts): AuditActor {
 }
 
 function objectOf(e: AuditEntryRow, facts: AuditPageFacts): AuditObject {
+  if (e.kind === 'approvals_printed') return { kind: 'approvals' }
+  const year = e.planId ? facts.planYears.get(e.planId) : undefined
+  if (year !== undefined) return { kind: 'plan', year }
   if (e.caseId) {
     const found = facts.cases.get(e.caseId)
     if (found) {
@@ -195,6 +203,7 @@ export async function listAuditLogAction(
         kind: e.kind,
         actor: actorOf(e, facts),
         object: objectOf(e, facts),
+        withNotes: e.withNotes,
         fromRole: e.fromRole,
         toRole: e.toRole,
       })),

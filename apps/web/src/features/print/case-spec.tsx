@@ -49,6 +49,11 @@ export function casePrintSpec(
             now={now}
           />
         ),
+        printed: {
+          kind: 'case_printed',
+          caseId,
+          withNotes: ctx.data.notater === 'med',
+        },
       }
     },
   }

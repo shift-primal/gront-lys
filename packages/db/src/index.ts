@@ -16,8 +16,10 @@ export {
   listAuditEntries,
   type OldestAuditEntries,
   oldestAuditAt,
+  type PrintedAuditEvent,
   pruneAuditLog,
   recordAuditEvent,
+  recordPrintedAuditEvent,
   roleChangesAfter,
   withAuditRead,
 } from './audit.ts'

@@ -4,7 +4,7 @@ import {
   type MemberActor,
   type SchoolActionKey,
 } from '@gront-lys/core/access'
-import { type AuditEventKind, isRecordedRead } from '@gront-lys/core/audit'
+import { isRecordedRead, type ReadAuditKind } from '@gront-lys/core/audit'
 import { slugSchema } from '@gront-lys/core/tenancy'
 import {
   accessActor,
@@ -109,7 +109,7 @@ export async function runSchoolAction<D extends SchoolData, T>(
     readonly stepUp?: boolean
     // A read the school log records, once per session (spec 0016, AC-5, AC-6). A teacher card
     // read's subject is `targetId`.
-    readonly audit?: AuditEventKind
+    readonly audit?: ReadAuditKind
     readonly handler: (ctx: SchoolHandlerContext<D>) => Promise<T>
   },
 ): Promise<T | SchoolRefusal> {
@@ -227,7 +227,7 @@ export function schoolHandler<D extends SchoolData, T>(
     readonly stepUp?: boolean | ((data: D) => boolean)
     // The read the school log records (spec 0016), and when, if only for some inputs.
     readonly audit?: {
-      readonly kind: AuditEventKind
+      readonly kind: ReadAuditKind
       readonly when?: (data: D) => boolean
     }
   } = {},

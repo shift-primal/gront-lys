@@ -163,6 +163,19 @@ describe.skipIf(!testEnv)('retention (spec 0024)', () => {
         where id = (select user_id from member where school_id = $1 and user_id is not null limit 1)`,
       [demo],
     )
+    // Printouts point at the plan and a case (spec 0036, AC-15): `audit_event` goes first.
+    const printed = await dbs.owner.query(
+      `insert into audit_event (school_id, actor_member_id, kind, session_id, subject_plan_id,
+         subject_case_id, with_notes)
+       select $1, m.id, k.kind, gen_random_uuid(),
+         case when k.kind = 'plan_printed' then (select id from annual_plan where school_id = $1 limit 1) end,
+         case when k.kind = 'case_printed' then (select id from case_file where school_id = $1 limit 1) end,
+         case when k.kind = 'case_printed' then true end
+       from (select id from member where school_id = $1 and role = 'faglig_leder' limit 1) m,
+         (values ('plan_printed'), ('case_printed')) k(kind)`,
+      [demo],
+    )
+    expect(printed.rowCount).toBe(2)
     await dbs.owner.query(
       `update school set status = 'closed', closed_at = '2020-05-01T10:00:00Z' where id = $1`,
       [demo],

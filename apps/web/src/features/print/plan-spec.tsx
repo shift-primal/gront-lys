@@ -41,6 +41,7 @@ export const planPrintSpec: PrintSpec<{ readonly ar: number }> = {
         now,
       ),
       document: <PlanDocument print={print} facts={frame} now={now} />,
+      printed: { kind: 'plan_printed', planId: read.plan.id },
     }
   },
 }

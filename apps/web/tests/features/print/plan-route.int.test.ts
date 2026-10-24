@@ -135,6 +135,19 @@ describe.skipIf(!testEnv)('the annual plan printout', () => {
       planPrintSpec,
     )
 
+  // The Logg rows of the plan's printouts (milestone 3, AC-15).
+  const logged = async () => {
+    const { rows } = await dbs.owner.query<{
+      subject_plan_id: string
+      actor_member_id: string
+    }>(
+      `select subject_plan_id, actor_member_id from audit_event
+        where school_id = $1 and kind = 'plan_printed'`,
+      [school.id],
+    )
+    return rows
+  }
+
   const textOf = async (response: Response) => {
     const pdf = await getDocumentProxy(
       new Uint8Array(await response.arrayBuffer()),
@@ -310,6 +323,13 @@ describe.skipIf(!testEnv)('the annual plan printout', () => {
     expect(all).not.toContain('Registrerte gjennomført')
   })
 
+  it('writes a Logg row for each of the two downloads, naming the plan (AC-15)', async () => {
+    expect(await logged()).toEqual([
+      { subject_plan_id: planId, actor_member_id: leader },
+      { subject_plan_id: planId, actor_member_id: leader },
+    ])
+  })
+
   it('answers not found for a year without a plan, a bad form, a wrong origin, and anyone but the leader (AC-2, AC-5)', async () => {
     expect(await print(leaderUser, { ar: '2025' })).toBe('not_found')
     expect(await print(leaderUser, { ar: 'tjue' })).toBe('not_found')
@@ -330,6 +350,8 @@ describe.skipIf(!testEnv)('the annual plan printout', () => {
       [`utskrift:${teacher}`],
     )
     expect(counted.rowCount).toBe(0)
+    // Nothing refused is logged (AC-15).
+    expect(await logged()).toHaveLength(2)
   })
 
   it('sends a signed out request to sign in, back to the plan of that year (AC-2)', async () => {
@@ -355,6 +377,7 @@ describe.skipIf(!testEnv)('the annual plan printout', () => {
       kind: 'plan',
       reason: 'busy',
     })
+    expect(await logged()).toHaveLength(2)
   })
 
   it('refuses the 21st printout in ten minutes with `for-mange` (AC-3)', async () => {
@@ -368,9 +391,10 @@ describe.skipIf(!testEnv)('the annual plan printout', () => {
     expect(answer.headers.get('location')).toBe(
       `/s/${school.slug}/arsplan?ar=2026&utskrift=for-mange`,
     )
+    expect(await logged()).toHaveLength(2)
   })
 
-  it('lets the last leader of a closed school download, read only (AC-5)', async () => {
+  it('lets the last leader of a closed school download, read only, and logs nothing (AC-5, AC-15)', async () => {
     await dbs.owner.query(`delete from rate_limit where key = $1`, [
       `utskrift:${leader}`,
     ])
@@ -382,5 +406,6 @@ describe.skipIf(!testEnv)('the annual plan printout', () => {
     if (answer === 'not_found') throw new Error('not found')
     expect(answer.status).toBe(200)
     expect(answer.headers.get('content-type')).toBe('application/pdf')
+    expect(await logged()).toHaveLength(2)
   })
 })
