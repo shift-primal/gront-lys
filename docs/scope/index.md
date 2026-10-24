@@ -79,6 +79,9 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 55 | [Strict Content Security Policy](launch.md) | Slice 9 | done |
 | 56 | [Owner representative and final export](access.md) | Next | planned |
 | 57 | [UI rework (Sanntid)](launch.md) | Slice 9 | in-progress |
+| 58 | [Tilsyn printouts](evidence.md) | Slice 8 | planned |
+| 59 | [Attachments on cases](evidence.md) | Next | planned |
+| 60 | [School document library](evidence.md) | Next | planned |
 
 ## Epics
 
@@ -88,7 +91,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 6 done, 3 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 5 done, 2 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
-- [Reports and evidence](evidence.md): reports and archived PDF, backfill and import, inspection package. 3 planned.
+- [Reports and evidence](evidence.md): tilsyn printouts, reports and archived PDF, backfill and import, inspection package, attachments on cases, the school document library. 6 planned.
 - [Launch](launch.md): landing and legal pages, monitoring, the content security policy, report a problem, the UI rework. 3 done, 2 planned.
 
 ## Phases
@@ -101,9 +104,9 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - **Slice 5 (23 to 25):** the year's guidance and control.
 - **Slice 6 (26, 27):** find anything, connect cases without typing IDs.
 - **Slice 7 (28 to 32):** the inbox pulls every source together and keeps itself current.
-- **Slice 8 (33, 34):** evidence for the inspection authority, and old records brought in.
+- **Slice 8 (33, 34, 58):** evidence for the inspection authority, and old records brought in. 58 (the first printouts) is needed for launch; 33 and 34 build on it.
 - **Slice 9 (35, 36, 55, 57):** ready for the first real school.
-- **Next (37 to 48, 51, 56):** the brief's Next list, numbered so you can pick them up in order after launch.
+- **Next (37 to 48, 51, 56, 59, 60):** the brief's Next list, numbered so you can pick them up in order after launch.
 
 ## Deferred (Later)
 
