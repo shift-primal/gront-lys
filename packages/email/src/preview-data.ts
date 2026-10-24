@@ -26,4 +26,11 @@ export const previewData = {
   code_step_locked: {
     link: `${previewAppUrl}/glemt-passord`,
   },
+  new_case: {
+    schoolName: 'Eksempel Trafikkskole',
+    caseType: 'tea_deviation',
+    reference: 'TEA-12',
+    dueOn: '2026-10-28',
+    link: `${previewAppUrl}/s/eksempel/saker/TEA-12`,
+  },
 } as const

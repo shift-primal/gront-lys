@@ -119,6 +119,7 @@ import {
   memberNames,
   memberStatus,
   memberStatuses,
+  queueNewCaseNotice,
   readCase,
   type StaleAnswer,
   type Tx,
@@ -137,14 +138,50 @@ type Slug = { readonly slug: string }
 
 export type ReportData = z.output<typeof reportDeviationForm> & Slug
 
+// What a report needs to email the faglig leder (spec 0037, AC-2): whether this deployment sends
+// email at all, and a fresh delivery id. The server functions pass the real ones
+// (`newCaseNoticeDeps`); left out, nothing is queued.
+export type NewCaseNoticeDeps = {
+  readonly emailEnabled: boolean
+  readonly newDeliveryId: () => string
+}
+
+const noNotice: NewCaseNoticeDeps = {
+  emailEnabled: false,
+  newDeliveryId: () => {
+    throw new Error('no email without a delivery id')
+  },
+}
+
+// After a create, in its transaction (spec 0037, AC-3): the faglig leder's email, when core says
+// this report needs one.
+export async function queueReportNotice(
+  ctx: Pick<SchoolHandlerContext<unknown>, 'tx' | 'actor' | 'scope'>,
+  created: { readonly caseId: string; number: number; replayed: boolean },
+  type: 'deviation' | 'tea_deviation',
+  deps: NewCaseNoticeDeps = noNotice,
+): Promise<void> {
+  await queueNewCaseNotice(ctx.tx, {
+    schoolId: ctx.scope.schoolId,
+    caseId: created.caseId,
+    type,
+    number: created.number,
+    replayed: created.replayed,
+    reporter: ctx.actor,
+    deliveryId:
+      deps.emailEnabled && !created.replayed ? deps.newDeliveryId() : undefined,
+  })
+}
+
 // AC-1: a `deviation` case with its reporter and description, written together. The form's id
 // makes a repeat land on the first case (AC-2). A class code that is no class comes back as
-// `invalid_class` from `createCaseRecord`.
-export async function reportDeviationAction({
-  tx,
-  actor,
-  data,
-}: SchoolHandlerContext<ReportData>) {
+// `invalid_class` from `createCaseRecord`. Someone else's report emails the faglig leder in the
+// same transaction (spec 0037).
+export async function reportDeviationAction(
+  school: SchoolHandlerContext<ReportData>,
+  deps?: NewCaseNoticeDeps,
+) {
+  const { tx, actor, data } = school
   const leaderId = await activeLeaderId(tx)
   // Every reporter sees the teacher list (spec 0018, AC-6), so reading the suggested member's
   // status and role before the create check tells them nothing new.
@@ -177,6 +214,7 @@ export async function reportDeviationAction({
       ),
   })
   if (!created.ok) return { ok: false as const, error: created.error }
+  await queueReportNotice(school, created.value, 'deviation', deps)
   return {
     ok: true as const,
     value: { reference: caseReference('deviation', created.value.number) },

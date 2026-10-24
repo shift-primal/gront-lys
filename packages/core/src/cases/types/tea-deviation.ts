@@ -390,6 +390,8 @@ export const teaDeviation = defineCaseType({
   // "Opprett tiltak" and "Ta opp i møte" from a TEA deviation (AC-12).
   spawns: ['follow_up', 'meeting'],
   creators: ['faglig_leder', 'deputy_lead', 'teacher', 'office'],
+  // Someone else's report emails the faglig leder (spec 0037, AC-1).
+  notifiesLeader: true,
   defaultAudience: 'standard',
   // The reporter and the affected teacher read neither the notes nor who else is on it.
   notesReaders: ['leader', 'owner'],

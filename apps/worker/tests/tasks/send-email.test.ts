@@ -127,6 +127,45 @@ describe('send_email (spec 0009, AC-1, AC-3, AC-7)', () => {
     expect(markSent).toHaveBeenCalledOnce()
   })
 
+  it('sends a new case notice with a link to the case on the app (spec 0037, AC-6)', async () => {
+    const send = sentOk()
+    await task(send)({
+      deliveryId,
+      to: 'kari@example.no',
+      template: 'new_case',
+      fields: {
+        schoolName: 'Eksempel Trafikkskole',
+        slug: 'eksempel',
+        caseType: 'tea_deviation',
+        reference: 'TEA-12',
+        dueOn: '2026-10-28',
+      },
+    })
+    const mail = send.mock.calls[0]?.[0] ?? {}
+    expect(mail.subject).toBe('Ny sak: TEA-avvik, frist 28. oktober')
+    expect(mail.text).toContain(`${appUrl}/s/eksempel/saker/TEA-12`)
+    expect(issueInviteForEmail).not.toHaveBeenCalled()
+    expect(markSent).toHaveBeenCalledOnce()
+  })
+
+  it('refuses a new case notice whose reference is not of its kind (spec 0037, AC-5)', async () => {
+    const send = sentOk()
+    await expect(
+      task(send)({
+        deliveryId,
+        to: 'kari@example.no',
+        template: 'new_case',
+        fields: {
+          schoolName: 'Eksempel Trafikkskole',
+          slug: 'eksempel',
+          caseType: 'deviation',
+          reference: 'TEA-12',
+        },
+      }),
+    ).rejects.toThrow('payload is not valid')
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['email_change_approve', 'Godkjenn bytte av e-post'],
     ['email_change_confirm', 'Bekreft ny e-post'],

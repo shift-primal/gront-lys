@@ -15,7 +15,14 @@ import {
 // "Meld TEA-avvik" (AC-2). The form's id makes a repeat land on the first case.
 export const createTeaDeviation = createServerFn({ method: 'POST' })
   .validator(schoolInput(teaReportForm))
-  .handler(schoolHandler('case.create', createTeaDeviationAction))
+  .handler(
+    schoolHandler('case.create', async (ctx) =>
+      createTeaDeviationAction(
+        ctx,
+        (await import('#/features/cases/new-case-notice')).newCaseNoticeDeps(),
+      ),
+    ),
+  )
 
 // What "Meld TEA-avvik" offers (AC-2), with the teacher a teacher card opened it for. A malformed
 // id reads as none.
