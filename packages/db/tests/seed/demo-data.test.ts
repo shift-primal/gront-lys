@@ -5,7 +5,6 @@ import {
   demoCards,
   demoCases,
   demoClasses,
-  demoFollowUps,
   demoMembers,
   demoSchools,
   needsTwoFactor,
@@ -126,42 +125,19 @@ describe('the demo data (spec 0017)', () => {
     ).toBe(true)
   })
 
-  it('has cases reported by active members, filling every inbox group in Nord (AC-9)', () => {
+  it('has cases reported by active members, two of them at Nord beside its story (AC-9)', () => {
     expect(new Set(demoCases.map((c) => c.key)).size).toBe(demoCases.length)
     for (const c of demoCases) {
       expect(memberAt(c.school, c.reporter)?.status).toBe('active')
     }
-    const nord = demoCases.filter((c) => c.school === 'trafikkskole-nord')
-    expect(nord).toHaveLength(5)
     expect(
-      nord.some((c) => c.finalStep !== 'closed' && (c.dueDays ?? 0) < 0),
-    ).toBe(true)
-    expect(
-      nord.some(
-        (c) =>
-          c.finalStep === 'reported' &&
-          c.dueDays !== undefined &&
-          c.dueDays > 0 &&
-          c.dueDays <= 7,
-      ),
-    ).toBe(true)
-    expect(nord.some((c) => c.finalStep === 'closed')).toBe(true)
+      demoCases
+        .filter((c) => c.school === 'trafikkskole-nord')
+        .map((c) => c.key),
+    ).toEqual(['nord-morkekjoring', 'nord-timeplan-tgk'])
     // A close from handling needs a saved conclusion (spec 0018, AC-11).
     for (const c of demoCases.filter((d) => d.finalStep === 'closed')) {
       expect(c.conclusion, c.key).toBeDefined()
-    }
-    expect(
-      nord.some((c) => c.dueDays === undefined && c.finalStep === 'reported'),
-    ).toBe(true)
-  })
-
-  it('gives each follow up an active owner and a deadline ahead (spec 0019)', () => {
-    expect(new Set(demoFollowUps.map((f) => f.key)).size).toBe(
-      demoFollowUps.length,
-    )
-    for (const f of demoFollowUps) {
-      expect(memberAt(f.school, f.owner)?.status, f.key).toBe('active')
-      expect(f.dueDays, f.key).toBeGreaterThan(0)
     }
   })
 

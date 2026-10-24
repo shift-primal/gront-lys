@@ -1,66 +1,39 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { timelineActor } from '@gront-lys/core/access'
 import {
-  addEntry,
   type CaseChange,
   type CaseContext,
   type CaseError,
   type CaseState,
   changeFields,
   deviationReport,
-  followUpCreate,
-  hospiteringCreate,
   moveWithNote,
-  saveHospiteringDocument,
   saveSection,
-  saveTeaDocument,
-  shareEntry,
-  startTeaCorrection,
-  teaDeviationCreate,
 } from '@gront-lys/core/cases'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
 import { periodStart } from '@gront-lys/core/people'
-import { defaultLockOn } from '@gront-lys/core/planning'
 import type { Result } from '@gront-lys/core/result'
 import { hashPassword, symmetricEncrypt } from 'better-auth/crypto'
-import { eq } from 'drizzle-orm'
 import type pg from 'pg'
-import { loadStepFacts } from '../case-entries.ts'
-import {
-  type CaseActionInput,
-  createCaseRecord,
-  findCaseEvent,
-  updateCase,
-} from '../cases.ts'
+import { type CaseActionInput, createCaseRecord, updateCase } from '../cases.ts'
 import { createDirectPool, createPooledDb, type Db } from '../client.ts'
-import { activeLeaderId, memberStatus, memberStatuses } from '../people.ts'
-import {
-  addPlanExecutionRecord,
-  addPlanLineRecord,
-  createPlanRecord,
-} from '../plans.ts'
-import { annualPlan } from '../schema/index.ts'
-import { accessActor, type Tx, withSchool } from '../tenancy.ts'
+import { activeLeaderId } from '../people.ts'
+import { accessActor, withSchool } from '../tenancy.ts'
+import { type DemoDay, demoCalendar, resolveDay } from './demo-calendar.ts'
 import {
   type DemoCase,
-  type DemoFollowUp,
-  type DemoHospitering,
-  type DemoPlan,
-  type DemoTeaDeviation,
   demoAccounts,
   demoAuthorisations,
   demoCards,
   demoCases,
   demoClasses,
-  demoFollowUps,
-  demoHospiteringer,
+  demoDeputyAreas,
   demoMembers,
-  demoPlans,
   demoSchools,
-  demoTeaDeviations,
   needsTwoFactor,
 } from './demo-data.ts'
 import { demoTotpKey } from './demo-key.ts'
+import { writeStory } from './seed-story.ts'
 
 export type SeedInput = {
   // The owner connection writes everything but the cases (RLS bypassed, so every query names
@@ -127,28 +100,12 @@ export async function seedDemo(
         const users = await caseUsers(client, demo)
         if (await writeCase(app.db, users, demo, input.now)) count('cases', 1)
       }
-      for (const demo of demoFollowUps) {
-        const people = await followUpPeople(client, demo)
-        if (await writeFollowUp(app.db, people, demo, input.now)) {
-          count('cases', 1)
-        }
-      }
-      for (const demo of demoTeaDeviations) {
-        const users = await teaUsers(client, demo)
-        if (await writeTeaDeviation(app.db, users, demo, input.now)) {
-          count('cases', 1)
-        }
-      }
-      for (const demo of demoHospiteringer) {
-        const people = await hospiteringPeople(client, demo)
-        if (await writeHospitering(app.db, people, demo, input.now)) {
-          count('cases', 1)
-        }
-      }
-      for (const demo of demoPlans) {
-        const people = await planPeople(client, demo)
-        count('plan lines', await writePlan(app.db, people, demo, input.now))
-      }
+      const story = await writeStory(app.db, client, {
+        now: input.now,
+        caseId: demoCaseId,
+      })
+      count('cases', story.cases)
+      count('plans', story.plans)
     } finally {
       await app.pool.end()
     }
@@ -169,6 +126,9 @@ async function fillIn(
 ): Promise<void> {
   const today = osloDay(input.now)
   const day = (offset: number) => addDays(today, offset)
+  const cal = demoCalendar(today)
+  const storyDay = (d: number | DemoDay) =>
+    typeof d === 'number' ? day(d) : resolveDay(d, cal)
   const write = async (kind: string, text: string, values: unknown[]) => {
     const { rowCount } = await client.query(text, values)
     count(kind, rowCount ?? 0)
@@ -336,15 +296,16 @@ async function fillIn(
     await write(
       'teacher cards',
       `insert into teacher_profile (school_id, member_id, mobile, employment_status,
-         employed_from, teaches_tgk, teaches_tim, teaches_first_aid)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)
+         employed_from, employed_to, teaches_tgk, teaches_tim, teaches_first_aid)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        on conflict (school_id, member_id) do nothing`,
       [
         sid,
         mid,
         card.mobile ?? null,
         card.employmentStatus,
-        day(card.employedFromDays),
+        storyDay(card.employedFrom),
+        card.employedTo ? storyDay(card.employedTo) : null,
         card.teachesTgk ?? false,
         card.teachesTim ?? false,
         card.teachesFirstAid ?? false,
@@ -362,8 +323,11 @@ async function fillIn(
     for (const done of card.continuingEducation ?? []) {
       await write(
         'etterutdanning',
+        // One row per part, so a run on another day adds no second one.
         `insert into teacher_continuing_education (school_id, member_id, part, completed_on)
-         values ($1, $2, $3, $4) on conflict do nothing`,
+         select $1, $2, $3, $4
+         where not exists (select 1 from teacher_continuing_education
+           where school_id = $1 and member_id = $2 and part = $3)`,
         [sid, mid, done.part, day(done.completedDays)],
       )
     }
@@ -424,12 +388,53 @@ async function fillIn(
     if (!id) continue
     count('class authorisations', 1)
     if (auth.validDays === undefined) continue
+    const periodEnds = demoCards.find(
+      (card) => card.school === auth.school && card.person === auth.person,
+    )?.periodEndsYears
+    if (auth.validDays === 'periodEnd' && periodEnds === undefined) {
+      throw new Error(`demo authorisation of ${auth.person} has no period`)
+    }
     await write(
       'authorisation checks',
       `insert into class_authorisation_check (school_id, authorisation_id, shown, checked_on,
          valid_until, confirmed_by_member_id, confirmed_at)
        values ($1, $2, 'svv', $3, $4, $5, $6)`,
-      [sid, id, day(-60), day(auth.validDays), confirmer, input.now],
+      [
+        sid,
+        id,
+        day(-60),
+        auth.validDays === 'periodEnd'
+          ? `${cal.year + (periodEnds ?? 0)}-12-31`
+          : day(auth.validDays),
+        confirmer,
+        input.now,
+      ],
+    )
+  }
+
+  // Deputy areas (spec 0039, AC-5), assigned in the past with the practice confirmed by the
+  // school's faglig leder. A current holder of the area is left as is.
+  for (const deputy of demoDeputyAreas) {
+    const sid = schoolId(deputy.school)
+    const mid = memberIds.get(memberKey(deputy.school, deputy.person))
+    const leader = await one(
+      `select id from member where school_id = $1 and role = 'faglig_leder'
+         and status = 'active'`,
+      [sid],
+    )
+    if (!mid) {
+      throw new Error(
+        `demo deputy area names an unknown member ${deputy.person}`,
+      )
+    }
+    await write(
+      'deputy areas',
+      `insert into deputy_area_assignment (school_id, area, member_id, assigned_on,
+         practice_confirmed_by_member_id)
+       select $1, $2, $3, $4, $5
+       where not exists (select 1 from deputy_area_assignment
+         where school_id = $1 and area = $2 and ended_on is null)`,
+      [sid, deputy.area, mid, day(-deputy.assignedDays), leader],
     )
   }
 
@@ -581,500 +586,7 @@ async function writeCase(
   return true
 }
 
-type FollowUpPeople = {
-  readonly leaderUser: string
-  readonly ownerMemberId: string
-}
-
-// A demo follow up, made by the faglig leder for its owner, as "Nytt tiltak" makes it. Returns
-// false when it was there already.
-async function writeFollowUp(
-  db: Db,
-  { leaderUser, ownerMemberId }: FollowUpPeople,
-  demo: DemoFollowUp,
-  now: Date,
-): Promise<boolean> {
-  const id = demoCaseId(demo.key)
-  const created = await withSchool(
-    db,
-    { userId: leaderUser, slug: demo.school },
-    (tx, scope) => {
-      const actor = accessActor(scope)
-      return createCaseRecord(tx, {
-        id,
-        type: 'follow_up',
-        actor,
-        build: () =>
-          followUpCreate(
-            {
-              id,
-              title: demo.title,
-              reporterMemberId: scope.memberId,
-              ownerMemberId,
-              owner: { status: 'active' },
-              dueOn: addDays(osloDay(now), demo.dueDays),
-            },
-            { now, actor: timelineActor(actor) },
-          ),
-      })
-    },
-  )
-  return !unwrap(created, demo.key).replayed
-}
-
-async function followUpPeople(
-  client: pg.PoolClient,
-  demo: DemoFollowUp,
-): Promise<FollowUpPeople> {
-  const { rows } = await client.query<{ owner: string; leader: string }>(
-    `select
-         (select m.id from member m join school s on s.id = m.school_id
-           join "user" u on u.id = m.user_id
-           where s.slug = $1 and lower(u.email) = lower($2)) as owner,
-         (select m.user_id from member m join school s on s.id = m.school_id
-           where s.slug = $1 and m.role = 'faglig_leder' and m.status = 'active') as leader`,
-    [demo.school, demo.owner],
-  )
-  const row = rows[0]
-  if (!row?.owner || !row.leader) {
-    throw new Error(`demo follow up ${demo.key} has no owner or leader`)
-  }
-  return { leaderUser: row.leader, ownerMemberId: row.owner }
-}
-
-// The short path a demo TEA deviation is worked through (spec 0035, AC-1), all dated today:
-// "Start retting" names who fixes it, the fix is saved and sent to the faglig leder, who adds the
-// parts the case asks for and closes it.
-const teaDemoOrder = ['reported', 'correcting', 'verifying', 'closed'] as const
-
-const teaDemoParts = {
-  investigation: () => ({
-    cause: 'human_error',
-    text: 'Læreren glemte å melde inn timen etter kjøringen.',
-  }),
-  notification: () => ({
-    decision: 'not_reportable',
-    reason: 'Rettet samme uke, og eleven har ikke startet neste trinn.',
-  }),
-  verification: (today: string) => ({ checkedOn: today, result: 'correct' }),
-} as const
-
-// A TEA deviation as its reporter makes it on "Meld TEA-avvik" (spec 0021, AC-2), the title
-// "<feiltype>, <klasse>, <dd.mm.åååå>" as the app builds it, then worked up to its step on the
-// short path (spec 0035), and a closed one's final report shared with the reporter (AC-9).
-async function writeTeaDeviation(
-  db: Db,
-  { reporterUser, leaderUser, correctorMemberId }: TeaUsers,
-  demo: DemoTeaDeviation,
-  now: Date,
-): Promise<boolean> {
-  const id = demoCaseId(demo.key)
-  const today = osloDay(now)
-  const trainingOn = addDays(today, -demo.trainingDaysAgo)
-  const tskReportedDaysAgo = demo.tskReportedDaysAgo
-  const [year, month, day] = trainingOn.split('-')
-  const created = await withSchool(
-    db,
-    { userId: reporterUser, slug: demo.school },
-    async (tx, scope) => {
-      const actor = accessActor(scope)
-      const leaderId = await activeLeaderId(tx)
-      return createCaseRecord(tx, {
-        id,
-        type: 'tea_deviation',
-        actor,
-        build: () =>
-          teaDeviationCreate(
-            {
-              id,
-              title: `${demo.errorWords}, ${demo.classCode}, ${day}.${month}.${year}`,
-              reporterMemberId: scope.memberId,
-              activeLeaderId: leaderId,
-              classCode: demo.classCode,
-              category: demo.category,
-              report: {
-                studentReference: demo.studentReference,
-                trainingOn,
-                foundOn: today,
-                foundWhere: demo.foundWhere,
-                ...(tskReportedDaysAgo === undefined
-                  ? {}
-                  : { tskReportedOn: addDays(today, -tskReportedDaysAgo) }),
-                registrationType: 'ordinary',
-                text: demo.text,
-              },
-            },
-            { now, actor: timelineActor(actor) },
-          ),
-      })
-    },
-  )
-  if (unwrap(created, demo.key).replayed) return false
-
-  const asLeader = (
-    action: CaseActionInput,
-    act: (
-      tx: Tx,
-      ctx: CaseContext,
-    ) => (state: CaseState) => Promise<Result<CaseChange, CaseError>>,
-  ) =>
-    withSchool(db, { userId: leaderUser, slug: demo.school }, (tx, scope) => {
-      const actor = accessActor(scope)
-      return updateCase(tx, {
-        caseId: id,
-        actor,
-        action,
-        act: act(tx, { now, actor: timelineActor(actor) }),
-      })
-    }).then((r) => unwrap(r, demo.key))
-
-  const reached = (step: (typeof teaDemoOrder)[number]) =>
-    teaDemoOrder.indexOf(demo.step) >= teaDemoOrder.indexOf(step)
-  const save = (key: string, content: Record<string, unknown>) =>
-    asLeader(
-      { key: 'saveSection', section: key },
-      (_tx, ctx) => async (state) =>
-        saveTeaDocument(state, { key, content }, ctx),
-    )
-  const moveTo = (to: string) =>
-    asLeader(
-      { key: 'changeStep' },
-      (tx, ctx) => async (state) =>
-        moveWithNote(
-          state,
-          {
-            target: { kind: 'step', to },
-            expectedVersion: state.case.version,
-            facts: await loadStepFacts(tx, state),
-          },
-          ctx,
-        ),
-    )
-  if (reached('correcting')) {
-    await asLeader(
-      { key: 'changeStep' },
-      (tx, ctx) => async (state) =>
-        startTeaCorrection(
-          state,
-          {
-            expectedVersion: state.case.version,
-            correctorMemberId,
-            corrector: await memberStatus(tx, { memberId: correctorMemberId }),
-            facts: await loadStepFacts(tx, state),
-          },
-          ctx,
-        ),
-    )
-  }
-  if (reached('verifying')) {
-    await save('correction', {
-      action: 'Opplæringen er registrert riktig i TSK.',
-      registeredOn: today,
-      registeredByMemberId: correctorMemberId,
-      studentRecordUpdated: true,
-    })
-    await moveTo('verifying')
-    for (const part of demo.parts ?? []) {
-      await save(part, teaDemoParts[part](today))
-    }
-  }
-  if (reached('closed')) await moveTo('closed')
-  const finalReport = demo.finalReport
-  if (finalReport) {
-    const entryId = demoCaseId(`${demo.key}:final-report`)
-    await asLeader(
-      { key: 'addEntry', section: 'final_report' },
-      (_tx, ctx) => async (state) =>
-        addEntry(
-          state,
-          {
-            id: entryId,
-            key: 'final_report',
-            content: { text: finalReport },
-          },
-          ctx,
-        ),
-    )
-    await asLeader(
-      { key: 'shareEntry', section: 'final_report' },
-      (tx, ctx) => async (state) =>
-        shareEntry(
-          state,
-          {
-            key: 'final_report',
-            entry: await findCaseEvent(tx, { caseId: id, eventId: entryId }),
-            shared: true,
-            isShared: false,
-          },
-          ctx,
-        ),
-    )
-  }
-  return true
-}
-
-type HospiteringPeople = {
-  readonly leaderUser: string
-  readonly observedMemberId: string
-}
-
-async function hospiteringPeople(
-  client: pg.PoolClient,
-  demo: DemoHospitering,
-): Promise<HospiteringPeople> {
-  const { rows } = await client.query<{ observed: string; leader: string }>(
-    `select
-         (select m.id from member m join school s on s.id = m.school_id
-           join "user" u on u.id = m.user_id
-           where s.slug = $1 and lower(u.email) = lower($2)) as observed,
-         (select m.user_id from member m join school s on s.id = m.school_id
-           where s.slug = $1 and m.role = 'faglig_leder' and m.status = 'active') as leader`,
-    [demo.school, demo.observed],
-  )
-  const row = rows[0]
-  if (!row?.observed || !row.leader) {
-    throw new Error(`demo hospitering ${demo.key} has no observed or leader`)
-  }
-  return { leaderUser: row.leader, observedMemberId: row.observed }
-}
-
-// A demo hospitering as the faglig leder makes it on "Ny hospitering" (spec 0026, AC-2), then
-// moved to `observed` (its date has passed) with the observation written. Returns false when it
-// was there already.
-async function writeHospitering(
-  db: Db,
-  { leaderUser, observedMemberId }: HospiteringPeople,
-  demo: DemoHospitering,
-  now: Date,
-): Promise<boolean> {
-  const id = demoCaseId(demo.key)
-  const dueOn = addDays(osloDay(now), -demo.daysAgo)
-  const created = await withSchool(
-    db,
-    { userId: leaderUser, slug: demo.school },
-    async (tx, scope) => {
-      const actor = accessActor(scope)
-      const members = await memberStatuses(tx, [
-        observedMemberId,
-        scope.memberId,
-      ])
-      return createCaseRecord(tx, {
-        id,
-        type: 'hospitering',
-        actor,
-        build: () =>
-          hospiteringCreate(
-            {
-              id,
-              title: demo.title,
-              category: 'leader',
-              observedMemberId,
-              observerMemberIds: [scope.memberId],
-              activeLeaderId: scope.memberId,
-              members,
-              creatorMemberId: scope.memberId,
-              creator: { role: actor.role, deputyAreas: actor.deputyAreas },
-              audience: 'standard',
-              dueOn,
-              classCode: demo.classCode,
-              plan: {
-                arena: 'driving',
-                purpose: demo.purpose,
-                origin: 'planned',
-              },
-            },
-            { now, actor: timelineActor(actor) },
-          ),
-      })
-    },
-  )
-  if (unwrap(created, demo.key).replayed) return false
-
-  const asLeader = (
-    action: CaseActionInput,
-    act: (
-      tx: Tx,
-      ctx: CaseContext,
-    ) => (state: CaseState) => Promise<Result<CaseChange, CaseError>>,
-  ) =>
-    withSchool(db, { userId: leaderUser, slug: demo.school }, (tx, scope) => {
-      const actor = accessActor(scope)
-      return updateCase(tx, {
-        caseId: id,
-        actor,
-        action,
-        act: act(tx, { now, actor: timelineActor(actor) }),
-      })
-    }).then((r) => unwrap(r, demo.key))
-
-  await asLeader(
-    { key: 'changeStep' },
-    (tx, ctx) => async (state) =>
-      moveWithNote(
-        state,
-        {
-          target: { kind: 'step', to: 'observed' },
-          expectedVersion: state.case.version,
-          facts: await loadStepFacts(tx, state),
-        },
-        ctx,
-      ),
-  )
-  await asLeader(
-    { key: 'saveSection', section: 'observation' },
-    (_tx, ctx) => async (state) =>
-      saveHospiteringDocument(
-        state,
-        { key: 'observation', content: { text: demo.observation } },
-        ctx,
-      ),
-  )
-  return true
-}
-
-type PlanPeople = {
-  readonly leaderUser: string
-  // Each line's teacher by full name.
-  readonly members: ReadonlyMap<string, string>
-}
-
-async function planPeople(
-  client: pg.PoolClient,
-  demo: DemoPlan,
-): Promise<PlanPeople> {
-  const { rows } = await client.query<{
-    id: string
-    name: string
-    role: string
-    user_id: string | null
-  }>(
-    `select m.id, m.given_name || ' ' || m.family_name as name, m.role, m.user_id
-       from member m join school s on s.id = m.school_id
-      where s.slug = $1 and m.status <> 'deactivated'`,
-    [demo.school],
-  )
-  const leader = rows.find((r) => r.role === 'faglig_leder' && r.user_id)
-  if (!leader?.user_id) throw new Error(`demo plan ${demo.key} has no leader`)
-  return {
-    leaderUser: leader.user_id,
-    members: new Map(rows.map((r) => [r.name, r.id])),
-  }
-}
-
-// The demo plan for the year the seed runs in, made by the faglig leder as "Lag årsplan",
-// "Legg til linje" and "Registrer gjennomført" make it. Each id is fixed per year, so a second
-// run replays every write. Returns the lines added this run; none when the school already made
-// its own plan for the year.
-async function writePlan(
-  db: Db,
-  { leaderUser, members }: PlanPeople,
-  demo: DemoPlan,
-  now: Date,
-): Promise<number> {
-  const today = osloDay(now)
-  const year = Number(today.slice(0, 4))
-  const planId = demoCaseId(`${demo.key}:${year}`)
-  const written = await withSchool(
-    db,
-    { userId: leaderUser, slug: demo.school },
-    async (tx, scope) => {
-      // A plan from an earlier run stays as it is: its lock date and lines came from that day's
-      // clock, so replaying them on a later day would read as an id conflict.
-      const [earlier] = await tx
-        .select({ id: annualPlan.id })
-        .from(annualPlan)
-        .where(eq(annualPlan.id, planId))
-      if (earlier) return 0
-      const actor = accessActor(scope)
-      const plan = await createPlanRecord(tx, {
-        schoolId: scope.schoolId,
-        actor,
-        now,
-        form: {
-          id: planId,
-          year,
-          lockOn: defaultLockOn(year, now),
-          method: demo.method,
-        },
-      })
-      if (!plan.ok && plan.error === 'plan_exists') return 0
-      if (!plan.ok) throw new Error(`demo plan ${demo.key}: ${plan.error}`)
-      let added = 0
-      for (const line of demo.lines) {
-        const memberId = members.get(line.teacher)
-        if (!memberId) throw new Error(`demo plan line ${line.key}: no teacher`)
-        const lineId = demoCaseId(`${demo.key}:${year}:${line.key}`)
-        const month = Number(today.slice(5, 7))
-        const written = await addPlanLineRecord(tx, {
-          schoolId: scope.schoolId,
-          actor,
-          now,
-          form: {
-            id: lineId,
-            planId,
-            memberId,
-            kind: line.kind,
-            classCode: line.classCode,
-            topic: line.topic,
-            when: line.when === 'thisMonth' ? 'month' : line.when,
-            fromMonth: line.when === 'second_half' ? 7 : month,
-            toMonth: undefined,
-            purpose: line.purpose,
-            comment: undefined,
-            reason: undefined,
-          },
-        })
-        if (!written.ok) {
-          throw new Error(`demo plan line ${line.key}: ${written.error}`)
-        }
-        if (!written.value.replayed) added += 1
-        if (!line.done) continue
-        const daysAgo = addDays(today, -line.done.daysAgo)
-        const done = await addPlanExecutionRecord(tx, {
-          schoolId: scope.schoolId,
-          actor,
-          now,
-          form: {
-            id: demoCaseId(`${demo.key}:${year}:${line.key}:done`),
-            lineId,
-            doneOn: daysAgo < `${year}-01-01` ? `${year}-01-01` : daysAgo,
-            method: line.done.method,
-            note: line.done.note,
-            coPresentMemberId: undefined,
-          },
-        })
-        if (!done.ok) {
-          throw new Error(`demo plan line ${line.key}: ${done.error}`)
-        }
-      }
-      return added
-    },
-  )
-  if (!written.ok) throw new Error(`demo plan ${demo.key}: ${written.error}`)
-  return written.value
-}
-
 type CaseUsers = { readonly reporterUser: string; readonly leaderUser: string }
-
-// A demo TEA deviation's people: the reporter, the faglig leder, and who fixes it in TSK (its
-// `corrector`, else the reporter; spec 0035, AC-2).
-type TeaUsers = CaseUsers & { readonly correctorMemberId: string }
-
-async function teaUsers(
-  client: pg.PoolClient,
-  demo: DemoTeaDeviation,
-): Promise<TeaUsers> {
-  const users = await caseUsers(client, demo)
-  const { rows } = await client.query<{ id: string }>(
-    `select m.id from member m join school s on s.id = m.school_id
-       join "user" u on u.id = m.user_id
-       where s.slug = $1 and lower(u.email) = lower($2)`,
-    [demo.school, demo.corrector ?? demo.reporter],
-  )
-  const id = rows[0]?.id
-  if (!id) throw new Error(`demo case ${demo.key} has no corrector`)
-  return { ...users, correctorMemberId: id }
-}
 
 async function caseUsers(
   client: pg.PoolClient,

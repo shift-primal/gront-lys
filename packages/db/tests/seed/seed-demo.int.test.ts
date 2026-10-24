@@ -1,4 +1,4 @@
-import { osloDay } from '@gront-lys/core/oslo'
+import { addDays, osloDay } from '@gront-lys/core/oslo'
 import { readiness } from '@gront-lys/core/readiness'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readReadinessFacts } from '../../src/readiness.ts'
@@ -84,31 +84,25 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     await dbs.owner.query('delete from school where id = $1', [other.id])
   })
 
-  // Cases nine to fourteen are spec 0021's TEA deviations, one at each step: each has its create
-  // and its report (two events), then a section save and a move per step it was worked through
-  // (two more each: 0, 2, 4, 6, 8 and 10), and the closed one also its derived due date ending with
-  // the correction (`due_changed`) and its shared final report entry (two), 45 events in all.
-  // Case fifteen is spec 0026's hospitering: its create, its two people and its plan, then the
-  // move to `observed` and the observation (six events).
+  // Nord's story (spec 0039) depends on the day it runs (a step after today is not written), so
+  // only the fixed parts are exact; the second run must match the first, row for row.
   it('fills in the demo, and a second run adds nothing (AC-2, AC-4 to AC-10)', async () => {
     const first = await seed()
     if (!first.ok) throw new Error(first.error)
     expect(first.value.added).toMatchObject({
       schools: 6,
       'system admins': 2,
-      cases: 15,
       'two factor': 6,
-      'plan lines': 3,
+      'deputy areas': 1,
     })
+    expect(first.value.added.cases).toBeGreaterThan(20)
     const after = await counts()
-    expect(after).toEqual({
+    expect(after).toMatchObject({
       schools: 6,
-      members: 16,
+      members: 19,
       admins: 2,
-      cases: 15,
-      events: 74,
-      cards: 11,
-      authorisations: 20,
+      cards: 14,
+      authorisations: 27,
       two_factor: 6,
     })
 
@@ -130,29 +124,8 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     const before = await counts()
     const again = await seed(other)
     if (!again.ok) throw new Error(again.error)
-    expect(again.value.added['plan lines'] ?? 0).toBe(0)
+    expect(Object.values(again.value.added).every((n) => n === 0)).toBe(true)
     expect(await counts()).toEqual(before)
-  })
-
-  it('gives Nord a faglig leder’s hospitering with the observation written (spec 0026)', async () => {
-    const { rows } = await dbs.owner.query(
-      `select c.step, c.category, c.audience,
-         (select array_agg(p.role order by p.role) from case_person p
-           where p.case_id = c.id) as roles,
-         (select array_agg(x.section_key order by x.section_key) from case_section x
-           where x.case_id = c.id) as sections
-       from case_file c join school s on s.id = c.school_id
-       where s.slug = 'trafikkskole-nord' and c.type = 'hospitering'`,
-    )
-    expect(rows).toEqual([
-      {
-        step: 'observed',
-        category: 'leader',
-        audience: 'standard',
-        roles: ['observed', 'observer', 'reporter'],
-        sections: ['observation', 'plan'],
-      },
-    ])
   })
 
   it('fills only blank school details, keeping a change made while demoing (AC-2)', async () => {
@@ -171,108 +144,76 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
     })
   })
 
-  it('gives Nord this year’s plan with a line per teacher and one guidance (spec 0025)', async () => {
+  it('closes last year’s plan at Nord with one gap reason (spec 0039, AC-6)', async () => {
     const { rows } = await dbs.owner.query(
-      `select p.year, m.given_name as teacher, l.kind, l.source,
-         (select count(*)::int from plan_execution e where e.line_id = l.id) as executions
+      `select p.year, p.closed_at is not null as closed,
+         count(*) filter (where l.gap_reason is not null)::int as gaps
        from annual_plan p
        join school s on s.id = p.school_id
        join plan_line l on l.plan_id = p.id
-       join member m on m.id = l.member_id
-       where s.slug = 'trafikkskole-nord'
-       order by m.given_name`,
+       where s.slug = 'trafikkskole-nord' and p.year = $1
+       group by p.year, p.closed_at`,
+      [Number(osloDay(now).slice(0, 4)) - 1],
     )
-    const year = Number(osloDay(now).slice(0, 4))
     expect(rows).toEqual([
-      {
-        year,
-        teacher: 'Anders',
-        kind: 'both',
-        source: 'by_hand',
-        executions: 1,
-      },
-      {
-        year,
-        teacher: 'Maria',
-        kind: 'control',
-        source: 'by_hand',
-        executions: 0,
-      },
-      {
-        year,
-        teacher: 'Per',
-        kind: 'guidance',
-        source: 'by_hand',
-        executions: 0,
-      },
+      expect.objectContaining({ closed: true, gaps: expect.any(Number) }),
     ])
+    expect(rows[0]?.gaps).toBeGreaterThanOrEqual(1)
   })
 
-  it('gives a Nord teacher a follow up from the faglig leder, due ahead (spec 0019)', async () => {
+  it('makes Kristian the MC medansvarlig, and gives Silje no A (spec 0039, AC-5)', async () => {
     const { rows } = await dbs.owner.query(
-      // Today in Europe/Oslo from the seed's own clock, never the database clock.
-      `select c.number, c.step, c.due_on > $1::date as ahead, u.email as owner
-       from case_file c
-       join school s on s.id = c.school_id
-       join member m on m.id = c.owner_member_id
+      `select m.role, d.area, d.practice_confirmed_by_member_id is not null as confirmed
+       from member m
+       join school s on s.id = m.school_id
        join "user" u on u.id = m.user_id
-       where s.slug = 'trafikkskole-nord' and c.type = 'follow_up'`,
-      [osloDay(now)],
+       join deputy_area_assignment d on d.member_id = m.id and d.ended_on is null
+       where s.slug = 'trafikkskole-nord' and u.email = 'kristian@example.no'`,
     )
-    expect(rows).toEqual([
-      { number: 1, step: 'open', ahead: true, owner: 'anders@example.no' },
-    ])
+    expect(rows).toEqual([{ role: 'deputy_lead', area: 'mc', confirmed: true }])
+    const { rows: silje } = await dbs.owner.query(
+      `select a.class_code from class_authorisation a
+       join member m on m.id = a.member_id
+       join school s on s.id = a.school_id
+       join "user" u on u.id = m.user_id
+       where s.slug = 'trafikkskole-nord' and u.email = 'silje@example.no'
+       order by a.class_code`,
+    )
+    expect(silje.map((r) => r.class_code)).toEqual(['B', 'BE'])
   })
 
-  it('walks the Nord TEA deviations on the short path, the fix handed to the office (spec 0035)', async () => {
-    const { rows } = await dbs.owner.query(
-      `select c.number, c.step, u.email as corrector
-       from case_file c
-       join school s on s.id = c.school_id
-       left join case_person p on p.case_id = c.id and p.role = 'corrector'
-       left join member m on m.id = p.member_id
-       left join "user" u on u.id = m.user_id
-       where s.slug = 'trafikkskole-nord' and c.type = 'tea_deviation'
-       order by c.number`,
-    )
-    expect(rows).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          step: 'correcting',
-          corrector: 'line@example.no',
-        }),
-        expect.objectContaining({ step: 'verifying', corrector: null }),
-        expect.objectContaining({ step: 'closed', corrector: null }),
-      ]),
-    )
-  })
-
-  it('lands Nord cases in every inbox group, written as their reporters (AC-9)', async () => {
+  it('dates Nord’s cases on their story days, numbered in that order (spec 0039, AC-3)', async () => {
     const { rows } = await dbs.owner.query<{
-      step: string
-      overdue: boolean
-      reporter: string
+      type: string
+      number: number
+      created: Date
+      events_after: boolean
     }>(
-      // Today in Europe/Oslo from the seed's own clock, never the database clock.
-      `select c.step, c.due_on < $1::date as overdue, u.email as reporter
-       from case_file c
-       join school s on s.id = c.school_id
-       join case_person p on p.case_id = c.id and p.role = 'reporter'
-       join member m on m.id = p.member_id
-       join "user" u on u.id = m.user_id
-       where s.slug = 'trafikkskole-nord' and c.type = 'deviation'
-       order by c.number`,
-      [osloDay(now)],
+      `select c.type, c.number, c.created_at as created,
+         exists (select 1 from case_event e where e.case_id = c.id
+           and e.created_at > $1) as events_after
+       from case_file c join school s on s.id = c.school_id
+       where s.slug = 'trafikkskole-nord'
+       order by c.type, c.number`,
+      [now],
     )
-    expect(rows.map((r) => r.step)).toEqual([
-      'reported',
-      'handling',
-      'handling',
-      'closed',
-      'reported',
-    ])
-    expect(rows[1]?.overdue).toBe(true)
-    expect(rows[0]?.reporter).toBe('anders@example.no')
+    // Only the two spec 0017 cases are stamped by the seed's own run.
+    expect(rows.filter((r) => r.created < now).length).toBe(rows.length - 2)
+    for (const type of new Set(rows.map((r) => r.type))) {
+      const ofType = rows.filter((r) => r.type === type)
+      const sorted = [...ofType].sort(
+        (a, b) => a.created.getTime() - b.created.getTime(),
+      )
+      expect(ofType.map((r) => r.number)).toEqual(sorted.map((r) => r.number))
+    }
+    // A TEA fix is never the office's (spec 0039, AC-9).
+    const { rows: office } = await dbs.owner.query(
+      `select count(*)::int as n from case_person p
+       join member m on m.id = p.member_id
+       join school s on s.id = p.school_id
+       where s.slug = 'trafikkskole-nord' and p.role = 'corrector' and m.role = 'office'`,
+    )
+    expect(office[0]?.n).toBe(0)
   })
 
   it('shows the readiness board one class of each tone at Nord (spec 0022)', async () => {
@@ -293,8 +234,12 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
         ),
     )
     if (!result.ok) throw new Error(result.error)
+    // Kristian's A and A2 run to 31 December: "Bør sjekkes" within 90 days of it.
+    const ending = addDays(today, 90) >= `${today.slice(0, 4)}-12-31`
+    const mc = ending ? 'warning' : 'ok'
     expect(result.value.classes.map((c) => [c.code, c.tone])).toEqual([
-      ['A', 'warning'],
+      ['A2', mc],
+      ['A', mc],
       ['B', 'ok'],
       ['B78', 'ok'],
       ['BE', 'ok'],
@@ -321,6 +266,7 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
       ]),
     )
     expect(gapsOf('Anders')).toContain('continuing_education_due:mc')
+    expect(gapsOf('Kristian')).toContain('continuing_education_due:mc')
     expect(gapsOf('Per')).toContain('approval_period_missing')
     expect(
       gapsOf('Silje').filter((k) => k.startsWith('continuing_education')),
