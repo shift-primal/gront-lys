@@ -179,6 +179,28 @@ describe.skipIf(!testEnv)('the change notice printout', () => {
        values ($1, $2, 'svv', '2026-01-01', '2099-12-31', $3, now())`,
       [school.id, rows[0].id, leader.rows[0].id],
     )
+    // Only active authorisations count: an ended BE for Kari, and Ola's B whose check ran out.
+    await dbs.owner.query(
+      `insert into class_authorisation (school_id, member_id, class_code, ended_on)
+       values ($1, $2, 'BE', '2026-02-01')`,
+      [school.id, starter],
+    )
+    const expired = await fx.member({ schoolId: school.id })
+    await dbs.owner.query(
+      `update member set given_name = 'Ola', family_name = 'Utløpt' where id = $1`,
+      [expired],
+    )
+    const old = await dbs.owner.query(
+      `insert into class_authorisation (school_id, member_id, class_code)
+       values ($1, $2, 'B') returning id`,
+      [school.id, expired],
+    )
+    await dbs.owner.query(
+      `insert into class_authorisation_check (school_id, authorisation_id, shown, checked_on,
+         valid_until, confirmed_by_member_id, confirmed_at)
+       values ($1, $2, 'svv', '2020-01-01', '2021-12-31', $3, now())`,
+      [school.id, old.rows[0].id, leader.rows[0].id],
+    )
     const added = await runSchoolAction(deps(leaderUser), {
       action: 'school.editInfo',
       hideForbidden: true,
@@ -198,6 +220,7 @@ describe.skipIf(!testEnv)('the change notice printout', () => {
       'legal_name_changed',
       'manual',
       'staff_left',
+      'staff_started',
       'staff_started',
     ])
     const linesKey = shown.linesKey ?? ''
@@ -222,6 +245,8 @@ describe.skipIf(!testEnv)('the change notice printout', () => {
       'Kari Ny',
       'Fødselsnummer',
       'Klasser: B',
+      'Ola Utløpt',
+      'Ingen klasser registrert',
       'Slutter',
       'Andre endringer',
       'Åpent til 18 på torsdager',
@@ -230,6 +255,7 @@ describe.skipIf(!testEnv)('the change notice printout', () => {
       expect(text).toContain(words)
     }
     expect(text).not.toContain('Sendt ')
+    expect(text).not.toContain('Klasser: B, BE')
     expect(await printRows()).toEqual([null])
 
     // The lines changed since the page loaded: back to the page to reload.
@@ -275,7 +301,7 @@ describe.skipIf(!testEnv)('the change notice printout', () => {
     for (const words of [
       'Melding om endringer til Statens vegvesen',
       'Sendt ',
-      'Navn og klasser slik de er registrert på utskriftsdagen.',
+      'Avsender, navn og klasser slik de er registrert på utskriftsdagen.',
       'Nytt foretaksnavn: Nordkjøring Trafikkskole AS (var Nordkjøring AS)',
       'Kari Ny',
     ]) {

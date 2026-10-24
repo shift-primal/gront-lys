@@ -54,7 +54,7 @@ const groups: readonly {
 // /s/<slug>/skole/endringsmelding (spec 0038): the starting point, the lines for the next letter
 // in three groups, what is not to be reported, and the letters sent. For the active faglig leder
 // only (AC-1); a closed school reads it without buttons, and downloads still work. `notice` is a
-// refused letter PDF (AC-18), shown above its button.
+// refused PDF, shown above the letter's button (AC-18) or above the history for a reprint (AC-19).
 export function ChangeNoticePage({
   schoolSlug,
   data,
@@ -62,7 +62,9 @@ export function ChangeNoticePage({
 }: {
   readonly schoolSlug: string
   readonly data: ChangeNoticeData
-  readonly notice: PrintNotice | undefined
+  readonly notice:
+    | { readonly notice: PrintNotice; readonly reprint: boolean }
+    | undefined
 }) {
   const router = useRouter()
   // A new key per opening, so a dialog starts fresh without a flash while it closes.
@@ -99,9 +101,11 @@ export function ChangeNoticePage({
 
   const last = data.history[0]
   const printAction = `/s/${schoolSlug}/utskrift/endringsmelding`
-  // The letter's own button shows a refusal itself; with no pending line it is hidden, so a
-  // refused reprint shows above the history instead.
   const letterForm = data.lines.length > 0 && data.linesKey !== undefined
+  // A refused reprint shows above the history; so does any refusal once the letter's own button
+  // is gone (its lines were sent meanwhile).
+  const reprintNotice =
+    notice && (notice.reprint || !letterForm) ? notice.notice : undefined
   const sentRows = data.history.filter((row) => row.kind === 'sent')
 
   return (
@@ -177,7 +181,7 @@ export function ChangeNoticePage({
                 <PrintForm
                   action={printAction}
                   fields={{ linesKey: data.linesKey ?? '' }}
-                  notice={notice}
+                  notice={notice?.reprint ? undefined : notice?.notice}
                   label={m.notice_print_download()}
                 />
               ) : null}
@@ -251,16 +255,19 @@ export function ChangeNoticePage({
             </SectionBlock>
           ) : null}
           <SectionBlock title={m.notice_history_heading()}>
-            {sentRows.length > 0 ? (
+            {sentRows.length > 0 && (reprintNotice || !letterForm) ? (
               <div className="flex flex-col gap-2 pb-3">
-                {!letterForm && notice ? (
+                {reprintNotice ? (
                   <InlineStatus tone="danger">
-                    {printNoticeText(notice)}
+                    {printNoticeText(reprintNotice)}
                   </InlineStatus>
                 ) : null}
-                <p className="text-sm text-text-muted">
-                  {m.print_privacy_hint()}
-                </p>
+                {/* Beside the letter's own button already when that shows. */}
+                {letterForm ? null : (
+                  <p className="text-sm text-text-muted">
+                    {m.print_privacy_hint()}
+                  </p>
+                )}
               </div>
             ) : null}
             <ul className="mb-4 flex flex-col divide-y divide-border border-y border-border">

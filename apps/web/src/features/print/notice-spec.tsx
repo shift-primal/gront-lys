@@ -25,7 +25,11 @@ export const noticePrintSpec: PrintSpec<NoticePrintForm> = {
   kind: 'notice',
   action: 'school.viewInfo',
   form: noticePrintForm,
-  page: (slug) => `/s/${slug}/skole/endringsmelding`,
+  // A reprint comes back with `kopi=1`, so a refusal shows by the history it was pressed in.
+  page: (slug, form) =>
+    'melding' in form
+      ? `/s/${slug}/skole/endringsmelding?kopi=1`
+      : `/s/${slug}/skole/endringsmelding`,
   build: async (ctx, frame, now) => {
     const { tx, scope, data } = ctx
     const today = osloDay(now)
