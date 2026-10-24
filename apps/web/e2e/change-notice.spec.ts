@@ -57,7 +57,9 @@ test('a faglig leder keeps the change notice to Statens vegvesen on a phone', as
   await noAxeViolations(page)
   await startDialog.getByRole('button', { name: 'Bekreft' }).click()
   await expect(page.getByText('Ingen endringer å melde.')).toBeVisible()
-  await expect(page.getByText(/^Utgangspunkt bekreftet \d/)).toBeVisible()
+  await expect(
+    page.getByText(/^Utgangspunkt bekreftet \d.* av E2E Testesen$/),
+  ).toBeVisible()
 
   // A teacher starts after the starting point.
   const kari = await data.account()
