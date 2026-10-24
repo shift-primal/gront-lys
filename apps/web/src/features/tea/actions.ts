@@ -81,7 +81,7 @@ export async function createTeaDeviationAction(
       ),
   })
   if (!created.ok) return { ok: false as const, error: created.error }
-  await queueReportNotice(school, created.value, 'tea_deviation', deps)
+  await queueReportNotice(school, created.value, 'tea_deviation', ctx.now, deps)
   return {
     ok: true as const,
     value: {

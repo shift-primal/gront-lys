@@ -13,6 +13,11 @@ export type NewCaseNoticeInput = {
   readonly dueOn: string | undefined
 }
 
+// At most this many new case emails per school in 24 hours (spec 0037, AC-9). Mailjet's daily
+// cap is shared by every school and also carries resets and invites, so one school's flood of
+// reports must not starve the rest. Over it, the case still saves and shows in I dag.
+export const newCaseEmailsPerDay = 20
+
 export type NewCaseNotice = {
   readonly leaderMemberId: string
   // Only for a type whose `dueOn` is a deadline to meet, never a meeting's date (AC-5).

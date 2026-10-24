@@ -159,6 +159,7 @@ export async function queueReportNotice(
   ctx: Pick<SchoolHandlerContext<unknown>, 'tx' | 'actor' | 'scope'>,
   created: { readonly caseId: string; number: number; replayed: boolean },
   type: 'deviation' | 'tea_deviation',
+  now: Date,
   deps: NewCaseNoticeDeps = noNotice,
 ): Promise<void> {
   await queueNewCaseNotice(ctx.tx, {
@@ -168,6 +169,7 @@ export async function queueReportNotice(
     number: created.number,
     replayed: created.replayed,
     reporter: ctx.actor,
+    now,
     deliveryId:
       deps.emailEnabled && !created.replayed ? deps.newDeliveryId() : undefined,
   })
@@ -214,7 +216,7 @@ export async function reportDeviationAction(
       ),
   })
   if (!created.ok) return { ok: false as const, error: created.error }
-  await queueReportNotice(school, created.value, 'deviation', deps)
+  await queueReportNotice(school, created.value, 'deviation', ctx.now, deps)
   return {
     ok: true as const,
     value: { reference: caseReference('deviation', created.value.number) },

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { newCaseEmailsPerDay } from '@gront-lys/core/cases'
 import { addDays, osloDay } from '@gront-lys/core/oslo'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -76,6 +77,9 @@ describe.skipIf(!testEnv)('the faglig leder’s new case email', () => {
         [deliveryIds],
       )
     }
+    await dbs?.owner.query('delete from rate_limit where key = $1', [
+      `new-case-email:${school?.id}`,
+    ])
     await fx?.cleanup()
     await dbs?.end()
   })
@@ -302,6 +306,24 @@ describe.skipIf(!testEnv)('the faglig leder’s new case email', () => {
       [data.id],
     )
     expect(rows).toEqual([])
+  })
+
+  it('a school past its daily number of new case emails gets no more, and the report still saves (AC-9)', async () => {
+    const key = `new-case-email:${school.id}`
+    await dbs.owner.query(
+      `insert into rate_limit (key, count, last_request) values ($1, $2, $3)
+         on conflict (key) do update set count = excluded.count, last_request = excluded.last_request`,
+      [key, newCaseEmailsPerDay, Date.now()],
+    )
+    try {
+      const n = notice()
+      const answer = await reportDeviation('teacher', deviation(), n)
+      expect(answer.ok).toBe(true)
+      expect(await deliveries(n.ids)).toEqual([])
+      expect(await jobs(n.ids)).toEqual([])
+    } finally {
+      await dbs.owner.query('delete from rate_limit where key = $1', [key])
+    }
   })
 
   it('the leader opens the case the email links to (AC-4)', async () => {

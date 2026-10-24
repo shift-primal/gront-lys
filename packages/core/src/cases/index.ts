@@ -287,6 +287,7 @@ export {
 export {
   type NewCaseNotice,
   type NewCaseNoticeInput,
+  newCaseEmailsPerDay,
   newCaseNotice,
 } from './new-case-notice.ts'
 export {
