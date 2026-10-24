@@ -182,13 +182,24 @@ export function teaDue(input: {
   const report = reportDates.safeParse(sections.report)
   if (!report.success) return undefined
   if (correctionDate.safeParse(sections.correction).success) return undefined
-  const stillUnreported =
-    category === 'not_registered' ||
-    category === 'wrong_student' ||
-    report.data.tskReportedOn === undefined
-  return stillUnreported
+  return teaStillUnreported(category, report.data.tskReportedOn)
     ? addDays(report.data.trainingOn, teaReportDays)
     : undefined
+}
+
+// Whether the training still waits to be reported for the right student, so the four days of
+// tof § 7-6 (1) are the regulation's own deadline for the correction: not registered, registered
+// on the wrong student, or no TSK date. Otherwise it was reported and only its content is wrong,
+// and measuring the correction against the four days is Grønt Lys's own choice.
+export function teaStillUnreported(
+  category: string | undefined,
+  tskReportedOn: string | undefined,
+): boolean {
+  return (
+    category === 'not_registered' ||
+    category === 'wrong_student' ||
+    tskReportedOn === undefined
+  )
 }
 
 // On time when `day` is on or before the training date plus the four days, late after, unknown

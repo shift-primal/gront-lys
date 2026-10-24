@@ -1,12 +1,11 @@
-import { countdownView, meeting, minutesMissing } from '@gront-lys/core/cases'
 import {
   type InboxItem,
+  itemCountdown,
   splitToday,
   type TodayPlan,
   type TodayRow,
   todayStatus,
 } from '@gront-lys/core/inbox'
-import { osloDay } from '@gront-lys/core/oslo'
 import type { ReadinessCounts } from '@gront-lys/core/readiness'
 import { m } from '@gront-lys/i18n/messages'
 import { Fold } from '@gront-lys/ui/fold'
@@ -19,12 +18,7 @@ import { SectionLabel } from '@gront-lys/ui/panel'
 import { StatusBand } from '@gront-lys/ui/status-band'
 import { Link } from '@tanstack/react-router'
 import { Fragment, type ReactNode } from 'react'
-import {
-  badgeCode,
-  CaseCountdown,
-  heldEvent,
-  kindOf,
-} from '#/features/cases/case-row'
+import { badgeCode, CaseCountdown, kindOf } from '#/features/cases/case-row'
 import { bandWords } from './today-words'
 import { reasonWords } from './words'
 
@@ -50,7 +44,7 @@ export function TodayPage({
 }) {
   const { neste, senere, laterCount } = splitToday(items, plan, now)
   const shown = useLeavingRows(neste, rowKey)
-  const status = todayStatus({ neste, readiness })
+  const status = todayStatus({ neste, readiness, now })
   const band = bandWords(status)
   const nesteId = 'today-neste'
   return (
@@ -182,19 +176,7 @@ function TodayListRow({
   if (row.kind === 'plan')
     return <PlanRow plan={row.plan} schoolSlug={schoolSlug} />
   const { item } = row
-  const view = countdownView(
-    {
-      dueOn: item.dueOn,
-      stage: item.stage,
-      backfill: item.badge.kind === 'backfill',
-      // An open meeting past its date with no minutes yet (spec 0020's `minutesMissing`).
-      minutesMissing:
-        item.kind === meeting.key &&
-        minutesMissing({ stage: item.stage, dueOn: item.dueOn }, osloDay(now)),
-      held: heldEvent(item.kind, item.stage),
-    },
-    now,
-  )
+  const view = itemCountdown(item, now)
   const meta = reasonWords(item.reason, now, item.kind)
   return (
     <ListRow

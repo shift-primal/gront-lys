@@ -42,6 +42,9 @@ function item(group: InboxGroup, extra: Partial<InboxItem> = {}): InboxItem {
     stage: 'in_progress',
     group,
     badge: badges[group],
+    // The row's countdown reads the due date, so an overdue badge has one in the past.
+    ...(group === 'forfalt' ? { dueOn: '2026-10-20' } : {}),
+    ...(group === 'snart' ? { dueOn: '2026-10-24' } : {}),
     reason: { kind: 'handling', at: now, step: 'handling' },
     action: 'behandle',
     ...extra,
@@ -136,7 +139,7 @@ describe('splitToday', () => {
 describe('todayStatus', () => {
   it('is I orden with nothing waiting and no readiness gap', () => {
     expect(
-      todayStatus({ neste: [], readiness: { red: 0, yellow: 0 } }),
+      todayStatus({ neste: [], now, readiness: { red: 0, yellow: 0 } }),
     ).toEqual({
       tone: 'ok',
       overdue: 0,
@@ -159,11 +162,25 @@ describe('todayStatus', () => {
       undefined,
       now,
     )
-    expect(todayStatus({ neste, readiness: undefined })).toMatchObject({
+    expect(todayStatus({ neste, now, readiness: undefined })).toMatchObject({
       tone: 'danger',
       overdue: 1,
       soon: 2,
       waiting: 2,
+    })
+  })
+
+  it('counts overdue only what the row shows as late: a held hospitering reads as its date', () => {
+    const held = item('forfalt', {
+      kind: 'hospitering',
+      reference: 'HOS-1',
+      stage: 'in_progress',
+    })
+    const notHeld = item('forfalt', { kind: 'hospitering', stage: 'new' })
+    const { neste } = splitToday([held, notHeld], undefined, now)
+    expect(todayStatus({ neste, now, readiness: undefined })).toMatchObject({
+      overdue: 1,
+      waiting: 1,
     })
   })
 
@@ -172,7 +189,7 @@ describe('todayStatus', () => {
       badge: { kind: 'backfill', tone: 'neutral' },
     })
     const { neste } = splitToday([backfill], undefined, now)
-    expect(todayStatus({ neste, readiness: undefined })).toMatchObject({
+    expect(todayStatus({ neste, now, readiness: undefined })).toMatchObject({
       tone: 'ok',
       overdue: 0,
       waiting: 1,
@@ -186,7 +203,7 @@ describe('todayStatus', () => {
       now,
     )
     expect(
-      todayStatus({ neste: overdue.neste, readiness: undefined }),
+      todayStatus({ neste: overdue.neste, now, readiness: undefined }),
     ).toMatchObject({
       tone: 'danger',
       overdue: 3,
@@ -197,7 +214,7 @@ describe('todayStatus', () => {
       now,
     )
     expect(
-      todayStatus({ neste: confirm.neste, readiness: undefined }),
+      todayStatus({ neste: confirm.neste, now, readiness: undefined }),
     ).toMatchObject({
       tone: 'ok',
       waiting: 2,
@@ -206,18 +223,20 @@ describe('todayStatus', () => {
 
   it('takes the worst of the deadlines and the readiness gaps', () => {
     expect(
-      todayStatus({ neste: [], readiness: { red: 1, yellow: 0 } }).tone,
+      todayStatus({ neste: [], now, readiness: { red: 1, yellow: 0 } }).tone,
     ).toBe('danger')
     expect(
-      todayStatus({ neste: [], readiness: { red: 0, yellow: 2 } }).tone,
+      todayStatus({ neste: [], now, readiness: { red: 0, yellow: 2 } }).tone,
     ).toBe('warning')
     const { neste } = splitToday([item('snart')], undefined, now)
-    expect(todayStatus({ neste, readiness: { red: 0, yellow: 0 } }).tone).toBe(
-      'warning',
-    )
+    expect(
+      todayStatus({ neste, now, readiness: { red: 0, yellow: 0 } }).tone,
+    ).toBe('warning')
   })
 
   it('uses the items alone when readiness failed or the role has none', () => {
-    expect(todayStatus({ neste: [], readiness: undefined }).tone).toBe('ok')
+    expect(todayStatus({ neste: [], now, readiness: undefined }).tone).toBe(
+      'ok',
+    )
   })
 })

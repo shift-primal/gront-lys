@@ -3,11 +3,12 @@ import {
   countdownView,
   meeting,
   minutesMissing,
+  type Severity,
 } from '@gront-lys/core/cases'
 import { osloDay } from '@gront-lys/core/oslo'
 import { m } from '@gront-lys/i18n/messages'
 import { ActionBar } from '@gront-lys/ui/action-bar'
-import { Badge } from '@gront-lys/ui/badge'
+import { Badge, type BadgeTone } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
 import { cn } from '@gront-lys/ui/cn'
 import { FactsStrip } from '@gront-lys/ui/facts-strip'
@@ -50,7 +51,14 @@ import {
   HospiteringTextSection,
   JointClosingSection,
 } from './hospitering-sections'
-import { dayText, sectionRequiredText, stepLabel, typeLabel } from './labels'
+import {
+  dayText,
+  sectionRequiredText,
+  severityLabel,
+  severityTerm,
+  stepLabel,
+  typeLabel,
+} from './labels'
 import { LinkedCases } from './linked-cases'
 import {
   AgendaSection,
@@ -284,8 +292,17 @@ export function CasePage({
           </span>
         </div>
         <PageHeader title={page.title} />
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Badge tone={state.tone}>{state.word}</Badge>
+          {/* The severity sits by the state, not only in the folded facts (usertest 2026-10-24). */}
+          {page.severity ? (
+            <Badge tone={severityTones[page.severity]}>
+              {m.case_severity_badge({
+                term: severityTerm(page.type),
+                level: severityLabel(page.severity),
+              })}
+            </Badge>
+          ) : null}
         </div>
       </div>
       <FactsStrip
@@ -382,6 +399,14 @@ export function CasePage({
       </div>
     </div>
   )
+}
+
+// High and critical stand out on the header; the rest read as plain facts.
+const severityTones: Readonly<Record<Severity, BadgeTone>> = {
+  low: 'neutral',
+  medium: 'neutral',
+  high: 'warning',
+  critical: 'danger',
 }
 
 // A section is open on load only when it belongs to the current step (spec 0032, AC-17).

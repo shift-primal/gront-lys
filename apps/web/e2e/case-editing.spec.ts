@@ -56,17 +56,17 @@ test('the case page edits its fields and description, and cancels and reopens', 
   // The reporter may edit the description, and nothing else.
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
   const tp = asTeacher.page
-  await report(tp, base, 'Kjørte på rødt')
+  await report(tp, base, 'Elevmappe lå igjen i bilen')
   const description = tp.getByRole('region', { name: 'Hva det gjelder' })
   await description.getByRole('button', { name: 'Endre' }).click()
   await description
     .getByLabel('Beskrivelse')
-    .fill('Elev E-4821 kjørte på rødt i krysset.')
+    .fill('Elevmappa til elev E-4821 lå ulåst i bilen over natta.')
   await description
     .getByLabel('Hvordan ble det oppdaget?')
     .selectOption({ label: 'Under hospitering' })
   await description.getByRole('button', { name: 'Lagre' }).click()
-  await expect(description).toContainText('kjørte på rødt i krysset')
+  await expect(description).toContainText('lå ulåst i bilen over natta')
   await expect(description).toContainText('Under hospitering')
   await expect(history(tp)).toContainText('Oppdaterte beskrivelsen')
   // "Ansvar og frist" reads, but does not edit, for the reporter.
@@ -327,7 +327,7 @@ test('the leader builds the record, and the affected teacher sees only what is s
   await parties.getByLabel(/^Person/).selectOption({ label: 'Kari Kollega' })
   await parties.getByRole('button', { name: 'Legg til part' }).click()
   await parties.getByLabel('Rolle').nth(1).selectOption({ label: 'Elev' })
-  await parties.getByLabel('Elev-ID eller beskrivelse').fill('E-4821')
+  await parties.getByLabel('Elevnummer eller beskrivelse').fill('E-4821')
   await parties.getByRole('button', { name: 'Lagre' }).click()
   await expect(parties).toContainText('Kari Kollega')
   await expect(parties).toContainText('E-4821')

@@ -32,6 +32,7 @@ pnpm legal:refresh               # rebuild the Lovdata law text in docs/legal/
 pnpm email:preview               # React Email preview of every template on :3002
 pnpm email:colors                # regenerate email colours from the UI tokens
 pnpm admin:create <email>        # make a system admin locally, creating the account if needed (staging and production: bin/admin-create.mjs in the container)
+pnpm usertest:browse start <session> <email> phone   # the browser /usertest personas drive (local dev, demo seed)
 ```
 
 ## Specs
@@ -101,6 +102,8 @@ Project skills live in `.claude/skills/` (locked in `skills-lock.json`).
 - [react-email](.claude/skills/react-email/): `resend/react-email`, React Email components, styling and rendering (`packages/email`)
 - [email-best-practices](.claude/skills/email-best-practices/): `resend/email-best-practices`, deliverability, SPF, DKIM and DMARC, webhooks, retries, accessible email
 - [migrate-oxlint](.claude/skills/migrate-oxlint/): `oxc-project/oxc`, Oxlint config and moving rules from ESLint (here Oxlint only runs the `shadcn/*` rules)
+
+Project agents live in `.claude/agents/`: `faglig-leder` answers legal questions from `docs/legal/`; `faglig-leder-silje`, `faglig-leder-erik` and `trafikklaerer-anders` are usability test personas that `/usertest` runs against the local app. In a cloud thread they may not load as agent types: start a general purpose agent told to read the persona file first.
 
 Declined: Sentry, SES, and Playwright ops skills; community Drizzle, Zod, Tailwind, Base UI, Coolify, Hetzner, Umami, and Paraglide skills; Neon's `neon` and `neon-auth` skills; Lefthook skills. No skill exists for Graphile Worker or Mailjet; use their docs.
 MCP servers: Neon (connected), Sentry, Playwright, GitHub, Better Auth, Varlock Docs, Mailjet (`mailgun/mailjet-mcp-server`, read only) (recommended)

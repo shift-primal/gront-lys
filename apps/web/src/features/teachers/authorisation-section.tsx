@@ -183,8 +183,10 @@ function AuthorisationItem({
   const current = row.state !== 'ended'
   const label = { klasse: row.classLabel }
   return (
-    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-1">
+    // The text keeps at least 15rem and the buttons wrap below it, so a narrow card in the split
+    // view never squeezes the text to one letter per line.
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
+      <div className="flex min-w-60 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-medium">{row.classLabel}</p>
           <Badge tone={state.tone}>{state.text}</Badge>
@@ -213,7 +215,7 @@ function AuthorisationItem({
           </p>
         ) : null}
       </div>
-      <div className="flex shrink-0 flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         {editable && current ? (
           <Button
             variant="secondary"

@@ -31,7 +31,7 @@ test('a report goes through the inbox to closed, and another school sees nothing
   // The vehicle is asked only for a vehicle incident (spec 0018, AC-3), behind "Flere detaljer"
   // with the other optional fields (spec 0032, AC-20).
   const kind = asTeacher.page.getByLabel('Hva slags avvik?')
-  await kind.selectOption({ label: 'Hendelse med kjøretøy' })
+  await kind.selectOption({ label: 'Feil eller skade på kjøretøy' })
   await asTeacher.page.getByRole('button', { name: /Flere detaljer/ }).click()
   await asTeacher.page.getByLabel('Kjøretøy').fill('Bil 3')
   await kind.selectOption({ label: 'Nestenulykke' })
@@ -193,7 +193,7 @@ test('the inbox never shows a case you just closed', async ({
     role: 'teacher',
   })
   const base = `/s/${school.slug}`
-  const title = 'Kjørte på rødt lys'
+  const title = 'Tre elever i bilen på mørkekjøringen'
 
   const asTeacher = await signedInContext(browser, baseURL ?? '', teacher)
   await open(asTeacher.page, `${base}/meld/avvik`)

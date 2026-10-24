@@ -133,15 +133,17 @@ function AreaItem({
         })
       : m.teachers_deputy_no_classes()
   return (
-    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-1">
+    // The text keeps at least 15rem and the buttons wrap below it, so a narrow card in the split
+    // view never squeezes the text to one letter per line.
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
+      <div className="flex min-w-60 flex-1 flex-col gap-1">
         <p className="font-medium">{areaWord(area.area)}</p>
         <p className="text-sm">{status}</p>
         {canAssign && !area.held && why ? (
           <p className="text-sm text-text-muted">{why}</p>
         ) : null}
       </div>
-      <div className="flex shrink-0 flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         {canEnd && area.held ? (
           <Button
             variant="ghost"

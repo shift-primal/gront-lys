@@ -487,6 +487,7 @@ export {
   teaReportSchema,
   teaReportStoredSchema,
   teaStepCheck,
+  teaStillUnreported,
   teaStudentReferenceSchema,
   teaTiming,
   teaTimings,
