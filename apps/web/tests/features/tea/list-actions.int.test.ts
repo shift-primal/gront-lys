@@ -524,7 +524,8 @@ describe.skipIf(!testEnv)(
       expect(
         (await inbox('office')).find((i) => i.reference === refA),
       ).toMatchObject({
-        group: 'skriv',
+        // Grouped by its four day due date, like every TEA deviation.
+        group: 'snart',
         reason: { kind: 'tea_correct' },
         action: 'skriv',
       })
