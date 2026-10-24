@@ -1660,7 +1660,7 @@
   "teachers_sort_name": "Navn",
   "teachers_sort_period": "Regodkjenning",
   "readiness_lead": "Hva mangler for klassene skolen tilbyr? Hver klasse, og det som mangler hos lærerne.",
-  "readiness_scope_note": "Her sjekkes klassegodkjenninger, faglig leder og medansvarlige, TEA, godkjenningsperiode, helseattest, etterutdanning, førstehjelp, faglig lederkurs og årsplanen. Rutiner er ikke med ennå, så dem følger du opp selv.",
+  "readiness_scope_note": "Her sjekkes klassegodkjenninger, faglig leder og medansvarlige, TEA, godkjenningsperiode, helseattest, etterutdanning, førstehjelp, faglig lederkurs, årsplanen og endringsmeldingen til Statens vegvesen. Rutiner er ikke med ennå, så dem følger du opp selv.",
   "readiness_read_only": "Skolen er avsluttet. Du kan se oversikten, men ikke rette noe.",
   "readiness_classes_heading": "Klasser",
   "readiness_classes_caption": "Klassene skolen tilbyr, med dekning, TEA og status",
