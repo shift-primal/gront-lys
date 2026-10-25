@@ -30,6 +30,7 @@ import { periodText, refusalText } from '#/features/planning/words'
 import type { CasePageData } from './actions'
 import { caseErrorText, memberName } from './case-words'
 import { fieldMessage } from './form-errors'
+import { useCaseDialogDraft } from './section-draft'
 
 // A hospitering's own flows on its page (spec 0026): "Flytt hospiteringen" (AC-5), "Endre
 // deltakere" (AC-4) and "Tell for årsplanen" (AC-7), each a dialog offered by the same check the
@@ -76,7 +77,7 @@ export function MoveHospiteringButton({ page, schoolSlug }: Props) {
             slug: schoolSlug,
             caseId: page.caseId,
             seenEventId: page.seenEventId,
-            expectedVersion: page.version,
+            expectedVersion: draft.base(),
             dueOn: parsed.dueOn,
             reason: parsed.reason,
           },
@@ -87,7 +88,10 @@ export function MoveHospiteringButton({ page, schoolSlug }: Props) {
               ? m.form_error_required()
               : caseErrorText(answer.error),
           )
-          if (answer.error === 'stale') await router.invalidate()
+          if (answer.error === 'stale') {
+            draft.againstNewest()
+            await router.invalidate()
+          }
           return
         }
         // Reload first, so the page behind the dialog has the new version when it closes.
@@ -98,6 +102,15 @@ export function MoveHospiteringButton({ page, schoolSlug }: Props) {
         setFailure(m.case_error_failed())
       }
     },
+  })
+  // The new date and reason survive a reload, and the dialog opens again (spec 0040).
+  const draft = useCaseDialogDraft<number>({
+    page,
+    dialog: 'moveHospitering',
+    form,
+    open,
+    onOpen: () => setOpen(true),
+    base: page.version,
   })
 
   function openDialog() {
@@ -143,6 +156,9 @@ export function MoveHospiteringButton({ page, schoolSlug }: Props) {
               </>
             }
           >
+            <InlineStatus tone="info">
+              {draft.restored ? m.draft_restored() : undefined}
+            </InlineStatus>
             <form
               noValidate
               aria-label={m.hospitering_move()}
@@ -249,6 +265,14 @@ export function ChangeHospiteringPeopleButton({ page, schoolSlug }: Props) {
       }
     },
   })
+  const draft = useCaseDialogDraft<undefined>({
+    page,
+    dialog: 'hospiteringPeople',
+    form,
+    open,
+    onOpen: () => setOpen(true),
+    enabled: options !== undefined,
+  })
 
   if (!options) return null
 
@@ -297,6 +321,9 @@ export function ChangeHospiteringPeopleButton({ page, schoolSlug }: Props) {
               </>
             }
           >
+            <InlineStatus tone="info">
+              {draft.restored ? m.draft_restored() : undefined}
+            </InlineStatus>
             <form
               noValidate
               aria-label={m.hospitering_people_change()}
@@ -456,6 +483,14 @@ function CountDialog({
       }
     },
   })
+  // The id is one of the values, so a restored draft keeps it and a retry stays one count.
+  const draft = useCaseDialogDraft<undefined>({
+    page,
+    dialog: 'countHospitering',
+    form,
+    open,
+    onOpen: () => setOpen(true),
+  })
 
   function openDialog() {
     form.reset(defaults())
@@ -494,6 +529,9 @@ function CountDialog({
               </>
             }
           >
+            <InlineStatus tone="info">
+              {draft.restored ? m.draft_restored() : undefined}
+            </InlineStatus>
             <form
               noValidate
               aria-label={m.hospitering_count()}

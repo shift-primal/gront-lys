@@ -80,6 +80,25 @@ export function latestDraft(
   }
 }
 
+// Removes this member's drafts under a prefix except `keep`: a page brings back one dialog only.
+export function removeOtherDrafts(
+  memberId: string,
+  prefix: string,
+  keep: string | undefined,
+): void {
+  const store = storage()
+  if (!store) return
+  try {
+    const start = draftKey(memberId, prefix)
+    const kept = keep === undefined ? undefined : draftKey(memberId, keep)
+    for (const key of ourKeys(store)) {
+      if (key.startsWith(start) && key !== kept) store.removeItem(key)
+    }
+  } catch {
+    // Refused: they expire on their own.
+  }
+}
+
 // Removes every expired or unreadable draft, of any member (AC-7). Runs at each school page load.
 export function pruneDrafts(now: number): void {
   const store = storage()

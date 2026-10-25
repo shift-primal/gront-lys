@@ -17,6 +17,8 @@ import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useRef, useState } from 'react'
 import { z } from 'zod'
 import { fieldMessage } from '#/features/cases/form-errors'
+import { draftKeys } from '#/features/drafts/keys'
+import { type DraftState, useDraft } from '#/features/drafts/use-draft'
 import {
   addChangeEntry,
   dismissChangeLine,
@@ -58,6 +60,15 @@ function useSubmit(onOpenChange: (open: boolean) => void) {
     onOpenChange(false)
   }
   return { failure, run }
+}
+
+// The line a dialog that came back with its draft shows (spec 0040, AC-4).
+function Restored({ draft }: { readonly draft: DraftState<unknown> }) {
+  return (
+    <InlineStatus tone="info">
+      {draft.restored ? m.draft_restored() : undefined}
+    </InlineStatus>
+  )
 }
 
 function DialogForm({
@@ -167,6 +178,12 @@ export function DismissDialog({
         }),
       ),
   })
+  // Kept while it is open, so Avbryt or closing drops it (spec 0040).
+  const draft = useDraft({
+    formKey: draftKeys.noticeDialog('dismiss', lineKey),
+    form,
+    enabled: open,
+  })
   return (
     <Dialog
       open={open}
@@ -176,6 +193,7 @@ export function DismissDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         {isStart ? (
           <InlineStatus tone="info">
             {m.notice_dismiss_start_note()}
@@ -234,6 +252,12 @@ export function AddEntryDialog({
     onSubmit: ({ value }) =>
       run(() => addChangeEntry({ data: { ...value, slug: schoolSlug } })),
   })
+  // Kept while it is open, so Avbryt or closing drops it (spec 0040).
+  const draft = useDraft({
+    formKey: draftKeys.noticeDialog('add'),
+    form,
+    enabled: open,
+  })
   return (
     <Dialog
       open={open}
@@ -242,6 +266,7 @@ export function AddEntryDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="topic">
           {(field) => (
             <Field

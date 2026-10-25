@@ -24,6 +24,9 @@ import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
 import { fieldMessage } from '#/features/cases/form-errors'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
+import { useDraftOpen } from '#/features/drafts/use-draft-reopen'
 import { OnceLink } from '#/features/invite/once-link'
 import type { Person } from './actions'
 import {
@@ -608,6 +611,14 @@ function InviteDialog({
     },
   })
 
+  // The names and address survive a reload, and the dialog opens again (spec 0040).
+  useDraftOpen(draftKeys.peopleDialog('invite'), () => onOpenChange(true))
+  const draft = useDraft({
+    formKey: draftKeys.peopleDialog('invite'),
+    form,
+    enabled: open,
+  })
+
   return (
     <Dialog
       open={open}
@@ -628,6 +639,9 @@ function InviteDialog({
           {m.people_queued({ email: sent.email })}
         </InlineStatus>
       ) : null}
+      <InlineStatus tone="info">
+        {draft.restored && !sent ? m.draft_restored() : undefined}
+      </InlineStatus>
       {sent ? null : (
         <form
           method="post"

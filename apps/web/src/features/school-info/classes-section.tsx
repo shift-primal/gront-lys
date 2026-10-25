@@ -7,6 +7,8 @@ import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Switch } from '@gront-lys/ui/switch'
 import { useState } from 'react'
 import { dayText } from '#/features/cases/labels'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraftReopen } from '#/features/drafts/use-draft-reopen'
 import { AddClassDialog, RemoveDialog, TeaDialog } from './class-dialogs'
 
 type Wanted =
@@ -41,6 +43,20 @@ export function ClassesSection({
     setDialog({ ...next, key: (dialog?.key ?? 0) + 1 })
     setOpen(true)
   }
+
+  // A dialog with a draft opens again after a reload (spec 0040, AC-4).
+  useDraftReopen(
+    draftKeys.classDialogs(),
+    ([kind, id]) => {
+      const row = current.find((c) => c.id === id)
+      if (kind === 'add') show({ kind: 'add' })
+      else if ((kind === 'tea' || kind === 'remove') && row) {
+        show({ kind, row })
+      } else return false
+      return true
+    },
+    !readOnly,
+  )
 
   return (
     <SectionBlock

@@ -33,11 +33,13 @@ import { InlineStatus } from '@gront-lys/ui/inline-status'
 import { Input, Textarea } from '@gront-lys/ui/input'
 import { Select } from '@gront-lys/ui/select'
 import { toast } from '@gront-lys/ui/toast'
-import { useForm, useStore } from '@tanstack/react-form'
+import { type AnyFormApi, useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { z } from 'zod'
 import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
+import { draftKeys } from '#/features/drafts/keys'
+import { type DraftState, useDraft } from '#/features/drafts/use-draft'
 import type {
   PlanExecutionView,
   PlanLineView,
@@ -85,6 +87,44 @@ type Answer =
 const withHealthHint = (hint?: string) =>
   hint ? `${hint} ${m.case_hint_health()}` : m.case_hint_health()
 
+type PlanDraftBase = { readonly id?: string; readonly version?: number }
+
+// A dialog's draft (spec 0040, AC-4): kept under the year, the dialog and its row, so the page can
+// open the same dialog again after a reload. It keeps the id the dialog made when it opened and the
+// version it was read at; after a stale answer the next press saves against the newest.
+function usePlanDraft(
+  form: AnyFormApi,
+  {
+    formKey,
+    base,
+    enabled,
+    id,
+  }: {
+    readonly formKey: string
+    readonly base: PlanDraftBase
+    readonly enabled?: boolean
+    readonly id?: { current: string }
+  },
+): DraftState<PlanDraftBase> {
+  return useDraft<PlanDraftBase>({
+    formKey,
+    form,
+    base,
+    enabled,
+    onRestore: (at) => {
+      if (id && typeof at.id === 'string') id.current = at.id
+    },
+  })
+}
+
+function Restored({ draft }: { readonly draft: DraftState<unknown> }) {
+  return (
+    <InlineStatus tone="info">
+      {draft.restored ? m.draft_restored() : undefined}
+    </InlineStatus>
+  )
+}
+
 // Runs one write; on success the page reloads, the dialog closes and a toast says what was saved.
 // A refusal stays in the dialog. While the write runs the dialog cannot be closed, so its answer
 // always lands somewhere (issue 167).
@@ -92,6 +132,8 @@ function useSubmit(
   year: number,
   onOpenChange: (open: boolean) => void,
   saved: () => string,
+  // A brought back draft moves past its old version once the page has the newer one.
+  onStale?: () => void,
 ) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
@@ -112,6 +154,7 @@ function useSubmit(
           answer.error === 'stale' ||
           answer.error === 'gap_reason_required'
         ) {
+          if (answer.error === 'stale') onStale?.()
           void router.invalidate()
         }
         return
@@ -337,6 +380,7 @@ export function CreatePlanDialog({
     year,
     onOpenChange,
     m.plan_saved_plan,
+    () => draft.againstNewest(),
   )
   const [suggestions, setSuggestions] = useState<Suggestions>({
     state: 'loading',
@@ -375,6 +419,11 @@ export function CreatePlanDialog({
         }),
       ),
   })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(year, 'create', 'new'),
+    base: { id: id.current },
+    id,
+  })
   return (
     <Dialog
       open
@@ -384,6 +433,7 @@ export function CreatePlanDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <p className="text-sm">
           {fromMonth === undefined
             ? m.plan_create_whole_year({ year })
@@ -540,6 +590,7 @@ export function LineDialog({
     year,
     onOpenChange,
     line ? m.plan_saved_change : m.plan_saved_line,
+    () => draft.againstNewest(),
   )
   // The month a new line starts in: this month in this year's plan, else January.
   const thisMonth =
@@ -580,7 +631,7 @@ export function LineDialog({
                 reason,
                 slug: schoolSlug,
                 lineId: line.id,
-                expectedVersion: line.version,
+                expectedVersion: draft.base().version ?? line.version,
               },
             })
           : addPlanLine({
@@ -594,6 +645,15 @@ export function LineDialog({
             }),
       )
     },
+  })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(
+      year,
+      line ? 'change' : 'line',
+      line?.id ?? memberId ?? 'none',
+    ),
+    base: { id: id.current, version: line?.version },
+    id,
   })
   const when = useStore(form.store, (s) => s.values.when)
   const error = (errors: readonly unknown[]) => planFieldError(errors, year)
@@ -618,6 +678,7 @@ export function LineDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         {line ? null : (
           <form.Field name="memberId">
             {(field) => (
@@ -868,6 +929,7 @@ export function RemoveLineDialog({
     year,
     onOpenChange,
     m.plan_saved_remove,
+    () => draft.againstNewest(),
   )
   const defaultValues: z.input<typeof reasonFields> = { reason: '' }
   const form = useForm({
@@ -880,10 +942,14 @@ export function RemoveLineDialog({
             reason: locked ? value.reason : '',
             slug: schoolSlug,
             lineId: line.id,
-            expectedVersion: line.version,
+            expectedVersion: draft.base().version ?? line.version,
           },
         }),
       ),
+  })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(year, 'remove', line.id),
+    base: { version: line.version },
   })
   const error = (errors: readonly unknown[]) => planFieldError(errors, year)
   return (
@@ -896,6 +962,7 @@ export function RemoveLineDialog({
       holdsUnsavedInput={locked}
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         {locked ? (
           <form.Field name="reason">
             {(field) => (
@@ -950,6 +1017,7 @@ export function WithdrawExecutionDialog({
     year,
     onOpenChange,
     m.plan_saved_withdraw,
+    () => draft.againstNewest(),
   )
   const defaultValues: z.input<typeof withdrawPlanExecutionFields> = {
     reason: '',
@@ -964,10 +1032,14 @@ export function WithdrawExecutionDialog({
             reason: value.reason,
             slug: schoolSlug,
             executionId: execution.id,
-            expectedVersion: execution.version,
+            expectedVersion: draft.base().version ?? execution.version,
           },
         }),
       ),
+  })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(year, 'withdraw', execution.id),
+    base: { version: execution.version },
   })
   const dirty = useStore(form.store, (s) => s.values.reason.trim() !== '')
   return (
@@ -980,6 +1052,7 @@ export function WithdrawExecutionDialog({
       holdsUnsavedInput={dirty}
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="reason">
           {(field) => (
             <Field
@@ -1040,6 +1113,7 @@ export function LockDialog({
     year,
     onOpenChange,
     m.plan_saved_lock,
+    () => draft.againstNewest(),
   )
   const defaultValues: PlanLockFieldsInput = { lockOn: plan.lockOn }
   const form = useForm({
@@ -1052,15 +1126,20 @@ export function LockDialog({
             ...planLockFields.parse(value),
             slug: schoolSlug,
             planId: plan.id,
-            expectedVersion: plan.version,
+            expectedVersion: draft.base().version ?? plan.version,
           },
         }),
       ),
+  })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(year, 'lock', 'plan'),
+    base: { version: plan.version },
   })
   const first = `${year}-01-01`
   return (
     <Dialog open onOpenChange={guard} title={m.plan_lock_title()}>
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="lockOn">
           {(field) => (
             <Field
@@ -1113,6 +1192,7 @@ export function MethodDialog({
     year,
     onOpenChange,
     m.plan_saved_method,
+    () => draft.againstNewest(),
   )
   const locked = plan.locked
   const defaultValues: PlanMethodFieldsInput = {
@@ -1130,10 +1210,14 @@ export function MethodDialog({
             reason: locked ? value.reason : '',
             slug: schoolSlug,
             planId: plan.id,
-            expectedVersion: plan.version,
+            expectedVersion: draft.base().version ?? plan.version,
           },
         }),
       ),
+  })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(year, 'method', 'plan'),
+    base: { version: plan.version },
   })
   const error = (errors: readonly unknown[]) => planFieldError(errors, year)
   return (
@@ -1144,6 +1228,7 @@ export function MethodDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="method">
           {(field) => (
             <Field
@@ -1221,6 +1306,7 @@ export function ExecutionDialog({
     year,
     onOpenChange,
     m.plan_saved_execution,
+    () => draft.againstNewest(),
   )
   const inYear = today.slice(0, 4) === String(year)
   const defaultValues: ExecutionFieldsInput = {
@@ -1244,6 +1330,11 @@ export function ExecutionDialog({
         }),
       ),
   })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(year, 'execution', line.id),
+    base: { id: id.current },
+    id,
+  })
   const error = (errors: readonly unknown[]) => planFieldError(errors, year)
   const last = `${year}-12-31`
   return (
@@ -1256,6 +1347,7 @@ export function ExecutionDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="doneOn">
           {(field) => (
             <Field
@@ -1408,6 +1500,11 @@ export function RedactPlanDialog({
       }
     },
   })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(year, 'redact', eventId ?? 'none'),
+    base: {},
+    enabled: eventId !== undefined,
+  })
 
   // Every way out forgets the reason and any refusal, so the next line starts empty.
   function close() {
@@ -1445,6 +1542,7 @@ export function RedactPlanDialog({
             </>
           }
         >
+          <Restored draft={draft} />
           <form.Field name="reason">
             {(field) => (
               <Field
@@ -1492,6 +1590,7 @@ export function ClosePlanDialog({
     year,
     onOpenChange,
     m.plan_saved_close,
+    () => draft.againstNewest(),
   )
   // The lines as they were when the dialog opened: a refusal reloads the page behind it, and the
   // fields must stay on the lines they were written for. A line added since is answered with
@@ -1524,10 +1623,14 @@ export function ClosePlanDialog({
             ...closePlanFields.parse(value),
             slug: schoolSlug,
             planId: plan.id,
-            expectedVersion: plan.version,
+            expectedVersion: draft.base().version ?? plan.version,
           },
         }),
       ),
+  })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(year, 'close', 'plan'),
+    base: { version: plan.version },
   })
   const dirty = useStore(form.store, (s) =>
     s.values.gapReasons.some(
@@ -1550,6 +1653,7 @@ export function ClosePlanDialog({
       holdsUnsavedInput={dirty}
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <section className="flex flex-col gap-4">
           <h3 className="text-lg">{m.plan_close_open_heading()}</h3>
           {open.length === 0 ? (
@@ -1635,6 +1739,7 @@ export function ReopenPlanDialog({
     year,
     onOpenChange,
     m.plan_saved_reopen,
+    () => draft.againstNewest(),
   )
   const defaultValues: z.input<typeof reopenPlanFields> = { reason: '' }
   const form = useForm({
@@ -1647,10 +1752,14 @@ export function ReopenPlanDialog({
             reason: value.reason,
             slug: schoolSlug,
             planId: plan.id,
-            expectedVersion: plan.version,
+            expectedVersion: draft.base().version ?? plan.version,
           },
         }),
       ),
+  })
+  const draft = usePlanDraft(form, {
+    formKey: draftKeys.planDialog(year, 'reopen', 'plan'),
+    base: { version: plan.version },
   })
   const dirty = useStore(form.store, (s) => s.values.reason.trim() !== '')
   return (
@@ -1663,6 +1772,7 @@ export function ReopenPlanDialog({
       holdsUnsavedInput={dirty}
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="reason">
           {(field) => (
             <Field

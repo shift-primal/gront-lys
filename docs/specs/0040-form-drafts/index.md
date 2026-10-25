@@ -1,7 +1,7 @@
 # 0040. Form drafts: keep what a person typed until they save or cancel
 
 **Date**: 2026-10-25
-**Status**: Proposed
+**Status**: Accepted (Kasper picked local storage for 24 hours, every school form, and reopening dialogs too, on 2026-10-25)
 
 Builds [issue 234](https://github.com/shift-primal/gront-lys-app/issues/234) (from the usertest of 2026-10-25, Silje T21). Amends [spec 0005](../0005-design-system-ui-foundation/index.md) (`Section` can open with a kept draft) and [spec 0032](../0032-ui-rework-sanntid/index.md) AC-16 (the leave check stays, and "Forlat siden" also drops the draft). Builds on [spec 0003](../0003-case-model/index.md)'s stale check for a draft someone else saved over.
 
@@ -24,7 +24,7 @@ Phones put a background tab away and reload it when the person comes back, so te
 - **AC-5** (removed): the draft is removed when its save succeeds, on Avbryt or closing the dialog, when the person leaves the form inside the app (after "Forlat siden" when the leave check asked), and when the input is changed back to what is saved.
 - **AC-6** (someone else saved): a draft keeps the version it was typed against. Saving a brought back draft after someone else saved the same section answers `stale` and shows the existing conflict view (spec 0003, "Se endringene", "Behold mine"), never writing over silently.
 - **AC-7** (whose): a draft is stored under the member id (one account in one school), so another account, or the same person in another school, never sees it. Sign out removes every draft in the browser. A draft older than 24 hours is never shown, and every school page load removes expired ones.
-- **AC-8** (which forms): every form inside `/s/<slug>/` is covered, plus "Meld et problem" (spec 0031). Never covered: sign in, forgot and reset password, two factor codes and setup, step up, password and email change, the invite page and the admin pages. No draft ever holds a password, a code or a token.
+- **AC-8** (which forms): every form inside `/s/<slug>/` is covered, plus "Meld et problem" (spec 0031). Never covered: sign in, forgot and reset password, two factor codes and setup, step up, password and email change, the invite page and the admin pages. No draft ever holds a password, a code or a token. A form with nothing to type (a confirm, a role pick, copying a link) keeps nothing. Three dialogs keep nothing on purpose: a case's "Fjern innhold" (opened from several places on one page, so a reload could not tell which to open, and its text is a reason for removing), the change notice's confirm only "Start" and "Send", and the TEA dialog on the readiness board (the same dialog under Klasser keeps its draft).
 - **AC-9** (no storage): when local storage is missing, full or refused (private mode, blocked site data), every form works exactly as today and no error is shown.
 - **AC-10** (gone or locked): a draft for a form the page no longer offers (the case closed, the role changed, the record deleted, the school closed read only) is never shown or applied, and expires on its own.
 - **AC-11** (leave check): the leave check (spec 0005 AC-8, spec 0032 AC-16) still asks before leaving or reloading with unsaved input; its text does not change.
@@ -48,7 +48,7 @@ See [rationale.md](rationale.md).
 |---|---|
 | `gl_draft:<memberId>:<formKey>` | JSON `{ v: 1, savedAt: <epoch ms>, values: <the form's values>, base?: <version and/or open id> }` |
 
-- `formKey` names the form and its record, built by one helper per form kind: `case:<caseId>:<section>`, `report:<kind>`, `followUp:new:<caseId>`, `meeting:new`, `hospitering:new`, `tea:new`, `plan:<year>:<dialog>:<lineId or new>`, `notice:<dialog>`, `school:<section>`, `class:<classKey or new>`, `teacher:<memberId>:<section>`, `competence:<teacherId>:<id or new>`, `people:<dialog>`, `problem`. The exact list is fixed in `features/drafts/keys.ts`.
+- `formKey` names the form and its record, built by one helper per form kind: `case:<caseId>:<section>`, `report:<kind>`, `followUp:new:<from>`, `meeting:new:<from>`, `hospitering:new:<from>`, `tea:new:<from>`, `caseDialog:<caseId>:<dialog>`, `plan:<year>:<dialog>:<lineId or new>`, `notice:<dialog>:<row or new>`, `school:<section>`, `class:<dialog>:<classKey or new>`, `teacher:<memberId>:<section>`, `teacherDialog:<memberId>:<dialog>:<row or new>`, `people:<dialog>:<row or new>`, `problem`. A page's dialogs share a prefix. The exact list is fixed in `features/drafts/keys.ts`.
 - `values` is the TanStack Form values object (strings, booleans, string arrays). On restore every field in the form's default values takes the draft's value only when the type matches; a draft with no matching field is dropped.
 - `base` is what the form must send with the save: the section version it was read at (AC-6) and the id made when it opened (AC-3, AC-4).
 
@@ -62,7 +62,8 @@ Client modules in `apps/web/src/features/drafts/`:
 |---|---|
 | `draft.ts` (pure) | `draftKey(memberId, formKey)`, `encodeDraft(values, base, now)`, `decodeDraft(raw, defaults, now)` (parses, checks `v`, the 24 hour age and field types; `undefined` when unusable) |
 | `storage.ts` (edge) | `readDraft`, `writeDraft`, `removeDraft`, `latestDraft(prefix)`, `pruneDrafts(now)`, `clearDrafts()`; every call in try/catch, a failure is a no op (AC-9) |
-| `use-draft.ts` | `useDraft({ formKey, form, base, enabled })`: subscribes to the form store, writes on every change while dirty and removes when not, writes again on `pagehide` and on `visibilitychange` to hidden; on mount reads the draft once, sets the fields and returns `{ restored, base, discard }`; removes the draft on unmount (an in app leave) |
+| `use-draft.ts` | `useDraft({ formKey, form, base, enabled })`: subscribes to the form store, writes on every change while dirty and removes when not, writes again on `pagehide` and on `visibilitychange` to hidden; on mount reads the draft once, sets the fields and returns `{ restored, base, againstNewest }` (`base()` is the draft's base while a brought back draft is open; `againstNewest()` moves past it after a stale answer, for "Behold mine"); removes the draft on unmount (an in app leave) |
+| `use-draft-reopen.ts` | `useDraftReopen(prefix, reopen)` for a page that holds its dialogs' state: on mount the newest fresh draft under the page's prefix is handed to `reopen` as its key parts, which opens that dialog for that row or answers false when the row is gone; every other draft under the prefix goes. `useDraftOpen(formKey, open)` for a dialog that holds its own open state |
 | `draft-scope.tsx` | `DraftMember` context: the school layout passes `memberId`; outside a school there is none and `useDraft` does nothing (AC-8) |
 
 `Section` (packages/ui) gains `restored?: boolean`: when it turns true while reading, the section enters edit mode without moving focus, scrolls into view and shows `strings.restored` (a new `UiStrings` entry) in its info status until the next save or cancel.
@@ -78,7 +79,7 @@ Client modules in `apps/web/src/features/drafts/`:
 | Keep a draft | base version | the version the form already sends (`expectedSectionVersion`, `expectedVersion`, plan line `version`) as shown when the draft was first kept |
 | Keep a draft | open id | the `useState(() => crypto.randomUUID())` id the form already makes |
 | Bring back | which section opens | a draft exists for that section's form key and the section is offered |
-| Bring back | which dialog opens | `latestDraft('<page prefix>')`: the newest `savedAt` under the page's key prefix whose row still exists |
+| Bring back | which dialog opens | `useDraftReopen` over `latestDraft('<page prefix>')`: the newest `savedAt` under the page's key prefix whose row still exists; for a dialog that holds its own state, `useDraftOpen` on its own key |
 | Bring back | the line | `draft_restored` message |
 | Expire | 24 hours | a constant `draftMaxAgeMs` in `draft.ts` |
 | Sign out | all drafts | `clearDrafts()` called in `signOut` before the request |
@@ -96,10 +97,10 @@ Client modules in `apps/web/src/features/drafts/`:
 **Critical test scenarios**:
 - Happy path (unit, `draft.test.ts`): encode then decode gives the values back; a 25 hour old draft, a wrong `v`, bad JSON and a type mismatch decode to `undefined`, verifies **AC-1**, **AC-7**.
 - Storage failure (unit, `storage.test.ts`): a throwing `localStorage` leaves every call a no op, verifies **AC-9**.
-- Section (unit, `section.test.tsx`): `restored` opens edit mode and shows the line without moving focus, verifies **AC-2**.
+- Section: `restored` opens edit mode in an effect, which a server render test cannot see, so the reload e2e checks it (open, the line, focus left alone), verifies **AC-2**.
 - Reload (e2e, `drafts.spec.ts`, phone width): type in "Skriv konklusjonen", reload, the section is open with the text and the line; Lagre removes the draft and a reload shows the read view, verifies **AC-1**, **AC-2**, **AC-5**.
 - Meld (e2e): type on Meld, reload, the text is back, submit makes one case, verifies **AC-3**.
-- Dialog (e2e): type in a plan line dialog, reload, the same dialog is open with the text, verifies **AC-4**.
+- Dialog (e2e): type in a plan line dialog, reload, the same dialog is open with the text, Avbryt removes the draft; the same for "Meld fra om et problem", whose dialog holds its own state, verifies **AC-4**, **AC-5**.
 - Stale (e2e or integration of the form): keep a draft, save the same section from a second context, reload and save: the conflict view shows, verifies **AC-6**.
 - Sign out (e2e): keep a draft, sign out, sign in: no draft, verifies **AC-7**.
 
@@ -119,7 +120,7 @@ The build approach is Tracer Bullet: one form end to end first, then every other
 
 *Milestone 2: dialogs*
 
-8. A `useDraftDialog(prefix)` helper for pages that hold dialog state, then the plan dialogs, the change notice dialogs, class dialogs, the case dialogs (move, redact, meeting move, more menu, hospitering flow), people and "Meld et problem", satisfies **AC-4**, **AC-5**, **AC-8**
+8. `useDraftReopen(prefix)` for pages that hold dialog state and `useDraftOpen(formKey)` for dialogs that hold their own, then the plan dialogs, the change notice dialogs, class dialogs, the case dialogs (move, redact, meeting move, more menu, hospitering flow), people and "Meld et problem", satisfies **AC-4**, **AC-5**, **AC-8**
 9. The dialog e2e test and the targeted unit tests, satisfies **AC-4**
 
 ## Consequences

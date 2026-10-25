@@ -16,6 +16,7 @@ import type { CasePageData } from './actions'
 import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
 import { type CancelWords, cancelWords } from './labels'
+import { useCaseDialogDraft } from './section-draft'
 import { moveCase } from './server'
 
 type Kind = 'cancel' | 'reopen'
@@ -154,7 +155,7 @@ function ReasonDialog({
             slug: schoolSlug,
             caseId: page.caseId,
             seenEventId: page.seenEventId,
-            expectedVersion: page.version,
+            expectedVersion: draft.base(),
             to: kind,
             reason: reasonForm.parse(value).reason,
           },
@@ -162,7 +163,10 @@ function ReasonDialog({
         if (!answer.ok) {
           setFailure(caseErrorText(answer.error))
           // The page takes the newer version and its lines, so trying again goes through.
-          if (answer.error === 'stale') await router.invalidate()
+          if (answer.error === 'stale') {
+            draft.againstNewest()
+            await router.invalidate()
+          }
           return
         }
         onOpenChange(false)
@@ -173,6 +177,16 @@ function ReasonDialog({
         setFailure(m.case_error_failed())
       }
     },
+  })
+
+  // The reason survives a reload, and the dialog opens again with it (spec 0040).
+  const draft = useCaseDialogDraft<number>({
+    page,
+    dialog: kind,
+    form,
+    open,
+    onOpen: () => onOpenChange(true),
+    base: page.version,
   })
 
   return (
@@ -204,6 +218,9 @@ function ReasonDialog({
             </>
           }
         >
+          <InlineStatus tone="info">
+            {draft.restored ? m.draft_restored() : undefined}
+          </InlineStatus>
           <form.Field name="reason">
             {(field) => (
               <Field

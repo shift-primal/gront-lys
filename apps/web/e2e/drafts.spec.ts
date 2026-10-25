@@ -165,3 +165,96 @@ test('Meld keeps its text through a reload, and sign out removes drafts', async 
   expect(await draftKeys(page)).toEqual([])
   await context.close()
 })
+
+// Spec 0040, AC-4, AC-5: a plan line dialog with a draft opens again after a reload, for the same
+// line, with the text; Avbryt removes the draft.
+test('a plan dialog opens again with its draft after a reload', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  const teacher = await data.account()
+  const memberId = await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Kari',
+    familyName: 'Nordmann',
+  })
+  const year = Number(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' })
+      .format(new Date())
+      .slice(0, 4),
+  )
+  await data.planLine({
+    schoolId: school.id,
+    year,
+    memberId,
+    topic: 'Årlig oppfølging',
+  })
+
+  const { context, page } = await signedInContext(
+    browser,
+    baseURL ?? '',
+    leader,
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, `/s/${school.slug}/arsplan`)
+  const group = page.getByRole('list', { name: 'Linjene for Kari Nordmann' })
+  await group
+    .getByRole('button', { name: 'Flere valg: Årlig oppfølging' })
+    .click()
+  await page.getByRole('menuitem', { name: 'Endre linje' }).click()
+  const change = page.getByRole('dialog', { name: 'Endre linje' })
+  await change.getByLabel('Hva det gjelder').fill('Kjøring i by')
+  await reload(page)
+
+  await expect(change).toBeVisible()
+  await expect(change.getByLabel('Hva det gjelder')).toHaveValue('Kjøring i by')
+  await expect(change).toContainText(restoredLine)
+  await change.getByRole('button', { name: 'Avbryt' }).click()
+  await expect(change).toBeHidden()
+  expect(await draftKeys(page)).toEqual([])
+  await reload(page)
+  await expect(change).toBeHidden()
+  await context.close()
+})
+
+// Spec 0040, AC-4: a dialog that holds its own open state ("Meld fra om et problem" in the shell)
+// opens again after a reload with its text; sending removes the draft.
+test('the problem report opens again with its text after a reload', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+
+  const { context, page } = await signedInContext(
+    browser,
+    baseURL ?? '',
+    leader,
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, `/s/${school.slug}/i-dag`)
+  await page.getByRole('button', { name: 'Konto' }).click()
+  await page.getByRole('menuitem', { name: 'Meld fra om et problem' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Meld fra om et problem' })
+  const text = dialog.getByRole('textbox', { name: 'Hva skjedde?' })
+  await text.fill('Knappen Lagre svarte ikke.')
+  await reload(page)
+
+  await expect(dialog).toBeVisible()
+  await expect(text).toHaveValue('Knappen Lagre svarte ikke.')
+  await expect(dialog).toContainText(restoredLine)
+  await dialog.getByRole('button', { name: 'Send' }).click()
+  await expect(dialog).toBeHidden()
+  expect(await draftKeys(page)).toEqual([])
+  await context.close()
+})

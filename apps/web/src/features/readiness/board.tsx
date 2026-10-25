@@ -182,6 +182,7 @@ export function ReadinessBoard({
           open
           onOpenChange={close}
           row={open.fix.row}
+          keepDraft={false}
         />
       ) : null}
     </div>

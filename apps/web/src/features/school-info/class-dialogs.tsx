@@ -12,6 +12,8 @@ import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
 import { z } from 'zod'
 import { fieldMessage } from '#/features/cases/form-errors'
+import { draftKeys } from '#/features/drafts/keys'
+import { type DraftState, useDraft } from '#/features/drafts/use-draft'
 import { addOfferedClass, removeOfferedClass, setClassTeaDate } from './server'
 import { refusalText } from './words'
 
@@ -23,6 +25,15 @@ type DialogProps = {
   readonly today: string
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
+}
+
+// The line a dialog that came back with its draft shows (spec 0040, AC-4).
+function Restored({ draft }: { readonly draft: DraftState<unknown> }) {
+  return (
+    <InlineStatus tone="info">
+      {draft.restored ? m.draft_restored() : undefined}
+    </InlineStatus>
+  )
 }
 
 type Answer =
@@ -97,6 +108,12 @@ export function AddClassDialog({
     onSubmit: ({ value }) =>
       run(() => addOfferedClass({ data: { ...value, slug: schoolSlug } })),
   })
+  // Kept while it is open, so Avbryt or closing drops it (spec 0040).
+  const draft = useDraft({
+    formKey: draftKeys.classDialog('add'),
+    form,
+    enabled: open && options.length > 0,
+  })
   return (
     <Dialog
       open={open}
@@ -109,6 +126,7 @@ export function AddClassDialog({
         <InlineStatus tone="info">{m.schoolinfo_add_none_left()}</InlineStatus>
       ) : (
         <DialogForm onSubmit={() => void form.handleSubmit()}>
+          <Restored draft={draft} />
           <form.Field name="classCode">
             {(field) => (
               <Field
@@ -180,7 +198,11 @@ export function TeaDialog({
   open,
   onOpenChange,
   row,
-}: DialogProps & { readonly row: OfferedClass }) {
+  keepDraft = true,
+}: DialogProps & {
+  readonly row: OfferedClass
+  readonly keepDraft?: boolean
+}) {
   const { failure, run, running } = useSubmit(onOpenChange)
   const form = useForm({
     defaultValues: { confirmedOn: row.teaConfirmedOn ?? today },
@@ -191,11 +213,19 @@ export function TeaDialog({
           data: {
             slug: schoolSlug,
             id: row.id,
-            version: row.version,
+            version: draft.base(),
             confirmedOn: value.confirmedOn,
           },
         }),
       ),
+  })
+  // Kept while it is open, with the version it was read at (spec 0040). The readiness board's
+  // shortcut keeps none: it has no list to open the dialog from again.
+  const draft = useDraft<number>({
+    formKey: draftKeys.classDialog('tea', row.id),
+    form,
+    base: row.version,
+    enabled: open && keepDraft,
   })
   return (
     <Dialog
@@ -206,6 +236,7 @@ export function TeaDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="confirmedOn">
           {(field) => (
             <Field
@@ -286,10 +317,17 @@ export function RemoveDialog({
             ...value,
             slug: schoolSlug,
             id: row.id,
-            version: row.version,
+            version: draft.base(),
           },
         }),
       ),
+  })
+  // Kept while it is open, with the version it was read at (spec 0040).
+  const draft = useDraft<number>({
+    formKey: draftKeys.classDialog('remove', row.id),
+    form,
+    base: row.version,
+    enabled: open,
   })
   return (
     <Dialog
@@ -300,6 +338,7 @@ export function RemoveDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="removedOn">
           {(field) => (
             <Field

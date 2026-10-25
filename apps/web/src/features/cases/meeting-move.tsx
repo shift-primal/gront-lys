@@ -17,6 +17,7 @@ import { useState } from 'react'
 import type { CasePageData, DocumentData } from './actions'
 import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
+import { useCaseDialogDraft } from './section-draft'
 import { moveMeeting } from './server'
 
 const text = (value: unknown) =>
@@ -74,8 +75,8 @@ export function MoveMeetingButton({
             slug: schoolSlug,
             caseId: page.caseId,
             seenEventId: page.seenEventId,
-            expectedVersion: page.version,
-            expectedPlanVersion: doc.version,
+            expectedVersion: draft.base().version,
+            expectedPlanVersion: draft.base().planVersion,
             dueOn: parsed.dueOn,
             plan: {
               startsAt: parsed.startsAt,
@@ -92,7 +93,10 @@ export function MoveMeetingButton({
               ? m.form_error_required()
               : caseErrorText(answer.error),
           )
-          if (answer.error === 'stale') await router.invalidate()
+          if (answer.error === 'stale') {
+            draft.againstNewest()
+            await router.invalidate()
+          }
           return
         }
         // Reload first, so the page behind the dialog has the new version when it closes and the
@@ -104,6 +108,19 @@ export function MoveMeetingButton({
         setFailure(m.case_error_failed())
       }
     },
+  })
+
+  // What was typed survives a reload, with the versions it was typed against (spec 0040).
+  const draft = useCaseDialogDraft<{
+    readonly version: number
+    readonly planVersion: number | undefined
+  }>({
+    page,
+    dialog: 'moveMeeting',
+    form,
+    open,
+    onOpen: () => setOpen(true),
+    base: { version: page.version, planVersion: doc.version },
   })
 
   function openDialog() {
@@ -154,6 +171,9 @@ export function MoveMeetingButton({
                 void form.handleSubmit()
               }}
             >
+              <InlineStatus tone="info">
+                {draft.restored ? m.draft_restored() : undefined}
+              </InlineStatus>
               <form.Field name="dueOn">
                 {(field) => (
                   <Field

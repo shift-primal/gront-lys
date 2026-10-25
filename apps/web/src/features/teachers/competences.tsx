@@ -18,6 +18,9 @@ import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { z } from 'zod'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
+import { useDraftReopen } from '#/features/drafts/use-draft-reopen'
 import type { TeacherCardView } from './actions'
 import {
   addTeacherCompetence,
@@ -58,6 +61,18 @@ export function CompetenceSection({
     if (!isOpen) setOpen(undefined)
   }
   const { current, expired } = card.competences
+  // A competence dialog with a draft opens again after a reload (spec 0040, AC-4).
+  useDraftReopen(
+    `${draftKeys.teacherDialogs(card.memberId)}competence:`,
+    ([id]) => {
+      const row = [...current, ...expired].find((r) => r.id === id)
+      if (id === 'new') start({ kind: 'add' })
+      else if (row) start({ kind: 'edit', row })
+      else return false
+      return true
+    },
+    editable,
+  )
   const list = (rows: readonly CompetenceRow[]) => (
     <ul className="flex flex-col divide-y divide-border border-y border-border">
       {rows.map((row) => (
@@ -227,13 +242,20 @@ function CompetenceDialog({
                 ...value,
                 slug: schoolSlug,
                 id: row.id,
-                version: row.version,
+                version: draft.base() ?? row.version,
               },
             })
           : addTeacherCompetence({
               data: { ...value, slug: schoolSlug, memberId },
             }),
       ),
+  })
+  // Kept while it is open, with the version it was read at (spec 0040).
+  const draft = useDraft<number | undefined>({
+    formKey: draftKeys.teacherDialog(memberId, 'competence', row?.id),
+    form,
+    base: row?.version,
+    enabled: open,
   })
   const text = (
     name: 'description' | 'issuer',
@@ -294,6 +316,9 @@ function CompetenceDialog({
       }
       holdsUnsavedInput
     >
+      <InlineStatus tone="info">
+        {draft.restored ? m.draft_restored() : undefined}
+      </InlineStatus>
       <form
         method="post"
         noValidate
