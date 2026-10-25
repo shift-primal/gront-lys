@@ -84,7 +84,7 @@ export type TeacherListRow = {
   readonly firstAidMissing: boolean
   // "Klasser" (spec 0015, AC-12): active class codes in class order, and "(venter)".
   readonly classes: readonly string[]
-  readonly classesWaiting: boolean
+  readonly classesWaiting: readonly string[]
   // "Regodkjenning" (spec 0030, AC-10): the approval period's end.
   readonly periodEndsOn: string | undefined
 }

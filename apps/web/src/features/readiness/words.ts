@@ -21,6 +21,12 @@ const partOf = (gap: Gap) => (gap.part ? partWord(gap.part) : '')
 
 const countOf = (gap: Gap) => gap.count ?? 0
 
+// A gap's React key: everything its words name, so two etterutdanning parts due on the same day
+// stay two keys (usertest 2026-10-25).
+export function gapKey(gap: Gap): string {
+  return [gap.kind, gap.classLabel, gap.part, gap.year, gap.date].join('-')
+}
+
 const gapWords: Readonly<Record<Kind, (gap: Gap) => string>> = {
   no_leader: () => m.readiness_gap_no_leader(),
   not_covered: (gap) =>
@@ -29,7 +35,10 @@ const gapWords: Readonly<Record<Kind, (gap: Gap) => string>> = {
           name: gap.name,
           klasse: classOf(gap),
         })
-      : m.readiness_gap_not_covered({ klasse: classOf(gap) }),
+      : gap.inDeputyArea
+        ? m.readiness_gap_not_covered({ klasse: classOf(gap) })
+        : // Only AM146, A1, A2, A and T can have a medansvarlig (tof § 6-6 (5)).
+          m.readiness_gap_not_covered_leader({ klasse: classOf(gap) }),
   no_teacher: (gap) => m.readiness_gap_no_teacher({ klasse: classOf(gap) }),
   cover_expiring: (gap) =>
     m.readiness_gap_cover_expiring({ klasse: classOf(gap), date: dateOf(gap) }),

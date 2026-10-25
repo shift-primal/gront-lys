@@ -31,7 +31,7 @@ import type {
   ReadinessGapView,
   ReadinessView,
 } from './actions'
-import { gapText, ruleWords, statusWord } from './words'
+import { gapKey, gapText, ruleWords, statusWord } from './words'
 
 type Gap = ReadinessGapView<ClassGapKind | PersonGapKind | SchoolGapKind>
 type Dialog = Extract<ReadinessFixView, { kind: 'confirm' | 'tea' }>
@@ -253,7 +253,7 @@ function GapList({
   return (
     <ul className="flex flex-col gap-3">
       {gaps.map((gap) => (
-        <li key={`${gap.kind}-${gap.classLabel ?? ''}-${gap.date ?? ''}`}>
+        <li key={gapKey(gap)}>
           <GapLine gap={gap} {...props} />
         </li>
       ))}
