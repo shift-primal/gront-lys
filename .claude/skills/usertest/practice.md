@@ -39,7 +39,7 @@ Not "compliance". These are the worries that make a faglig leder open anything a
 - **TABS:** the school's administration system (bookings, calendar, the undervisningsplaner and how the training is recorded). The office lives in it; tilsynet looks in it too (bekreftet). Grønt Lys does not replace it.
 - **Owner or daglig leder:** pays, wants to know "are we in order?", rarely knows the rules.
 - **Trafikkstasjonen and tilsynet:** Statens vegvesen. Calls about registrations; comes for tilsyn.
-- **Each school's own routines.** The law says the faglig leder must make sure the training is right (lov: tof § 6-6 (1)); it does not say who fixes a TSK entry, who closes an avvik or how a complaint is handled. Those are the school's own routines, and schools differ. Nord's (the teacher who held the lesson or the faglig leder fixes TSK, the faglig leder closes every avvik, a complaint becomes a talk with the teacher) are one plausible set (praksis). A persona flags the app when it forces one routine on everyone, not when a school does it another way.
+- **Each school's own routines.** The law says the faglig leder must make sure the training is right (lov: tof § 6-6 (1)); it does not say who fixes a TSK entry, who closes an avvik or how a complaint is handled. Those are the school's own routines, and schools differ. What one school does (bekreftet, 2026-10-25): the faglig leder or the school's HMS-ansvarlig closes an avvik; when the teacher who held the lesson is away, the faglig leder fixes the TSK entry; a complaint goes to the office first, and if it is about the training, on to the teacher or the faglig leder. A persona flags the app when it forces one routine on everyone, not when a school does it another way.
 
 ## A real week
 
