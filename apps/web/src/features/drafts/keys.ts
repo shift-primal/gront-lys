@@ -3,12 +3,14 @@
 // can find the one to open again (AC-4).
 export const draftKeys = {
   caseSection: (caseId: string, section: string) => `case:${caseId}:${section}`,
+  // Apart from the sections: a deviation has both "Ansvar og frist" (`facts`) and a Fakta
+  // entries section (key `facts`).
+  caseEntries: (caseId: string, key: string) => `case:${caseId}:entries:${key}`,
   report: (kind: string) => `report:${kind}`,
   newFollowUp: (from: string) => `followUp:new:${from}`,
   newMeeting: (from: string) => `meeting:new:${from}`,
   newHospitering: (from: string) => `hospitering:new:${from}`,
   newTea: (from: string) => `tea:new:${from}`,
-  caseDialogs: (caseId: string) => `caseDialog:${caseId}:`,
   caseDialog: (caseId: string, dialog: string) =>
     `caseDialog:${caseId}:${dialog}`,
   planDialogs: (year: number) => `plan:${year}:`,
@@ -25,7 +27,6 @@ export const draftKeys = {
   teacherDialogs: (memberId: string) => `teacherDialog:${memberId}:`,
   teacherDialog: (memberId: string, dialog: string, row = 'new') =>
     `teacherDialog:${memberId}:${dialog}:${row}`,
-  peopleDialogs: () => 'people:',
   peopleDialog: (dialog: string, row = 'new') => `people:${dialog}:${row}`,
   problem: () => 'problem',
 } as const

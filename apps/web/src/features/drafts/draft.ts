@@ -17,6 +17,9 @@ export type Draft<V, B> = {
   // What the save must send, as it was when the text was typed: the version (AC-6) and the id
   // a new record's form made when it opened (AC-3, AC-4).
   readonly base: B | undefined
+  // False for a draft stored before it had a base field; true when it was typed against
+  // nothing yet (`undefined`, stored as `null`).
+  readonly hasBase: boolean
 }
 
 type Stored = {
@@ -31,7 +34,8 @@ export function encodeDraft(
   base: unknown,
   now: number,
 ): string {
-  const stored: Stored = { v: 1, savedAt: now, values, base }
+  // `null` keeps "typed before there was a version" through JSON, which drops `undefined`.
+  const stored: Stored = { v: 1, savedAt: now, values, base: base ?? null }
   return JSON.stringify(stored)
 }
 
@@ -85,7 +89,8 @@ export function decodeDraft<V extends Readonly<Record<string, unknown>>, B>(
   return {
     savedAt,
     values: merged as V,
-    base: parsed.base as B | undefined,
+    base: (parsed.base ?? undefined) as B | undefined,
+    hasBase: 'base' in parsed,
   }
 }
 

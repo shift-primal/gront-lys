@@ -43,7 +43,12 @@ type Answer =
 // Runs one save and answers whether it went through; a refusal's words land in `setFailure`.
 // `running` covers a save started outside the form's own submit ("Fjern datoen"), so it can't
 // be sent twice (issue 164).
-function useSubmit(onOpenChange: (open: boolean) => void) {
+// On a stale answer `onStale` lets a brought back draft save against the newest version next
+// (spec 0040, AC-6), and the page takes that version.
+function useSubmit(
+  onOpenChange: (open: boolean) => void,
+  onStale?: () => void,
+) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
   const [running, setRunning] = useState(false)
@@ -58,6 +63,10 @@ function useSubmit(onOpenChange: (open: boolean) => void) {
       }
       if (!answer.ok) {
         setFailure(refusalText(answer.error))
+        if (answer.error === 'stale' && onStale) {
+          onStale()
+          await router.invalidate()
+        }
         return
       }
       await router.invalidate()
@@ -203,7 +212,9 @@ export function TeaDialog({
   readonly row: OfferedClass
   readonly keepDraft?: boolean
 }) {
-  const { failure, run, running } = useSubmit(onOpenChange)
+  const { failure, run, running } = useSubmit(onOpenChange, () =>
+    draft.againstNewest(),
+  )
   const form = useForm({
     defaultValues: { confirmedOn: row.teaConfirmedOn ?? today },
     validators: { onSubmit: z.object({ confirmedOn: z.string().min(1) }) },
@@ -304,7 +315,7 @@ export function RemoveDialog({
   onOpenChange,
   row,
 }: DialogProps & { readonly row: OfferedClass }) {
-  const { failure, run } = useSubmit(onOpenChange)
+  const { failure, run } = useSubmit(onOpenChange, () => draft.againstNewest())
   const form = useForm({
     defaultValues: { removedOn: today, reason: '' },
     validators: {

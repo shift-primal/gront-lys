@@ -455,8 +455,11 @@ function CountDialog({
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
-  const defaults = (): CountHospiteringFormInput => ({
-    id: crypto.randomUUID(),
+  // Made once per opening, not per render: the draft watches the form, and a new default each
+  // render would never settle.
+  const [id, setId] = useState(() => crypto.randomUUID())
+  const defaults = (fresh = id): CountHospiteringFormInput => ({
+    id: fresh,
     lineId: offer.lines.length === 1 ? (offer.lines[0]?.id ?? '') : '',
     caseId: page.caseId,
     note: offer.note,
@@ -493,7 +496,9 @@ function CountDialog({
   })
 
   function openDialog() {
-    form.reset(defaults())
+    const next = crypto.randomUUID()
+    setId(next)
+    form.reset(defaults(next))
     setFailure(undefined)
     setOpen(true)
   }

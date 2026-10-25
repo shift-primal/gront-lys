@@ -144,7 +144,12 @@ test('a changed organisasjonsnummer asks before it saves', async ({
   ).toBeVisible()
   await noAxeViolations(page)
   await confirm.getByRole('button', { name: 'Avbryt' }).click()
+  // A reload brings the unsaved number back (spec 0040); cancelling it leaves the saved one.
   await open(page, `/s/${school.slug}/skole`)
+  await expect(identity.getByLabel('Organisasjonsnummer')).toHaveValue(
+    '923 456 783',
+  )
+  await identity.getByRole('button', { name: 'Avbryt' }).click()
   await expect(identity.getByText('910000004')).toBeVisible()
 
   await identity.getByRole('button', { name: 'Endre' }).click()

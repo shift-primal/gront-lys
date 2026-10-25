@@ -31,12 +31,16 @@ export function useDraft<B = undefined>({
   form,
   base,
   enabled = true,
+  follow = false,
   onRestore,
 }: {
   readonly formKey: string
   readonly form: AnyFormApi
   readonly base?: B
   readonly enabled?: boolean
+  // The base is page state the draft should follow (the entry a correction is for), not a
+  // version to check against: it is stored as it is now, never pinned.
+  readonly follow?: boolean
   // For a form that keeps more than its values (the start a diff is made against).
   readonly onRestore?: (base: B) => void
 }): DraftState<B> {
@@ -47,13 +51,24 @@ export function useDraft<B = undefined>({
   const active = enabled && memberId !== undefined
   // The brought back base, until the form is saved or "Behold mine" moves past it.
   const kept = useRef<{ readonly base: B } | undefined>(undefined)
+  // The base the text was first typed against, pinned so a stale answer and the reload the
+  // page then does cannot move the stored draft onto the newer version (AC-6).
+  const pinned = useRef<{ readonly base: B } | undefined>(undefined)
   const own = useRef(base as B)
   own.current = base as B
-  // Stable: it reads the refs when it runs.
+  // Stable: they read the refs when they run.
   const current = useCallback(
     () => (kept.current ? kept.current.base : own.current),
     [],
   )
+  const stored = useCallback((): B => {
+    if (follow) return own.current
+    if (kept.current) return kept.current.base
+    pinned.current ??= { base: own.current }
+    return pinned.current.base
+  }, [follow])
+  // A followed base changes without a keystroke (Rett on another entry): write again then too.
+  const followed = follow ? JSON.stringify(base ?? null) : ''
   const latest = useRef(values)
   latest.current = values
   const ready = useRef(false)
@@ -73,8 +88,9 @@ export function useDraft<B = undefined>({
       for (const [name, value] of Object.entries(draft.values)) {
         form.setFieldValue(name, value, { dontValidate: true })
       }
-      kept.current = { base: draft.base ?? (base as B) }
-      onRestore?.(kept.current.base)
+      const at = (draft.hasBase ? draft.base : base) as B
+      kept.current = { base: at }
+      onRestore?.(at)
       setRestored(true)
     } else {
       removeDraft(memberId, formKey)
@@ -88,19 +104,22 @@ export function useDraft<B = undefined>({
 
   // Saved or cancelled: the brought back state ends with it.
   useEffect(() => {
-    if (dirty || !restored) return
+    if (dirty) return
+    pinned.current = undefined
+    if (!restored) return
     kept.current = undefined
     setRestored(false)
   }, [dirty, restored])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `followed` changes when a followed base does, which `stored` reads from a ref
   useEffect(() => {
     if (!active || !ready.current) return
     if (dirty) {
-      writeDraft(memberId, formKey, encodeDraft(values, current(), Date.now()))
+      writeDraft(memberId, formKey, encodeDraft(values, stored(), Date.now()))
     } else {
       removeDraft(memberId, formKey)
     }
-  }, [active, memberId, formKey, values, dirty, current])
+  }, [active, memberId, formKey, values, dirty, stored, followed])
 
   // The moment a phone puts the tab away, write once more so the last keystroke is kept.
   useEffect(() => {
@@ -110,7 +129,7 @@ export function useDraft<B = undefined>({
       writeDraft(
         memberId,
         formKey,
-        encodeDraft(latest.current, current(), Date.now()),
+        encodeDraft(latest.current, stored(), Date.now()),
       )
     }
     const onVisibility = () => {
@@ -122,13 +141,14 @@ export function useDraft<B = undefined>({
       window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [active, dirty, memberId, formKey, current])
+  }, [active, dirty, memberId, formKey, stored])
 
   return {
     restored,
     base: current,
     againstNewest: () => {
       kept.current = undefined
+      pinned.current = { base: own.current }
     },
   }
 }

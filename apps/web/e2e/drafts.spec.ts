@@ -258,3 +258,54 @@ test('the problem report opens again with its text after a reload', async ({
   expect(await draftKeys(page)).toEqual([])
   await context.close()
 })
+
+// Spec 0040, AC-6: a draft keeps the version it was first typed against. The stale answer
+// reloads the page's data, and text typed after it, then a reload, still shows the conflict
+// instead of saving over the other person's text.
+test('a draft that met a conflict still shows it after a reload', async ({
+  browser,
+  baseURL,
+  data,
+}) => {
+  test.slow()
+  const school = await data.school()
+  const leader = await data.account()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+
+  const asLeader = await signedInContext(browser, baseURL ?? '', leader)
+  const page = asLeader.page
+  await page.setViewportSize({ width: 390, height: 844 })
+  await report(page, `/s/${school.slug}`, 'Blinklyset ble glemt')
+  const address = page.url()
+  const conclusion = page.getByRole('region', { name: 'Konklusjon' })
+  await unfold(page, 'Konklusjon')
+  await conclusion.getByRole('button', { name: 'Endre' }).click()
+  await conclusion.getByLabel('Konklusjonen din').fill('Eleven glemte blinken.')
+
+  const other = await signedInContext(browser, baseURL ?? '', leader)
+  await open(other.page, address)
+  const theirs = other.page.getByRole('region', { name: 'Konklusjon' })
+  await unfold(other.page, 'Konklusjon')
+  await theirs.getByRole('button', { name: 'Endre' }).click()
+  await theirs.getByLabel('Konklusjonen din').fill('Avklart med eleven.')
+  await theirs.getByLabel('Utfall').selectOption({ label: 'Bekreftet' })
+  await theirs.getByRole('button', { name: 'Lagre' }).click()
+  await expect(theirs).toContainText('Avklart med eleven.')
+  await other.context.close()
+
+  await conclusion.getByLabel('Utfall').selectOption({ label: 'Bekreftet' })
+  await conclusion.getByRole('button', { name: 'Lagre' }).click()
+  const conflict = 'Noen andre har endret saken mens du skrev.'
+  await expect(conclusion).toContainText(conflict)
+  await conclusion
+    .getByLabel('Konklusjonen din')
+    .fill('Eleven glemte blinken i rundkjøringen.')
+  await reload(page)
+
+  await expect(conclusion.getByLabel('Konklusjonen din')).toHaveValue(
+    'Eleven glemte blinken i rundkjøringen.',
+  )
+  await conclusion.getByRole('button', { name: 'Lagre' }).click()
+  await expect(conclusion).toContainText(conflict)
+  await asLeader.context.close()
+})

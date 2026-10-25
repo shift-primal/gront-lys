@@ -21,7 +21,7 @@ import { Timeline } from '@gront-lys/ui/timeline'
 import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
 import { Link, useRouter } from '@tanstack/react-router'
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { z } from 'zod'
 import { draftKeys } from '#/features/drafts/keys'
 import { useDraft } from '#/features/drafts/use-draft'
@@ -196,8 +196,9 @@ export function EntriesSection({
   const [busyShare, setBusyShare] = useState<string | undefined>()
   // The entry "Fjern innhold" was pressed on (spec 0024, AC-2).
   const [redacting, setRedacting] = useState<string | undefined>()
-  // A new id for each entry, so a double submit adds one.
-  const entryId = useRef<string | undefined>(undefined)
+  // A new id for each entry, so a double submit adds one. Made when the form starts and kept in
+  // its draft, so a submit after a reload adds one too (spec 0040, AC-3).
+  const [entryId, setEntryId] = useState<string>(() => crypto.randomUUID())
   const statements = section.key === 'statements'
   const decisions = section.key === 'decisions'
   const words = entryWords[section.key]
@@ -225,7 +226,6 @@ export function EntriesSection({
     },
     onSubmit: async ({ value }) => {
       setFailure(undefined)
-      entryId.current ??= crypto.randomUUID()
       const text = value.text.trim()
       try {
         const answer = await addCaseEntry({
@@ -233,7 +233,7 @@ export function EntriesSection({
             slug: schoolSlug,
             caseId: page.caseId,
             seenEventId: page.seenEventId,
-            id: entryId.current,
+            id: entryId,
             key: section.key,
             content: statements
               ? { text, givenBy: value.givenBy }
@@ -248,7 +248,7 @@ export function EntriesSection({
           setFailure(caseErrorText(answer.error))
           return
         }
-        entryId.current = undefined
+        setEntryId(crypto.randomUUID())
         setCorrecting(undefined)
         form.reset()
         await router.invalidate()
@@ -259,13 +259,18 @@ export function EntriesSection({
   })
 
   // An entry typed but not added yet, and the entry it corrects, survive a reload (spec 0040).
-  const draft = useDraft<{ readonly correctsEventId?: string }>({
-    formKey: draftKeys.caseSection(page.caseId, section.key),
+  const draft = useDraft<{
+    readonly correctsEventId?: string
+    readonly entryId?: string
+  }>({
+    formKey: draftKeys.caseEntries(page.caseId, section.key),
     form,
-    base: { correctsEventId: correcting?.id },
+    base: { correctsEventId: correcting?.id, entryId },
     enabled: section.canAdd,
+    follow: true,
     onRestore: (at) => {
-      setCorrecting(section.entries.find((e) => e.id === at.correctsEventId))
+      setCorrecting(section.entries.find((e) => e.id === at?.correctsEventId))
+      if (typeof at?.entryId === 'string') setEntryId(at.entryId)
     },
   })
 
@@ -384,7 +389,7 @@ export function EntriesSection({
                         variant="ghost"
                         onClick={() => {
                           setCorrecting(entry)
-                          entryId.current = undefined
+                          setEntryId(crypto.randomUUID())
                           if (decisions) {
                             form.setFieldValue(
                               'needsFollowUp',

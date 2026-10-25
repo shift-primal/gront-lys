@@ -49,7 +49,7 @@ export function ClassesSection({
     draftKeys.classDialogs(),
     ([kind, id]) => {
       const row = current.find((c) => c.id === id)
-      if (kind === 'add') show({ kind: 'add' })
+      if (kind === 'add' && addable.length > 0) show({ kind: 'add' })
       else if ((kind === 'tea' || kind === 'remove') && row) {
         show({ kind, row })
       } else return false

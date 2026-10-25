@@ -186,7 +186,12 @@ function CompetenceItem({
 }
 
 // Runs one save and answers whether it went through; a refusal's words land in `failure`.
-function useSubmit(onOpenChange: (open: boolean) => void) {
+// On a stale answer `onStale` lets a brought back draft save against the newest version next
+// (spec 0040, AC-6), and the page takes that version.
+function useSubmit(
+  onOpenChange: (open: boolean) => void,
+  onStale?: () => void,
+) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
   async function run(send: () => Promise<Answer>) {
@@ -198,6 +203,10 @@ function useSubmit(onOpenChange: (open: boolean) => void) {
     }
     if (!answer.ok) {
       setFailure(refusalText(answer.error))
+      if (answer.error === 'stale' && onStale) {
+        onStale()
+        await router.invalidate()
+      }
       return
     }
     await router.invalidate()
@@ -222,7 +231,7 @@ function CompetenceDialog({
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
 }) {
-  const { failure, run } = useSubmit(onOpenChange)
+  const { failure, run } = useSubmit(onOpenChange, () => draft.againstNewest())
   const defaults: z.input<typeof teacherCompetenceFields> = {
     kind: row?.kind ?? 'teacher_training',
     description: row?.description ?? '',

@@ -35,8 +35,23 @@ describe('drafts', () => {
         due: '2026-11-01',
       },
       base: { version: 3, seenEventId: 'e1' },
+      hasBase: true,
     })
     expect(savedAtOf(raw)).toBe(now)
+  })
+
+  it('keeps "typed against nothing" apart from an old draft with no base', () => {
+    const none = decodeDraft(
+      encodeDraft({ title: 'x' }, undefined, now),
+      defaults,
+      now,
+    )
+    expect(none).toMatchObject({ base: undefined, hasBase: true })
+    const old = JSON.stringify({ v: 1, savedAt: now, values: { title: 'x' } })
+    expect(decodeDraft(old, defaults, now)).toMatchObject({
+      base: undefined,
+      hasBase: false,
+    })
   })
 
   it('keeps the default where the draft has another shape or no field', () => {

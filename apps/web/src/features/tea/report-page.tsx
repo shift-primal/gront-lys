@@ -114,7 +114,7 @@ export function TeaReportPage({
   // What was typed survives the phone dropping the page, with the id made when it opened, so
   // a submit after a reload still makes one case (spec 0040, AC-3).
   const draft = useDraft<typeof id>({
-    formKey: draftKeys.newTea('none'),
+    formKey: draftKeys.newTea(options.teacherMemberId ?? 'none'),
     form,
     base: id,
     onRestore: (at) => {
