@@ -642,6 +642,105 @@ describe('cover after a lost right (spec 0023 amended, AC-23 and AC-24)', () => 
   })
 })
 
+describe('a class that hangs on one lapsing approval (issue 238)', () => {
+  // Kristian at Nord: medansvarlig for MC and its only cover, his MC part missing.
+  const end = '2026-12-31'
+  const period = { startsOn: '2025-01-01', endsOn: end }
+  const general = {
+    id: 'ce-general',
+    part: 'general',
+    completedOn: '2025-03-01',
+  } as const
+  const deputy = (over: Partial<ReadinessMember> = {}) =>
+    member('k', {
+      role: 'deputy_lead',
+      approvalPeriod: period,
+      continuingEducation: [general],
+      authorisations: [auth('A', end), auth('A2', end)],
+      ...over,
+    })
+  const onDay = (day: string, members: readonly ReadinessMember[]) =>
+    readiness(facts(['A', 'A2', 'B'], members, { mc: 'k' }), day)
+  const gapsOf = (day: string, members: readonly ReadinessMember[]) =>
+    onDay(day, members).classes.map((c) => [
+      c.code,
+      c.tone,
+      c.gaps.filter((g) => g.kind === 'cover_lapsing').map((g) => g.part),
+    ])
+
+  it('turns red 90 days before the end, naming the part, the person and the end', () => {
+    const k = deputy()
+    expect(gapsOf('2026-10-01', [leader(auth('B')), k])).toEqual([
+      ['A2', 'ok', []],
+      ['A', 'ok', []],
+      ['B', 'ok', []],
+    ])
+    const red = onDay('2026-10-02', [leader(auth('B')), k])
+    expect(red.classes.map((c) => [c.code, c.tone])).toEqual([
+      ['A2', 'danger'],
+      ['A', 'danger'],
+      ['B', 'ok'],
+    ])
+    expect(red.classes[1]?.gaps[0]).toEqual({
+      kind: 'cover_lapsing',
+      tone: 'danger',
+      rule: 'tlf_19_2',
+      fix: { kind: 'card', memberId: 'k', section: 'godkjenning' },
+      memberId: 'k',
+      classCode: 'A',
+      date: end,
+      part: 'mc',
+    })
+    expect(red.counts.red).toBe(2)
+  })
+
+  it('names the general part first, which takes every class', () => {
+    const k = deputy({ continuingEducation: [] })
+    const c = onDay('2026-12-01', [leader(auth('B')), k]).classes[1]
+    expect(c?.gaps[0]).toMatchObject({
+      kind: 'cover_lapsing',
+      part: 'general',
+      rule: 'tlf_19_1',
+    })
+  })
+
+  it('stays away once the part is done, or when the leader covers the class too', () => {
+    const done = deputy({
+      continuingEducation: [
+        general,
+        { id: 'ce-mc', part: 'mc', completedOn: '2026-10-20' },
+      ],
+    })
+    expect(gapsOf('2026-11-01', [leader(auth('B')), done])).toEqual([
+      ['A2', 'warning', []],
+      ['A', 'warning', []],
+      ['B', 'ok', []],
+    ])
+    const both = gapsOf('2026-11-01', [leader(auth('A'), auth('A2')), deputy()])
+    expect(both.map(([code, , lapsing]) => [code, lapsing])).toEqual([
+      ['A2', []],
+      ['A', []],
+      ['B', []],
+    ])
+  })
+
+  it('also flags the leader as the only cover of their own classes', () => {
+    const own = member('leader', {
+      role: 'faglig_leder',
+      competences: [course],
+      approvalPeriod: period,
+      continuingEducation: [
+        { id: 'ce-leader', part: 'leader', completedOn: '2025-03-01' },
+      ],
+      authorisations: [auth('B')],
+    })
+    const c = onDay('2026-11-01', [own]).classes.find((x) => x.code === 'B')
+    expect(c?.gaps.map((g) => [g.kind, g.memberId, g.part])).toEqual([
+      ['cover_lapsing', 'leader', 'general'],
+    ])
+  })
+})
+
 describe('annual plan line (spec 0025, AC-14)', () => {
   const gapsOf = (f: ReadinessFacts, id: string) =>
     readiness(f, today).people.find((p) => p.memberId === id)?.gaps ?? []

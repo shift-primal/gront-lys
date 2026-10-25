@@ -4,8 +4,9 @@ import type {
   PersonReadiness,
   Readiness,
   ReadinessGap,
+  ReadinessMember,
 } from '../../src/readiness/readiness.ts'
-import { todayGaps } from '../../src/readiness/today.ts'
+import { ownApprovalRows, todayGaps } from '../../src/readiness/today.ts'
 
 // Spec 0034, AC-1, AC-4: what I dag takes from the readiness board.
 
@@ -144,5 +145,78 @@ describe('todayGaps', () => {
     )
     expect(yellow.red).toEqual([])
     expect(yellow.dated).toEqual([])
+  })
+})
+
+describe('the viewer’s own approval (issue 238)', () => {
+  const end = '2026-12-31'
+  const kristian: ReadinessMember = {
+    id: 'k',
+    role: 'deputy_lead',
+    status: 'active',
+    employmentStatus: 'active',
+    teachesFirstAid: false,
+    approvalPeriod: { startsOn: '2025-01-01', endsOn: end },
+    continuingEducation: [
+      { id: 'ce-general', part: 'general', completedOn: '2025-03-01' },
+    ],
+    competences: [],
+    authorisations: ['A', 'A2', 'B'].map((code) => ({
+      id: `a-${code}`,
+      classCode: code,
+      version: 1,
+      endedOn: undefined,
+      specialEducationOn: undefined,
+      checks: [
+        {
+          id: `c-${code}`,
+          confirmedAt: new Date('2026-01-10T10:00:00Z'),
+          validUntil: end,
+        },
+      ],
+    })),
+  }
+  const rows = (day: string, member = kristian) =>
+    ownApprovalRows(member, day).map((r) => [
+      r.gap.kind,
+      r.gap.part,
+      r.neste,
+      r.overdue,
+      r.classCodes,
+    ])
+
+  it('puts the missing part in Senere, then in Neste 90 days before the end, with its classes', () => {
+    expect(rows('2026-06-01')).toEqual([
+      ['continuing_education_due', 'mc', false, false, ['A', 'A2']],
+    ])
+    expect(rows('2026-10-02')).toEqual([
+      ['health_due', undefined, false, false, ['A', 'A2', 'B']],
+      ['continuing_education_due', 'mc', true, false, ['A', 'A2']],
+    ])
+  })
+
+  it('is overdue once the period has ended without it, and leaves the new period to the leader', () => {
+    // Checked past the end, so the classes still count and the part is owed.
+    const checked = {
+      ...kristian,
+      authorisations: kristian.authorisations.map((a) => ({
+        ...a,
+        checks: a.checks.map((c) => ({ ...c, validUntil: '2031-12-31' })),
+      })),
+    }
+    expect(rows('2027-01-01', checked)).toEqual([
+      ['continuing_education_missing', 'mc', true, true, ['A', 'A2']],
+    ])
+  })
+
+  it('names every class for the general part', () => {
+    const none = { ...kristian, continuingEducation: [] }
+    expect(rows('2026-11-01', none)[1]).toEqual([
+      'continuing_education_due',
+      'general',
+      true,
+      false,
+      ['A', 'A2', 'B'],
+    ])
   })
 })

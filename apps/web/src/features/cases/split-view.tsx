@@ -57,6 +57,7 @@ function SplitList({
           items={data.today.items}
           plan={data.today.plan}
           readiness={data.today.readiness}
+          own={data.today.own}
           now={data.today.now}
           selected={selected}
         />

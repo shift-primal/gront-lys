@@ -38,8 +38,11 @@ export type TodayMissingPlan = {
 // words and the link; core only ranks it.
 export type TodayGap = {
   readonly key: string
-  readonly subject: 'school' | 'class' | 'person'
+  readonly subject: 'school' | 'class' | 'person' | 'own'
   readonly leader: boolean
+  // An `own` row (issue 238): the viewer's own etterutdanning part, missing after the period
+  // (counted as overdue) or due soon (counted as "Snart frist"). Board rows leave it out.
+  readonly overdue?: boolean
 }
 
 // A dated row for Senere besides the cases (spec 0034, AC-4, AC-5): plan months, the lock date,
@@ -99,7 +102,7 @@ const isTea = (row: TodayRow<TodayGap>) =>
   row.kind === 'case' && row.item.kind === 'tea_deviation'
 
 // Splits the inbox into I dag's two lists (spec 0032, AC-10; spec 0034, AC-2 to AC-5). Neste is
-// the school's red row (spec 0038), the red class rows, the faglig leder's own red row, the other red person rows, the overdue TEA
+// the viewer's own approval rows (issue 238), the school's red row (spec 0038), the red class rows, the faglig leder's own red row, the other red person rows, the overdue TEA
 // cases, the other overdue cases, the plan's overdue row, the missing plan past its grace day, then
 // the rest of the cases in `inboxItems`' order and a member's executions to confirm last. Senere
 // holds the planned and invited cases and the dated rows within the next 90 Oslo days (a dated row
@@ -130,6 +133,7 @@ export function splitToday<G extends TodayGap, L extends TodayLater>(
     plan && plan.count > 0 ? [{ kind: 'plan', plan }] : []
   const missingDue = missingPlan && missingIsDue(missingPlan, now)
   const neste: readonly TodayRow<G>[] = [
+    ...gapRows((g) => g.subject === 'own'),
     ...gapRows((g) => g.subject === 'school'),
     ...gapRows((g) => g.subject === 'class'),
     ...gapRows((g) => g.subject === 'person' && g.leader),
@@ -207,7 +211,14 @@ export function todayStatus(input: {
   for (const row of input.neste) {
     // A red gap row counts under none of the three: the band's readiness link and its tone carry
     // it (spec 0034, AC-7). A missing plan past its grace day is a deadline coming up (AC-3).
-    if (row.kind === 'gap') continue
+    if (row.kind === 'gap') {
+      // The viewer's own part (issue 238) is a deadline of their own, not a board row.
+      if (row.gap.subject === 'own') {
+        if (row.gap.overdue) overdue += 1
+        else soon += 1
+      }
+      continue
+    }
     if (row.kind === 'missing_plan') {
       soon += 1
       continue

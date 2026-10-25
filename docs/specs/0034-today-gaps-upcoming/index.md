@@ -42,6 +42,8 @@ Build the rows in core from what the summaries already compute, and widen the tw
 - **AC-7** (band): the readiness link reads only the yellow part ("m bør sjekkes hos lærere og klasser") and is gone with no yellow rows; the counts line is unchanged, with red gap rows in none of its three counts and the missing plan under "Snart frist".
 - **AC-8** (phone and tablet first): I dag with gap rows, the missing plan and a full Senere works at 390px, 820px and 1180px, every row one link whose name holds title, second line and date, no sideways scroll, axe passes.
 
+- **AC-9** (your own approval, [#238](https://github.com/shift-primal/gront-lys-app/issues/238), 2026-10-25): a teacher or deputy lead sees their own etterutdanning parts and health certificate on I dag, from their own card (`teacher.viewCard` on themselves; `myApprovalToday`, `ownApprovalRows` in core): a part `due` with the period end within 90 days, or `on_hold`, is a Neste row "Etterutdanning: <del>" with "Ikke registrert som fullført. Uten den mister du godkjenningen i klasse <klasser> etter <dato>." (every class for the general part) and the end's countdown, counted as "Snart frist"; a part `missing` after the end says "Må fikses" and counts as overdue; an earlier due part and `health_due` sit in Senere, dated the period end, for as long as they are due. Own rows rank first in Neste, the nav counts them, and every row links to "Mitt lærerkort" at "Godkjenning og etterutdanning". The faglig leder gets none (the board has them, AC-1), office none, nor someone who has left; `health_unconfirmed` and a missing period are the leader's to fix and stay on the board.
+
 ## Key invariants
 
 - Every Neste row counts once, and the nav, the heading and the band agree.
@@ -61,7 +63,8 @@ Build the rows in core from what the summaries already compute, and widen the tw
 - Core: `packages/core/src/inbox/today.ts`, `packages/core/src/readiness/today.ts` (`todayGaps`), `packages/core/src/planning/executions.ts` (`upcomingMonths`, `planCalendar`)
 - DB: `planTodayRows` in `packages/db/src/plans.ts`
 - Web: `apps/web/src/features/inbox/` (`today-rows.ts`, `today-page.tsx`, `load-today.ts`, `actions.ts`), `apps/web/src/features/readiness/`, `apps/web/src/features/planning/actions.ts`
-- Tests: `packages/core/tests/inbox/`, `apps/web/e2e/today.spec.ts`
+- Own approval rows (AC-9): `ownApprovalRows` in `packages/core/src/readiness/today.ts`, `apps/web/src/features/teachers/my-approval.ts`
+- Tests: `packages/core/tests/inbox/`, `packages/core/tests/readiness/today.test.ts`, `apps/web/tests/features/inbox/today.int.test.ts`, `apps/web/e2e/today.spec.ts`
 
 ## Open
 

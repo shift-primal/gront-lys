@@ -29,6 +29,7 @@ function Today() {
       items={today.items}
       plan={today.plan}
       readiness={today.readiness}
+      own={today.own}
       now={today.now}
     />
   )

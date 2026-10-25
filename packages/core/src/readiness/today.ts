@@ -1,9 +1,14 @@
-import type {
-  ClassGapKind,
-  PersonGapKind,
-  Readiness,
-  ReadinessGap,
-  SchoolGapKind,
+import { addDays } from '../oslo.ts'
+import { classGroupOf } from '../people/approval-period.ts'
+import {
+  type ClassGapKind,
+  coverLapseWithinDays,
+  ownApproval,
+  type PersonGapKind,
+  type Readiness,
+  type ReadinessGap,
+  type ReadinessMember,
+  type SchoolGapKind,
 } from './readiness.ts'
 
 // What I dag takes from the readiness board (spec 0034, AC-1, AC-4): the red school row, every red
@@ -128,4 +133,48 @@ export function todayGaps(
     }
   }
   return { red, dated: due }
+}
+
+// One row about the viewer's own approval on their I dag (issue 238): an etterutdanning part or
+// the health certificate, with the classes the part keeps. In Neste once the part is missing
+// (`overdue`), or due with the period end within `coverLapseWithinDays`; else in Senere by its date.
+export type OwnApprovalRow = {
+  readonly gap: ReadinessGap<PersonGapKind> & { readonly date: string }
+  readonly neste: boolean
+  readonly overdue: boolean
+  // The active classes the part keeps, every one for the general part (tlf § 19 (1), (2)).
+  readonly classCodes: readonly string[]
+}
+
+// Kinds the person acts on themselves. The new period after the end is the leader's to type, so
+// `health_unconfirmed` and `approval_period_missing` stay on the leader's board.
+const ownKinds: readonly PersonGapKind[] = [
+  'continuing_education_missing',
+  'continuing_education_due',
+  'continuing_education_on_hold',
+  'health_due',
+]
+
+export function ownApprovalRows(
+  member: ReadinessMember,
+  today: string,
+): readonly OwnApprovalRow[] {
+  const { gaps, activeCodes } = ownApproval(member, today)
+  const soon = addDays(today, coverLapseWithinDays)
+  return gaps.flatMap((gap): OwnApprovalRow[] => {
+    if (!ownKinds.includes(gap.kind) || gap.date === undefined) return []
+    const overdue = gap.kind === 'continuing_education_missing'
+    const part = gap.part
+    return [
+      {
+        gap: { ...gap, date: gap.date },
+        overdue,
+        neste: overdue || (gap.kind !== 'health_due' && gap.date <= soon),
+        classCodes:
+          part === undefined || part === 'general'
+            ? activeCodes
+            : activeCodes.filter((code) => classGroupOf(code) === part),
+      },
+    ]
+  })
 }

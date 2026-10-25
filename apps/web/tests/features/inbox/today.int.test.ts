@@ -23,6 +23,7 @@ import {
   planSummaryAction,
 } from '../../../src/features/planning/actions.ts'
 import { readinessSummaryAction } from '../../../src/features/readiness/actions.ts'
+import { myApprovalTodayAction } from '../../../src/features/teachers/my-approval.ts'
 import { signedInAs } from '../../support/signed-in'
 
 // Spec 0034, AC-6: the nav count is the length of I dag's Neste, now that Neste holds the board's
@@ -90,6 +91,40 @@ describe.skipIf(!testEnv)(
           [withPlan.slug],
         )
       ).rows[0].id
+      // Issue 238: the teacher's period ends 31 December with the MC part missing, and they hold A.
+      const leaderId: string = (
+        await dbs.owner.query(
+          `select m.id from member m join school s on s.id = m.school_id
+         where s.slug = $1 and m.role = 'faglig_leder'`,
+          [withPlan.slug],
+        )
+      ).rows[0].id
+      const schoolId: string = (
+        await dbs.owner.query(`select id from school where slug = $1`, [
+          withPlan.slug,
+        ])
+      ).rows[0].id
+      await dbs.owner.query(
+        `insert into teacher_approval_period (school_id, member_id, period_starts_on, period_ends_on)
+       values ($1, $2, '2025-01-01', '2026-12-31')`,
+        [schoolId, teacherId],
+      )
+      await dbs.owner.query(
+        `insert into teacher_continuing_education (school_id, member_id, part, completed_on)
+       values ($1, $2, 'general', '2025-03-01')`,
+        [schoolId, teacherId],
+      )
+      const { rows } = await dbs.owner.query(
+        `insert into class_authorisation (school_id, member_id, class_code)
+       values ($1, $2, 'A') returning id`,
+        [schoolId, teacherId],
+      )
+      await dbs.owner.query(
+        `insert into class_authorisation_check (school_id, authorisation_id, shown, checked_on,
+         valid_until, confirmed_by_member_id, confirmed_at)
+       values ($1, $2, 'svv', '2026-01-10', '2026-12-31', $3, now())`,
+        [schoolId, rows[0].id, leaderId],
+      )
       for (const month of [11, 12, 12]) {
         expect(
           await runSchoolAction(leaderDeps, {
@@ -149,15 +184,22 @@ describe.skipIf(!testEnv)(
         data,
         handler: (ctx) => readinessSummaryAction(ctx, now),
       })
+      const own = await runSchoolAction(deps(userId), {
+        action: 'school.open',
+        hideForbidden: true,
+        data,
+        handler: (ctx) => myApprovalTodayAction(ctx, now),
+      })
       const count = await runSchoolAction(deps(userId), {
         action: 'case.list',
         data,
         handler: (ctx) => myInboxCountAction(ctx, now),
       })
-      if (!inbox.ok || !count.ok) throw new Error('inbox refused')
+      if (!inbox.ok || !count.ok || !own.ok) throw new Error('inbox refused')
       const extras = todayExtras(
         plan.ok ? plan.value : undefined,
         readiness.ok ? readiness.value : undefined,
+        own.value,
       )
       const split = splitToday(inbox.value.items, extras, now)
       return {
@@ -204,8 +246,40 @@ describe.skipIf(!testEnv)(
         ['2026-11-30', true],
         ['2026-12-31', true],
       ])
-      expect(split.neste.some((r) => r.kind === 'gap')).toBe(false)
       expect(count).toBe(split.neste.length)
+    })
+
+    it('tells the teacher what is missing and by when: the MC part in Neste, the health certificate in Senere (issue 238)', async () => {
+      const [school] = schools
+      if (!school) throw new Error('no school')
+      const { split, count } = await today(school.slug, school.teacherUser)
+      expect(
+        split.neste.flatMap((r) =>
+          r.kind === 'gap' && r.gap.subject === 'own'
+            ? [[r.gap.gapKind, r.gap.part, r.gap.dueOn, r.gap.classCodes]]
+            : [],
+        ),
+      ).toEqual([['continuing_education_due', 'mc', '2026-12-31', ['A']]])
+      expect(
+        split.neste.some((r) => r.kind === 'gap' && r.gap.subject !== 'own'),
+      ).toBe(false)
+      expect(
+        split.senere.flatMap((r) =>
+          r.kind === 'dated' && r.row.kind === 'own'
+            ? [[r.row.gapKind, r.row.dueOn]]
+            : [],
+        ),
+      ).toEqual([['health_due', '2026-12-31']])
+      expect(count).toBe(split.neste.length)
+    })
+
+    it('gives the faglig leder no own rows: the board has them', async () => {
+      const [school] = schools
+      if (!school) throw new Error('no school')
+      const { split } = await today(school.slug, school.leaderUser)
+      expect(
+        split.neste.some((r) => r.kind === 'gap' && r.gap.subject === 'own'),
+      ).toBe(false)
     })
 
     it('puts a missing plan past its grace day in Neste and counts it (AC-3, AC-6)', async () => {

@@ -375,3 +375,33 @@ describe('todayStatus', () => {
     ).toMatchObject({ tone: 'danger', overdue: 0, soon: 1, waiting: 0 })
   })
 })
+
+describe('the viewer’s own approval rows (issue 238)', () => {
+  const own = (key: string, overdue: boolean) =>
+    ({ key, subject: 'own', leader: false, overdue }) as const
+
+  it('puts them first in Neste and counts them for the nav', () => {
+    const late = item('forfalt')
+    const extras = { gaps: [own('own:mc', false)] }
+    const { neste } = splitToday([late], extras, now)
+    expect(neste.map((r) => (r.kind === 'gap' ? r.gap.key : r.kind))).toEqual([
+      'own:mc',
+      'case',
+    ])
+    expect(nesteCount([late], extras, now)).toBe(2)
+  })
+
+  it('counts a due part as soon and a missing one as overdue, with no readiness counts', () => {
+    const { neste } = splitToday(
+      [],
+      { gaps: [own('own:mc', false), own('own:general', true)] },
+      now,
+    )
+    expect(todayStatus({ neste, now, readiness: undefined })).toMatchObject({
+      tone: 'danger',
+      overdue: 1,
+      soon: 1,
+      waiting: 0,
+    })
+  })
+})
