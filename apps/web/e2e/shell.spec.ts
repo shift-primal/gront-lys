@@ -327,14 +327,17 @@ test.describe('under the strict Content Security Policy', () => {
   }) => {
     await open(page, schoolHome(leader))
     const nav = page.getByRole('navigation', { name: 'Hovedmeny' })
-    expect(
-      await nav
-        .getByRole('link', { name: /^I dag/ })
-        .first()
-        .evaluate((el) =>
-          Object.keys(el).some((key) => key.startsWith('__reactFiber$')),
-        ),
-    ).toBe(true)
+    // Polled: under load React can attach a moment after the stream's `$_TSR` is gone.
+    await expect
+      .poll(() =>
+        nav
+          .getByRole('link', { name: /^I dag/ })
+          .first()
+          .evaluate((el) =>
+            Object.keys(el).some((key) => key.startsWith('__reactFiber$')),
+          ),
+      )
+      .toBe(true)
     await page.evaluate(() => {
       ;(window as { stayed?: boolean }).stayed = true
     })
