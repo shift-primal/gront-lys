@@ -190,5 +190,5 @@ Open work is tracked in GitHub Issues:
 - [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
 - [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
 - [Build the landing, privacy and terms pages](https://github.com/shift-primal/gront-lys-app/issues/128)
-- [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120)
+- [A lawyer reads the legal pages once schools pay](https://github.com/shift-primal/gront-lys-app/issues/196)
 - Every later feature that adds an event kind or a new sensitive read declares it (`auditEventKinds` or its own table in the union) and gives it words; the AC-12 test enforces the words.

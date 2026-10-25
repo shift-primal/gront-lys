@@ -114,4 +114,4 @@ The system admin gets a small admin area at `/admin` to create a school, record 
 
 Open work is tracked in GitHub Issues:
 - [Clean up withdrawn invites](https://github.com/shift-primal/gront-lys-app/issues/159)
-- [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120)
+- [A lawyer reads the legal pages once schools pay](https://github.com/shift-primal/gront-lys-app/issues/196)

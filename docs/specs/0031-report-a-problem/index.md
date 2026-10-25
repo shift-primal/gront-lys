@@ -58,4 +58,4 @@ Every signed in person gets "Meld fra om et problem" in the account menu. It ope
 
 ## Open
 
-Nothing open. Whether a report's free text about school records fits the DPA's existing sub processor approval is one of the points for the lawyer on [issue 120](https://github.com/shift-primal/gront-lys-app/issues/120).
+Nothing open. Whether a report's free text about school records fits the DPA's existing sub processor approval is one of the points for the lawyer on [issue 196](https://github.com/shift-primal/gront-lys-app/issues/196).

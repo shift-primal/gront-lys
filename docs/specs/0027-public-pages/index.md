@@ -86,5 +86,6 @@ From the faglig leder agent (2026-10-20), quoting [docs/legal/gdpr.md](../../leg
 
 ## Open
 
-- [Finish the legal pages without a lawyer](https://github.com/shift-primal/gront-lys-app/issues/120)
+- [Fill in the operator details and product numbers on the legal pages](https://github.com/shift-primal/gront-lys-app/issues/258)
+- [A lawyer reads the legal pages once schools pay](https://github.com/shift-primal/gront-lys-app/issues/196)
 - [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
