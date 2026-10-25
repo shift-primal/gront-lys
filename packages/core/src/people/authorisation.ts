@@ -481,18 +481,21 @@ export function classesCell(
   member: { readonly status: MemberStatus },
   profile: { readonly employmentStatus: EmploymentStatus },
   today: string,
-): { readonly codes: readonly string[]; readonly waiting: boolean } {
+): { readonly codes: readonly string[]; readonly waiting: readonly string[] } {
   const states = rows.map((row) => ({
     row,
     state: authorisationState(row, row.checks, today),
   }))
-  return {
-    codes: states
-      .filter(({ state }) => isActiveAuthorisation(state, member, profile))
+  const codes = (keep: (state: AuthorisationState) => boolean) =>
+    states
+      .filter(({ state }) => keep(state))
       .map(({ row }) => row)
       .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((row) => row.classCode),
-    waiting: states.some(({ state }) => state === 'waiting'),
+      .map((row) => row.classCode)
+  return {
+    codes: codes((state) => isActiveAuthorisation(state, member, profile)),
+    // The waiting classes by name, so the list says which one waits ("BE venter").
+    waiting: codes((state) => state === 'waiting'),
   }
 }
 

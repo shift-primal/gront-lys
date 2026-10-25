@@ -2,7 +2,7 @@ import { m } from '@gront-lys/i18n/messages'
 import { SectionLabel } from '@gront-lys/ui/panel'
 import { Link } from '@tanstack/react-router'
 import type { PersonRowView } from '#/features/readiness/actions'
-import { gapText, statusWord } from '#/features/readiness/words'
+import { gapKey, gapText, statusWord } from '#/features/readiness/words'
 
 // What the readiness board says about this person, on their card (spec 0032, one answer): each gap,
 // linked to the fold that fixes it when the fix is on this card, under the head's "Må fikses" or
@@ -22,7 +22,7 @@ export function CardReadiness({
       </SectionLabel>
       <ul className="flex flex-col gap-1.5">
         {person.gaps.map((gap) => (
-          <li key={`${gap.kind}-${gap.classLabel ?? ''}-${gap.date ?? ''}`}>
+          <li key={gapKey(gap)}>
             <span className="sr-only">{statusWord(gap.tone)}: </span>
             {gap.fix?.kind === 'card' ? (
               <Link

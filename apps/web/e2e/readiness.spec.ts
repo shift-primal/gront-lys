@@ -61,9 +61,7 @@ test('a faglig leder gets the school ready from the Klasser tab', async ({
   const row = page.getByRole('row', { name: /Klasse B/ })
   await expect(row.getByText('Må fikses', { exact: true })).toBeVisible()
   await expect(
-    row.getByText(
-      'Ingen faglig leder eller medansvarlig med gyldig godkjenning i Klasse B',
-    ),
+    row.getByText('Ingen faglig leder med gyldig godkjenning i Klasse B'),
   ).toBeVisible()
   await row.getByText('Hvorfor?').first().click()
   await expect(row.getByText(/§ 6-6 \(1\) j/)).toBeVisible()

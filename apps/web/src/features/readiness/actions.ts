@@ -64,6 +64,8 @@ export type ReadinessGapView<K extends string> = {
   readonly year: number | undefined
   // How many changes the words count (spec 0038, AC-13).
   readonly count: number | undefined
+  // A class a medansvarlig may cover, so its gap names both roles.
+  readonly inDeputyArea?: boolean
 }
 
 export type ClassRowView = {
@@ -155,6 +157,7 @@ function viewsOf({ read, today }: Computed) {
     part: gap.part,
     year: gap.year,
     count: gap.count,
+    inDeputyArea: gap.deputyArea !== undefined,
   })
   return { name, label, gapOf }
 }

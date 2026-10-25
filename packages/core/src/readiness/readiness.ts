@@ -170,6 +170,8 @@ export type ReadinessGap<K extends string> = {
   readonly year?: number
   // How many changes a change notice gap counts (spec 0038, AC-13).
   readonly count?: number
+  // A class a medansvarlig may cover (tof § 6-6 (5)): an uncovered one names both roles.
+  readonly deputyArea?: DeputyArea
 }
 
 export type ClassCover =
@@ -403,6 +405,7 @@ function classReadiness(
         rule: 'tof_6_6_1_j',
         fix: coverFix(leaderHeld, leader.id, codes),
         classCode: code,
+        ...(area ? { deputyArea: area } : {}),
       })
     }
   }

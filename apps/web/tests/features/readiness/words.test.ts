@@ -61,6 +61,21 @@ describe('the readiness words', () => {
     expect(ruleWords.tof_5_3_6()).toContain('§ 5-3 (6) og (7)')
   })
 
+  it('names a medansvarlig only in a class one may cover (tof § 6-6 (5))', () => {
+    expect(gapText(gap('not_covered'))).toBe(
+      'Ingen faglig leder med gyldig godkjenning i Klasse B',
+    )
+    expect(
+      gapText({
+        ...gap('not_covered'),
+        classLabel: 'Klasse A',
+        inDeputyArea: true,
+      }),
+    ).toBe(
+      'Ingen faglig leder eller medansvarlig med gyldig godkjenning i Klasse A',
+    )
+  })
+
   it('names the area holder when one lacks the cover', () => {
     expect(gapText(gap('not_covered', 'Kari Nordmann'))).toBe(
       'Kari Nordmann er faglig medansvarlig, men mangler gyldig godkjenning i Klasse B',

@@ -554,10 +554,10 @@ describe('classesCell (AC-12)', () => {
   const active = { status: 'active' as const }
   const working = { employmentStatus: 'active' as const }
 
-  it('lists active classes in class order and flags a waiting row', () => {
+  it('lists active classes in class order and names the waiting ones', () => {
     expect(classesCell(rows, active, working, today)).toEqual({
       codes: ['B', 'BE'],
-      waiting: true,
+      waiting: ['C1'],
     })
   })
 

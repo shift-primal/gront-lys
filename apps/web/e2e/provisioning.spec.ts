@@ -243,6 +243,13 @@ test('an admin resends and withdraws, and an existing account accepts after sign
   const first = await invite('Eva')
   await page.getByRole('button', { name: 'Kopier ny lenke' }).click()
   await expect(page.getByLabel('Invitasjonslenke')).not.toHaveValue(first)
+  // The row's buttons are disabled while the link is made; axe must not read them mid fade back.
+  await expect(
+    page.getByRole('button', { name: 'Kopier ny lenke' }),
+  ).toBeEnabled()
+  await expect(
+    page.getByRole('button', { name: 'Trekk tilbake' }),
+  ).toBeEnabled()
   await noAxeViolations(page)
 
   await page.getByRole('button', { name: 'Trekk tilbake' }).click()

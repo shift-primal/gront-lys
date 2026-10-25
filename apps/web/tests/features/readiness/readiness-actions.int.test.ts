@@ -224,7 +224,7 @@ describe.skipIf(!testEnv)('the readiness board actions', () => {
     ])
     const first = answer.value.red[0]
     expect(first && gapText(first.gap)).toBe(
-      'Ingen faglig leder eller medansvarlig med gyldig godkjenning i Klasse B',
+      'Ingen faglig leder med gyldig godkjenning i Klasse B',
     )
     // I dag opens no dialog, so the rows carry no fix.
     expect(answer.value.red.every((r) => r.gap.fix === undefined)).toBe(true)

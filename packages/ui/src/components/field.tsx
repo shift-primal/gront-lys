@@ -59,11 +59,16 @@ export function Field({
     disabled,
   }
 
+  // "Påkrevd" is for the eye; the control says it with `aria-required`, so the accessible name
+  // stays the label alone ("Dato", not "DatoPåkrevd").
   const labelContent = (
     <>
       {label}
       {required ? (
-        <span className="ml-2 text-sm font-normal text-text-muted">
+        <span
+          aria-hidden="true"
+          className="ml-2 text-sm font-normal text-text-muted"
+        >
           {requiredText}
         </span>
       ) : null}

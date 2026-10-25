@@ -202,15 +202,12 @@ function TeacherRow({
   readonly selected: boolean
 }) {
   const status = statusWord(row.status)
-  const classes = [
-    row.classes.join(', '),
-    row.classesWaiting ? m.teachers_classes_waiting() : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
   const meta = [
     roleWord(row.role),
-    classes,
+    row.classes.join(', '),
+    row.classesWaiting.length > 0
+      ? m.teachers_classes_waiting({ classes: row.classesWaiting.join(', ') })
+      : '',
     ...teachingMarkers(row).map((marker) => marker.text),
   ]
     .filter(Boolean)

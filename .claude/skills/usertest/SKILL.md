@@ -1,7 +1,7 @@
 ---
 name: usertest
 allowed-tools: Bash, Read, Grep, Glob, Write, Agent
-description: "Run /usertest to have faglig leder personas use the running app for a real task and report whether it makes sense and fits how they work: flow, wording, trust, missing steps, legal doubts. Local dev only, on the demo seed. Optional arguments: a persona (silje, erik, anders, line) and a task id from tasks.md, or a suggested run (quick, silje's week, tilsynet kommer, round trip). Not a test suite and not a code review."
+description: "Run /usertest to have faglig leder personas use the running app for a real task and report whether it makes sense and fits how they work: flow, wording, trust, missing steps, legal doubts. Local dev only, on the demo seed. Optional arguments: a persona (silje, erik, anders, kristian, line) and a task id from tasks.md, or a suggested run (quick, silje's week, tilsynet kommer, round trip). Not a test suite and not a code review."
 ---
 
 ## Output style (plain words, no dashes, no hyphens)
@@ -30,7 +30,7 @@ What it cannot do: a persona is a model playing a role. Its sense of how the wor
 ## Artifact ownership
 
 - Writes `docs/reviews/usertest-<date>.md` and the persona folders under `docs/reviews/usertest/` (screenshots, each persona's report). `docs/reviews` is not committed.
-- Owns `practice.md`, `tasks.md`, `session.md` and `browse.mjs` in this folder, and the persona files `.claude/agents/faglig-leder-silje.md`, `faglig-leder-erik.md`, `trafikklaerer-anders.md`, `kontor-line.md` and `tilsyn-svv.md`.
+- Owns `practice.md`, `tasks.md`, `session.md` and `browse.mjs` in this folder, and the persona files `.claude/agents/faglig-leder-silje.md`, `faglig-leder-erik.md`, `trafikklaerer-anders.md`, `medansvarlig-kristian.md`, `kontor-line.md` and `tilsyn-svv.md`.
 - Changes no app code, test or doc.
 
 ## The people
@@ -40,10 +40,11 @@ What it cannot do: a persona is a model playing a role. Its sense of how the wor
 | Silje, experienced faglig leder | `.claude/agents/faglig-leder-silje.md` | `silje@example.no` | Trafikkskole Nord (full demo data) | phone and tablet |
 | Erik, new faglig leder | `.claude/agents/faglig-leder-erik.md` | `erik@example.no` | Trafikkskole Midt (thin data) | phone |
 | Anders, trafikklærer | `.claude/agents/trafikklaerer-anders.md` | `anders@example.no` | Trafikkskole Nord | tablet and phone |
+| Kristian, faglig medansvarlig for MC | `.claude/agents/medansvarlig-kristian.md` | `kristian@example.no` | Trafikkskole Nord | phone |
 | Line, kontor | `.claude/agents/kontor-line.md` | `line@example.no` | Trafikkskole Nord | desk |
 | Tone Vik, tilsyn from Statens vegvesen | `.claude/agents/tilsyn-svv.md` | never signs in | judges Nord's documentation | reads screenshots and printouts |
 
-Phones and tablets carry about 95 percent of the real use (Kasper, 2026-10-24), so the leaders and the teacher run on `phone`, `tablet` or `tablet-landscape`. Silje takes the phone in the car and the tablet for her Thursday hour; Anders the tablet in the car for longer jobs and the phone for a quick report. The office is the one desk user: Line runs on `desk`. Use `desk` for anyone else only to check that a finding also holds there (Kasper's split, 2026-10-24).
+Phones and tablets carry about 95 percent of the real use (Kasper, 2026-10-24), so the leaders and the teacher run on `phone`, `tablet` or `tablet-landscape`. Silje takes the phone in the car and the tablet for her Thursday hour; Anders the tablet in the car for longer jobs and the phone for a quick report. Kristian works from the phone, in the evening. The office is the one desk user: Line runs on `desk`. Use `desk` for anyone else only to check that a finding also holds there (Kasper's split, 2026-10-24).
 
 The office never registers or fixes anything in TSK: the faglig leder and the teachers do (Kasper's partner, 2026-10-24). A task that hands the office a TSK fix tests the wrong job.
 
