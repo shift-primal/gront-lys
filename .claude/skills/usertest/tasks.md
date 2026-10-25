@@ -123,6 +123,14 @@ Each task names the persona it fits best, but any faglig leder persona can take 
 **Tid:** fem minutter.
 **For the runner:** Meld, avvik, a car fault (teknisk avvik), the vehicle field, severity. Done: an avvik naming the car, before the time is up.
 
+## Medansvarlig tasks
+
+### T23 Medansvarlig for MC
+**Persona:** Kristian, phone.
+**Situasjon:** Silje har bedt deg begynne å bruke Grønt Lys. Se hva hun venter på fra deg, bekreft det du var med på i MC-oppfølgingen, og finn ut om du og skolen er klare til å kjøre A og A2 når sesongen starter i april.
+**Tid:** tjue minutter på sofaen søndag kveld.
+**For the runner:** Kristian's I dag (`deputy_lead`, area MC), Min plan (his own A2 line, and the lines where he was present: Anders's A hospitering, Mats's start, the bane day notes) with "Bekreft at dette stemmer", Mitt kort (period ends 31 December, the A and A2 part of etterutdanning owed, the helseattest window), the open tiltak "Fullføre etterutdanning for klassegruppe A og A2 før 31. desember". The medansvarlig has no class board and sees no MC cases today ([issue 249](https://github.com/shift-primal/gront-lys-app/issues/249)), so expect him to give up on the season question; note where. Done: his executions are confirmed, he can say what he lacks and by when, and either answers the season question or names where he gave up.
+
 ## Office tasks
 
 ### T15 En forelder ringer
@@ -143,4 +151,5 @@ Each task names the persona it fits best, but any faglig leder persona can take 
 - **Tilsyn compare:** T2 with Silje and T2 with Erik, then compare: does the app serve the expert and the beginner alike?
 - **Round trip (one after the other, same school):** T12 Anders, T10 Silje, T9 Silje, T11 Anders.
 - **TSK round trip (same school):** Silje starts the correction on the newest TEA error and names Anders (T4 style, or the runner does it), then T16 Anders, then T4 with Silje to close it.
+- **Medansvarlig (same school, one after the other):** T19 with Silje, then T23 with Kristian: does what she set up reach him, and do they see the same picture?
 - **Office (same school, one after the other):** T15 Line, then T1 with Silje to see what reached her; T22 Line, then T17 with Anders.
