@@ -23,6 +23,8 @@ import { Select } from '@gront-lys/ui/select'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import { EditableSection } from '#/features/shell/editable-section'
 import type { ApprovalView, TeacherCardView } from './actions'
 import { DateField, ReadCard, useSave } from './card-sections'
@@ -95,7 +97,7 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
         data: {
           slug: schoolSlug,
           memberId: card.memberId,
-          version: approval?.version,
+          version: draft.base(),
           periodStartsOn: value.periodStartsOn,
           periodEndsOn: value.periodEndsOn,
         },
@@ -109,6 +111,12 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
   })
   const { answer, save } = useSave(form)
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useDraft<number | undefined>({
+    formKey: draftKeys.teacherSection(card.memberId, 'approval'),
+    form,
+    base: approval?.version,
+    enabled: editable && approval !== undefined,
+  })
   const warnings = useStore(form.store, (s) =>
     periodWarnings(
       typedDay(s.values.periodStartsOn),
@@ -216,8 +224,12 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
               </p>
             </div>
           )}
+          restored={draft.restored}
           onSave={save}
-          onKeepMine={save}
+          onKeepMine={() => {
+            draft.againstNewest()
+            return save()
+          }}
           onCancel={() => form.reset(startOf(approval))}
         />
       ) : (

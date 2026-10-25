@@ -44,12 +44,15 @@ export function SectionBlock({
   title,
   titleId,
   action,
+  unfold = false,
   children,
   ...props
 }: Omit<ComponentProps<'section'>, 'title' | 'className'> & {
   readonly title: ReactNode
   readonly titleId?: string
   readonly action?: ReactNode
+  // Opens a folded block, for a section brought back with a draft (spec 0040, AC-2).
+  readonly unfold?: boolean
   readonly children: ReactNode
 }) {
   const fold = useContext(FoldContext)
@@ -60,8 +63,8 @@ export function SectionBlock({
   const [used, setUsed] = useState(false)
   const signal = fold?.openSignal ?? 0
   useEffect(() => {
-    if (signal > 0) setOpen(true)
-  }, [signal])
+    if (signal > 0 || unfold) setOpen(true)
+  }, [signal, unfold])
   const shown = fold === undefined || open
   return (
     <section

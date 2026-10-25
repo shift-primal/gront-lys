@@ -38,6 +38,10 @@ import {
   teaNotificationLabels,
   teaVerificationLabels,
 } from '#/features/cases/labels'
+import {
+  type CaseBase,
+  useCaseSectionDraft,
+} from '#/features/cases/section-draft'
 import { rowItems } from '#/features/cases/section-row-items'
 import {
   teaCorrectionRows,
@@ -45,6 +49,7 @@ import {
   teaNotificationRows,
   teaVerificationRows,
 } from '#/features/cases/section-rows'
+import type { DraftState } from '#/features/drafts/use-draft'
 import { EditableSection } from '#/features/shell/editable-section'
 import {
   notSent,
@@ -94,6 +99,7 @@ function StepSection(props: {
   readonly lead: string
   readonly canSave: boolean
   readonly isDirty: boolean
+  readonly draft: DraftState<CaseBase>
   readonly read: () => ReactNode
   readonly edit: () => ReactNode
   readonly onSave: () => Promise<SectionSaveResult>
@@ -106,6 +112,7 @@ function StepSection(props: {
     <EditableSection
       title={props.title}
       isDirty={props.isDirty}
+      restored={props.draft.restored}
       renderRead={() => (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-text-muted">{props.lead}</p>
@@ -119,7 +126,10 @@ function StepSection(props: {
         <div className="flex flex-col gap-4">{props.edit()}</div>
       )}
       onSave={props.onSave}
-      onKeepMine={props.onSave}
+      onKeepMine={() => {
+        props.draft.againstNewest()
+        return props.onSave()
+      }}
       onCancel={props.onCancel}
       labels={{ conflict: m.case_conflict() }}
     />
@@ -205,14 +215,14 @@ function useStepSave(props: TeaSectionProps, key: TeaSectionKey) {
     router,
     answer,
     async send(
-      version: number | undefined,
+      at: CaseBase,
       content: Record<string, unknown>,
       reset: () => void,
     ) {
       answer.current = await saveTeaSection(
         { ...props, router },
         key,
-        version,
+        at,
         content,
       )
       if (answer.current.ok) {
@@ -241,12 +251,19 @@ export function TeaInvestigationSection(
     validators: { onSubmit: teaInvestigationForm },
     onSubmit: async ({ value }) =>
       step.send(
-        doc.version,
+        draft.base(),
         teaStepContent(teaInvestigationForm.parse(value)),
         () => form.reset(value),
       ),
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'investigation',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const content = doc.content
   return (
     <StepSection
@@ -255,6 +272,7 @@ export function TeaInvestigationSection(
       lead={m.tea_investigation_lead()}
       canSave={doc.canSave}
       isDirty={dirty}
+      draft={draft}
       read={() =>
         content ? (
           <DescriptionList
@@ -344,11 +362,18 @@ export function TeaCorrectionSection(
     defaultValues: correctionFormOf(doc.content, page.teaCorrectors?.viewer),
     validators: { onSubmit: schema },
     onSubmit: async ({ value }) =>
-      step.send(doc.version, teaStepContent(schema.parse(value)), () =>
+      step.send(draft.base(), teaStepContent(schema.parse(value)), () =>
         form.reset(value),
       ),
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'correction',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const content = doc.content
   return (
     <StepSection
@@ -357,6 +382,7 @@ export function TeaCorrectionSection(
       lead={m.tea_hint_next_stage()}
       canSave={doc.canSave}
       isDirty={dirty}
+      draft={draft}
       read={() =>
         content ? (
           <div className="flex flex-col gap-3">
@@ -475,11 +501,18 @@ export function TeaNotificationSection(
     defaultValues: notificationFormOf(doc.content),
     validators: { onSubmit: schema },
     onSubmit: async ({ value }) =>
-      step.send(doc.version, teaNotificationContent(schema.parse(value)), () =>
+      step.send(draft.base(), teaNotificationContent(schema.parse(value)), () =>
         form.reset(value),
       ),
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'notification',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const decision = useStore(form.store, (s) => s.values.decision)
   const content = doc.content
   return (
@@ -489,6 +522,7 @@ export function TeaNotificationSection(
       lead={m.tea_notification_lead()}
       canSave={doc.canSave}
       isDirty={dirty}
+      draft={draft}
       read={() =>
         content ? (
           <DescriptionList
@@ -598,11 +632,18 @@ export function TeaVerificationSection(
     defaultValues: verificationFormOf(doc.content),
     validators: { onSubmit: schema },
     onSubmit: async ({ value }) =>
-      step.send(doc.version, teaStepContent(schema.parse(value)), () =>
+      step.send(draft.base(), teaStepContent(schema.parse(value)), () =>
         form.reset(value),
       ),
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'verification',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const content = doc.content
   return (
     <StepSection
@@ -611,6 +652,7 @@ export function TeaVerificationSection(
       lead={m.tea_verification_lead()}
       canSave={doc.canSave}
       isDirty={dirty}
+      draft={draft}
       read={() =>
         content ? (
           <DescriptionList

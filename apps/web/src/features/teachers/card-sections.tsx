@@ -23,6 +23,8 @@ import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { stepUpCancelled, useStepUp } from '#/features/account/step-up'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import { EditableSection } from '#/features/shell/editable-section'
 import type { TeacherCardView } from './actions'
 import {
@@ -167,7 +169,7 @@ export function ContactSection({ schoolSlug, card }: SectionProps) {
         data: {
           slug: schoolSlug,
           memberId: card.memberId,
-          version: card.profileVersion,
+          version: draft.base(),
           mobile: value.mobile,
           ...(leader ? { canEditContact: value.canEditContact } : {}),
         },
@@ -181,6 +183,12 @@ export function ContactSection({ schoolSlug, card }: SectionProps) {
   })
   const { answer, save } = useSave(form)
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useDraft<number | undefined>({
+    formKey: draftKeys.teacherSection(card.memberId, 'contact'),
+    form,
+    base: card.profileVersion,
+    enabled: card.editable.contact,
+  })
 
   // The email address lives on the account, so it is read here and changed on Konto.
   const read = () => (
@@ -249,8 +257,12 @@ export function ContactSection({ schoolSlug, card }: SectionProps) {
           ) : null}
         </div>
       )}
+      restored={draft.restored}
       onSave={save}
-      onKeepMine={save}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return save()
+      }}
       onCancel={() => form.reset(startOf(card))}
     />
   )
@@ -293,7 +305,7 @@ export function EmploymentSection({ schoolSlug, card }: SectionProps) {
             data: {
               slug: schoolSlug,
               memberId: card.memberId,
-              version: card.profileVersion,
+              version: draft.base(),
               ...value,
             },
           }),
@@ -312,6 +324,12 @@ export function EmploymentSection({ schoolSlug, card }: SectionProps) {
   })
   const { answer, save } = useSave(form)
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useDraft<number | undefined>({
+    formKey: draftKeys.teacherSection(card.memberId, 'employment'),
+    form,
+    base: card.profileVersion,
+    enabled: card.editable.employment,
+  })
   const status = statusWord(card.profile.employmentStatus)
 
   const read = () => (
@@ -389,8 +407,12 @@ export function EmploymentSection({ schoolSlug, card }: SectionProps) {
             {notice()}
           </div>
         )}
+        restored={draft.restored}
         onSave={save}
-        onKeepMine={save}
+        onKeepMine={() => {
+          draft.againstNewest()
+          return save()
+        }}
         onCancel={() => form.reset(startOf(card))}
       />
       <Dialog
@@ -437,7 +459,7 @@ export function TeachingSection({ schoolSlug, card }: SectionProps) {
         data: {
           slug: schoolSlug,
           memberId: card.memberId,
-          version: card.profileVersion,
+          version: draft.base(),
           ...value,
         },
       }).catch(() => undefined)
@@ -450,6 +472,12 @@ export function TeachingSection({ schoolSlug, card }: SectionProps) {
   })
   const { answer, save } = useSave(form)
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useDraft<number | undefined>({
+    formKey: draftKeys.teacherSection(card.memberId, 'teaching'),
+    form,
+    base: card.profileVersion,
+    enabled: card.editable.teaching,
+  })
 
   const read = () => (
     <div className="flex flex-col gap-4">
@@ -502,8 +530,12 @@ export function TeachingSection({ schoolSlug, card }: SectionProps) {
           {firstAidWarning(card)}
         </div>
       )}
+      restored={draft.restored}
       onSave={save}
-      onKeepMine={save}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return save()
+      }}
       onCancel={() => form.reset(startOf(card))}
     />
   )

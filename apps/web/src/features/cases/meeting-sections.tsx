@@ -31,6 +31,7 @@ import { fieldMessage } from './form-errors'
 import { sectionLabel } from './labels'
 import { MoveMeetingButton } from './meeting-move'
 import { saveAnswer } from './save-answer'
+import { type CaseBase, useCaseSectionDraft } from './section-draft'
 import { saveCaseSection, saveMinutesAndClose } from './server'
 
 // A meeting's sections (spec 0020, AC-4, AC-5). "Tid og sted" is a read view that changes only
@@ -50,7 +51,7 @@ type MeetingDocumentKey = 'agenda' | 'minutes' | 'leader_note'
 function save(
   props: Props & { readonly router: AnyRouter },
   key: MeetingDocumentKey,
-  version: number | undefined,
+  at: CaseBase,
   content: Record<string, unknown>,
 ): Promise<SectionSaveResult> {
   return saveAnswer(
@@ -59,10 +60,10 @@ function save(
         data: {
           slug: props.schoolSlug,
           caseId: props.page.caseId,
-          seenEventId: props.page.seenEventId,
+          seenEventId: at.seenEventId,
           key,
           content,
-          expectedSectionVersion: version,
+          expectedSectionVersion: at.version,
         },
       }),
     { page: props.page, router: props.router },
@@ -173,9 +174,14 @@ export function AgendaSection(
     validators: { onSubmit: agendaForm },
     onSubmit: async ({ value }) => {
       const parsed = agendaForm.parse(value)
-      answer.current = await save({ ...props, router }, 'agenda', doc.version, {
-        items: parsed.items.map(defined),
-      })
+      answer.current = await save(
+        { ...props, router },
+        'agenda',
+        draft.base(),
+        {
+          items: parsed.items.map(defined),
+        },
+      )
       if (answer.current.ok) {
         form.reset(value)
         await router.invalidate()
@@ -183,6 +189,13 @@ export function AgendaSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'agenda',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'agenda')
   const items = doc.content?.items ?? []
   const owners = page.agendaOwnerOptions ?? []
@@ -344,8 +357,12 @@ export function AgendaSection(
           )}
         </form.Field>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(agendaFormOf(doc.content))
         void router.invalidate()
@@ -410,15 +427,16 @@ export function MinutesSection(
   ): Promise<SectionSaveResult> {
     let left = 0
     let closed = false
+    const at = draft.base()
     const result = await saveAnswer(
       async () => {
         const reply = await saveMinutesAndClose({
           data: {
             slug: props.schoolSlug,
             caseId: page.caseId,
-            seenEventId: page.seenEventId,
+            seenEventId: at.seenEventId,
             expectedVersion: page.version,
-            expectedSectionVersion: doc.version,
+            expectedSectionVersion: at.version,
             content,
             close: true,
           },
@@ -449,7 +467,7 @@ export function MinutesSection(
         : await save(
             { ...props, router },
             'minutes',
-            doc.version,
+            draft.base(),
             defined(parsed),
           )
       if (answer.current.ok) {
@@ -459,6 +477,13 @@ export function MinutesSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'minutes',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'minutes')
   const minutes = doc.content
 
@@ -495,6 +520,7 @@ export function MinutesSection(
       <EditableSection
         title={title}
         isDirty={dirty}
+        restored={draft.restored}
         renderRead={read}
         renderEdit={() => (
           <div className="flex flex-col gap-4">
@@ -535,7 +561,10 @@ export function MinutesSection(
           </div>
         )}
         onSave={onSave}
-        onKeepMine={onSave}
+        onKeepMine={() => {
+          draft.againstNewest()
+          return onSave()
+        }}
         onCancel={() => {
           form.reset(minutesFormOf(doc.content))
           void router.invalidate()
@@ -573,7 +602,7 @@ export function LeaderNoteSection(
       answer.current = await save(
         { ...props, router },
         'leader_note',
-        doc.version,
+        draft.base(),
         parsed,
       )
       if (answer.current.ok) {
@@ -583,6 +612,13 @@ export function LeaderNoteSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'leader_note',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'leader_note')
 
   const read = () => (
@@ -633,8 +669,12 @@ export function LeaderNoteSection(
           </form.Field>
         </div>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(noteFormOf(doc.content))
         void router.invalidate()

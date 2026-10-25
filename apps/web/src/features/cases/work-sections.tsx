@@ -40,6 +40,7 @@ import {
 } from './labels'
 import { EscalateMeetingLink, SpawnFollowUpLink } from './linked-cases'
 import { saveAnswer } from './save-answer'
+import { type CaseBase, useCaseSectionDraft } from './section-draft'
 import { rowItems } from './section-row-items'
 import { assessmentRows, conclusionRows, partiesRows } from './section-rows'
 import { saveCaseSection } from './server'
@@ -55,7 +56,7 @@ type Props = {
 function save(
   props: Props & { readonly router: AnyRouter },
   key: 'parties' | 'assessment' | 'conclusion',
-  version: number | undefined,
+  at: CaseBase,
   content: Record<string, unknown>,
 ): Promise<SectionSaveResult> {
   return saveAnswer(
@@ -64,10 +65,10 @@ function save(
         data: {
           slug: props.schoolSlug,
           caseId: props.page.caseId,
-          seenEventId: props.page.seenEventId,
+          seenEventId: at.seenEventId,
           key,
           content,
-          expectedSectionVersion: version,
+          expectedSectionVersion: at.version,
         },
       }),
     { page: props.page, router: props.router },
@@ -117,7 +118,7 @@ export function PartiesSection(
       answer.current = await save(
         { ...props, router },
         'parties',
-        doc.version,
+        draft.base(),
         content,
       )
       if (answer.current.ok) {
@@ -127,6 +128,13 @@ export function PartiesSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'parties',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'parties')
   // Members already named stay choices, even when they left or were anonymised.
   const options = page.memberOptions ?? []
@@ -285,8 +293,12 @@ export function PartiesSection(
           )}
         </form.Field>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(partiesFormOf(doc.content))
         void router.invalidate()
@@ -331,7 +343,7 @@ export function AssessmentSection(
       answer.current = await save(
         { ...props, router },
         'assessment',
-        doc.version,
+        draft.base(),
         content,
       )
       if (answer.current.ok) {
@@ -341,6 +353,13 @@ export function AssessmentSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'assessment',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'assessment')
   const content = doc.content
 
@@ -437,8 +456,12 @@ export function AssessmentSection(
           </form.Subscribe>
         </div>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(assessmentFormOf(doc.content))
         void router.invalidate()
@@ -469,7 +492,7 @@ export function ConclusionSection(
       answer.current = await save(
         { ...props, router },
         'conclusion',
-        doc.version,
+        draft.base(),
         content,
       )
       if (answer.current.ok) {
@@ -479,6 +502,13 @@ export function ConclusionSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'conclusion',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'conclusion')
   const content = doc.content
 
@@ -562,8 +592,12 @@ export function ConclusionSection(
           </form.Field>
         </div>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(conclusionFormOf(doc.content))
         void router.invalidate()

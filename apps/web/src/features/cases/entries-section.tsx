@@ -23,6 +23,8 @@ import { useForm } from '@tanstack/react-form'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { z } from 'zod'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import type {
   CasePageData,
   DecisionData,
@@ -256,6 +258,17 @@ export function EntriesSection({
     },
   })
 
+  // An entry typed but not added yet, and the entry it corrects, survive a reload (spec 0040).
+  const draft = useDraft<{ readonly correctsEventId?: string }>({
+    formKey: draftKeys.caseSection(page.caseId, section.key),
+    form,
+    base: { correctsEventId: correcting?.id },
+    enabled: section.canAdd,
+    onRestore: (at) => {
+      setCorrecting(section.entries.find((e) => e.id === at.correctsEventId))
+    },
+  })
+
   async function share(entry: EntryData, shared: boolean) {
     setFailure(undefined)
     setBusyShare(entry.id)
@@ -290,7 +303,7 @@ export function EntriesSection({
     : m.case_entries_shared_empty()
 
   return (
-    <SectionBlock title={title} titleId={titleId}>
+    <SectionBlock title={title} titleId={titleId} unfold={draft.restored}>
       {section.readsAll ? null : (
         <p className="text-text-muted">{m.case_entries_shared_lead()}</p>
       )}
@@ -408,6 +421,9 @@ export function EntriesSection({
           }}
         >
           <h3 className="font-semibold">{words?.add() ?? title}</h3>
+          <InlineStatus tone="info">
+            {draft.restored ? m.draft_restored() : undefined}
+          </InlineStatus>
           {correcting ? (
             <div className="flex flex-wrap items-center gap-3">
               <p className="min-w-0 text-sm">

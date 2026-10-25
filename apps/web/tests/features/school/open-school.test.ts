@@ -107,7 +107,7 @@ afterEach(() => {
 })
 
 describe('openSchool (spec 0006, AC-13)', () => {
-  it("opens the school by its slug for the signed in account, with its name, the member's own name, role and access", async () => {
+  it("opens the school by its slug for the signed in account, with its name, the member's own name and id, role and access", async () => {
     fake.opens.next = scope({ role: 'teacher' })
 
     const answer = await openSchool({ data: { slug: 'trafikkskole-sor' } })
@@ -117,6 +117,7 @@ describe('openSchool (spec 0006, AC-13)', () => {
       value: {
         displayName: 'Trafikkskole Sør',
         memberName: 'Kari Lærer',
+        memberId: scope().memberId,
         role: 'teacher',
         access: 'full',
       },
@@ -176,6 +177,7 @@ describe('openSchool (spec 0006, AC-13)', () => {
       value: {
         displayName: 'Trafikkskole Sør',
         memberName: 'Kari Lærer',
+        memberId: scope().memberId,
         role: 'faglig_leder',
         access: 'read_only',
       },

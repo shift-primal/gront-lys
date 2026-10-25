@@ -16,6 +16,8 @@ import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useRef, useState } from 'react'
 import type { z } from 'zod'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import { EditableSection } from '#/features/shell/editable-section'
 import {
   savePostalAddress,
@@ -87,7 +89,7 @@ export function IdentitySection({
         }
       }
       const sent = await saveSchoolIdentity({
-        data: { ...value, slug: schoolSlug, version: info.version },
+        data: { ...value, slug: schoolSlug, version: draft.base() },
       }).catch(() => undefined)
       answer.current = sectionResult(sent)
       if (answer.current.ok) {
@@ -102,6 +104,12 @@ export function IdentitySection({
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useDraft<number>({
+    formKey: draftKeys.schoolSection('identity'),
+    form,
+    base: info.version,
+    enabled: !readOnly,
+  })
 
   async function save(): Promise<SectionSaveResult> {
     answer.current = undefined
@@ -193,8 +201,12 @@ export function IdentitySection({
             {notice()}
           </div>
         )}
+        restored={draft.restored}
         onSave={save}
-        onKeepMine={save}
+        onKeepMine={() => {
+          draft.againstNewest()
+          return save()
+        }}
         onCancel={() => form.reset(startOf(info))}
       />
       <Dialog
@@ -271,7 +283,7 @@ export function AddressSection({
       const parsed = whole.data
       const send = kind === 'visit' ? saveVisitAddress : savePostalAddress
       const sent = await send({
-        data: { ...value, slug: schoolSlug, version: info.version },
+        data: { ...value, slug: schoolSlug, version: draft.base() },
       }).catch(() => undefined)
       answer.current = sectionResult(sent)
       if (answer.current.ok) {
@@ -281,6 +293,12 @@ export function AddressSection({
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useDraft<number>({
+    formKey: draftKeys.schoolSection(kind),
+    form,
+    base: info.version,
+    enabled: !readOnly,
+  })
   const title =
     kind === 'visit'
       ? m.schoolinfo_visit_heading()
@@ -381,8 +399,12 @@ export function AddressSection({
           {kind === 'visit' ? notice() : null}
         </div>
       )}
+      restored={draft.restored}
       onSave={save}
-      onKeepMine={save}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return save()
+      }}
       onCancel={() => {
         setPartly(false)
         form.reset(startOf(saved))
@@ -414,7 +436,7 @@ export function ContactSection({
     onSubmit: async ({ value }) => {
       const parsed = schoolContactFields.parse(value)
       const sent = await saveSchoolContact({
-        data: { ...value, slug: schoolSlug, version: info.version },
+        data: { ...value, slug: schoolSlug, version: draft.base() },
       }).catch(() => undefined)
       answer.current = sectionResult(sent)
       if (answer.current.ok) {
@@ -428,6 +450,12 @@ export function ContactSection({
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useDraft<number>({
+    formKey: draftKeys.schoolSection('contact'),
+    form,
+    base: info.version,
+    enabled: !readOnly,
+  })
 
   async function save(): Promise<SectionSaveResult> {
     answer.current = undefined
@@ -512,8 +540,12 @@ export function ContactSection({
           </p>
         </div>
       )}
+      restored={draft.restored}
       onSave={save}
-      onKeepMine={save}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return save()
+      }}
       onCancel={() => form.reset(startOf(info))}
     />
   )

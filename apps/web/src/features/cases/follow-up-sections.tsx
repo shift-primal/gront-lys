@@ -31,6 +31,7 @@ import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
 import { dayText, sectionLabel } from './labels'
 import { saveAnswer } from './save-answer'
+import { type CaseBase, useCaseSectionDraft } from './section-draft'
 import { saveCaseSection } from './server'
 
 // A follow up's "Beskrivelse" and "Deloppgaver" (spec 0019, AC-3, AC-4): document sections the
@@ -46,17 +47,17 @@ type Props = {
 function send(
   props: Props,
   key: 'description' | 'subtasks',
-  version: number | undefined,
+  at: CaseBase,
   content: Record<string, unknown>,
 ) {
   return saveCaseSection({
     data: {
       slug: props.schoolSlug,
       caseId: props.page.caseId,
-      seenEventId: props.page.seenEventId,
+      seenEventId: at.seenEventId,
       key,
       content,
-      expectedSectionVersion: version,
+      expectedSectionVersion: at.version,
     },
   })
 }
@@ -64,10 +65,10 @@ function send(
 function save(
   props: Props & { readonly router: AnyRouter },
   key: 'description' | 'subtasks',
-  version: number | undefined,
+  at: CaseBase,
   content: Record<string, unknown>,
 ): Promise<SectionSaveResult> {
-  return saveAnswer(() => send(props, key, version, content), {
+  return saveAnswer(() => send(props, key, at, content), {
     page: props.page,
     router: props.router,
   })
@@ -116,7 +117,7 @@ export function FollowUpDescriptionSection(
       answer.current = await save(
         { ...props, router },
         'description',
-        doc.version,
+        draft.base(),
         content,
       )
       if (answer.current.ok) {
@@ -126,6 +127,13 @@ export function FollowUpDescriptionSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'description',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'description')
 
   const read = () => (
@@ -199,8 +207,12 @@ export function FollowUpDescriptionSection(
           </form.Field>
         </div>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(descriptionFormOf(doc.content))
         void router.invalidate()
@@ -290,7 +302,7 @@ export function SubtasksSection(
       answer.current = await save(
         { ...props, router },
         'subtasks',
-        doc.version,
+        draft.base(),
         { items },
       )
       if (answer.current.ok) {
@@ -300,6 +312,13 @@ export function SubtasksSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'subtasks',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'subtasks')
   const items = doc.content?.items ?? []
   // A tick saves outside the edit form, so the form follows each new version while nobody is
@@ -315,7 +334,8 @@ export function SubtasksSection(
     setTickStatus(undefined)
     setTicking({ id: item.id, done })
     try {
-      const result = await send(props, 'subtasks', doc.version, {
+      const at = { version: doc.version, seenEventId: page.seenEventId }
+      const result = await send(props, 'subtasks', at, {
         items: itemsOf(items, { id: item.id, done }),
       })
       if (result.ok) {
@@ -516,8 +536,12 @@ export function SubtasksSection(
           )}
         </form.Field>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(subtasksFormOf(doc.content))
         void router.invalidate()

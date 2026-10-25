@@ -1,6 +1,8 @@
 // Browser side calls to the allowed `/api/auth/*` endpoints (spec 0006 AC-17, spec 0014 AC-16).
 // Plain fetch: the session lives in the httpOnly cookie, so nothing here ever sees a token.
 
+import { clearDrafts } from '#/features/drafts/storage'
+
 const json = { 'content-type': 'application/json' }
 
 export type AuthFailure = {
@@ -158,8 +160,9 @@ export function resetPassword(input: {
 }
 
 // Deletes the session on the server, then a full load of /logg-inn (or `to`, a fixed path of
-// ours) drops every cached page.
+// ours) drops every cached page. Every form draft in this browser goes first (spec 0040, AC-7).
 export async function signOut(to = '/logg-inn'): Promise<void> {
+  clearDrafts()
   await post('/sign-out', {})
   window.location.assign(to)
 }

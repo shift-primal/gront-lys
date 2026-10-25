@@ -33,6 +33,7 @@ type SectionLabels = Pick<
   | 'keepMine'
   | 'conflict'
   | 'loading'
+  | 'restored'
 >
 
 type Mode = 'reading' | 'editing' | 'saving' | 'conflict'
@@ -42,12 +43,15 @@ type Mode = 'reading' | 'editing' | 'saving' | 'conflict'
 // `<form>`: Section wraps it in one, so Enter in a field saves.
 // States: reading, editing, saving, saved (inline "Lagret"), error and conflict. On a conflict the user's
 // input stays, and the person can see the other version or keep their own.
+// `restored` (spec 0040, AC-2): the feature brought back a draft, so the section opens in edit
+// without moving focus (no phone keyboard pops up), scrolls into view and says so.
 export function Section({
   id,
   title,
   renderRead,
   renderEdit,
   isDirty,
+  restored = false,
   onSave,
   onKeepMine,
   onCancel,
@@ -59,6 +63,7 @@ export function Section({
   readonly renderRead: () => ReactNode
   readonly renderEdit: () => ReactNode
   readonly isDirty: boolean
+  readonly restored?: boolean
   readonly onSave: () => Promise<SectionSaveResult>
   // Saves the input again against the version from the `stale` answer, and answers like `onSave`.
   readonly onKeepMine: () => Promise<SectionSaveResult>
@@ -80,6 +85,14 @@ export function Section({
     undefined,
   )
   const busy = useRef(false)
+  const blockRef = useRef<HTMLElement>(null)
+
+  // A brought back draft opens the section once, where the person left it.
+  useEffect(() => {
+    if (!restored) return
+    setMode((current) => (current === 'reading' ? 'editing' : current))
+    blockRef.current?.scrollIntoView({ block: 'center' })
+  }, [restored])
 
   // Focus follows the mode change only after React has drawn the new view.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `mode` is the trigger; the target lives in a ref
@@ -157,6 +170,8 @@ export function Section({
 
   return (
     <SectionBlock
+      ref={blockRef}
+      unfold={restored}
       id={id}
       title={title}
       titleId={titleId}
@@ -236,7 +251,9 @@ export function Section({
           ? strings.loading
           : saved && reading
             ? strings.saved
-            : undefined}
+            : restored && !reading
+              ? strings.restored
+              : undefined}
       </InlineStatus>
       <InlineStatus tone="danger">{alertText}</InlineStatus>
     </SectionBlock>

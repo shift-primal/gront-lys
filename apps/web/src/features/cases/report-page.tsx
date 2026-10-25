@@ -17,6 +17,8 @@ import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { useForm } from '@tanstack/react-form'
 import { useState } from 'react'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import { MeldReceipt } from '#/features/meld/meld-receipt'
 import { caseErrorText } from './case-words'
 import { fieldMessage } from './form-errors'
@@ -98,6 +100,16 @@ export function ReportPage({
       setReceipt(answer.value.reference)
     },
   })
+  // What was typed survives the phone dropping the page, with the id made when it opened, so
+  // a submit after a reload still makes one case (spec 0040, AC-3).
+  const draft = useDraft<typeof id>({
+    formKey: draftKeys.report('deviation'),
+    form,
+    base: id,
+    onRestore: (at) => {
+      if (typeof at === 'string') setId(at)
+    },
+  })
 
   if (receipt) {
     return (
@@ -118,6 +130,9 @@ export function ReportPage({
     <div className="flex flex-col gap-6">
       <PageHeader title={m.report_title()} lead={m.report_lead()} />
       <div className="max-w-text">
+        <InlineStatus tone="info">
+          {draft.restored ? m.draft_restored() : undefined}
+        </InlineStatus>
         <form
           method="post"
           noValidate
