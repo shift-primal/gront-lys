@@ -9,19 +9,18 @@ import type {
   EmploymentStatus,
 } from '@gront-lys/core/people'
 import type {
-  ExecutionMethod,
-  PlanLineKind,
-  PlanPurpose,
-} from '@gront-lys/core/planning'
-import type {
+  DeputyArea,
   MemberRole,
   MemberStatus,
   SchoolStatus,
 } from '@gront-lys/core/tenancy'
+import type { DemoDay } from './demo-calendar.ts'
+import { matsEmployment } from './demo-story.ts'
 
 // The demo the seed fills in (spec 0017): plain values, every person made up, every address
 // `@example.no`. Dates are days or months counted from the day the seed first runs. The first
 // four schools and Ola, Kari, Nils and Per are spec 0012's edge cases; keep their story as is.
+// Nord's year of cases, plans and meetings is the story in `demo-story.ts` (spec 0039).
 
 export type DemoAddress = {
   readonly street: string
@@ -84,7 +83,9 @@ export type DemoCard = {
   readonly person: string
   readonly mobile?: string
   readonly employmentStatus: EmploymentStatus
-  readonly employedFromDays: number
+  // Days from today, or a story day (spec 0039).
+  readonly employedFrom: number | DemoDay
+  readonly employedTo?: DemoDay
   readonly teachesTgk?: boolean
   readonly teachesTim?: boolean
   readonly teachesFirstAid?: boolean
@@ -100,14 +101,25 @@ export type DemoCard = {
 }
 
 // A class authorisation (spec 0015). `validDays` is when the latest check's approval period ends,
-// from today; none is a row still waiting for its first check. The school's faglig leder is the
-// confirmer.
+// from today, or `periodEnd` the member's approval period end (spec 0039); none is a row still
+// waiting for its first check. The school's faglig leder is the confirmer, on `checkedOn` (60 days
+// ago when unset).
 export type DemoAuthorisation = {
   readonly school: string
   // Email, or "Given Family" for a person without login.
   readonly person: string
   readonly classCode: string
-  readonly validDays?: number
+  readonly validDays?: number | 'periodEnd'
+  readonly checkedOn?: DemoDay
+}
+
+// A deputy area (spec 0015) assigned this many days ago, its practice confirmed by the school's
+// faglig leder. Written on the owner connection, since the app always assigns today (spec 0039).
+export type DemoDeputyArea = {
+  readonly school: string
+  readonly person: string
+  readonly area: DeputyArea
+  readonly assignedDays: number
 }
 
 export type DemoCase = {
@@ -220,6 +232,8 @@ export const demoAccounts: readonly DemoAccount[] = [
   { email: 'kari@example.no', name: 'Kari Nordmann' },
   { email: 'nils@example.no', name: 'Nils Berg' },
   { email: 'silje@example.no', name: 'Silje Hauge' },
+  { email: 'kristian@example.no', name: 'Kristian Moen' },
+  { email: 'jonas@example.no', name: 'Jonas Moe' },
   { email: 'anders@example.no', name: 'Anders Lie' },
   { email: 'maria@example.no', name: 'Maria Bakke' },
   { email: 'line@example.no', name: 'Line Strand' },
@@ -250,6 +264,10 @@ export const demoMembers: readonly DemoMember[] = [
   m('trafikkskole-nord', 'anders@example.no', 'Anders Lie', 'teacher'),
   m('trafikkskole-nord', 'maria@example.no', 'Maria Bakke', 'teacher'),
   m('trafikkskole-nord', 'line@example.no', 'Line Strand', 'office'),
+  // Spec 0039: the MC medansvarlig, a new teacher, and the summer substitute who has left.
+  m('trafikkskole-nord', 'kristian@example.no', 'Kristian Moen', 'deputy_lead'),
+  m('trafikkskole-nord', 'jonas@example.no', 'Jonas Moe', 'teacher'),
+  m('trafikkskole-nord', undefined, 'Mats Eide', 'teacher'),
   m('trafikkskole-sor', 'emma@example.no', 'Emma Johansen', 'teacher'),
   m('trafikkskole-sor', undefined, 'Tor Eriksen', 'teacher'),
   m('trafikkskole-midt', 'erik@example.no', 'Erik Lunde', 'faglig_leder'),
@@ -279,6 +297,7 @@ export const demoClasses: readonly DemoClass[] = [
   c('trafikkskole-nord', 'B78', -4 * year, -4 * year + 10),
   c('trafikkskole-nord', 'BE', -3 * year, -3 * year + 21),
   c('trafikkskole-nord', 'A', -2 * year, -2 * year + 30),
+  c('trafikkskole-nord', 'A2', -3 * year, -3 * year + 30),
   // Not yet seen in TEA, so the page shows "Ikke sett i TEA".
   c('trafikkskole-nord', 'C1', -20),
   c('trafikkskole-sor', 'B', -9 * year, -9 * year + 7),
@@ -302,7 +321,7 @@ function c(
 const firstAidInstructor: DemoCompetence = {
   kind: 'first_aid_instructor',
   description: 'Instruktør i førstehjelp',
-  issuer: 'Norsk Folkehjelp',
+  issuer: 'Norsk Førstehjelpsråd',
   validFromDays: -2 * year,
   validToDays: 2 * year,
 }
@@ -320,7 +339,7 @@ export const demoCards: readonly DemoCard[] = [
     person: 'silje@example.no',
     mobile: '+4791000001',
     employmentStatus: 'active',
-    employedFromDays: -8 * year,
+    employedFrom: -14 * year,
     teachesTgk: true,
     teachesFirstAid: true,
     periodEndsYears: 0,
@@ -332,12 +351,12 @@ export const demoCards: readonly DemoCard[] = [
     ],
     competences: [
       firstAidInstructor,
-      teacherTraining(12),
+      teacherTraining(24),
       {
         kind: 'faglig_leder_training',
         description: 'Kurs for faglig leder',
         issuer: 'Statens vegvesen',
-        validFromDays: -7 * year,
+        validFromDays: -14 * year,
       },
     ],
   },
@@ -346,7 +365,7 @@ export const demoCards: readonly DemoCard[] = [
     person: 'ola@example.no',
     mobile: '+4791000002',
     employmentStatus: 'active',
-    employedFromDays: -5 * year,
+    employedFrom: -5 * year,
     teachesTim: true,
     teachesFirstAid: true,
     periodEndsYears: 2,
@@ -359,14 +378,14 @@ export const demoCards: readonly DemoCard[] = [
     person: 'anders@example.no',
     mobile: '+4791000003',
     employmentStatus: 'active',
-    employedFromDays: -3 * year,
+    employedFrom: -11 * year,
     teachesTgk: true,
     teachesFirstAid: true,
     periodEndsYears: 0,
     continuingEducation: [{ part: 'general', completedDays: -100 }],
     competences: [
       firstAidInstructor,
-      teacherTraining(4),
+      teacherTraining(11),
       {
         kind: 'class_extension',
         description: 'Utvidelse til klasse A',
@@ -376,14 +395,14 @@ export const demoCards: readonly DemoCard[] = [
     ],
   },
   // A substitute whose period ends this year with nothing delivered, and no first aid. No period
-  // can end before 31 December 2026 (trafikklærerforskriften § 36). The old BE part shows under
-  // "Annen registrert etterutdanning", since her BE has run out.
+  // can end before 31 December 2026 (trafikklærerforskriften § 36), so her BE waits for its
+  // first check (spec 0039, AC-5).
   {
     school: 'trafikkskole-nord',
     person: 'maria@example.no',
     mobile: '+4791000004',
     employmentStatus: 'substitute',
-    employedFromDays: -1 * year,
+    employedFrom: -1 * year,
     periodEndsYears: 0,
     continuingEducation: [{ part: 'be', completedDays: -800 }],
     competences: [teacherTraining(2)],
@@ -393,7 +412,7 @@ export const demoCards: readonly DemoCard[] = [
     school: 'trafikkskole-nord',
     person: 'Per Hansen',
     employmentStatus: 'active',
-    employedFromDays: -10 * year,
+    employedFrom: -10 * year,
     teachesFirstAid: true,
     competences: [
       teacherTraining(15),
@@ -406,12 +425,66 @@ export const demoCards: readonly DemoCard[] = [
       },
     ],
   },
+  // Spec 0039: the MC medansvarlig, whose period ends this year with the MC part still owed.
+  {
+    school: 'trafikkskole-nord',
+    person: 'kristian@example.no',
+    mobile: '+4791000008',
+    employmentStatus: 'active',
+    employedFrom: -7 * year,
+    periodEndsYears: 0,
+    continuingEducation: [{ part: 'general', completedDays: -420 }],
+    competences: [
+      teacherTraining(9),
+      {
+        kind: 'class_extension',
+        description: 'Utvidelse til klasse A',
+        issuer: 'Nord universitet',
+        validFromDays: -6 * year,
+      },
+    ],
+  },
+  // A new teacher, from Jonas's start day, fresh from his training.
+  {
+    school: 'trafikkskole-nord',
+    person: 'jonas@example.no',
+    mobile: '+4791000009',
+    employmentStatus: 'active',
+    employedFrom: { fromJonas: 0 },
+    periodEndsYears: 5,
+    competences: [
+      {
+        kind: 'teacher_training',
+        description: 'Trafikklærerutdanning',
+        issuer: 'Nord universitet',
+        validFromDays: -120,
+      },
+    ],
+  },
+  // The MC summer substitute: inserted as a substitute, then `left` once the story is written.
+  {
+    school: 'trafikkskole-nord',
+    person: 'Mats Eide',
+    employmentStatus: 'substitute',
+    employedFrom: matsEmployment.from,
+    employedTo: matsEmployment.to,
+    periodEndsYears: 2,
+    competences: [
+      teacherTraining(5),
+      {
+        kind: 'class_extension',
+        description: 'Utvidelse til klasse A',
+        issuer: 'Nord universitet',
+        validFromDays: -4 * year,
+      },
+    ],
+  },
   {
     school: 'trafikkskole-sor',
     person: 'ola@example.no',
     mobile: '+4791000002',
     employmentStatus: 'active',
-    employedFromDays: -9 * year,
+    employedFrom: -9 * year,
     teachesTgk: true,
     teachesFirstAid: true,
     periodEndsYears: 1,
@@ -422,7 +495,7 @@ export const demoCards: readonly DemoCard[] = [
     person: 'emma@example.no',
     mobile: '+4791000005',
     employmentStatus: 'active',
-    employedFromDays: -2 * year,
+    employedFrom: -2 * year,
     teachesTim: true,
     teachesFirstAid: true,
     periodEndsYears: 3,
@@ -441,7 +514,7 @@ export const demoCards: readonly DemoCard[] = [
     school: 'trafikkskole-sor',
     person: 'Tor Eriksen',
     employmentStatus: 'active',
-    employedFromDays: -6 * year,
+    employedFrom: -6 * year,
     periodEndsYears: 2,
     competences: [teacherTraining(7)],
   },
@@ -450,7 +523,7 @@ export const demoCards: readonly DemoCard[] = [
     person: 'erik@example.no',
     mobile: '+4791000006',
     employmentStatus: 'active',
-    employedFromDays: -4 * year,
+    employedFrom: -4 * year,
     teachesTgk: true,
     teachesFirstAid: true,
     periodEndsYears: 4,
@@ -470,7 +543,7 @@ export const demoCards: readonly DemoCard[] = [
     person: 'ida@example.no',
     mobile: '+4791000007',
     employmentStatus: 'active',
-    employedFromDays: -1 * year,
+    employedFrom: -1 * year,
     teachesFirstAid: true,
     periodEndsYears: 2,
     competences: [firstAidInstructor, teacherTraining(1)],
@@ -479,13 +552,14 @@ export const demoCards: readonly DemoCard[] = [
     school: 'trafikkskole-midt',
     person: 'Sander Berg',
     employmentStatus: 'substitute',
-    employedFromDays: -200,
+    employedFrom: -200,
     periodEndsYears: 3,
     competences: [teacherTraining(5)],
   },
 ]
 
-// Nord fills every inbox group; Sør and Midt get one open case each.
+// Two of Nord's cases from spec 0017, beside its story (spec 0039); Sør and Midt get one open
+// case each.
 export const demoCases: readonly DemoCase[] = [
   {
     key: 'nord-morkekjoring',
@@ -498,46 +572,6 @@ export const demoCases: readonly DemoCase[] = [
     classCode: 'B',
     dueDays: 3,
     finalStep: 'reported',
-  },
-  {
-    key: 'nord-sjekkliste-bane',
-    school: 'trafikkskole-nord',
-    reporter: 'ola@example.no',
-    title: 'Sjekklisten før sikkerhetskurs på bane manglet',
-    text: 'Sjekklisten for bil og utstyr før sikkerhetskurs på bane var ikke fylt ut. Kurset ble gjennomført, men vi må sikre at listen brukes hver gang.',
-    category: 'broken_routine',
-    severity: 'medium',
-    classCode: 'B',
-    dueDays: -5,
-    finalStep: 'handling',
-    note: 'Ny sjekkliste er laget. Tar den opp på neste lærermøte.',
-  },
-  {
-    key: 'nord-dobbeltpedal',
-    school: 'trafikkskole-nord',
-    reporter: 'maria@example.no',
-    title: 'Slakk bremsepedal på dobbeltpedal i bil 3',
-    text: 'Dobbeltpedalen på passasjersiden i bil 3 føles slakk og tar sent. Bilen er satt bort til den er sjekket.',
-    category: 'equipment',
-    severity: 'critical',
-    dueDays: 20,
-    finalStep: 'handling',
-    note: 'Bilen er bestilt inn på verksted.',
-  },
-  {
-    key: 'nord-tea-registrering',
-    school: 'trafikkskole-nord',
-    reporter: 'line@example.no',
-    title: 'Gjennomført obligatorisk kurs ble ikke registrert i TEA i tide',
-    text: 'Et gjennomført trinn 2 kurs ble registrert i TEA etter fem dager i stedet for innen fire. Registreringen er nå på plass.',
-    category: 'broken_routine',
-    severity: 'low',
-    finalStep: 'closed',
-    note: 'Rutinen for registrering er gjennomgått med kontoret.',
-    conclusion: {
-      text: 'Registreringen kom en dag for sent fordi kontoret ventet på kursbeviset. Kontoret registrerer nå samme dag som kurset er ferdig.',
-      outcome: 'confirmed',
-    },
   },
   {
     key: 'nord-timeplan-tgk',
@@ -574,256 +608,6 @@ export const demoCases: readonly DemoCase[] = [
   },
 ]
 
-// A follow up the faglig leder gave a teacher (spec 0019), so "Tiltak" and the teacher's inbox
-// show one. Written by the school's faglig leder.
-export type DemoFollowUp = {
-  readonly key: string
-  readonly school: string
-  readonly owner: string
-  readonly title: string
-  readonly dueDays: number
-}
-
-export const demoFollowUps: readonly DemoFollowUp[] = [
-  {
-    key: 'nord-tiltak-kryssovelse',
-    school: 'trafikkskole-nord',
-    owner: 'anders@example.no',
-    title: 'Mer kryssøving før førerprøven',
-    dueDays: 14,
-  },
-]
-
-// A faglig leder's own hospitering (spec 0026), planned by the school's faglig leder for a teacher
-// `daysAgo` days before the run, moved to "Gjennomført, skrives" and with the observation written,
-// so the observed teacher has their reflection and the joint closing still to write.
-export type DemoHospitering = {
-  readonly key: string
-  readonly school: string
-  readonly observed: string
-  readonly title: string
-  readonly daysAgo: number
-  readonly classCode: string
-  readonly purpose: string
-  readonly observation: string
-}
-
-export const demoHospiteringer: readonly DemoHospitering[] = [
-  {
-    key: 'nord-hospitering-kjoretime',
-    school: 'trafikkskole-nord',
-    observed: 'maria@example.no',
-    title: 'Faglig leders hospitering',
-    daysAgo: 2,
-    classCode: 'B',
-    purpose:
-      'Se hvordan trafikalt grunnkurs følges opp i de første kjøretimene.',
-    observation:
-      'Timen hadde et tydelig mål, og eleven fikk prøve krysset tre ganger før oppsummeringen.',
-  },
-]
-
-// The annual plan of the current Oslo year (spec 0025), made by the school's faglig leder with
-// a line per teacher and one guidance recorded, so "Årsplan" shows a planned, a done and (from
-// July) an overdue line. Teachers are named as in `demoMembers`; a line `thisMonth` falls in the
-// month the seed runs.
-export type DemoPlanLine = {
-  readonly key: string
-  readonly teacher: string
-  readonly kind: PlanLineKind
-  readonly classCode: string | undefined
-  readonly topic: string
-  readonly when: 'thisMonth' | 'first_half' | 'second_half'
-  readonly purpose: PlanPurpose
-  // A guidance recorded on the line, `daysAgo` days before the run (never before 1 January).
-  readonly done?: {
-    readonly method: ExecutionMethod
-    readonly note: string
-    readonly daysAgo: number
-  }
-}
-
-export type DemoPlan = {
-  readonly key: string
-  readonly school: string
-  readonly method: string
-  readonly lines: readonly DemoPlanLine[]
-}
-
-export const demoPlans: readonly DemoPlan[] = [
-  {
-    key: 'nord-arsplan',
-    school: 'trafikkskole-nord',
-    method:
-      'Nye lærere får veiledningssamtale og hospitering i timen første halvår. Erfarne lærere får én kontroll i året, med gjennomgang av elevdokumentasjon.',
-    lines: [
-      {
-        key: 'anders',
-        teacher: 'Anders Lie',
-        kind: 'both',
-        classCode: 'B',
-        topic: 'Kjøring i by, trinn 3',
-        when: 'thisMonth',
-        purpose: 'routine',
-        done: {
-          method: 'conversation',
-          note: 'Gikk gjennom trinn 3 og kjøring i rundkjøring. Avtalt hospitering neste måned.',
-          daysAgo: 3,
-        },
-      },
-      {
-        key: 'maria',
-        teacher: 'Maria Bakke',
-        kind: 'control',
-        classCode: undefined,
-        topic: 'Gjennomgang av elevdokumentasjon',
-        when: 'first_half',
-        purpose: 'routine',
-      },
-      {
-        key: 'per',
-        teacher: 'Per Hansen',
-        kind: 'guidance',
-        classCode: 'B',
-        topic: 'Oppfølging av ny lærer',
-        when: 'second_half',
-        purpose: 'new_teacher',
-      },
-    ],
-  },
-]
-
-// TEA deviations a teacher reported (spec 0021), one at each step, so "Meld TEA-avvik", the case
-// page, its step sections and the leader's inbox show them with their four day chips. The faglig
-// leder works each one up to its `step`, saving every step's section on the way (AC-7). The title
-// is built as the app builds it, from the error type, the class and the training date, never the
-// elevnummer.
-export type DemoTeaDeviation = {
-  readonly key: string
-  readonly school: string
-  readonly reporter: string
-  // The words of the error type, for the title.
-  readonly errorWords: string
-  readonly category:
-    | 'not_registered'
-    | 'wrong_date'
-    | 'wrong_student'
-    | 'wrong_course'
-    | 'duplicate'
-  readonly classCode: string
-  // The training was this many days before the seed runs.
-  readonly trainingDaysAgo: number
-  // It was reported in TSK this many days before the seed runs (a content error); none when the
-  // training was never reported.
-  readonly tskReportedDaysAgo?: number
-  readonly studentReference: string
-  readonly foundWhere: 'reporting' | 'tea_check'
-  readonly text: string
-  readonly step: 'reported' | 'correcting' | 'verifying' | 'closed'
-  // Who fixes it in TSK from "Start retting" (spec 0035, AC-2); the reporter when left out.
-  readonly corrector?: string
-  // The optional parts the faglig leder adds at "Til faglig leder" (spec 0035, AC-6).
-  readonly parts?: readonly (
-    | 'investigation'
-    | 'notification'
-    | 'verification'
-  )[]
-  // A closed case's final report entry, shared with the reporter.
-  readonly finalReport?: string
-}
-
-export const demoTeaDeviations: readonly DemoTeaDeviation[] = [
-  {
-    key: 'nord-tea-ikke-meldt',
-    school: 'trafikkskole-nord',
-    reporter: 'anders@example.no',
-    errorWords: 'Ikke meldt inn',
-    category: 'not_registered',
-    classCode: 'B',
-    trainingDaysAgo: 2,
-    studentReference: '40213',
-    foundWhere: 'reporting',
-    text: 'Trinn 2-timen ble ikke meldt inn i TSK etter kjøringen. Oppdaget da jeg skulle melde inn neste time.',
-    step: 'reported',
-  },
-  {
-    key: 'nord-tea-feil-dato',
-    school: 'trafikkskole-nord',
-    reporter: 'anders@example.no',
-    errorWords: 'Feil dato',
-    category: 'wrong_date',
-    classCode: 'B',
-    trainingDaysAgo: 9,
-    tskReportedDaysAgo: 8,
-    studentReference: '40188',
-    foundWhere: 'tea_check',
-    text: 'Mørkekjøringen står med feil dato i TSK.',
-    step: 'correcting',
-    // The office fixes it (spec 0035, AC-2).
-    corrector: 'line@example.no',
-  },
-  {
-    key: 'nord-tea-feil-elev',
-    school: 'trafikkskole-nord',
-    reporter: 'anders@example.no',
-    errorWords: 'Registrert på feil elev',
-    category: 'wrong_student',
-    classCode: 'B',
-    trainingDaysAgo: 6,
-    tskReportedDaysAgo: 5,
-    studentReference: '40231',
-    foundWhere: 'reporting',
-    text: 'Sikkerhetskurs på bane ble registrert på en annen elev med samme etternavn.',
-    step: 'correcting',
-  },
-  {
-    key: 'nord-tea-dobbelt',
-    school: 'trafikkskole-nord',
-    reporter: 'anders@example.no',
-    errorWords: 'Registrert dobbelt',
-    category: 'duplicate',
-    classCode: 'B',
-    trainingDaysAgo: 12,
-    tskReportedDaysAgo: 11,
-    studentReference: '40102',
-    foundWhere: 'tea_check',
-    text: 'Trinn 2-timen står to ganger i TSK.',
-    step: 'verifying',
-    corrector: 'line@example.no',
-    parts: ['notification'],
-  },
-  {
-    key: 'nord-tea-feil-kurs',
-    school: 'trafikkskole-nord',
-    reporter: 'anders@example.no',
-    errorWords: 'Feil kurs eller trinn',
-    category: 'wrong_course',
-    classCode: 'B',
-    trainingDaysAgo: 14,
-    tskReportedDaysAgo: 12,
-    studentReference: '40077',
-    foundWhere: 'tea_check',
-    text: 'Timen er meldt inn som trinn 2, men var trinn 3.',
-    step: 'verifying',
-  },
-  {
-    key: 'nord-tea-lukket',
-    school: 'trafikkskole-nord',
-    reporter: 'anders@example.no',
-    errorWords: 'Ikke meldt inn',
-    category: 'not_registered',
-    classCode: 'B',
-    trainingDaysAgo: 20,
-    studentReference: '40050',
-    foundWhere: 'reporting',
-    text: 'Glattkjøringen ble ikke meldt inn.',
-    step: 'closed',
-    parts: ['investigation', 'verification'],
-    finalReport:
-      'Opplæringen er meldt inn i TSK og kontrollert i TEA. Rutinen for innmelding samme dag er gått gjennom med lærerne.',
-  },
-]
-
 // The accounts spec 0014 AC-4 holds to two factor: system admins and active faglige ledere.
 export function needsTwoFactor(email: string): boolean {
   const account = demoAccounts.find((a) => a.email === email)
@@ -839,19 +623,39 @@ export function needsTwoFactor(email: string): boolean {
 }
 
 // The readiness board (spec 0022) shows one class of each tone at Trafikkskole Nord: B, B78 and
-// BE ready, A "Bør sjekkes" (Silje's cover runs out within 90 days), C1 "Må fikses" (nobody covers
-// it, and it is not in TEA). Maria's BE has run out and Ola's B waits for its check. Sør lacks
-// cover for A2; Midt is ready.
+// BE ready, A and A2 "Bør sjekkes" from October (Kristian's cover runs to his period end on
+// 31 December), C1 "Må fikses" (nobody covers it, and it is not in TEA). Silje holds no A: the
+// school teaches MC through its medansvarlig (spec 0039, AC-5). Maria's BE waits for its check,
+// and Mats's were checked before his first bane day. Sør lacks cover for A2; Midt is ready.
+// Silje checked Mats's approvals a week before his first bane day (spec 0039, AC-4).
+const matsChecked: DemoDay = { year: 'season', month: 5, day: 25 }
+
 export const demoAuthorisations: readonly DemoAuthorisation[] = [
   a('trafikkskole-nord', 'silje@example.no', 'B', 3 * year),
   a('trafikkskole-nord', 'silje@example.no', 'BE', 2 * year),
-  a('trafikkskole-nord', 'silje@example.no', 'A', 60),
+  a('trafikkskole-nord', 'kristian@example.no', 'A', 'periodEnd'),
+  a('trafikkskole-nord', 'kristian@example.no', 'A2', 'periodEnd'),
   a('trafikkskole-nord', 'anders@example.no', 'B', 4 * year),
+  a('trafikkskole-nord', 'anders@example.no', 'BE', 4 * year),
   a('trafikkskole-nord', 'anders@example.no', 'A', 3 * year),
   a('trafikkskole-nord', 'maria@example.no', 'B', 2 * year),
-  a('trafikkskole-nord', 'maria@example.no', 'BE', -30),
-  a('trafikkskole-nord', 'ola@example.no', 'B'),
+  a('trafikkskole-nord', 'maria@example.no', 'BE'),
+  a('trafikkskole-nord', 'jonas@example.no', 'B', 5 * year),
+  a('trafikkskole-nord', 'ola@example.no', 'B', 3 * year),
   a('trafikkskole-nord', 'Per Hansen', 'B', 1 * year),
+  a('trafikkskole-nord', 'Per Hansen', 'C1'),
+  {
+    ...a('trafikkskole-nord', 'Mats Eide', 'A', 2 * year),
+    checkedOn: matsChecked,
+  },
+  {
+    ...a('trafikkskole-nord', 'Mats Eide', 'A2', 2 * year),
+    checkedOn: matsChecked,
+  },
+  {
+    ...a('trafikkskole-nord', 'Mats Eide', 'B', 2 * year),
+    checkedOn: matsChecked,
+  },
   a('trafikkskole-sor', 'ola@example.no', 'B', 3 * year),
   a('trafikkskole-sor', 'ola@example.no', 'BE', 3 * year),
   a('trafikkskole-sor', 'emma@example.no', 'B', 2 * year),
@@ -865,11 +669,21 @@ export const demoAuthorisations: readonly DemoAuthorisation[] = [
   a('trafikkskole-midt', 'Sander Berg', 'BE', 1 * year),
 ]
 
+// Kristian has held MC for two years (spec 0039, AC-5).
+export const demoDeputyAreas: readonly DemoDeputyArea[] = [
+  {
+    school: 'trafikkskole-nord',
+    person: 'kristian@example.no',
+    area: 'mc',
+    assignedDays: 2 * year,
+  },
+]
+
 function a(
   school: string,
   person: string,
   classCode: string,
-  validDays?: number,
+  validDays?: number | 'periodEnd',
 ): DemoAuthorisation {
   return validDays === undefined
     ? { school, person, classCode }
