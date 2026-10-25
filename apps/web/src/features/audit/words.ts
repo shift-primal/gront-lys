@@ -8,7 +8,7 @@ import type { PlatformEventKind } from '@gront-lys/core/platform'
 import type {
   MemberEventKind,
   MemberRole,
-  SchoolEventKind,
+  SchoolLogKind,
 } from '@gront-lys/core/tenancy'
 import { m } from '@gront-lys/i18n/messages'
 import { numericDayText } from '#/features/cases/labels'
@@ -71,6 +71,8 @@ type WordsInput = {
   readonly year?: number
   readonly reference?: string
   readonly withNotes?: boolean
+  // A sent change notice printed again, as YYYY-MM-DD (spec 0038, AC-20).
+  readonly sentOn?: string
 }
 type Words = (input: WordsInput) => string
 
@@ -106,10 +108,17 @@ export const memberEventWords: Readonly<Record<MemberEventKind, Words>> = {
   special_education_changed: () => m.audit_m_special_education_changed(),
 }
 
-export const schoolEventWords: Readonly<Record<SchoolEventKind, Words>> = {
+export const schoolEventWords: Readonly<Record<SchoolLogKind, Words>> = {
   legal_name_changed: () => m.audit_s_legal_name_changed(),
   org_number_changed: () => m.audit_s_org_number_changed(),
   place_of_business_changed: () => m.audit_s_place_of_business_changed(),
+  // The change notice's own steps (spec 0038, AC-16).
+  change_notice_started: () => m.audit_s_change_notice_started(),
+  change_notice_sent: () => m.audit_s_change_notice_sent(),
+  change_line_dismissed: () => m.audit_s_change_line_dismissed(),
+  change_line_restored: () => m.audit_s_change_line_restored(),
+  change_entry_added: () => m.audit_s_change_entry_added(),
+  change_entry_removed: () => m.audit_s_change_entry_removed(),
 }
 
 export const caseEventWords: Readonly<Record<CaseEventKind, Words>> = {
@@ -167,6 +176,10 @@ export const auditEventWords: Readonly<Record<AuditEventKind, Words>> = {
         ? m.audit_a_case_printed_notes({ reference })
         : m.audit_a_case_printed({ reference }),
   approvals_printed: () => m.audit_a_approvals_printed(),
+  change_notice_printed: ({ sentOn }) =>
+    sentOn === undefined
+      ? m.audit_a_change_notice_printed()
+      : m.audit_a_change_notice_reprinted({ date: numericDayText(sentOn) }),
 }
 
 const wordsBySource: Readonly<
@@ -203,6 +216,7 @@ export function actionText(
     year: object.kind === 'plan' ? object.year : undefined,
     reference: object.kind === 'case' ? object.reference : undefined,
     withNotes: line.withNotes,
+    sentOn: object.kind === 'notice' ? object.sentOn : undefined,
   })
 }
 

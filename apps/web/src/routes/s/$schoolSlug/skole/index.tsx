@@ -5,7 +5,7 @@ import { getSchoolInfo } from '#/features/school-info/server'
 import { pageHead } from '#/features/shell/page-head'
 
 // The faglig leder's school page (spec 0011). Anyone else gets the not found page (AC-1).
-export const Route = createFileRoute('/s/$schoolSlug/skole')({
+export const Route = createFileRoute('/s/$schoolSlug/skole/')({
   head: () => pageHead(m.schoolinfo_title()),
   loader: async ({ params, context }) => {
     // A paused school shows its notice from the layout; there is nothing to load.
@@ -29,6 +29,7 @@ function School() {
       addableClasses={data.addableClasses}
       today={data.today}
       readOnly={data.readOnly}
+      notice={data.notice}
     />
   )
 }

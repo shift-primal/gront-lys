@@ -117,6 +117,21 @@ describe('audit words', () => {
     expect(actionText({ source: 'a', kind: 'approvals_printed' })).toBe(
       'Skrev ut godkjenningene',
     )
+    // Spec 0038, AC-20.
+    expect(
+      actionText({
+        source: 'a',
+        kind: 'change_notice_printed',
+        object: { kind: 'notice' },
+      }),
+    ).toBe('Skrev ut endringsmeldingen')
+    expect(
+      actionText({
+        source: 'a',
+        kind: 'change_notice_printed',
+        object: { kind: 'notice', sentOn: '2026-10-20' },
+      }),
+    ).toBe('Skrev ut endringsmeldingen sendt 20.10.2026')
   })
 
   // AC-3.

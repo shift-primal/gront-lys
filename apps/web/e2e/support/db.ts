@@ -204,6 +204,35 @@ export function e2eData() {
       )
     },
 
+    // The change notice's starting point as the school stands now (spec 0038, AC-2), so a test
+    // about something else sees no reminder and no lines.
+    async startChangeNotice(schoolId: string, actorId: string): Promise<void> {
+      await pool.query(
+        `insert into change_notice (school_id, actor_member_id, kind, state, lines)
+         select s.id, $2, 'baseline', jsonb_strip_nulls(jsonb_build_object(
+             'v', 1,
+             'legalName', s.legal_name,
+             'orgNumber', s.org_number,
+             'placeOfBusiness', case when s.visit_street is not null then jsonb_build_object(
+               'street', s.visit_street, 'postcode', s.visit_postcode, 'city', s.visit_city) end,
+             'classes', coalesce((select jsonb_agg(c.class_code) from class_offered c
+               where c.school_id = s.id and c.removed_on is null), '[]'),
+             'leaderMemberId', (select m.id from member m where m.school_id = s.id
+               and m.role = 'faglig_leder' and m.status = 'active' limit 1),
+             'areaHolders', coalesce((select jsonb_object_agg(a.area, a.member_id)
+               from deputy_area_assignment a where a.school_id = s.id and a.ended_on is null), '{}'),
+             'staff', coalesce((select jsonb_agg(m.id) from member m
+               left join teacher_profile p on p.member_id = m.id
+               where m.school_id = s.id
+                 and m.role in ('faglig_leder', 'deputy_lead', 'teacher')
+                 and m.status in ('no_login', 'invited', 'active')
+                 and p.employment_status is distinct from 'left'), '[]'))),
+           '{"v":1,"lines":[]}'
+         from school s where s.id = $1`,
+        [schoolId, actorId],
+      )
+    },
+
     // A class authorisation checked once, valid until `validUntil` (spec 0015), for the
     // readiness board (spec 0022).
     async authorisation(input: {
@@ -475,6 +504,13 @@ export function e2eData() {
                and m.school_id = e.school_id and m.id in (e.actor_member_id, e.subject_member_id))`,
           [schools, users],
         )
+        // The change notice is append only too (spec 0038): entries before their letters.
+        for (const table of ['change_notice_entry', 'change_notice']) {
+          await client.query(
+            `delete from ${table} where school_id = any ($1)`,
+            [schools],
+          )
+        }
         // The annual plan's history is append only too (spec 0025).
         await client.query(
           'delete from plan_event where school_id = any ($1)',

@@ -303,20 +303,31 @@ describe.skipIf(!testEnv)('the school log action', () => {
   })
 
   // Spec 0036, AC-16: a printout under "Innsyn og tilgang", with the plan's year, the case and
-  // its notes flag, or the approvals.
+  // its notes flag, or the approvals; spec 0038, AC-20: the change notice, and a sent one again
+  // with its send day.
   it('lists a printout with what it printed', async () => {
     const { rows } = await dbs.owner.query<{ id: string }>(
       `insert into annual_plan (school_id, year, lock_on) values ($1, 2026, '2026-02-01')
        returning id`,
       [school.id],
     )
+    const notice = await dbs.owner.query<{ id: string }>(
+      `insert into change_notice (school_id, actor_member_id, kind, state, lines, created_at)
+       values ($1, $2, 'sent',
+         '{"v":1,"orgNumber":"910000004","classes":[],"areaHolders":{},"staff":[]}',
+         '{"v":1,"lines":[]}', '2026-10-20T10:00:00Z')
+       returning id`,
+      [school.id, leader],
+    )
     await dbs.owner.query(
       `insert into audit_event (school_id, actor_member_id, kind, session_id, subject_plan_id,
-         subject_case_id, with_notes)
-       values ($1, $2, 'plan_printed', gen_random_uuid(), $3, null, null),
-              ($1, $2, 'case_printed', gen_random_uuid(), null, $4, true),
-              ($1, $2, 'approvals_printed', gen_random_uuid(), null, null, null)`,
-      [school.id, leader, rows[0]?.id, caseId],
+         subject_case_id, with_notes, subject_change_notice_id)
+       values ($1, $2, 'plan_printed', gen_random_uuid(), $3, null, null, null),
+              ($1, $2, 'case_printed', gen_random_uuid(), null, $4, true, null),
+              ($1, $2, 'approvals_printed', gen_random_uuid(), null, null, null, null),
+              ($1, $2, 'change_notice_printed', gen_random_uuid(), null, null, null, null),
+              ($1, $2, 'change_notice_printed', gen_random_uuid(), null, null, null, $5)`,
+      [school.id, leader, rows[0]?.id, caseId, notice.rows[0]?.id],
     )
     const answer = await list(leaderUser, { reads: true, area: 'access' })
     if (!answer.ok) throw new Error(answer.error)
@@ -345,8 +356,18 @@ describe.skipIf(!testEnv)('the school log action', () => {
           object: { kind: 'approvals' },
           withNotes: undefined,
         },
+        {
+          kind: 'change_notice_printed',
+          object: { kind: 'notice' },
+          withNotes: undefined,
+        },
+        {
+          kind: 'change_notice_printed',
+          object: { kind: 'notice', sentOn: '2026-10-20' },
+          withNotes: undefined,
+        },
       ]),
     )
-    expect(printed).toHaveLength(3)
+    expect(printed).toHaveLength(5)
   })
 })

@@ -59,7 +59,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 35 | [Landing, privacy, and terms pages](launch.md) | Slice 9 | done |
 | 36 | [Error monitoring and usage stats](launch.md) | Slice 9 | planned |
 | 37 | [Inspection package](evidence.md) | Next | planned |
-| 38 | [Change notice to Statens vegvesen](people.md) | Next | planned |
+| 38 | [Change notice to Statens vegvesen](people.md) | Next | done |
 | 39 | [Hospitering frequency rules and categories](planning.md) | Next | planned |
 | 40 | [Approvals matrix](people.md) | Next | done |
 | 41 | [Office reports and handling](quality.md) | Next | planned |
@@ -88,7 +88,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 - [Foundations](foundations.md): stack, tooling, data model and tenancy, case model, permissions, design system, secrets, demo data, Railway environments, redaction and retention. 10 done.
 - [Account and access](access.md): sign in, email, provisioning, accounts, two factor, audit log, school switching, personal data, owner representative and final export. 7 done, 2 planned.
 - [Inbox and cases](inbox.md): core loop, search, linking, scheduled checks, the full inbox, notifications, routines, live updates, phone capture. 1 done, 8 planned.
-- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 6 done, 3 planned.
+- [People and readiness](people.md): school profile, teacher card, authorisations, readiness board, approval period and etterutdanning, change notice, approvals matrix, guided setup, handover. 7 done, 2 planned.
 - [Planning](planning.md): follow ups, meetings, annual plan, executions, hospitering, frequency rules, year wheel. 5 done, 2 planned.
 - [Quality](quality.md): general and TEA deviations, office reports, student feedback, leader deviations. 2 done, 3 planned.
 - [Reports and evidence](evidence.md): tilsyn printouts, reports and archived PDF, backfill and import, inspection package, attachments on cases, the school document library. 1 done, 5 planned.

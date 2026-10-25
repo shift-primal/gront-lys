@@ -102,6 +102,7 @@ export function AddClassDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={m.schoolinfo_add_title()}
+      description={m.schoolinfo_add_note()}
       holdsUnsavedInput
     >
       {options.length === 0 ? (

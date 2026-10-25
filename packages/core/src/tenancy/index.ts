@@ -42,9 +42,11 @@ export { isPastRetention, retainedUntil } from './retention.ts'
 export {
   type AddClassError,
   addClassForm,
+  type ChangeNoticeEventKind,
   canAddClass,
   canRemoveClass,
   canSetTeaDate,
+  changeNoticeEventKinds,
   normalisePhone,
   type RemoveClassError,
   removeClassForm,
@@ -54,6 +56,7 @@ export {
   type SchoolEventKind,
   type SchoolIdentityForm,
   type SchoolInfoValues,
+  type SchoolLogKind,
   schoolAddressFields,
   schoolAddressForm,
   schoolAddressParts,
@@ -63,6 +66,7 @@ export {
   schoolEventKinds,
   schoolIdentityFields,
   schoolIdentityForm,
+  schoolLogKinds,
   teaDateForm,
 } from './school-info.ts'
 export {

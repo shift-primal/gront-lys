@@ -12,11 +12,13 @@ import {
   type ReadinessRule,
   type ReadinessTone,
   readiness,
+  type SchoolGapKind,
   todayGaps,
 } from '@gront-lys/core/readiness'
 import { ok } from '@gront-lys/core/result'
 import type { MemberRole } from '@gront-lys/core/tenancy'
 import { type OfferedClass, readReadinessFacts } from '@gront-lys/db'
+import { m } from '@gront-lys/i18n/messages'
 import type { SchoolHandlerContext } from '#/features/access/school-fn'
 import {
   type AuthorisationView,
@@ -44,6 +46,8 @@ export type ReadinessFixView =
   | { readonly kind: 'teachers' }
   // "Legg til linje" on the annual plan for the member (spec 0025, AC-14).
   | { readonly kind: 'plan'; readonly memberId: string; readonly name: string }
+  // The change notice page (spec 0038, AC-13).
+  | { readonly kind: 'change_notice' }
 
 export type ReadinessGapView<K extends string> = {
   readonly kind: K
@@ -58,6 +62,8 @@ export type ReadinessGapView<K extends string> = {
   readonly part: ContinuingEducationPart | undefined
   // The plan year the words name (spec 0025, AC-14).
   readonly year: number | undefined
+  // How many changes the words count (spec 0038, AC-13).
+  readonly count: number | undefined
 }
 
 export type ClassRowView = {
@@ -81,6 +87,11 @@ export type PersonRowView = {
 }
 
 export type ReadinessView = {
+  // The school's own row (spec 0038, AC-13), shown above Klasser when it has a gap.
+  readonly school: {
+    readonly tone: ReadinessTone
+    readonly gaps: readonly ReadinessGapView<SchoolGapKind>[]
+  }
   readonly classes: readonly ClassRowView[]
   readonly people: readonly PersonRowView[]
   readonly counts: ReadinessCounts
@@ -94,10 +105,13 @@ const nameOf = (m: {
   readonly familyName: string | undefined
 }) => [m.givenName, m.familyName].filter(Boolean).join(' ')
 
-async function compute(tx: Ctx<unknown>['tx'], now: Date) {
+// Both callers run under `readiness.view`, the faglig leder's, so the change notice is read too
+// (spec 0038, AC-13).
+async function compute(tx: Ctx<unknown>['tx'], schoolId: string, now: Date) {
   const today = osloDay(now)
   const read = await readReadinessFacts(tx, {
     year: Number(today.slice(0, 4)),
+    notice: { schoolId, today },
   })
   return { today, read, result: readiness(read.facts, today) }
 }
@@ -140,20 +154,25 @@ function viewsOf({ read, today }: Computed) {
     date: gap.date,
     part: gap.part,
     year: gap.year,
+    count: gap.count,
   })
   return { name, label, gapOf }
 }
 
 // The board (AC-3 to AC-8).
 export async function getReadinessAction(
-  { tx, actor }: Ctx<unknown>,
+  { tx, actor, scope }: Ctx<unknown>,
   now = new Date(),
 ) {
-  const computed = await compute(tx, now)
+  const computed = await compute(tx, scope.schoolId, now)
   const { today, read, result } = computed
   const { name, label, gapOf } = viewsOf(computed)
   const roles = new Map(read.facts.members.map((m) => [m.id, m.role]))
   const view: ReadinessView = {
+    school: {
+      tone: result.school.tone,
+      gaps: result.school.gaps.map((g) => gapOf(g)),
+    },
     classes: result.classes.map((c) => ({
       code: c.code,
       label: label(c.code) ?? c.code,
@@ -190,17 +209,19 @@ export type TodayGapTarget =
       readonly section: CardSection | undefined
     }
   | { readonly kind: 'classes' }
+  // The change notice page (spec 0038, AC-13).
+  | { readonly kind: 'change_notice' }
 
 // One red row of the board in I dag's Neste (AC-1): its worst gap, and how many more it has.
 // `key`, `subject` and `leader` are what core ranks it by (`TodayGap`).
 export type TodayGapView = {
   readonly key: string
-  readonly subject: 'class' | 'person'
+  readonly subject: 'school' | 'class' | 'person'
   readonly leader: boolean
   // The person's name or the class label ("Klasse B"), and the class code for the lead.
   readonly title: string
   readonly code: string | undefined
-  readonly gap: ReadinessGapView<ClassGapKind | PersonGapKind>
+  readonly gap: ReadinessGapView<ClassGapKind | PersonGapKind | SchoolGapKind>
   readonly more: number
   readonly target: TodayGapTarget
 }
@@ -232,40 +253,49 @@ const sectionOf = (fix: ReadinessFix): CardSection | undefined =>
 // The tab's count, the Innboks line and I dag's rows (AC-9, AC-10; spec 0034, AC-1, AC-4): the
 // board's own counts (AC-2), and its red rows and dated gaps with their names.
 export async function readinessSummaryAction(
-  { tx, actor }: Ctx<unknown>,
+  { tx, actor, scope }: Ctx<unknown>,
   now = new Date(),
 ) {
-  const computed = await compute(tx, now)
+  const computed = await compute(tx, scope.schoolId, now)
   const { name, label, gapOf } = viewsOf(computed)
   const rows = todayGaps(computed.result, actor.memberId)
   const about = (
     row:
+      | { readonly subject: 'school' }
       | { readonly subject: 'class'; readonly code: string }
       | { readonly subject: 'person'; readonly memberId: string },
     fix: ReadinessFix,
   ) =>
-    row.subject === 'class'
+    row.subject === 'school'
       ? {
-          title: label(row.code) ?? row.code,
-          code: row.code,
-          target: { kind: 'classes' } as const,
-        }
-      : {
-          title: name(row.memberId) ?? '',
+          title: m.notice_title(),
           code: undefined,
-          target: {
-            kind: 'card',
-            memberId: row.memberId,
-            section: sectionOf(fix),
-          } as const,
+          target: { kind: 'change_notice' } as const,
         }
+      : row.subject === 'class'
+        ? {
+            title: label(row.code) ?? row.code,
+            code: row.code,
+            target: { kind: 'classes' } as const,
+          }
+        : {
+            title: name(row.memberId) ?? '',
+            code: undefined,
+            target: {
+              kind: 'card',
+              memberId: row.memberId,
+              section: sectionOf(fix),
+            } as const,
+          }
   const view: ReadinessSummaryView = {
     counts: computed.result.counts,
     red: rows.red.map((row) => ({
       key:
-        row.subject === 'class'
-          ? `class:${row.code}`
-          : `person:${row.memberId}`,
+        row.subject === 'school'
+          ? 'school'
+          : row.subject === 'class'
+            ? `class:${row.code}`
+            : `person:${row.memberId}`,
       subject: row.subject,
       leader: row.subject === 'person' && row.leader,
       ...about(row, row.gap.fix),

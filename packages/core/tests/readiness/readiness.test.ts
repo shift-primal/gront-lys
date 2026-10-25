@@ -95,6 +95,7 @@ function facts(
     members,
     areaHolders,
     planLineMembers,
+    notice: undefined,
   }
 }
 
@@ -702,5 +703,81 @@ describe('annual plan line (spec 0025, AC-14)', () => {
       [],
     )
     expect(readiness(f, today).counts).toEqual({ red: 0, yellow: 1 })
+  })
+})
+
+describe('the school row: the change notice (spec 0038, AC-3, AC-13)', () => {
+  const base = facts(['B'], [leader(auth('B'))])
+  const line = (date: string, kind: 'org_number_changed' | 'staff_left') =>
+    kind === 'org_number_changed'
+      ? ({ kind, key: `org|${date}`, date, from: '1', to: '2' } as const)
+      : ({
+          kind,
+          key: `left|${date}`,
+          date,
+          memberId: '01900000-0000-7000-8000-000000000001',
+        } as const)
+
+  it('has no row for a viewer who may not read the notice', () => {
+    expect(readiness(base, today).school).toEqual({ gaps: [], tone: 'ok' })
+  })
+
+  it('reminds to set it up, in yellow', () => {
+    const r = readiness({ ...base, notice: { started: false } }, today)
+    expect(r.school.gaps.map((g) => [g.kind, g.tone])).toEqual([
+      ['change_notice_not_started', 'warning'],
+    ])
+    expect(r.counts).toEqual({ red: 0, yellow: 1 })
+  })
+
+  it('counts every pending line in yellow, and only the overdue ones in red', () => {
+    const due = readiness(
+      {
+        ...base,
+        notice: {
+          started: true,
+          pending: [
+            line(today, 'org_number_changed'),
+            line(today, 'staff_left'),
+          ],
+        },
+      },
+      today,
+    )
+    expect(due.school.gaps).toEqual([
+      expect.objectContaining({ kind: 'change_notice_due', count: 2 }),
+    ])
+    const late = readiness(
+      {
+        ...base,
+        notice: {
+          started: true,
+          pending: [
+            line('2020-01-01', 'org_number_changed'),
+            line(today, 'staff_left'),
+          ],
+        },
+      },
+      today,
+    )
+    expect(late.school.gaps).toEqual([
+      expect.objectContaining({
+        kind: 'change_notice_overdue',
+        tone: 'danger',
+        count: 1,
+        rule: 'tof_5_3_6',
+        fix: { kind: 'change_notice' },
+      }),
+    ])
+    expect(late.counts).toEqual({ red: 1, yellow: 0 })
+  })
+
+  it('has no row when nothing waits', () => {
+    const r = readiness(
+      { ...base, notice: { started: true, pending: [] } },
+      today,
+    )
+    expect(r.school.tone).toBe('ok')
+    expect(r.counts).toEqual({ red: 0, yellow: 0 })
   })
 })

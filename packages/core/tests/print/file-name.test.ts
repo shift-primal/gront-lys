@@ -16,5 +16,9 @@ describe('printFileName', () => {
     expect(printFileName({ kind: 'approvals', slug: 'nord' }, now)).toBe(
       'nord-godkjenninger-2026-11-03.pdf',
     )
+    // Spec 0038, AC-20.
+    expect(printFileName({ kind: 'notice', slug: 'nord' }, now)).toBe(
+      'nord-endringsmelding-2026-11-03.pdf',
+    )
   })
 })

@@ -21,6 +21,9 @@ export const purgeOrder = [
   'school_event',
   // The school log's reads (spec 0016).
   'audit_event',
+  // The change notice (spec 0038): entries, then the letters a printout may name.
+  'change_notice_entry',
+  'change_notice',
   // The annual plan (spec 0025, AC-19): its history first, then the record, the lines and the
   // plan, all before the cases (a hospitering) and the members they point to.
   'plan_event',

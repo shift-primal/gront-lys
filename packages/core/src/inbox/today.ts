@@ -33,11 +33,12 @@ export type TodayMissingPlan = {
   readonly graceOn: string
 }
 
-// A red row of the readiness board in Neste (spec 0034, AC-1, AC-2): a class, or a person, the
-// faglig leder's own first. The edge adds the words and the link; core only ranks it.
+// A red row of the readiness board in Neste (spec 0034, AC-1, AC-2): the school's own row (the
+// change notice, spec 0038), a class, or a person, the faglig leder's own first. The edge adds the
+// words and the link; core only ranks it.
 export type TodayGap = {
   readonly key: string
-  readonly subject: 'class' | 'person'
+  readonly subject: 'school' | 'class' | 'person'
   readonly leader: boolean
 }
 
@@ -98,7 +99,7 @@ const isTea = (row: TodayRow<TodayGap>) =>
   row.kind === 'case' && row.item.kind === 'tea_deviation'
 
 // Splits the inbox into I dag's two lists (spec 0032, AC-10; spec 0034, AC-2 to AC-5). Neste is
-// the red class rows, the faglig leder's own red row, the other red person rows, the overdue TEA
+// the school's red row (spec 0038), the red class rows, the faglig leder's own red row, the other red person rows, the overdue TEA
 // cases, the other overdue cases, the plan's overdue row, the missing plan past its grace day, then
 // the rest of the cases in `inboxItems`' order and a member's executions to confirm last. Senere
 // holds the planned and invited cases and the dated rows within the next 90 Oslo days (a dated row
@@ -129,6 +130,7 @@ export function splitToday<G extends TodayGap, L extends TodayLater>(
     plan && plan.count > 0 ? [{ kind: 'plan', plan }] : []
   const missingDue = missingPlan && missingIsDue(missingPlan, now)
   const neste: readonly TodayRow<G>[] = [
+    ...gapRows((g) => g.subject === 'school'),
     ...gapRows((g) => g.subject === 'class'),
     ...gapRows((g) => g.subject === 'person' && g.leader),
     ...gapRows((g) => g.subject === 'person' && !g.leader),

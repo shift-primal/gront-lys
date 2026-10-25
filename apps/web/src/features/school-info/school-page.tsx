@@ -1,6 +1,10 @@
 import type { OfferedClass, SchoolInfo } from '@gront-lys/db'
 import { m } from '@gront-lys/i18n/messages'
 import { PageHeader } from '@gront-lys/ui/page-header'
+import {
+  NoticeSection,
+  type NoticeSummary,
+} from '#/features/change-notice/notice-section'
 import { ClassesSection } from './classes-section'
 import {
   AddressSection,
@@ -9,7 +13,8 @@ import {
 } from './school-sections'
 
 // /s/<slug>/skole (spec 0011): the school's legal details, addresses and contact, one section at
-// a time, then the classes it offers. For the active faglig leder only (AC-1).
+// a time, then the change notice to Statens vegvesen (spec 0038) and the classes it offers. For
+// the active faglig leder only (AC-1).
 export function SchoolInfoPage({
   schoolSlug,
   info,
@@ -17,6 +22,7 @@ export function SchoolInfoPage({
   addableClasses,
   today,
   readOnly,
+  notice,
 }: {
   readonly schoolSlug: string
   readonly info: SchoolInfo
@@ -27,6 +33,7 @@ export function SchoolInfoPage({
   }[]
   readonly today: string
   readonly readOnly: boolean
+  readonly notice: NoticeSummary
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -55,6 +62,7 @@ export function SchoolInfoPage({
           info={info}
           readOnly={readOnly}
         />
+        <NoticeSection schoolSlug={schoolSlug} notice={notice} />
         <ClassesSection
           schoolSlug={schoolSlug}
           classes={classes}

@@ -46,12 +46,17 @@ export type ApprovalsMatrixView = {
 const collator = new Intl.Collator('nb')
 
 export async function getApprovalsMatrixAction(
-  { tx, actor }: SchoolHandlerContext<unknown>,
+  { tx, actor, scope }: SchoolHandlerContext<unknown>,
   now = new Date(),
 ) {
   const today = osloDay(now)
+  // The tab's count takes the change notice in only for the faglig leder, who reads it (spec
+  // 0038, AC-13).
   const read = await readReadinessFacts(tx, {
     year: Number(today.slice(0, 4)),
+    notice: can(actor, { kind: 'school', key: 'school.viewInfo' }).ok
+      ? { schoolId: scope.schoolId, today }
+      : undefined,
   })
   const matrix = approvalsMatrix(read.facts, today)
   const names = (id: string) => read.names.get(id)

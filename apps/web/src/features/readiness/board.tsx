@@ -1,4 +1,8 @@
-import type { ClassGapKind, PersonGapKind } from '@gront-lys/core/readiness'
+import type {
+  ClassGapKind,
+  PersonGapKind,
+  SchoolGapKind,
+} from '@gront-lys/core/readiness'
 import { m } from '@gront-lys/i18n/messages'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
@@ -29,11 +33,12 @@ import type {
 } from './actions'
 import { gapText, ruleWords, statusWord } from './words'
 
-type Gap = ReadinessGapView<ClassGapKind | PersonGapKind>
+type Gap = ReadinessGapView<ClassGapKind | PersonGapKind | SchoolGapKind>
 type Dialog = Extract<ReadinessFixView, { kind: 'confirm' | 'tea' }>
 
-// /s/<slug>/laerere/klasser (spec 0022): every offered class with its cover, TEA and status, then
-// the people with gaps. A fix that is a dialog opens here; on save the board reloads (AC-7).
+// /s/<slug>/laerere/klasser (spec 0022): the school's own row when it has a gap (the change
+// notice, spec 0038), every offered class with its cover, TEA and status, then the people with
+// gaps. A fix that is a dialog opens here; on save the board reloads (AC-7).
 export function ReadinessBoard({
   schoolSlug,
   view,
@@ -56,6 +61,26 @@ export function ReadinessBoard({
       <p className="text-text-muted">{m.readiness_scope_note()}</p>
       {view.readOnly ? (
         <InlineStatus tone="info">{m.readiness_read_only()}</InlineStatus>
+      ) : null}
+      {view.school.gaps.length > 0 ? (
+        <section
+          aria-labelledby="readiness-school"
+          className="flex flex-col gap-3"
+        >
+          <SectionLabel id="readiness-school" stacked>
+            {m.readiness_school_heading()}
+          </SectionLabel>
+          <div className="-mx-gutter flex flex-col gap-3 border-y border-border bg-surface px-gutter py-4">
+            <span>
+              <Badge
+                tone={view.school.tone === 'danger' ? 'danger' : 'warning'}
+              >
+                {statusWord(view.school.tone)}
+              </Badge>
+            </span>
+            <GapList gaps={view.school.gaps} {...gapProps} />
+          </div>
+        </section>
       ) : null}
       <section
         aria-labelledby="readiness-classes"
@@ -305,6 +330,12 @@ function Fix({
       return (
         <Link to="/s/$schoolSlug/laerere" params={{ schoolSlug }} search={{}}>
           {m.readiness_fix_teachers()}
+        </Link>
+      )
+    case 'change_notice':
+      return (
+        <Link to="/s/$schoolSlug/skole/endringsmelding" params={{ schoolSlug }}>
+          {m.readiness_fix_change_notice()}
         </Link>
       )
     case 'plan':

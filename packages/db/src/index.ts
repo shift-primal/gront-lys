@@ -103,6 +103,20 @@ export {
   updateCase,
 } from './cases.ts'
 export {
+  activeClassesOf,
+  addChangeEntry,
+  type ChangeNoticeError,
+  type ChangeNoticeRead,
+  type ChangeNoticeRow,
+  dismissChangeLine,
+  markChangeNoticeSent,
+  readChangeNoticeFacts,
+  readChangeNoticeHistory,
+  readSentChangeNotice,
+  removeChangeEntry,
+  startChangeNotice,
+} from './change-notice.ts'
+export {
   assertRlsBound,
   createDirectPool,
   createPooledDb,

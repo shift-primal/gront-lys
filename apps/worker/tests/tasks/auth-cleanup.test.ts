@@ -23,6 +23,8 @@ const pruned = {
   schoolEventsDeleted: 0,
   auditEventsDeleted: 6,
   platformEventsDeleted: 2,
+  changeNoticesDeleted: 0,
+  changeNoticeEntriesDeleted: 0,
 }
 
 const { authCleanupTask } = await import('../../src/tasks/auth-cleanup.ts')

@@ -25,12 +25,13 @@ const files = routeFiles(routes).map((path) => ({
 }))
 
 describe('school routes with server handlers', () => {
-  it('finds the three printouts, so the check is not vacuous', () => {
+  it('finds the four printouts, so the check is not vacuous', () => {
     expect(files.map((f) => f.file)).toEqual(
       expect.arrayContaining([
         '$schoolSlug/utskrift/arsplan.tsx',
         '$schoolSlug/utskrift/sak/$reference.tsx',
         '$schoolSlug/utskrift/godkjenninger.tsx',
+        '$schoolSlug/utskrift/endringsmelding.tsx',
       ]),
     )
   })

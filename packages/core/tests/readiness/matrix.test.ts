@@ -73,6 +73,7 @@ function facts(
     members,
     areaHolders: {},
     planLineMembers: members.map((m) => m.id),
+    notice: undefined,
   }
 }
 

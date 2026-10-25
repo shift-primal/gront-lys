@@ -9,6 +9,7 @@ import {
   type AuthorisationRow,
   readAuthorisationsOf,
 } from './authorisations.ts'
+import { readChangeNoticeFacts } from './change-notice.ts'
 import { planLineMembers } from './plans.ts'
 import {
   deputyAreaAssignment,
@@ -24,7 +25,9 @@ import type { Tx } from './tenancy.ts'
 
 // The facts the readiness board computes over (spec 0022), on the app role for the faglig leder,
 // who reads every row of these tables. A fixed number of reads, none per member (AC-12). `year`
-// is the current Oslo year, whose annual plan lines the board reads (spec 0025, AC-14).
+// is the current Oslo year, whose annual plan lines the board reads (spec 0025, AC-14). `notice`
+// asks for the change notice's lines on `today` (spec 0038, AC-13), through the same read as its
+// page; only the faglig leder may read it, so another viewer leaves it out.
 
 export type ReadinessRead = {
   readonly facts: ReadinessFacts
@@ -43,7 +46,10 @@ export type ReadinessRead = {
 
 export async function readReadinessFacts(
   tx: Tx,
-  input: { readonly year: number },
+  input: {
+    readonly year: number
+    readonly notice?: { readonly schoolId: string; readonly today: string }
+  },
 ): Promise<ReadinessRead> {
   const classes = await tx
     .select({
@@ -121,6 +127,9 @@ export async function readReadinessFacts(
     .from(deputyAreaAssignment)
     .where(isNull(deputyAreaAssignment.endedOn))
   const planned = await planLineMembers(tx, input.year)
+  const notice = input.notice
+    ? await readChangeNoticeFacts(tx, input.notice)
+    : undefined
 
   const competencesOf = new Map<string, CompetencePeriod[]>()
   for (const c of competences) {
@@ -176,6 +185,12 @@ export async function readReadinessFacts(
       members: readinessMembers,
       areaHolders,
       planLineMembers: planned,
+      notice:
+        notice === undefined
+          ? undefined
+          : notice.started
+            ? { started: true, pending: notice.pending }
+            : { started: false },
     },
     labels: new Map(classes.map((c) => [c.code, c.label])),
     names: new Map(

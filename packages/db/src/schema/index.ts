@@ -21,6 +21,7 @@ export {
   casePerson,
   caseSection,
 } from './case.ts'
+export { changeNotice, changeNoticeEntry } from './change-notice.ts'
 export { classOffered } from './class-offered.ts'
 export { deputyAreaAssignment } from './deputy.ts'
 export { emailDelivery } from './email.ts'

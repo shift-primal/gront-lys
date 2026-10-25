@@ -13,6 +13,7 @@ import {
   annualPlan,
   auditEvent,
   caseFile,
+  changeNotice,
   member,
   memberEvent,
 } from './schema/index.ts'
@@ -44,7 +45,8 @@ export async function recordAuditEvent(
 }
 
 // What a tilsyn printout records (spec 0036, AC-15): the plan or the case it printed, and for a
-// case whether the internal notes came along.
+// case whether the internal notes came along. The change notice names the sent letter it printed
+// again, or none for the pending one (spec 0038, AC-20).
 export type PrintedAuditEvent =
   | { readonly kind: 'plan_printed'; readonly planId: string }
   | {
@@ -53,6 +55,7 @@ export type PrintedAuditEvent =
       readonly withNotes: boolean
     }
   | { readonly kind: 'approvals_printed' }
+  | { readonly kind: 'change_notice_printed'; readonly noticeId?: string }
 
 // One row for every download, never deduplicated: `audit_event_read_once` leaves the print kinds
 // out. Runs on the app role inside `withSchool`, after the render.
@@ -74,6 +77,10 @@ export async function recordPrintedAuditEvent(
     subjectPlanId: printed.kind === 'plan_printed' ? printed.planId : null,
     subjectCaseId: printed.kind === 'case_printed' ? printed.caseId : null,
     withNotes: printed.kind === 'case_printed' ? printed.withNotes : null,
+    subjectChangeNoticeId:
+      printed.kind === 'change_notice_printed'
+        ? (printed.noticeId ?? null)
+        : null,
   })
 }
 
@@ -108,6 +115,8 @@ export type AuditEntryRow = {
   readonly caseId?: string
   // A printout's plan and notes flag (spec 0036, AC-16); its case is `caseId`.
   readonly planId?: string
+  // A reprinted change notice (spec 0038, AC-20).
+  readonly noticeId?: string
   readonly withNotes?: boolean
   readonly fromRole?: MemberRole
   readonly toRole?: MemberRole
@@ -135,6 +144,7 @@ type RawRow = {
   subject_member_id: string | null
   case_id: string | null
   plan_id: string | null
+  notice_id: string | null
   with_notes: boolean | null
   from_role: MemberRole | null
   to_role: MemberRole | null
@@ -151,7 +161,7 @@ type Branch = {
 }
 
 const fiveYears = `interval '5 years'`
-const noPrint = `null::uuid as plan_id, null::boolean as with_notes`
+const noPrint = `null::uuid as plan_id, null::uuid as notice_id, null::boolean as with_notes`
 const printKinds = printedAuditKinds.map((k) => `'${k}'`).join(', ')
 
 // One branch per log (spec 0016, Feature design): each projects the same columns, and none
@@ -183,7 +193,7 @@ const branches: Readonly<Record<AuditSource, Branch>> = {
   },
   a: {
     table: 'audit_event',
-    select: `kind, 'member'::text as actor_kind, actor_member_id, subject_member_id, subject_case_id as case_id, subject_plan_id as plan_id, with_notes, null::text as from_role, null::text as to_role`,
+    select: `kind, 'member'::text as actor_kind, actor_member_id, subject_member_id, subject_case_id as case_id, subject_plan_id as plan_id, subject_change_notice_id as notice_id, with_notes, null::text as from_role, null::text as to_role`,
     people: ['actor_member_id', 'subject_member_id'],
     kept: `case when kind in (${printKinds}) then ${fiveYears} else interval '1 year' end`,
   },
@@ -248,7 +258,7 @@ export async function listAuditEntries(
     ? sql`at_ts asc, source collate "C" asc, id asc`
     : sql`at_ts desc, source collate "C" desc, id desc`
   const result = await tx.execute<RawRow>(
-    sql`select to_char(at_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at, source, id, kind, actor_kind, actor_member_id, subject_member_id, case_id, plan_id, with_notes, from_role, to_role from (${union}) u order by ${order} limit ${input.limit + 1}`,
+    sql`select to_char(at_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at, source, id, kind, actor_kind, actor_member_id, subject_member_id, case_id, plan_id, notice_id, with_notes, from_role, to_role from (${union}) u order by ${order} limit ${input.limit + 1}`,
   )
   const more = result.rows.length > input.limit
   const page = result.rows.slice(0, input.limit)
@@ -282,6 +292,7 @@ function entryOf(r: RawRow): AuditEntryRow {
     subjectMemberId: r.subject_member_id ?? undefined,
     caseId: r.case_id ?? undefined,
     planId: r.plan_id ?? undefined,
+    noticeId: r.notice_id ?? undefined,
     withNotes: r.with_notes ?? undefined,
     fromRole: r.from_role ?? undefined,
     toRole: r.to_role ?? undefined,
@@ -307,6 +318,8 @@ export type AuditPageFacts = {
   readonly cases: ReadonlyMap<string, AuditCase>
   // A printed plan's year, for its link (spec 0036, AC-16).
   readonly planYears: ReadonlyMap<string, number>
+  // A reprinted change notice's send time (spec 0038, AC-20).
+  readonly noticesSentAt: ReadonlyMap<string, Date>
   // Each actor's role changes after the page's oldest entry, for their role at the time (AC-3).
   readonly roleChanges: ReadonlyMap<string, readonly LaterRoleChange[]>
 }
@@ -347,8 +360,8 @@ export async function roleChangesAfter(
 }
 
 // What a page of entries needs beside the ids: names, current roles, case references, printed
-// plans' years, and the actors' later role changes, in four queries, one after another, on the
-// same transaction.
+// plans' years, reprinted change notices' send times, and the actors' later role changes, in five
+// queries, one after another, on the same transaction.
 export async function auditPageFacts(
   tx: Tx,
   entries: readonly AuditEntryRow[],
@@ -369,6 +382,9 @@ export async function auditPageFacts(
   ]
   const planIds = [
     ...new Set(entries.flatMap((e) => (e.planId ? [e.planId] : []))),
+  ]
+  const noticeIds = [
+    ...new Set(entries.flatMap((e) => (e.noticeId ? [e.noticeId] : []))),
   ]
   const oldest = entries.reduce<string | undefined>(
     (min, e) => (min === undefined || e.at < min ? e.at : min),
@@ -406,6 +422,13 @@ export async function auditPageFacts(
           .select({ id: annualPlan.id, year: annualPlan.year })
           .from(annualPlan)
           .where(inArray(annualPlan.id, planIds))
+  const notices =
+    noticeIds.length === 0
+      ? []
+      : await tx
+          .select({ id: changeNotice.id, createdAt: changeNotice.createdAt })
+          .from(changeNotice)
+          .where(inArray(changeNotice.id, noticeIds))
   const roleChanges =
     oldest === undefined
       ? new Map<string, LaterRoleChange[]>()
@@ -425,6 +448,7 @@ export async function auditPageFacts(
     ),
     cases: new Map(cases.map((c) => [c.id, c])),
     planYears: new Map(plans.map((p) => [p.id, p.year])),
+    noticesSentAt: new Map(notices.map((n) => [n.id, n.createdAt])),
     roleChanges,
   }
 }
@@ -491,6 +515,9 @@ export type AuditPruneCounts = {
   readonly schoolEventsDeleted: number
   readonly auditEventsDeleted: number
   readonly platformEventsDeleted: number
+  // Letters older than five years, never a school's newest (spec 0038, AC-17).
+  readonly changeNoticesDeleted: number
+  readonly changeNoticeEntriesDeleted: number
 }
 
 // Retention (spec 0016, AC-9): `prune_audit_log()` deletes changes and printouts older than five
@@ -508,5 +535,7 @@ export async function pruneAuditLog(platform: Db): Promise<AuditPruneCounts> {
     schoolEventsDeleted: count('school_event'),
     auditEventsDeleted: count('audit_event'),
     platformEventsDeleted: count('platform_event'),
+    changeNoticesDeleted: count('change_notice'),
+    changeNoticeEntriesDeleted: count('change_notice_entry'),
   }
 }
