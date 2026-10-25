@@ -42,6 +42,10 @@ export const redactableKinds = [
 // change, it is derived (spec 0021, AC-5: `derived: true` in its body).
 export const reasonKinds = ['due_changed', 'reopened', 'cancelled'] as const
 export const actorKinds = ['member', 'system'] as const
+// Why a derived due date ended, on the `due_changed` that clears it (issue 237): the fix was
+// registered, or the case turned out to have no deadline.
+export const dueEnds = ['corrected', 'reported'] as const
+export type DueEnd = (typeof dueEnds)[number]
 export const casePersonRoles = [
   'reporter',
   'affected',
@@ -142,6 +146,7 @@ export const caseEventBodySchema = z.discriminatedUnion('kind', [
       from: day.optional(),
       to: day.optional(),
       derived: z.literal(true).optional(),
+      ended: z.enum(dueEnds).optional(),
     }),
   }),
   z.object({

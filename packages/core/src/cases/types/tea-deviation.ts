@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { addDays } from '../../oslo.ts'
 import type { CaseError } from '../case.ts'
 import { defineCaseType, type SectionContents } from '../define.ts'
-import { caseText } from '../values.ts'
+import { caseText, type DueEnd } from '../values.ts'
 
 // The value lists of a TEA deviation (spec 0021). Their words live in the UI, keyed by these.
 
@@ -171,12 +171,13 @@ export function teaTrainingOn(sections: SectionContents): string | undefined {
   return report.success ? report.data.trainingOn : undefined
 }
 
-// The four day deadline as the case's due date (AC-5): the training date plus four calendar days
-// while the training is still unreported, else none. A duplicate was reported, so it never has
-// one. Not registered and registered on the wrong student (the right one is still unreported)
-// keep it until "Retting i TSK" is saved; every other type is the same, except that a report
-// with a TSK date was reported, and only its content is wrong.
-export function teaDue(input: {
+// The four day deadline of tof § 7-6 (1) for this case, or none (AC-5): the training date plus
+// four calendar days while the training waits to be reported for the right student
+// (`teaStillUnreported`). A duplicate was reported, so it never has one, and neither has a report
+// with a TSK date whose content alone is wrong: the regulation sets no deadline for that fix. The
+// deadline stays once the fix is registered (issue 237), so the case and its printout can say
+// whether it was met.
+export function teaDeadline(input: {
   readonly category: string | undefined
   readonly sections: SectionContents
 }): string | undefined {
@@ -184,10 +185,60 @@ export function teaDue(input: {
   if (category === undefined || category === 'duplicate') return undefined
   const report = reportDates.safeParse(sections.report)
   if (!report.success) return undefined
-  if (correctionDate.safeParse(sections.correction).success) return undefined
   return teaStillUnreported(category, report.data.tskReportedOn)
     ? addDays(report.data.trainingOn, teaReportDays)
     : undefined
+}
+
+// The case's due date (AC-5): the deadline while there is still something to do by it, so none
+// once "Retting i TSK" is saved. The deadline itself stays readable from `teaDeadline`.
+export function teaDue(input: {
+  readonly category: string | undefined
+  readonly sections: SectionContents
+}): string | undefined {
+  if (correctionDate.safeParse(input.sections.correction).success) {
+    return undefined
+  }
+  return teaDeadline(input)
+}
+
+// Why a derived due date ended (issue 237), for the history line in place of "Fristen ble
+// fjernet": the fix was registered in TSK, or the case turned out to have no deadline because the
+// training was reported (a TSK date, or a duplicate).
+export function teaDueEnd(input: {
+  readonly category: string | undefined
+  readonly sections: SectionContents
+}): DueEnd {
+  return correctionDate.safeParse(input.sections.correction).success &&
+    teaDeadline(input) !== undefined
+    ? 'corrected'
+    : 'reported'
+}
+
+// The deadline as the case page and the printout show it (issue 237): `none` where the regulation
+// sets none, `open` until the fix is registered, then `met` or `missed` from the day it was
+// registered, compared fresh with the deadline so a later edit of the training date counts.
+// Undefined without a readable report, so a viewer who does not read it sees the due date only.
+export type TeaDeadlineView =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'open'; readonly on: string }
+  | {
+      readonly kind: 'met' | 'missed'
+      readonly on: string
+      readonly registeredOn: string
+    }
+
+export function teaDeadlineView(input: {
+  readonly category: string | undefined
+  readonly sections: SectionContents
+}): TeaDeadlineView | undefined {
+  if (!reportDates.safeParse(input.sections.report).success) return undefined
+  const on = teaDeadline(input)
+  if (on === undefined) return { kind: 'none' }
+  const correction = correctionDate.safeParse(input.sections.correction)
+  if (!correction.success) return { kind: 'open', on }
+  const { registeredOn } = correction.data
+  return { kind: registeredOn <= on ? 'met' : 'missed', on, registeredOn }
 }
 
 // Whether the training still waits to be reported for the right student, so the four days of
@@ -371,6 +422,7 @@ export const teaDeviation = defineCaseType({
     category: 'required',
   },
   derivedDue: teaDue,
+  derivedDueEnd: teaDueEnd,
   deriveSection: teaDeriveSection,
   // Each section is written at its own step, so the record reads in order (AC-4); the cause and
   // the varsling are parts the leader adds along the way (spec 0035, AC-6).

@@ -28,8 +28,11 @@ import {
 import { saveTeaDocument, teaDeviationCreate } from '../../../src/cases/tea.ts'
 import type { CaseTrail } from '../../../src/cases/trail.ts'
 import {
+  teaDeadline,
+  teaDeadlineView,
   teaDeviation,
   teaDue,
+  teaDueEnd,
   teaErrorTypes,
   teaTiming,
 } from '../../../src/cases/types/tea-deviation.ts'
@@ -290,6 +293,90 @@ describe('the four day deadline (spec 0021, AC-5)', () => {
     )
   })
 
+  // Issue 237: a fixed case kept no deadline, so it printed "Ingen frist" and "Fristen ble fjernet".
+  it('keeps the deadline after the fix, while the due date ends', () => {
+    const fixed = {
+      ...sections(),
+      correction: { action: 'Meldt inn.', registeredOn: '2026-10-04' },
+    }
+    expect(teaDeadline({ category: 'not_registered', sections: fixed })).toBe(
+      '2026-10-05',
+    )
+    expect(teaDue({ category: 'not_registered', sections: fixed })).toBe(
+      undefined,
+    )
+    expect(teaDueEnd({ category: 'not_registered', sections: fixed })).toBe(
+      'corrected',
+    )
+    const tsk = sections({ tskReportedOn: '2026-10-02' })
+    expect(teaDeadline({ category: 'wrong_date', sections: tsk })).toBe(
+      undefined,
+    )
+    expect(teaDueEnd({ category: 'wrong_date', sections: tsk })).toBe(
+      'reported',
+    )
+    expect(teaDeadline({ category: 'duplicate', sections: sections() })).toBe(
+      undefined,
+    )
+  })
+
+  it('says whether the deadline was met, compared fresh with the training date', () => {
+    const fix = (
+      registeredOn: string,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      ...sections(extra),
+      correction: { action: 'Meldt inn.', registeredOn },
+    })
+    expect(
+      teaDeadlineView({ category: 'not_registered', sections: sections() }),
+    ).toEqual({ kind: 'open', on: '2026-10-05' })
+    expect(
+      teaDeadlineView({
+        category: 'not_registered',
+        sections: fix('2026-10-05'),
+      }),
+    ).toEqual({ kind: 'met', on: '2026-10-05', registeredOn: '2026-10-05' })
+    expect(
+      teaDeadlineView({
+        category: 'wrong_student',
+        sections: fix('2026-10-06', { tskReportedOn: '2026-10-02' }),
+      }),
+    ).toEqual({ kind: 'missed', on: '2026-10-05', registeredOn: '2026-10-06' })
+    // A training date moved after the fix counts, whatever timing was stored.
+    expect(
+      teaDeadlineView({
+        category: 'not_registered',
+        sections: fix('2026-10-05', { trainingOn: '2026-09-29' }),
+      })?.kind,
+    ).toBe('missed')
+    expect(
+      teaDeadlineView({
+        category: 'wrong_date',
+        sections: fix('2026-10-09', { tskReportedOn: '2026-10-02' }),
+      }),
+    ).toEqual({ kind: 'none' })
+    expect(teaDeadlineView({ category: 'not_registered', sections: {} })).toBe(
+      undefined,
+    )
+  })
+
+  it('ends the due date on the fix with why, not as removed', () => {
+    const fixed = saveTeaDocument(
+      stateOf('correcting'),
+      {
+        key: 'correction',
+        content: { action: 'Meldt inn.', registeredOn: '2026-10-04' },
+      },
+      ctxOf(leaderId),
+    )
+    if (!fixed.ok) throw new Error(fixed.error)
+    expect(fixed.value.patch?.values.dueOn).toBe(undefined)
+    expect(
+      fixed.value.events.find((e) => e.kind === 'due_changed')?.body,
+    ).toEqual({ from: '2026-10-05', derived: true, ended: 'corrected' })
+  })
+
   it('takes the create due date from the report, written in the created event only', () => {
     const change = createdOk()
     expect(change.insert?.dueOn).toBe('2026-10-05')
@@ -341,7 +428,11 @@ describe('the four day deadline (spec 0021, AC-5)', () => {
     const changed = toDuplicate.value.events.find(
       (e) => e.kind === 'due_changed',
     )
-    expect(changed?.body).toEqual({ from: '2026-10-05', derived: true })
+    expect(changed?.body).toEqual({
+      from: '2026-10-05',
+      derived: true,
+      ended: 'reported',
+    })
     expect(changed?.reason).toBe(undefined)
 
     // From no due date, the first derived one is `due_set`.

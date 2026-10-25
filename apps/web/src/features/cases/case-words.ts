@@ -141,7 +141,8 @@ export function eventWords(
       })
     case 'owner_changed':
       return m.case_event_owner_changed({ name: memberName(names, line.to) })
-    // A due date core derived (spec 0021, AC-5) says where it came from, and has no reason.
+    // A due date core derived (spec 0021, AC-5) says where it came from, and has no reason; one
+    // that ended says why and keeps the date it was (issue 237), never "Fristen ble fjernet".
     case 'due_set':
       return line.derived
         ? m.case_event_due_set_derived({ date: due(line.to) })
@@ -153,7 +154,7 @@ export function eventWords(
               from: due(line.from),
               to: due(line.to),
             })
-          : m.case_event_due_cleared_derived()
+          : dueEndedWords(line.ended, due(line.from))
       }
       return m.case_event_due_changed({
         from: due(line.from),
@@ -171,6 +172,17 @@ export function eventWords(
         : m.case_event_minutes_read({ version: line.version })
     default:
       return m.case_event_other()
+  }
+}
+
+function dueEndedWords(ended: TimelineLine['ended'], date: string): string {
+  switch (ended) {
+    case 'corrected':
+      return m.case_event_due_ended_corrected({ date })
+    case 'reported':
+      return m.case_event_due_ended_reported({ date })
+    default:
+      return m.case_event_due_cleared_derived({ date })
   }
 }
 

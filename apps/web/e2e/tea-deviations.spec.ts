@@ -262,6 +262,8 @@ test('the faglig leder hands the TSK fix to the teacher, and closes the case', a
   await correction
     .getByLabel(/^Når ble det registrert riktig i TSK\?/)
     .fill(today)
+  // The weekday under the date, so a wrong typed date shows before it is saved (issue 237).
+  await expect(correction.getByText(/^Ukedag: \p{L}+\.$/u)).toBeVisible()
   await expect(
     correction.getByLabel(/^Hvem registrerte det\?/).locator('option:checked'),
   ).toHaveText('Tor Lærer')
@@ -280,6 +282,10 @@ test('the faglig leder hands the TSK fix to the teacher, and closes the case', a
   await open(page, `${base}/saker/TEA-1`)
   await expect(
     main.getByText('Til faglig leder').filter({ visible: true }).first(),
+  ).toBeVisible()
+  // The four day deadline stays after the fix, with whether it was met (issue 237).
+  await expect(
+    main.getByText('Holdt', { exact: true }).filter({ visible: true }).first(),
   ).toBeVisible()
   const parts = main.getByRole('region', { name: 'Legg til' })
   await expect(parts.getByRole('button')).toHaveText([

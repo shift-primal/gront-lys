@@ -6,6 +6,7 @@ import {
   type CasePersonRole,
   type CaseStage,
   casePersonRoles,
+  type DueEnd,
   type SectionKind,
 } from './values.ts'
 
@@ -132,6 +133,12 @@ export type CaseTypeDefinition<
     readonly category: string | undefined
     readonly sections: SectionContents
   }) => string | undefined
+  // Why a derived due date ended, a short key stored as `ended` in the `due_changed` body that
+  // clears it (issue 237), so the history can say why instead of "removed". Pure.
+  readonly derivedDueEnd?: (input: {
+    readonly category: string | undefined
+    readonly sections: SectionContents
+  }) => DueEnd
   // A type's own pass over a document section's content (spec 0021, AC-6), run by `saveSection`
   // and the create after the section's schema and before storing: what it returns is stored, so
   // values the server computes (such as a late flag) overwrite whatever a client sent. Pure.

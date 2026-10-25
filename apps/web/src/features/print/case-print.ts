@@ -32,6 +32,11 @@ import {
   teaTriageRows,
   teaVerificationRows,
 } from '#/features/cases/section-rows'
+import {
+  pageTeaDeadline,
+  teaDeadlineFact,
+  teaDeadlinePrint,
+} from '#/features/tea/deadline'
 import type { PrintRow } from './plan-print'
 
 // One avvik or TEA avvik as words (spec 0036, AC-13), from the case page's own data and the whole
@@ -88,7 +93,11 @@ function sectionsOf(page: CasePageData, names: Names): CaseSectionPrint[] {
       ...section(
         'correction',
         page.teaCorrection &&
-          teaCorrectionRows(page.teaCorrection.content, names),
+          teaCorrectionRows(
+            page.teaCorrection.content,
+            names,
+            pageTeaDeadline(page),
+          ),
       ),
       ...section(
         'notification',
@@ -173,7 +182,13 @@ function factsOf(
     },
     {
       label: dueTerm(page.type),
-      value: page.dueOn ? dayText(page.dueOn, true) : m.case_fact_due_none(),
+      // A TEA deviation prints its four day deadline and whether it was met (issue 237).
+      value:
+        page.type === 'tea_deviation'
+          ? teaDeadlinePrint(teaDeadlineFact(page))
+          : page.dueOn
+            ? dayText(page.dueOn, true)
+            : m.case_fact_due_none(),
     },
     ...(page.created
       ? [
