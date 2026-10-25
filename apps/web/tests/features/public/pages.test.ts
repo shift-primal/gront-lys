@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { publicHead } from '#/features/public/head'
+import { operator } from '#/features/public/operator'
 import {
+  dpaVersion,
   indexablePaths,
   isIndexable,
+  legalText,
+  legalUpdatedOn,
   robotsTxt,
   sitemapXml,
 } from '#/features/public/pages'
+import { productTerms } from '#/features/public/terms'
 
 const origin = 'https://grontlys.example.no'
 const ready = { text: 'final', contact: true } as const
@@ -36,6 +41,20 @@ describe('isIndexable (spec 0027, AC-8)', () => {
       '/vilkar',
       '/databehandleravtale',
     ])
+  })
+})
+
+describe('legalText (spec 0027, AC-7)', () => {
+  it('turns final only once no fact on the legal pages is a "Mangler" box', () => {
+    const unset = Object.entries({
+      ...operator,
+      ...productTerms,
+      legalUpdatedOn,
+      dpaVersion,
+    })
+      .filter(([, value]) => value === undefined)
+      .map(([name]) => name)
+    expect(legalText === 'final' ? unset : []).toEqual([])
   })
 })
 
