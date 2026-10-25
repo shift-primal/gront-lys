@@ -39,6 +39,9 @@ describe('the plan page words', () => {
     expect(doneLateText({ kind: 'months', from: 3, to: 4 }, '2026-05-02')).toBe(
       'Planlagt mars til april, gjennomført 2. mai 2026.',
     )
+    expect(
+      doneLateText({ kind: 'month', month: 3 }, '2026-05-02', 'Syk i mars'),
+    ).toBe('Planlagt mars, gjennomført 2. mai 2026. Grunn: Syk i mars')
     expect(executionsText(1)).toBe('Gjennomført 1 gang')
     expect(executionsText(3)).toBe('Gjennomført 3 ganger')
   })

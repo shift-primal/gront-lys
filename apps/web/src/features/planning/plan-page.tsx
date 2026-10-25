@@ -885,12 +885,13 @@ export function LineHead({
           </p>
         ) : null}
         {line.doneLateOn ? (
-          <p className="text-sm text-text-muted">
-            {doneLateText(line.period, line.doneLateOn)}
+          <p className="text-sm whitespace-pre-line break-words text-text-muted">
+            {doneLateText(line.period, line.doneLateOn, line.gapReason)}
           </p>
         ) : null}
-        {/* A reason kept from an earlier close is not shown once the line is done after a
-            reopen; the history still has it. */}
+        {/* On a done line the reason shows only with its late dates above (issue 236); a
+            reason kept from an earlier close is otherwise not shown once the line is done after
+            a reopen, and the history still has it. */}
         {line.gapReason && line.status !== 'done' ? (
           <p className="text-sm whitespace-pre-line break-words">
             {m.plan_gap_reason({ reason: line.gapReason })}

@@ -378,7 +378,9 @@ export function lineBody(line: NewPlanLine): Record<string, unknown> {
 }
 
 // "Registrer gjennomført" (AC-7). `teacher` is the line's teacher as stored, and `coPresent` the
-// member the line's class area names now: the only one who may be named present.
+// member the line's class area names now: the only one who may be named present. A `lateReason`
+// on a date after the line's period becomes the line's gap reason, with its own `gap_reason_set`
+// (issue 236); on any other date it is ignored.
 export function addExecution(
   plan: PlanRow,
   line: PlanLineRow,
@@ -410,8 +412,21 @@ export function addExecution(
     performedByMemberId: ctx.actor,
     coPresentMemberId: input.coPresentMemberId,
   }
+  const late =
+    input.doneOn > line.periodEnd && !addedAfterPeriod(line)
+      ? input.lateReason
+      : undefined
+  const reason =
+    late !== undefined && late !== line.gapReason ? late : undefined
   return ok({
     insertExecutions: [execution],
+    ...(reason !== undefined
+      ? {
+          updateLines: [
+            { id: line.id, version: line.version, set: { gapReason: reason } },
+          ],
+        }
+      : {}),
     events: [
       {
         kind: 'execution_added',
@@ -425,6 +440,15 @@ export function addExecution(
           hospiteringCaseId: null,
         },
       },
+      ...(reason !== undefined
+        ? [
+            {
+              kind: 'gap_reason_set' as const,
+              lineId: line.id,
+              body: { gapReason: { from: line.gapReason ?? null, to: reason } },
+            },
+          ]
+        : []),
     ],
   })
 }

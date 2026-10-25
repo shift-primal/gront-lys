@@ -126,12 +126,18 @@ export function statusBadge(
   }
 }
 
-// "Planlagt 1. halvår, gjennomført 24.10.2026." (issue 236), under a line done after its period.
-export function doneLateText(period: PlanPeriod, doneOn: string): string {
-  return m.plan_done_late({
+// "Planlagt 1. halvår, gjennomført 24. oktober 2026." (issue 236), under a line done after its
+// period, with "Grunn: …" when the line keeps a reason.
+export function doneLateText(
+  period: PlanPeriod,
+  doneOn: string,
+  reason?: string,
+): string {
+  const dates = m.plan_done_late({
     period: periodText(period).toLowerCase(),
     date: day(doneOn),
   })
+  return reason ? `${dates} ${m.plan_done_late_reason({ reason })}` : dates
 }
 
 export function executionsText(count: number): string {

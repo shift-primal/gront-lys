@@ -88,7 +88,7 @@ function statusWords(line: PlanLineView): string {
   if (line.status === 'removed') return m.plan_status_removed()
   // "Gjennomført etter perioden. Planlagt 1. halvår, gjennomført 24.10.2026." (issue 236)
   if (line.doneLateOn) {
-    return `${m.plan_status_done_late()}. ${doneLateText(line.period, line.doneLateOn)}`
+    return `${m.plan_status_done_late()}. ${doneLateText(line.period, line.doneLateOn, line.gapReason)}`
   }
   return words[line.status]()
 }
@@ -148,7 +148,8 @@ function linePrint(
           }),
         }
       : { label: m.print_plan_status_label(), value: statusWords(line) },
-    ...(closed && line.gapReason
+    // A done line's reason prints with its late dates in the status instead (issue 236).
+    ...(closed && line.gapReason && line.status !== 'done'
       ? [{ label: m.print_plan_gap_label(), value: line.gapReason }]
       : []),
   ]

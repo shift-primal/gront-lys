@@ -223,6 +223,7 @@ describe.skipIf(!testEnv)('the annual plan printout', () => {
         method: 'conversation',
         note: 'Elev 3342 kjørte.',
         coPresentMemberId: undefined,
+        lateReason: 'Læreren var syk i januar.',
       },
       addPlanExecutionAction as never,
     )
@@ -341,6 +342,10 @@ describe.skipIf(!testEnv)('the annual plan printout', () => {
     ]) {
       expect(all).toContain(text)
     }
+    // The line's reason, wrapped onto the next line on paper (issue 236).
+    expect(all.replace(/\s+/g, ' ')).toContain(
+      'gjennomført 13. februar 2026. Grunn: Læreren var syk i januar.',
+    )
     // No day count on a dated printout, and the record is not a change.
     expect(all).not.toMatch(/dager? forsinket/)
     expect(all).not.toContain('Registrerte gjennomført')
@@ -369,6 +374,10 @@ describe.skipIf(!testEnv)('the annual plan printout', () => {
     ]) {
       expect(all).toContain(text)
     }
+    // The line's reason, wrapped onto the next line on paper (issue 236).
+    expect(all.replace(/\s+/g, ' ')).toContain(
+      'gjennomført 13. februar 2026. Grunn: Læreren var syk i januar.',
+    )
     for (const text of [
       '3342',
       'Fulgte en time i bykjøring.',

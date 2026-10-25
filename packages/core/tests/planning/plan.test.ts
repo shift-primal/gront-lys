@@ -296,6 +296,35 @@ describe('addExecution (AC-7)', () => {
     })
   })
 
+  it('keeps a reason for a date after the period as the line’s gap reason (issue 236)', () => {
+    const late = {
+      ...executionInput,
+      doneOn: '2027-05-02',
+      lateReason: 'Syk i mars',
+    }
+    const added = addExecution(plan, line, late, facts, at('2027-05-02'))
+    expect(added.ok && added.value.updateLines).toEqual([
+      { id: lineId, version: 1, set: { gapReason: 'Syk i mars' } },
+    ])
+    expect(added.ok && added.value.events[1]).toEqual({
+      kind: 'gap_reason_set',
+      lineId,
+      body: { gapReason: { from: null, to: 'Syk i mars' } },
+    })
+    const ignored = (input: typeof late, on: typeof line = line) => {
+      const result = addExecution(plan, on, input, facts, at('2027-05-02'))
+      return (
+        result.ok &&
+        result.value.updateLines === undefined &&
+        result.value.events.length === 1
+      )
+    }
+    // In its period, the same reason again, or a line added after its period: nothing to keep.
+    expect(ignored({ ...late, doneOn: '2027-03-31' })).toBe(true)
+    expect(ignored(late, { ...line, gapReason: 'Syk i mars' })).toBe(true)
+    expect(ignored(late, { ...line, addedOn: '2027-04-10' })).toBe(true)
+  })
+
   it('refuses a date after today or outside the plan year', () => {
     expect(
       addExecution(plan, line, executionInput, facts, at('2027-03-09')),

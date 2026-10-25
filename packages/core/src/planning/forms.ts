@@ -248,6 +248,9 @@ export const executionFields = z.object({
   method: requiredChoice(executionMethods),
   note: planText(planTextMax.note),
   coPresentMemberId: optional(z.uuid()),
+  // "Hvorfor ble den gjort etter perioden?" (issue 236): asked only for a date after the line's
+  // period, kept as the line's gap reason.
+  lateReason: optionalText(planTextMax.reason),
 })
 
 // The browser's form: also refuses a date after `today` (from `getPlan`). The server checks
