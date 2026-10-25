@@ -11,7 +11,7 @@ export const publicPages = [
 
 export type PublicPath = (typeof publicPages)[number]['path']
 
-// `draft` until the lawyer's answers are in (issue 120): the legal pages show the draft notice and
+// `draft` until every fact on the legal pages is set (issue 120): they show the draft notice and
 // stay out of the index and the sitemap. Flip to `final` with the finished text.
 export const legalText: 'draft' | 'final' = 'draft'
 

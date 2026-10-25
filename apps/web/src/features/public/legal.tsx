@@ -75,7 +75,7 @@ export function Bullets({ items }: { readonly items: readonly string[] }) {
   )
 }
 
-// What is still missing, legal text from the lawyer (issue 120) or a fact the operator fills
+// A fact still missing on the legal pages (issue 120), most of them the operator's to fill
 // in (AC-7). A span, so it fits in a table cell.
 export function Missing({ children }: { readonly children: string }) {
   return <Callout label={m.legal_missing()}>{children}</Callout>
