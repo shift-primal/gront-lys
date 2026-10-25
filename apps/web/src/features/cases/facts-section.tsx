@@ -21,6 +21,7 @@ import { useRef } from 'react'
 import { draftKeys } from '#/features/drafts/keys'
 import { useDraft } from '#/features/drafts/use-draft'
 import { EditableSection } from '#/features/shell/editable-section'
+import { teaDeadlineFact } from '#/features/tea/deadline'
 import type { CasePageData } from './actions'
 import { actorName, memberName } from './case-words'
 import { fieldMessage } from './form-errors'
@@ -36,20 +37,27 @@ import {
 import { saveAnswer } from './save-answer'
 import { updateCaseFields } from './server'
 
-// A due date core derives (spec 0021, AC-5): where it comes from, and the help text that says the
-// four day rule is a cautious reading, not one Statens vegvesen has confirmed.
-function TeaDue({ dueOn }: { readonly dueOn: string | undefined }) {
+// A due date core derives (spec 0021, AC-5): the four day deadline, kept after the fix with
+// whether it was met (issue 237), where it comes from, and the help text that says the four day
+// rule is a cautious reading, not one Statens vegvesen has confirmed.
+function TeaDue({ page }: { readonly page: CasePageData }) {
+  const fact = teaDeadlineFact(page)
   return (
     <span className="flex flex-col gap-1">
-      <span>{dueOn ? dayText(dueOn) : m.case_fact_due_none()}</span>
-      {dueOn ? (
+      <span>{fact.day ?? m.case_fact_due_none()}</span>
+      {fact.status ? (
+        <span className="text-sm font-normal">{fact.status}</span>
+      ) : null}
+      {fact.derived ? (
         <span className="text-sm font-normal text-text-muted">
           {m.tea_due_derived()}
         </span>
       ) : null}
-      <span className="text-sm font-normal text-text-muted">
-        {m.tea_hint_due()}
-      </span>
+      {fact.cautious ? (
+        <span className="text-sm font-normal text-text-muted">
+          {m.tea_hint_due()}
+        </span>
+      ) : null}
     </span>
   )
 }
@@ -183,7 +191,7 @@ export function FactsSection({
           term: dueTerm(page.type),
           detail:
             typeDef.fields.due === 'derived' ? (
-              <TeaDue dueOn={page.dueOn} />
+              <TeaDue page={page} />
             ) : page.dueOn ? (
               dayText(page.dueOn)
             ) : (

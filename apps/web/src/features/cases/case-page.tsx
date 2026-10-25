@@ -1,4 +1,5 @@
 import {
+  type CountdownView,
   caseTypeOf,
   countdownView,
   meeting,
@@ -11,7 +12,7 @@ import { ActionBar } from '@gront-lys/ui/action-bar'
 import { Badge, type BadgeTone } from '@gront-lys/ui/badge'
 import { Button } from '@gront-lys/ui/button'
 import { cn } from '@gront-lys/ui/cn'
-import { FactsStrip } from '@gront-lys/ui/facts-strip'
+import { type Fact, FactsStrip } from '@gront-lys/ui/facts-strip'
 import { Icon } from '@gront-lys/ui/icon'
 import { ChevronLeft } from '@gront-lys/ui/icons'
 import { KindBadge } from '@gront-lys/ui/kind-badge'
@@ -21,6 +22,7 @@ import { SectionFold } from '@gront-lys/ui/section-block'
 import { Link, useSearch } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { PrintNotice } from '#/features/print/notice'
+import { teaDeadlineFact } from '#/features/tea/deadline'
 import { StartCorrectionButton } from '#/features/tea/start-correction'
 import {
   TeaCorrectionSection,
@@ -364,25 +366,7 @@ export function CasePage({
       </div>
       <FactsStrip
         facts={[
-          {
-            label: dateLabel(page.type),
-            value:
-              page.dueOn ||
-              page.stage === 'closed' ||
-              page.stage === 'cancelled'
-                ? countdownValue(view)
-                : m.case_fact_none(),
-            sub:
-              page.dueOn && view.kind !== 'closed' && view.kind !== 'cancelled'
-                ? dayText(page.dueOn, true)
-                : undefined,
-            tone:
-              view.tone === 'warning' || view.tone === 'danger'
-                ? view.tone
-                : view.tone === 'muted'
-                  ? 'muted'
-                  : undefined,
-          },
+          dateFact(page, view),
           {
             label: m.case_fact_owner(),
             value: memberName(page.names, page.ownerMemberId),
@@ -452,6 +436,42 @@ const severityTones: Readonly<Record<Severity, BadgeTone>> = {
   medium: 'neutral',
   high: 'warning',
   critical: 'danger',
+}
+
+// The first cell of the facts strip, "Frist" or "Dato" (spec 0032, AC-17): the countdown, with the
+// date under it. A closed or cancelled case shows its date, not the word "lukket" (issue 235). A
+// TEA deviation whose fix is registered shows whether the four day deadline was met, with the
+// deadline under it, since its due date ended with the fix (issue 237).
+function dateFact(page: CasePageData, view: CountdownView): Fact {
+  const label = dateLabel(page.type)
+  const ended = view.kind === 'closed' || view.kind === 'cancelled'
+  if (page.type === 'tea_deviation' && !page.dueOn) {
+    const tea = teaDeadlineFact(page)
+    if (tea.short) {
+      return {
+        label,
+        value: tea.short,
+        sub: tea.day,
+        tone: tea.met ? 'ok' : 'warning',
+      }
+    }
+    return { label, value: tea.day ?? m.case_fact_none() }
+  }
+  if (!page.dueOn) {
+    return { label, value: ended ? countdownValue(view) : m.case_fact_none() }
+  }
+  if (ended) return { label, value: dayText(page.dueOn, true), tone: 'muted' }
+  return {
+    label,
+    value: countdownValue(view),
+    sub: dayText(page.dueOn, true),
+    tone:
+      view.tone === 'warning' || view.tone === 'danger'
+        ? view.tone
+        : view.tone === 'muted'
+          ? 'muted'
+          : undefined,
+  }
 }
 
 // A section is open on load only when it belongs to the current step (spec 0032, AC-17).

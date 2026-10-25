@@ -223,6 +223,30 @@ describe('eventWords (AC-9, the timeline table)', () => {
     ).toBe('Flyttet fristen fra 10. oktober til Ingen frist: Ikke aktuelt')
   })
 
+  // Issue 237: "Fristen ble fjernet" read as tampering on a signed printout.
+  it('says why a derived due date ended, with the date it was', () => {
+    const ended = (fields: Partial<TimelineLine>) =>
+      eventWords(
+        line({
+          kind: 'due_changed',
+          from: '2026-10-05',
+          derived: true,
+          ...fields,
+        }),
+        'tea_deviation',
+        names,
+      )
+    expect(ended({ ended: 'corrected' })).toBe(
+      'Rettingen er registrert i TSK. Fristen var 5. oktober.',
+    )
+    expect(ended({ ended: 'reported' })).toBe(
+      'Opplæringen er meldt inn i TSK, så saken har ingen frist lenger. Fristen var 5. oktober.',
+    )
+    expect(ended({})).toBe(
+      'Fristen 5. oktober er avsluttet. Beregnet fra opplæringsdatoen.',
+    )
+  })
+
   it('reads every other kind as "Endret saken" (AC-15)', () => {
     for (const kind of [
       'title_changed',

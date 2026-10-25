@@ -16,6 +16,7 @@ import {
   teaFoundWhereLabels,
   teaRegistrationLabels,
 } from '#/features/cases/labels'
+import { weekdayHint } from './weekday-hint'
 
 // The fields of "Meldingen" (spec 0021, AC-2), shared by "Meld TEA-avvik" and the case page's
 // edit, which each hold their own TanStack form and hand a field over by name.
@@ -67,7 +68,10 @@ function DateField({
   return (
     <Field
       label={label}
-      hint={hint}
+      hint={
+        [hint, weekdayHint(textOf(field))].filter(Boolean).join(' ') ||
+        undefined
+      }
       required={required}
       error={fieldMessage(field.state.meta.errors, 'date')}
     >

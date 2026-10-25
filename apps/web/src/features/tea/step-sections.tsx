@@ -15,7 +15,6 @@ import {
   teaNotificationDecisions,
   teaNotificationFormFor,
   teaStepContent,
-  teaStillUnreported,
   teaVerificationFormFor,
   teaVerificationResults,
 } from '@gront-lys/core/cases'
@@ -51,6 +50,7 @@ import {
 } from '#/features/cases/section-rows'
 import type { DraftState } from '#/features/drafts/use-draft'
 import { EditableSection } from '#/features/shell/editable-section'
+import { pageTeaDeadline, teaCorrectionHint } from './deadline'
 import {
   notSent,
   ReadOnly,
@@ -58,6 +58,7 @@ import {
   type TeaSectionKey,
   type TeaSectionProps,
 } from './tea-sections'
+import { weekdayHint } from './weekday-hint'
 
 // A TEA deviation's handling steps on the case page (spec 0021, AC-4, AC-6, AC-7; spec 0035):
 // "Årsak", "Retting i TSK", "Varsling" and "Kontroll i TEA", each written only at its own steps and
@@ -192,6 +193,7 @@ function DayField({
   return (
     <Field
       label={label}
+      hint={weekdayHint(textOf(field.state.value))}
       error={fieldMessage(field.state.meta.errors)}
       required={required}
     >
@@ -387,15 +389,13 @@ export function TeaCorrectionSection(
         content ? (
           <div className="flex flex-col gap-3">
             <DescriptionList
-              items={rowItems(teaCorrectionRows(content, page.names).rows)}
+              items={rowItems(
+                teaCorrectionRows(content, page.names, pageTeaDeadline(page))
+                  .rows,
+              )}
             />
             <p className="text-sm text-text-muted">
-              {teaStillUnreported(
-                page.category,
-                page.teaReport?.content?.tskReportedOn,
-              )
-                ? m.tea_hint_correction_timing_legal()
-                : m.tea_hint_correction_timing()}
+              {teaCorrectionHint(page.category, pageTeaDeadline(page))}
             </p>
           </div>
         ) : (
