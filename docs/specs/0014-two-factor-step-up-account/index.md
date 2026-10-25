@@ -110,4 +110,4 @@ Every account can turn on two factor sign in (a six digit code from an authentic
 
 Open work is tracked in GitHub Issues:
 - [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
-- [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120)
+- [A lawyer reads the legal pages once schools pay](https://github.com/shift-primal/gront-lys-app/issues/196)

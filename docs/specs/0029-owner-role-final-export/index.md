@@ -209,6 +209,6 @@ Tracer Bullet per milestone; one draft PR per milestone, each with its own migra
 Open work is tracked in GitHub Issues:
 - [Before the first school closes](https://github.com/shift-primal/gront-lys-app/issues/160) (this spec)
 - [Reports and archived PDF](https://github.com/shift-primal/gront-lys-app/issues/145) (the `pdf/` folder, and AC-14's rule on what each PDF covers)
-- [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120) (aml § 2 A scope, who holds records after closing)
+- [A lawyer reads the legal pages once schools pay](https://github.com/shift-primal/gront-lys-app/issues/196) (aml § 2 A scope, who holds records after closing)
 - [Send Statens vegvesen our open questions](https://github.com/shift-primal/gront-lys-app/issues/119) (may the owner sign a § 5-11 (5) printout)
 - [Faglig leder handover and leaving](https://github.com/shift-primal/gront-lys-app/issues/158) (handover and leaving with the marker, AC-5)

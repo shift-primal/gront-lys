@@ -2,7 +2,7 @@
 
 Grønt Lys's record of processing activities: as controller for accounts (art. 30 (1)), and as processor for the schools (art. 30 (2)). The periods are the ones the code enforces and the public pages state ([spec 0027](../specs/0027-public-pages/index.md), AC-6); change all three together. Hand this to Datatilsynet on request (art. 30 (4)).
 
-Still open for the lawyer ([#120](https://github.com/shift-primal/gront-lys-app/issues/120)): whether the five year periods hold up. The health certificate delivery date was dropped on 2026-10-21 ([spec 0023](../specs/0023-approval-period-etterutdanning/index.md), AC-17) rather than settle whether it is art. 9 data. The operator's name, org number and contact are filled in with the public pages (`apps/web/src/features/public/operator.ts`).
+Kasper kept the five year periods without a lawyer ([#120](https://github.com/shift-primal/gront-lys-app/issues/120#issuecomment-6327213540)); a lawyer reads them once schools pay ([#196](https://github.com/shift-primal/gront-lys-app/issues/196)). The health certificate delivery date was dropped on 2026-10-21 ([spec 0023](../specs/0023-approval-period-etterutdanning/index.md), AC-17) rather than settle whether it is art. 9 data. The operator's name, org number and contact are filled in with the public pages (`apps/web/src/features/public/operator.ts`, [#258](https://github.com/shift-primal/gront-lys-app/issues/258)).
 
 ## Controller: accounts (art. 30 (1))
 

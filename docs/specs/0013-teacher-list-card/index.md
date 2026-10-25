@@ -94,7 +94,7 @@ Open work is tracked in GitHub Issues:
 - [Scheduled checks](https://github.com/shift-primal/gront-lys-app/issues/140)
 - [Approvals matrix](https://github.com/shift-primal/gront-lys-app/issues/150)
 - [Change notice to Statens vegvesen](https://github.com/shift-primal/gront-lys-app/issues/148)
-- [Ask a lawyer the GDPR questions](https://github.com/shift-primal/gront-lys-app/issues/120)
+- [A lawyer reads the legal pages once schools pay](https://github.com/shift-primal/gront-lys-app/issues/196)
 - [Personal data access and deletion](https://github.com/shift-primal/gront-lys-app/issues/137)
 - [Ideas parked for later](https://github.com/shift-primal/gront-lys-app/issues/162)
 - An `office` member who once taught keeps competence rows no card shows; accepted for now.
