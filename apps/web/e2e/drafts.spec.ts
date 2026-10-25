@@ -75,6 +75,9 @@ test('a case section keeps its unsaved text through a reload', async ({
   await theirs.getByLabel('Konklusjonen din').fill('Avklart med eleven.')
   await theirs.getByLabel('Utfall').selectOption({ label: 'Bekreftet' })
   await theirs.getByRole('button', { name: 'Lagre' }).click()
+  // Saved, not just typed: a controlled textarea's text is in the region at once, and closing
+  // the context before the save lands would cancel it.
+  await expect(theirs.getByRole('button', { name: 'Endre' })).toBeVisible()
   await expect(theirs).toContainText('Avklart med eleven.')
   await other.context.close()
 
@@ -290,6 +293,9 @@ test('a draft that met a conflict still shows it after a reload', async ({
   await theirs.getByLabel('Konklusjonen din').fill('Avklart med eleven.')
   await theirs.getByLabel('Utfall').selectOption({ label: 'Bekreftet' })
   await theirs.getByRole('button', { name: 'Lagre' }).click()
+  // Saved, not just typed: a controlled textarea's text is in the region at once, and closing
+  // the context before the save lands would cancel it.
+  await expect(theirs.getByRole('button', { name: 'Endre' })).toBeVisible()
   await expect(theirs).toContainText('Avklart med eleven.')
   await other.context.close()
 
