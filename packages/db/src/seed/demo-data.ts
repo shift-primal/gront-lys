@@ -623,8 +623,9 @@ export function needsTwoFactor(email: string): boolean {
 }
 
 // The readiness board (spec 0022) shows one class of each tone at Trafikkskole Nord: B, B78 and
-// BE ready, A and A2 "Bør sjekkes" from October (Kristian's cover runs to his period end on
-// 31 December), C1 "Må fikses" (nobody covers it, and it is not in TEA). Silje holds no A: the
+// BE ready, A and A2 "Må fikses" from October (Kristian is their only cover, and his MC part is
+// missing with his period ending 31 December: issue 238), C1 "Må fikses" (nobody covers it, and it
+// is not in TEA). Silje holds no A: the
 // school teaches MC through its medansvarlig (spec 0039, AC-5). Maria's BE waits for its check,
 // and Mats's were checked before his first bane day. Sør lacks cover for A2; Midt is ready.
 // Silje checked Mats's approvals a week before his first bane day (spec 0039, AC-4).

@@ -14,6 +14,7 @@ export {
   type ClassGapKind,
   type ClassReadiness,
   coveringClasses,
+  coverLapseWithinDays,
   type PersonGapKind,
   type PersonReadiness,
   type Readiness,
@@ -31,6 +32,8 @@ export {
   type SchoolReadiness,
 } from './readiness.ts'
 export {
+  type OwnApprovalRow,
+  ownApprovalRows,
   type ReadinessDatedGap,
   type ReadinessRedRow,
   todayGaps,

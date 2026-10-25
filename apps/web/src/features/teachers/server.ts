@@ -29,6 +29,7 @@ import {
   saveTeacherEmploymentAction,
   saveTeacherTeachingAction,
 } from './actions'
+import { myApprovalTodayAction } from './my-approval'
 
 // The teacher list and card's server functions (spec 0013). The list and every write but the
 // contact are the active faglig leder's; a card opens for the leader and for its own teacher or
@@ -70,6 +71,14 @@ export const getMyTeacherCard = createServerFn({ method: 'GET' })
   .validator(schoolInput(z.object({})))
   .handler(
     schoolHandler('school.open', (ctx) => getMyTeacherCardAction(ctx), hide),
+  )
+
+// I dag's rows about the viewer's own approval (issue 238). Every member may ask; office gets
+// `not_found`, the faglig leder no rows (the board has them).
+export const myApprovalToday = createServerFn({ method: 'GET' })
+  .validator(schoolInput(z.object({})))
+  .handler(
+    schoolHandler('school.open', (ctx) => myApprovalTodayAction(ctx), hide),
   )
 
 // The card's gate first (leader or own card), then the write key inside the action.

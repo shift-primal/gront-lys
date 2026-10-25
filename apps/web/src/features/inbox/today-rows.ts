@@ -1,14 +1,20 @@
 import type { TodayExtras } from '@gront-lys/core/inbox'
+import type { MemberRole } from '@gront-lys/core/tenancy'
 import type { PlanSummaryView } from '#/features/planning/actions'
 import type {
   ReadinessSummaryView,
   TodayDatedGapView,
   TodayGapView,
 } from '#/features/readiness/actions'
+import type {
+  MyApprovalView,
+  OwnApprovalView,
+} from '#/features/teachers/my-approval'
 
 // A dated row of Senere besides the cases (spec 0034, AC-4, AC-5): a month of plan lines, the lock
-// date, next year's plan, a dated yellow gap. `mine` marks a member's own lines, linking to "Min
-// plan"; `from` next year's plan before the day it may be made.
+// date, next year's plan, a dated yellow gap, the viewer's own approval (issue 238). `mine` marks
+// a member's own lines, linking to "Min plan"; `from` next year's plan before the day it may be
+// made.
 export type TodayLaterView =
   | {
       readonly kind: 'plan_month'
@@ -32,6 +38,16 @@ export type TodayLaterView =
       readonly from: boolean
     }
   | ({ readonly kind: 'gap' } & TodayDatedGapView)
+  // The viewer's own etterutdanning part or health certificate (issue 238).
+  | ({ readonly kind: 'own' } & OwnApprovalView)
+
+// A Neste row about the readiness board, or about the viewer's own approval (issue 238).
+export type TodayGapRowView = TodayGapView | OwnApprovalView
+
+// Issue 238: a teacher's or deputy's own approval rows. The faglig leder has them on the board.
+export function ownsApproval(role: MemberRole): boolean {
+  return role === 'teacher' || role === 'deputy_lead'
+}
 
 // What I dag ranks besides the inbox, from the plan and readiness summaries as loaded: each is
 // undefined when the role has none or its read failed, and then adds no row (spec 0034, AC-6).
@@ -39,7 +55,8 @@ export type TodayLaterView =
 export function todayExtras(
   plan: PlanSummaryView | undefined,
   readiness: ReadinessSummaryView | undefined,
-): TodayExtras<TodayGapView, TodayLaterView> {
+  own?: MyApprovalView | undefined,
+): TodayExtras<TodayGapRowView, TodayLaterView> {
   const calendar = plan?.calendar
   const later: TodayLaterView[] = [
     ...(plan?.upcoming ?? []).map(
@@ -74,10 +91,17 @@ export function todayExtras(
     ...(readiness?.dated ?? []).map(
       (gap): TodayLaterView => ({ kind: 'gap', ...gap }),
     ),
+    ...(own?.later ?? []).map(
+      (row): TodayLaterView => ({ kind: 'own', ...row }),
+    ),
   ]
+  const gaps =
+    readiness || own
+      ? [...(own?.neste ?? []), ...(readiness?.red ?? [])]
+      : undefined
   return {
     plan: plan && { kind: plan.kind, count: plan.count, year: plan.year },
-    gaps: readiness?.red,
+    gaps,
     missingPlan: calendar?.missing,
     later,
   }

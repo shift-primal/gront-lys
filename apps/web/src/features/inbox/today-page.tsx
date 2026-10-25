@@ -34,8 +34,16 @@ import type {
   TodayGapView,
 } from '#/features/readiness/actions'
 import { gapText } from '#/features/readiness/words'
-import { day } from '#/features/teachers/words'
-import { type TodayLaterView, todayExtras } from './today-rows'
+import type {
+  MyApprovalView,
+  OwnApprovalView,
+} from '#/features/teachers/my-approval'
+import { day, partWord } from '#/features/teachers/words'
+import {
+  type TodayGapRowView,
+  type TodayLaterView,
+  todayExtras,
+} from './today-rows'
 import { bandWords } from './today-words'
 import { reasonWords } from './words'
 
@@ -47,6 +55,7 @@ export function TodayPage({
   items,
   plan,
   readiness,
+  own,
   now,
   selected,
 }: {
@@ -55,6 +64,8 @@ export function TodayPage({
   readonly plan: PlanSummaryView | undefined
   // Only for the roles that get it; undefined when it failed, so the band uses the items alone.
   readonly readiness: ReadinessSummaryView | undefined
+  // A teacher's or deputy's own approval rows (issue 238); undefined for the other roles.
+  readonly own?: MyApprovalView | undefined
   readonly now: Date
   // The record open beside I dag (spec 0032, AC-16): its row is marked, and the record holds the
   // page's `h1`.
@@ -62,7 +73,7 @@ export function TodayPage({
 }) {
   const { neste, senere, laterCount } = splitToday(
     items,
-    todayExtras(plan, readiness),
+    todayExtras(plan, readiness, own),
     now,
   )
   const shown = useLeavingRows(neste, rowKey)
@@ -179,7 +190,7 @@ export function TodayPage({
   )
 }
 
-const rowKey = (row: TodayRow<TodayGapView>) =>
+const rowKey = (row: TodayRow<TodayGapRowView>) =>
   row.kind === 'case'
     ? row.item.caseId
     : row.kind === 'gap'
@@ -200,7 +211,7 @@ function TodayListRow({
   selected,
   leaving = false,
 }: {
-  readonly row: TodayRow<TodayGapView>
+  readonly row: TodayRow<TodayGapRowView>
   readonly schoolSlug: string
   readonly now: Date
   readonly selected: string | undefined
@@ -209,7 +220,16 @@ function TodayListRow({
   if (row.kind === 'plan')
     return <PlanRow plan={row.plan} schoolSlug={schoolSlug} />
   if (row.kind === 'gap')
-    return <GapRow gap={row.gap} schoolSlug={schoolSlug} leaving={leaving} />
+    return row.gap.subject === 'own' ? (
+      <OwnRow
+        row={row.gap}
+        schoolSlug={schoolSlug}
+        now={now}
+        leaving={leaving}
+      />
+    ) : (
+      <GapRow gap={row.gap} schoolSlug={schoolSlug} leaving={leaving} />
+    )
   if (row.kind === 'missing_plan')
     return (
       <MissingPlanRow
@@ -392,6 +412,61 @@ function GapRow({
   )
 }
 
+// The viewer's own etterutdanning part or health certificate (issue 238): what is missing and by
+// when, and which classes it keeps, leading to "Godkjenning og etterutdanning" on their own card. A
+// part missing after the period says "Må fikses"; the rest count down to the period end.
+function OwnRow({
+  row,
+  schoolSlug,
+  now,
+  leaving = false,
+}: {
+  readonly row: OwnApprovalView
+  readonly schoolSlug: string
+  readonly now: Date
+  readonly leaving?: boolean
+}) {
+  const date = day(row.dueOn)
+  const part = row.part ? partWord(row.part) : ''
+  const classes = new Intl.ListFormat('nb', { type: 'conjunction' }).format(
+    row.classCodes,
+  )
+  const detail =
+    row.gapKind === 'health_due'
+      ? m.readiness_gap_health_due({ date })
+      : row.gapKind === 'continuing_education_missing'
+        ? m.today_own_part_missing({ date })
+        : row.part === 'general' || row.classCodes.length === 0
+          ? m.today_own_part_due_all({ date })
+          : m.today_own_part_due({ classes, date })
+  return (
+    <ListRow
+      render={
+        <Link
+          to="/s/$schoolSlug/mitt-laererkort"
+          params={{ schoolSlug }}
+          hash="godkjenning"
+        />
+      }
+      lead={<Avatar initials={initialsOf(row.name)} size="sm" />}
+      title={
+        row.gapKind === 'health_due'
+          ? m.today_own_health()
+          : m.today_own_part({ part })
+      }
+      detail={detail}
+      trail={
+        row.overdue ? (
+          <Badge tone="danger">{m.today_gap_fix()}</Badge>
+        ) : (
+          <DayCountdown dueOn={row.dueOn} now={now} />
+        )
+      }
+      leaving={leaving}
+    />
+  )
+}
+
 // "Ingen årsplan for <år>" (spec 0034, AC-3): in Senere with its grace day, in Neste after it.
 function MissingPlanRow({
   missing,
@@ -430,6 +505,8 @@ function DatedRow({
   readonly schoolSlug: string
   readonly now: Date
 }) {
+  if (row.kind === 'own')
+    return <OwnRow row={row} schoolSlug={schoolSlug} now={now} />
   if (row.kind === 'gap')
     return (
       <ListRow

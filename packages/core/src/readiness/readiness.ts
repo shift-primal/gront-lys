@@ -1,4 +1,5 @@
 import { type NoticeLine, noticeTally } from '../notice/notice.ts'
+import { addDays } from '../oslo.ts'
 import {
   type ApprovalStatus,
   approvalStatus,
@@ -129,6 +130,7 @@ export type ClassGapKind =
   | 'not_covered'
   | 'no_teacher'
   | 'cover_expiring'
+  | 'cover_lapsing'
   | 'tea_missing'
 
 export type PersonGapKind =
@@ -317,6 +319,34 @@ function activeIn(
   return held.find((h) => h.teaches && codes.includes(h.row.classCode))
 }
 
+// Issue 238: how close a period end must be before a class that hangs on it turns red. The same
+// window as an authorisation about to run out, and as I dag's Senere.
+export const coverLapseWithinDays = 90
+
+// Issue 238 (tlf § 19 (1) and (2), § 24 (2)): the etterutdanning part whose absence takes this
+// held class at the member's period end, when that end is within `coverLapseWithinDays`. The
+// general part first, since it takes every class.
+function lapsingPart(
+  held: Held,
+  heldOf: ReadonlyMap<string, readonly Held[]>,
+  today: string,
+):
+  | { readonly part: ContinuingEducationPart; readonly endsOn: string }
+  | undefined {
+  const endsOn = held.member.approvalPeriod?.endsOn
+  if (endsOn === undefined || endsOn > addDays(today, coverLapseWithinDays)) {
+    return undefined
+  }
+  const active = (heldOf.get(held.member.id) ?? [])
+    .filter((h) => h.active)
+    .map((h) => h.row)
+  const group = classGroupOf(held.row.classCode)
+  const due = statusOf(held.member, active, today)?.parts.find(
+    (p) => p.state === 'due' && (p.part === 'general' || p.part === group),
+  )
+  return due && { part: due.part, endsOn }
+}
+
 // A fix for a missing cover: the card at "Godkjenning og etterutdanning" when an active row lost
 // its right to a missing part (AC-23), else confirm the person's current row in the class when one
 // exists, else their card at "Klassegodkjenninger" (AC-5).
@@ -341,6 +371,7 @@ function classReadiness(
   facts: ReadinessFacts,
   heldOf: ReadonlyMap<string, readonly Held[]>,
   leader: ReadinessMember | undefined,
+  today: string,
 ): ClassReadiness {
   const code = offered.code
   const codes = coveringClasses(code)
@@ -367,6 +398,31 @@ function classReadiness(
       cover = {
         by: byLeader ? 'leader' : 'deputy',
         memberId: covering.member.id,
+      }
+      // Issue 238: the class hangs on people who all lose it at their period end. With two, the
+      // class is uncovered from the later end, so the gap names that person and says "both".
+      const lapses = [byLeader, byDeputy].flatMap((h) =>
+        h === undefined ? [] : [{ h, lapse: lapsingPart(h, heldOf, today) }],
+      )
+      const last = lapses
+        .flatMap(({ h, lapse }) => (lapse ? [{ h, lapse }] : []))
+        .sort((a, b) => (a.lapse.endsOn < b.lapse.endsOn ? 1 : -1))[0]
+      if (last && lapses.every((l) => l.lapse !== undefined)) {
+        gaps.push({
+          kind: 'cover_lapsing',
+          tone: 'danger',
+          rule: last.lapse.part === 'general' ? 'tlf_19_1' : 'tlf_19_2',
+          fix: {
+            kind: 'card',
+            memberId: last.h.member.id,
+            section: 'godkjenning',
+          },
+          memberId: last.h.member.id,
+          classCode: code,
+          date: last.lapse.endsOn,
+          part: last.lapse.part,
+          ...(lapses.length > 1 ? { count: lapses.length } : {}),
+        })
       }
       if (covering.state === 'expiring') {
         const latest = latestCheck(covering.row.checks)?.validUntil
@@ -556,6 +612,21 @@ function personReadiness(
   return { memberId: member.id, gaps: ordered, tone: worst(ordered) }
 }
 
+// Issue 238: the member's own approval gaps and the classes they hold, for their own I dag.
+export function ownApproval(
+  member: ReadinessMember,
+  today: string,
+): {
+  readonly gaps: readonly ReadinessGap<PersonGapKind>[]
+  readonly activeCodes: readonly string[]
+} {
+  const held = heldBy(member, today)
+  return {
+    gaps: approvalGaps(member, held, today),
+    activeCodes: held.filter((h) => h.active).map((h) => h.row.classCode),
+  }
+}
+
 const partRule: Readonly<Record<ContinuingEducationPart, ReadinessRule>> = {
   general: 'tlf_19_1',
   mc: 'tlf_19_2',
@@ -708,6 +779,7 @@ export function readiness(facts: ReadinessFacts, today: string): Readiness {
         facts,
         heldOf,
         leader,
+        today,
       ),
     )
   const holders = new Set(Object.values(facts.areaHolders))
