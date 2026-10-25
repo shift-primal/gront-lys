@@ -1,21 +1,27 @@
 # 0040. Form drafts: keep what a person typed until they save or cancel
 
 **Date**: 2026-10-25
-**Status**: Accepted (Kasper picked local storage for 24 hours, every school form, and reopening dialogs too, on 2026-10-25)
+**Status**: Done
 
-Builds [issue 234](https://github.com/shift-primal/gront-lys-app/issues/234) (from the usertest of 2026-10-25, Silje T21). Amends [spec 0005](../0005-design-system-ui-foundation/index.md) (`Section` can open with a kept draft) and [spec 0032](../0032-ui-rework-sanntid/index.md) AC-16 (the leave check stays, and "Forlat siden" also drops the draft). Builds on [spec 0003](../0003-case-model/index.md)'s stale check for a draft someone else saved over.
+Condensed on 2026-10-25. The full original (user stories, feature design, value sourcing, test scenarios, build plan, consequences, and the rationale with the four options) is at [git d048ce0](https://github.com/shift-primal/gront-lys-app/tree/d048ce0/docs/specs/0040-form-drafts). Built in #251, both milestones and the review fixes in one PR; no migration.
+
+Builds [issue 234](https://github.com/shift-primal/gront-lys-app/issues/234) (from the usertest of 2026-10-25, Silje T21). Amends [spec 0005](../0005-design-system-ui-foundation/index.md) (`Section` can open with a kept draft) and [spec 0032](../0032-ui-rework-sanntid/index.md) AC-16 (the leave check stays, and "Forlat siden" also drops the draft). Builds on [spec 0003](../0003-case-model/index.md)'s stale check.
 
 ## Summary
 
-Phones put a background tab away and reload it when the person comes back, so text typed into an open form is lost (Silje lost her conclusion on AVV-8 and said she would use a paper note next time). From now on every form inside a school keeps a draft in the browser's local storage (a small store the browser keeps on the device) while it holds unsaved input. After a reload the same section, page or dialog opens again with the text and a short line saying it was brought back. The draft is removed on Lagre, Avbryt, leaving the form, and sign out, and is dropped after 24 hours. Nothing reaches the server and there is no migration.
+Phones put a background tab away and reload it when the person comes back, so text typed into an open form was lost (Silje lost her conclusion on AVV-8). Every form inside a school now keeps a draft in the browser's local storage while it holds unsaved input. After a reload the same section, page or dialog opens again with the text and a short line saying it was brought back. The draft is removed on Lagre, Avbryt, leaving the form, and sign out, and is dropped after 24 hours. Nothing reaches the server.
 
-## Requirements
+## Decision
 
-**User stories**:
-- As a faglig leder on a phone, I want what I typed to still be there when I come back to the tab, so a knock on the car window does not cost me the conclusion.
-- As a teacher reporting from the car, I want the Meld form to keep my text if the browser drops the page, so I do not give up and write it on paper.
+One shared hook, `useDraft`, over `localStorage`, keyed `gl_draft:<memberId>:<formKey>` and holding `{ v: 1, savedAt, values, base }`, wired into every school form. `Section` gains `restored`, which opens edit mode without moving focus; pages and dialogs show the `draft_restored` line. A page that holds its dialogs' state reopens the newest one with `useDraftReopen(prefix, reopen)`; a dialog that holds its own state uses `useDraftOpen(formKey, open)`. Kasper picked local storage for 24 hours, every school form, and reopening dialogs too, on 2026-10-25.
 
-**Acceptance criteria**:
+## Rejected options
+
+- `sessionStorage`, as the issue proposed: iOS does not reliably give a tab back its session storage after ending Safari in the background, which is the exact case the issue is about.
+- Drafts on the server: a migration, a server call per keystroke burst, retention rules and the text stored twice; far more than the problem needs.
+- Saving on every change: half written text becomes the record, every burst a timeline event, and it breaks spec 0005's save model.
+
+## Acceptance criteria
 
 - **AC-1** (kept): while a covered form (AC-8) holds input that differs from what is saved, the browser keeps a draft of its values. A reload, the phone dropping and reloading the tab, or the browser restarting brings the same form back open with those values, for the same member in the same school, within 24 hours of the last change.
 - **AC-2** (sections): a `Section` with a draft opens in edit mode on load with the draft's values and the line "Teksten du ikke hadde lagret er hentet tilbake. Lagre for å beholde den." (`draft_restored`) in its status area, announced politely. The section scrolls into view; focus is not moved (no keyboard pops up). Several sections on one record may each come back.
@@ -30,115 +36,28 @@ Phones put a background tab away and reload it when the person comes back, so te
 - **AC-11** (leave check): the leave check (spec 0005 AC-8, spec 0032 AC-16) still asks before leaving or reloading with unsaved input; its text does not change.
 - **AC-12** (privacy page): `/personvern` lists the drafts under "Informasjonskapsler": "Tekst du har skrevet i et skjema, men ikke lagret ennå, så den ikke går tapt hvis siden lastes på nytt: i nettleseren din til du lagrer, avbryter eller logger ut, og høyst i 24 timer." (`privacy_cookies_drafts`).
 
-## Decision
+## Key invariants
 
-**Chosen option**: one shared draft hook over `localStorage`, keyed by member and form, wired into every school form, with `Section` and the dialogs opening again from it.
-
-**Implementation skills**: `tanstack-form` (`tanstack-skills/tanstack-skills`, `.claude/skills/tanstack-form/`) · `vitest` (`antfu/skills`, `.claude/skills/vitest/`)
-
-## Rationale
-
-See [rationale.md](rationale.md).
-
-## Feature design
-
-**Data model sketch** (browser only, no database change):
-
-| Key | Value |
-|---|---|
-| `gl_draft:<memberId>:<formKey>` | JSON `{ v: 1, savedAt: <epoch ms>, values: <the form's values>, base?: <version and/or open id> }` |
-
-- `formKey` names the form and its record, built by one helper per form kind: `case:<caseId>:<section>`, `case:<caseId>:entries:<key>` (apart from the sections: a deviation has both "Ansvar og frist" and a Fakta entries section under the key `facts`), `report:<kind>`, `followUp:new:<from>:<decision or none>`, `meeting:new:<from>`, `hospitering:new:<from>`, `tea:new:<teacher or none>`, `caseDialog:<caseId>:<dialog>`, `plan:<year>:<dialog>:<lineId or new>`, `notice:<dialog>:<row or new>`, `school:<section>`, `class:<dialog>:<classKey or new>`, `teacher:<memberId>:<section>`, `teacherDialog:<memberId>:<dialog>:<row or new>`, `people:<dialog>:<row or new>`, `problem`. A page's dialogs share a prefix. The exact list is fixed in `features/drafts/keys.ts`.
-- `values` is the TanStack Form values object (strings, booleans, string arrays). On restore every field in the form's default values takes the draft's value only when the type matches; a draft with no matching field is dropped.
-- `base` is what the form must send with the save: the section version it was read at (AC-6) and the id made when it opened (AC-3, AC-4), case entries included. It is pinned when the form first holds unsaved input, so a stale answer (which reloads the page's data) or a later keystroke cannot move the stored draft onto the newer version; "Behold mine" moves the pin to the newest. A form whose base is page state rather than a version (the entry a correction is for) passes `follow` and stores it as it is now. A form typed before any version existed stores `null`, so the reload checks against "none" too.
-
-**State transitions** (per form): none → kept (first input that differs from saved) → removed (save, Avbryt, leave, back to saved, sign out, expiry). A reload keeps it; the next load brings it back (AC-1).
-
-**API surface**: no server function. One field is added to the school layout's `openSchool` answer: `memberId` (the member's own id, already known to the server as `scope.memberId`).
-
-Client modules in `apps/web/src/features/drafts/`:
-
-| Module | What it does |
-|---|---|
-| `draft.ts` (pure) | `draftKey(memberId, formKey)`, `encodeDraft(values, base, now)`, `decodeDraft(raw, defaults, now)` (parses, checks `v`, the 24 hour age and field types; `undefined` when unusable) |
-| `storage.ts` (edge) | `readDraft`, `writeDraft`, `removeDraft`, `latestDraft(prefix)`, `pruneDrafts(now)`, `clearDrafts()`; every call in try/catch, a failure is a no op (AC-9) |
-| `use-draft.ts` | `useDraft({ formKey, form, base, enabled })`: subscribes to the form store, writes on every change while dirty and removes when not, writes again on `pagehide` and on `visibilitychange` to hidden; on mount reads the draft once, sets the fields and returns `{ restored, base, againstNewest }` (`base()` is the draft's base while a brought back draft is open; `againstNewest()` moves past it after a stale answer, for "Behold mine"); removes the draft on unmount (an in app leave) |
-| `use-draft-reopen.ts` | `useDraftReopen(prefix, reopen)` for a page that holds its dialogs' state: on mount the newest fresh draft under the page's prefix is handed to `reopen` as its key parts, which opens that dialog for that row or answers false when the row is gone; every other draft under the prefix goes. `useDraftOpen(formKey, open)` for a dialog that holds its own open state |
-| `draft-scope.tsx` | `DraftMember` context: the school layout passes `memberId`; outside a school there is none and `useDraft` does nothing (AC-8) |
-
-`Section` (packages/ui) gains `restored?: boolean`: when it turns true while reading, the section enters edit mode without moving focus, scrolls into view and shows `strings.restored` (a new `UiStrings` entry) in its info status until the next save or cancel.
-
-**Value sourcing**:
-
-| Action | Value | Source |
-|---|---|---|
-| Keep a draft | member id | `openSchool` answer `memberId` (added), through `DraftMember` |
-| Keep a draft | form key | `features/drafts/keys.ts` helper, from the record id the form already has (caseId, year and lineId, teacher member id, class key) |
-| Keep a draft | values | the form's TanStack Form store |
-| Keep a draft | `savedAt` | `Date.now()` in the hook (the edge), passed into `encodeDraft` |
-| Keep a draft | base version | the version the form already sends (`expectedSectionVersion`, `expectedVersion`, plan line `version`) as shown when the draft was first kept |
-| Keep a draft | open id | the `useState(() => crypto.randomUUID())` id the form already makes |
-| Bring back | which section opens | a draft exists for that section's form key and the section is offered |
-| Bring back | which dialog opens | `useDraftReopen` over `latestDraft('<page prefix>')`: the newest `savedAt` under the page's key prefix whose row still exists; for a dialog that holds its own state, `useDraftOpen` on its own key |
-| Bring back | the line | `draft_restored` message |
-| Expire | 24 hours | a constant `draftMaxAgeMs` in `draft.ts` |
-| Sign out | all drafts | `clearDrafts()` called in `signOut` before the request |
-
-**Key invariants**:
 - A draft never leaves the browser and is never logged or sent to Sentry.
-- A brought back save always carries the draft's `base`, so the stale check sees the version the text was written against.
-- Forms outside a school, and fields of type password, never reach `useDraft`.
-- Reading storage happens only in effects, so the server render and the first client render match (no hydration mismatch).
+- A draft pins the base it was first typed against (the version, the open id), so a stale answer and the page reload it causes cannot move the stored draft onto the newer version; a brought back save sends that base, and "Behold mine" (`againstNewest`) moves the pin to the newest. A base that is page state, not a version (the entry a correction is for), passes `follow` and is stored as it is now.
+- A new record's id is made when the form starts and kept in the draft (Meld, the new pages, case entries, plan lines), so a submit after a reload makes one.
+- Storage is read only in effects, so the server and first client render match; every storage call is a no op on failure (AC-9).
+- Forms outside a school get no `DraftMember`, so `useDraft` does nothing there (AC-8).
 
-**Security model**: the draft lives only on the person's device, under their member id, for at most 24 hours, and is wiped at sign out. It holds what the page already showed or what the person typed, so it adds nothing an attacker with script access to the page could not read anyway (strict CSP stays as is). The privacy page says so (AC-12). It is functionality the person asks for by typing, so it needs no consent banner, like the session cookie.
+## Gotchas
 
-**Configuration required**: none.
+- Every form key must be unique on its page: a deviation has both "Ansvar og frist" and a Fakta entries section under the key `facts`, so entries use `caseEntries`. A form's restore drops a stored draft that matches none of its fields, so two forms on one key delete each other's text.
+- A form whose `defaultValues` change on every render (a `crypto.randomUUID()` in the defaults) loops forever once `useDraft` subscribes to its store; keep such ids in `useState`.
+- A key must name what the form was opened for (the TEA report's teacher, the follow up's decision), or a draft comes back over another prefill.
+- A reload now brings unsaved input back, so an e2e that types, then opens the page again, sees the draft (`school-info.spec.ts`).
+- A controlled textarea's value is in its text content at once, so an e2e must wait for a save to land (the section back in read mode) before closing that browser context.
 
-**Critical test scenarios**:
-- Happy path (unit, `draft.test.ts`): encode then decode gives the values back; a 25 hour old draft, a wrong `v`, bad JSON and a type mismatch decode to `undefined`, verifies **AC-1**, **AC-7**.
-- Storage failure (unit, `storage.test.ts`): a throwing `localStorage` leaves every call a no op, verifies **AC-9**.
-- Section: `restored` opens edit mode in an effect, which a server render test cannot see, so the reload e2e checks it (open, the line, focus left alone), verifies **AC-2**.
-- Reload (e2e, `drafts.spec.ts`, phone width): type in "Skriv konklusjonen", reload, the section is open with the text and the line; Lagre removes the draft and a reload shows the read view, verifies **AC-1**, **AC-2**, **AC-5**.
-- Meld (e2e): type on Meld, reload, the text is back, submit makes one case, verifies **AC-3**.
-- Dialog (e2e): type in a plan line dialog, reload, the same dialog is open with the text, Avbryt removes the draft; the same for "Meld fra om et problem", whose dialog holds its own state, verifies **AC-4**, **AC-5**.
-- Stale (e2e or integration of the form): keep a draft, save the same section from a second context, reload and save: the conflict view shows, verifies **AC-6**.
-- Sign out (e2e): keep a draft, sign out, sign in: no draft, verifies **AC-7**.
+## Where it lives
 
-## Build plan
+- `apps/web/src/features/drafts/`: `draft.ts` (pure codec), `storage.ts`, `use-draft.ts`, `use-draft-reopen.ts`, `draft-scope.tsx`, `keys.ts`
+- `apps/web/src/features/cases/section-draft.ts` (case sections and dialogs), `packages/ui/src/components/section.tsx` (`restored`)
+- Tests: `apps/web/tests/features/drafts/`, `apps/web/e2e/drafts.spec.ts`
 
-The build approach is Tracer Bullet: one form end to end first, then every other form.
+## Open
 
-*Milestone 1: the thread, sections and new pages*
-
-1. `features/drafts/` (`draft.ts`, `storage.ts`, `use-draft.ts`, `draft-scope.tsx`, `keys.ts`) with unit tests, satisfies **AC-1**, **AC-7**, **AC-9**
-2. `memberId` on `openSchool`, `DraftMember` in the school layout, `pruneDrafts` on load, `clearDrafts` in `signOut`, satisfies **AC-7**, **AC-8**
-3. `Section` `restored` prop, `UiStrings.restored`, the `draft_restored` message, satisfies **AC-2**
-4. The tracer: the deviation conclusion section on a case (the usertest case) end to end, with the e2e reload test, satisfies **AC-1**, **AC-2**, **AC-5**, **AC-6**, **AC-11**
-5. Every other case and TEA section, the teacher card, competences and school info sections, satisfies **AC-1**, **AC-2**, **AC-5**, **AC-6**, **AC-10**
-6. Meld and the other new pages, keeping their open id, satisfies **AC-3**
-7. The privacy page line, satisfies **AC-12**
-
-*Milestone 2: dialogs*
-
-8. `useDraftReopen(prefix)` for pages that hold dialog state and `useDraftOpen(formKey)` for dialogs that hold their own, then the plan dialogs, the change notice dialogs, class dialogs, the case dialogs (move, redact, meeting move, more menu, hospitering flow), people and "Meld et problem", satisfies **AC-4**, **AC-5**, **AC-8**
-9. The dialog e2e test and the targeted unit tests, satisfies **AC-4**
-
-## Consequences
-
-**Positive**:
-- Interrupted typing on a phone is no longer lost, in every school form, with one rule people can trust.
-- The stale check now also guards a draft brought back after a long gap.
-
-**Negative / tradeoffs**:
-- Text about students and teachers sits on the device for up to 24 hours after the person stopped typing, even after the tab is closed. Sign out wipes it, and another account cannot see it, but a shared office browser left signed in keeps it.
-- Every form gets a key and a few lines of wiring, and every future form must remember to use `useDraft` (the `/check` review should ask).
-- A dialog opening by itself on load is new behaviour; only one comes back per page.
-
-**Neutral**:
-- No migration, no server function, no env var.
-- Two tabs on the same form share one draft; the last change wins.
-
-## Follow-up
-
-- [Issue 254](https://github.com/shift-primal/gront-lys-app/issues/254): drafts for the two plain state forms, lighter writes, deeper checks of array fields.
-- `/sync` after merge: a line in `apps/web/AGENTS.md` that every new school form uses `useDraft`, and the scope line for issue 234.
+- [Issue 254](https://github.com/shift-primal/gront-lys-app/issues/254): drafts for the two plain state forms, lighter writes, deeper checks of array fields, a second tab after sign out.

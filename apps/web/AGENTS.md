@@ -79,6 +79,7 @@ pnpm admin:create <email>            # from root, local only; staging and produc
 - A page that needs a signed in account calls `requireAccount(location)` in `beforeLoad`; school pages sit under `/s/$schoolSlug/`, whose layout opens the school first. A `til` return path always goes through `safeReturnPath` (spec 0006).
 - Server code reads sessions through `auth.api` only. Adding a Better Auth endpoint to `allowedAuthPaths` in `src/features/auth/auth.ts` exposes it to the world, so it needs a spec (spec 0006, AC-17).
 - Build pages from `@gront-lys/ui` parts and import icons from `@gront-lys/ui/icons`, never from `lucide-react` directly.
+- Every form inside a school keeps a draft through a reload with `useDraft` (`src/features/drafts/`, spec 0040): give it a form key from `keys.ts` that is unique on its page and names the record it was opened for, the version or open id as `base`, and `enabled` only while the person may save. A `Section` takes `restored={draft.restored}`; a page or dialog shows `m.draft_restored()`; "Behold mine" and a stale retry call `draft.againstNewest()`. A dialog reopens through `useDraftReopen` (the page holds its state) or `useDraftOpen` (the dialog does).
 
 ## Gotchas
 
