@@ -221,7 +221,12 @@ function TodayListRow({
     return <PlanRow plan={row.plan} schoolSlug={schoolSlug} />
   if (row.kind === 'gap')
     return row.gap.subject === 'own' ? (
-      <OwnRow row={row.gap} schoolSlug={schoolSlug} now={now} />
+      <OwnRow
+        row={row.gap}
+        schoolSlug={schoolSlug}
+        now={now}
+        leaving={leaving}
+      />
     ) : (
       <GapRow gap={row.gap} schoolSlug={schoolSlug} leaving={leaving} />
     )
@@ -414,10 +419,12 @@ function OwnRow({
   row,
   schoolSlug,
   now,
+  leaving = false,
 }: {
   readonly row: OwnApprovalView
   readonly schoolSlug: string
   readonly now: Date
+  readonly leaving?: boolean
 }) {
   const date = day(row.dueOn)
   const part = row.part ? partWord(row.part) : ''
@@ -429,11 +436,9 @@ function OwnRow({
       ? m.readiness_gap_health_due({ date })
       : row.gapKind === 'continuing_education_missing'
         ? m.today_own_part_missing({ date })
-        : row.gapKind === 'continuing_education_on_hold'
-          ? m.today_own_part_on_hold()
-          : row.part === 'general' || row.classCodes.length === 0
-            ? m.today_own_part_due_all({ date })
-            : m.today_own_part_due({ classes, date })
+        : row.part === 'general' || row.classCodes.length === 0
+          ? m.today_own_part_due_all({ date })
+          : m.today_own_part_due({ classes, date })
   return (
     <ListRow
       render={
@@ -457,6 +462,7 @@ function OwnRow({
           <DayCountdown dueOn={row.dueOn} now={now} />
         )
       }
+      leaving={leaving}
     />
   )
 }

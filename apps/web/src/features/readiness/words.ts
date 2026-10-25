@@ -34,13 +34,18 @@ const gapWords: Readonly<Record<Kind, (gap: Gap) => string>> = {
   cover_expiring: (gap) =>
     m.readiness_gap_cover_expiring({ klasse: classOf(gap), date: dateOf(gap) }),
   // Issue 238: the class hangs on one person whose period ends with a part missing.
-  cover_lapsing: (gap) =>
-    m.readiness_gap_cover_lapsing({
+  cover_lapsing: (gap) => {
+    const words = {
       name: gap.name ?? '',
       klasse: classOf(gap),
       part: partOf(gap),
       date: dateOf(gap),
-    }),
+    }
+    // Both the faglig leder and the medansvarlig cover it, and both lose it.
+    return countOf(gap) > 1
+      ? m.readiness_gap_cover_lapsing_both(words)
+      : m.readiness_gap_cover_lapsing(words)
+  },
   tea_missing: () => m.readiness_gap_tea_missing(),
   authorisation_expired: (gap) =>
     m.readiness_gap_authorisation_expired({

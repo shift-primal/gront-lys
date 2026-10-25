@@ -102,9 +102,9 @@ const isTea = (row: TodayRow<TodayGap>) =>
   row.kind === 'case' && row.item.kind === 'tea_deviation'
 
 // Splits the inbox into I dag's two lists (spec 0032, AC-10; spec 0034, AC-2 to AC-5). Neste is
-// the viewer's own approval rows (issue 238), the school's red row (spec 0038), the red class rows, the faglig leder's own red row, the other red person rows, the overdue TEA
-// cases, the other overdue cases, the plan's overdue row, the missing plan past its grace day, then
-// the rest of the cases in `inboxItems`' order and a member's executions to confirm last. Senere
+// the viewer's own approval rows (issue 238), the school's red row (spec 0038), the red class rows,
+// the faglig leder's own red row, the other red person rows, the overdue TEA cases, the other
+// overdue cases, the plan's overdue row, the missing plan past its grace day, then the rest of the cases in `inboxItems`' order and a member's executions to confirm last. Senere
 // holds the planned and invited cases and the dated rows within the next 90 Oslo days (a dated row
 // with `always` whatever its date), and the missing plan before its grace day, earliest first and
 // undated last; `laterCount` is how many cases lie further out.

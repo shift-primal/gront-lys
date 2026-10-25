@@ -240,9 +240,10 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
         ),
     )
     if (!result.ok) throw new Error(result.error)
-    // Kristian's A and A2 run to 31 December: "Bør sjekkes" within 90 days of it.
+    // Kristian's A and A2 run to 31 December, and he is their only cover with his MC part
+    // missing: "Må fikses" within 90 days of it (issue 238).
     const ending = addDays(today, 90) >= `${today.slice(0, 4)}-12-31`
-    const mc = ending ? 'warning' : 'ok'
+    const mc = ending ? 'danger' : 'ok'
     expect(result.value.classes.map((c) => [c.code, c.tone])).toEqual([
       ['A2', mc],
       ['A', mc],

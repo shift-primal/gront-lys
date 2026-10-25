@@ -724,6 +724,75 @@ describe('a class that hangs on one lapsing approval (issue 238)', () => {
     ])
   })
 
+  // A leader of their own, with the MC part owed and a period ending `endsOn`.
+  const mcLeader = (endsOn: string, parts: readonly string[] = ['general']) =>
+    member('leader', {
+      role: 'faglig_leder',
+      competences: [course],
+      approvalPeriod: { startsOn: '2025-01-01', endsOn },
+      continuingEducation: parts.map((part) => ({
+        id: `ce-${part}`,
+        part: part as 'general',
+        completedOn: '2025-03-01',
+      })),
+      authorisations: [auth('A', '2031-12-31'), auth('A2', '2031-12-31')],
+    })
+
+  it('names the person whose end comes last, and both, when every cover lapses', () => {
+    const c = onDay('2026-11-01', [
+      mcLeader('2026-11-30', ['general', 'leader']),
+      deputy(),
+    ]).classes.find((x) => x.code === 'A')
+    expect(c?.cover).toEqual({ by: 'leader', memberId: 'leader' })
+    expect(c?.gaps[0]).toMatchObject({
+      kind: 'cover_lapsing',
+      memberId: 'k',
+      date: end,
+      part: 'mc',
+      count: 2,
+    })
+  })
+
+  it('stays away while one of the two keeps the class past their end', () => {
+    const leaderDone = mcLeader('2026-11-30', ['general', 'leader', 'mc'])
+    const leaderLapses = mcLeader('2026-11-30', ['general', 'leader'])
+    const k = deputy({
+      continuingEducation: [
+        general,
+        { id: 'ce-mc', part: 'mc', completedOn: '2026-03-01' },
+      ],
+    })
+    for (const members of [
+      [leaderDone, deputy()],
+      [leaderLapses, k],
+    ]) {
+      const c = onDay('2026-11-01', members).classes.find((x) => x.code === 'A')
+      expect(kinds(c?.gaps ?? [])).not.toContain('cover_lapsing')
+    }
+  })
+
+  it('counts B78 through the leader’s B', () => {
+    const own = member('leader', {
+      role: 'faglig_leder',
+      competences: [course],
+      approvalPeriod: period,
+      continuingEducation: [
+        { id: 'ce-leader', part: 'leader', completedOn: '2025-03-01' },
+      ],
+      authorisations: [auth('B', '2031-12-31')],
+    })
+    const c = readiness(facts(['B78'], [own]), '2026-11-01').classes[0]
+    expect(c?.gaps[0]).toMatchObject({ kind: 'cover_lapsing', part: 'general' })
+  })
+
+  it('hands over to not covered once the end has passed', () => {
+    const k = deputy({
+      authorisations: [auth('A', '2031-12-31'), auth('A2', '2031-12-31')],
+    })
+    const c = onDay('2027-01-02', [leader(auth('B')), k]).classes[1]
+    expect(kinds(c?.gaps ?? [])).toEqual(['not_covered'])
+  })
+
   it('also flags the leader as the only cover of their own classes', () => {
     const own = member('leader', {
       role: 'faglig_leder',

@@ -397,27 +397,29 @@ function classReadiness(
         by: byLeader ? 'leader' : 'deputy',
         memberId: covering.member.id,
       }
-      // Issue 238: the class hangs on people who all lose it at their period end.
-      const lapse = lapsingPart(covering, heldOf, today)
-      if (
-        lapse !== undefined &&
-        [byLeader, byDeputy].every(
-          (h) => h === undefined || lapsingPart(h, heldOf, today) !== undefined,
-        )
-      ) {
+      // Issue 238: the class hangs on people who all lose it at their period end. With two, the
+      // class is uncovered from the later end, so the gap names that person and says "both".
+      const lapses = [byLeader, byDeputy].flatMap((h) =>
+        h === undefined ? [] : [{ h, lapse: lapsingPart(h, heldOf, today) }],
+      )
+      const last = lapses
+        .flatMap(({ h, lapse }) => (lapse ? [{ h, lapse }] : []))
+        .sort((a, b) => (a.lapse.endsOn < b.lapse.endsOn ? 1 : -1))[0]
+      if (last && lapses.every((l) => l.lapse !== undefined)) {
         gaps.push({
           kind: 'cover_lapsing',
           tone: 'danger',
-          rule: lapse.part === 'general' ? 'tlf_19_1' : 'tlf_19_2',
+          rule: last.lapse.part === 'general' ? 'tlf_19_1' : 'tlf_19_2',
           fix: {
             kind: 'card',
-            memberId: covering.member.id,
+            memberId: last.h.member.id,
             section: 'godkjenning',
           },
-          memberId: covering.member.id,
+          memberId: last.h.member.id,
           classCode: code,
-          date: lapse.endsOn,
-          part: lapse.part,
+          date: last.lapse.endsOn,
+          part: last.lapse.part,
+          ...(lapses.length > 1 ? { count: lapses.length } : {}),
         })
       }
       if (covering.state === 'expiring') {

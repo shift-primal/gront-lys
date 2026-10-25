@@ -12,8 +12,9 @@ import type {
 } from '#/features/teachers/my-approval'
 
 // A dated row of Senere besides the cases (spec 0034, AC-4, AC-5): a month of plan lines, the lock
-// date, next year's plan, a dated yellow gap, the viewer's own approval (issue 238). `mine` marks a member's own lines, linking to "Min
-// plan"; `from` next year's plan before the day it may be made.
+// date, next year's plan, a dated yellow gap, the viewer's own approval (issue 238). `mine` marks
+// a member's own lines, linking to "Min plan"; `from` next year's plan before the day it may be
+// made.
 export type TodayLaterView =
   | {
       readonly kind: 'plan_month'

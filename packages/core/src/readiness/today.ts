@@ -137,7 +137,8 @@ export function todayGaps(
 
 // One row about the viewer's own approval on their I dag (issue 238): an etterutdanning part or
 // the health certificate, with the classes the part keeps. In Neste once the part is missing
-// (`overdue`), or due with the period end within `coverLapseWithinDays`; else in Senere by its date.
+// (`overdue`), or due with the period end within `coverLapseWithinDays`; else in Senere by its
+// date.
 export type OwnApprovalRow = {
   readonly gap: ReadinessGap<PersonGapKind> & { readonly date: string }
   readonly neste: boolean
@@ -147,11 +148,11 @@ export type OwnApprovalRow = {
 }
 
 // Kinds the person acts on themselves. The new period after the end is the leader's to type, so
-// `health_unconfirmed` and `approval_period_missing` stay on the leader's board.
+// `health_unconfirmed` and `approval_period_missing` stay on the leader's board. A part on hold
+// waits on the general part, whose own missing row already says it.
 const ownKinds: readonly PersonGapKind[] = [
   'continuing_education_missing',
   'continuing_education_due',
-  'continuing_education_on_hold',
   'health_due',
 ]
 
