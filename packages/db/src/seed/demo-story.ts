@@ -720,12 +720,12 @@ export const storyTea: readonly DemoTea[] = [
     errorWords: 'Ikke meldt inn',
     category: 'not_registered',
     classCode: 'A2',
-    training: { year: 'season', month: 8, day: 16 },
+    training: { year: 'season', month: 8, day: 14 },
     studentReference: '2938',
     teacher: kristian,
     course: 'Sikkerhetskurs i presis kjøreteknikk',
     foundWhere: 'reporting',
-    text: 'Kurset på lørdag ble ikke meldt inn i TSK.',
+    text: 'Banedagen sist uke ble ikke meldt inn i TSK.',
     start: { at: inSeason(8, 21, '19:05'), corrector: kristian },
     correction: {
       at: inSeason(8, 21, '19:20'),
@@ -740,7 +740,7 @@ export const storyTea: readonly DemoTea[] = [
     close: inSeason(8, 22, '07:40'),
     finalReport: {
       at: inSeason(8, 22, '07:42'),
-      text: 'Meldt inn fem dager etter kurset. Eleven hadde ikke startet neste trinn. Innmelding gjøres nå før vi forlater banen.',
+      text: 'Meldt inn en uke etter banedagen, etter fristen på fire dager. Eleven hadde ikke startet neste trinn. Innmelding gjøres nå før vi forlater banen.',
     },
   },
   {
@@ -777,7 +777,8 @@ export const storyTiltak: readonly DemoTiltak[] = [
     title: 'Fullføre etterutdanning for klassegruppe A og A2 før 31. desember',
     category: 'training_guidance',
     at: ago(40, '20:30'),
-    dueOn: { year: 'this', month: 12, day: 31 },
+    text: 'Godkjenningsperioden til Kristian går ut 31. desember. Delen for klassegruppe A og A2 mangler, og uten den kan han ikke undervise MC fra nyttår, og skolen mister faglig medansvarlig for MC. Kurset bør være ferdig i god tid, så attesten rekker å komme.',
+    dueOn: { year: 'this', month: 12, day: 1 },
   },
 ]
 

@@ -180,6 +180,12 @@ describe.skipIf(!testEnv)('the demo seed (spec 0017)', () => {
        order by a.class_code`,
     )
     expect(silje.map((r) => r.class_code)).toEqual(['B', 'BE'])
+    // Mats left in August: a leaver without login is deactivated (spec 0039, AC-4).
+    const { rows: mats } = await dbs.owner.query(
+      `select m.status from member m join school s on s.id = m.school_id
+       where s.slug = 'trafikkskole-nord' and m.given_name = 'Mats'`,
+    )
+    expect(mats).toEqual([{ status: 'deactivated' }])
   })
 
   it('dates Nord’s cases on their story days, numbered in that order (spec 0039, AC-3)', async () => {

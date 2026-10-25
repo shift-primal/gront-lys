@@ -102,13 +102,15 @@ export type DemoCard = {
 
 // A class authorisation (spec 0015). `validDays` is when the latest check's approval period ends,
 // from today, or `periodEnd` the member's approval period end (spec 0039); none is a row still
-// waiting for its first check. The school's faglig leder is the confirmer.
+// waiting for its first check. The school's faglig leder is the confirmer, on `checkedOn` (60 days
+// ago when unset).
 export type DemoAuthorisation = {
   readonly school: string
   // Email, or "Given Family" for a person without login.
   readonly person: string
   readonly classCode: string
   readonly validDays?: number | 'periodEnd'
+  readonly checkedOn?: DemoDay
 }
 
 // A deputy area (spec 0015) assigned this many days ago, its practice confirmed by the school's
@@ -319,7 +321,7 @@ function c(
 const firstAidInstructor: DemoCompetence = {
   kind: 'first_aid_instructor',
   description: 'Instruktør i førstehjelp',
-  issuer: 'Norsk Folkehjelp',
+  issuer: 'Norsk Førstehjelpsråd',
   validFromDays: -2 * year,
   validToDays: 2 * year,
 }
@@ -337,7 +339,7 @@ export const demoCards: readonly DemoCard[] = [
     person: 'silje@example.no',
     mobile: '+4791000001',
     employmentStatus: 'active',
-    employedFrom: -8 * year,
+    employedFrom: -14 * year,
     teachesTgk: true,
     teachesFirstAid: true,
     periodEndsYears: 0,
@@ -349,12 +351,12 @@ export const demoCards: readonly DemoCard[] = [
     ],
     competences: [
       firstAidInstructor,
-      teacherTraining(12),
+      teacherTraining(24),
       {
         kind: 'faglig_leder_training',
         description: 'Kurs for faglig leder',
         issuer: 'Statens vegvesen',
-        validFromDays: -7 * year,
+        validFromDays: -14 * year,
       },
     ],
   },
@@ -376,14 +378,14 @@ export const demoCards: readonly DemoCard[] = [
     person: 'anders@example.no',
     mobile: '+4791000003',
     employmentStatus: 'active',
-    employedFrom: -3 * year,
+    employedFrom: -11 * year,
     teachesTgk: true,
     teachesFirstAid: true,
     periodEndsYears: 0,
     continuingEducation: [{ part: 'general', completedDays: -100 }],
     competences: [
       firstAidInstructor,
-      teacherTraining(4),
+      teacherTraining(11),
       {
         kind: 'class_extension',
         description: 'Utvidelse til klasse A',
@@ -623,8 +625,11 @@ export function needsTwoFactor(email: string): boolean {
 // The readiness board (spec 0022) shows one class of each tone at Trafikkskole Nord: B, B78 and
 // BE ready, A and A2 "Bør sjekkes" from October (Kristian's cover runs to his period end on
 // 31 December), C1 "Må fikses" (nobody covers it, and it is not in TEA). Silje holds no A: the
-// school teaches MC through its medansvarlig (spec 0039, AC-5). Maria's BE and Ola's B wait for
-// their check. Sør lacks cover for A2; Midt is ready.
+// school teaches MC through its medansvarlig (spec 0039, AC-5). Maria's BE waits for its check,
+// and Mats's were checked before his first bane day. Sør lacks cover for A2; Midt is ready.
+// Silje checked Mats's approvals a week before his first bane day (spec 0039, AC-4).
+const matsChecked: DemoDay = { year: 'season', month: 5, day: 25 }
+
 export const demoAuthorisations: readonly DemoAuthorisation[] = [
   a('trafikkskole-nord', 'silje@example.no', 'B', 3 * year),
   a('trafikkskole-nord', 'silje@example.no', 'BE', 2 * year),
@@ -636,12 +641,21 @@ export const demoAuthorisations: readonly DemoAuthorisation[] = [
   a('trafikkskole-nord', 'maria@example.no', 'B', 2 * year),
   a('trafikkskole-nord', 'maria@example.no', 'BE'),
   a('trafikkskole-nord', 'jonas@example.no', 'B', 5 * year),
-  a('trafikkskole-nord', 'ola@example.no', 'B'),
+  a('trafikkskole-nord', 'ola@example.no', 'B', 3 * year),
   a('trafikkskole-nord', 'Per Hansen', 'B', 1 * year),
   a('trafikkskole-nord', 'Per Hansen', 'C1'),
-  a('trafikkskole-nord', 'Mats Eide', 'A', 2 * year),
-  a('trafikkskole-nord', 'Mats Eide', 'A2', 2 * year),
-  a('trafikkskole-nord', 'Mats Eide', 'B', 2 * year),
+  {
+    ...a('trafikkskole-nord', 'Mats Eide', 'A', 2 * year),
+    checkedOn: matsChecked,
+  },
+  {
+    ...a('trafikkskole-nord', 'Mats Eide', 'A2', 2 * year),
+    checkedOn: matsChecked,
+  },
+  {
+    ...a('trafikkskole-nord', 'Mats Eide', 'B', 2 * year),
+    checkedOn: matsChecked,
+  },
   a('trafikkskole-sor', 'ola@example.no', 'B', 3 * year),
   a('trafikkskole-sor', 'ola@example.no', 'BE', 3 * year),
   a('trafikkskole-sor', 'emma@example.no', 'B', 2 * year),

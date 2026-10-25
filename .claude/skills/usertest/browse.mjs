@@ -58,6 +58,8 @@ async function start(email, device) {
   if (!size) fail(`device is one of ${Object.keys(devices).join(', ')}, not ${device}`)
   const password = process.env.DEMO_PASSWORD
   if (!password) fail('DEMO_PASSWORD is unset: run through `pnpm -s usertest:browse`')
+  // A restart keeps counting steps, so the screenshots of an earlier device are not overwritten.
+  const before = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')).step : 0
   if (existsSync(stateFile)) await stop(true)
   mkdirSync(dir, { recursive: true })
 
@@ -86,11 +88,16 @@ async function start(email, device) {
   browser.unref()
   writeFileSync(
     stateFile,
-    JSON.stringify({ pid: browser.pid, port, device, email, step: 0 }),
+    JSON.stringify({ pid: browser.pid, port, device, email, step: before }),
   )
 
   const { session, page } = await connect()
   await open(page, '/logg-inn')
+  // The profile may still be signed in from an earlier start: then the app sends the person on.
+  if (!(await page.getByLabel('E-post').isVisible())) {
+    await report(session, page, [])
+    return
+  }
   await page.getByLabel('E-post').fill(email)
   await page.getByLabel('Passord', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Logg inn' }).click()
@@ -124,6 +131,13 @@ async function act(json) {
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(`console: ${msg.text()}`)
   })
+  // A printout (a PDF) arrives as a download: keep it in the session folder, as the person would.
+  const downloads = []
+  page.on('download', (download) => {
+    const file = join(dir, 'printouts', download.suggestedFilename())
+    mkdirSync(join(dir, 'printouts'), { recursive: true })
+    downloads.push(download.saveAs(file).then(() => `saved printout: ${file}`))
+  })
   let shot = 'view'
   for (const action of actions) {
     try {
@@ -133,6 +147,10 @@ async function act(json) {
       errors.push(`could not ${JSON.stringify(action)}: ${firstLines(err)}`)
       break
     }
+  }
+  if (downloads.length === 0) await page.waitForTimeout(500)
+  for (const saved of await Promise.allSettled(downloads)) {
+    errors.push(saved.status === 'fulfilled' ? saved.value : `printout failed: ${saved.reason}`)
   }
   await report(session, page, errors, shot)
 }

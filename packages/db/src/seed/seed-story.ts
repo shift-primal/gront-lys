@@ -75,6 +75,7 @@ import {
   type DemoTea,
   type DemoTiltak,
   type DemoWhen,
+  matsEmployment,
   storyAvvik,
   storyHospiteringer,
   storyJonasLines,
@@ -1235,6 +1236,20 @@ export async function writeStory(
         and m.given_name || ' ' || m.family_name = $2
         and tp.employment_status = 'substitute'`,
     [storySchool, storySubstitute],
+  )
+  // A leaver without login is deactivated, on his last day (spec 0039, AC-4). Only now: the story
+  // names him on plan lines and checks while he still teaches.
+  await owner.query(
+    `update member m set status = 'deactivated', deactivated_at = $3
+       from school s
+      where s.id = m.school_id and s.slug = $1
+        and m.given_name || ' ' || m.family_name = $2
+        and m.status = 'no_login'`,
+    [
+      storySchool,
+      storySubstitute,
+      at(resolveDay(matsEmployment.to, story.cal), '16:00'),
+    ],
   )
   return { cases, plans }
 }

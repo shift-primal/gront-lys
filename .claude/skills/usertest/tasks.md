@@ -21,7 +21,7 @@ Each task names the persona it fits best, but any faglig leder persona can take 
 **Persona:** Silje, tablet (her Thursday hour), or Erik, phone.
 **Situasjon:** Statens vegvesen har varslet tilsyn om tre uker. De vil se planen for veiledning og kontroll, hva som faktisk er gjort med hver lærer, og hvem som er godkjent for hvilke klasser. Finn ut hva du kan vise fram, og hva du må rydde i før de kommer.
 **Tid:** en time.
-**For the runner:** årsplan and its executions (this year and last year's closed plan with its gap reason), "Endringer etter låsedatoen", the readiness board (`laerere/klasser`), teacher cards, approvals, the printouts, the log. Done for Silje: a list of what is ready and what is missing that matches the seed (Maria's control behind, C1 not covered, A and A2 needing a check before Kristian's period ends, Per's missing førstehjelp approval, Maria's BE and Ola's B waiting for their check, Kristian in the MC follow up). For the full inspector version, run T18.
+**For the runner:** årsplan and its executions (this year and last year's closed plan with its gap reason), "Endringer etter låsedatoen", the readiness board (`laerere/klasser`), teacher cards, approvals, the printouts, the log. Done for Silje: a list of what is ready and what is missing that matches the seed (Maria's control behind, C1 not covered, A and A2 needing a check before Kristian's period ends, Per's missing førstehjelp approval, Maria's BE waiting for its check, Kristian in the MC follow up). For the full inspector version, run T18.
 
 ### T3 Før inn en kontroll
 **Persona:** Silje, phone.

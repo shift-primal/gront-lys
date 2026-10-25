@@ -19,7 +19,7 @@ import { type CaseActionInput, createCaseRecord, updateCase } from '../cases.ts'
 import { createDirectPool, createPooledDb, type Db } from '../client.ts'
 import { activeLeaderId } from '../people.ts'
 import { accessActor, withSchool } from '../tenancy.ts'
-import { type DemoDay, demoCalendar, resolveDay } from './demo-calendar.ts'
+import { at, type DemoDay, demoCalendar, resolveDay } from './demo-calendar.ts'
 import {
   type DemoCase,
   demoAccounts,
@@ -394,6 +394,7 @@ async function fillIn(
     if (auth.validDays === 'periodEnd' && periodEnds === undefined) {
       throw new Error(`demo authorisation of ${auth.person} has no period`)
     }
+    const checkedOn = auth.checkedOn ? storyDay(auth.checkedOn) : day(-60)
     await write(
       'authorisation checks',
       `insert into class_authorisation_check (school_id, authorisation_id, shown, checked_on,
@@ -402,12 +403,12 @@ async function fillIn(
       [
         sid,
         id,
-        day(-60),
+        checkedOn,
         auth.validDays === 'periodEnd'
           ? `${cal.year + (periodEnds ?? 0)}-12-31`
           : day(auth.validDays),
         confirmer,
-        input.now,
+        auth.checkedOn ? at(checkedOn, '15:00') : input.now,
       ],
     )
   }
