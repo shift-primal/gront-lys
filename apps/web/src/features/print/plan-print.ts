@@ -14,6 +14,7 @@ import type {
 } from '#/features/planning/actions'
 import {
   day,
+  doneLateText,
   historyWords,
   kindWords,
   methodWords,
@@ -23,7 +24,8 @@ import {
 import { personWithRole } from './frame'
 
 // The annual plan's printout as words (spec 0036, AC-6, AC-7), from the leader's page view, so
-// every status, date and word is the one the page shows. The document only lays it out.
+// every status, date and word is the one the page shows. The document only lays it out. Without
+// `executions` it is the plan alone, with no execution and so no elevnummer (issue 236).
 
 export type PrintRow = { readonly label: string; readonly value: string }
 
@@ -56,6 +58,8 @@ export type ChangePrint = {
 
 export type PlanPrint = {
   readonly title: string
+  // Whether each line lists its executions (issue 236).
+  readonly executions: boolean
   readonly facts: readonly PrintRow[]
   readonly method: string
   readonly teachers: readonly TeacherPrint[]
@@ -81,15 +85,26 @@ function statusWords(line: PlanLineView): string {
         ? m.plan_status_added_late
         : m.plan_status_planned,
     }
-  return line.status === 'removed'
-    ? m.plan_status_removed()
-    : words[line.status]()
+  if (line.status === 'removed') return m.plan_status_removed()
+  // "Gjennomført etter perioden. Planlagt 1. halvår, gjennomført 24.10.2026." (issue 236)
+  if (line.doneLateOn) {
+    return `${m.plan_status_done_late()}. ${doneLateText(line.period, line.doneLateOn)}`
+  }
+  return words[line.status]()
 }
 
+// A teacher's confirm prints only when given: no rule asks for it, and "Ikke bekreftet" read as
+// an unchecked draft to the inspector (issue 236).
 function executionPrint(e: PlanExecutionView, teacher: string): ExecutionPrint {
-  const confirmed = e.confirmedAt
-    ? m.plan_confirmed_by({ name: teacher, date: day(osloDay(e.confirmedAt)) })
-    : m.plan_not_confirmed()
+  const confirmed =
+    e.confirmedAt && !e.withdrawn
+      ? [
+          m.plan_confirmed_by({
+            name: teacher,
+            date: day(osloDay(e.confirmedAt)),
+          }),
+        ]
+      : []
   return {
     head: m.print_plan_execution({
       date: day(e.doneOn),
@@ -99,7 +114,7 @@ function executionPrint(e: PlanExecutionView, teacher: string): ExecutionPrint {
     lines: [
       m.plan_execution_by({ name: e.performedBy }),
       ...(e.coPresent ? [m.print_plan_present({ name: e.coPresent })] : []),
-      ...(e.withdrawn ? [] : [confirmed]),
+      ...confirmed,
     ],
     withdrawn: e.withdrawn
       ? m.print_plan_withdrawn({
@@ -114,6 +129,7 @@ function linePrint(
   line: PlanLineView,
   teacher: string,
   closed: boolean,
+  executions: boolean,
 ): LinePrint {
   const removal = line.history.findLast((h) => h.kind === 'line_removed')
   const rows: PrintRow[] = [
@@ -144,7 +160,9 @@ function linePrint(
       klass: line.classLabel ?? m.print_plan_no_class(),
     }),
     rows,
-    executions: line.executions.map((e) => executionPrint(e, teacher)),
+    executions: executions
+      ? line.executions.map((e) => executionPrint(e, teacher))
+      : [],
   }
 }
 
@@ -211,6 +229,7 @@ export function planPrint(
   view: PlanPageView,
   read: PlanRead,
   roleChanges: ReadonlyMap<string, readonly LaterRoleChange[]>,
+  { executions }: { readonly executions: boolean },
 ): PlanPrint | undefined {
   const plan = view.plan
   if (!plan) return undefined
@@ -227,11 +246,12 @@ export function planPrint(
       memberId: t.memberId,
       heading: heading(t),
       lines: t.lines.map((l) =>
-        linePrint(l, teacherName(l.memberId), plan.closed),
+        linePrint(l, teacherName(l.memberId), plan.closed, executions),
       ),
     }))
   return {
     title: m.print_plan_title({ year: String(view.year) }),
+    executions,
     facts: [
       { label: m.plan_field_lock_on(), value: day(plan.lockOn) },
       ...(plan.createdOn
@@ -243,16 +263,22 @@ export function planPrint(
           ? m.print_plan_closed({ date: day(plan.closedOn) })
           : m.print_plan_open(),
       },
+      {
+        label: m.print_plan_content_label(),
+        value: executions
+          ? m.print_plan_content_full()
+          : m.print_plan_content_plan(),
+      },
     ],
     method: plan.method ?? m.print_plan_method_empty(),
     teachers: teachers(view.teachers),
     removed: teachers(view.removed),
     without: {
       names: view.withoutLine.map((p) => p.name || m.audit_deleted_user()),
-      // A past year's plan is checked against who works at the school today.
+      // A past year's plan is checked against who worked at the school that year (issue 236).
       note:
         view.year < Number(view.today.slice(0, 4))
-          ? m.print_plan_without_note()
+          ? m.print_plan_without_note({ year: String(view.year) })
           : undefined,
     },
     changes: changePrints(view, read, roleChanges),

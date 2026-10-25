@@ -160,6 +160,14 @@ export type PlanMember = {
   readonly employmentStatus: EmploymentStatus | undefined
 }
 
+// A plan member with the dates that say when they worked at the school (issue 236).
+export type PlanStaff = PlanMember & {
+  readonly employedFrom: string | undefined
+  readonly employedTo: string | undefined
+  // The Oslo day the member was deactivated, if they are.
+  readonly deactivatedOn: string | undefined
+}
+
 export type PlanError =
   | 'invalid_year'
   | 'plan_exists'
@@ -220,6 +228,27 @@ export function isClosed(plan: Pick<PlanRow, 'closedAt'>): boolean {
 // deactivated and has not left. Only they may get a new line.
 export function isPlannedMember(m: Omit<PlanMember, 'id'>): boolean {
   return (planRoles as readonly MemberRole[]).includes(m.role) && !hasLeft(m)
+}
+
+// Someone a year's plan should have named (issue 236), for "Uten linje" and its printout. This
+// year and later: a planned member whose card does not start after the year. A past year: a member
+// in `planRoles` who worked there some time that year, by the teacher card's dates, or the day
+// they were deactivated when the card has no end date; one who left with no date at all is left
+// out, since nothing says they worked that year.
+export function belongsInPlan(
+  m: Omit<PlanStaff, 'id'>,
+  year: number,
+  today: string,
+): boolean {
+  if (!(planRoles as readonly MemberRole[]).includes(m.role)) return false
+  if (m.employedFrom !== undefined && m.employedFrom > `${year}-12-31`) {
+    return false
+  }
+  if (year >= Number(today.slice(0, 4))) return !hasLeft(m)
+  const endedOn =
+    m.employedTo ?? (m.status === 'deactivated' ? m.deactivatedOn : undefined)
+  if (endedOn !== undefined) return endedOn >= `${year}-01-01`
+  return !hasLeft(m)
 }
 
 // A line's teacher has left (AC-12): deactivated, or their card says `left`.
@@ -520,6 +549,21 @@ export function addedAfterPeriod(
   line: Pick<PlanLineRow, 'periodEnd' | 'addedOn'>,
 ): boolean {
   return line.periodEnd < line.addedOn
+}
+
+// The day a line was first carried out, when that was after its period (issue 236): the plan
+// shows "Planlagt 1. halvår, gjennomført 24.10.2026" instead of a plain "Gjennomført". A line
+// added after its period is a record of earlier work (spec 0033, AC-4), never late.
+export function doneAfterPeriodOn(
+  line: Pick<PlanLineRow, 'periodEnd' | 'addedOn'>,
+  executions: readonly Pick<PlanExecutionRow, 'withdrawnAt' | 'doneOn'>[],
+): string | undefined {
+  if (addedAfterPeriod(line)) return undefined
+  const first = executions
+    .filter(counts)
+    .map((e) => e.doneOn)
+    .sort()[0]
+  return first !== undefined && first > line.periodEnd ? first : undefined
 }
 
 // "<n> dager forsinket" (AC-12): the days since the line's due date, 0 when it is not late.

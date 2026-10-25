@@ -10,6 +10,7 @@ const teachers = 90
 
 const print: PlanPrint = {
   title: 'Plan for veiledning og kontroll 2026',
+  executions: true,
   facts: [{ label: 'Låsedato', value: '1. februar 2026' }],
   method: 'Nye lærere følger jeg tett det første året. '.repeat(8),
   teachers: Array.from({ length: teachers }, (_, t) => ({
@@ -25,7 +26,10 @@ const print: PlanPrint = {
       executions: Array.from({ length: 2 }, (_, e) => ({
         head: `${e + 1}. mars 2026 · Hospitering i timen`,
         note: 'Fulgte en time i bykjøring og gikk gjennom opplæringskortet etterpå.',
-        lines: ['Utført av Kari Nordmann', 'Ikke bekreftet'],
+        lines: [
+          'Utført av Kari Nordmann',
+          'Bekreftet av Kari Nordmann 3.3.2026',
+        ],
         withdrawn: undefined,
       })),
     })),

@@ -96,8 +96,20 @@ describe('audit words', () => {
         source: 'a',
         kind: 'plan_printed',
         object: printed.plan_printed,
+        withNotes: false,
       }),
     ).toBe('Skrev ut årsplanen for 2026')
+    // With its executions (issue 236); a row from before migration 0046 always had them.
+    for (const withNotes of [true, undefined]) {
+      expect(
+        actionText({
+          source: 'a',
+          kind: 'plan_printed',
+          object: printed.plan_printed,
+          withNotes,
+        }),
+      ).toBe('Skrev ut årsplanen for 2026 med gjennomføringer')
+    }
     expect(
       actionText({
         source: 'a',

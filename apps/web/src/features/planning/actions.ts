@@ -6,6 +6,7 @@ import {
   type AddPlanLineForm,
   addedAfterPeriod,
   awaitsConfirm,
+  belongsInPlan,
   type ChangePlanLineForm,
   type ClosePlanForm,
   type ConfirmPlanExecutionForm,
@@ -15,6 +16,7 @@ import {
   creatableYears,
   daysLate,
   defaultLockOn,
+  doneAfterPeriodOn,
   type ExecutionMethod,
   firstMonthAhead,
   hasFreeText,
@@ -181,6 +183,8 @@ export type PlanLineView = {
   readonly daysLate: number | undefined
   // Added once its period had ended: a record of earlier work, never overdue (spec 0033, AC-4).
   readonly addedLate: boolean
+  // The day it was first carried out, when that was after its period (issue 236).
+  readonly doneLateOn: string | undefined
   // Whom "Medansvarlig til stede" offers (AC-7): the current holder of the class's area.
   readonly coPresentOption: PlanOption | undefined
   readonly executions: readonly PlanExecutionView[]
@@ -240,8 +244,10 @@ export type PlanPageView = {
   // Names and class labels a history line may mention, by id and code.
   readonly names: Readonly<Record<string, string>>
   readonly classLabels: Readonly<Record<string, string>>
-  // "Uten linje": teachers the plan names nowhere.
-  readonly withoutLine: readonly PlanOption[]
+  // "Uten linje": teachers who belong in the year's plan and are named nowhere in it (issue 236).
+  // A past year lists that year's staff, also those who have left since, who get no "Legg til
+  // linje".
+  readonly withoutLine: readonly (PlanOption & { readonly addable: boolean })[]
   // Whom "Legg til linje" offers, and the classes offered now.
   readonly members: readonly PlanOption[]
   readonly classes: readonly { readonly code: string; readonly label: string }[]
@@ -347,6 +353,8 @@ export async function planPageView(
         daysLate:
           status === 'overdue' ? daysLate(line.periodEnd, now) : undefined,
         addedLate: addedAfterPeriod(line),
+        doneLateOn:
+          status === 'done' ? doneAfterPeriodOn(line, executions) : undefined,
         coPresentOption: coPresentOf(line.classCode),
         executions: executions.map((e) =>
           executionView(e, name, hospiteringOf(e.hospiteringCaseId)),
@@ -399,9 +407,17 @@ export async function planPageView(
     names: Object.fromEntries(read.people.map((p) => [p.id, nameOf(p)])),
     classLabels: Object.fromEntries(read.classes.map((c) => [c.code, c.label])),
     withoutLine: plan
-      ? planned
-          .filter((p) => !kept.some((l) => l.memberId === p.id))
-          .map((p) => ({ memberId: p.id, name: nameOf(p) }))
+      ? read.people
+          .filter(
+            (p) =>
+              belongsInPlan(p, year, today) &&
+              !kept.some((l) => l.memberId === p.id),
+          )
+          .map((p) => ({
+            memberId: p.id,
+            name: nameOf(p),
+            addable: isPlannedMember(p),
+          }))
       : [],
     members: planned.map((p) => ({ memberId: p.id, name: nameOf(p) })),
     classes: read.classes.map((c) => ({ code: c.code, label: c.label })),
@@ -711,6 +727,8 @@ export async function getMyPlanAction(
       daysLate:
         status === 'overdue' ? daysLate(line.periodEnd, now) : undefined,
       addedLate: addedAfterPeriod(line),
+      doneLateOn:
+        status === 'done' ? doneAfterPeriodOn(line, executions) : undefined,
       executions: executions.map((e) => ({
         ...executionView(e, name, hospiteringOf(e.hospiteringCaseId)),
         confirmable: !readOnly && awaitsConfirm(e),

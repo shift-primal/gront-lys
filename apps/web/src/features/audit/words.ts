@@ -165,10 +165,14 @@ export const auditEventWords: Readonly<Record<AuditEventKind, Words>> = {
   school_opened: () => m.audit_a_school_opened(),
   audit_log_viewed: () => m.audit_a_audit_log_viewed(),
   teacher_card_viewed: () => m.audit_a_teacher_card_viewed(),
-  plan_printed: ({ year }) =>
+  // The plan alone, or with its executions (issue 236); a row from before migration 0046 has no
+  // flag and was always printed with them.
+  plan_printed: ({ year, withNotes }) =>
     year === undefined
       ? m.case_event_other()
-      : m.audit_a_plan_printed({ year: String(year) }),
+      : withNotes === false
+        ? m.audit_a_plan_printed({ year: String(year) })
+        : m.audit_a_plan_printed_executions({ year: String(year) }),
   case_printed: ({ reference, withNotes }) =>
     reference === undefined
       ? m.case_event_other()

@@ -241,6 +241,7 @@ export {
   type PlanHistoryRow,
   type PlanPerson,
   type PlanRead,
+  type PlanStaffPerson,
   type PresentExecution,
   planLineMembers,
   planTodayRows,

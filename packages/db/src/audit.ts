@@ -45,10 +45,15 @@ export async function recordAuditEvent(
 }
 
 // What a tilsyn printout records (spec 0036, AC-15): the plan or the case it printed, and for a
-// case whether the internal notes came along. The change notice names the sent letter it printed
-// again, or none for the pending one (spec 0038, AC-20).
+// case whether the internal notes came along, for a plan whether its executions did (issue 236);
+// both go in `with_notes`. The change notice names the sent letter it printed again, or none for
+// the pending one (spec 0038, AC-20).
 export type PrintedAuditEvent =
-  | { readonly kind: 'plan_printed'; readonly planId: string }
+  | {
+      readonly kind: 'plan_printed'
+      readonly planId: string
+      readonly withExecutions: boolean
+    }
   | {
       readonly kind: 'case_printed'
       readonly caseId: string
@@ -76,7 +81,12 @@ export async function recordPrintedAuditEvent(
     kind: printed.kind,
     subjectPlanId: printed.kind === 'plan_printed' ? printed.planId : null,
     subjectCaseId: printed.kind === 'case_printed' ? printed.caseId : null,
-    withNotes: printed.kind === 'case_printed' ? printed.withNotes : null,
+    withNotes:
+      printed.kind === 'case_printed'
+        ? printed.withNotes
+        : printed.kind === 'plan_printed'
+          ? printed.withExecutions
+          : null,
     subjectChangeNoticeId:
       printed.kind === 'change_notice_printed'
         ? (printed.noticeId ?? null)

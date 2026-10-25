@@ -80,11 +80,28 @@ test('the faglig leder downloads the annual plan as a PDF on a phone', async ({
   // The page stays where it was.
   await expect(button).toBeVisible()
 
-  // The Logg lists the download under "Innsyn og tilgang", linked to that year's plan (AC-16).
+  // The plan alone by default; ticking "Ta med gjennomføringer" adds them (issue 236).
+  const executions = page.getByRole('checkbox', {
+    name: 'Ta med gjennomføringer',
+  })
+  await expect(executions).not.toBeChecked()
+  await executions.click()
+  const full = page.waitForEvent('download')
+  await button.click()
+  expect((await full).suggestedFilename()).toBe(
+    `${school.slug}-arsplan-${year}-${today}.pdf`,
+  )
+
+  // The Logg lists both downloads under "Innsyn og tilgang", linked to that year's plan (AC-16).
   await open(page, `/s/${school.slug}/logg?innsyn=vis`)
-  await expect(page.getByText(`Skrev ut årsplanen for ${year}`)).toBeVisible()
   await expect(
-    page.getByRole('link', { name: `Årsplan ${year}` }),
+    page.getByText(`Skrev ut årsplanen for ${year}`, { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(`Skrev ut årsplanen for ${year} med gjennomføringer`),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: `Årsplan ${year}` }).first(),
   ).toHaveAttribute('href', `/s/${school.slug}/arsplan?ar=${year}`)
 
   // A throttled or failed printout comes back to the page with its notice (AC-2).

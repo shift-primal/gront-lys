@@ -146,7 +146,6 @@ export function PrintFrame({
               })
             }
           />
-          <Text>{m.print_not_archived()}</Text>
         </View>
       </Page>
     </Document>

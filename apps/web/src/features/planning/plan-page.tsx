@@ -4,6 +4,7 @@ import { m } from '@gront-lys/i18n/messages'
 import { Avatar, initialsOf } from '@gront-lys/ui/avatar'
 import { Badge } from '@gront-lys/ui/badge'
 import { Button, buttonStyles } from '@gront-lys/ui/button'
+import { Checkbox } from '@gront-lys/ui/checkbox'
 import { cn } from '@gront-lys/ui/cn'
 import { DescriptionList } from '@gront-lys/ui/description-list'
 import { Disclosure } from '@gront-lys/ui/disclosure'
@@ -48,6 +49,7 @@ import {
 import { type PlanSearch, planSearch } from './search'
 import {
   day,
+  doneLateText,
   executionsText,
   filterResultText,
   historyWords,
@@ -456,11 +458,20 @@ function PlanHeader({
           </Button>
         </div>
       ) : null}
+      {/* The plan alone by default, so it can go by email with no elevnummer (issue 236). */}
       <PrintForm
         action={`/s/${schoolSlug}/utskrift/arsplan`}
         fields={{ ar: String(view.year) }}
         notice={notice}
-      />
+      >
+        <Field
+          label={m.print_plan_executions()}
+          hint={m.print_plan_executions_hint()}
+          layout="inline"
+        >
+          <Checkbox name="gjennomforinger" value="med" />
+        </Field>
+      </PrintForm>
       <History
         history={plan.history}
         view={view}
@@ -842,9 +853,15 @@ export function LineHead({
     | 'status'
     | 'daysLate'
     | 'addedLate'
+    | 'doneLateOn'
   >
 }) {
-  const badge = statusBadge(line.status, line.daysLate, line.addedLate)
+  const badge = statusBadge(
+    line.status,
+    line.daysLate,
+    line.addedLate,
+    line.doneLateOn !== undefined,
+  )
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
@@ -865,6 +882,11 @@ export function LineHead({
         {line.comment ? (
           <p className="text-sm whitespace-pre-line break-words">
             {line.comment}
+          </p>
+        ) : null}
+        {line.doneLateOn ? (
+          <p className="text-sm text-text-muted">
+            {doneLateText(line.period, line.doneLateOn)}
           </p>
         ) : null}
         {/* A reason kept from an earlier close is not shown once the line is done after a
@@ -1026,7 +1048,11 @@ function WithoutLine({
       <SectionLabel id="arsplan-uten" stacked>
         {m.plan_without_heading()}
       </SectionLabel>
-      <p className="text-text-muted">{m.plan_without_lead()}</p>
+      <p className="text-text-muted">
+        {view.year < Number(view.today.slice(0, 4))
+          ? m.plan_without_lead_past({ year: String(view.year) })
+          : m.plan_without_lead()}
+      </p>
       <ListRows>
         {view.withoutLine.map((p) => (
           <ListRow
@@ -1034,7 +1060,7 @@ function WithoutLine({
             lead={<Avatar initials={initialsOf(p.name)} size="sm" />}
             title={p.name}
             trail={
-              writable ? (
+              writable && p.addable ? (
                 <Button
                   variant="secondary"
                   aria-label={m.plan_add_line_for({ name: p.name })}

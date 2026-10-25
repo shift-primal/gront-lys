@@ -102,8 +102,8 @@ describe.skipIf(!testEnv)('printouts in the audit log (spec 0036)', () => {
           printed,
         }),
       )
-    await record({ kind: 'plan_printed', planId })
-    await record({ kind: 'plan_printed', planId })
+    await record({ kind: 'plan_printed', planId, withExecutions: false })
+    await record({ kind: 'plan_printed', planId, withExecutions: true })
     await record({ kind: 'case_printed', caseId, withNotes: true })
     await record({ kind: 'approvals_printed' })
     expect(await printRows()).toEqual([
@@ -111,13 +111,13 @@ describe.skipIf(!testEnv)('printouts in the audit log (spec 0036)', () => {
         kind: 'plan_printed',
         subject_plan_id: planId,
         subject_case_id: null,
-        with_notes: null,
+        with_notes: false,
       },
       {
         kind: 'plan_printed',
         subject_plan_id: planId,
         subject_case_id: null,
-        with_notes: null,
+        with_notes: true,
       },
       {
         kind: 'case_printed',
@@ -134,7 +134,7 @@ describe.skipIf(!testEnv)('printouts in the audit log (spec 0036)', () => {
     ])
   })
 
-  it('sets each subject and the notes flag exactly for its kind', async () => {
+  it('sets each subject for its kind, and the notes flag on a case and a plan only (issue 236)', async () => {
     const insert = (columns: string, values: string, params: unknown[]) =>
       failsWith(
         dbs.owner.query(

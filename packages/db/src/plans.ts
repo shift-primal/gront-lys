@@ -35,6 +35,7 @@ import {
   type PlanLineRow,
   type PlanMember,
   type PlanRow,
+  type PlanStaff,
   type PlanUpdate,
   periodDates,
   periodFromFields,
@@ -172,6 +173,9 @@ export type PlanPerson = PlanMember & {
   readonly familyName: string | undefined
 }
 
+// A person of the leader's plan read, with the dates "Uten linje" needs (issue 236).
+export type PlanStaffPerson = PlanPerson & PlanStaff
+
 export type PlanClass = {
   readonly code: string
   readonly label: string
@@ -189,7 +193,7 @@ export type PlanRead = {
   readonly events: readonly PlanHistoryRow[]
   // Every member in planRoles, whatever their status, by family name (AC-13), plus anyone a
   // line, an execution or a history line names.
-  readonly people: readonly PlanPerson[]
+  readonly people: readonly PlanStaffPerson[]
   // The classes offered now, for "Legg til linje" (AC-3).
   readonly classes: readonly PlanClass[]
   // Who holds each deputy area now, for "Medansvarlig til stede" (AC-7).
@@ -224,7 +228,7 @@ export async function hospiteringCounted(
 async function readPeople(
   tx: Tx,
   extraIds: readonly string[],
-): Promise<PlanPerson[]> {
+): Promise<PlanStaffPerson[]> {
   const rows = await tx
     .select({
       id: member.id,
@@ -233,6 +237,9 @@ async function readPeople(
       givenName: member.givenName,
       familyName: member.familyName,
       employmentStatus: teacherProfile.employmentStatus,
+      employedFrom: teacherProfile.employedFrom,
+      employedTo: teacherProfile.employedTo,
+      deactivatedAt: member.deactivatedAt,
     })
     .from(member)
     .leftJoin(
@@ -259,6 +266,9 @@ async function readPeople(
     employmentStatus: (r.employmentStatus ?? undefined) as
       | EmploymentStatus
       | undefined,
+    employedFrom: r.employedFrom ?? undefined,
+    employedTo: r.employedTo ?? undefined,
+    deactivatedOn: r.deactivatedAt ? osloDay(r.deactivatedAt) : undefined,
     givenName: r.givenName ?? undefined,
     familyName: r.familyName ?? undefined,
   }))
