@@ -34,6 +34,8 @@ export const openSchool = createServerFn({ method: 'GET' })
           value: {
             displayName: displayName ?? '',
             memberName: names.get(scope.memberId),
+            // Whose drafts this browser keeps for the school (spec 0040, AC-7).
+            memberId: scope.memberId,
             role: scope.role,
             access: scope.access,
           },

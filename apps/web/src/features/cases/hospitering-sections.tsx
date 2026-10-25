@@ -27,6 +27,7 @@ import type { CasePageData, DocumentData } from './actions'
 import { fieldMessage } from './form-errors'
 import { sectionLabel } from './labels'
 import { saveAnswer } from './save-answer'
+import { type CaseBase, useCaseSectionDraft } from './section-draft'
 import { saveCaseSection } from './server'
 
 // A hospitering's sections (spec 0026, AC-3). Each is written by its own voice only, and only at
@@ -53,7 +54,7 @@ type HospiteringDocumentKey =
 function save(
   props: Props & { readonly router: AnyRouter },
   key: HospiteringDocumentKey,
-  version: number | undefined,
+  at: CaseBase,
   content: Record<string, unknown>,
 ): Promise<SectionSaveResult> {
   return saveAnswer(
@@ -62,10 +63,10 @@ function save(
         data: {
           slug: props.schoolSlug,
           caseId: props.page.caseId,
-          seenEventId: props.page.seenEventId,
+          seenEventId: at.seenEventId,
           key,
           content,
-          expectedSectionVersion: version,
+          expectedSectionVersion: at.version,
         },
       }),
     { page: props.page, router: props.router },
@@ -129,7 +130,7 @@ export function HospiteringPlanSection(
       answer.current = await save(
         { ...props, router },
         'plan',
-        doc.version,
+        draft.base(),
         defined(parsed),
       )
       if (answer.current.ok) {
@@ -139,6 +140,13 @@ export function HospiteringPlanSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'plan',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const origin = useStore(form.store, (s) => text(s.values.origin))
   const title = sectionLabel(page.type, 'plan')
   const plan = doc.content
@@ -360,8 +368,12 @@ export function HospiteringPlanSection(
           ) : null}
         </div>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(planFormOf(doc.content))
         void router.invalidate()
@@ -436,7 +448,7 @@ export function HospiteringTextSection(
       answer.current = await save(
         { ...props, router },
         sectionKey,
-        doc.version,
+        draft.base(),
         parsed,
       )
       if (answer.current.ok) {
@@ -446,6 +458,13 @@ export function HospiteringTextSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: sectionKey,
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, sectionKey)
 
   const lead = (
@@ -500,8 +519,12 @@ export function HospiteringTextSection(
           </form.Field>
         </div>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset({ text: doc.content?.text ?? '' })
         void router.invalidate()
@@ -534,7 +557,7 @@ export function JointClosingSection(
       answer.current = await save(
         { ...props, router },
         'joint_closing',
-        doc.version,
+        draft.base(),
         defined(parsed),
       )
       if (answer.current.ok) {
@@ -544,6 +567,13 @@ export function JointClosingSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'joint_closing',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'joint_closing')
 
   const read = () => (
@@ -631,8 +661,12 @@ export function JointClosingSection(
           </form.Field>
         </div>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(closingFormOf(doc.content))
         void router.invalidate()

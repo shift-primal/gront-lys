@@ -107,6 +107,7 @@ export function PrivacyPage() {
             m.privacy_cookies_two_factor(),
             m.privacy_cookies_trusted(),
             m.privacy_cookies_theme(),
+            m.privacy_cookies_drafts(),
           ]}
         />
         <p>{m.privacy_cookies_none()}</p>

@@ -12,6 +12,8 @@ import { useRouter } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
 import { z } from 'zod'
 import { fieldMessage } from '#/features/cases/form-errors'
+import { draftKeys } from '#/features/drafts/keys'
+import { type DraftState, useDraft } from '#/features/drafts/use-draft'
 import { addOfferedClass, removeOfferedClass, setClassTeaDate } from './server'
 import { refusalText } from './words'
 
@@ -25,6 +27,15 @@ type DialogProps = {
   readonly onOpenChange: (open: boolean) => void
 }
 
+// The line a dialog that came back with its draft shows (spec 0040, AC-4).
+function Restored({ draft }: { readonly draft: DraftState<unknown> }) {
+  return (
+    <InlineStatus tone="info">
+      {draft.restored ? m.draft_restored() : undefined}
+    </InlineStatus>
+  )
+}
+
 type Answer =
   | { readonly ok: true }
   | { readonly ok: false; readonly error: string }
@@ -32,7 +43,12 @@ type Answer =
 // Runs one save and answers whether it went through; a refusal's words land in `setFailure`.
 // `running` covers a save started outside the form's own submit ("Fjern datoen"), so it can't
 // be sent twice (issue 164).
-function useSubmit(onOpenChange: (open: boolean) => void) {
+// On a stale answer `onStale` lets a brought back draft save against the newest version next
+// (spec 0040, AC-6), and the page takes that version.
+function useSubmit(
+  onOpenChange: (open: boolean) => void,
+  onStale?: () => void,
+) {
   const router = useRouter()
   const [failure, setFailure] = useState<string | undefined>()
   const [running, setRunning] = useState(false)
@@ -47,6 +63,10 @@ function useSubmit(onOpenChange: (open: boolean) => void) {
       }
       if (!answer.ok) {
         setFailure(refusalText(answer.error))
+        if (answer.error === 'stale' && onStale) {
+          onStale()
+          await router.invalidate()
+        }
         return
       }
       await router.invalidate()
@@ -97,6 +117,12 @@ export function AddClassDialog({
     onSubmit: ({ value }) =>
       run(() => addOfferedClass({ data: { ...value, slug: schoolSlug } })),
   })
+  // Kept while it is open, so Avbryt or closing drops it (spec 0040).
+  const draft = useDraft({
+    formKey: draftKeys.classDialog('add'),
+    form,
+    enabled: open && options.length > 0,
+  })
   return (
     <Dialog
       open={open}
@@ -109,6 +135,7 @@ export function AddClassDialog({
         <InlineStatus tone="info">{m.schoolinfo_add_none_left()}</InlineStatus>
       ) : (
         <DialogForm onSubmit={() => void form.handleSubmit()}>
+          <Restored draft={draft} />
           <form.Field name="classCode">
             {(field) => (
               <Field
@@ -180,8 +207,14 @@ export function TeaDialog({
   open,
   onOpenChange,
   row,
-}: DialogProps & { readonly row: OfferedClass }) {
-  const { failure, run, running } = useSubmit(onOpenChange)
+  keepDraft = true,
+}: DialogProps & {
+  readonly row: OfferedClass
+  readonly keepDraft?: boolean
+}) {
+  const { failure, run, running } = useSubmit(onOpenChange, () =>
+    draft.againstNewest(),
+  )
   const form = useForm({
     defaultValues: { confirmedOn: row.teaConfirmedOn ?? today },
     validators: { onSubmit: z.object({ confirmedOn: z.string().min(1) }) },
@@ -191,11 +224,19 @@ export function TeaDialog({
           data: {
             slug: schoolSlug,
             id: row.id,
-            version: row.version,
+            version: draft.base(),
             confirmedOn: value.confirmedOn,
           },
         }),
       ),
+  })
+  // Kept while it is open, with the version it was read at (spec 0040). The readiness board's
+  // shortcut keeps none: it has no list to open the dialog from again.
+  const draft = useDraft<number>({
+    formKey: draftKeys.classDialog('tea', row.id),
+    form,
+    base: row.version,
+    enabled: open && keepDraft,
   })
   return (
     <Dialog
@@ -206,6 +247,7 @@ export function TeaDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="confirmedOn">
           {(field) => (
             <Field
@@ -273,7 +315,7 @@ export function RemoveDialog({
   onOpenChange,
   row,
 }: DialogProps & { readonly row: OfferedClass }) {
-  const { failure, run } = useSubmit(onOpenChange)
+  const { failure, run } = useSubmit(onOpenChange, () => draft.againstNewest())
   const form = useForm({
     defaultValues: { removedOn: today, reason: '' },
     validators: {
@@ -286,10 +328,17 @@ export function RemoveDialog({
             ...value,
             slug: schoolSlug,
             id: row.id,
-            version: row.version,
+            version: draft.base(),
           },
         }),
       ),
+  })
+  // Kept while it is open, with the version it was read at (spec 0040).
+  const draft = useDraft<number>({
+    formKey: draftKeys.classDialog('remove', row.id),
+    form,
+    base: row.version,
+    enabled: open,
   })
   return (
     <Dialog
@@ -300,6 +349,7 @@ export function RemoveDialog({
       holdsUnsavedInput
     >
       <DialogForm onSubmit={() => void form.handleSubmit()}>
+        <Restored draft={draft} />
         <form.Field name="removedOn">
           {(field) => (
             <Field

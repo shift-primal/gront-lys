@@ -18,6 +18,8 @@ import { useForm, useStore } from '@tanstack/react-form'
 import { useRef, useState } from 'react'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { categoryLabel, numericDayText } from '#/features/cases/labels'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import { MeldReceipt } from '#/features/meld/meld-receipt'
 import type { HospiteringOptions } from './actions'
 import { createHospitering } from './server'
@@ -125,6 +127,18 @@ export function NewHospiteringPage({
       setReceipt(answer.value.reference)
     },
   })
+  // What was typed survives the phone dropping the page, with the id made when it opened, so
+  // a submit after a reload still makes one case (spec 0040, AC-3).
+  const draft = useDraft<typeof id>({
+    formKey: draftKeys.newHospitering(observedMemberId ?? 'none'),
+    form,
+    base: id,
+    onRestore: (at) => {
+      if (typeof at === 'string') setId(at)
+      titleEdited.current = true
+      audienceEdited.current = true
+    },
+  })
 
   const category = useStore(form.store, (s) => text(s.values.category))
   const observed = useStore(form.store, (s) => text(s.values.observedMemberId))
@@ -180,6 +194,9 @@ export function NewHospiteringPage({
         lead={m.hospitering_new_lead()}
       />
       <div className="flex max-w-text flex-col gap-5">
+        <InlineStatus tone="info">
+          {draft.restored ? m.draft_restored() : undefined}
+        </InlineStatus>
         <form
           method="post"
           noValidate

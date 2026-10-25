@@ -23,6 +23,9 @@ import { Select } from '@gront-lys/ui/select'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
+import { useDraftReopen } from '#/features/drafts/use-draft-reopen'
 import { EditableSection } from '#/features/shell/editable-section'
 import type { ApprovalView, TeacherCardView } from './actions'
 import { DateField, ReadCard, useSave } from './card-sections'
@@ -83,6 +86,16 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
   const close = (isOpen: boolean) => {
     if (!isOpen) setOpen(undefined)
   }
+  // "Legg til etterutdanning" with a draft opens again after a reload (spec 0040, AC-4).
+  useDraftReopen(
+    `${draftKeys.teacherDialogs(card.memberId)}approval:`,
+    ([row]) => {
+      if (row !== 'add' || !approval) return false
+      start({ kind: 'add' })
+      return true
+    },
+    editable,
+  )
   const startOf = (view: ApprovalView | undefined) => ({
     periodStartsOn: view?.period?.start ?? '',
     periodEndsOn: view?.period?.end ?? '',
@@ -95,7 +108,7 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
         data: {
           slug: schoolSlug,
           memberId: card.memberId,
-          version: approval?.version,
+          version: draft.base(),
           periodStartsOn: value.periodStartsOn,
           periodEndsOn: value.periodEndsOn,
         },
@@ -109,6 +122,12 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
   })
   const { answer, save } = useSave(form)
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useDraft<number | undefined>({
+    formKey: draftKeys.teacherSection(card.memberId, 'approval'),
+    form,
+    base: approval?.version,
+    enabled: editable && approval !== undefined,
+  })
   const warnings = useStore(form.store, (s) =>
     periodWarnings(
       typedDay(s.values.periodStartsOn),
@@ -216,8 +235,12 @@ export function ApprovalSection({ schoolSlug, card }: SectionProps) {
               </p>
             </div>
           )}
+          restored={draft.restored}
           onSave={save}
-          onKeepMine={save}
+          onKeepMine={() => {
+            draft.againstNewest()
+            return save()
+          }}
           onCancel={() => form.reset(startOf(approval))}
         />
       ) : (
@@ -451,6 +474,11 @@ function AddPartDialog({
         }),
       ),
   })
+  // Kept while it is open (spec 0040).
+  const draft = useDraft({
+    formKey: draftKeys.teacherDialog(card.memberId, 'approval', 'add'),
+    form,
+  })
   return (
     <Dialog
       open
@@ -458,6 +486,9 @@ function AddPartDialog({
       title={m.teachers_ce_add()}
       holdsUnsavedInput
     >
+      <InlineStatus tone="info">
+        {draft.restored ? m.draft_restored() : undefined}
+      </InlineStatus>
       <form
         method="post"
         noValidate

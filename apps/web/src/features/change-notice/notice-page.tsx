@@ -12,6 +12,8 @@ import { SectionBlock } from '@gront-lys/ui/section-block'
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { dayText } from '#/features/cases/labels'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraftReopen } from '#/features/drafts/use-draft-reopen'
 import type { PrintNotice } from '#/features/print/notice'
 import { PrintForm, printNoticeText } from '#/features/print/print-form'
 import type { ChangeNoticeData } from './actions'
@@ -82,6 +84,27 @@ export function ChangeNoticePage({
     setDialog({ ...next, key: (dialog?.key ?? 0) + 1 })
     setOpen(true)
   }
+
+  // A dialog with a draft opens again after a reload (spec 0040, AC-4).
+  useDraftReopen(
+    draftKeys.noticeDialogs(),
+    ([kind, ...rest]) => {
+      if (kind === 'add') {
+        show({ kind: 'add' })
+        return true
+      }
+      const line = data.lines.find((l) => l.key === rest.join(':'))
+      if (kind !== 'dismiss' || !line || line.kind === 'manual') return false
+      show({
+        kind: 'dismiss',
+        lineKey: line.key,
+        words: words(line),
+        isStart: line.kind === 'staff_started',
+      })
+      return true
+    },
+    canEdit,
+  )
 
   // "Angre" and "Fjern" (AC-8, AC-9): delete the pending entry, then reload.
   async function remove(entryId: string) {

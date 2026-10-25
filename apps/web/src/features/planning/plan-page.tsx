@@ -24,6 +24,8 @@ import { VisuallyHidden } from '@gront-lys/ui/visually-hidden'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useState } from 'react'
 import { whenText } from '#/features/cases/labels'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraftReopen } from '#/features/drafts/use-draft-reopen'
 import type { PrintNotice } from '#/features/print/notice'
 import { PrintForm } from '#/features/print/print-form'
 import { MAIN_ID } from '#/features/shell/skip-link'
@@ -134,6 +136,39 @@ export function PlanPage({
     onWithdraw: (execution) => start({ kind: 'withdraw', execution }),
     onRedact: setRedacting,
   }
+  // A dialog with a draft opens again after a reload, for the same line (spec 0040, AC-4).
+  const allLines = [...view.teachers, ...view.removed].flatMap((t) => t.lines)
+  useDraftReopen(
+    draftKeys.planDialogs(view.year),
+    ([kind, row]) => {
+      const line = allLines.find((l) => l.id === row)
+      const execution = allLines
+        .flatMap((l) => l.executions)
+        .find((e) => e.id === row)
+      if (kind === 'create' && view.create) start({ kind: 'create' })
+      else if (!writable && kind !== 'redact' && kind !== 'reopen') {
+        return false
+      } else if (kind === 'line') {
+        start({ kind: 'line', memberId: row === 'none' ? undefined : row })
+      } else if (kind === 'change' && line) start({ kind: 'change', line })
+      else if (kind === 'remove' && line) start({ kind: 'remove', line })
+      else if (kind === 'execution' && line) start({ kind: 'execution', line })
+      else if (kind === 'withdraw' && execution) {
+        start({ kind: 'withdraw', execution })
+      } else if (
+        (kind === 'lock' ||
+          kind === 'method' ||
+          kind === 'close' ||
+          kind === 'reopen') &&
+        plan
+      ) {
+        start({ kind, plan })
+      } else if (kind === 'redact' && row) setRedacting(row)
+      else return false
+      return true
+    },
+    !view.readOnly,
+  )
   // The readiness board's fix (AC-14): `?ny=<memberId>` opens "Legg til linje" for that teacher,
   // or "Lag årsplan" first when the year has no plan; once the plan is made, the line follows.
   // The parameter leaves the URL when the line dialog opens, so a reload does not open it again.

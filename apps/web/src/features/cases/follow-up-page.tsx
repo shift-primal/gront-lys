@@ -16,6 +16,8 @@ import { PageHeader } from '@gront-lys/ui/page-header'
 import { Select } from '@gront-lys/ui/select'
 import { useForm } from '@tanstack/react-form'
 import { useId, useState } from 'react'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import { MeldReceipt } from '#/features/meld/meld-receipt'
 import { caseErrorText } from './case-words'
 import type { FollowUpSource } from './follow-up-actions'
@@ -129,6 +131,18 @@ export function FollowUpPage({
       setReceipt(answer.value.reference)
     },
   })
+  // What was typed survives the phone dropping the page, with the id made when it opened, so
+  // a submit after a reload still makes one case (spec 0040, AC-3).
+  const draft = useDraft<typeof id>({
+    formKey: draftKeys.newFollowUp(
+      source ? `${source.caseId}:${source.decisionEventId ?? 'none'}` : 'none',
+    ),
+    form,
+    base: id,
+    onRestore: (at) => {
+      if (typeof at === 'string') setId(at)
+    },
+  })
 
   if (receipt) {
     return (
@@ -170,6 +184,9 @@ export function FollowUpPage({
             ) : null}
           </div>
         ) : null}
+        <InlineStatus tone="info">
+          {draft.restored ? m.draft_restored() : undefined}
+        </InlineStatus>
         <form
           method="post"
           noValidate

@@ -18,6 +18,8 @@ import { Select } from '@gront-lys/ui/select'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { useRef } from 'react'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import { EditableSection } from '#/features/shell/editable-section'
 import { teaDeadlineFact } from '#/features/tea/deadline'
 import type { CasePageData } from './actions'
@@ -58,6 +60,12 @@ function TeaDue({ page }: { readonly page: CasePageData }) {
       ) : null}
     </span>
   )
+}
+
+type FactsBase = {
+  readonly version: number
+  readonly seenEventId: string | undefined
+  readonly start: CaseFieldsBase
 }
 
 function formOf(base: CaseFieldsBase): CaseFieldsForm {
@@ -111,14 +119,15 @@ export function FactsSection({
     onSubmit: async ({ value }) => {
       const parsed = caseFieldsForm.parse(value)
       const fields = caseFieldsDiff(baseRef.current, parsed)
+      const at = draft.base()
       answer.current = await saveAnswer(
         async () => {
           const reply = await updateCaseFields({
             data: {
               slug: schoolSlug,
               caseId: page.caseId,
-              seenEventId: page.seenEventId,
-              expectedVersion: page.version,
+              seenEventId: at.seenEventId,
+              expectedVersion: at.version,
               fields,
             },
           })
@@ -144,6 +153,20 @@ export function FactsSection({
   // Set during render on purpose: this render's validator and a submit both read the start, and
   // an effect would hand them the one before. It stops following the page once edited (AC-13).
   if (!touched) baseRef.current = loaded
+  // A brought back draft diffs against the start it was typed from (spec 0040, AC-6).
+  const draft = useDraft<FactsBase>({
+    formKey: draftKeys.caseSection(page.caseId, 'facts'),
+    form,
+    base: {
+      version: page.version,
+      seenEventId: page.seenEventId,
+      start: baseRef.current,
+    },
+    enabled: canSeverity || canOwner || canDue || canCategory,
+    onRestore: (at) => {
+      baseRef.current = at.start
+    },
+  })
 
   async function save(): Promise<SectionSaveResult> {
     answer.current = undefined
@@ -218,6 +241,7 @@ export function FactsSection({
     <EditableSection
       title={m.case_facts_heading()}
       isDirty={dirty}
+      restored={draft.restored}
       renderRead={read}
       renderEdit={() => (
         <div className="flex flex-col gap-4">
@@ -361,7 +385,10 @@ export function FactsSection({
         </div>
       )}
       onSave={save}
-      onKeepMine={save}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return save()
+      }}
       onCancel={() => {
         form.reset(formOf(loaded))
         void router.invalidate()

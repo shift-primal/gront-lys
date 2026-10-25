@@ -24,6 +24,10 @@ import { memberName } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { sectionLabel } from '#/features/cases/labels'
 import { saveAnswer } from '#/features/cases/save-answer'
+import {
+  type CaseBase,
+  useCaseSectionDraft,
+} from '#/features/cases/section-draft'
 import { rowItems } from '#/features/cases/section-row-items'
 import { teaReportRows, teaTriageRows } from '#/features/cases/section-rows'
 import { saveCaseSection } from '#/features/cases/server'
@@ -54,7 +58,7 @@ export type TeaSectionKey =
 export function saveTeaSection(
   props: Props & { readonly router: AnyRouter },
   key: TeaSectionKey,
-  version: number | undefined,
+  at: CaseBase,
   content: Record<string, unknown>,
 ): Promise<SectionSaveResult> {
   return saveAnswer(
@@ -63,10 +67,10 @@ export function saveTeaSection(
         data: {
           slug: props.schoolSlug,
           caseId: props.page.caseId,
-          seenEventId: props.page.seenEventId,
+          seenEventId: at.seenEventId,
           key,
           content,
-          expectedSectionVersion: version,
+          expectedSectionVersion: at.version,
         },
       }),
     { page: props.page, router: props.router },
@@ -126,7 +130,7 @@ export function TeaReportSection(
       answer.current = await saveTeaSection(
         { ...props, router },
         'report',
-        doc.version,
+        draft.base(),
         teaReportContent(parsed),
       )
       if (answer.current.ok) {
@@ -136,6 +140,13 @@ export function TeaReportSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'report',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'report')
   const content = doc.content
   // A teacher already named stays a choice, even after they left.
@@ -183,8 +194,12 @@ export function TeaReportSection(
           />
         </div>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(reportFormOf(doc.content))
         void router.invalidate()
@@ -216,7 +231,7 @@ export function TeaTriageSection(
       answer.current = await saveTeaSection(
         { ...props, router },
         'triage',
-        doc.version,
+        draft.base(),
         teaTriageContent(teaTriageForm.parse(value)),
       )
       if (answer.current.ok) {
@@ -226,6 +241,13 @@ export function TeaTriageSection(
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'triage',
+    form,
+    version: doc.version,
+    enabled: doc.canSave,
+  })
   const title = sectionLabel(page.type, 'triage')
   const content = doc.content
 
@@ -310,8 +332,12 @@ export function TeaTriageSection(
           </form.Field>
         </div>
       )}
+      restored={draft.restored}
       onSave={onSave}
-      onKeepMine={onSave}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return onSave()
+      }}
       onCancel={() => {
         form.reset(triageFormOf(doc.content))
         void router.invalidate()

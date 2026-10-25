@@ -16,6 +16,8 @@ export type UiStrings = {
   readonly seeChanges: string
   readonly keepMine: string
   readonly conflict: string
+  // A section that opened with a draft brought back (spec 0040, AC-2).
+  readonly restored: string
   readonly showPassword: string
 }
 

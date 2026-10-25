@@ -10,6 +10,9 @@ import { toast } from '@gront-lys/ui/toast'
 import { useForm } from '@tanstack/react-form'
 import { useState } from 'react'
 import { fieldMessage } from '#/features/cases/form-errors'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
+import { useDraftOpen } from '#/features/drafts/use-draft-reopen'
 import { reportProblem, reportProblemInSchool } from './server'
 
 const formSchema = problemReportSchema.omit({ path: true })
@@ -65,6 +68,10 @@ export function ReportDialog({
     },
   })
 
+  // Inside a school the text survives a reload, and the dialog opens again (spec 0040).
+  useDraftOpen(draftKeys.problem(), () => onOpenChange(true))
+  const draft = useDraft({ formKey: draftKeys.problem(), form, enabled: open })
+
   // Every way out forgets the text and any refusal, so the next report starts empty.
   function close() {
     form.reset()
@@ -94,6 +101,9 @@ export function ReportDialog({
             </>
           }
         >
+          <InlineStatus tone="info">
+            {draft.restored ? m.draft_restored() : undefined}
+          </InlineStatus>
           <form.Field name="text">
             {(field) => (
               <Field

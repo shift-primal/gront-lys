@@ -20,6 +20,8 @@ import { useId, useRef, useState } from 'react'
 import { caseErrorText } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { categoryLabel, numericDayText } from '#/features/cases/labels'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import { MeldReceipt } from '#/features/meld/meld-receipt'
 import { moveButtonId, useMoveFocus } from '#/features/shell/move-focus'
 import type { MeetingOptions } from './actions'
@@ -136,6 +138,18 @@ export function NewMeetingPage({
       setReceipt(answer.value.reference)
     },
   })
+  // What was typed survives the phone dropping the page, with the id made when it opened, so
+  // a submit after a reload still makes one case (spec 0040, AC-3).
+  const draft = useDraft<typeof id>({
+    formKey: draftKeys.newMeeting(from?.caseId ?? 'none'),
+    form,
+    base: id,
+    onRestore: (at) => {
+      if (typeof at === 'string') setId(at)
+      titleEdited.current = true
+      agendaEdited.current = true
+    },
+  })
 
   const prefillTitle = () => {
     if (titleEdited.current) return
@@ -195,6 +209,9 @@ export function NewMeetingPage({
             </p>
           </div>
         ) : null}
+        <InlineStatus tone="info">
+          {draft.restored ? m.draft_restored() : undefined}
+        </InlineStatus>
         <form
           method="post"
           noValidate

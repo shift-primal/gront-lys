@@ -21,6 +21,7 @@ import {
 import { fieldMessage } from './form-errors'
 import { movedOpenLabel, sectionRequiredText } from './labels'
 import { useReturnToList } from './return-to-list'
+import { useCaseDialogDraft } from './section-draft'
 import { moveCase } from './server'
 
 // The id of a section on the case page, so the move dialog can point to it (spec 0018, AC-11).
@@ -97,6 +98,8 @@ function moveBlockText(page: CasePageData, block: MoveBlock): BlockedText {
 // meeting not held yet) says why in the same place. A section the move may skip with a reason
 // (`orReason`, spec 0026 AC-5: a hospitering's joint closing) is named and linked above a required
 // "why without it" field instead. The dialog never reads the registry.
+type MoveBase = { readonly noteId: string; readonly version: number }
+
 export function MoveButton({
   page,
   schoolSlug,
@@ -158,6 +161,19 @@ export function MoveButton({
     },
   })
 
+  // What was typed survives a reload, with the note id and the version it was typed against.
+  const draft = useCaseDialogDraft<MoveBase>({
+    page,
+    dialog: `move:${move.to}`,
+    form,
+    open,
+    onOpen: () => setOpen(true),
+    base: { noteId, version: page.version },
+    onRestore: (at) => {
+      setNoteId(typeof at.noteId === 'string' ? at.noteId : crypto.randomUUID())
+    },
+  })
+
   function openDialog() {
     setNoteId(crypto.randomUUID())
     form.reset()
@@ -179,7 +195,7 @@ export function MoveButton({
           slug: schoolSlug,
           caseId: page.caseId,
           seenEventId: page.seenEventId,
-          expectedVersion: page.version,
+          expectedVersion: draft.base().version,
           to: move.to,
           noteId,
           note,
@@ -193,6 +209,7 @@ export function MoveButton({
             : caseErrorText(answer.error),
         )
         // The page takes the newer version, so trying again goes through, or shows what blocks it.
+        if (answer.error === 'stale') draft.againstNewest()
         if (
           answer.error === 'stale' ||
           answer.error === 'section_required' ||
@@ -289,6 +306,9 @@ export function MoveButton({
               </div>
             ) : (
               <>
+                <InlineStatus tone="info">
+                  {draft.restored ? m.draft_restored() : undefined}
+                </InlineStatus>
                 {skips && missing ? (
                   <div className="flex flex-col gap-2">
                     <p>{skips.line}</p>

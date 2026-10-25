@@ -16,6 +16,8 @@ import { useState } from 'react'
 import { caseErrorText } from '#/features/cases/case-words'
 import { fieldMessage } from '#/features/cases/form-errors'
 import { categoryLabel } from '#/features/cases/labels'
+import { draftKeys } from '#/features/drafts/keys'
+import { useDraft } from '#/features/drafts/use-draft'
 import { MeldReceipt } from '#/features/meld/meld-receipt'
 import type { TeaReportOptions } from './actions'
 import { type TeaFieldApi, TeaReportFields } from './report-fields'
@@ -102,9 +104,21 @@ export function TeaReportPage({
         )
         return
       }
-      // The next report from this page is a new case (spec 0032, AC-19).
-      setId(crypto.randomUUID())
+      // The next report from this page is a new case (spec 0032, AC-19), and its draft is gone.
+      const next = crypto.randomUUID()
+      setId(next)
+      form.reset(defaultsOf(next, options))
       setReceipt(answer.value.reference)
+    },
+  })
+  // What was typed survives the phone dropping the page, with the id made when it opened, so
+  // a submit after a reload still makes one case (spec 0040, AC-3).
+  const draft = useDraft<typeof id>({
+    formKey: draftKeys.newTea(options.teacherMemberId ?? 'none'),
+    form,
+    base: id,
+    onRestore: (at) => {
+      if (typeof at === 'string') setId(at)
     },
   })
 
@@ -127,6 +141,9 @@ export function TeaReportPage({
     <div className="flex flex-col gap-6">
       <PageHeader title={m.tea_report_title()} lead={m.tea_report_lead()} />
       <div className="max-w-text">
+        <InlineStatus tone="info">
+          {draft.restored ? m.draft_restored() : undefined}
+        </InlineStatus>
         <form
           method="post"
           noValidate

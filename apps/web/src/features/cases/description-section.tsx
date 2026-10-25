@@ -21,6 +21,7 @@ import { memberName } from './case-words'
 import { fieldMessage } from './form-errors'
 import { foundByLabels } from './labels'
 import { saveAnswer } from './save-answer'
+import { useCaseSectionDraft } from './section-draft'
 import { rowItems } from './section-row-items'
 import { descriptionRows } from './section-rows'
 import { saveCaseSection } from './server'
@@ -71,16 +72,17 @@ export function DescriptionSection({
         answer.current = { ok: true }
         return
       }
+      const at = draft.base()
       answer.current = await saveAnswer(
         () =>
           saveCaseSection({
             data: {
               slug: schoolSlug,
               caseId: page.caseId,
-              seenEventId: page.seenEventId,
+              seenEventId: at.seenEventId,
               key: 'description',
               content: saved,
-              expectedSectionVersion: description?.version,
+              expectedSectionVersion: at.version,
             },
           }),
         { page, router },
@@ -92,6 +94,13 @@ export function DescriptionSection({
     },
   })
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
+  const draft = useCaseSectionDraft({
+    page,
+    section: 'description',
+    form,
+    version: description?.version,
+    enabled: description !== undefined && page.offered.description,
+  })
 
   async function save(): Promise<SectionSaveResult> {
     answer.current = undefined
@@ -138,6 +147,7 @@ export function DescriptionSection({
     <EditableSection
       title={m.case_section_deviation_description()}
       isDirty={dirty}
+      restored={draft.restored}
       renderRead={read}
       renderEdit={() => (
         <div className="flex flex-col gap-4">
@@ -250,7 +260,10 @@ export function DescriptionSection({
         </div>
       )}
       onSave={save}
-      onKeepMine={save}
+      onKeepMine={() => {
+        draft.againstNewest()
+        return save()
+      }}
       onCancel={() => {
         form.reset(formOf(description))
         void router.invalidate()

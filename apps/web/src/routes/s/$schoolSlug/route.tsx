@@ -6,6 +6,7 @@ import {
   redirect,
 } from '@tanstack/react-router'
 import { requireAccount } from '#/features/auth/guard'
+import { DraftMember } from '#/features/drafts/draft-scope'
 import { myInboxCount } from '#/features/inbox/server'
 import { openSchool } from '#/features/school/open-school'
 import { SchoolPaused } from '#/features/school/school-paused'
@@ -56,9 +57,11 @@ function SchoolLayout() {
   const { school } = Route.useRouteContext()
   if (!school) return <SchoolPaused />
   return (
-    <AppShell school={school}>
-      <Outlet />
-    </AppShell>
+    <DraftMember memberId={school.memberId}>
+      <AppShell school={school}>
+        <Outlet />
+      </AppShell>
+    </DraftMember>
   )
 }
 

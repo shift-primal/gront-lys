@@ -13,5 +13,6 @@ export const strings: UiStrings = {
   seeChanges: 'SEE',
   keepMine: 'KEEP',
   conflict: 'CONFLICT',
+  restored: 'RESTORED',
   showPassword: 'SHOW',
 }
