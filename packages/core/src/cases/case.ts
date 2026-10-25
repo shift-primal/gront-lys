@@ -299,7 +299,8 @@ function derivedDueOf(
 // Re-derives the due date in the same change (spec 0021, AC-5) after a section save, a category
 // change or a field change on a type whose due is derived: the case as the change leaves it, its
 // due date from `derivedDue`, and when that differs a `dueOn` patch with `due_set` (from none) or
-// `due_changed`, each marked `derived: true` in its body and carrying no reason. The patch bumps
+// `due_changed`, each marked `derived: true` in its body and carrying no reason; a `due_changed`
+// that clears it also carries the type's `derivedDueEnd` as `ended` (issue 237). The patch bumps
 // the case version like any change; a change that already patches keeps its expected version.
 function withDerivedDue(
   def: CaseTypeDefinition,
@@ -310,19 +311,24 @@ function withDerivedDue(
   if (def.fields.due !== 'derived' || change.insert) return change
   const values = change.patch?.values ?? {}
   const category = 'category' in values ? values.category : state.case.category
-  const due = derivedDueOf(def, {
+  const input = {
     category,
     sections: contentsOf(state.sections, change.sections),
-  })
+  }
+  const due = derivedDueOf(def, input)
   const current = 'dueOn' in values ? values.dueOn : state.case.dueOn
   if (due === current) return change
+  const ended =
+    due === undefined && def.derivedDueEnd
+      ? { ended: def.derivedDueEnd(input) }
+      : {}
   const event: NewCaseEvent =
     current === undefined
       ? { kind: 'due_set', actor: ctx.actor, body: { to: due, derived: true } }
       : {
           kind: 'due_changed',
           actor: ctx.actor,
-          body: { from: current, to: due, derived: true },
+          body: { from: current, to: due, derived: true, ...ended },
         }
   return {
     ...change,

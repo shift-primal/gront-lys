@@ -3,6 +3,7 @@ import {
   type DeviationConclusion,
   type DeviationParties,
   type TeaCorrection,
+  type TeaDeadlineView,
   type TeaInvestigation,
   type TeaNotification,
   type TeaReport,
@@ -26,6 +27,7 @@ import {
   teaRegistrationLabels,
   teaTimingLabels,
   teaVerificationLabels,
+  weekdayText,
 } from './labels'
 
 // A section of an avvik or a TEA avvik as labelled rows, the same on the case page and in its
@@ -46,9 +48,12 @@ export type SectionRows = {
 
 type Names = CasePageData['names']
 
-// A TEA date as "03.11.2026", or "Ikke oppgitt".
+// A TEA date as "tirsdag 03.11.2026", or "Ikke oppgitt". The weekday lets a reader catch a typed
+// date that does not match the week (issue 237).
 export function teaDay(value: string | undefined): string {
-  return value ? numericDayText(value) : m.tea_not_given()
+  return value
+    ? `${weekdayText(value)} ${numericDayText(value)}`
+    : m.tea_not_given()
 }
 
 const prose = (term: string, text: string | undefined): SectionRow =>
@@ -238,11 +243,21 @@ export function teaInvestigationRows(
   }
 }
 
+// "Retting i TSK". "Rettet" says "I tide" or "For sent" only where the four day deadline holds for
+// the fix (issue 237), compared fresh with `deadline`; a fix of content that was reported in time
+// has no deadline, so it shows only the day it was registered.
 export function teaCorrectionRows(
   content: TeaCorrection | undefined,
   names: Names,
+  deadline: TeaDeadlineView | undefined,
 ): SectionRows {
   if (!content) return { text: m.case_document_empty(), rows: [] }
+  const timing =
+    deadline?.kind === 'met'
+      ? teaTimingLabels.on_time()
+      : deadline?.kind === 'missed'
+        ? teaTimingLabels.late()
+        : undefined
   return {
     rows: [
       prose(m.tea_field_correction_action(), content.action),
@@ -250,10 +265,7 @@ export function teaCorrectionRows(
         term: m.tea_field_registered_on(),
         detail: teaDay(content.registeredOn),
       },
-      {
-        term: m.tea_timing_correction(),
-        detail: teaTimingLabels[content.correctionTiming](),
-      },
+      ...(timing ? [{ term: m.tea_timing_correction(), detail: timing }] : []),
       ...(content.registeredByMemberId
         ? [
             {

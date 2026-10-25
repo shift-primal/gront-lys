@@ -31,6 +31,7 @@ import {
   type DeviationFoundBy,
   type DeviationParties,
   type DeviationPartyRole,
+  type DueEnd,
   decisionStates,
   deviationAssessmentSchema,
   deviationConclusionSchema,
@@ -38,6 +39,7 @@ import {
   deviationPartiesSchema,
   deviationPartyRoles,
   deviationReport,
+  dueEnds,
   type FollowUpDescription,
   type FollowUpSubtasks,
   followUpControl,
@@ -92,6 +94,7 @@ import {
   teaCorrection as teaCorrectionPlace,
   teaCorrectionStoredSchema,
   teaCorrectorRoles,
+  teaDeadlineView,
   teaInvestigationSchema,
   teaNotificationSchema,
   teaReportStoredSchema,
@@ -261,6 +264,8 @@ export type TimelineLine = {
   readonly version?: number
   // A due date core derived, not one a person set (spec 0021, AC-5).
   readonly derived?: boolean
+  // Why a derived due date ended (issue 237).
+  readonly ended?: DueEnd
 }
 
 // One entry of "Fakta" or "Uttalelser" as the viewer may read it (spec 0018, AC-7, AC-15).
@@ -578,6 +583,10 @@ function redactionOf(
   }
 }
 
+function isDueEnd(value: unknown): value is DueEnd {
+  return (dueEnds as readonly unknown[]).includes(value)
+}
+
 function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
   const body = event.body ?? {}
   const other =
@@ -593,6 +602,7 @@ function lineOf(event: ViewEvent, linked?: LinkedCases): TimelineLine {
     reason: event.reason,
     ...(event.reasonHidden ? { reasonHidden: true } : {}),
     ...(body.derived === true ? { derived: true } : {}),
+    ...(isDueEnd(body.ended) ? { ended: body.ended } : {}),
     text: text(body.text),
     from: text(body.from),
     to: text(body.to),
@@ -770,9 +780,10 @@ async function teaCorrectorsOf(
   }
 }
 
-// "Vurder å legge til årsak" and "Vurder kontroll i TEA" (spec 0035, AC-6): from the fix's timing,
-// where the error was found, the error type, and whether the same teacher had another TEA
-// deviation in the year before this one. Each only while its part is not saved.
+// "Vurder å legge til årsak" and "Vurder kontroll i TEA" (spec 0035, AC-6): from the fix missing
+// the four day deadline (never a fix of content, which has none, issue 237), where the error was
+// found, the error type, and whether the same teacher had another TEA deviation in the year before
+// this one. Each only while its part is not saved.
 async function teaSuggestionsOf(
   tx: Tx,
   input: {
@@ -797,7 +808,10 @@ async function teaSuggestionsOf(
       : false
   const cause = input.causeSaved
     ? undefined
-    : input.correction?.correctionTiming === 'late'
+    : teaDeadlineView({
+          category: input.category,
+          sections: { report: input.report, correction: input.correction },
+        })?.kind === 'missed'
       ? ('late' as const)
       : svv
         ? ('svv_notice' as const)

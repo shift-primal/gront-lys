@@ -535,6 +535,29 @@ export function dayText(day: string, withYear = false): string {
   return (withYear ? dayYearFormat : dayFormat).format(date)
 }
 
+// The same day with its weekday and year, "lørdag 3. oktober 2026", where a wrong typed date or a
+// deadline on a weekend should show (issue 237).
+const weekdayDayYearFormat = new Intl.DateTimeFormat('nb-NO', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+const weekdayFormat = new Intl.DateTimeFormat('nb-NO', {
+  weekday: 'long',
+  timeZone: 'UTC',
+})
+
+export function weekdayDayText(day: string): string {
+  return weekdayDayYearFormat.format(new Date(`${day}T00:00:00Z`))
+}
+
+// The weekday alone, "lørdag".
+export function weekdayText(day: string): string {
+  return weekdayFormat.format(new Date(`${day}T00:00:00Z`))
+}
+
 // When something happened, in Europe/Oslo (spec 0007): "i dag kl. 08.12", "i går kl. 14.30",
 // "3. oktober", "3. oktober 2025". `now` comes from the server with the data, so the server and
 // the browser draw the same words.
