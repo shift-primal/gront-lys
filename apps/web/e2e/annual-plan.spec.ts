@@ -606,3 +606,77 @@ test('the faglig leder closes the year with a reason per line and reopens it', a
   await fitsTheWidth(page)
   await context.close()
 })
+
+// Issue 236: a line carried out after its period asks why, and keeps its planned period and the
+// day it was done, with the reason, under the line.
+test('a line done after its period says so, with why', async ({
+  browser,
+  baseURL,
+  data,
+  leader,
+}) => {
+  const school = await data.school()
+  await data.member({ schoolId: school.id, userId: leader.userId })
+  const teacher = await data.account()
+  const kari = await data.member({
+    schoolId: school.id,
+    userId: teacher.userId,
+    role: 'teacher',
+    givenName: 'Kari',
+    familyName: 'Nordmann',
+  })
+  // Last year, so the day after January is always in the plan year and not after today.
+  const year =
+    Number(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Oslo' })
+        .format(new Date())
+        .slice(0, 4),
+    ) - 1
+  await data.planLine({
+    schoolId: school.id,
+    year,
+    memberId: kari,
+    topic: 'Kjøring i by',
+    periodEnd: `${year}-01-31`,
+  })
+
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'nb-NO',
+    storageState: leader.storageState,
+    extraHTTPHeaders: { 'x-real-ip': freshIp() },
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await open(page, `/s/${school.slug}/arsplan?ar=${year}`)
+  const lines = page.getByRole('list', { name: 'Linjene for Kari Nordmann' })
+  await lines
+    .getByRole('button', { name: 'Registrer gjennomført: Kjøring i by' })
+    .click()
+  const record = page.getByRole('dialog', { name: 'Registrer gjennomført' })
+  const why = record.getByLabel('Hvorfor ble den gjort etter perioden?')
+  // Inside the period nothing is asked; after it, the reason is offered.
+  await record.getByLabel('Dato').fill(`${year}-01-20`)
+  await expect(why).toHaveCount(0)
+  await record.getByLabel('Dato').fill(`${year}-03-04`)
+  await expect(why).toBeVisible()
+  await why.fill('Læreren var syk i januar.')
+  await record.getByLabel('Hvordan').selectOption('conversation')
+  await record.getByLabel('Hva ble gjort').fill('Samtale om kjøring i by.')
+  await noAxeViolations(page)
+  await record.getByRole('button', { name: 'Registrer' }).click()
+  await expect(record).toBeHidden()
+
+  await expect(
+    lines.getByText('Gjennomført etter perioden', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    lines.getByText(
+      'Planlagt januar, gjennomført 4. mars ' +
+        `${year}. Grunn: Læreren var syk i januar.`,
+    ),
+  ).toBeVisible()
+  await noAxeViolations(page)
+  await fitsTheWidth(page)
+  await context.close()
+})

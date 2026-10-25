@@ -8,11 +8,18 @@ import { changeActorIds, planPrint, roleAtText } from './plan-print'
 import type { PrintSpec } from './route'
 
 // `/s/<slug>/utskrift/arsplan` (spec 0036, AC-5): the faglig leder's plan for the year in `ar`,
-// read as the leader's page reads it. A year without a plan is not found.
-export const planPrintSpec: PrintSpec<{ readonly ar: number }> = {
+// read as the leader's page reads it. A year without a plan is not found. The plan alone by
+// default; `gjennomforinger=med` adds the executions (issue 236).
+export const planPrintSpec: PrintSpec<{
+  readonly ar: number
+  readonly gjennomforinger?: 'med'
+}> = {
   kind: 'plan',
   action: 'plan.view',
-  form: z.object({ ar: planYearSchema }),
+  form: z.object({
+    ar: planYearSchema,
+    gjennomforinger: z.literal('med').optional(),
+  }),
   page: (slug, { ar }) => `/s/${slug}/arsplan?ar=${ar}`,
   build: async ({ tx, scope, data }, frame, now) => {
     const read = await readPlan(tx, { year: data.ar })
@@ -33,7 +40,8 @@ export const planPrintSpec: PrintSpec<{ readonly ar: number }> = {
             actors,
             roleAtText(new Date(`${read.plan.lockOn}T00:00:00Z`)),
           )
-    const print = planPrint(view, read, roleChanges)
+    const executions = data.gjennomforinger === 'med'
+    const print = planPrint(view, read, roleChanges, { executions })
     if (!print) return undefined
     return {
       fileName: printFileName(
@@ -41,7 +49,11 @@ export const planPrintSpec: PrintSpec<{ readonly ar: number }> = {
         now,
       ),
       document: <PlanDocument print={print} facts={frame} now={now} />,
-      printed: { kind: 'plan_printed', planId: read.plan.id },
+      printed: {
+        kind: 'plan_printed',
+        planId: read.plan.id,
+        withExecutions: executions,
+      },
     }
   },
 }

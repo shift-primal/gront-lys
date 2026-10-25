@@ -43,7 +43,9 @@ export const auditEvent = schoolTable(
     subjectCaseId: uuid('subject_case_id'),
     // The sent letter a reprint printed (spec 0038, AC-20); null for the pending letter.
     subjectChangeNoticeId: uuid('subject_change_notice_id'),
-    // Whether a case printout included the internal notes; set exactly for `case_printed`.
+    // Whether a case printout included the internal notes, set for every `case_printed`; whether a
+    // plan printout included the executions (issue 236), set for `plan_printed` since migration
+    // 0046 (null on older rows, which all had them).
     withNotes: boolean('with_notes'),
     // The Better Auth session. No foreign key: sessions are deleted long before the row.
     sessionId: uuid('session_id').notNull(),
@@ -92,7 +94,8 @@ export const auditEvent = schoolTable(
         sql`(subject_member_id is not null) = (kind = 'teacher_card_viewed')
           and (subject_plan_id is not null) = (kind = 'plan_printed')
           and (subject_case_id is not null) = (kind = 'case_printed')
-          and (with_notes is not null) = (kind = 'case_printed')
+          and (kind <> 'case_printed' or with_notes is not null)
+          and (with_notes is null or kind in ('case_printed', 'plan_printed'))
           and (subject_change_notice_id is null or kind = 'change_notice_printed')`,
       ),
       // Only the active faglig leder reads the log (AC-7).

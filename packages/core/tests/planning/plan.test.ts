@@ -3,11 +3,13 @@ import {
   addExecution,
   addedAfterPeriod,
   addLine,
+  belongsInPlan,
   countHospitering,
   creatableYears,
   createPlan,
   daysLate,
   defaultLockOn,
+  doneAfterPeriodOn,
   type HospiteringToCount,
   isPlannedMember,
   lineStatus,
@@ -16,6 +18,7 @@ import {
   type PlanLineRow,
   type PlanMember,
   type PlanRow,
+  type PlanStaff,
   planCounts,
 } from '../../src/planning/plan.ts'
 
@@ -293,6 +296,35 @@ describe('addExecution (AC-7)', () => {
     })
   })
 
+  it('keeps a reason for a date after the period as the line’s gap reason (issue 236)', () => {
+    const late = {
+      ...executionInput,
+      doneOn: '2027-05-02',
+      lateReason: 'Syk i mars',
+    }
+    const added = addExecution(plan, line, late, facts, at('2027-05-02'))
+    expect(added.ok && added.value.updateLines).toEqual([
+      { id: lineId, version: 1, set: { gapReason: 'Syk i mars' } },
+    ])
+    expect(added.ok && added.value.events[1]).toEqual({
+      kind: 'gap_reason_set',
+      lineId,
+      body: { gapReason: { from: null, to: 'Syk i mars' } },
+    })
+    const ignored = (input: typeof late, on: typeof line = line) => {
+      const result = addExecution(plan, on, input, facts, at('2027-05-02'))
+      return (
+        result.ok &&
+        result.value.updateLines === undefined &&
+        result.value.events.length === 1
+      )
+    }
+    // In its period, the same reason again, or a line added after its period: nothing to keep.
+    expect(ignored({ ...late, doneOn: '2027-03-31' })).toBe(true)
+    expect(ignored(late, { ...line, gapReason: 'Syk i mars' })).toBe(true)
+    expect(ignored(late, { ...line, addedOn: '2027-04-10' })).toBe(true)
+  })
+
   it('refuses a date after today or outside the plan year', () => {
     expect(
       addExecution(plan, line, executionInput, facts, at('2027-03-09')),
@@ -551,6 +583,104 @@ describe('lineStatus (AC-12)', () => {
       ctx,
     )
     expect(added.ok && added.value.insertLines?.[0]?.addedOn).toBe('2027-11-01')
+  })
+})
+
+describe('doneAfterPeriodOn (issue 236)', () => {
+  const done = (doneOn: string, withdrawnAt?: Date) => ({ doneOn, withdrawnAt })
+
+  it('gives the first counted day when it falls after the period', () => {
+    expect(doneAfterPeriodOn(line, [done('2027-10-24')])).toBe('2027-10-24')
+    expect(
+      doneAfterPeriodOn(line, [done('2027-11-02'), done('2027-10-24')]),
+    ).toBe('2027-10-24')
+  })
+
+  it('is nothing when the line was done in time, not done, or done only by a withdrawn one', () => {
+    expect(doneAfterPeriodOn(line, [done('2027-03-31')])).toBeUndefined()
+    // Done in its period, then again later: it was done in time.
+    expect(
+      doneAfterPeriodOn(line, [done('2027-03-10'), done('2027-10-24')]),
+    ).toBeUndefined()
+    expect(doneAfterPeriodOn(line, [])).toBeUndefined()
+    expect(
+      doneAfterPeriodOn(line, [
+        done('2027-03-10', new Date()),
+        done('2027-10-24'),
+      ]),
+    ).toBe('2027-10-24')
+  })
+
+  it('is nothing for a line added after its period (spec 0033, AC-4)', () => {
+    expect(
+      doneAfterPeriodOn({ ...line, addedOn: '2027-10-01' }, [
+        done('2027-10-24'),
+      ]),
+    ).toBeUndefined()
+  })
+})
+
+describe('belongsInPlan (issue 236)', () => {
+  const staff: Omit<PlanStaff, 'id'> = {
+    ...activeTeacher,
+    employedFrom: undefined,
+    employedTo: undefined,
+    deactivatedOn: undefined,
+  }
+  const today = '2026-10-25'
+
+  it('leaves out a teacher who started after the year', () => {
+    const jonas = { ...staff, employedFrom: '2026-08-11' }
+    expect(belongsInPlan(jonas, 2025, today)).toBe(false)
+    expect(belongsInPlan(jonas, 2026, today)).toBe(true)
+    // Starting next year: not this year's plan either.
+    expect(
+      belongsInPlan({ ...staff, employedFrom: '2027-01-01' }, 2026, today),
+    ).toBe(false)
+  })
+
+  it('counts a past year by who worked there that year, also those who left since', () => {
+    const leftIn2026 = {
+      ...staff,
+      employmentStatus: 'left',
+      employedFrom: '2020-01-01',
+      employedTo: '2026-03-31',
+    } as const
+    expect(belongsInPlan(leftIn2026, 2025, today)).toBe(true)
+    expect(belongsInPlan(leftIn2026, 2026, today)).toBe(false)
+    const leftIn2024 = { ...leftIn2026, employedTo: '2024-12-31' }
+    expect(belongsInPlan(leftIn2024, 2025, today)).toBe(false)
+  })
+
+  it('reads a deactivation day when the card has no end, and leaves out a leaver with no date', () => {
+    const deactivated = {
+      ...staff,
+      status: 'deactivated',
+      deactivatedOn: '2025-02-01',
+    } as const
+    expect(belongsInPlan(deactivated, 2025, today)).toBe(true)
+    expect(belongsInPlan(deactivated, 2024, today)).toBe(true)
+    expect(
+      belongsInPlan(
+        { ...deactivated, deactivatedOn: '2024-06-30' },
+        2025,
+        today,
+      ),
+    ).toBe(false)
+    expect(
+      belongsInPlan(
+        { ...staff, status: 'deactivated', deactivatedOn: undefined },
+        2025,
+        today,
+      ),
+    ).toBe(false)
+  })
+
+  it('counts a teacher with no card in every year they are still there, and never the faglig leder', () => {
+    expect(belongsInPlan(staff, 2024, today)).toBe(true)
+    expect(belongsInPlan({ ...staff, role: 'faglig_leder' }, 2025, today)).toBe(
+      false,
+    )
   })
 })
 

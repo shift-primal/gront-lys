@@ -212,10 +212,10 @@ describe.skipIf(!testEnv)('the case printout', () => {
       'Hendelser',
       'La til et faktum',
       'Kari Nordmann',
-      'Ikke arkivert utskrift',
     ]) {
       expect(text).toContain(words)
     }
+    expect(text).not.toContain('Ikke arkivert utskrift')
     expect(text).not.toContain('Ringer læreren i morgen')
   })
 

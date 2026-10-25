@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PlanHistoryView } from '../../../src/features/planning/actions.ts'
 import { planSearch } from '../../../src/features/planning/search.ts'
 import {
+  doneLateText,
   executionsText,
   filterResultText,
   historyWords,
@@ -27,6 +28,20 @@ describe('the plan page words', () => {
       tone: 'danger',
     })
     expect(statusBadge('left', undefined).text).toBe('Sluttet')
+    // Done after its period (issue 236).
+    expect(statusBadge('done', undefined, false, true)).toEqual({
+      text: 'Gjennomført etter perioden',
+      tone: 'ok',
+    })
+    expect(doneLateText({ kind: 'half', half: 1 }, '2026-10-24')).toBe(
+      'Planlagt 1. halvår, gjennomført 24. oktober 2026.',
+    )
+    expect(doneLateText({ kind: 'months', from: 3, to: 4 }, '2026-05-02')).toBe(
+      'Planlagt mars til april, gjennomført 2. mai 2026.',
+    )
+    expect(
+      doneLateText({ kind: 'month', month: 3 }, '2026-05-02', 'Syk i mars'),
+    ).toBe('Planlagt mars, gjennomført 2. mai 2026. Grunn: Syk i mars')
     expect(executionsText(1)).toBe('Gjennomført 1 gang')
     expect(executionsText(3)).toBe('Gjennomført 3 ganger')
   })

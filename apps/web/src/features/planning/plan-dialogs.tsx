@@ -13,6 +13,7 @@ import {
   type PlanLockFieldsInput,
   type PlanMethodFieldsInput,
   periodChoices,
+  periodDates,
   planLineFieldsChecked,
   planLineKinds,
   planLockFields,
@@ -1284,7 +1285,8 @@ export function MethodDialog({
 }
 
 // "Registrer gjennomført" (AC-7): the date (not after today), how, what was done, and the
-// medansvarlig present, offered only when the line's class area has a holder.
+// medansvarlig present, offered only when the line's class area has a holder, and why it was late
+// for a date after the line's period (issue 236).
 export function ExecutionDialog({
   schoolSlug,
   year,
@@ -1314,6 +1316,7 @@ export function ExecutionDialog({
     method: '',
     note: '',
     coPresentMemberId: '',
+    lateReason: '',
   }
   const form = useForm({
     defaultValues,
@@ -1336,6 +1339,10 @@ export function ExecutionDialog({
     id,
   })
   const error = (errors: readonly unknown[]) => planFieldError(errors, year)
+  // The line's last day, unless the line was added after it (a record, never late).
+  const periodEnd = line.addedLate
+    ? undefined
+    : periodDates(year, line.period)?.end
   const last = `${year}-12-31`
   return (
     <Dialog
@@ -1367,6 +1374,30 @@ export function ExecutionDialog({
             </Field>
           )}
         </form.Field>
+        {/* A date after the line's period asks why (issue 236); kept as the line's reason. */}
+        <form.Subscribe selector={(s) => String(s.values.doneOn ?? '')}>
+          {(doneOn) =>
+            periodEnd !== undefined && doneOn > periodEnd ? (
+              <form.Field name="lateReason">
+                {(field) => (
+                  <Field
+                    label={m.plan_field_late_reason()}
+                    hint={withHealthHint(m.plan_hint_late_reason())}
+                    error={error(field.state.meta.errors)}
+                  >
+                    <Textarea
+                      name={field.name}
+                      rows={2}
+                      value={String(field.state.value ?? '')}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                  </Field>
+                )}
+              </form.Field>
+            ) : null
+          }
+        </form.Subscribe>
         <form.Field name="method">
           {(field) => (
             <Field

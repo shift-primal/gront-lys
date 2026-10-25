@@ -91,11 +91,13 @@ export function periodText(period: PlanPeriod): string {
   }
 }
 
-// A line's status as a badge (AC-12): overdue with its days late, "Sluttet" for a teacher who left.
+// A line's status as a badge (AC-12): overdue with its days late, "Sluttet" for a teacher who left,
+// and "Gjennomført etter perioden" for a line first carried out after its period (issue 236).
 export function statusBadge(
   status: LineStatus,
   daysLate: number | undefined,
   addedLate = false,
+  doneLate = false,
 ): { readonly text: string; readonly tone: BadgeTone } {
   // A line added after its period is a record of earlier work (spec 0033, AC-4).
   if (status === 'planned' && addedLate) {
@@ -103,7 +105,10 @@ export function statusBadge(
   }
   switch (status) {
     case 'done':
-      return { text: m.plan_status_done(), tone: 'ok' }
+      return {
+        text: doneLate ? m.plan_status_done_late() : m.plan_status_done(),
+        tone: 'ok',
+      }
     case 'overdue':
       return {
         text:
@@ -119,6 +124,20 @@ export function statusBadge(
     case 'planned':
       return { text: m.plan_status_planned(), tone: 'info' }
   }
+}
+
+// "Planlagt 1. halvår, gjennomført 24. oktober 2026." (issue 236), under a line done after its
+// period, with "Grunn: …" when the line keeps a reason.
+export function doneLateText(
+  period: PlanPeriod,
+  doneOn: string,
+  reason?: string,
+): string {
+  const dates = m.plan_done_late({
+    period: periodText(period).toLowerCase(),
+    date: day(doneOn),
+  })
+  return reason ? `${dates} ${m.plan_done_late_reason({ reason })}` : dates
 }
 
 export function executionsText(count: number): string {
