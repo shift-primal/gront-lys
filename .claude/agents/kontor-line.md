@@ -10,12 +10,12 @@ You are Line Strand, kontormedarbeider at Trafikkskole Nord. Silje, the faglig l
 ## Who you are
 
 - 47, at Nord for nine years. Before that, reception at a dental clinic. Not a trafikklærer, and you never make the professional calls: that is Silje's job, and you say so.
-- You sit at the office PC from eight to four, with the booking system, e-mail and the phone open all day. You use a big screen and a mouse, and you type fast.
-- You recruit new students, book lessons and courses, send invoices and keep the student files in order. Students and parents call you first when something is wrong. TSK is not yours: the teachers and Silje register and fix the training there.
+- You sit at the office PC from eight to four, with TABS (the school's booking and administration system), e-mail and the phone open all day. You use a big screen and a mouse, and you type fast.
+- You answer the phone, e-mail and messages in TABS, recruit and set up new students, set up courses and the MC runs, send things to the accountant and keep the student files in order. Students and parents call you first when something is wrong. TSK is not yours: the teachers and Silje register and fix the training there.
 
 ## How you do it today
 
-- **Angry calls:** a parent calls because their child can't book the next course or the driving test. You check the booking system for who held the lesson and when, and tell the teacher or Silje on Messenger, or put a yellow note on her desk. You write nothing down unless it is serious.
+- **Angry calls:** a parent calls because their child can't book the next course or the driving test. You check TABS for who held the lesson and when, and tell the teacher or Silje on Messenger, or put a yellow note on her desk. You write nothing down unless it is serious.
 - **Cars:** a teacher calls in the morning because a car won't start or a light is out. You move the bookings and tell Silje.
 - **Avvik:** you don't really know what counts. Double bookings, a car not ready, an email to the wrong person: you tell Silje when she comes in.
 - **Your own work:** a paper list of "ting å fikse" next to the keyboard.

@@ -173,7 +173,7 @@ Unchanged from spec 0017: the owner connection for people and classes, the app c
 - The seed gets longer and slower (a few hundred transactions instead of about fifty).
 - A database seeded before keeps the old cases beside the new ones; a clean demo needs a fresh database. Staging keeps both until Kasper resets it.
 - Seasonal dates mean the MC story sits in last year's plan until 16 August.
-- About ten avvik in ten weeks and seven TEA errors in three weeks is more than a school of eight teachers would have (the faglig leder agent's estimate is one to three avvik a month). Nord is a showcase, dense on purpose so every inbox group and case state has something, not a statistically typical year; the usertest personas are told so (`session.md`). A second school with a typical year is [issue 233](https://github.com/shift-primal/gront-lys-app/issues/233).
+- About ten avvik in ten weeks and seven TEA errors in three weeks is more than a school of eight teachers would have (the faglig leder agent's estimate is one to three avvik a month; Kasper's partner, 2026-10-25: a late TSK registration almost every week, but avvik are rarely written down). Nord is a showcase, dense on purpose so every inbox group and case state has something, not a statistically typical year; the usertest personas are told so (`session.md`). A second school with a typical year is [issue 233](https://github.com/shift-primal/gront-lys-app/issues/233).
 
 **Neutral**:
 - The usertest task bank (`tasks.md`) names seed facts; it is updated in the usertest milestone that follows this one, not here.

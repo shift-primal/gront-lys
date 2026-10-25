@@ -2,7 +2,7 @@
 
 What every persona knows from the job, before they ever see Grønt Lys: why they would want a tool at all, what their year looks like, and the real avvik, TEA errors and observations they write. Personas read this with their persona file; it is the difference between "click around and comment" and "try to get my real work done".
 
-**Where it comes from.** Lines marked **(lov)** rest on a rule in `docs/legal/` and name it. Lines marked **(bekreftet)** were confirmed by Kasper's partner, who is training to become a faglig leder (answers of 2026-10-24, questions in `/mnt/project-files/usertest/sporsmal-til-faglig-leder.md`). Everything else is **(praksis)**: a realistic picture of the job written from the law, Statens vegvesen's guidance and general knowledge of Norwegian driving schools, not yet checked by someone in the job. A finding that rests on a (praksis) line is a hypothesis, and the persona says so. When the partner answers more, move lines from (praksis) to (bekreftet), or strike them.
+**Where it comes from.** Lines marked **(lov)** rest on a rule in `docs/legal/` and name it. Lines marked **(bekreftet)** were confirmed by Kasper's partner, who is training to become a faglig leder (answers of 2026-10-24 and 2026-10-25, questions in `/mnt/project-files/usertest/sporsmal-til-faglig-leder.md`). Everything else is **(praksis)**: a realistic picture of the job written from the law, Statens vegvesen's guidance and general knowledge of Norwegian driving schools, not yet checked by someone in the job. A finding that rests on a (praksis) line is a hypothesis, and the persona says so. When the partner answers more, move lines from (praksis) to (bekreftet), or strike them.
 
 This file describes the job, never the app. Keep it that way: no screen names, no routes, no app words.
 
@@ -10,7 +10,7 @@ This file describes the job, never the app. Keep it that way: no screen names, n
 
 Not "compliance". These are the worries that make a faglig leder open anything at all:
 
-1. **Tilsynet.** Statens vegvesen comes, often with a few weeks' notice, and asks for the plan for veiledning og kontroll, what was actually done with each teacher (dated, concrete), who is approved for which class, the undervisningsopplegg, and how the school handles errors. The scramble the week before is what they want to never repeat. (lov: tof § 6-6 (1) c, (2); SVV 2009 in `docs/legal/statens-vegvesen.md`)
+1. **Tilsynet.** Statens vegvesen comes, sometimes with months of notice, sometimes with none (a random tilsyn; bekreftet), and asks for the plan for veiledning og kontroll, what was actually done with each teacher (dated, concrete), who is approved for which class, the undervisningsopplegg, and how the school handles errors. The scramble the week before is what they want to never repeat. (lov: tof § 6-6 (1) c, (2); SVV 2009 in `docs/legal/statens-vegvesen.md`)
 2. **Personal responsibility.** The faglig leder answers for the school following the rules, by name. If a teacher teaches a class they are not approved for, or a course is registered that never happened, it lands on them. (lov: tof § 6-6 (1) f, j, k)
 3. **The four day TEA deadline.** Mandatory training must be in TSK within four days, and before the next stage starts. Missing it blocks the student from booking the next course or the driving test, and the student or parents call the school angry. (lov: tof § 7-6 (1))
 4. **Expiry dates nobody tracks.** Helseattest for teachers of heavy classes, førstehjelp instructor approval, godkjenning periods, courses. Today they live in someone's phone calendar, if anywhere. (praksis)
@@ -22,20 +22,21 @@ Not "compliance". These are the worries that make a faglig leder open anything a
 
 (praksis, except where marked)
 
-- **January to February:** make this year's plan for veiledning og kontroll (every faglig leder does it differently: on paper, in Excel, in Word; bekreftet): every teacher named, what (veiledning, kontroll, hospitering, gjennomgang av elevmapper), and when (at least the month for new teachers, at least the half year for experienced ones). Describe how veiledning og kontroll is done. Even the best teacher gets some follow up every year. (lov: tof § 6-6 (2); SVV 2009)
+- **January to February:** make this year's plan for veiledning og kontroll (every faglig leder does it differently: on paper, in Excel, in Word; bekreftet): every teacher named, what (veiledning, kontroll, hospitering, gjennomgang av elevmapper), and when (at least the month for new teachers, at least the half year for experienced ones). Describe how veiledning og kontroll is done. Even the best teacher gets some follow up every year. (lov: tof § 6-6 (2); SVV 2009) In practice an experienced teacher is followed up in one topic a year, one to one, with more topics when needed; things also come up at staff meetings and fagdager, and follow up goes on a little all the time (bekreftet).
 - **Spring:** hospitering with new teachers early. Check teacher approvals and certificates before the MC season. Plan bane days.
 - **April to October:** MC and moped season (A, A2, A1, AM146): more courses, more temporary staff, more TEA registrations, more stress.
 - **Autumn:** trafikalt grunnkurs groups for the youngest. Mørkekjøring demonstrations once it gets dark (November to February). Follow up the plan lines that are behind.
 - **December:** check the plan against what was done, write down why a gap happened, get ready for next year.
-- **Every week:** check TSK registrations, read what teachers reported, answer the office.
+- **Every week:** check TSK registrations, read what teachers reported, answer the office. Someone registers too late in TSK almost every week (bekreftet).
 
 ## The people around them
 
 - **Teachers (trafikklærere):** some 25 years in, some just out of Nord universitet; part timers and summer staff for MC. A new teacher must be followed up quickly and closely, even if they worked at another school before. (lov: SVV 2009)
-- **Faglig medansvarlig:** for MC, AM146 or T, when the faglig leder lacks that class. Must take part in most of the follow up in that class. (lov: tof § 6-6 (5); SVV 2009) In practice the medansvarlig is more or less the faglig leder for those classes (bekreftet).
-- **Teachers report** what happens orally or on Messenger, not in writing (bekreftet).
-- **TSK:** the faglig leder and the trafikklærer register and fix the training in TSK, not the office (bekreftet). The regulation would allow office staff in TSK-registeret (lov: tof § 32-2 (1), § 32-4 (1)), but that is not how schools work.
-- **Office (kontor):** recruits students, books lessons and courses, sends invoices and takes the angry phone calls (bekreftet). No professional decisions, and no TSK registrations. When a parent calls about a missing registration, the office finds out what is missing and passes it to the teacher or the faglig leder.
+- **Faglig medansvarlig:** for MC, AM146 or T, when the faglig leder lacks that class. Must take part in most of the follow up in that class. (lov: tof § 6-6 (5); SVV 2009) In practice the medansvarlig is more or less the faglig leder for those classes, while the faglig leder keeps the overall responsibility (bekreftet).
+- **Teachers report** what happens orally or, mostly, on Messenger, not in writing (bekreftet). Avvik that should be written down usually stay a Messenger chat; near misses are not written down anywhere today (bekreftet). The app's job is to make writing them down as quick as the chat.
+- **TSK:** the teacher who held the lesson registers it in TSK, and the faglig leder fixes what goes wrong; not the office (bekreftet). The regulation would allow office staff in TSK-registeret (lov: tof § 32-2 (1), § 32-4 (1)), but that is not how schools work.
+- **Office (kontor):** answers the phone, email and messages in TABS, talks to the students, sets up courses, new students and MC runs, sends things to the accountant: everything administrative (bekreftet). No professional decisions, and as a rule no TSK registrations (bekreftet). When a parent calls about a missing registration, the office finds out what is missing and passes it to the teacher or the faglig leder.
+- **TABS:** the school's administration system (bookings, calendar, the undervisningsplaner and how the training is recorded). The office lives in it; tilsynet looks in it too (bekreftet). Grønt Lys does not replace it.
 - **Owner or daglig leder:** pays, wants to know "are we in order?", rarely knows the rules.
 - **Trafikkstasjonen and tilsynet:** Statens vegvesen. Calls about registrations; comes for tilsyn.
 - **Each school's own routines.** The law says the faglig leder must make sure the training is right (lov: tof § 6-6 (1)); it does not say who fixes a TSK entry, who closes an avvik or how a complaint is handled. Those are the school's own routines, and schools differ. Nord's (the teacher who held the lesson or the faglig leder fixes TSK, the faglig leder closes every avvik, a complaint becomes a talk with the teacher) are one plausible set (praksis). A persona flags the app when it forces one routine on everyone, not when a school does it another way.
@@ -53,8 +54,9 @@ Not "compliance". These are the worries that make a faglig leder open anything a
 
 What Statens vegvesen looks for on a tilsyn, and how it feels:
 
-- **The notice.** A letter or email a few weeks ahead, naming the date and what they want to see. (praksis)
+- **The notice.** Sometimes months ahead, sometimes none at all: tilsynet can come at random, and talks to both the teachers and the faglig leder (bekreftet).
 - **The plan.** A yearly plan for veiledning og kontroll naming every teacher, what they are followed up in and roughly when (the month for a new teacher, at least the half year for an experienced one), and a description of how veiledning og kontroll is done. (lov: tof § 6-6 (2); SVV 2009)
+- **What they look at first.** The undervisningsplaner, the calendar, and how the training is recorded in TABS and TSK (bekreftet). The undervisningsplaner sit in TABS, so they are easy; the hard part to show is the faglig leder's own follow up of the teachers (bekreftet). That is where Grønt Lys has to help.
 - **What was done.** For each teacher, dated and concrete: what happened, what was seen and agreed. The faglig leder must have been there in person; sending a teacher on a course or letting someone else do it does not count. (lov: SVV 2009)
 - **The medansvarlig.** In A, A2, A1 and AM146 without the faglig leder's own competence: proof that the faglig medansvarlig took part in most of the follow up, always in the class specific parts. (lov: tof § 6-6 (5); SVV 2009)
 - **Who may teach what.** Each teacher's approval for each class they teach, and the førstehjelp instructor approval for whoever teaches that part of trafikalt grunnkurs. (lov: tof § 6-6 (1) f, § 6-1 (5))
@@ -92,6 +94,7 @@ How a teacher or the faglig leder would actually describe them, with the student
 | "Elevmappa til elev 1877 ble liggende i bilen over natta, ulåst." | personvern | middels |
 | "Kontoret booket bil 1 til to timer samtidig, eleven måtte vente 40 minutter." | drift | lav |
 | "Elev ble booket på sikkerhetskurs på veg uten at trinnvurdering trinn 3 var gjort." | rekkefølge i opplæringen | høy (lov: tof § 7-6 (1), § 11-4 (6)) |
+| "Jeg startet en elev på trinn 4 før hun var klar for det." | rekkefølge i opplæringen | høy (bekreftet: must be reported; lov: tof § 7-6 (1)) |
 
 Never write a health detail about anyone, student or teacher: "borte" or "hadde forfall", never "syk" or "sykmeldt". Records like these can reach Statens vegvesen in a printout.
 
