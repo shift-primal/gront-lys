@@ -60,6 +60,8 @@ describe('Field', () => {
     )
     expect(out).toContain('REQ')
     expect(attr(out, 'input', 'aria-required')).toBe('true')
+    // Out of the accessible name, which aria-required covers: "Navn", not "NavnREQ".
+    expect(out).toMatch(/<span aria-hidden="true"[^>]*>REQ<\/span>/)
   })
 
   it('has no aria-invalid and no description when there is nothing to say', () => {

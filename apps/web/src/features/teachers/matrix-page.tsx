@@ -86,6 +86,14 @@ export function ApprovalsMatrix({
           </Link>
         </div>
       ) : null}
+      {/* Which date applies when a class's "Gyldig til" and "Regodkjenning" differ, and where
+          B78 is (usertest 2026-10-25). */}
+      {view.columns.length > 0 ? (
+        <div className="flex max-w-text flex-col gap-2 text-sm text-text-muted">
+          <p>{m.matrix_dates_note()}</p>
+          {view.b78Offered ? <p>{m.matrix_b78_note()}</p> : null}
+        </div>
+      ) : null}
       {/* A wide school scrolls sideways from 768px; below that each row is a card (AC-9). */}
       <div className="md:overflow-x-auto">
         <Table caption={m.matrix_caption()}>
@@ -97,7 +105,8 @@ export function ApprovalsMatrix({
                   {columnName(c)}
                 </TableHeaderCell>
               ))}
-              <TableHeaderCell>{m.matrix_col_period()}</TableHeaderCell>
+              {/* One long word: it scrolls with the table rather than break inside. */}
+              <TableHeaderCell nowrap>{m.matrix_col_period()}</TableHeaderCell>
             </tr>
           </TableHead>
           <TableBody>

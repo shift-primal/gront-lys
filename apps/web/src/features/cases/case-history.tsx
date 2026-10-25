@@ -5,8 +5,8 @@ import { SectionBlock } from '@gront-lys/ui/section-block'
 import { Timeline } from '@gront-lys/ui/timeline'
 import { useState } from 'react'
 import type { CasePageData, TimelineLine } from './actions'
-import { actorName, eventWords } from './case-words'
-import { whenText } from './labels'
+import { actorName, eventWords, submitLines } from './case-words'
+import { sectionLabel, whenText } from './labels'
 import { RedactDialog, RedactedNote } from './redact-dialog'
 import { olderCaseLines } from './server'
 
@@ -83,9 +83,10 @@ function HistoryLines({
     }
   }
 
-  const lines = [...page.events, ...older.lines]
-  // A case and its first description are written in one change, so they share a time.
-  const createdAt = lines.find((line) => line.kind === 'created')?.at.getTime()
+  // One submit is one line; the sections typed on the form keep their content controls there.
+  const { lines, firstWrites } = submitLines([...page.events, ...older.lines])
+  const withLine = (line: TimelineLine) =>
+    line.kind === 'created' ? [line, ...firstWrites] : [line]
 
   return (
     <>
@@ -99,28 +100,25 @@ function HistoryLines({
           text: (
             <div className="flex flex-col gap-1">
               <p className="whitespace-pre-wrap break-words">
-                {eventWords(
-                  line,
-                  page.type,
-                  names,
-                  line.sectionKey === 'description' &&
-                    line.at.getTime() === createdAt,
-                )}
+                {eventWords(line, page.type, names)}
               </p>
-              {line.redaction ? (
-                <RedactedNote
-                  redaction={line.redaction}
+              {withLine(line).map((part) => (
+                <ContentControls
+                  key={part.id}
+                  line={part}
                   page={page}
                   names={names}
+                  // A section folded into "Meldte avviket" names itself, so two buttons differ.
+                  label={
+                    part === line || part.sectionKey === undefined
+                      ? m.case_redact()
+                      : m.case_redact_section({
+                          section: sectionLabel(page.type, part.sectionKey),
+                        })
+                  }
+                  onRedact={() => setRedacting(part.id)}
                 />
-              ) : null}
-              {page.canRedact && line.redactable ? (
-                <div>
-                  <Button variant="ghost" onClick={() => setRedacting(line.id)}>
-                    {m.case_redact()}
-                  </Button>
-                </div>
-              ) : null}
+              ))}
             </div>
           ),
         }))}
@@ -148,6 +146,36 @@ function HistoryLines({
           page={page}
           schoolSlug={schoolSlug}
         />
+      ) : null}
+    </>
+  )
+}
+
+// A line's redaction note, and "Fjern innhold" when the viewer may redact it (spec 0024, AC-2).
+function ContentControls({
+  line,
+  page,
+  names,
+  label,
+  onRedact,
+}: {
+  readonly line: TimelineLine
+  readonly page: CasePageData
+  readonly names: CasePageData['names']
+  readonly label: string
+  readonly onRedact: () => void
+}) {
+  return (
+    <>
+      {line.redaction ? (
+        <RedactedNote redaction={line.redaction} page={page} names={names} />
+      ) : null}
+      {page.canRedact && line.redactable ? (
+        <div>
+          <Button variant="ghost" onClick={onRedact}>
+            {label}
+          </Button>
+        </div>
       ) : null}
     </>
   )

@@ -51,13 +51,54 @@ export function actorName(
   return actor.kind === 'masked' ? m.case_actor_masked() : m.case_actor_system()
 }
 
-// `withCreate`: the line was written in the same change that created the case, so a saved
-// section is the first text, not a later edit.
+// A case and the sections typed on its form are written in one change, so one submit reads as
+// one line, "Meldte avviket" (usertest 2026-10-25). Each event is stamped as it is inserted
+// (`clock_timestamp()`), so they are a moment apart: the section lines right after `created`,
+// by the same actor, within `submitMs` and each section once, belong to it (a second line of a
+// section is an edit). `lines` leaves them out; `firstWrites` holds them, for the controls of
+// their content. Any order in, the same order out.
+const submitMs = 1_000
+
+export function submitLines<
+  T extends Pick<TimelineLine, 'kind' | 'at' | 'actor' | 'sectionKey'>,
+>(all: readonly T[]): { readonly lines: T[]; readonly firstWrites: T[] } {
+  const created = all.find((line) => line.kind === 'created')
+  if (created === undefined) return { lines: [...all], firstWrites: [] }
+  const oldestFirst = [...all].sort((a, b) => a.at.getTime() - b.at.getTime())
+  const first = new Set<T>()
+  const keys = new Set<string | undefined>()
+  for (const line of oldestFirst.slice(oldestFirst.indexOf(created) + 1)) {
+    if (
+      line.kind !== 'section_saved' ||
+      keys.has(line.sectionKey) ||
+      !sameActor(line.actor, created.actor) ||
+      line.at.getTime() - created.at.getTime() > submitMs
+    ) {
+      break
+    }
+    keys.add(line.sectionKey)
+    first.add(line)
+  }
+  return {
+    lines: all.filter((line) => !first.has(line)),
+    firstWrites: all.filter((line) => first.has(line)),
+  }
+}
+
+function sameActor(
+  a: TimelineLine['actor'],
+  b: TimelineLine['actor'],
+): boolean {
+  if (a.kind === 'member' && b.kind === 'member') {
+    return a.memberId === b.memberId
+  }
+  return a.kind === b.kind
+}
+
 export function eventWords(
   line: TimelineLine,
   type: string,
   names: CasePageData['names'],
-  withCreate = false,
 ): string {
   if (line.redacted) return m.case_event_redacted()
   // A reason the viewer may not read shows as "Begrunnelse skjult" (spec 0021, AC-13).
@@ -70,7 +111,6 @@ export function eventWords(
     case 'created':
       return createdLine(type)
     case 'section_saved':
-      if (withCreate) return m.case_event_section_written()
       return (
         sectionSavedLabels[`${type}.${line.sectionKey}`]?.() ??
         m.case_event_section_saved()

@@ -41,6 +41,8 @@ export type ApprovalsMatrixView = {
   readonly today: string
   // The "Klasser" tab's count, from the same facts (spec 0022, AC-9).
   readonly red: number
+  // B78 has no column (AC-4), so an offered B78 gets a line saying where it is.
+  readonly b78Offered: boolean
 }
 
 const collator = new Intl.Collator('nb')
@@ -96,6 +98,7 @@ export async function getApprovalsMatrixAction(
     readOnly: !can(actor, { kind: 'school', key: 'authorisation.confirm' }).ok,
     today,
     red: readiness(read.facts, today).counts.red,
+    b78Offered: read.facts.offered.some((c) => c.code === 'B78'),
   }
   return ok(view)
 }

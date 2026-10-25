@@ -14,6 +14,7 @@ import {
   moveLabel,
   movesTo,
   nextStepLine,
+  submitLines,
 } from '../../../src/features/cases/case-words'
 
 // Spec 0007, AC-9 to AC-11 and AC-14: the words of the case page. Expected strings are the ones
@@ -108,15 +109,58 @@ describe('eventWords (AC-9, the timeline table)', () => {
     expect(words({ kind: 'closed' })).toBe('Lukket saken')
   })
 
-  it('words the description written with the report as written, not updated', () => {
+  it('reads one submit as one line: the sections typed on the form fold into it', () => {
+    const at = (ms: number) => new Date(Date.UTC(2026, 9, 25, 8, 0, 0, ms))
+    const created = line({ id: 'c', kind: 'created', at: at(0) })
+    // Stamped as inserted, a moment after the case.
+    const first = line({
+      id: 's1',
+      kind: 'section_saved',
+      sectionKey: 'description',
+      at: at(2),
+    })
+    const second = line({
+      id: 's2',
+      kind: 'section_saved',
+      sectionKey: 'parties',
+      at: at(3),
+    })
+    const moved = line({ id: 'm', kind: 'step_changed', at: at(400) })
+    const edit = line({ id: 's3', kind: 'section_saved', at: at(500) })
+    const split = submitLines([edit, moved, second, first, created])
+    expect(split.lines.map((l) => l.id)).toEqual(['s3', 'm', 'c'])
+    expect(split.firstWrites.map((l) => l.id)).toEqual(['s2', 's1'])
+  })
+
+  it('keeps a later edit, or one by someone else, as its own line', () => {
+    const at = (s: number) => new Date(Date.UTC(2026, 9, 25, 8, 0, s))
+    const created = line({ id: 'c', kind: 'created', at: at(0) })
+    const other = line({
+      id: 'o',
+      kind: 'section_saved',
+      at: at(1),
+      actor: { kind: 'system' },
+    })
+    expect(submitLines([other, created]).firstWrites).toEqual([])
+    const late = line({ id: 'l', kind: 'section_saved', at: at(30) })
+    expect(submitLines([late, created]).firstWrites).toEqual([])
+    // A quick edit of the section written with the report is a second line of it.
+    const ms = (n: number) => new Date(created.at.getTime() + n)
+    const written = line({
+      id: 'w',
+      kind: 'section_saved',
+      sectionKey: 'description',
+      at: ms(1),
+    })
+    const quick = line({
+      id: 'q',
+      kind: 'section_saved',
+      sectionKey: 'description',
+      at: ms(600),
+    })
     expect(
-      eventWords(
-        line({ kind: 'section_saved', sectionKey: 'description' }),
-        'deviation',
-        names,
-        true,
-      ),
-    ).toBe('Skrev beskrivelsen')
+      submitLines([quick, written, created]).lines.map((l) => l.id),
+    ).toEqual(['q', 'c'])
   })
 
   it('says a follow up was created, not reported (spec 0019)', () => {

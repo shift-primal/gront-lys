@@ -5,7 +5,12 @@ import type {
   EntriesData,
   TimelineLine,
 } from '#/features/cases/actions'
-import { actorName, eventWords, memberName } from '#/features/cases/case-words'
+import {
+  actorName,
+  eventWords,
+  memberName,
+  submitLines,
+} from '#/features/cases/case-words'
 import {
   categoryLabel,
   createdTerm,
@@ -201,11 +206,11 @@ export function casePrint(
   options: { readonly notes: boolean },
 ): CasePrint {
   const names = { ...page.names, ...all.names }
+  // One submit is one line, as on the case page (usertest 2026-10-25).
+  const { lines: shown } = submitLines(all.lines)
   const lines = options.notes
-    ? all.lines
-    : all.lines.filter((l) => l.kind !== 'note_added')
-  // A case and its first description are written in one change, so they share a time.
-  const createdAt = all.lines.find((l) => l.kind === 'created')?.at.getTime()
+    ? shown
+    : shown.filter((l) => l.kind !== 'note_added')
   return {
     title: m.print_case_title({ reference: page.reference, title: page.title }),
     facts: factsOf(page, all.lines, names),
@@ -225,13 +230,7 @@ export function casePrint(
       }),
       text: line.redacted
         ? m.print_redacted()
-        : eventWords(
-            line,
-            page.type,
-            names,
-            line.sectionKey === 'description' &&
-              line.at.getTime() === createdAt,
-          ),
+        : eventWords(line, page.type, names),
       extra: [],
     })),
   }
