@@ -17,7 +17,7 @@
   "dependencies": {
     "@gront-lys/config": "workspace:*",
     "@gront-lys/core": "workspace:*",
-    "better-auth": "1.7.10",
+    "better-auth": "1.7.12",
     "drizzle-orm": "0.45.4",
     "graphile-worker": "0.18.0",
     "pg": "8.23.1",
