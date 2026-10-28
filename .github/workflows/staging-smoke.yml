@@ -31,7 +31,7 @@ jobs:
     concurrency:
       group: staging-smoke-${{ github.sha }}
       cancel-in-progress: true
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, homelab]
     timeout-minutes: 10
     # The Access token goes only on the two steps that send it, so actions and install scripts
     # never see it.

@@ -31,7 +31,7 @@ jobs:
   promote:
     # The release rules below are the ones on main, not a branch's edited copy.
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, homelab]
     timeout-minutes: 5
     permissions:
       contents: write

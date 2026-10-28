@@ -1,7 +1,8 @@
 name: Check
 
 # One required check, `check`, on every pull request and every push to main and production
-# (spec 0012, AC-19). Everything runs on GitHub's runners against a Postgres 18 container set up
+# (spec 0012, AC-19). Everything runs on the self-hosted homelab runner (an Ubuntu container with
+# its own Docker, so it behaves like ubuntu-latest) against a Postgres 18 container set up
 # like docker-compose.yml, with the committed .env.development: no secrets and no shared database.
 # To save billed minutes, CI is slim for now: a pull request or push runs only lint, format and
 # types (`verify`). The build, the unit and integration tests, e2e and the images run only on a
@@ -36,7 +37,7 @@ jobs:
   # A draft's run counts as no pass, since it ran nothing.
   changes:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, homelab]
     timeout-minutes: 5
     permissions:
       contents: read
@@ -100,7 +101,7 @@ jobs:
   verify:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, homelab]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -118,7 +119,7 @@ jobs:
   tests:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, homelab]
     timeout-minutes: 15
     services:
       postgres:
@@ -154,7 +155,7 @@ jobs:
   e2e:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, homelab]
     # One worker over ~450 tests takes 19 to 25 minutes on a 2 vCPU runner, plus ~2 minutes of setup.
     timeout-minutes: 40
     services:
@@ -208,7 +209,7 @@ jobs:
   images:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, homelab]
     timeout-minutes: 15
     services:
       postgres:
@@ -272,7 +273,7 @@ jobs:
   check:
     needs: [changes, verify, tests, e2e, images]
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, homelab]
     timeout-minutes: 5
     steps:
       - env:
