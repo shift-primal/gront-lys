@@ -6,6 +6,8 @@ Neon's own point in time restore stays the first answer to "undo the last hour".
 
 Staging has no backup: it holds only demo data.
 
+**Paused since 2026-11-17** (Kasper), while production holds no school yet. Turn it back on before the first school's data goes in ([#130](https://github.com/shift-primal/gront-lys-app/issues/130)). To pause: `backup` service, Settings, Deploy, clear **Cron Schedule** and deploy; with restart policy Never it runs once more and then stays stopped. To resume: set the schedule back to `0 2 * * *` and deploy, then check the next morning that R2 has a new object. The bucket's 35 day lifecycle rule keeps deleting old dumps while paused, so after 35 days the bucket is empty.
+
 The image is `ops/backup/Dockerfile`: `postgres:18` (so `pg_dump` matches the server's major), `age`, `rclone` and varlock. `backup.sh` runs nightly; `restore.sh` and `counts.sql` are for the drill below, on your own machine. Both scripts source `connection.sh`, which moves the password out of the connection string into `PGPASSWORD`, so it never shows in a client's arguments.
 
 ## Set it up (once)
