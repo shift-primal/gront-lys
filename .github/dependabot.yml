@@ -2,6 +2,10 @@
 # minor and patch npm updates, one for npm majors, and one for GitHub Actions each Monday.
 # Docker base images are left out: they track `node:24-slim` and `postgres:18` by major tag,
 # so only a major would ever be proposed, and Node and Postgres majors are a spec decision.
+#
+# Paused since 2026-11-17 (Kasper): `open-pull-requests-limit: 0` stops version update PRs while
+# keeping the config. To turn them back on, set the limits back to 2 (npm) and 1 (actions).
+# Security update PRs are a repo setting (Settings, Advanced Security), not this file.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -14,7 +18,7 @@ updates:
     # Matches pnpm's minimumReleaseAge idea: skip releases younger than a few days.
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore
       include: scope
@@ -42,7 +46,7 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/Oslo
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 0
     commit-message:
       prefix: ci
       include: scope
