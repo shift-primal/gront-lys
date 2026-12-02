@@ -76,4 +76,4 @@ Sign in as `silje@example.no` (faglig leder at Trafikkskole Nord) with the passw
 
 ## Licence
 
-Copyright © 2026 Kasper Haugestøl. All rights reserved. The source is public to read as a portfolio piece; no licence to use, copy or redistribute it is granted.
+[MIT](LICENSE)
